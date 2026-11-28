@@ -299,7 +299,46 @@ function summarizeFailedJobs(payload, expectedHead, failure) {
   return result;
 }
 
-function selfTest() {
+async function rateLimitRegression() {
+  let now = 100000, calls = 0;
+  const waits = [];
+  const reply = (status, headers = {}) => ({ status, ok: status === 200, headers: { get: key => headers[key] ?? null }, json: async () => ({ ok: true }) });
+  const sleep = async ms => { waits.push(ms); now += ms; };
+  const api = createRateAwareApi(async () => ++calls === 1 ? reply(403, { 'retry-after': '2' }) : reply(200), { now: () => now, sleep });
+  assert.deepEqual(await api('/one'), { ok: true });
+  assert.deepEqual(waits, [2000]);
+  assert.equal(calls, 2);
+  calls = 0;
+  const blocked = createRateAwareApi(async () => { calls++; return reply(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(now / 1000) + 3600) }); }, { now: () => now, sleep });
+  await assert.rejects(Promise.all([blocked('/one'), blocked('/two')]), /GITHUB_READ_RATE_LIMITED/);
+  await assert.rejects(blocked('/three'), /GITHUB_READ_RATE_LIMITED/);
+  assert.equal(calls, 1, 'one provider throttle must stop further queued requests until reset');
+  calls = 0;
+  const denied = createRateAwareApi(async () => { calls++; return reply(403); }, { now: () => now, sleep });
+  await assert.rejects(denied('/forbidden'), /GITHUB_READ_STATUS_403/);
+  assert.equal(calls, 1);
+  calls = 0;
+  const noHeader = createRateAwareApi(async () => { calls++; return reply(429); }, { now: () => now, sleep });
+  await assert.rejects(noHeader('/limited'), /GITHUB_READ_RATE_LIMITED/);
+  await assert.rejects(noHeader('/next'), /GITHUB_READ_RATE_LIMITED/);
+  assert.equal(calls, 1);
+  const prior = { observedAt: '2026-01-01T00:00:00Z', items: [{ repository: 'jussray/example', visibility: 'public', head: 'a'.repeat(40), state: 'FAILED_EXACT_HEAD' }, { repository: 'private-aaaaaaaaaaaa', visibility: 'private', head: null, state: 'FAILED_EXACT_HEAD' }] };
+  const items = [{ repository: 'jussray/example', visibility: 'public', state: 'UNKNOWN_READ_BLOCKED' }, { repository: 'private-aaaaaaaaaaaa', visibility: 'private', state: 'UNKNOWN_READ_BLOCKED' }];
+  retainPublicHistory(items, prior, { state: 'PRIOR_RECEIPT_MATCHED' });
+  assert.equal(items[0].state, 'UNKNOWN_READ_BLOCKED');
+  assert.equal(items[0].lastKnownObservation.state, 'FAILED_EXACT_HEAD');
+  assert.equal(items[0].lastKnownObservation.fresh, false);
+  assert.equal(items[1].lastKnownObservation, undefined);
+  const next = [{ repository: 'jussray/example', visibility: 'public', state: 'UNKNOWN_READ_BLOCKED' }];
+  retainPublicHistory(next, { observedAt: '2026-01-02T00:00:00Z', items }, { state: 'PRIOR_RECEIPT_MATCHED' });
+  assert.equal(next[0].lastKnownObservation.observedAt, prior.observedAt);
+  const unbound = [{ repository: 'jussray/example', visibility: 'public', state: 'UNKNOWN_READ_BLOCKED' }];
+  retainPublicHistory(unbound, prior, { state: 'HISTORY_UNAVAILABLE' });
+  assert.equal(unbound[0].lastKnownObservation, undefined);
+}
+
+async function selfTest() {
+  await rateLimitRegression();
   const base = { archived: false, workflowCount: 1, runs: [], head: 'a'.repeat(40),
     headCommittedAt: new Date().toISOString(), now: Date.now(), truncated: false };
   assert.equal(assess(base), 'NO_EXACT_HEAD_ACTION_EVIDENCE');
@@ -489,7 +528,7 @@ function selfTest() {
 }
 
 async function main() {
-  if (process.argv.includes('--self-test')) { selfTest(); return; }
+  if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
   const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '46');
   const observedAt = new Date().toISOString();
