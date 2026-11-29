@@ -13,8 +13,13 @@ import {
   replaceManagedBlock,
   continuityBlock,
   observedAutoMerge,
+  observedFounderAutoMerge,
   collectRolloverOrder,
   sameRepositoryPull,
+  rolloverDeferral,
+  deferralAlreadyRecorded,
+  ROLLOVER_DEFER_LABEL,
+  DEFERRED_PROOF_STATE,
 } from '../scripts/pr-continuity.mjs';
 
 const repo = 'jussray/example';
@@ -87,8 +92,30 @@ test('auto-merge intent distinguishes queued, not queued, and provider-unknown w
     assert.ok(block.includes(`auto_merge_intent: **${autoMergeIntent}**`));
     assert.match(block, /merge_approved: \*\*false\*\*/);
     assert.match(block, /authorizes_merge: \*\*false\*\*/);
-    assert.match(block, /required reviews, tests, checks, and branch protections/);
+    assert.match(block, /configured required checks, tests, review-thread resolution and branch protections/);
   }
+});
+
+test('founder native Auto-merge is read from current provider actor, never promoted to in-app approval', () => {
+  const otherRepo = pr(976, 'main', 'feature');
+  const current = { ...otherRepo, auto_merge: { enabled_by: { login: 'jussray' } } };
+  assert.equal(observedFounderAutoMerge(current, 'jussray/founder-control-room'), 'UNKNOWN');
+  const ownerRepo = { full_name: 'jussray/founder-control-room' };
+  const founderPr = { ...current, head: { ...current.head, repo: ownerRepo }, base: { ...current.base, repo: ownerRepo } };
+  assert.equal(observedFounderAutoMerge(founderPr, 'jussray/founder-control-room'), 'FOUNDER_SELECTED');
+  assert.equal(observedFounderAutoMerge({ ...founderPr, auto_merge: { enabled_by: { login: 'other' } } }, 'jussray/founder-control-room'), 'OTHER_ACTOR');
+  assert.equal(observedFounderAutoMerge({ ...founderPr, auto_merge: null }, 'jussray/founder-control-room'), 'NOT_QUEUED');
+  assert.equal(observedFounderAutoMerge({ ...founderPr, auto_merge: {} }, 'jussray/founder-control-room'), 'UNKNOWN');
+  assert.equal(observedFounderAutoMerge(founderPr, 'jussray/other-repository'), 'NOT_APPLICABLE');
+  const block = continuityBlock({
+    repository: 'jussray/founder-control-room', prNumber: 976, rootBaseRef: 'main',
+    rootBaseSha: '1', baseRef: 'main', baseSha: '1', headRef: 'feature', headSha: '2',
+    continuityState: 'CURRENT', proofState: 'SEPARATE', autoMergeIntent: 'QUEUED',
+    founderAutoMergeSelection: 'FOUNDER_SELECTED',
+  });
+  assert.ok(block.includes('founder_auto_merge_selection: **FOUNDER_SELECTED**'));
+  assert.ok(block.includes('merge_approved: **false**'));
+  assert.ok(block.includes('authorizes_merge: **false**'));
 });
 
 test('auto-merge click or cancellation triggers authoritative continuity metadata refresh', () => {
@@ -164,6 +191,33 @@ test('AT30 rollover aggregate preserves per-state and per-failure receipt fields
   assert.match(continuitySource, /failureReceiptCount/);
   assert.match(continuitySource, /failureReceipts/);
   assert.match(continuitySource, /receiptId: `pr-\$\{number\}:\$\{receipt\.code\}`/);
+});
+test('AT31 drafts are deferred from rollover instead of rolled forward', () => {
+  assert.equal(rolloverDeferral({ ...pr(1, 'main', 'a'), draft: true, labels: [] }), 'DEFERRED_DRAFT');
+});
+test('AT32 stale-labelled ready PRs are deferred; other labels are not', () => {
+  assert.equal(ROLLOVER_DEFER_LABEL, 'stale');
+  assert.equal(rolloverDeferral({ ...pr(2, 'main', 'b'), draft: false, labels: [{ name: 'stale' }] }), 'DEFERRED_STALE');
+  assert.equal(rolloverDeferral({ ...pr(3, 'main', 'c'), draft: false, labels: [{ name: 'keep-open' }] }), null);
+  assert.equal(rolloverDeferral({ ...pr(4, 'main', 'd'), draft: false }), null);
+  assert.equal(rolloverDeferral(undefined), null);
+});
+test('AT33 deferred receipts never claim current proof and are written once', () => {
+  assert.equal(DEFERRED_PROOF_STATE, 'REVERIFY_OR_ROLLOVER_REQUIRED');
+  const block = continuityBlock({ repository: repo, prNumber: 5, rootBaseRef: 'main', rootBaseSha: '1', baseRef: 'main', baseSha: '1', headRef: 'x', headSha: '2', continuityState: 'DEFERRED_DRAFT', proofState: DEFERRED_PROOF_STATE });
+  assert.match(block, /continuity: \*\*DEFERRED_DRAFT\*\*/);
+  assert.match(block, /authorizes_merge: \*\*false\*\*/);
+  assert.equal(deferralAlreadyRecorded(block, 'DEFERRED_DRAFT'), true);
+  assert.equal(deferralAlreadyRecorded(block, 'DEFERRED_STALE'), false);
+  assert.equal(deferralAlreadyRecorded('', 'DEFERRED_DRAFT'), false);
+});
+test('AT34 rollover routes deferred PRs away from update-branch and keeps them out of blocked debt', () => {
+  assert.match(continuitySource, /const deferral = rolloverDeferral\(byNumber\.get\(number\)\)/);
+  assert.match(continuitySource, /deferredCount: deferred\.length/);
+  assert.match(continuitySource, /const blocked = results\.filter\(\(item\) => item\.state\.startsWith\('BLOCKED'\)\)/);
+});
+test('AT35 stacked children are still ordered after a deferred parent', () => {
+  assert.deepEqual(collectRolloverOrder([{ ...pr(10, 'main', 'parent'), draft: true }, pr(11, 'parent', 'child')]), [10, 11]);
 });
 test('schema remains stable', () => assert.equal(SCHEMA, 'juss/pr-continuity@v1'));
 
@@ -246,4 +300,29 @@ test('CI-SKIP FCR06 reject unconditional and widened metadata expressions', () =
       /Unsafe or missing job-level if/,
     );
   }
+});
+
+test('CI-SKIP FCR07 Slack credential readiness stays manual-main only', () => {
+  const source = skipPolicyWorkflow('sauce-source-guard.yml');
+  const expected = "${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}";
+  assertExactJobSkipGuard(source, 'slack-agent-readiness', expected);
+  for (const replacement of ['always()', expected.replace('workflow_dispatch', 'pull_request')]) {
+    assert.throws(() => assertExactJobSkipGuard(source.replace(expected, replacement), 'slack-agent-readiness', expected), /Unsafe or missing job-level if/);
+  }
+});
+
+function assertExactMultilineSkipGuard(source, name, expected) {
+  const job = skipPolicyJob(source, name);
+  const matches = [...job.matchAll(/^    if: \|\n((?:^      [^\n]*\n)+)/gm)];
+  assert.equal(matches.length, 1, 'Missing multiline guard on ' + name);
+  assert.equal(matches[0][1], expected, 'Unsafe or widened multiline guard on ' + name);
+}
+test('CI-SKIP FCR08 Neon creation and cleanup keep exact event boundaries', () => {
+  const source = skipPolicyWorkflow('neon-pr-branches.yml');
+  const create = "      github.event_name == 'pull_request' &&\n      github.event.pull_request.head.repo.full_name == github.repository &&\n      (github.event.action == 'opened' ||\n       github.event.action == 'reopened' ||\n       github.event.action == 'synchronize')\n";
+  const cleanup = "      github.event_name == 'pull_request' &&\n      github.event.action == 'closed' &&\n      github.event.pull_request.head.repo.full_name == github.repository\n";
+  assertExactMultilineSkipGuard(source, 'create_neon_branch', create);
+  assertExactMultilineSkipGuard(source, 'delete_neon_branch', cleanup);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(create, create.replace("github.event.action == 'synchronize'", "github.event.action == 'synchronize' || true")), 'create_neon_branch', create), /Unsafe or widened multiline guard/);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(cleanup, cleanup.replace("github.event.action == 'closed'", "github.event.action == 'opened'")), 'delete_neon_branch', cleanup), /Unsafe or widened multiline guard/);
 });
