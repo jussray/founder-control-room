@@ -1,5 +1,9 @@
 # Cloudflare Reasoning Contract
 
+## November 20, 2026 — Pages public root does not become the post-login founder destination
+
+`public/_worker.js` must route safe public `/` navigations to Pages assets, continue serving `/welcome` as the separate login page, and pass API-owned callback HTML/scripts through the verified `FCR_API` service identity boundary. The callback client (`src/http/routes/onboardingAssets/callbackJs.ts`) must clear one-time URL credentials and complete same-origin session verification before navigating to `/control-room/`; the pending OAuth consent redirect remains separate and takes precedence. Neither a local Pages fixture, a public landing page, nor successful browser redirects prove founder authorization, current Cloudflare bindings or a deployed Worker SHA. Exact-head and real provider/browser checks remain release gates.
+
 ## November 18, 2026 — founder-only ULTRATHINK distribution read consumer (source-only)
 
 `src/http/routes/founderOsSkills.ts` now mounts `GET /founder-os/distribution/skills` behind the existing `requireFounder` authorization. It requests only the fixed `juss-distribution` skill inventory using `FCR_DISTRIBUTION_READ_TOKEN`, a server-held secret declared **optional** in `wrangler.worker.toml`. The route rejects missing credentials, upstream non-200 responses, stale cache, malformed payloads, and repository or skill SHA mismatches against exact ULTRATHINK source `de476e73754ca9616cb7ed178e1ff9c2f84416ba`. Its success response contains only skill names, repository provenance, and the kernel status, never raw skill bodies or the token; it grants neither execution authority nor founder canonicalization.
@@ -343,9 +347,6 @@ npx playwright test e2e/cloudflare-reasoning.spec.ts
 ```
 
 The browser/API suite verifies the public-safe contract, founder protection, absence of credential leakage, presence of the implementation stack, and absence of an accidental deployment endpoint. Unit tests verify exact-commit reasoning, stale evidence, duplicate authority, authentication failures, runtime failure, rollback preparation, first-principles deletion/simplification output, and approval boundaries.
-## Deploy/publication authority split
-
-The canonical Cloudflare Deploy lane may mutate the separately approved production deployment scope, verify the exact Worker/Pages release, and retain a verified Proof-of-Ship artifact for founder review. It must not convert that deployment authority into content-publication authority: `PUBLISH_ALLOWED` remains false in Deploy, publication transport/grant secrets are not injected into its Proof-of-Ship job, and no Zapier or downstream publishing call is authorized by the deployment decision. A later publication attempt is a separate authority/use boundary with its own exact reviewed-content approval, freshness checks, and provider readback.
 
 ## OAuth consent browser-origin boundary
 
@@ -372,3 +373,12 @@ The production Cloudflare credential diagnostic is founder-dispatched only. It c
 ## Live exact-SHA proof propagation window
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
+
+
+### JussPay commerce observations (source candidate)
+
+`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+## Deploy/publication authority split
+
+Canonical Deploy may execute its separately approved production scope and retain verified Proof-of-Ship evidence for founder review, but `PUBLISH_ALLOWED=false` and no publication transport/grant secret is injected into that job. Publishing requires separate approval and provider readback.
