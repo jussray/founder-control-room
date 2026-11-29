@@ -85,6 +85,8 @@ const composed = composeWorkerHandler(
           publishCloudflareRuntimeSignal(),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
           runConfiguredGithubInboxWatch().then((result) => {
+            // Worker runtime observation: only the sanitized watch summary is logged.
+            // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
             if (result.status !== 'skipped') console.log(JSON.stringify({ task: 'github-inbox-watch', ...result }));
             if (result.status === 'blocked') throw new Error('github_inbox_watch_blocked:' + result.reason);
             return result;

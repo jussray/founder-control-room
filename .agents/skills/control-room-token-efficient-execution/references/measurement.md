@@ -17,6 +17,18 @@ Claude context/continuation guidance: https://docs.anthropic.com/en/docs/build-w
 OpenAI pricing distinctions: https://platform.openai.com/pricing/
 Verify current host-specific behavior before enabling controls. These sources inform design, not measured portfolio savings.
 
+## Accuracy-first DeepSeek comparison and portfolio rollout
+
+For cross-provider comparisons, vary provider/model as the explicit experimental factor rather than requiring identical model versions across providers. Pin each version and record comparable effort, tool permissions, fixture revision, cache state, concurrency and acceptance rubric. Separate model-only from tool-assisted tasks. Use authorized synthetic fixtures; no private project data or paid execution without separate approval.
+
+Record time to first useful answer and time to verified acceptance, including retries, tools and delegated work. Report median and p95 latency, sample count, correctness, completion rate and tokens per accepted task; retain failed attempts and unknown telemetry. Use paired trials and predeclare sample size and acceptance criteria. A faster candidate with worse correctness, completion, privacy, security or mandatory gate results does not qualify. No superiority claim without measured comparable evidence.
+
+FCR coordinates versioned rollout receipts; Chief orchestrates bounded work, PromptOS distributes reviewed portable instructions, and SolContinuity independently evaluates evidence where available. Product repositories retain their local instructions, authority and verification requirements. Record exact policy revision, target repository/head, adoption evidence, rollback and next gate. A policy commit is not runtime activation or measured improvement.
+
+## PR submission preflight
+
+Before creating or editing a pull request, inspect the target repository's current PR template and evidence validators. Populate every required heading with substantive scope-specific text. Where the five-section contract applies, use exact level-three headings Scope, Verification, Evidence, Limits, and Rollback. Validate the proposed body against the actual repository rules before submission. Read back the submitted body and exact head, then inspect hosted checks. Distinguish observed results from unrun checks; never fabricate evidence or weaken validators. A body-format pass does not verify its claims.
+
 ## Latency acceptance and cross-provider benchmarking (v1.3)
 
 Record time_to_first_useful_ms (first correct actionable answer or independently useful result), time_to_verified_completion_ms (all acceptance criteria and required gates satisfied), and tool_wait_ms when observable. Include retries, setup, verification, queue time and delegated work in completion wall time; overlapping calls count once in elapsed wall time. Distinguish incomplete/censored tasks from accepted completions. Missing clocks remain UNKNOWN.
