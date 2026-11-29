@@ -586,6 +586,7 @@
     {
       "path": ".github/workflows/documentation-truth.yml",
       "claims": [
+        "`.github/workflows/documentation-truth.yml` must retain a bounded BLOCKED receipt when a failed standalone preflight or verifier produces no report, preserve any existing verifier report unchanged, and never convert incomplete exact-head verification into a successful check or merge authority.",
         ".github/workflows/documentation-truth.yml must derive PR documentation scope from the freshly resolved target branch rather than the stored event base, fetch and validate the exact ancestor commit before verification, and preserve exact push-before semantics without creating merge or deployment authority.",
         "`.github/workflows/documentation-truth.yml` must cancel only superseded pull-request check runs using PR-scoped concurrency, preserve each main-push and workflow-run source identity with a unique non-PR run ID, and continue to enforce exact-head evidence, complete required tests, and original authority boundaries."
       ]
