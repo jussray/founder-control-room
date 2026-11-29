@@ -1203,6 +1203,12 @@
       "claims": [
         "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference."
       ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must require authoritative repository context for explicit build and game implementation writes, return only task-relevant advisory tool-discovery identifiers, preserve approved typography and license-verified game assets, require actual renderer evidence and never treat suggested plugins as availability, execution or production authority."
+      ]
     }
   ]
 }
