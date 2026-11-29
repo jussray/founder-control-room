@@ -8,14 +8,26 @@ runs:
       run: |
         set -euo pipefail
 
-        sudo apt-get update
-        sudo apt-get install --yes --no-install-recommends \
+        # GitHub-hosted Ubuntu EC2 mirrors can stall package downloads.
+        # Rewrite only the regional Ubuntu archive URI; preserve suites, keyrings
+        # and other repositories. This runs on the ephemeral hosted runner.
+        shopt -s nullglob
+        sources=(/etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources)
+        for source in "${sources[@]}"; do
+          if [[ -f "$source" ]]; then
+            sudo sed -i -E 's#https?://[a-z0-9-]+\.ec2\.archive\.ubuntu\.com/ubuntu([/[:space:]]|$)#https://archive.ubuntu.com/ubuntu\1#g' "$source"
+          fi
+        done
+        apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10)
+        sudo timeout 180s apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+        sudo timeout 240s apt-get "${apt_options[@]}" install --yes --no-install-recommends \
           build-essential curl gettext libcurl4-openssl-dev \
           libexpat1-dev libpcre2-dev libssl-dev zlib1g-dev
 
         archive="$RUNNER_TEMP/git-2.56.1.tar.xz"
         source_dir="$RUNNER_TEMP/git-2.56.1"
         curl --fail --silent --show-error --location \
+          --connect-timeout 10 --max-time 120 --retry 2 --retry-max-time 60 \
           https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz \
           --output "$archive"
 
