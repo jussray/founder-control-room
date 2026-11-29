@@ -1,10 +1,8 @@
 # Cloudflare Deployment Targets
 
-## October 29, 2026: Founder Proof Audit Pages destination (candidate)
+## November 20, 2026 — public Pages front door and founder callback release boundary (candidate)
 
-The Shopify FCR store declares the active offer `founder-proof-audit` at $99, SKU `FCR-PROOF-AUDIT-99`. Its extensionless storefront path `/products/founder-proof-audit` must be served by the Cloudflare Pages static `ASSETS` binding on both slash variants. Candidate source changes are limited to `public/_worker.js`, `public/products/founder-proof-audit/index.html`, and the matching focused test. The page preserves a scoped inquiry path without introducing unverified direct checkout.
-
-A Shopify draft redirect to `www.foundercontrolroom.org` exists separately; FCR's Shopify MAIN theme was observed still pointing to JBH. This repository patch does not publish that draft, modify DNS, or deploy Pages/Workers. Required runtime evidence: exact Pages deployment SHA, successful anonymous product-page GET and HEAD for both paths with correct brand/offer content, no wrong-store navigation, and a separately validated FCR checkout before any purchase claim. Rollback requires reverting only the new static page/route and selecting the prior approved Pages deployment without changing adjacent API or brand routes.
+In the PR #837 source candidate, `public/_worker.js` serves `/` from Pages as a public landing page and `/welcome` as the separate login door. `/auth/callback` and API-owned `/assets/auth-callback.js` and `/assets/control-room.css` must be proxied to the canonical identity-checked `FCR_API` binding; they cannot be swallowed by static assets. The founder callback must redirect to `/control-room/` only after the same-origin session handoff succeeds, except for an existing pending OAuth consent flow. CI browser fixtures and source modifications are not evidence of a live Pages/Worker deployment, correct custom-domain routing, authentic Supabase sessions or independent Cloudflare Access enforcement. No deploy or credential change is authorized by this documentation update.
 
 ## November 18, 2026 — founder-only ULTRATHINK distribution read consumer (source-only)
 
@@ -338,4 +336,11 @@ The diagnostic workflow may inspect the production deployment credential only af
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
-The Pages-owned information routes `/about`, `/services`, `/faq`, `/support`, and `/delivery` stay in the static asset layer after Cloudflare normalizes their `.html` links. Redirect-following source tests exercise the edge dispatch; live deployed navigation still requires separate browser/provider proof.
+
+### JussPay commerce observations (source candidate)
+
+`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.

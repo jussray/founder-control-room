@@ -1,10 +1,8 @@
 # Cloudflare Reasoning Contract
 
-## October 29, 2026: FCR storefront product routing — source candidate only
+## November 20, 2026 — Pages public root does not become the post-login founder destination
 
-The FCR Shopify offer `founder-proof-audit` has a Shopify-declared product path `/products/founder-proof-audit` with a $99 active listing, but the previous Pages edge `STATIC_EXACT_PATHS` recognized only the QuickScan path. This candidate adds exact route ownership for both `/products/founder-proof-audit` and its trailing-slash twin, serving `public/products/founder-proof-audit/index.html` from Pages assets rather than the authenticated API proxy.
-
-The page provides honest offer scope and an inquiry CTA, never an unverified payment or delivery claim. A separate FCR Shopify draft theme corrects the wrong-store redirect to `www.foundercontrolroom.org`, but remains unpublished. A GitHub commit or passing source check does not show that Cloudflare Pages deployed this file, public DNS resolves to the intended runtime, a customer reached the page, or checkout belongs to FCR. Preserve the old Pages deployment and static path map for authorized rollback.
+`public/_worker.js` must route safe public `/` navigations to Pages assets, continue serving `/welcome` as the separate login page, and pass API-owned callback HTML/scripts through the verified `FCR_API` service identity boundary. The callback client (`src/http/routes/onboardingAssets/callbackJs.ts`) must clear one-time URL credentials and complete same-origin session verification before navigating to `/control-room/`; the pending OAuth consent redirect remains separate and takes precedence. Neither a local Pages fixture, a public landing page, nor successful browser redirects prove founder authorization, current Cloudflare bindings or a deployed Worker SHA. Exact-head and real provider/browser checks remain release gates.
 
 ## November 18, 2026 — founder-only ULTRATHINK distribution read consumer (source-only)
 
@@ -376,4 +374,11 @@ The production Cloudflare credential diagnostic is founder-dispatched only. It c
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
-The Pages-owned information routes `/about`, `/services`, `/faq`, `/support`, and `/delivery` stay in the static asset layer after Cloudflare normalizes their `.html` links. Redirect-following source tests exercise the edge dispatch; live deployed navigation still requires separate browser/provider proof.
+
+### JussPay commerce observations (source candidate)
+
+`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
