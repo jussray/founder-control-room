@@ -2,6 +2,8 @@ import { generateKeyPairSync, verify } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: {} }));
+// These signer unit tests do not exercise the real authentication middleware.
+vi.mock('../../middleware/requireFounder.js', () => ({ requireInteractiveFounder: vi.fn() }));
 import { issueStoredEditorialGrant } from '../founderEditorialGrants.js';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
