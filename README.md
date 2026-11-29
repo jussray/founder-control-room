@@ -912,3 +912,11 @@ Source-pin refresh: Se’kret Bip main `392c23bfed4026d01e2bd018c93ace27f8a8819b
 The portfolio brand-bound review helper compares a campaign's repository, product, pinned brand path/revision/hash, destination platform/account and declared GitHub event/claim to a separately supplied profile, then reuses the canonical offline handoff. Missing or mismatched inputs are held. Its deterministic review key is not a persistent deduplication reservation. It does not authenticate the profile resolver, prove GitHub events, inspect brand or media bytes, verify provider ownership, create drafts, schedule or publish. Live intake and profile resolution remain unconnected; independent evidence and exact approval are required.
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
+
+## Manual read-only production identity witness
+
+`.github/workflows/exact-sha-production-witness.yml` is a manual `contents: read` observation lane. It requires trusted current-main SHA equality and compares the already-deployed Worker, public proxy and browser via `e2e/production-release-sha.spec.ts`. Mismatch fails closed. It cannot deploy, publish, bill, mutate providers, access secrets or authorize merge.
+
+## Deploy versus publication authority
+
+Canonical Deploy verifies and retains Proof-of-Ship evidence for founder review with `PUBLISH_ALLOWED=false` and no publication transport or grant secret injection. Deployment approval cannot schedule or publish content; that requires separate exact reviewed-content authority and provider/outcome evidence.

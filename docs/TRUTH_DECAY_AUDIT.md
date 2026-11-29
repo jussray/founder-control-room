@@ -785,3 +785,7 @@ A skipped `pull_request_target` copy of the exact-head job shared the name of th
 - Not proven: Bip deployment, runtime behavior, or any merge, deploy, publication, or provider authority. Earlier pins remain historical provenance.
 
 Source-pin refresh: Se’kret Bip main `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief main `f3e66f60e12804e616b4b0cd718194792b741725` were inspected on 2026-11-25. All seven Bip and five Chief required contract blob SHAs match their existing audited values exactly. This preserves the preview-only contract; any later contract blob drift must fail closed. No runtime, merge, deployment, publication or provider-write authority is established by this source comparison.
+
+## Manual read-only production witness
+
+The manual exact-SHA production witness observes an already-deployed release using trusted current-main source and `contents: read` only. A mismatch remains blocked and does not authorize deployment. A successful browser witness proves only its observation window, never publication, secret access, provider mutation, billing or merge.

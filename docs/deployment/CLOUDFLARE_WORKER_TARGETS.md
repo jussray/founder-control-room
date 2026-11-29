@@ -340,3 +340,7 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ### JussPay commerce observations (source candidate)
 
 `wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+## Deployment does not authorize publication
+
+Canonical Deploy retains exact-release Proof-of-Ship evidence for review; `PUBLISH_ALLOWED=false` and the job receives neither `ZAPIER_CATCH_HOOK_URL` nor `PROOF_OF_SHIP_STEERING_GRANT_ID`. Production deployment and content publication remain distinct authorities.
