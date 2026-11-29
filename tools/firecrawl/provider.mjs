@@ -32,10 +32,32 @@ export async function searchPublicEvidence(input, config, fetcher = globalThis.f
   } catch { throw new Error('FIRECRAWL_REQUEST_FAILED'); }
   if (!response?.ok) {
     const status = Number.isInteger(response?.status) ? response.status : 0;
+    try { await response?.body?.cancel(); } catch { /* preserve sanitized status */ }
     throw new Error('FIRECRAWL_HTTP_' + status);
   }
   let payload;
-  try { payload = await response.json(); } catch { throw new Error('FIRECRAWL_INVALID_RESPONSE'); }
+  try {
+    const maxBytes = 131072;
+    if (!response.body || !/^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '') ||
+        Number(response.headers.get('content-length') || 0) > maxBytes) {
+      if (response.body) await response.body.cancel();
+      throw new Error();
+    }
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder('utf-8', {fatal:true});
+    let bytes = 0, raw = '';
+    try {
+      for (;;) {
+        const {done,value} = await reader.read();
+        if (done) break;
+        bytes += value.byteLength;
+        if (bytes > maxBytes) { await reader.cancel(); throw new Error(); }
+        raw += decoder.decode(value,{stream:true});
+      }
+      raw += decoder.decode();
+    } finally { reader.releaseLock(); }
+    payload = JSON.parse(raw);
+  } catch { throw new Error('FIRECRAWL_INVALID_RESPONSE'); }
   if (payload?.success !== true || !Array.isArray(payload.data?.web)) {
     throw new Error('FIRECRAWL_INVALID_RESPONSE');
   }
