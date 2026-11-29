@@ -153,14 +153,6 @@ export function auditAllCommits(rows, history) {
   return { report, errors, summary };
 }
 
-// An unlisted failed/cancelled run is always retained in the machine-generated
-// receipt. It remains untriaged; only a fabricated, contradictory or unverifiable
-// manual claim is an integrity failure of the observation itself.
-export function classifyLedgerIntegrity(errors) {
-  const untriaged = errors.filter(e => /^[0-9a-f]{12} MISSING /.test(e));
-  const invalid = errors.filter(e => !/^[0-9a-f]{12} MISSING /.test(e));
-  return { untriaged, invalid };
-}
 
 
 /**
