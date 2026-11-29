@@ -146,7 +146,8 @@ async function runPublicWebObservation(
     }
     let observation;
     if (body.provider === 'firecrawl') {
-      if (operation !== 'fetch' || body.urls !== undefined || body.query !== undefined ||
+      if (Object.keys(body).some(key => !['provider', 'operation', 'target', 'surface', 'intent', 'priorEvidenceFingerprint', 'priorProofCookie'].includes(key)) ||
+        operation !== 'fetch' || body.urls !== undefined || body.query !== undefined ||
         typeof body.target !== 'string' || !['fcr','studio','truthweaverShop'].includes(body.target)) {
         throw new PublicWebObservationError('public_web_invalid_request', 'Firecrawl requires a fixed public target and fetch operation.');
       }
