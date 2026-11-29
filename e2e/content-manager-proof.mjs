@@ -332,10 +332,11 @@ try {
 
   await page.locator('[data-proposal-json]').fill('{}');
   await page.locator('[data-authorization-hash]').fill('c'.repeat(64));
-  const publicPayloadHash = selected.locator('[data-public-payload-hash]');
-  assert.equal(await publicPayloadHash.isEditable(), false, 'the selected ledger payload hash must remain read-only');
-  assert.equal(await publicPayloadHash.inputValue(), approvedPost.contentHash, 'selection must populate the exact ledger payload hash');
-  assert.equal(await selected.locator('[data-approval-id]').inputValue(), approvedPost.approvalId, 'selection must retain the exact ledger approval ID');
+  const publicPayloadHash = page.locator('[data-public-payload-hash]');
+  assert.equal(await publicPayloadHash.getAttribute('readonly'), '', 'public payload hash must not be editable by the founder');
+  assert.equal(await publicPayloadHash.isEditable(), false, 'the browser must enforce read-only payload hash behavior');
+  assert.equal(await publicPayloadHash.inputValue(), approvedPost.contentHash, 'selected approved post must supply the exact public payload hash');
+  assert.equal(await page.locator('[data-approval-id]').inputValue(), approvedPost.approvalId, 'selected approved post must supply the exact approval ID');
   await page.locator('[data-publish-confirm]').check();
   await publish.click();
   await page.waitForFunction(() => document.querySelector('[data-console-output]')?.textContent?.includes('PLAYWRIGHT_PROOF_PROVIDER_WRITE_DISABLED'));
