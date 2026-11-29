@@ -1185,6 +1185,18 @@
         "A passing Monday orientation receipt cannot become VERIFIED without a verified signature, valid exact commit SHA, registered repository/provider identity and a separately observed matching default-branch head; missing head evidence remains UNKNOWN and a mismatching observed head makes a passing signed receipt STALE.",
         "The Monday orientation loader pages active projects and queries the newest receipt and highest-priority open finding for each project rather than relying on a portfolio-wide 500-row cap; head-observation availability is separate from runtime proof, and no provider mutation, deployment or email-delivery authority follows."
       ]
+    },
+    {
+      "path": "src/providers/authorizedBrowserAction.ts",
+      "claims": [
+        "`src/providers/authorizedBrowserAction.ts` must resolve server-owned approval and recheck authenticated state after a durable single-use reservation, never replay an uncertain mutation automatically, and withhold verified status until independent exact outcome readback and receipt persistence."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must retain the synthetic scalability smoke receipt from the bounded loopback integration test; receipt upload does not prove live capacity and never substitutes for required tests or independent release evidence."
+      ]
     }
   ]
 }
