@@ -82,6 +82,17 @@
       <h2 id="repair-handoff-title">Repair handoff</h2>
       <p class="muted">Scan the selected registered project’s default branch, read back its exact verification run and reserve a proposal for its open findings. No branch edit or live deployment is authorized by the reservation.</p>
       <pre id="repair-handoff-result" role="status" aria-live="polite">No repair mission requested.</pre>
+      <details style="margin-top:1rem">
+        <summary>Stage an exact repair locally</summary>
+        <p class="muted">Use a previously authorized mission branch and its exact commit. Enter one reviewed source replacement. Staging does not execute tests or write to GitHub. The existing mission writer independently checks source and authority.</p>
+        <label for="stage-branch">Mission branch</label><input id="stage-branch" autocomplete="off">
+        <label for="stage-sha">Exact mission HEAD SHA</label><input id="stage-sha" maxlength="40" autocomplete="off">
+        <label for="stage-find">Exact existing fragment</label><textarea id="stage-find" rows="3" maxlength="16384"></textarea>
+        <label for="stage-replace">Reviewed replacement</label><textarea id="stage-replace" rows="3" maxlength="16384"></textarea>
+        <div class="toolbar" style="margin-top:.75rem"><button type="button" id="stage-repair">Generate local candidate</button><button type="button" id="submit-staged-repair" disabled>Submit staged candidate to mission branch</button></div>
+        <pre id="stage-receipt" role="status" aria-live="polite">No local candidate.</pre>
+        <p class="muted">Candidate source appears in the existing editor. Review it before submitting. Independent CI, approval, deployment and live verification remain separate.</p>
+      </details>
       <a href="/control-room/?tab=missions">Open mission approvals and proof</a>
     </section>
 
@@ -372,6 +383,71 @@
         nodes.projectSlug.disabled = false;
       }
     });
+    let stagedRepair = null;
+    let stageBusy = false;
+    const stageSubmit = document.getElementById('submit-staged-repair');
+    const stageReceipt = document.getElementById('stage-receipt');
+    const stageButton = document.getElementById('stage-repair');
+    function stageSelection() {
+      return {
+        slug:nodes.projectSlug.value.trim(), missionId:nodes.missionId.value.trim(),
+        path:nodes.filePath.value.trim(), branch:document.getElementById('stage-branch').value.trim(),
+        sourceSha:document.getElementById('stage-sha').value.trim().toLowerCase(),
+        find:document.getElementById('stage-find').value,
+        replacement:document.getElementById('stage-replace').value,
+        message:nodes.commitMessage.value.trim(),
+      };
+    }
+    document.getElementById('stage-repair').addEventListener('click', async () => {
+      if (stageBusy || patchInFlight) return;
+      stageBusy = true; stageButton.disabled = true; stageSubmit.disabled = true; stagedRepair = null;
+      const selection = stageSelection();
+      const matches = () => JSON.stringify(stageSelection()) === JSON.stringify(selection);
+      stageReceipt.textContent = 'Reading exact source for local staging…';
+      try {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(selection.slug) ||
+            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selection.missionId) ||
+            !/^[a-f0-9]{40}$/.test(selection.sourceSha) || !selection.message) throw new Error('Select a registered project, mission, exact SHA, file and commit message.');
+        const projectPath = '/projects/' + encodeURIComponent(selection.slug);
+        const data = await api(projectPath);
+        if (data?.project?.slug !== selection.slug || data.project.repo_provider !== 'github') throw new Error('Registered GitHub project required.');
+        const file = await api(projectPath + '/file?' + new URLSearchParams({path:selection.path,ref:selection.sourceSha}));
+        if (file.ref !== selection.sourceSha || file.path !== selection.path || typeof file.content !== 'string' || !matches()) throw new Error('Source identity or selection changed.');
+        const { stageExactRepair } = await import('./staged-repair.mjs');
+        const candidate = await stageExactRepair({...selection,repository:data.project.repo_identifier,content:file.content});
+        if (!matches()) throw new Error('Selection changed during staging.');
+        if (!globalThis.crypto?.randomUUID) throw new Error('Secure idempotency key unavailable.');
+        stagedRepair = {selection,candidate,idempotencyKey:crypto.randomUUID()};
+        nodes.fileContent.value = candidate.changes[0].content;
+        stageReceipt.textContent = JSON.stringify(candidate.stagedWorkspaceReceipt,null,2);
+        stageSubmit.disabled = false;
+      } catch (error) { stageReceipt.textContent = 'Staging blocked: ' + error.message; }
+      finally { stageBusy = false; stageButton.disabled = false; }
+    });
+    stageSubmit.addEventListener('click', async () => {
+      if (!stagedRepair || stageBusy || patchInFlight) return;
+      const {selection,candidate,idempotencyKey} = stagedRepair;
+      if (JSON.stringify(stageSelection()) !== JSON.stringify(selection) || nodes.fileContent.value !== candidate.changes[0].content) {
+        stageReceipt.textContent = 'Candidate changed. Generate a fresh candidate.'; stageSubmit.disabled = true; return;
+      }
+      stageBusy = true; stageButton.disabled = true; stageSubmit.disabled = true;
+      const manualButton = document.getElementById('commit-patch');
+      manualButton.disabled = true; patchInFlight = true;
+      try {
+        const response = await api('/approvals/' + encodeURIComponent(selection.missionId) + '/patch', {
+          method:'POST',body:JSON.stringify({...candidate,idempotencyKey,message:selection.message}),
+        });
+        stageReceipt.textContent = JSON.stringify(response,null,2);
+        const receipt = response.result && typeof response.result === 'object' ? response.result : response;
+        if (!/^[a-f0-9]{40}$/i.test(receipt.commitSha ?? '')) throw new Error('No commit receipt. Check mission before retry.');
+        nodes.readRef.value = receipt.branch || selection.branch;
+        nodes.terminalHead.value = receipt.commitSha.toLowerCase();
+        resetTerminalRead();
+        stagedRepair = null;
+      } catch (error) { stageReceipt.textContent = 'Submission unresolved: ' + error.message + ' — inspect mission evidence before retrying.'; }
+      finally { stageBusy = false; stageButton.disabled = false; manualButton.disabled = false; patchInFlight = false; stageSubmit.disabled = !stagedRepair; }
+    });
+
     document.getElementById('load-project').addEventListener('click', () => guarded(loadProject));
     document.getElementById('browse-files').addEventListener('click', () => guarded(browseFiles));
     document.getElementById('read-file').addEventListener('click', () => guarded(readFile));
