@@ -39,24 +39,43 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - run: npm ci
+      - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
       - name: Verify exact candidate public experience with Playwright
         run: node e2e/founder-experience-shell-proof.mjs
-      - name: Capture public FCR production witness
-        env:
-          LIVE_ORIGIN: https://foundercontrolroom.org
-          GITHUB_SHA: ${{ env.EXPECTED_HEAD_SHA }}
-        run: node e2e/fcr-live-visual-witness.mjs
       - name: Preserve evidence even on failure
         if: always()
         uses: actions/upload-artifact@v4
         with:
           name: fcr-live-visual-witness
           path: |
-            test-results/fcr-live-visual-witness/
             test-results/public-fcr-user-*.png
             test-results/public-fcr-founder-*.png
             test-results/founder-experience-shell-*.png
           if-no-files-found: warn
           retention-days: 14
+
+  live-observation:
+    if: github.event_name == 'workflow_dispatch'
+    needs: capture
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: node e2e/fcr-live-visual-witness.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: fcr-live-redacted-observation
+          path: test-results/fcr-live-visual-witness/receipt.json
+          if-no-files-found: error
+          retention-days: 7

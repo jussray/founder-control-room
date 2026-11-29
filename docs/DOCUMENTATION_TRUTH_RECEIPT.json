@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization.",
+  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization. This receipt also records the Facebook Page text-only publication boundary and its remaining live-activation requirements.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -15,9 +15,17 @@
   ],
   "changes": [
     {
+      "path": "public/_worker.js",
+      "claims": [
+        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state."
+      ]
+    },
+    {
       "path": "wrangler.worker.toml",
       "claims": [
-        "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization."
+        "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization.",
+        "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
+        "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable."
       ]
     },
     {
@@ -34,7 +42,8 @@
         "`.github/workflows/ci.yml` must require the migration-lint job in Required Gate, verify current PR-base ancestry, classify Supabase and RLS schema changes across the exact base-to-head range, and boot an isolated local Supabase stack before executing db lint with --fail-on error when applicable; a missing local PostgreSQL instance or continue-on-error must never be reported as migration validation.",
         "`.github/workflows/ci.yml` must explicitly verify that the exact-SHA migration scope step output is true or false; a missing, malformed, or unevaluated decision cannot skip every database lint step while leaving Required Gate green.",
         "`.github/workflows/ci.yml` must run `scripts/verify_workflow_yaml.py .` on the exact head inside the `python-tests` job, parsing every `.github/workflows/*.yml` and `*.yaml` file with `yaml.safe_load` and failing closed on any parse error, unreadable file, or empty workflow set; this is YAML syntax evidence only, not GitHub workflow acceptance, schema validation, or merge authority.",
-        "The Cloudflare bridge authority contract job in `.github/workflows/ci.yml` must run the collision verifier unit tests and the offline [vars]/[secrets] registry check on the exact head. This proves the checked-in config only, not provider state."
+        "The Cloudflare bridge authority contract job in `.github/workflows/ci.yml` must run the collision verifier unit tests and the offline [vars]/[secrets] registry check on the exact head. This proves the checked-in config only, not provider state.",
+        "`.github/workflows/ci.yml` must handle `merge_group` `checks_requested`, verify the exact queue candidate via `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` for Documentation Truth, Test Discovery, and Migration Lint on merge-group events. All three must validate SHA shape and ancestry; PRs retain live-target resolution and pushes retain before-SHA scope. Required Gate and Playwright must remain required. Source support alone cannot prove a real queue run or its required check identities."
       ]
     },
     {
@@ -431,7 +440,9 @@
         "`src/founder-os-lab/projectAdapters.ts` must bind Chief integration evidence to one audited exact Chief head; moving that head expires predecessor adapter and pair-contract proof, requires the focused assertion and path-bound documentation receipt to move together, and grants no Chief runtime, merge, deploy, publication, or provider authority.",
         "`src/founder-os-lab/projectAdapters.ts` must bind Chief PR #242 exact candidate `0d1106424802fa21d37c6a05fc3e6f6422cc989a` to five observed contract blobs, the restored `necessary-fix-policy.json`, and pair blob `dd008420e1a91e78516b45d9e27de89344abf432`. FCR PR #1015 and Chief PR #242 remain draft. Live freshness must fail closed while Chief main still carries stale pair content; no preceding CI proof grants merge, founder, publishing, provider-write, or deploy authority.",
         "`src/founder-os-lab/projectAdapters.ts` must pin read-only Se’kret Bip adapter evidence to exact observed `main` `e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150` and required `screens/WebWelcomeScreen.tsx` blob `9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c`; the other six audited contract blobs must still match. Audience-to-account-side routing, composite character canon, reduced-motion protection, and preview-only non-execution remain required. Head movement or blob drift must fail closed and cannot create merge, production, publication, or provider authority.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` `e3430ef2`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (registry `5b1c6e39`, pair contract `dd008420`) after semantic review of each changed blob; the other nine blobs are unchanged. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement."
+        "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` `e3430ef2`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (registry `5b1c6e39`, pair contract `dd008420`) after semantic review of each changed blob; the other nine blobs are unchanged. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority."
       ]
     },
     {
@@ -552,8 +563,7 @@
     {
       "path": "scripts/pr-continuity.mjs",
       "claims": [
-        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge.",
-        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN, include it in non-authorizing continuity receipts, and never infer merge_approved or authorizes_merge from a native auto-merge click. GitHub must remain the only actor performing the eventual merge after configured live required gates, and FCR's exact-candidate founder-final contract must remain separate."
+        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge."
       ]
     },
     {
@@ -575,6 +585,7 @@
     {
       "path": ".github/workflows/documentation-truth.yml",
       "claims": [
+        "`.github/workflows/documentation-truth.yml` must retain a bounded BLOCKED receipt when a failed standalone preflight or verifier produces no report, preserve any existing verifier report unchanged, and never convert incomplete exact-head verification into a successful check or merge authority.",
         ".github/workflows/documentation-truth.yml must derive PR documentation scope from the freshly resolved target branch rather than the stored event base, fetch and validate the exact ancestor commit before verification, and preserve exact push-before semantics without creating merge or deployment authority.",
         "`.github/workflows/documentation-truth.yml` must cancel only superseded pull-request check runs using PR-scoped concurrency, preserve each main-push and workflow-run source identity with a unique non-PR run ID, and continue to enforce exact-head evidence, complete required tests, and original authority boundaries."
       ]
@@ -762,14 +773,16 @@
       "path": "src/providers/providerFactory.ts",
       "claims": [
         "`src/providers/providerFactory.ts` must delegate `observePullRequest` only through the repository-scoped provider, reject unsupported read-only observation without fallback credentials, and never populate or bypass the strict FCR merge-review context.",
-        "`src/providers/providerFactory.ts` must require zero additional native approving reviews for active canonical FCR main governance, reject caller-supplied drift from the founder-only approval phase, and preserve `Required Gate`, `Verify test-ledger contract`, pull-request enforcement, and other provider authority boundaries. The founder's authenticated GitHub Auto-merge selection is the native merge instruction, not a formal GitHub `APPROVED` review event or a separate FCR in-app founder-final receipt.",
-        "`src/providers/providerFactory.ts` must require exactly one native approving review for active canonical FCR main governance, reject a weaker caller-supplied review count, and preserve all exact-head status checks and other provider authority boundaries."
+        "`src/providers/providerFactory.ts` must require zero additional native approving reviews for active canonical FCR main governance, reject caller-supplied drift from the founder-only approval phase, and preserve `Required Gate`, `Verify test-ledger contract`, pull-request enforcement, and other provider authority boundaries. The founder's authenticated GitHub Auto-merge selection is the native merge instruction, not a formal GitHub `APPROVED` review event or a separate FCR in-app founder-final receipt."
       ]
     },
     {
       "path": "src/lib/firstPartyFounderContentExecutor.ts",
       "claims": [
-        "`src/lib/firstPartyFounderContentExecutor.ts` must allow X publication only through canonical Current You authority, exact source/content hashes, a durable one-use FCR reservation, server-held account binding and destination-native readback; unknown write outcomes must retain a non-retryable UNKNOWN state, not a verified social post."
+        "`src/lib/firstPartyFounderContentExecutor.ts` must allow X publication only through canonical Current You authority, exact source/content hashes, a durable one-use FCR reservation, server-held account binding and destination-native readback; unknown write outcomes must retain a non-retryable UNKNOWN state, not a verified social post.",
+        "`src/lib/firstPartyFounderContentExecutor.ts` must keep Facebook Page text publication inside the same exact authenticated Current You approval, durable one-use reservation, and temporal revalidation path as first-party LinkedIn and X; it must treat provider-native Page identity, exact text, post ID, permalink, and timestamp readback as terminal evidence, never a successful write response or configured Page ID alone. Source wiring does not prove OAuth, live permissions, or a published post.",
+        "`src/lib/firstPartyFounderContentExecutor.ts` must preserve canonical exact-current-founder approval, bounded approval freshness, exact public copy and payload hashes, source SHA, one durable idempotency reservation and provider-native outcome receipt for both LinkedIn and X; an X developer app API key alone must never grant publishing authority.",
+        "For X, FCR requires server-held X_USER_ACCESS_TOKEN and X_USER_ID, verifies user-context account identity before any post write, consumes ambiguous write/readback reservations without a blind retry, and never emits token material in public results. Passing source tests does not establish live X authentication or publication."
       ]
     },
     {
@@ -923,29 +936,25 @@
     {
       "path": "scripts/audit-github-governance-preflight.mjs",
       "claims": [
-        "`scripts/audit-github-governance-preflight.mjs` must use founder-only native approval count zero and must not block READY merely because no outside human reviewer is available. It must keep collaborator eligibility observational and preserve independent deterministic proof and all other exact ruleset security floors.",
-        "`scripts/audit-github-governance-preflight.mjs` must treat one eligible non-owner human reviewer as a prerequisite for READY when canonical FCR native approvals equals one, and must never call owner-only or bot-only collaboration independent review proof."
+        "`scripts/audit-github-governance-preflight.mjs` must use founder-only native approval count zero and must not block READY merely because no outside human reviewer is available. It must keep collaborator eligibility observational and preserve independent deterministic proof and all other exact ruleset security floors."
       ]
     },
     {
       "path": ".github/workflows/deterministic-review-core-advisory.yml",
       "claims": [
-        "`.github/workflows/deterministic-review-core-advisory.yml` must require complete trusted governance observation before any provider mutation and must condition non-owner reviewer availability on `FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS > 0`, so founder-only native Auto-merge is never blocked by an invented second reviewer. It must keep exact-current-main founder command authorization, post-write provider topology readback, and separate in-app founder-final authority.",
-        "`.github/workflows/deterministic-review-core-advisory.yml` must perform a trusted read-only non-owner reviewer availability check and re-read exact main before any GitHub ruleset provider mutation, preserving current-main founder command authorization and post-write provider proof."
+        "`.github/workflows/deterministic-review-core-advisory.yml` must require complete trusted governance observation before any provider mutation and must condition non-owner reviewer availability on `FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS > 0`, so founder-only native Auto-merge is never blocked by an invented second reviewer. It must keep exact-current-main founder command authorization, post-write provider topology readback, and separate in-app founder-final authority."
       ]
     },
     {
       "path": "docs/FOUNDER_MERGE_AUTHORITY.md",
       "claims": [
-        "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges.",
-        "`docs/FOUNDER_MERGE_AUTHORITY.md` must distinguish the approved one-review source phase from live provider enforcement and keep independent human GitHub approval separate from deterministic review and founder-final authority."
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges."
       ]
     },
     {
       "path": "docs/PROVIDERS.md",
       "claims": [
-        "`docs/PROVIDERS.md` must describe the founder-only native approval count of zero and no extra Code Owner/last-push reviewer, while preserving live required checks, review-thread resolution, CodeQL, freshness, bypass constraints and separate FCR in-app authority. Source changes must never be reported as live provider mutations.",
-        "`docs/PROVIDERS.md` must describe one native independent human approval, Code Owner and last-push requirements, and fail-closed reviewer eligibility before FCR ruleset mutation, without claiming that provider state has been changed."
+        "`docs/PROVIDERS.md` must describe the founder-only native approval count of zero and no extra Code Owner/last-push reviewer, while preserving live required checks, review-thread resolution, CodeQL, freshness, bypass constraints and separate FCR in-app authority. Source changes must never be reported as live provider mutations."
       ]
     },
     {
@@ -1007,10 +1016,7 @@
       "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
       "claims": [
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must state that the Workers Builds main trigger path (`deploy:api:production` -> `cloudflare:build:verify` -> `scripts/cloudflare-build-verification-only.mjs`) emits `worker_version_upload: false`, so a green Workers Build is build-verification evidence only and never deploy or Worker version evidence; the trigger command itself is provider configuration observed read-only on November 15, 2026, not proven by repository source.",
-        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep the November 2, 2026 plaintext `CF_API_TOKEN` sentence as historical with a dated correction and must frame the November 15, 2026 placeholder-stub Worker observation as a dated read-only readback; neither proves current provider state, correct bindings, or that the API Worker runs any main commit.",
-        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep canonical Worker runtime secret bindings provider-held while separating provider subscription, runtime delivery, production database state, and business outcomes into their own activation proof.",
-        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must declare exactly one Wrangler-managed review-email route, `review@foundercontrolroom.org -> founder-control-room-review-email`, while requiring independent provider readback, subaddressing verification for `review+<context-uuid>@...`, and runtime invocation proof before calling ingress live.",
-        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must state that a missing review-email Worker is bootstrapped without `addresses`, so first creation cannot implicitly reroute `review@` before secrets exist."
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep the November 2, 2026 plaintext `CF_API_TOKEN` sentence as historical with a dated correction and must frame the November 15, 2026 placeholder-stub Worker observation as a dated read-only readback; neither proves current provider state, correct bindings, or that the API Worker runs any main commit."
       ]
     },
     {
@@ -1092,6 +1098,110 @@
       "path": "src/futureyou/missionControl.ts",
       "claims": [
         "`src/futureyou/missionControl.ts`'s `buildMissionControlBrief` must add a `blindSpots` line naming the count whenever one or more `critical` or `error` severity activity events are older than 14 days and therefore excluded from `priorities`; an unresolved operational signal must never be silently dropped with no trace in the brief."
+      ]
+    },
+    {
+      "path": "src/http/routes/founderContentLifecycle.ts",
+      "claims": [
+        "`src/http/routes/founderContentLifecycle.ts` must allow only the exact `facebook/facebook` provider/platform pair, require the stored account ID to match the numeric server-owned `META_FACEBOOK_PAGE_ID`, and block nonzero Facebook media before dispatch; a configured Page ID or mocked route test does not prove a live Meta publication."
+      ]
+    },
+    {
+      "path": "src/http/routes/founderSignalEngineMcp.ts",
+      "claims": [
+        "`src/http/routes/founderSignalEngineMcp.ts` retains `invoke_founder_signal_engine` under the exact standing write-policy boundary while adding `plan_founder_signal_campaign` as an authenticated read-only local editorial tool. A submitted campaign package is USER_SUPPLIED_UNVERIFIED and grants no Buffer, HubSpot, Zapier, publication, schedule, media or model side effect.",
+        "The MCP route now also exposes authenticated `review_founder_signal_draft_handoff` as an isolated read-only tool while retaining the original invoke and campaign-plan tools; it must not use Zapier, HubSpot, provider writes or local persistence.",
+        "`src/http/routes/founderSignalEngineMcp.ts` now also exposes authenticated read-only `verify_founder_signal_public_source` without Zapier, Buffer, HubSpot, model, media or database writes; a GitHub public commit source readback never grants publishing authority."
+      ]
+    },
+    {
+      "path": "src/http/middleware/founderSignalEngineWriteGate.ts",
+      "claims": [
+        "`src/http/middleware/founderSignalEngineWriteGate.ts` routes only the named review-only campaign tool without standing-grant resolution or write-side policy audit; the downstream tool schema rejects unexpected fields. This is not a caller-supplied standing publication approval.",
+        "The write gate exempts only the specifically named read-only campaign and handoff preview tools from mutation policy processing, while the original invocation still obeys exact standing authorization and audited provider boundaries.",
+        "`src/http/middleware/founderSignalEngineWriteGate.ts` must isolate only the named read-only source verification from standing write authorization, preserving the existing separate approval and provider policy boundary for mutation."
+      ]
+    },
+    {
+      "path": "src/lib/founderSignalCampaignPlanner.ts",
+      "claims": [
+        "`src/lib/founderSignalCampaignPlanner.ts` uses existing platform/capability registry to create distinct proposed copy, relevant hashtags, media directions, 5W1H, documented founder style, and non-authorizing continuity markers. Media remains NOT_RENDERED, recent posting style requires provenance-linked provider history, and outcome/performance claims require independent live proof; reputational heuristics do not certify safety.",
+        "`src/lib/founderSignalCampaignPlanner.ts` must reject campaign proposals without a pinned public GitHub source and must withhold distribution permission when the proposed copy depends on unverified outcomes or account claims."
+      ]
+    },
+    {
+      "path": "docs/founder-signal-engine/media-reputation-mcp-v1.md",
+      "claims": [
+        "`docs/founder-signal-engine/media-reputation-mcp-v1.md` must separate source proposal, approved rendered media, exact founder review, Buffer draft-only native readback, HubSpot/FCR receipts, and provider-native outcome evidence; no planning output can promote itself to live publication or business growth.",
+        "The media handoff documented in `docs/founder-signal-engine/media-reputation-mcp-v1.md` is only a self-attested source, licensed-media and draft-shape review; actual bytes, legal rights, live accounts, founder approval, Buffer-native draft and business outcomes must be independently proven.",
+        "`docs/founder-signal-engine/media-reputation-mcp-v1.md` must state public GitHub commit readback is time-bounded and independently verified for existence only, not proof of source claim, rendered/licensed media, account permission, Buffer draft, business impact, merge or deployment.",
+        "`docs/founder-signal-engine/media-reputation-mcp-v1.md` must distinguish local byte-integrity matching from separately authenticated media storage, origin, decoder, licensing and visual inspection; no media validation grants draft/publish authority.",
+        "`docs/founder-signal-engine/media-reputation-mcp-v1.md` separates a mock-injected authenticated reader contract from a real audited asset storage reader, provenance and rights evidence, decoder and visual inspection, founder review and native Buffer provider readback. Passing mock unit tests cannot prove storage, brand safety or publication.",
+        "`docs/founder-signal-engine/media-reputation-mcp-v1.md` now distinguishes real local FFmpeg file-byte readback and a conditional real-render integration test from rights/decoder/brand review, authenticated external asset storage, founder approval, and Buffer-native delivery; R2 had no buckets in the observed account and Supabase discovery was unverified."
+      ]
+    },
+    {
+      "path": "src/lib/founderSignalDraftHandoff.ts",
+      "claims": [
+        "`src/lib/founderSignalDraftHandoff.ts` must rebuild a canonical campaign, hold stale or reputation-blocked drafts, accept only bounded public-safe media references, and call the existing first-party publisher validator in mode draft. It never verifies media bytes or rights and returns handoffReady false, no Buffer/local-draft, schedule, publish, or provider authority.",
+        "`src/lib/founderSignalDraftHandoff.ts` portfolio review must hold missing or mismatched server-supplied product profile, pinned brand source, destination, or GitHub event/claim; it reuses the canonical offline draft preview, emits only a deterministic review key, requires independent evidence and grants no publication authority."
+      ]
+    },
+    {
+      "path": "src/lib/founderSignalPublicSourceCheck.ts",
+      "claims": [
+        "`src/lib/founderSignalPublicSourceCheck.ts` must verify exact owned public GitHub repository visibility and immutable commit SHA/permalink using bounded GET-only GitHub API reads, never trust caller-supplied public/source proofs, and always distinguish exact commit existence from deployed features, outcomes, visual media and release authority."
+      ]
+    },
+    {
+      "path": "src/lib/founderSignalMediaByteCheck.ts",
+      "claims": [
+        "`src/lib/founderSignalMediaByteCheck.ts` implements only a bounded offline stream hash/PNG-JPEG-WebP-MP4 signature check, not trusted source identity, full media decoding, copyrights/usage rights, content-safety verification, founder approval, Buffer/provider actions, production Media Router wiring or permission to publish."
+      ]
+    },
+    {
+      "path": "src/lib/founderSignalAuthenticatedMediaReader.ts",
+      "claims": [
+        "`src/lib/founderSignalAuthenticatedMediaReader.ts` supplies an isolated dependency-injected, read-only media reader bridge. It requires a server-owned principal/workspace/project, promoted same-project FCR asset registry record, asserted commercial-use permission and domain authority receipt, immutable object version, matching metadata SHA and exact streamed byte count/hash. It never grants media uploads, Buffer draft writes, scheduling, publication or account authority; no live storage adapter is implemented.",
+        "`src/lib/founderSignalAuthenticatedMediaReader.ts` must reject media snapshots unless a server-owned reader has authorized the exact principal and project scope plus promoted registry rights and immutable version-bound byte integrity; this local result never authorizes Buffer drafts or publishing."
+      ]
+    },
+    {
+      "path": "src/lib/founderSignalLocalRenderInspection.ts",
+      "claims": [
+        "`src/lib/founderSignalLocalRenderInspection.ts` verifies local FFmpeg MP4 output bytes against its renderer receipt and explicit server-owned output directory, rejects traversal, symlinks, modified files and digest/size mismatches, and returns only LOCAL_FFMPEG_RECEIPT_BYTE_MATCH__NOT_RELEASE_PROOF without any rights, publication, media upload or provider authority.",
+        "`src/lib/founderSignalLocalRenderInspection.ts` must reject local MP4 readback when the trusted root is missing or the target is an alias or symlink and must verify the versioned receipt byte count and SHA-256 without granting publication authority."
+      ]
+    },
+    {
+      "path": "src/lib/mediaFfmpegRender.ts",
+      "claims": [
+        "The existing `src/lib/mediaFfmpegRender.ts` local renderer remains the independent receipt producer: its generated MP4 and FFprobe/sha256 receipt can now be tested against a separate read-only FSE byte-inspection bridge, but neither code path proves release permission or social distribution."
+      ]
+    },
+    {
+      "path": "src/services/mondayPortfolioOrientation.ts",
+      "claims": [
+        "A passing Monday orientation receipt cannot become VERIFIED without a verified signature, valid exact commit SHA, registered repository/provider identity and a separately observed matching default-branch head; missing head evidence remains UNKNOWN and a mismatching observed head makes a passing signed receipt STALE.",
+        "The Monday orientation loader pages active projects and queries the newest receipt and highest-priority open finding for each project rather than relying on a portfolio-wide 500-row cap; head-observation availability is separate from runtime proof, and no provider mutation, deployment or email-delivery authority follows."
+      ]
+    },
+    {
+      "path": "public/index.html",
+      "claims": [
+        "Public product and source links must preserve the no-account entry, separate signup route and private founder controls. Link presence does not prove destination availability or production deployment."
+      ]
+    },
+    {
+      "path": ".github/workflows/fcr-live-visual-witness.yml",
+      "claims": [
+        "Exact-head fixture browser proof is separate from manually requested anonymous live observation. The live lane uploads only a bounded numeric receipt, not raw live screenshots, traces, private content or release proof."
+      ]
+    },
+    {
+      "path": "public/control-room/app.js",
+      "claims": [
+        "The Council badge must label availability not checked rather than inventing a live online count."
       ]
     }
   ]
