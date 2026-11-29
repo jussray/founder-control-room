@@ -16,3 +16,11 @@ Claude Code: local instructions and applicable skill; supported compaction/cachi
 Claude context/continuation guidance: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/prompt-templates-and-variables
 OpenAI pricing distinctions: https://platform.openai.com/pricing/
 Verify current host-specific behavior before enabling controls. These sources inform design, not measured portfolio savings.
+
+## Latency acceptance and cross-provider benchmarking (v1.3)
+
+Record time_to_first_useful_ms (first correct actionable answer or independently useful result), time_to_verified_completion_ms (all acceptance criteria and required gates satisfied), and tool_wait_ms when observable. Include retries, setup, verification, queue time and delegated work in completion wall time; overlapping calls count once in elapsed wall time. Distinguish incomplete/censored tasks from accepted completions. Missing clocks remain UNKNOWN.
+
+For within-host comparisons use the matched protocol above. For cross-provider comparisons, keep task fixtures, acceptance rubric, permissions, tool capability and cache state comparable; explicitly record provider/model/version, region/network conditions where available, and differences in execution environment. Do not pool materially different task classes or cold/warm conditions. Report median and p95 latency with sample count and success/quality/gate-pass rates; report incomplete observations and failed attempts separately. Compare cost and tokens only with documented compatible units. A quick partial reply is not a completed task.
+
+Promote a latency optimization only when mandatory gates remain satisfied and quality and completion rates do not regress under predeclared acceptance criteria. Set an explicit speed target before authorized measurement; no claim of beating DeepSeek or another host from a single anecdote, synthetic fixture, policy change or unavailable telemetry. Use existing sanitized timing records or synthetic fixtures first; no paid benchmarks, private prompt exports or external data transfers without separate approval.
