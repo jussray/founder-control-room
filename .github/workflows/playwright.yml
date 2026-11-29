@@ -295,6 +295,8 @@ jobs:
       PUBLIC_URL: https://foundercontrolroom.org
 
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
       - name: Check out trusted witness source
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:

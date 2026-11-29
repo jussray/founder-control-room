@@ -1187,15 +1187,51 @@
       ]
     },
     {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must recognize only leading explicit remember or /remember requests, optionally preceded by /aware or /5w1h, and route to the existing continuity command without treating incidental slash markers or questions as consent. Routing does not authenticate the requester or grant permission to persist data."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must require the continuity-proof-ledger capability in the validated Chief AI plan for an explicit remember goal, require 5W1H and authorized persistence/readback or NOT_PERSISTED, and keep executionAllowed false. This is routing only, not runtime memory ingestion or authorization."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` recognizes bounded leading conversational remember forms including And remember, Btw remember, Also remember, Begin and remember, and Continue and remember, without routing quoted commands, negative requests, questions or arbitrary incidental mentions as memory intent. Routing remains advisory and cannot authorize persistence."
+      ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted."
+      ]
+    },
+    {
       "path": ".github/workflows/ci.yml",
       "claims": [
-        "`.github/workflows/ci.yml` must run the immutable-SHA-pinned `refresh-git-security` composite action before each of its ten repository checkout steps; the action verifies the official Git 2.56.1 source tarball SHA-256 and requires `/usr/local/bin/git` to report exactly `git version 2.56.1`. This proves only the covered Ubuntu CI jobs, not other workflows, runners, containers, or bundled Git copies."
+        "`.github/workflows/ci.yml` must invoke the immutable-SHA-pinned Git security action before each of its ten checkout steps, verify the upstream Git 2.56.1 source checksum and require the installed executable version. Source coverage is not hosted-run proof."
       ]
     },
     {
       "path": ".github/workflows/playwright.yml",
       "claims": [
-        "`.github/workflows/playwright.yml` must run the immutable-SHA-pinned `refresh-git-security` composite action before its first repository checkout; the action verifies the official Git 2.56.1 source tarball SHA-256 and requires `/usr/local/bin/git` to report exactly `git version 2.56.1`. This proves only the covered Ubuntu Playwright job, not other workflows, runners, containers, or bundled Git copies."
+        "`.github/workflows/playwright.yml` must invoke the immutable-SHA-pinned Git security action before the first checkout in both the Playwright and production witness jobs; later checkouts inherit the verified path. Source coverage does not establish browser or production proof."
+      ]
+    },
+    {
+      "path": ".github/actions/refresh-git-security/action.yml",
+      "claims": [
+        "`.github/actions/refresh-git-security/action.yml` must normalize regional Ubuntu mirror URLs including apt-mirrors.txt, preserve repository trust configuration, bound acquisition retries and timeouts, verify the pinned source checksum and reject a mismatched Git executable or version."
       ]
     }
   ]
