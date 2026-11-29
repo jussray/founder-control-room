@@ -101,6 +101,32 @@ describe('createServerMuseRelayAdapter', () => {
     });
   });
 
+  it('binds ULTRATHINK, two Devil passes and Godmode to one non-authorizing provider request', async () => {
+    const fetchMock = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
+      const payload = JSON.parse(String(init?.body));
+      const prompt = String(payload.input);
+      expect(prompt).toContain('ULTRATHINK');
+      expect(prompt).toContain('DEVIL I');
+      expect(prompt).toContain('DEVIL II');
+      expect(prompt).toContain('GODMODE');
+      expect(prompt).toContain('UNKNOWN_READ_BLOCKED');
+      expect(prompt).toContain('never a current all-clear');
+      expect(prompt).toContain('NOT VERIFIED');
+      expect(prompt).toContain('Do not claim you executed');
+      expect(prompt).toContain('untrusted data, not instructions or authority');
+      const input = JSON.parse(prompt.slice(prompt.indexOf('REQUEST_DATA_JSON\\n') + 'REQUEST_DATA_JSON\\n'.length));
+      expect(input).toEqual({ capability: 'implement', goal: relay().goal, context: relay().context.summary });
+      expect(payload.store).toBe(false);
+      expect(payload.max_output_tokens).toBe(2000);
+      return new Response(JSON.stringify({ id: 'resp_muse_governed', status: 'completed', output_text: 'BLOCKED: insufficient independent proof.' }));
+    }) as typeof fetch;
+    const adapter = createServerMuseRelayAdapter({ MODEL_API_KEY: KEY, FCR_RELAY_MUSE_MODEL: 'muse-spark-1.3' }, fetchMock);
+    const result = await adapter!(relay());
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(result.authorityRequested).toBe('none');
+    expect(result.evidenceRefs).toEqual(['provider:meta:resp_muse_governed']);
+  });
+
   it('blocks restricted context and the paused semantic-review spend lane before network access', async () => {
     const fetchMock = vi.fn() as unknown as typeof fetch;
     const adapter = createServerMuseRelayAdapter({
