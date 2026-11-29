@@ -437,11 +437,12 @@
         const response = await api('/approvals/' + encodeURIComponent(selection.missionId) + '/patch', {
           method:'POST',body:JSON.stringify({...candidate,idempotencyKey,message:selection.message}),
         });
-        stageReceipt.textContent = JSON.stringify(response,null,2);
-        const receipt = response.result && typeof response.result === 'object' ? response.result : response;
-        if (!/^[a-f0-9]{40}$/i.test(receipt.commitSha ?? '')) throw new Error('No commit receipt. Check mission before retry.');
-        nodes.readRef.value = receipt.branch || selection.branch;
-        nodes.terminalHead.value = receipt.commitSha.toLowerCase();
+        // Keep the same idempotency key if independent readback fails.
+        const { verifyRepairCommit } = await import('./staged-repair.mjs');
+        const proof = await verifyRepairCommit(api, selection, candidate, response);
+        stageReceipt.textContent = JSON.stringify({...response,sourceProof:proof},null,2);
+        nodes.readRef.value = proof.branch;
+        nodes.terminalHead.value = proof.commitSha;
         resetTerminalRead();
         stagedRepair = null;
       } catch (error) { stageReceipt.textContent = 'Submission unresolved: ' + error.message + ' — inspect mission evidence before retrying.'; }

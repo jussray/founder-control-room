@@ -409,6 +409,8 @@ async function runGuardedTerminalProof(page) {
   const stagedResult = JSON.parse(await waitForText(page,'#stage-receipt','"commitSha"'));
   assert(stagedResult.ok === true && /^[a-f0-9]{40}$/.test(stagedResult.commitSha),
     'guarded staged-repair route returned a commit receipt');
+  assert(stagedResult.sourceProof?.sourceReadback === 'verified_exact_commit' && stagedResult.sourceProof.commitSha === stagedResult.commitSha,
+    'independent exact-commit content readback succeeded');
   const stagedHead = repoAfterPatch.branches.get('terminal-proof');
   assert(stagedHead.sha === stagedResult.commitSha && stagedHead.sha !== patchedHead,
     'mission branch moved to the independently verified staged commit');

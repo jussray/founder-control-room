@@ -40,3 +40,14 @@ export async function stageExactRepair(input) {
     },
   };
 }
+
+// Independently read back immutable committed bytes using the registered provider.
+export async function verifyRepairCommit(request, selection, candidate, response) {
+  const receipt=response?.result && typeof response.result==='object'?response.result:response;
+  if ((response?.ok!==true && response?.idempotent!==true) || !/^[a-f0-9]{40}$/i.test(receipt?.commitSha??'') || /^0{40}$/.test(receipt.commitSha) || receipt.branch!==selection.branch || receipt.commitSha.toLowerCase()===selection.sourceSha.toLowerCase()) throw new Error('Missing or mismatched mission commit receipt.');
+  const commitSha=receipt.commitSha.toLowerCase();
+  const change=candidate.changes[0];
+  const data=await request('/projects/'+encodeURIComponent(selection.slug)+'/file?path='+encodeURIComponent(change.path)+'&ref='+commitSha);
+  if(data?.ref!==commitSha || data.path!==change.path || data.content!==change.content) throw new Error('Committed source readback mismatch.');
+  return {commitSha,branch:receipt.branch,path:change.path,sourceReadback:'verified_exact_commit',missionPin:response.warning||receipt.warning?'warning':'not_independently_verified',tests:'not_verified',deployment:'not_verified'};
+}
