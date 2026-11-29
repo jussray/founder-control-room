@@ -1,5 +1,9 @@
 # Muse Operator Contract
 
+## Token budget
+
+Apply [Control Room Token-Efficient Execution](../.agents/skills/control-room-token-efficient-execution/SKILL.md) before material work. Reuse exact-head receipts, bound duplicate council reads and terminal retries, and keep all independent drift and proof gates. Report provider usage as UNKNOWN when unavailable.
+
 Status: active control-room documentation.
 
 This file governs Muse participation in this repository. It does not grant credentials, provider access, merge authority, deploy authority, database authority, DNS authority, publication authority, spending authority, or founder approval.
