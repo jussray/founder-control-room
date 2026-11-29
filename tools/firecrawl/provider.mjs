@@ -1,23 +1,8 @@
+import { normalizeCandidateUrl } from './source-url.mjs';
 // Server-side only. The caller must enforce authenticated authority, public-data
 // consent and a durable credit budget before supplying approved: true.
 // Never pass raw case records, private repository content or customer data.
 const ENDPOINT = 'https://api.firecrawl.dev/v2/search';
-
-function candidateUrl(value) {
-  if (typeof value !== 'string' || value.length > 2048) return null;
-  try {
-    const url = new URL(value);
-    const host = url.hostname.toLowerCase();
-    if (url.protocol !== 'https:' || url.username || url.password || url.port ||
-        !host.includes('.') || host.endsWith('.') || host.endsWith('.local') ||
-        host.endsWith('.internal') || /^[0-9.]+$/.test(host) ||
-        host === 'localhost' || host.endsWith('.localhost')) return null;
-    // Drop query and fragment to avoid preserving credentials or tracking IDs.
-    url.search = '';
-    url.hash = '';
-    return url.href;
-  } catch { return null; }
-}
 
 function text(value, limit) {
   return typeof value === 'string' ? value.slice(0, limit) : '';
@@ -58,7 +43,7 @@ export async function searchPublicEvidence(input, config, fetcher = globalThis.f
   const sources = [];
   const seen = new Set();
   for (const item of payload.data.web.slice(0, 100)) {
-    const url = candidateUrl(item?.url);
+    const url = normalizeCandidateUrl(item?.url);
     if (!url || seen.has(url)) continue;
     seen.add(url);
     sources.push({
