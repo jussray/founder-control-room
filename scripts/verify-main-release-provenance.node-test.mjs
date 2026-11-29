@@ -536,3 +536,42 @@ test('historical main release audit uses full commit history and cannot replace 
   assert.match(workflow, /node scripts\/verify-main-release-ratification-extension\.mjs/);
   assert.match(workflow, /node --test scripts\/verify-main-release-provenance\.node-test\.mjs/);
 });
+
+
+test('a direct-main tip does not excuse an unreviewed first-parent predecessor', async () => {
+  const fetchImpl = async (url) => {
+    const value = String(url);
+    if (value.endsWith('/branches/main')) return response({ commit: { sha: SHA } });
+    if (value.endsWith('/commits/' + SHA + '/pulls') || value.endsWith('/commits/' + DIRECT + '/pulls')) return response([]);
+    if (value.endsWith('/commits/' + SHA)) return response({ sha: SHA, parents: [{ sha: DIRECT }] });
+    if (value.endsWith('/commits/' + DIRECT)) return response({ sha: DIRECT, parents: [{ sha: TERMINAL }] });
+    if (value.includes('/actions/runs?')) return response({ workflow_runs: value.includes('head_sha=' + SHA) ? [provenanceRun({ run_attempt: 1 })] : [] });
+    if (value.includes('/actions/runs/123456/attempts/1/jobs')) return response({ total_count: 1, jobs: [{
+      name: 'Main release provenance', head_sha: SHA, run_id: 123456, run_attempt: 1, status: 'completed', conclusion: 'success',
+      steps: [{ name: 'Verify release provenance against live GitHub state', status: 'completed', conclusion: 'success' }],
+    }] });
+    return response({}, 404);
+  };
+  const result = await observeMainReleaseProvenance({ repository: 'jussray/founder-control-room', targetSha: SHA, terminalRatifiedTip: TERMINAL, fetchImpl, token: '' });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'unreviewed_first_parent_successor');
+  assert.equal(result.successorSha, DIRECT);
+});
+
+test('a successful workflow with skipped release verification is not direct-main proof', async () => {
+  const fetchImpl = async (url) => {
+    const value = String(url);
+    if (value.endsWith('/branches/main')) return response({ commit: { sha: SHA } });
+    if (value.endsWith('/commits/' + SHA + '/pulls')) return response([]);
+    if (value.endsWith('/commits/' + SHA)) return response({ sha: SHA, parents: [{ sha: TERMINAL }] });
+    if (value.includes('/actions/runs?')) return response({ workflow_runs: [provenanceRun({ run_attempt: 1 })] });
+    if (value.includes('/actions/runs/123456/attempts/1/jobs')) return response({ total_count: 1, jobs: [{
+      name: 'Main release provenance', head_sha: SHA, run_id: 123456, run_attempt: 1, status: 'completed', conclusion: 'success',
+      steps: [{ name: 'Verify release provenance against live GitHub state', status: 'completed', conclusion: 'skipped' }],
+    }] });
+    return response({}, 404);
+  };
+  const result = await observeMainReleaseProvenance({ repository: 'jussray/founder-control-room', targetSha: SHA, terminalRatifiedTip: TERMINAL, fetchImpl, token: '' });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'trusted_verifier_step_unobserved');
+});
