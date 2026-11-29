@@ -1,13 +1,7 @@
 name: AI Skills README paths
 on:
   pull_request:
-    paths:
-      - '.ai-skills/**'
-      - 'src/lib/founderControlDecision.ts'
-      - 'scripts/verify-ai-skills-readme-paths.mjs'
-      - 'test/verify-ai-skills-readme-paths.test.mjs'
-      - '.github/workflows/ai-skills-readme-paths.yml'
-      - 'package.json'
+    branches: [main]
   push:
     paths:
       - '.ai-skills/**'
