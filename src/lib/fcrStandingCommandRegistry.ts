@@ -214,7 +214,7 @@ function normalizedGoal(goal: string): string {
 export function isExplicitRememberGoal(rawGoal: string): boolean {
   const goal = rawGoal.trim();
   return !goal.endsWith('?') &&
-    /^(?:(?:\/aware|\/5w1h)\s+)*(?:please\s+)?\/?remember(?=$|[\s:,.])/i.test(goal);
+    /^(?:(?:\/aware|\/5w1h)\s+)*(?:(?:begin|cont|continue)\s+and\s+|(?:and|also|btw|by the way)(?:\s*[:,])?\s+)?(?:please\s+)?\/?remember(?=$|[\s:,.])/i.test(goal);
 }
 
 function explicitCommandIdsFromGoal(goal: string): string[] {
