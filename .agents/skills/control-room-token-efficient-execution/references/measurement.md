@@ -1,0 +1,18 @@
+# Measurement and rollout protocol
+
+## Controlled comparison
+Run matched baseline and candidate tasks using the same fixture, model version, permissions, tool access, acceptance rubric and cache state. Randomize order where practical; separate cold and warm runs. Include debugging, repository review, design QA, data analysis, simple answers and continuation tasks. Record every attempt, including retries, tools and subagents; do not omit failures.
+
+## Minimal sanitized record
+Record pair_id, task_class, variant, provider, model_version, fixture_revision, cache_state, input_tokens_total, output_tokens_total, provider_total_tokens, cached_input_tokens, reasoning_tokens, actual_cost, currency, elapsed_ms, attempt_count, tool_calls, delegated_runs, success, quality_pass, mandatory_gates_pass, evidence_ref, unknown_fields. Normalize provider counters using current documentation; cached and reasoning tokens may be subsets, not additive totals. Missing telemetry is UNKNOWN, not zero. Do not capture raw prompts, credentials, private records or payloads.
+
+## Decision
+Compare aggregate tokens and cost per accepted successful task, task success rate, quality, rework and latency using comparable pairs; include failed attempts in the numerator. Do not promote with failed mandatory gates, quality regressions, worse completion or incomplete evidence. Establish tolerances from approved real measurements. Bind results to model, fixture and exact skill revision. No unapproved spend.
+
+## Host routing
+Claude Code: local instructions and applicable skill; supported compaction/caching and usage reports only. Codex/ChatGPT: repository instructions and available local skills. Muse: existing Muse operator contract, authorized provider mode, unknown telemetry when unavailable. Product Design: normal supported workflow, approved brand/source references and visual QA. Data: personal working conventions, authoritative metric definitions and validation. Other agents: reviewed portable copy without new privileges or subscriptions. A repository file does not establish native plugin installation.
+
+## Public source notes
+Claude context/continuation guidance: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/prompt-templates-and-variables
+OpenAI pricing distinctions: https://platform.openai.com/pricing/
+Verify current host-specific behavior before enabling controls. These sources inform design, not measured portfolio savings.
