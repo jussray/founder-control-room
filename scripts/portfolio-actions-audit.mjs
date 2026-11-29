@@ -157,8 +157,11 @@ export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
     });
   }
   if (state === 'BLOCKED') {
+    const rateBlocked = reason === 'GITHUB_READ_RATE_LIMITED';
     const accessBlocked = /^(PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED|GITHUB_READ_STATUS_(401|403))$/.test(reason || '');
-    propose({ scope: 'installation' }, 'BLOCKED', accessBlocked
+    propose({ scope: 'installation' }, 'BLOCKED', rateBlocked
+      ? [0, 'REOBSERVE_AFTER_RATE_LIMIT', 'Respect the provider cooldown and retry the read-only audit only after quota recovery.']
+      : accessBlocked
       ? [0, 'RESTORE_AUDIT_READ_ACCESS', 'Restore the approved read-only audit connection without exposing or inventing credentials, then rerun the audit.']
       : [0, 'INSPECT_BLOCKED_AUDIT', 'Inspect the bound workflow failure and restore a complete read-only audit receipt.']);
   } else if (state === 'INCOMPLETE_COVERAGE') {
@@ -227,7 +230,9 @@ export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
       }
     } else {
       propose(subject, observedState,
-        FOLLOW_UP[observedState] || [3, 'RESOLVE_UNKNOWN_AUDIT_STATE', 'Resolve the unknown audit state before reusing the evidence.']);
+        item.blocker === 'GITHUB_READ_RATE_LIMITED'
+          ? [2, 'REOBSERVE_AFTER_RATE_LIMIT', 'Keep current state unknown until a fresh provider read succeeds.']
+          : FOLLOW_UP[observedState] || [3, 'RESOLVE_UNKNOWN_AUDIT_STATE', 'Resolve the unknown audit state before reusing the evidence.']);
     }
   }
   if (candidates.length === 0) {
@@ -299,7 +304,111 @@ function summarizeFailedJobs(payload, expectedHead, failure) {
   return result;
 }
 
-function selfTest() {
+// One installation quota is shared by all reads. Serialize requests and retain
+// a common cooldown; do not rotate credentials or retry ordinary permission failures.
+function createRateAwareApi(request, { now = Date.now, sleep = ms => new Promise(resolve => setTimeout(resolve, ms)) } = {}) {
+  let cooldownUntil = 0;
+  let queue = Promise.resolve();
+  const maxWait = 30_000;
+  async function read(path) {
+    const started = now();
+    for (let attempt = 0; attempt < 3; attempt++) {
+      const delay = Math.max(0, cooldownUntil - now());
+      if (delay > maxWait - (now() - started)) throw new Error('GITHUB_READ_RATE_LIMITED');
+      if (delay > 0) await sleep(delay);
+      const response = await request(path);
+      if (response.ok) return response.json();
+      const header = name => response.headers?.get(name) ?? null;
+      const remaining = header('x-ratelimit-remaining');
+      const retryAfter = header('retry-after');
+      let secondary = false;
+      if (response.status === 403 && remaining !== '0' && retryAfter === null) {
+        try {
+          const payload = await response.json();
+          secondary = typeof payload?.message === 'string' && /secondary rate limit|rate limit exceeded/i.test(payload.message);
+        } catch { /* an unreadable 403 is not evidence of throttling */ }
+      }
+      const limited = response.status === 429 || (response.status === 403 && (remaining === '0' || retryAfter !== null || secondary));
+      if (!limited) throw new Error('GITHUB_READ_STATUS_' + response.status);
+      const observed = now();
+      const retryMs = retryAfter !== null && /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000
+        : retryAfter !== null ? Date.parse(retryAfter) - observed : NaN;
+      const reset = header('x-ratelimit-reset');
+      const resetMs = remaining === '0' && reset !== null && /^\d+$/.test(reset) ? Number(reset) * 1000 - observed : NaN;
+      const valid = [retryMs, resetMs].filter(ms => Number.isFinite(ms) && ms > 0);
+      const delayMs = valid.length ? Math.max(...valid, 1000 * 2 ** attempt) : 60_000 * 2 ** attempt;
+      cooldownUntil = Math.max(cooldownUntil, observed + delayMs);
+      if (attempt === 2 || cooldownUntil - started > maxWait) throw new Error('GITHUB_READ_RATE_LIMITED');
+    }
+    throw new Error('GITHUB_READ_RATE_LIMITED');
+  }
+  return path => {
+    const pending = queue.then(() => read(path));
+    queue = pending.catch(() => {});
+    return pending;
+  };
+}
+
+// History is a separate stale observation, never a substitute for current evidence.
+// Private aliases intentionally rotate per run, so never link them across receipts.
+function retainPublicHistory(items, prior, history) {
+  if (history.state !== 'PRIOR_RECEIPT_MATCHED' || !Array.isArray(prior?.items)) return;
+  const historicalStates = new Set(['FAILED_EXACT_HEAD', 'PENDING_EXACT_HEAD', 'CANCELLED_EXACT_HEAD', 'OBSERVED_CHECKS_ONLY',
+    'NO_EXACT_HEAD_ACTION_EVIDENCE', 'NO_SUCCESSFUL_EXACT_HEAD_RUN', 'INCOMPLETE_EXACT_HEAD_COVERAGE', 'STALE_SOURCE_30D']);
+  for (const item of items) {
+    if (item.visibility !== 'public' || item.state !== 'UNKNOWN_READ_BLOCKED' || !/^[-\w.]+\/[-\w.]+$/.test(item.repository)) continue;
+    const matches = prior.items.filter(old => old?.visibility === 'public' && old.repository === item.repository);
+    if (matches.length !== 1) continue;
+    const previous = matches[0];
+    const source = previous.state === 'UNKNOWN_READ_BLOCKED' ? previous.lastKnownObservation
+      : { head: previous.head, state: previous.state, observedAt: prior.observedAt };
+    if (!source || !/^[a-f0-9]{40}$/.test(source.head || '') || !historicalStates.has(source.state) ||
+      !Number.isFinite(Date.parse(source.observedAt)) || Date.parse(source.observedAt) > Date.parse(prior.observedAt)) continue;
+    item.lastKnownObservation = { head: source.head, state: source.state, observedAt: source.observedAt,
+      fresh: false, mutationAuthorized: false };
+  }
+}
+
+async function rateLimitRegression() {
+  let now = 100000, calls = 0;
+  const waits = [];
+  const reply = (status, headers = {}) => ({ status, ok: status === 200, headers: { get: key => headers[key] ?? null }, json: async () => ({ ok: true }) });
+  const sleep = async ms => { waits.push(ms); now += ms; };
+  const api = createRateAwareApi(async () => ++calls === 1 ? reply(403, { 'retry-after': '2' }) : reply(200), { now: () => now, sleep });
+  assert.deepEqual(await api('/one'), { ok: true });
+  assert.deepEqual(waits, [2000]);
+  assert.equal(calls, 2);
+  calls = 0;
+  const blocked = createRateAwareApi(async () => { calls++; return reply(403, { 'x-ratelimit-remaining': '0', 'x-ratelimit-reset': String(Math.ceil(now / 1000) + 3600) }); }, { now: () => now, sleep });
+  await assert.rejects(Promise.all([blocked('/one'), blocked('/two')]), /GITHUB_READ_RATE_LIMITED/);
+  await assert.rejects(blocked('/three'), /GITHUB_READ_RATE_LIMITED/);
+  assert.equal(calls, 1, 'one provider throttle must stop further queued requests until reset');
+  calls = 0;
+  const denied = createRateAwareApi(async () => { calls++; return reply(403); }, { now: () => now, sleep });
+  await assert.rejects(denied('/forbidden'), /GITHUB_READ_STATUS_403/);
+  assert.equal(calls, 1);
+  calls = 0;
+  const noHeader = createRateAwareApi(async () => { calls++; return reply(429); }, { now: () => now, sleep });
+  await assert.rejects(noHeader('/limited'), /GITHUB_READ_RATE_LIMITED/);
+  await assert.rejects(noHeader('/next'), /GITHUB_READ_RATE_LIMITED/);
+  assert.equal(calls, 1);
+  const prior = { observedAt: '2026-01-01T00:00:00Z', items: [{ repository: 'jussray/example', visibility: 'public', head: 'a'.repeat(40), state: 'FAILED_EXACT_HEAD' }, { repository: 'private-aaaaaaaaaaaa', visibility: 'private', head: null, state: 'FAILED_EXACT_HEAD' }] };
+  const items = [{ repository: 'jussray/example', visibility: 'public', state: 'UNKNOWN_READ_BLOCKED' }, { repository: 'private-aaaaaaaaaaaa', visibility: 'private', state: 'UNKNOWN_READ_BLOCKED' }];
+  retainPublicHistory(items, prior, { state: 'PRIOR_RECEIPT_MATCHED' });
+  assert.equal(items[0].state, 'UNKNOWN_READ_BLOCKED');
+  assert.equal(items[0].lastKnownObservation.state, 'FAILED_EXACT_HEAD');
+  assert.equal(items[0].lastKnownObservation.fresh, false);
+  assert.equal(items[1].lastKnownObservation, undefined);
+  const next = [{ repository: 'jussray/example', visibility: 'public', state: 'UNKNOWN_READ_BLOCKED' }];
+  retainPublicHistory(next, { observedAt: '2026-01-02T00:00:00Z', items }, { state: 'PRIOR_RECEIPT_MATCHED' });
+  assert.equal(next[0].lastKnownObservation.observedAt, prior.observedAt);
+  const unbound = [{ repository: 'jussray/example', visibility: 'public', state: 'UNKNOWN_READ_BLOCKED' }];
+  retainPublicHistory(unbound, prior, { state: 'HISTORY_UNAVAILABLE' });
+  assert.equal(unbound[0].lastKnownObservation, undefined);
+}
+
+async function selfTest() {
+  await rateLimitRegression();
   const base = { archived: false, workflowCount: 1, runs: [], head: 'a'.repeat(40),
     headCommittedAt: new Date().toISOString(), now: Date.now(), truncated: false };
   assert.equal(assess(base), 'NO_EXACT_HEAD_ACTION_EVIDENCE');
@@ -489,7 +598,7 @@ function selfTest() {
 }
 
 async function main() {
-  if (process.argv.includes('--self-test')) { selfTest(); return; }
+  if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
   const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '46');
   const observedAt = new Date().toISOString();
@@ -508,23 +617,16 @@ async function main() {
     if (!token) throw new Error('PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED');
     if (!Number.isInteger(expectedMinimum) || expectedMinimum < 1 || expectedMinimum > 2000) throw new Error('INVALID_EXPECTED_MINIMUM');
     const root = 'https://api.github.com';
-    async function api(path) {
-      const controller = new AbortController();
-      const timer = setTimeout(() => controller.abort(), 12_000);
-      try {
-        const response = await fetch(root + path, {
-          signal: controller.signal,
-          headers: {
-            Authorization: 'Bearer ' + token,
-            Accept: 'application/vnd.github+json',
-            'X-GitHub-Api-Version': '2022-11-28',
-            'User-Agent': 'fcr-portfolio-actions-truth'
-          }
-        });
-        if (!response.ok) throw new Error('GITHUB_READ_STATUS_' + response.status);
-        return await response.json();
-      } finally { clearTimeout(timer); }
-    }
+    const api = createRateAwareApi(path => fetch(root + path, {
+      signal: AbortSignal.timeout(12_000),
+      redirect: 'error',
+      headers: {
+        Authorization: 'Bearer ' + token,
+        Accept: 'application/vnd.github+json',
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'fcr-portfolio-actions-truth'
+      }
+    }));
     // Read one prior trusted-main audit artifact with the same read-only token.
     // Failure to retrieve history must never hide current failures or imply novelty.
     if (process.env.GITHUB_REPOSITORY === HISTORY_REPO && /^[1-9][0-9]*$/.test(process.env.GITHUB_RUN_ID || '')) {
@@ -624,7 +726,7 @@ async function main() {
             actionResponse.total_count > runs.length });
       } catch (error) {
         result.state = 'UNKNOWN_READ_BLOCKED';
-        result.blocker = error instanceof Error && /^GITHUB_READ_STATUS_\d+$/.test(error.message)
+        result.blocker = error instanceof Error && /^(GITHUB_READ_STATUS_\d+|GITHUB_READ_RATE_LIMITED)$/.test(error.message)
           ? error.message : 'READ_OR_VALIDATION_UNAVAILABLE';
       }
       return result;
@@ -671,7 +773,7 @@ async function main() {
       : needsAttention.length > 0 ? 'ATTENTION' : 'OBSERVED_CHECKS_ONLY';
     reason = accessible < expectedMinimum ? 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY' : '';
   } catch (error) {
-    reason = error instanceof Error && /^(AUDIT_DID_NOT_PRODUCE_RECEIPT$|PORTFOLIO_|INVALID_|INSTALLATION_|GITHUB_READ_STATUS_)/.test(error.message)
+    reason = error instanceof Error && /^(AUDIT_DID_NOT_PRODUCE_RECEIPT$|PORTFOLIO_|INVALID_|INSTALLATION_|GITHUB_READ_STATUS_|GITHUB_READ_RATE_LIMITED$)/.test(error.message)
       ? error.message : 'PORTFOLIO_AUDIT_UNAVAILABLE';
   }
   const counts = Object.fromEntries([...new Set(items.map((i) => i.state))].sort().map((s) => [
@@ -700,11 +802,13 @@ async function main() {
       'Passing checks are NOT proof of successful deployed actions',
       'At most 20 public failed attempts receive job metadata triage; categories are hypotheses, not root-cause proof; logs are not exported',
       'Private names use per-run pseudonyms; private branch names and head SHAs are omitted',
+      'Rate-limited reads stay unknown; last-known public observations from a bound prior receipt remain explicitly stale and non-authorizing',
       'Recurrence is limited to the previous retained trusted-main receipt and does not suppress unresolved failures or reserve execution'
     ]
   };
   Object.assign(document, buildAuditHandoff(document, process.env));
   document.repairHistory = reconcileRepairHistory(document, priorReceipt, priorBinding);
+  retainPublicHistory(document.items, priorReceipt, document.repairHistory);
   document.evidenceFingerprint = hash(document);
   await mkdir('artifacts/portfolio-actions-audit', { recursive: true });
   await writeFile(RECEIPT, JSON.stringify(document, null, 2) + '\n', 'utf8');
