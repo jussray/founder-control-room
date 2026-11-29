@@ -405,6 +405,27 @@ async function runGuardedTerminalProof(page) {
     'reviewed replacement produced the expected candidate bytes');
   assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
     'staging alone did not write a repository commit');
+  // A newly committed fixture head has no checks. Exercise the real denial
+  // before supplying simulated provider evidence for this exact test SHA.
+  await page.click('#submit-staged-repair');
+  const denied = await waitForText(page,'#stage-receipt','UNVERIFIED');
+  assert(denied.includes('Forward patching is blocked'),
+    'production guard rejects forward patching on an unverified fixture head');
+  assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
+    'unverified staged patch leaves the mission branch unchanged');
+
+  // This is an in-process fake GitHub check result, never real CI evidence.
+  // Clone the existing fixture's successful check shape for the exact new head.
+  const fixtureChecks = repoAfterPatch.checkRuns.get(REAL_REPO_HEAD_SHA);
+  if (!fixtureChecks?.length || repoAfterPatch.checkRuns.has(patchedHead))
+    throw new Error('Expected an unverified fixture head and a verified root fixture');
+  repoAfterPatch.checkRuns.set(patchedHead, fixtureChecks.map(check => ({
+    ...check, id:check.id + 100, head_sha:patchedHead,
+  })));
+  // The failed action is terminal in the ledger; explicitly restage after
+  // observing denial and unchanged branch, which obtains a new action key.
+  await page.click('#stage-repair');
+  await waitForText(page,'#stage-receipt','"status": "staged"');
   await page.click('#submit-staged-repair');
   const stagedResult = JSON.parse(await waitForText(page,'#stage-receipt','"commitSha"'));
   assert(stagedResult.ok === true && /^[a-f0-9]{40}$/.test(stagedResult.commitSha),
