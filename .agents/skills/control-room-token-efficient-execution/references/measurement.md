@@ -16,3 +16,11 @@ Claude Code: local instructions and applicable skill; supported compaction/cachi
 Claude context/continuation guidance: https://docs.anthropic.com/en/docs/build-with-claude/prompt-engineering/prompt-templates-and-variables
 OpenAI pricing distinctions: https://platform.openai.com/pricing/
 Verify current host-specific behavior before enabling controls. These sources inform design, not measured portfolio savings.
+
+## Accuracy-first DeepSeek comparison and portfolio rollout
+
+For cross-provider comparisons, vary provider/model as the explicit experimental factor rather than requiring identical model versions across providers. Pin each version and record comparable effort, tool permissions, fixture revision, cache state, concurrency and acceptance rubric. Separate model-only from tool-assisted tasks. Use authorized synthetic fixtures; no private project data or paid execution without separate approval.
+
+Record time to first useful answer and time to verified acceptance, including retries, tools and delegated work. Report median and p95 latency, sample count, correctness, completion rate and tokens per accepted task; retain failed attempts and unknown telemetry. Use paired trials and predeclare sample size and acceptance criteria. A faster candidate with worse correctness, completion, privacy, security or mandatory gate results does not qualify. No superiority claim without measured comparable evidence.
+
+FCR coordinates versioned rollout receipts; Chief orchestrates bounded work, PromptOS distributes reviewed portable instructions, and SolContinuity independently evaluates evidence where available. Product repositories retain their local instructions, authority and verification requirements. Record exact policy revision, target repository/head, adoption evidence, rollback and next gate. A policy commit is not runtime activation or measured improvement.
