@@ -1221,6 +1221,18 @@
       "claims": [
         "The product designer team must assign each of the 23 existing design commands exactly once, preserve advisory tool discovery, and keep execution and live staffing unproven until independently verified."
       ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must select task-relevant source-only product designer roles and preserve command ownership without granting live agent execution or mutation authority."
+      ]
+    },
+    {
+      "path": "src/design-os/team.ts",
+      "claims": [
+        "`src/design-os/team.ts` must validate exclusive ownership of the existing design command deck and select game visual specialization only for relevant game work."
+      ]
     }
   ]
 }

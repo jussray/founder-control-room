@@ -1,3 +1,5 @@
+import { DESIGN_COMMANDS } from "./commands.js";
+
 /** Source-owned design roles. Registration is not live staffing or execution. */
 export const PRODUCT_DESIGNER_TEAM = {
   contract: "juss/product-designer-team@v1",
@@ -30,3 +32,22 @@ export const PRODUCT_DESIGNER_TEAM = {
     "skills/continuity-proof-ledger/SKILL.md",
   ],
 } as const;
+
+/** Validate exclusive command ownership against the existing source deck. */
+export function validateProductDesignerTeam(): boolean {
+  const commands = DESIGN_COMMANDS.map(command => command.id);
+  const owned = PRODUCT_DESIGNER_TEAM.roles.flatMap(role => [...role.commandIds] as string[]);
+  return new Set(PRODUCT_DESIGNER_TEAM.roles.map(role => role.id)).size === PRODUCT_DESIGNER_TEAM.roles.length &&
+    owned.length === commands.length && new Set(owned).size === commands.length &&
+    commands.every(command => owned.includes(command));
+}
+
+/** Scope advisory roles to the command owners plus director and QA. */
+export function selectProductDesignerRoles(commandIds: readonly string[], game: boolean): string[] {
+  return PRODUCT_DESIGNER_TEAM.roles.filter(role => {
+    if (role.id === "game-visual-specialist") return game;
+    if (commandIds.length === 0) return true;
+    return role.id === "design-director" || role.id === "design-qa" ||
+      (role.commandIds as readonly string[]).some(id => commandIds.includes(id));
+  }).map(role => role.id);
+}

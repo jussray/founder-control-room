@@ -2,6 +2,7 @@ import {
   validateV10CapabilityPlanContext,
   type V10CapabilityPlan,
 } from '../founder-os-lab/capabilityKernel.js';
+import { selectProductDesignerRoles } from '../design-os/team.js';
 import {
   DESIGN_COMMANDS,
   DESIGN_COMMAND_SHARED_CAPABILITY,
@@ -82,6 +83,7 @@ export interface FcrSkillRoutingDecision {
   requiredTools: string[];
   /** Advisory discovery only; never evidence that a plugin is connected or executable. */
   suggestedToolIds: string[];
+  productDesignerRoleIds: string[];
   requiredProof: string[];
   mutationRequested: boolean;
   runtimeDiscoveryRequired: true;
@@ -212,6 +214,7 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     || (input.action === 'write' && (explicitBuild || gameGoal));
   const uiGoal = isUiGoal(goal) || designCommandIds.length > 0 || typographyGoal;
   const designDiscoveryGoal = isUiGoal(scopedGoal) || designCommandIds.length > 0 || typographyGoal || gameGoal;
+  const productDesignerRoleIds = designDiscoveryGoal ? selectProductDesignerRoles(designCommandIds, gameGoal) : [];
   const messagingGoal = isMessagingGoal(goal);
   const commercialGoal = isCommercialGoal(goal);
   const mergeReviewGoal = repositoryGoal && (input.action === 'merge' || input.action === 'review');
@@ -357,6 +360,7 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     contentFoundry,
     requiredTools,
     suggestedToolIds,
+    productDesignerRoleIds,
     requiredProof,
     mutationRequested,
     runtimeDiscoveryRequired: true,

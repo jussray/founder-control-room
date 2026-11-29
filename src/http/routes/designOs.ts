@@ -12,11 +12,16 @@ import {
   validateDesignOsRegistry,
 } from "../../design-os/registry.js";
 import { requireFounder } from "../middleware/requireFounder.js";
-import { PRODUCT_DESIGNER_TEAM } from "../../design-os/team.js";
+import { PRODUCT_DESIGNER_TEAM, validateProductDesignerTeam } from "../../design-os/team.js";
 
 export const designOsRouter = Router();
 
 designOsRouter.use(requireFounder);
+
+designOsRouter.use((_req, res, next) => {
+  if (!validateProductDesignerTeam()) return res.status(500).json({ error: "DESIGN_TEAM_INVALID" });
+  next();
+});
 
 const DESIGN_COMMAND_CONTRACT = {
   contract: DESIGN_COMMAND_DECK_CONTRACT,

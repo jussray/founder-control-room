@@ -411,3 +411,16 @@ describe('builder-first task-scoped plugin discovery', () => {
     expect(decision.suggestedToolIds).not.toContain('font-pairing');
   });
 });
+
+describe('product designer team scope', () => {
+  it('selects the game specialist only for a game build and leaves execution disabled', () => {
+    const result = route('/build improve game WebGL materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(result.productDesignerRoleIds).toContain('game-visual-specialist');
+    expect(result.executionAllowed).toBe(false);
+    expect(route('Repair repository CI', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    }).productDesignerRoleIds).toEqual([]);
+  });
+});
