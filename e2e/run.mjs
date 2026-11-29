@@ -408,8 +408,8 @@ async function runGuardedTerminalProof(page) {
   // A newly committed fixture head has no checks. Exercise the real denial
   // before supplying simulated provider evidence for this exact test SHA.
   await page.click('#submit-staged-repair');
-  const denied = await waitForText(page,'#stage-receipt','UNVERIFIED');
-  assert(denied.includes('Forward patching is blocked'),
+  const stagedDenied = await waitForText(page,'#stage-receipt','UNVERIFIED');
+  assert(stagedDenied.includes('Forward patching is blocked'),
     'production guard rejects forward patching on an unverified fixture head');
   assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
     'unverified staged patch leaves the mission branch unchanged');
