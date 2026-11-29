@@ -1,6 +1,11 @@
 name: AI Failure Repair
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/ai-failure-repair.yml'
+      - 'scripts/verify-ai-repair-payment-route.mjs'
+      - 'scripts/verify-ai-repair-payment-route.test.mjs'
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -10,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ai-failure-repair-${{ github.event.workflow_run.id }}
+  group: ai-failure-repair-${{ github.event_name }}-${{ github.event.workflow_run.id || github.event.pull_request.number }}
   cancel-in-progress: false
 
 env:
@@ -21,9 +26,34 @@ env:
   FAILED_BRANCH: ${{ github.event.workflow_run.head_branch }}
 
 jobs:
+  verify-review-route:
+    name: Verify payment repair route
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact candidate without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify routing without provider secrets
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          node --test scripts/verify-ai-repair-payment-route.test.mjs
+
   prepare:
     name: Bind exact failed CI receipt
     if: >-
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
