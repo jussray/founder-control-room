@@ -1,5 +1,13 @@
 # Founder Control Room
 
+## November 21, 2026 — Merge-queue CI event support (source only)
+
+The load-bearing `.github/workflows/ci.yml` now listens for `merge_group` `checks_requested` events and verifies the exact candidate from `github.event.merge_group.head_sha`, not a prior pull-request head. Documentation Truth, Test Discovery, and Migration Lint each use the event-bound `github.event.merge_group.base_sha` on merge-group runs and retain SHA validation and ancestry checks. Pull-request runs still resolve the live target branch; push runs still use their exact push-before SHA. The existing Required Gate and Playwright jobs remain mandatory. This is committed source compatibility, not proof that GitHub's provider-side merge queue is enabled or that a real merge-group candidate passed its required check names. Neither branch protection nor merge/deployment authority changes here.
+
+## November 20, 2026 — public front door and founder callback remain separate (PR #837 candidate)
+
+The candidate Pages routing in `public/_worker.js` serves the public `/` landing page from Pages assets while `/welcome` is the founder sign-in door and `/control-room/` is the founder workspace entry. API-generated `/auth/callback`, `/assets/auth-callback.js` and `/assets/control-room.css` must still pass through the identity-checked API binding, not public static assets. After a successful same-origin `/auth/session` handoff, `src/http/routes/onboardingAssets/callbackJs.ts` routes the founder into `/control-room/` instead of returning them to the public landing page; an active OAuth consent request still takes precedence. The updated Playwright callback proof checks the route and mock session handoff but does not establish a live login, live cookie permissions, Cloudflare Access coverage or production deployment.
+
 ## November 18, 2026 — founder-only ULTRATHINK distribution read consumer (source-only)
 
 `src/http/routes/founderOsSkills.ts` now mounts `GET /founder-os/distribution/skills` behind the existing `requireFounder` authorization. It requests only the fixed `juss-distribution` skill inventory using `FCR_DISTRIBUTION_READ_TOKEN`, a server-held secret declared **optional** in `wrangler.worker.toml`. The route rejects missing credentials, upstream non-200 responses, stale cache, malformed payloads, and repository or skill SHA mismatches against exact ULTRATHINK source `de476e73754ca9616cb7ed178e1ff9c2f84416ba`. Its success response contains only skill names, repository provenance, and the kernel status, never raw skill bodies or the token; it grants neither execution authority nor founder canonicalization.
@@ -113,6 +121,10 @@ At predecessor candidate `82d0e7139d3876e166844de64e17b4a770c23b90`, the isolate
 
 Existing PR #894 is the carrier for FCR's Monday 08:00 America/New_York founder orientation. It reuses the single per-minute Cloudflare Worker scheduler and adds no ChatGPT automation slot or competing cron owner. Verification freshness is measured from the repository observation timestamp (scanned_at), not packet ingestion time, so delayed stale evidence cannot become current merely by arriving late; invalid and future observation times fail closed to UNKNOWN.
 
+Historical scope: the preceding paragraph describes the original #894 candidate; the successor evidence contract below governs the repair.
+
+The successor Monday-orientation repair requires a fresh passing receipt with a verified signature, a valid exact commit SHA, matching registered repository/provider, and an independently observed matching default-branch head before classifying a project as VERIFIED. Preview-only, wrong-repository, wrong-provider, unsigned or unavailable current-head evidence cannot establish VERIFIED; a passing signed receipt for a different branch or moved head is STALE when current-head evidence is available. Receipt age still uses scanned_at. The loader pages active projects and selects the newest receipt and highest-priority open finding per project, avoiding portfolio-wide 500-row truncation. HEAD_OBSERVED, PARTIAL and RECEIPTS_ONLY describe repository-head observations, not runtime availability or deployment proof. Provider read failures leave the affected passing project UNKNOWN; existing high/critical findings and at-most-once email safeguards remain intact. These are candidate source contracts, not a claim that a live provider or scheduled email was observed.
+
 This remains source-candidate truth only until exact-head CI and Playwright pass, the protected migration is applied through the normal release path, the current Worker is deployed with its project-scoped email binding, and a real scheduled receipt is observed. It grants no automatic merge, deploy, publication, provider mutation, or cross-project authority.
 
 ## November 2, 2026 — FCR Council Bus and search evidence source candidate
@@ -195,6 +207,22 @@ Active participation must also respect repository-local governance. Investigate-
 Pull-request validation is non-mutating. Provider inspection uses a dedicated read credential. Provider apply remains a separate founder-gated action bound to the exact current `main` SHA, an auditable approval reference, a dedicated write credential, and provider-held destination configuration. A successful apply must complete provider readback before the receipt may claim the desired job is verified.
 
 Destination credentials and destination configuration stay outside source control. Depending on the selected destination, its network policy may also require Cloudflare Logpush source-IP allowlisting or a separately configured dedicated Logpush egress IP. Those provider/network facts require their own observation and are not established by repository CI.
+
+## October 26, 2026: Founder Signal Engine review-only native media campaign MCP
+
+The existing authenticated `/mcp/founder-signal-engine` now has an additive **`plan_founder_signal_campaign`** advisory tool alongside `invoke_founder_signal_engine`. It accepts bounded, public-source and editorial input and prepares platform-specific copy, relevant hashtags, image/video or carousel production directions, truth/reputation flags, 5W1H and non-secret continuity markers. It reuses FCR's existing content-lane registry and points to the Visual Wonder rendered-artifact gate rather than creating a second media authority. No image/video is rendered, no actual recent social posts are fetched, no provider calls are made, and nothing is published or scheduled by this tool. Current evidence is `USER_SUPPLIED_UNVERIFIED`, even if the returned draft looks polished.
+
+The same authenticated MCP now also exposes `review_founder_signal_draft_handoff`, which reconstructs the original campaign and runs its media-bound copy through the canonical first-party post validator. Any matching image/video SHA, rights receipt and Visual Wonder verdict in this path are caller-declared, not independently inspected. A locally valid draft **shape** is not a Buffer or lifecycle draft; `handoffReady` is always false until source, asset, account and exact founder approval checks happen elsewhere. See `src/lib/founderSignalDraftHandoff.ts` and `npm run verify:fse-campaign`.
+
+The source-verification tool `verify_founder_signal_public_source` now independently reads the **public** GitHub repository and exact commit via fixed, bounded GET requests. Unlike the editorial/media handoff, it checks actual repository and commit existence, but **not** whether a feature deployed, whether media is genuine, whether a post was delivered or whether any business outcome occurred. It is read-only and non-authorizing. A missing or private source, API error, or identity mismatch stays HOLD.
+
+A bounded media-byte SHA-256/signature checker is available as a source-level helper for a future authenticated asset reader. It is not a real media-provider connection: it cannot prove image/video licensing, full file integrity, authenticity of the supplied storage stream, brand/reputation suitability, or publication eligibility. It is not wired to the live MCP/Buffer handoff and grants no draft or upload capability.
+
+A separate version-bound media-reader **interface** now ties the canonical FCR asset registry to local SHA-256 byte checking and requires a promoted, same-project asset with asserted rights/authority. It is exercised only with injected mock readers, not real storage; no actual image or video is downloaded, processed in production, uploaded, or published. The result never approves Buffer drafts.
+
+The FSE local FFmpeg receipt-readback bridge now reads actual MP4 bytes beneath a server-trusted output directory and matches their SHA-256/container markers with the existing local renderer receipt. It is exercised by file-integrity negative tests and the existing conditional real-FFmpeg render integration test; it does **not** establish media licensing, visual safety, remote storage, social account connectivity, founder approval, or live publishing. No R2 bucket was present in the connected Cloudflare account at audit time; Supabase project visibility remained unverified.
+
+This source change must not be described as a working Zapier → Buffer → HubSpot integration or a safe-to-publish marketing campaign. Live GitHub visibility, original/licensed media, current founder approval, native Buffer Drafts readback, HubSpot and FCR evidence, and authentic 24h/48h outcomes remain separate proof gates. The original Buffer mode stays draft-only. See [MCP Native Media + Reputation Contract](docs/founder-signal-engine/media-reputation-mcp-v1.md) and `npm run verify:fse-campaign`. No merge or deployment authority is implied.
 
 ## October 24, 2026 authenticated founder dock + StoryEngine peer renewal
 
@@ -670,6 +698,9 @@ An exact StoryEngine ref/pin match renews only the peer-identity prerequisite; a
 
 The AI Failure Repair workflow stores its bounded evidence under `.repair/`, a hidden directory. Every `actions/upload-artifact` step that uploads that evidence must explicitly include hidden files; otherwise the upload can fail even when evidence capture succeeded. Artifact transport is part of repair evidence integrity and does not grant merge, deploy, publication, provider, or production authority.
 
+Verified AI Failure Repair drafts that touch payment-related paths or changes, or contain opaque diffs, take a separate review-only route. The failed-main revision's classifier checks the final candidate after the verification suite. The lane saves a SHA-bound review patch and receipt without minting a write token or pushing to main. Normal PR review and founder approval are still required. Neither the patch nor green CI verifies live merchant, product/price/tax, checkout, or fulfillment; those remain separate release evidence. Ordinary non-payment repairs retain their pre-existing route.
+
+
 ## Se’kret Bip front-door adapter refresh — October 24, 2026
 
 The read-only Se’kret Bip project adapter now stages an audit against independently observed Se’kret Bip `main` at exact source `e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150`. Comparing all seven required contract paths against the previous audited head `be6db16b248ec32048d8ff71c46dd2052d021443` showed exactly one changed blob: `screens/WebWelcomeScreen.tsx` now `9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c`. The screen stages Teen and Bip Jr artwork after image readiness and respects reduced-motion preferences while preserving Night, Suhana, Sy, and Cloud in the existing composite, the two audience-to-account-side mappings, and non-executing preview-only authority. The original seven-path contract still binds this adapter; motion implementation/tests are separately inspected supporting context, not an expansion of authority. This source audit does not prove live browser delivery, deployment, or any provider write. Any movement of Se’kret Bip `main` requires a fresh blob readback before accepting FCR freshness.
@@ -782,6 +813,12 @@ See [`docs/PORTABLE_FOUNDER_APPROVALS.md`](docs/PORTABLE_FOUNDER_APPROVALS.md).
 The OAuth consent UI is served by the FCR API service **through the same-origin Pages proxy** at `https://foundercontrolroom.org/oauth/consent`, matching the configured founder callback, CSRF origin, host-only session cookie, and same-tab `sessionStorage`. An exact www consent GET navigates to the canonical apex before login. The API serves the consent UI and assets behind the Pages proxy and requires an interactive, explicitly UUID-bound founder before approve/deny. The OAuth callback resumes a pending, syntax-validated authorization ID on the same apex origin. These are candidate source behaviors, not evidence that Supabase OAuth is enabled, Cloudflare Access permits discovery, or ChatGPT can connect.
 
 
+### Free-first authentic FCR Buffer video (candidate, local only)
+
+The first-party `scripts/free_buffer_video.mjs` composes authentic 3-second recorded founder footage and 7-second real Buffer screen footage into a 10-second 9:16 MP4, with genuine audio from the source or explicit `--voiceover`. An approved Juss & Co still may be supplied via `--world`; without it the editor uses the real screen recording, not synthesized scenery. It requires local FFmpeg/ffprobe and no paid video-generation subscription. Run `node --test scripts/test_free_buffer_video.mjs` for bounded fixtures and `node scripts/free_buffer_video.mjs --intro <real-intro.mp4> --screen <real-screen.mp4> --output <new-reel.mp4>` for authorized real media. The resulting `*.receipt.json` verifies local encoding and asset hashes, not creative quality, rights, account posting, or provider authorization. Public Facebook and Buffer Drafts outcomes remain unproven without provider-native receipts. Review and publishing gates remain unchanged.
+
+For fidelity, the free renderer now rejects recordings or approved background stills requiring more than 1.25x upscaling into the target layout, refuses overwrites including dangling symlinks, and accepts optional `--intro-title` and `--screen-title` only with an explicit approved `--font-file`. Lower-third text and font are fingerprinted in the local receipt; visual approval remains separate. Run `npm run verify:free-buffer-video`; the existing `video-renderer-proof.yml` CI workflow also invokes these tests when related paths change. No paid service or direct social publication is part of this path.
+
 ## CI lockfile determinism — current exact-head source contract
 
 Source changes to `.github/workflows/ci.yml` are release-governance changes: its four core Type check, Lint, Unit Tests, and Playwright e2e jobs must install from the committed npm lockfile with `npm ci --no-audit --no-fund`, without bypassing existing jobs, independent review, Required Gate, or founder-final approval. This exact-head source contract prevents unconstrained dependency resolution during CI but does not prove deploy/runtime identity, production behavior, or customer outcomes. The `python-tests` job also runs the runtime-kernel receipt checker tests (`systems/skills/local-runtime-kernel/scripts/test_check_receipt.py`) as a separate step; a passing run proves the checker's rules, not the validity of any receipt.
@@ -832,9 +869,6 @@ PR #948 adds an **on-demand, founder-authenticated Gmail metadata reader** pinne
 
 The source-first publisher now includes an X (Twitter) user-context text adapter alongside first-party LinkedIn. X requires server-held `X_USER_ACCESS_TOKEN` and `X_USER_ID`, current authenticated founder approval, a durable one-use execution reservation, exact account verification before posting, and exact author/text/timestamp provider readback afterward. A checked-in adapter is **not** a connected X account or a verified live post; no new credential, deployment, or automatic publication is authorized by this change.
 
-## Asset Continuity gate (candidate, 2026-11-15)
-
-Draft PR #906 adds a portfolio Asset Continuity skill (`skills/asset-continuity/SKILL.md`, status `active-candidate`), its contract (`docs/ASSET_CONTINUITY_GLOBAL_V1.md`), a portfolio registry and manifest template under `config/`, and `scripts/verify-asset-continuity.mjs`. The Quality Gate `Guarded Terminal and AI Skill Contracts` job now also runs `npm run verify:asset-continuity` on the exact PR head. The verifier checks structure only: every governed and external-coverage repository has a classification, visual projects are not left optional, and the contract, skill, and template keep their required invariants. It does not judge artistic fidelity, does not prove that any project manifest or runtime asset exists, and changes no review, merge, deployment, or provider authority.
 ## Founder OS lab adapter promotion eligibility
 
 `assessProjectAdapterFreshness` in `src/founder-os-lab/projectAdapterFreshness.ts` reports `promotionAllowed: true` and `recommendation: 'candidate-promote'` only when the authoritative current head equals the audited exact head and every required contract blob matches. Head movement, drift, missing or invalid blobs, and unknown heads keep it `false`. Eligibility means the evidence may go to founder review; `founderReviewRequired` stays `true` and `mutationAuthorized` stays `false`, so it never grants merge, deploy, publication, or provider authority.
@@ -842,6 +876,10 @@ Draft PR #906 adds a portfolio Asset Continuity skill (`skills/asset-continuity/
 ## Project adapter re-pin (November 17, 2026)
 
 `src/founder-os-lab/projectAdapters.ts` now pins Se'kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` blob `e3430ef2c9bc99507f9040b90ec6d54977d28ca8`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (`src/domain/capability-registry.js` blob `5b1c6e39a9ec675e03032a480ff00c2967479f22`, `config/founder-chief-pair.contract.json` blob `dd008420e1a91e78516b45d9e27de89344abf432`). Every other pinned blob was unchanged. The reviewed changes: Bip routes to an age gate before consent when its compliance check requires one; Chief adds non-authorizing continuity fingerprint, cookie and execution-slot markers (`actionAuthority: false`) and states the standalone-peers relationship and stricter posting-approval rules in the pair contract, which now matches FCR's own copy. The re-pin is evidence identity only. It proves no Bip or Chief deployment or runtime behavior and grants no merge, deploy, publication, or provider authority. Any further source or blob movement must fail closed until reviewed again.
+
+## Project adapter re-pin (November 22, 2026)
+
+`src/founder-os-lab/projectAdapters.ts` now pins Se'kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205`: `app/index.tsx` blob `13201b51df3477b3032d091365d37056e411c4e9` (restored sessions needing versioned terms/privacy re-consent are routed to the public consent screen before private routes) and `screens/WebWelcomeScreen.tsx` blob `41fcf511ff5298ddf3efd9426a37e02f8c4d3197` (adds a public site-map link). Both changes were semantically reviewed; the other five Bip blobs were re-read and are unchanged. Chief AI remains pinned to `20d34e257997c866836af06a30e6af7b6f8f0b8c` because its pinned blobs still match. The November 17 section above is historical provenance. Adapters remain preview-only and grant no merge, deploy, publication, runtime, or provider authority.
 
 ## Four-system Founder Operator contract (source candidate, October 15, 2026)
 
@@ -858,6 +896,23 @@ The candidate rejects protected branch writes, noncanonical repository paths, un
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
-## Canonical record completeness — repair candidate
+### Facebook Page text capability (source-only)
 
-The candidate asset verifier now rejects incomplete canonical records: source authority, provenance, continuity fingerprint, status, transformations and a supported local path or external reference are required before location-specific checks. Focused negative fixtures verify rejection; structural acceptance still proves neither visual fidelity nor runtime rendering.
+Native Facebook Page text support is implemented in the first-party content path. It remains unactivated until account identity and permissions are verified and a destination-native receipt is observed; source code and tests do not establish a connected Page or live post. Media publishing is not supported.
+
+Source-pin refresh: Se’kret Bip main `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief main `f3e66f60e12804e616b4b0cd718194792b741725` were inspected on 2026-11-25. All seven Bip and five Chief required contract blob SHAs match their existing audited values exactly. This preserves the preview-only contract; any later contract blob drift must fail closed. No runtime, merge, deployment, publication or provider-write authority is established by this source comparison.
+
+
+### JussPay commerce observations (source candidate)
+
+`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+### Portfolio brand-bound draft review (candidate source)
+
+The portfolio brand-bound review helper compares a campaign's repository, product, pinned brand path/revision/hash, destination platform/account and declared GitHub event/claim to a separately supplied profile, then reuses the canonical offline handoff. Missing or mismatched inputs are held. Its deterministic review key is not a persistent deduplication reservation. It does not authenticate the profile resolver, prove GitHub events, inspect brand or media bytes, verify provider ownership, create drafts, schedule or publish. Live intake and profile resolution remain unconnected; independent evidence and exact approval are required.
+
+**Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.

@@ -1,5 +1,9 @@
 # Founder Merge Authority
 
+## Merge-queue candidate authority and evidence
+
+The load-bearing `.github/workflows/ci.yml` must trigger on `merge_group` `checks_requested` and bind its exact candidate to `github.event.merge_group.head_sha`; a prior PR-head check cannot prove the queued combined candidate. Documentation Truth, Test Discovery, and Migration Lint must evaluate the merge-group event's `base_sha` with the existing full-SHA and ancestor safeguards, without treating a historical PR base or push-before SHA as a merge-group base. The native queue may proceed only when the provider-observed required check names and exact queued candidate have completed successfully, including Required Gate and Playwright; source changes and earlier green PR checks do not authorize integration. Preserve the independent founder-final approval boundary for in-app merges and the existing founder-selected native auto-merge distinction. A missing or red queue check means blocked, not silently approved.
+
 ## Simulator-staged edits are not merge approvals
 
 The existing `POST /approvals/:missionId/patch` may write a bounded simulator-staged `repository-source` edit only after authenticated mission checks, current provider branch identity, pinned policy SHA, live source hashes and idempotent reservation. The GitHub provider must reject moved heads before its non-forced mission-branch commit. A staged artifact or successful sandbox branch patch is not a deterministic independent review, founder-final approval, exact-head merge authorization, Playwright production witness, or deployment authority.
@@ -218,10 +222,13 @@ For `main` pull requests, `.github/workflows/ci.yml` must still execute the guar
 
 Workflow YAML syntax belongs to the same exact-head source contract: `.github/workflows/ci.yml` must keep the `scripts/verify_workflow_yaml.py` step in the load-bearing `python-tests` job, which fails closed on any unparseable workflow file. A passing parse check is syntax evidence only; it cannot substitute for independent review, authenticated Founder Final, provider readback, or GitHub's own workflow acceptance.
 
-## Asset Continuity verifier — Quality Gate step (candidate, November 15, 2026)
-
-Draft PR #906 adds `npm run verify:asset-continuity` to the `Guarded Terminal and AI Skill Contracts` job in `.github/workflows/quality-gate.yml`, after the existing terminal, juss-flow, production-authority, and AI-skill checks, which stay in place. A pass is exact-head structural evidence that the asset continuity registry, manifest template, contract, and skill keep their invariants. It cannot certify visual fidelity, prove runtime assets, or substitute for deterministic independent review, authenticated Founder Final, provider readback, or live GitHub ruleset state. This step adds no merge authority, and whether GitHub requires it is a separate provider fact.
 
 ## November 15, 2026 — Worker `[vars]`/secret collision gate
 
 Production Deploy and canonical Worker Reconcile authority gates must keep `scripts/verify-worker-var-secret-collisions.mjs` after the name-only `wrangler secret list` readback and before any mutation job. A collision is a founder decision (remove the secret or the var), never something an agent resolves by deleting or rewriting provider secrets. Passing the gate is name-disjointness evidence only, not deploy, credential or runtime proof.
+
+**Blocked documentation evidence:** a missing verifier report after a failed step is retained as a BLOCKED receipt, never as exact-head proof, a passed required check, or merge authorization. An existing verifier report remains untouched.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.

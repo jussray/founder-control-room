@@ -12,6 +12,10 @@ owner: Juss
 
 # Juss Flow Launch Loop
 
+## Merge-queue CI source and runtime gate
+
+The existing `.github/workflows/ci.yml` must accept `merge_group` `checks_requested`, verify the queue candidate's exact `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` as the comparison base only for merge-group events in Documentation Truth, Test Discovery, and Migration Lint. The full-SHA and ancestor validations remain mandatory; PR runs retain live-target resolution and pushes retain exact before-SHA scope. Never transfer green PR-head proof into a merge-group result. Before native queue integration is described as ready, observe the actual provider queue event, complete Required Gate and Playwright on that exact combined head, and compare required status names character-for-character against branch rules. No source-only edit grants founder approval, deployment permission, or provider mutation.
+
 ## FAST versus guarded simulator write gate
 
 FAST may stage exact text edits and SHA-256 receipts in memory without provider access. A `repository-source` patch must be handed to the existing authenticated FCR mission route, which rereads exact live GitHub branch, mission policy pin and original content before an idempotent branch commit. The exported request must not execute itself or carry credentials. A local focused test is not GitHub Actions, independent review or Playwright proof. Keep full guarded checks on a stable exact head, with separate founder-final merge and release gates.
@@ -432,10 +436,13 @@ For workflow-authority source changes, `.github/workflows/ci.yml` must use `npm 
 
 For workflow-authority source changes, `.github/workflows/ci.yml` must also keep the `scripts/verify_workflow_yaml.py` parse step in its `python-tests` job, so a workflow file that GitHub would reject cannot merge behind green checks. That step proves YAML syntax only.
 
-## Asset Continuity check in the launch loop (candidate, November 15, 2026)
-
-When a loop changes identity-bearing visuals, carry the `skills/asset-continuity/SKILL.md` output fields (Source authority, Manifest, Graphic continuity result, Rollback, Next gate) into Proof. Draft PR #906 adds `npm run verify:asset-continuity` to the Quality Gate `Guarded Terminal and AI Skill Contracts` job. Report a pass as structural exact-head evidence only: it does not prove visual fidelity, runtime assets, deployment, or merge readiness, and it never replaces deterministic exact-head review or founder-final approval.
 
 ## November 15, 2026 — Worker `[vars]`/secret collision gate
 
 Production Deploy and canonical Worker Reconcile authority gates must keep `scripts/verify-worker-var-secret-collisions.mjs` after the name-only `wrangler secret list` readback and before any mutation job. A collision is a founder decision (remove the secret or the var), never something an agent resolves by deleting or rewriting provider secrets. Passing the gate is name-disjointness evidence only, not deploy, credential or runtime proof.
+
+**Launch-loop failure handling:** use the standalone Documentation Truth BLOCKED receipt to distinguish an interrupted verifier from completed documentation drift. Preserve the original failed check; re-resolve the live base and obtain fresh proof rather than replaying obsolete candidates.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
