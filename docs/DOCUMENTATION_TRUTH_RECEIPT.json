@@ -1185,6 +1185,36 @@
         "A passing Monday orientation receipt cannot become VERIFIED without a verified signature, valid exact commit SHA, registered repository/provider identity and a separately observed matching default-branch head; missing head evidence remains UNKNOWN and a mismatching observed head makes a passing signed receipt STALE.",
         "The Monday orientation loader pages active projects and queries the newest receipt and highest-priority open finding for each project rather than relying on a portfolio-wide 500-row cap; head-observation availability is separate from runtime proof, and no provider mutation, deployment or email-delivery authority follows."
       ]
+    },
+    {
+      "path": ".github/workflows/main-release-provenance.yml",
+      "claims": [
+        "The main release provenance contract must check out the exact candidate with full Git history and execute both read-only historical ratification verifiers; neither script may grant direct-main/merge/deploy authorization or skip current exact-head provenance gates."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-historical-ratification.mjs",
+      "claims": [
+        "The historical verifier must validate the recorded direct-main incident commit/tree fingerprints, affected paths and ancestry without rewriting provider history or claiming a prior direct push is a reviewed PR."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-ratification-extension.mjs",
+      "claims": [
+        "The historical extension must validate immutable successor and incident first-parent ancestry against exact commit/tree fingerprints and leave historicalProvenanceRelabeled, mergeAuthorityGranted and deployAuthorityGranted false."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-provenance.node-test.mjs",
+      "claims": [
+        "The main release provenance regression tests must require both historical proof invocations and full history checkout while retaining the current owner/direct-main classifications instead of silently rewriting policy."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-migration-ledger.mjs",
+      "claims": [
+        "Direct-main provenance must verify the actual release-verifier step on the exact provider run attempt and walk the complete observed first-parent chain before re-reading current main; skipped verification and unknown ancestors remain blocked. No deployment or approval authority is created."
+      ]
     }
   ]
 }
