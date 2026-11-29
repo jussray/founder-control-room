@@ -1203,6 +1203,12 @@
       "claims": [
         "`src/lib/fcrSkillRouter.ts` must require the continuity-proof-ledger capability in the validated Chief AI plan for an explicit remember goal, require 5W1H and authorized persistence/readback or NOT_PERSISTED, and keep executionAllowed false. This is routing only, not runtime memory ingestion or authorization."
       ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` recognizes bounded leading conversational remember forms including And remember, Btw remember, Also remember, Begin and remember, and Continue and remember, without routing quoted commands, negative requests, questions or arbitrary incidental mentions as memory intent. Routing remains advisory and cannot authorize persistence."
+      ]
     }
   ]
 }
