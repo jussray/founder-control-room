@@ -1,7 +1,7 @@
 ---
 name: control-room-token-efficient-execution
 description: Use for repository, debugging, implementation, review, research, and cross-agent work to minimize repeated context and tool calls without skipping evidence, safety, verification, or authority checks.
-version: 1.1.0
+version: 1.2.0
 status: active
 scope: founder-control-room
 owner: Juss
@@ -124,3 +124,11 @@ NEXT GATE:
 ## Definition of done
 
 The task reaches the correct evidence-backed decision with no material source omitted, no duplicated discovery, no unchanged terminal retry loop, a compact continuation packet, and no sacrifice of verification or authority for apparent speed.
+
+## Adaptive budget and portable lanes (v1.2)
+
+Optimize total tokens per accepted task, including tool results, retries, and every subagent. Select the least expensive capable available model/effort for the risk; deepen for unresolved uncertainty, consequential changes, failed proof, or explicit /ultrathink, /devil, /godmode. These aliases never change permissions or guarantee provider settings.
+
+Keep stable non-sensitive prefixes reusable where supported; caching may reduce billing/latency without reducing context or subscription usage. Filter and aggregate at source, keep one write owner per lane, and do not duplicate specialists for ceremony. Before compaction, save only an authorized evidence-indexed handoff. Load only applicable engineering, design, data or research references; required governance and verification still apply.
+
+Use [measurement and rollout protocol](references/measurement.md) only when comparing usage, configuring a host, or evaluating a rollout. Treat unavailable counters as UNKNOWN. Never claim savings, activation, or installation from a policy file; no paid benchmarks without separate approval.
