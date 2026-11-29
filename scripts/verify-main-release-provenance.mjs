@@ -86,7 +86,7 @@ export function classifyReviewedFirstParentSuccessors({
         successors.push({ sha, provenance: 'owner_direct_main_push', directMainActor: directTargetProvenance.directMainActor });
         continue;
       }
-      if (successor?.trustedRun?.ok === true && successor.trustedRun.targetSha === sha) {
+      if (successor?.trustedRun?.ok === true && successor.trustedRun.verifierStepObserved === true && successor.trustedRun.targetSha === sha) {
         successors.push({ sha, provenance: 'trusted_direct_main_run', workflowRunId: successor.trustedRun.workflowRunId });
         continue;
       }

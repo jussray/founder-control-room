@@ -5,7 +5,7 @@ import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
 import { basename, dirname, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-import { classifyMainReleaseProvenance } from './verify-main-release-provenance.mjs';
+import { classifyMainReleaseProvenance, classifyReviewedFirstParentSuccessors } from './verify-main-release-provenance.mjs';
 
 const VERSION_PATTERN = /^\d{14}$/;
 const FULL_SHA = /^[0-9a-f]{40}$/;
@@ -101,7 +101,7 @@ async function fetchGithubJson(fetchImpl, url, token) {
   return response.json();
 }
 
-async function observeTrustedRunForSha({ repository, targetSha, fetchImpl }) {
+export async function observeTrustedRunForSha({ repository, targetSha, fetchImpl = globalThis.fetch }) {
   const query = new URLSearchParams({
     head_sha: targetSha,
     event: 'push',
@@ -115,11 +115,31 @@ async function observeTrustedRunForSha({ repository, targetSha, fetchImpl }) {
       `${GITHUB_API_BASE}/repos/${repository}/actions/runs?${query.toString()}`,
       '',
     );
-    return classifyTrustedMainReleaseProvenanceRun({
+    const candidate = classifyTrustedMainReleaseProvenanceRun({
       repository,
       targetSha,
       workflowRuns: runs?.workflow_runs,
     });
+    if (!candidate.ok) return candidate;
+    const run = runs.workflow_runs.find(item => item.id === candidate.workflowRunId);
+    const attempt = run?.run_attempt;
+    if (!Number.isSafeInteger(run?.id) || run.id < 1 || !Number.isSafeInteger(attempt) || attempt < 1) {
+      return { ok: false, reason: 'trusted_verifier_step_unobserved', targetSha };
+    }
+    const observed = await fetchGithubJson(fetchImpl,
+      `${GITHUB_API_BASE}/repos/${repository}/actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`, '');
+    const jobs = observed?.jobs;
+    if (!Array.isArray(jobs) || observed.total_count !== jobs.length) {
+      return { ok: false, reason: 'trusted_verifier_step_unobserved', targetSha };
+    }
+    const matched = jobs.filter(job => job.name === 'Main release provenance' && job.head_sha === targetSha &&
+      job.run_id === run.id && job.run_attempt === attempt && job.status === 'completed' && job.conclusion === 'success');
+    const steps = matched.length === 1 && Array.isArray(matched[0].steps)
+      ? matched[0].steps.filter(step => step.name === 'Verify release provenance against live GitHub state') : [];
+    if (steps.length !== 1 || steps[0].status !== 'completed' || steps[0].conclusion !== 'success') {
+      return { ok: false, reason: 'trusted_verifier_step_unobserved', targetSha };
+    }
+    return { ...candidate, verifierStepObserved: true, workflowRunAttempt: attempt };
   } catch {
     // An unobservable receipt is not a receipt: the successor stays unreviewed.
     return { ok: false, reason: 'trusted_run_unobserved', targetSha };
@@ -132,6 +152,7 @@ async function observeReviewedFirstParentSuccessors({
   terminalRatifiedTip,
   fetchImpl,
   token,
+  trustedTargetRun = null,
 }) {
   const target = String(targetSha || '').trim().toLowerCase();
   const terminal = String(terminalRatifiedTip || '').trim().toLowerCase();
@@ -168,7 +189,7 @@ async function observeReviewedFirstParentSuccessors({
     // A PR-less successor is admissible only with its own exact-head trusted run.
     const trustedRun = reviewedByPullRequest
       ? null
-      : await observeTrustedRunForSha({ repository, targetSha: cursor, fetchImpl });
+      : cursor === target && trustedTargetRun ? trustedTargetRun : await observeTrustedRunForSha({ repository, targetSha: cursor, fetchImpl });
 
     newestFirst.push({ sha: cursor, associatedPulls, trustedRun });
 
@@ -274,22 +295,7 @@ export async function observeMainReleaseProvenance({
     if (!tipResult.ok) {
       // Direct tip: admitted only by its own exact-head trusted push run.
       // The run is public provider evidence, observed without widening the Deploy token.
-      const query = new URLSearchParams({
-        head_sha: target,
-        event: 'push',
-        status: 'success',
-        per_page: '100',
-      });
-      const runs = await fetchGithubJson(
-        fetchImpl,
-        `${GITHUB_API_BASE}/repos/${repo}/actions/runs?${query.toString()}`,
-        '',
-      );
-      const directResult = classifyTrustedMainReleaseProvenanceRun({
-        repository: repo,
-        targetSha: target,
-        workflowRuns: runs?.workflow_runs,
-      });
+      const directResult = await observeTrustedRunForSha({ repository: repo, targetSha: target, fetchImpl });
       if (!directResult.ok) {
         return {
           ...directResult,
@@ -298,6 +304,12 @@ export async function observeMainReleaseProvenance({
           reviewedProvenanceReason: tipResult.reason,
         };
       }
+      if (target === terminal) return { ok: false, reason: 'direct_or_unproven_main_commit', targetSha: target, repository: repo, provider: 'github' };
+      const successorCommits = await observeReviewedFirstParentSuccessors({
+        repository: repo, targetSha: target, terminalRatifiedTip: terminal, fetchImpl, token, trustedTargetRun: directResult,
+      });
+      const successorChain = classifyReviewedFirstParentSuccessors({ terminalRatifiedTip: terminal, targetSha: target, successorCommits });
+      if (!successorChain.ok) return { ...successorChain, repository: repo, provider: 'github' };
       // Re-read mutable main at the decision boundary. A receipt for a commit
       // that is no longer main is stale.
       const finalMainBranch = await fetchGithubJson(
@@ -319,6 +331,7 @@ export async function observeMainReleaseProvenance({
       }
       return {
         ...directResult,
+        successorChain,
         repository: repo,
         provider: 'github',
         reviewedProvenanceReason: tipResult.reason,

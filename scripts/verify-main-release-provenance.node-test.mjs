@@ -312,14 +312,20 @@ test('observes durable owner-direct provenance without widening Deploy actions p
     if (href.endsWith(`/commits/${SHA}/pulls`)) return response([]);
     if (href.includes('/actions/runs?')) {
       actionsAuthorization = options.headers?.Authorization ?? null;
-      return response({ workflow_runs: [provenanceRun()] });
+      return response({ workflow_runs: [provenanceRun({ run_attempt: 1 })] });
     }
+    if (href.endsWith('/commits/' + SHA)) return response({ sha: SHA, parents: [{ sha: TERMINAL }] });
+    if (href.includes('/actions/runs/123456/attempts/1/jobs')) return response({ total_count: 1, jobs: [{
+      name: 'Main release provenance', head_sha: SHA, run_id: 123456, run_attempt: 1, status: 'completed', conclusion: 'success',
+      steps: [{ name: 'Verify release provenance against live GitHub state', status: 'completed', conclusion: 'success' }],
+    }] });
     return response({}, 404);
   };
 
   const result = await observeMainReleaseProvenance({
     repository: 'jussray/founder-control-room',
     targetSha: SHA,
+    terminalRatifiedTip: TERMINAL,
     fetchImpl,
     token: 'scoped-deploy-token',
   });
