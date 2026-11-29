@@ -1209,6 +1209,12 @@
       "claims": [
         "`src/lib/fcrStandingCommandRegistry.ts` recognizes bounded leading conversational remember forms including And remember, Btw remember, Also remember, Begin and remember, and Continue and remember, without routing quoted commands, negative requests, questions or arbitrary incidental mentions as memory intent. Routing remains advisory and cannot authorize persistence."
       ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted."
+      ]
     }
   ]
 }
