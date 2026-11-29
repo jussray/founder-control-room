@@ -933,3 +933,7 @@ Explicit memory intent also accepts bounded leading conversational prefixes, suc
 ## Existing scheduled task continuity (source contract)
 
 `skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted.
+
+## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
+
+PR #1222 updates the read-only `src/founder-os-lab/projectAdapters.ts` source evidence to the reviewed Bip commit `d3123cb3004c002046f67f41d51811db7753ea78`. Three audited blobs changed and four remained unchanged in the recorded source review. The public first-paint audience defaults to teen; selected entry routing, server-side account-side and age/consent checks, canon and reduced-motion safeguards remain required. This pin refresh does not grant execution, merge, deployment, publication or provider authority. Subsequent source drift must fail closed. Exact-head CI and real-path browser proof remain separate requirements.
