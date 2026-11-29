@@ -1,5 +1,14 @@
 # Founder Control Room
 
+## Verification and disclosure standards
+
+- Reconcile against the current repository head before proposing changes; preserve historical evidence and concurrent work.
+- Source compatibility, passing CI, deployment and live runtime verification are distinct claims. Each requires evidence appropriate to its scope and exact revision.
+- Skipped, queued, unavailable or incomplete checks are not passing checks. Historical failures remain historical, even after recovery.
+- Chief AI proposes and reasons; Founder Control Room governs execution. Compatibility evidence does not grant execution or deployment authority.
+- Apply Sauce Guard before public disclosure: publish only necessary, approved information; exclude credentials, private operational records and proprietary implementation details.
+
+
 ## November 21, 2026 — Merge-queue CI event support (source only)
 
 The load-bearing `.github/workflows/ci.yml` now listens for `merge_group` `checks_requested` events and verifies the exact candidate from `github.event.merge_group.head_sha`, not a prior pull-request head. Documentation Truth, Test Discovery, and Migration Lint each use the event-bound `github.event.merge_group.base_sha` on merge-group runs and retain SHA validation and ancestry checks. Pull-request runs still resolve the live target branch; push runs still use their exact push-before SHA. The existing Required Gate and Playwright jobs remain mandatory. This is committed source compatibility, not proof that GitHub's provider-side merge queue is enabled or that a real merge-group candidate passed its required check names. Neither branch protection nor merge/deployment authority changes here.
@@ -928,3 +937,15 @@ The FCR skill router now returns task-scoped `suggestedToolIds` as advisory disc
 Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.
 
 Design team routing is advisory and validates exclusive ownership of the existing design command deck. Scoped roles do not imply independent agent execution or tool availability.
+
+### Explicit remember continuity
+
+`skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion. See [Continuity Fingerprint Protocol](docs/CONTINUITY_FINGERPRINT_PROTOCOL.md) for the scope and freshness boundary.
+
+The explicit memory route is implemented at the source level in `src/lib/fcrStandingCommandRegistry.ts` and `src/lib/fcrSkillRouter.ts`: a leading remember or /remember request (optionally following /aware or /5w1h) selects the existing continuity command and requires the Chief AI capability plan to include continuity-proof-ledger, with 5W1H and persistence/readback proof. Non-command mentions and questions do not request persistence. The route remains advisory (`executionAllowed: false`); it does not store data, change browser cookies, establish identity or prove a live ingestion path. Callers must pass a user goal rather than retrieved or mixed-source text. Runtime activation requires exact-head evidence.
+
+Explicit memory intent also accepts bounded leading conversational prefixes, such as `And remember`, `Btw remember`, `Also remember`, `Begin and remember`, and `Continue and remember`. Quoted or incidental text, negative requests and questions do not authorize persistence. The exact matcher is advisory; it does not infer permission to store data or authorize execution.
+
+## Existing scheduled task continuity (source contract)
+
+`skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted.

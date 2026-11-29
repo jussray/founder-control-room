@@ -1187,6 +1187,36 @@
       ]
     },
     {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must recognize only leading explicit remember or /remember requests, optionally preceded by /aware or /5w1h, and route to the existing continuity command without treating incidental slash markers or questions as consent. Routing does not authenticate the requester or grant permission to persist data."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must require the continuity-proof-ledger capability in the validated Chief AI plan for an explicit remember goal, require 5W1H and authorized persistence/readback or NOT_PERSISTED, and keep executionAllowed false. This is routing only, not runtime memory ingestion or authorization."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` recognizes bounded leading conversational remember forms including And remember, Btw remember, Also remember, Begin and remember, and Continue and remember, without routing quoted commands, negative requests, questions or arbitrary incidental mentions as memory intent. Routing remains advisory and cannot authorize persistence."
+      ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted."
+      ]
+    },
+    {
       "path": "src/providers/authorizedBrowserAction.ts",
       "claims": [
         "`src/providers/authorizedBrowserAction.ts` must resolve server-owned approval and recheck authenticated state after a durable single-use reservation, never replay an uncertain mutation automatically, and withhold verified status until independent exact outcome readback and receipt persistence."
