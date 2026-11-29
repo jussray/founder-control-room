@@ -31,6 +31,7 @@ interface GithubInboxWatchSummary {
   pages: number;
   coverage: 'unknown' | 'bounded_inbox' | 'truncated';
 }
+type ConfiguredGithubInboxWatchResult = GithubInboxWatchSummary | { status: 'skipped'; reason: string };
 
 const PAGE_SIZE = 5;
 const MAX_PAGES = 3;
@@ -139,7 +140,7 @@ export async function runGithubInboxWatch(enabled: boolean, now: Date, deps: Wat
 /** Uses the existing read-only scoped Gmail adapter, provider factory and FCR event inbox.
  * Opt-in is deliberately separate from the on-demand Gmail configuration.
  */
-export async function runConfiguredGithubInboxWatch(now = new Date()): Promise<GithubInboxWatchSummary | { status: 'skipped'; reason: string }> {
+export async function runConfiguredGithubInboxWatch(now = new Date()): Promise<ConfiguredGithubInboxWatchResult> {
   if (process.env.FCR_GMAIL_GITHUB_WATCH_ENABLED !== 'true' || now.getUTCMinutes() !== 0) {
     return { status: 'skipped', reason: 'disabled_or_not_due' };
   }

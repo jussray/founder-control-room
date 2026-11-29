@@ -93,7 +93,9 @@ const composed = composeWorkerHandler(
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
           runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
           runConfiguredGithubInboxWatch().then((result) => {
-            // Durable inbox evidence is retained by the watch; failures surface through the scheduled-task gate.
+            // Worker runtime observation: only the sanitized watch summary is logged.
+            // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
+            if (result.status !== 'skipped') console.log(JSON.stringify({ task: 'github-inbox-watch', ...result }));
             if (result.status === 'blocked') throw new Error('github_inbox_watch_blocked:' + result.reason);
             return result;
           }),
