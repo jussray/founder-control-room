@@ -1197,6 +1197,12 @@
       "claims": [
         "`.github/workflows/ci.yml` must retain the synthetic scalability smoke receipt from the bounded loopback integration test; receipt upload does not prove live capacity and never substitutes for required tests or independent release evidence."
       ]
+    },
+    {
+      "path": ".ai/skills/juss-flow-launch-loop/SKILL.md",
+      "claims": [
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference."
+      ]
     }
   ]
 }
