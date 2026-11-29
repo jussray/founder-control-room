@@ -1209,6 +1209,18 @@
       "claims": [
         "`src/lib/fcrSkillRouter.ts` must require authoritative repository context for explicit build and game implementation writes, return only task-relevant advisory tool-discovery identifiers, preserve approved typography and license-verified game assets, require actual renderer evidence and never treat suggested plugins as availability, execution or production authority."
       ]
+    },
+    {
+      "path": "src/http/routes/designOs.ts",
+      "claims": [
+        "The founder-authenticated Design OS may expose the source-only product designer team and existing command deck; it does not provision agents, grant execution, or prove runtime availability."
+      ]
+    },
+    {
+      "path": "src/design-os/team.ts",
+      "claims": [
+        "The product designer team must assign each of the 23 existing design commands exactly once, preserve advisory tool discovery, and keep execution and live staffing unproven until independently verified."
+      ]
     }
   ]
 }
