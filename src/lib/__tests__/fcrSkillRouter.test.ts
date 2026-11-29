@@ -360,7 +360,7 @@ describe('FCR skill router trust gate', () => {
     expect(prose.policyRequiredCapabilityIds).not.toContain('repair-to-proof');
   });
 
-  it.each(['remember this approved decision.', '/remember record the approved decision.', 'Please remember this.', '/aware /5w1h /remember this.'])('routes an explicit remember request through the existing non-authorizing continuity skill: %s', (goal) => {
+  it.each(['remember this approved decision.', '/remember record the approved decision.', 'Please remember this.', '/aware /5w1h /remember this.', 'And remember this too.', 'Btw remember this.', 'Btw, remember this.', 'Begin and remember this.', 'Also remember this.', 'Continue and remember this.', 'By the way, please remember this.'])('routes an explicit remember request through the existing non-authorizing continuity skill: %s', (goal) => {
     const blocked = route(goal, 'plan', ['juss-chief-ai']);
     expect(blocked.explicitCommandIds).toContain('continuity');
     expect(blocked.missingPolicyCapabilityIds).toContain('continuity-proof-ledger');
@@ -372,7 +372,7 @@ describe('FCR skill router trust gate', () => {
     expect(ready.executionAllowed).toBe(false);
   });
 
-  it.each(['Review the word remember.', 'Explain "/remember".', '"/remember this"', '> /remember this', 'Read https://example.com/remember', 'Do not remember this.', 'Remember when we discussed this?', 'Remembered state is historical.', 'Review the quoted command: /remember this.'])('does not infer memory permission from non-command text: %s', (goal) => {
+  it.each(['Review the word remember.', 'Explain "/remember".', '"/remember this"', '> /remember this', 'Read https://example.com/remember', 'Do not remember this.', 'Remember when we discussed this?', 'Remembered state is historical.', 'Review the quoted command: /remember this.', 'Begin and do not remember this.', 'Btw, the quoted command is /remember this.', 'And remember when we discussed this?', 'Also explain /remember.'])('does not infer memory permission from non-command text: %s', (goal) => {
     const decision = route(goal, 'plan', ['juss-chief-ai']);
     expect(decision.policyRequiredCapabilityIds).not.toContain('continuity-proof-ledger');
     expect(decision.explicitCommandIds).not.toContain('continuity');
