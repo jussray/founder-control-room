@@ -115,7 +115,7 @@ export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescripto
   { id: 'godmode', aliases: ['/godmode', 'godmode', 'attack/godmode'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit godmode or attack/godmode request for bounded adversarial engineering execution', mayExecute: false },
   { id: 'urlfix', aliases: ['/urlfix', 'urlfix'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'live URL, website, or browser-path testing that should diagnose and repair verified owned defects', mayExecute: false },
   { id: 'repair-to-proof', aliases: ['/repair-to-proof', 'repair-to-proof'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit proof-mode, exact-head gate or release-proof request', mayExecute: false },
-  { id: 'continuity', aliases: ['/continuity', '/receipt'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit continuity, handoff or proof-ledger request', mayExecute: false },
+  { id: 'continuity', aliases: ['/continuity', '/receipt', '/remember', 'remember'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit continuity, handoff or proof-ledger request', mayExecute: false },
   { id: 'attack', aliases: ['/attack', 'attack ten', 'attack against itself ten times', 'attack n'], owningOs: 'council-os', kind: 'mode', autoTrigger: 'explicit attack depth or adversarial stress-testing request', mayExecute: false },
   { id: 'makevideo', aliases: ['/makevideo', 'makevideo'], owningOs: 'video-production-os', dependentOsIds: ['media-router-os'], kind: 'entrypoint', autoTrigger: 'clear video, movie, reel, cinematic, shot, or video-generation intent', mayExecute: false },
   { id: 'leevize', aliases: ['/leevize', 'leevize'], owningOs: 'video-production-os', dependentOsIds: ['media-router-os'], kind: 'workflow', autoTrigger: 'cinematic direction, world direction, shot continuity, or visual-story production', mayExecute: false },
@@ -208,9 +208,20 @@ function normalizedGoal(goal: string): string {
   return goal.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
 }
 
+// Only a leading explicit request (optionally preceded by /aware or /5w1h) routes memory intent.
+// The caller must supply the user's goal, not retrieved or concatenated untrusted content.
+// This is advisory routing, not consent or authority to persist data.
+export function isExplicitRememberGoal(rawGoal: string): boolean {
+  const goal = rawGoal.trim();
+  return !goal.endsWith('?') &&
+    /^(?:(?:\/aware|\/5w1h)\s+)*(?:please\s+)?\/?remember(?=$|[\s:,.])/i.test(goal);
+}
+
 function explicitCommandIdsFromGoal(goal: string): string[] {
   const ids: string[] = [];
+  if (isExplicitRememberGoal(goal)) pushUnique(ids, 'continuity');
   for (const match of withoutUrls(goal).matchAll(/\/([a-z0-9-]+)/g)) {
+    if (match[1] === 'remember') continue; // handled only by explicit memory intent above
     const commandId = ALIAS_TO_COMMAND.get(match[1]);
     if (commandId) pushUnique(ids, commandId);
   }
