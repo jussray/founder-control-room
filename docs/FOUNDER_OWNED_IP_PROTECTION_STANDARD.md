@@ -78,3 +78,10 @@ Each AI or third-party integration must document:
 ## Change control
 
 Changes to this standard require a reviewed pull request and explicit founder approval. No automatic merge, deployment, provider-setting change, data deletion, credential rotation, or publication is authorized by this document.
+
+## Public distribution and creator-rights review
+
+- Maintain a private evidence register for discovered external listings and reproductions: source URL, commit or blob SHA, observed date, matching scope, license in effect, and independent evidence of authorization or use when available. Public discovery is not proof of private-conversation access, infringement, commercial revenue, or installation.
+- Prefer private source repositories for confidential first-party implementation; publish only approved portfolio material, release artifacts, or explicitly licensed integrations. Review deployment and collaboration dependencies before any visibility change. Existing grants and third-party licenses must remain intact.
+- Restrict model-training crawlers on owned web properties where supported; preserve approved search and agent access and validate settings and runtime independently. Cloudflare controls do not protect github.com or retract previously distributed copies.
+- Request attribution, aggregate distribution metrics, permission history, licensing and partnership discussions through approved channels. Obtain separate approval for legal notices, disclosure, changes to public visibility, or commercial agreements. Do not assert theft or demand payment without evidence and applicable rights.
