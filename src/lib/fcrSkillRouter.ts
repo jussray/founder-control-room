@@ -12,6 +12,7 @@ import {
 } from './contentFoundryCouncil.js';
 import {
   FCR_ALWAYS_ON_STANDING_COMMAND_IDS,
+  isExplicitRememberGoal,
   routeFcrStandingCommands,
 } from './fcrStandingCommandRegistry.js';
 
@@ -193,6 +194,12 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   if (/\bgodmode\b/.test(withoutUrls(goal))) pushUnique(policyRequiredCapabilityIds, 'ultrathink-attack-godmode');
   const designCommandIds = explicitDesignCommandsFromGoal(goal);
   const standingCommands = routeFcrStandingCommands(input.goal, input.action);
+  const rememberGoal = isExplicitRememberGoal(input.goal);
+  if (rememberGoal) {
+    pushUnique(policyRequiredCapabilityIds, 'continuity-proof-ledger');
+    pushUnique(requiredProof, '5W1H: resolve authorized subject and current source; capture evidence-bound fingerprint and non-authorizing proof cookie');
+    pushUnique(requiredProof, 'Require explicit scope and authorized persistence with durable readback; otherwise NOT_PERSISTED. No browser/device tracking or new execution authority.');
+  }
   if (standingCommands.standingCommandIds.includes('urlfix')) pushUnique(policyRequiredCapabilityIds, 'urlfix');
   const automaticCouncilLenses = [...FCR_AUTOMATIC_COUNCIL_LENSES];
   const requiredParallelLenses = [...FCR_REQUIRED_PARALLEL_LENSES];
