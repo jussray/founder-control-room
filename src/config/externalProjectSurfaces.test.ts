@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { PORTFOLIO_PROJECTS } from './portfolio.js';
+import { EXTERNAL_PROJECTS, CONTINUITY_ONLY_PROJECTS, PORTFOLIO_PROJECTS } from './portfolio.js';
 
 type Binding = {
   surfaceId: string;
@@ -11,6 +11,8 @@ type Binding = {
   canonicalBranch: string;
   surfaceCommit: string;
   surfaceState: string;
+  registryClass: 'external' | 'continuity-only';
+  bindingStatus: 'unverified-historical';
   truthAuthority: boolean;
   executionAllowed: boolean;
   externalMutationAllowed: boolean;
@@ -34,9 +36,11 @@ async function readManifest(): Promise<Manifest> {
 }
 
 describe('Lovable external project surface bindings', () => {
-  it('binds only to active canonical repositories without granting authority', async () => {
+  it('records non-active registry candidates without granting authority', async () => {
     const data = await readManifest();
     const activeRepositories = new Set(PORTFOLIO_PROJECTS.map((project) => project.repository));
+    const external = new Set(EXTERNAL_PROJECTS.map((project) => project.repository));
+    const continuity = new Set(CONTINUITY_ONLY_PROJECTS.map((project) => project.repository));
     const ids = new Set<string>();
 
     expect(data).toMatchObject({
@@ -50,7 +54,9 @@ describe('Lovable external project surface bindings', () => {
       expect(ids.has(binding.surfaceId)).toBe(false);
       ids.add(binding.surfaceId);
       expect(binding.surfaceId).toMatch(/^lovable:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-      expect(activeRepositories.has(binding.canonicalRepository)).toBe(true);
+      expect(activeRepositories.has(binding.canonicalRepository)).toBe(false);
+      expect((binding.registryClass === 'external' ? external : continuity).has(binding.canonicalRepository)).toBe(true);
+      expect(binding.bindingStatus).toBe('unverified-historical');
       expect(binding.canonicalBranch).toBe('main');
       expect(binding.surfaceCommit).toMatch(EXACT_SHA);
       expect(binding.truthAuthority).toBe(false);
@@ -86,23 +92,26 @@ describe('Lovable external project surface bindings', () => {
 
     expect(byName.get('Truth Compass')).toMatchObject({
       role: 'founder-control-surface',
-      canonicalRepository: 'jussray/founder-control-room',
+      canonicalRepository: 'jussray/truth-compass',
+      registryClass: 'external',
       surfaceState: 'durable-backend-ui-incomplete',
     });
     expect(byName.get('Exact Match Engine')).toMatchObject({
       role: 'reconciliation-prototype',
-      canonicalRepository: 'jussray/founder-control-room',
+      canonicalRepository: 'jussray/exact-match-engine',
+      registryClass: 'continuity-only',
       surfaceCommit: 'e4767d59e6421924565c338f2ba817fd04d0b13b',
       surfaceState: 'browser-local-launch-test',
       truthAuthority: false,
     });
     expect(byName.get('Truth Weaver')).toMatchObject({
       role: 'reasoning-proposal-surface',
-      canonicalRepository: 'jussray/chief-ai-machine',
+      canonicalRepository: 'jussray/truth-weaver',
+      registryClass: 'external',
       surfaceState: 'ui-incomplete',
     });
     expect(byName.get('Exact Match Engine')?.rules.join('\n')).toContain(
-      'completion receipt alone does not prove user identity',
+      'cannot inherit active-project authority',
     );
   });
 
@@ -135,6 +144,7 @@ describe('Lovable external project surface bindings', () => {
       properties?: { bindings?: { items?: { properties?: Record<string, { const?: unknown }> } } };
     };
     const props = schema.properties?.bindings?.items?.properties;
+    expect(props?.bindingStatus?.const).toBe('unverified-historical');
     expect(props?.truthAuthority?.const).toBe(false);
     expect(props?.executionAllowed?.const).toBe(false);
     expect(props?.externalMutationAllowed?.const).toBe(false);
