@@ -13,6 +13,7 @@ import { buildEventsRouter } from './routes/buildEvents.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
+import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
 import { l99Router } from './routes/l99.js';
 import { productBuildRouter } from './routes/productBuild.js';
 import { handleProductBuildReceiptIngest } from './routes/productBuildReceipts.js';
@@ -38,6 +39,7 @@ import { futureYouRouter } from './routes/futureYou.js';
 import { goalfixRouter } from './routes/goalfix.js';
 import { founderOsSkillsRouter } from './routes/founderOsSkills.js';
 import { mirrorRouter } from './routes/mirror.js';
+import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
 import { switchboardRouter } from './routes/switchboard.js';
@@ -445,6 +447,7 @@ export function createServer(options: CreateServerOptions = {}) {
     requireV10DecisionFounderBinding,
   );
   app.use('/approvals', approvalsRouter);
+  app.use('/editorial-grants', founderEditorialGrantsRouter);
   app.use('/l99', l99Router);
   app.use('/l99/product-build', productBuildRouter);
   app.use('/terminal', terminalRouter);
@@ -453,6 +456,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/goalfix', goalfixRouter);
   app.use('/founder-os', founderOsSkillsRouter);
   app.use('/mirror', mirrorRouter);
+  app.use('/friend-intake', friendIntakeRouter);
   app.use('/missions', missionsRouter);
   app.use('/operator/continuity', operatorContinuationRouter);
   app.use('/promptos', createPromptOSCommandIntakeRouter(options.chiefAiBinding));
