@@ -32,7 +32,7 @@ describe('Se’kret Bip Founder OS project adapter', () => {
       adapterId: 'sekret-bip-project-preview',
       name: 'Se’kret Bip',
       repository: 'jussray/Sekret-Bip',
-      auditedSourceHead: 'd3123cb3004c002046f67f41d51811db7753ea78',
+      auditedSourceHead: '8f695e7004801d25ac03d1fc344d33deef210071',
       authorityOwner: 'founder-control-room',
       mode: 'preview',
       executionAllowed: false,

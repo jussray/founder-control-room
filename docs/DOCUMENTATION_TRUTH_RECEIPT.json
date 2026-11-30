@@ -442,10 +442,7 @@
         "`src/founder-os-lab/projectAdapters.ts` must pin read-only Se’kret Bip adapter evidence to exact observed `main` `e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150` and required `screens/WebWelcomeScreen.tsx` blob `9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c`; the other six audited contract blobs must still match. Audience-to-account-side routing, composite character canon, reduced-motion protection, and preview-only non-execution remain required. Head movement or blob drift must fail closed and cannot create merge, production, publication, or provider authority.",
         "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` `e3430ef2`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (registry `5b1c6e39`, pair contract `dd008420`) after semantic review of each changed blob; the other nine blobs are unchanged. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
         "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority.",
-        "Source-only semantic review of Se’kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
-        "Teen welcome copy changes and a matching source contract test is added. Four other contract blobs match previous pins. Retain read-only preview execution denial, founder review, and fail-closed subsequent drift; no runtime, merge, deploy, publication or provider authority. GitHub CI and rendered real-path proof are outstanding.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head d3123cb3004c002046f67f41d51811db7753ea78 to the updated exact blob pins for `app/index.tsx` and `screens/WebWelcomeScreen.tsx` and `test/dual-front-door-contract.test.mjs` while retaining the other four reviewed blobs and existing Chief pins; later mismatches must fail closed."
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority."
       ]
     },
     {
@@ -1217,6 +1214,100 @@
       "path": "skills/continuity-proof-ledger/SKILL.md",
       "claims": [
         "`skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted."
+      ]
+    },
+    {
+      "path": "src/auth/memberSession.ts",
+      "claims": [
+        "`src/auth/memberSession.ts` must uphold this invariant: The existing member-session writer may emit only its short-lived server-held opaque __Host-fcr_member_session with Path=/, Secure, HttpOnly and SameSite=Strict; member identity is not founder/provider mutation authorization."
+      ]
+    },
+    {
+      "path": "src/http/routes/friendIntake.ts",
+      "claims": [
+        "`src/http/routes/friendIntake.ts` must uphold this invariant: Friend Intake must default disabled behind FCR_FRIEND_INTAKE_ENABLED and separate FCR_FRIEND_INTAKE_PERSISTENCE_ENABLED flags, require verified immutable founder auth for all runs, require a current interactive opaque session for sensitive persistence, and never call external model providers.",
+        "`src/http/routes/friendIntake.ts` must uphold this invariant: process_without_saving may record only behavior and policy metadata while save_redacted_summary may store bounded redacted summary/labels only after the associated sensitive review gate passes; fail closed on mismatched token, browser session, payload, or missing persistence authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/friendIntakeReviewReceipt.ts",
+      "claims": [
+        "`src/http/routes/friendIntakeReviewReceipt.ts` must uphold this invariant: The five-minute review cookie must bind founder ID and opaque session hash to the exact reviewed privacy/summary/labels/move and engine version; a tampered or reused capability must fail closed and the review token must not persist raw input."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20260909031700_friend_intake_v1.sql",
+      "claims": [
+        "`supabase/migrations/20260909031700_friend_intake_v1.sql` must uphold this invariant: The intake persistence migration may not store raw founder text, must restrict content tables to service-role-only access, and must enforce reviewed-sensitive one-save identity with database uniqueness."
+      ]
+    },
+    {
+      "path": "public/control-room/stack-router.js",
+      "claims": [
+        "`public/control-room/stack-router.js` must uphold this invariant: The Friend Intake link remains hidden by default and must be shown only when same-origin Friend Intake status reports explicit enablement inside the existing authenticated founder launch dock."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/friendIntake.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/friendIntake.integration.test.ts` must uphold this invariant: Friend Intake regression tests must use the current email-confirmed immutable founder identity and two-key founder_users (email+user_id) allowlist mock; unverified authentication and forged sensitive review receipts must fail closed."
+      ]
+    },
+    {
+      "path": "scripts/build-pages.mjs",
+      "claims": [
+        "`scripts/build-pages.mjs` must uphold this invariant: The Pages packaging contract must include all three Friend Intake browser assets as required files without publishing secrets or weakening existing Cloudflare asset checks."
+      ]
+    },
+    {
+      "path": ".security/cookies.json",
+      "claims": [
+        "`.security/cookies.json` must uphold this invariant: The Friend Intake review cookie must be an explicitly declared sensitive HttpOnly, SameSite=Strict five-minute cookie scoped to /friend-intake, written only from the approved server-only review receipt module."
+      ]
+    },
+    {
+      "path": ".github/workflows/neon-pr-branches.yml",
+      "claims": [
+        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: Neon preview scope must classify canonical Supabase changes separately from explicitly fixture-backed Neon previews; all Supabase changes must run exact-head local Supabase full migration replay and schema lint, and Neon provider NOT_APPLICABLE may be asserted only after canonical proof succeeds without creating, deleting, or treating provider branch state as authorization."
+      ]
+    },
+    {
+      "path": "src/governance/neonPrBranchLifecycle.contract.test.ts",
+      "claims": [
+        "`src/governance/neonPrBranchLifecycle.contract.test.ts` must uphold this invariant: Regression tests must preserve the exact-main ref check, canonical Supabase replay/lint, fixture-specific Neon scope, provider preview write/readback gates, and safe non-applicability semantics."
+      ]
+    },
+    {
+      "path": "src/http/middleware/sessionCookies.ts",
+      "claims": [
+        "`src/http/middleware/sessionCookies.ts` must uphold this invariant: Legacy founder bearer and refresh-cookie issuing helpers must remain non-writing and throw on attempted use; no source may re-enable Set-Cookie from this obsolete transport. Current founder browser session transport is the opaque server-held cookie."
+      ]
+    },
+    {
+      "path": "scripts/verify-cookie-contract.mjs",
+      "claims": [
+        "`scripts/verify-cookie-contract.mjs` must uphold this invariant: Cookie writers using Response.append('Set-Cookie') must be detected as well as Set-Cookie headers, all active writers must have explicit manifest allowance, and sensitive cookies must remain HttpOnly with no-store and a bounded explicit path."
+      ]
+    },
+    {
+      "path": "src/http/server.ts",
+      "claims": [
+        "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "Source-only semantic review of Se’kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
+        "Teen welcome copy changes and a matching source contract test is added. Four other contract blobs match previous pins. Retain read-only preview execution denial, founder review, and fail-closed subsequent drift; no runtime, merge, deploy, publication or provider authority. GitHub CI and rendered real-path proof are outstanding.",
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head d3123cb3004c002046f67f41d51811db7753ea78 to the updated exact blob pins for `app/index.tsx` and `screens/WebWelcomeScreen.tsx` and `test/dual-front-door-contract.test.mjs` while retaining the other four reviewed blobs and existing Chief pins; later mismatches must fail closed.",
+        "The source-only Bip review at d3123cb3004c002046f67f41d51811db7753ea78 remains applicable to the same seven audited contract blobs on 8f695e7004801d25ac03d1fc344d33deef210071; the exact source pin must move together with its focused assertions and path-bound receipt. Preserve preview-only execution denial, founder review and fail-closed drift. No production or provider authority is granted."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/__tests__/projectAdapters.test.ts",
+      "claims": [
+        "The focused Bip source-head assertion must match 8f695e7004801d25ac03d1fc344d33deef210071 and retain all seven audited blob assertions; no runtime or merge authority is implied."
       ]
     }
   ]

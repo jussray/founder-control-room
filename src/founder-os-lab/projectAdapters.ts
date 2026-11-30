@@ -50,7 +50,7 @@ interface NormalizedContractUrls {
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SEKRET_BIP_REPOSITORY = 'jussray/Sekret-Bip';
-const SEKRET_BIP_AUDITED_HEAD = 'd3123cb3004c002046f67f41d51811db7753ea78';
+const SEKRET_BIP_AUDITED_HEAD = '8f695e7004801d25ac03d1fc344d33deef210071';
 const SEKRET_BIP_AUDITED_CONTRACT_BLOBS = {
   'app/index.tsx': '639b602c2ef415dc30d8185a5bf31c2b6689d762',
   'screens/WebWelcomeScreen.tsx': '1e5f13f94a330bb925f03b16d2b59fe5d160c685',
