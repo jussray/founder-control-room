@@ -1309,6 +1309,18 @@
       "claims": [
         "The focused Bip source-head assertion must match 8f695e7004801d25ac03d1fc344d33deef210071 and retain all seven audited blob assertions; no runtime or merge authority is implied."
       ]
+    },
+    {
+      "path": "scripts/verify-cloudflare-token.sh",
+      "claims": [
+        "Credential failure guidance must explain conditional production-environment secret precedence without claiming to identify the failing scope; require comparison of the no-environment probe before any rotation. Preserve fail-closed verification, stdin-only token transport and non-reversible diagnostic receipts."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/cloudflareTokenVerifyGate.contract.test.ts",
+      "claims": [
+        "The credential-contract regression test must require both the explicit conditional precedence explanation and the no-scope-inference/no-environment-probe safeguards."
+      ]
     }
   ]
 }
