@@ -1023,7 +1023,7 @@
       "path": ".github/workflows/chief-proofmode-access-recovery.yml",
       "claims": [
         "`.github/workflows/chief-proofmode-access-recovery.yml` must remain a repository-local reusable workflow with no standalone repair dispatch, keep read and repair authority separate, require an auditable repair approval reference, and fail closed on unresolved subject-bound reconciliation state before any provider POST.",
-        "`.github/workflows/chief-proofmode-access-recovery.yml` may recover an orphaned REPAIR_IN_PROGRESS latch only after the original GitHub Actions run is terminal and fresh read-only Cloudflare observation proves the same exact provider-subject fingerprint is currently configured; active, pending, mismatched, or unconfigured subjects remain blocked and recovery performs no provider mutation."
+        "`.github/workflows/chief-proofmode-access-recovery.yml` may recover an orphaned REPAIR_IN_PROGRESS latch only after the original GitHub Actions run is terminal and fresh read-only Cloudflare observation resolves the same exact provider-subject fingerprint and proves either that it is configured or that its exact Service Auth policy is absent (service-auth-policy-missing); active, pending, mismatched, or ambiguously unconfigured subjects remain blocked and recovery performs no provider mutation."
       ]
     },
     {
