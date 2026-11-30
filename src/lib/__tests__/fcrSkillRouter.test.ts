@@ -388,3 +388,58 @@ describe('FCR skill router trust gate', () => {
     expect(decision.status).toBe('blocked');
   });
 });
+
+describe('builder-first task-scoped plugin discovery', () => {
+  it('requires repository context for explicit build writes and never grants execution', () => {
+    const blocked = route('/build improve the implementation', 'write', ['juss-chief-ai']);
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.errors).toContain('authoritative repository context is required for repository work');
+    expect(blocked.executionAllowed).toBe(false);
+  });
+
+  it('routes game implementation to actual scene, license and capture proof', () => {
+    const decision = route('/build improve WebGL game lighting and materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['github', 'game-development-studio', 'product-design', 'font-pairing']));
+    expect(decision.requiredProof.join(' ')).toMatch(/license-verified/);
+    expect(decision.requiredProof.join(' ')).toMatch(/actual playable renderer/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('routes typography to design and font discovery without claiming availability', () => {
+    const decision = route('Review the dashboard typography and font hierarchy', 'review', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['product-design', 'font-pairing']));
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.requiredProof.join(' ')).toMatch(/approved product brand/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not attach unrelated plugins to a backend-only repair', () => {
+    const decision = route('Repair repository CI tests', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'forgejo' },
+    });
+    expect(decision.suggestedToolIds).toEqual(['forgejo']);
+    expect(decision.suggestedToolIds).not.toContain('github');
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not infer game or font intent from URL paths alone', () => {
+    const decision = route('Inspect https://example.com/game/font', 'inspect', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.suggestedToolIds).not.toContain('font-pairing');
+  });
+});
+
+describe('product designer team scope', () => {
+  it('selects the game specialist only for a game build and leaves execution disabled', () => {
+    const result = route('/build improve game WebGL materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(result.productDesignerRoleIds).toContain('game-visual-specialist');
+    expect(result.executionAllowed).toBe(false);
+    expect(route('Repair repository CI', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    }).productDesignerRoleIds).toEqual([]);
+  });
+});
