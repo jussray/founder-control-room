@@ -1294,6 +1294,33 @@
       "claims": [
         "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler."
       ]
+    },
+    {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "Source-only semantic review of Se’kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
+        "Teen welcome copy changes and a matching source contract test is added. Four other contract blobs match previous pins. Retain read-only preview execution denial, founder review, and fail-closed subsequent drift; no runtime, merge, deploy, publication or provider authority. GitHub CI and rendered real-path proof are outstanding.",
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head d3123cb3004c002046f67f41d51811db7753ea78 to the updated exact blob pins for `app/index.tsx` and `screens/WebWelcomeScreen.tsx` and `test/dual-front-door-contract.test.mjs` while retaining the other four reviewed blobs and existing Chief pins; later mismatches must fail closed.",
+        "The source-only Bip review at d3123cb3004c002046f67f41d51811db7753ea78 remains applicable to the same seven audited contract blobs on 8f695e7004801d25ac03d1fc344d33deef210071; the exact source pin must move together with its focused assertions and path-bound receipt. Preserve preview-only execution denial, founder review and fail-closed drift. No production or provider authority is granted."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/__tests__/projectAdapters.test.ts",
+      "claims": [
+        "The focused Bip source-head assertion must match 8f695e7004801d25ac03d1fc344d33deef210071 and retain all seven audited blob assertions; no runtime or merge authority is implied."
+      ]
+    },
+    {
+      "path": "scripts/verify-cloudflare-token.sh",
+      "claims": [
+        "Credential failure guidance must explain conditional production-environment secret precedence without claiming to identify the failing scope; require comparison of the no-environment probe before any rotation. Preserve fail-closed verification, stdin-only token transport and non-reversible diagnostic receipts."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/cloudflareTokenVerifyGate.contract.test.ts",
+      "claims": [
+        "The credential-contract regression test must require both the explicit conditional precedence explanation and the no-scope-inference/no-environment-probe safeguards."
+      ]
     }
   ]
 }
