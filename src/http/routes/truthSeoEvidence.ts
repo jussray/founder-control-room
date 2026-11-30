@@ -11,17 +11,23 @@ const readLimit=rateLimit({windowMs:60_000,limit:12,standardHeaders:true,
   legacyHeaders:false,message:{error:'monitoring_rate_limited'}});
 const aiLimit=rateLimit({windowMs:60_000,limit:5,standardHeaders:true,
   legacyHeaders:false,message:{error:'review_rate_limited'}});
-let cached:{expires:number;payload:unknown}|null=null;
-intelligenceRouter.get('/seo',readLimit,async (_req,res)=>{
- res.set('Cache-Control','no-store');
+const cached=new Map<'fcr'|'jussco',{expires:number;payload:unknown}>();
+intelligenceRouter.get('/seo',readLimit,async (req,res)=>{
+ res.set('Cache-Control','private, no-store');
+ const requested=req.query.site;
+ const site=requested===undefined||requested==='fcr'?'fcr':
+   requested==='jussco'?'jussco':null;
+ if(site===null)return res.status(400).json({state:'blocked',error:'invalid_site_selection'});
  if(!process.env.FCR_GSC_OAUTH_JSON)return res.status(503).json({
    state:'not_configured',error:'search_console_connection_required',
    detail:'Configure server-held Google OAuth refresh credentials with webmasters.readonly and property access.'});
  try{
-   if(cached&&cached.expires>Date.now())return res.json(cached.payload);
+   const cacheKey=site === 'jussco'?'jussco':'fcr';
+   const prior=cached.get(cacheKey);
+   if(prior&&prior.expires>Date.now())return res.json(prior.payload);
    const token=await getGscAccessToken(process.env.FCR_GSC_OAUTH_JSON);
-   const payload=await readGscSnapshot({token});
-   cached={expires:Date.now()+15*60_000,payload};
+   const payload=await readGscSnapshot({token,site:cacheKey});
+   cached.set(cacheKey,{expires:Date.now()+15*60_000,payload});
    return res.json(payload);
  }catch(e){
    const reason=e instanceof GscReadError?e.reason:'provider_unavailable';
@@ -32,6 +38,9 @@ intelligenceRouter.get('/seo',readLimit,async (_req,res)=>{
 });
 intelligenceRouter.post('/review',aiLimit,async (req,res)=>{
  res.set('Cache-Control','no-store');
+ if(!req.body||typeof req.body!=='object'||Array.isArray(req.body))return res.status(400).json({state:'blocked',error:'explicit_model_consent_required'});
+ const {shareEvidenceWithModel,...claimEvidence}=req.body as Record<string,unknown>;
+ if(shareEvidenceWithModel!==true)return res.status(400).json({state:'blocked',error:'explicit_model_consent_required'});
  const options={
    accountId:process.env.CF_ACCOUNT_ID??'',
    gatewayId:process.env.FCR_EVIDENCE_GATEWAY_ID??'',
@@ -44,7 +53,7 @@ intelligenceRouter.post('/review',aiLimit,async (req,res)=>{
  if(!options.gatewayId||options.gatewayId==='truth-weaver-evidence'||!options.providerToken||!options.gatewayToken)
    return res.status(503).json({state:'not_configured',error:'fcr_gateway_not_configured'});
  try{
-   const result=await reviewEvidence(req.body,options);
+   const result=await reviewEvidence(claimEvidence,options);
    return res.json(result);
  }catch(e){
    const reason=e instanceof ReviewError?e.reason:'gateway_unavailable';
