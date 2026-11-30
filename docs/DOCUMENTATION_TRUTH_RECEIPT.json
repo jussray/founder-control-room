@@ -774,7 +774,8 @@
       "claims": [
         "`src/providers/providerFactory.ts` must delegate `observePullRequest` only through the repository-scoped provider, reject unsupported read-only observation without fallback credentials, and never populate or bypass the strict FCR merge-review context.",
         "`src/providers/providerFactory.ts` must require zero additional native approving reviews for active canonical FCR main governance, reject caller-supplied drift from the founder-only approval phase, and preserve `Required Gate`, `Verify test-ledger contract`, pull-request enforcement, and other provider authority boundaries. The founder's authenticated GitHub Auto-merge selection is the native merge instruction, not a formal GitHub `APPROVED` review event or a separate FCR in-app founder-final receipt.",
-        "The FCR native ruleset invariant must require verify-pair-contract together with Required Gate and Verify test-ledger contract, without increasing the founder-required native reviewer count or granting bypass authority."
+        "The FCR native ruleset invariant must require verify-pair-contract together with Required Gate and Verify test-ledger contract, without increasing the founder-required native reviewer count or granting bypass authority.",
+        "`src/providers/providerFactory.ts` must reject any active FCR main ruleset missing the `verify-pair-contract` status context while retaining `Required Gate` and `Verify test-ledger contract` as mandatory checks."
       ]
     },
     {
