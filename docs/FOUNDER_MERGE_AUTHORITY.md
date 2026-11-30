@@ -229,6 +229,8 @@ Production Deploy and canonical Worker Reconcile authority gates must keep `scri
 
 **Blocked documentation evidence:** a missing verifier report after a failed step is retained as a BLOCKED receipt, never as exact-head proof, a passed required check, or merge authorization. An existing verifier report remains untouched.
 
+The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior. Required Gate and exact-candidate review remain independent.
+
 ### Git client security is a pre-checkout gate
 
 For covered FCR Ubuntu CI and Playwright jobs, the proposed Git security bootstrap must run before the first repository checkout. It builds upstream Git 2.56.1 from the official kernel.org tarball, verifies the pinned SHA-256, and checks the active executable version. A package refresh alone is not proof of the six November 2026 Git fixes; do not infer coverage for workflows or environments not explicitly inventoried. PR #1161 remains a candidate until its exact-head CI and browser proof are green.

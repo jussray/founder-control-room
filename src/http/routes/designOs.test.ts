@@ -101,3 +101,24 @@ describe("Portfolio Design OS API", () => {
     expect(response.text).not.toContain("QevLkXHXSzXfEsqsZltGRJ");
   });
 });
+
+describe("Founder product designer team", () => {
+  it("exposes the same non-authorizing team through the portfolio and command deck", async () => {
+    const app = createTestApp();
+    const [portfolio, deck, team] = await Promise.all([
+      request(app).get("/design-os"),
+      request(app).get("/design-os/commands"),
+      request(app).get("/design-os/team"),
+    ]);
+    expect(team.status).toBe(200);
+    expect(team.body.team).toEqual(portfolio.body.team);
+    expect(team.body.team).toEqual(deck.body.team);
+    expect(team.body.team).toMatchObject({
+      contract: "juss/product-designer-team@v1",
+      status: "registered_source_only",
+      executionAllowed: false,
+      liveAgentExecutionProven: false,
+    });
+    expect(team.body.team.roles.map((role: { id: string }) => role.id)).toContain("game-visual-specialist");
+  });
+});
