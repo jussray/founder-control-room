@@ -937,3 +937,34 @@ Explicit memory intent also accepts bounded leading conversational prefixes, suc
 ## Existing scheduled task continuity (source contract)
 
 `skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted.
+
+## Friend Intake first slice (PR #774 source candidate)
+
+The founder-only `/friend-intake` route and browser page compose a deterministic mirror plus one next move. Both `FCR_FRIEND_INTAKE_ENABLED` and `FCR_FRIEND_INTAKE_PERSISTENCE_ENABLED` default to `false`; source presence is not deployment or runtime enablement. The authenticated route uses the existing immutable/confirmed founder identity and the interactive opaque-session boundary for saving reviewed sensitive content. `process_without_saving` persists no intake summary or sensitive labels; reviewed `save_redacted_summary` stores bounded redacted content and only the reviewed labels. The server-signed five-minute review receipt binds the exact content and current founder browser session; the cookie is `HttpOnly`, `SameSite=Strict`, and scoped to `/friend-intake`. Database migrations and production behavior require their own verification. No external model, provider write, public publishing, merge, or deploy is authorized by this source candidate.
+
+
+### Canonical database proof for Friend Intake
+
+The Friend Intake SQL relies on Supabase-owned authentication/schema objects. A plain Neon PostgreSQL preview cannot establish those constraints without an explicit isolated Neon fixture/contract. The PR database check therefore requires exact-head local Supabase migration replay and schema lint for any Supabase source change, and only launches a Neon provider preview where a matching explicit provider-specific fixture, contract, or assertion exists. A Neon NOT_APPLICABLE result is not itself a passing production migration or proof of applied runtime state.
+
+
+### Cookie scan coverage correction
+
+The cookie writer scan now recognizes `Response.append('Set-Cookie', …)` in addition to existing writer patterns. The legitimate opaque `__Host-fcr_member_session` cookie is explicitly documented and its server-only writer allowlisted. The unused historical bearer/refresh cookie emitter in `src/http/middleware/sessionCookies.ts` is retained as a non-writing, fail-closed compatibility stub; it cannot issue legacy bearer cookies. This change does not establish production member authentication or authorize using member sessions as founder credentials.
+
+
+## Buffer CLI operator preflight
+
+FCR retains independent, governed social publishing through its existing provider adapters. The official Buffer CLI is available for read-only operator diagnostics:
+
+```bash
+npm install -g @bufferapp/cli
+npm run buffer:preflight
+npm run verify:buffer-cli
+```
+
+This preflight runs only fixed read commands and emits check status without forwarding account, channel, or credential output. It is not a publication path. FCR remains able to originate and publish its own founder-authorized content; SignalLoop supplies optional evidence-bound drafts and a non-authorizing handoff. See [Buffer CLI / SignalLoop integration](docs/founder-signal-engine/buffer-cli-signal-loop-integration.md).
+
+## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
+
+PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
