@@ -332,7 +332,7 @@ async function run() {
       status = res ? res.status() : null;
       await page.waitForTimeout(1500);
     } catch (error) {
-      report.viewports[vp.name] = { error: String(error).slice(0, 300) };
+      report.viewports[vp.name] = { navigationFailed: true, errorName: String(error?.name || 'Error') };
       await context.close();
       continue;
     }
