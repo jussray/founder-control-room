@@ -119,7 +119,7 @@ async function provePublicFrontDoor(label, viewport) {
     throw new Error(`${label}: public Explore action must route to the real public work directory`);
   }
   if (await signup.count() !== 1 || !(await signup.isVisible()) || await signup.getAttribute('href') !== '/welcome' || await signup.getAttribute('data-auth-open') !== 'signup') {
-    throw new Error(`${label}: Get started must retain the public signup entry and welcome fallback`);
+    throw new Error(`${label}: public Get started action must preserve the separate authentication entry`);
   }
   // Visual cards must preserve real keyboard-accessible public destinations.
   for (const [kind, expectedHref] of [
