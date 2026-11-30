@@ -18,14 +18,24 @@ on:
         type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: external-site-snapshot
   cancel-in-progress: false
 
 jobs:
+  authorize-public-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+
   snapshot:
+    needs: authorize-public-artifacts
+    if: ${{ inputs.publish_public_artifacts == true }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
