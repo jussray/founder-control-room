@@ -73,7 +73,7 @@ jobs:
               sys.exit(1)
           print("Repository-level Actions secret has a header-safe shape; value not printed.")
           PY
-          ACCOUNT_ID="$(sed -nE 's/^account_id[[:space:]]*=[[:space:]]*"([0-9a-f]+)"[[:space:]]*$/\\1/p' wrangler.worker.toml | head -n 1)"
+          ACCOUNT_ID="$(sed -nE 's/^account_id[[:space:]]*=[[:space:]]*"([0-9a-f]+)"[[:space:]]*$/\1/p' wrangler.worker.toml | head -n 1)"
           if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
             echo '::error title=Invalid Worker account authority::wrangler.worker.toml must declare a 32-character lowercase Cloudflare account_id.'
             exit 1
