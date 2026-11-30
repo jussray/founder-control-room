@@ -24,6 +24,12 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   verify-pair-contract:
     runs-on: ubuntu-latest
@@ -52,6 +58,7 @@ jobs:
             [[ "$EXPECTED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
             test "$(git -C founder-control-room rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
             git -C founder-control-room fetch --no-tags --depth=1 origin "$live_main_sha"
+            changed_paths="$(git -C founder-control-room diff --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA")"
             while IFS= read -r path; do
               case "$path" in
                 config/founder-chief-pair.contract.json|\
@@ -68,12 +75,16 @@ jobs:
                 src/lib/n8nConveyor.ts|\
                 src/lib/n8nConveyorRuntime.ts|\
                 automation/n8n/founder-conveyor.workflow.json|\
+                src/providers/providerFactory.ts|\
+                src/providers/__tests__/providerFactory.rulesetGovernance.test.ts|\
+                scripts/audit-github-governance-preflight.mjs|\
+                scripts/audit-github-governance-preflight.node-test.mjs|\
                 package.json)
                   required=true
                   break
                   ;;
               esac
-            done < <(git -C founder-control-room diff --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA")
+            done <<< "$changed_paths"
           fi
           printf 'required=%s\n' "$required" >> "$GITHUB_OUTPUT"
           {
