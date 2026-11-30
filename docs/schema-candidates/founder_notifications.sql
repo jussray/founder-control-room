@@ -1,5 +1,5 @@
--- PREVIEW CONTRACT ONLY: generate a named Supabase migration from this source
--- and validate on a disposable database before any production application.
+-- SCHEMA CANDIDATE ONLY: this is not a Supabase migration and not a Neon preview contract.
+-- Generate a named Supabase migration from this reviewed source, then validate it on a disposable database before any production application.
 -- Server-only subscription material; no direct client table access.
 begin;
 create table public.founder_notification_subscriptions (
