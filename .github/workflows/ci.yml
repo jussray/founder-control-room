@@ -93,6 +93,8 @@ jobs:
         env:
           NODE_ENV: test
           FCR_SCALABILITY_RECEIPT: '1'
+      - name: Verify URLFIX snapshot privacy contract
+        run: node --test scripts/__tests__/external-site-snapshot.test.mjs
       - name: Upload synthetic scalability receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
