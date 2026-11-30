@@ -63,7 +63,7 @@ describe('Neon pull-request branch lifecycle contract', () => {
     expect(workflow).toContain('PREVIEW_FIXTURE="supabase/preview-fixtures/${migration##*/}"');
     expect(workflow).toContain('PREVIEW_ASSERT="supabase/preview-assertions/${migration##*/}"');
     expect(workflow).toContain('if [ -f "$PREVIEW_FIXTURE" ] && [ -f "$PREVIEW_CONTRACT" ]; then');
-    expect(workflow).toContain('Run compatibility fixture and original migration atomically');
+    expect(workflow).toContain('psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$PREVIEW_FIXTURE" -f "$migration"');
     expect(workflow).toContain('-f "$PREVIEW_FIXTURE" -f "$migration"');
     expect(workflow).toContain('-f "$PREVIEW_ASSERT"');
     expect(fixture).toContain('CREATE SCHEMA IF NOT EXISTS auth');
