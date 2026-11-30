@@ -38,6 +38,7 @@ import { futureYouRouter } from './routes/futureYou.js';
 import { goalfixRouter } from './routes/goalfix.js';
 import { founderOsSkillsRouter } from './routes/founderOsSkills.js';
 import { mirrorRouter } from './routes/mirror.js';
+import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
 import { switchboardRouter } from './routes/switchboard.js';
@@ -51,6 +52,7 @@ import { createWebchatHandoffRouter, createWebchatMessageHandler } from './route
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
 import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
+import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
 import {
   handleProofOfShipCommitLookup,
@@ -217,6 +219,12 @@ export function createServer(options: CreateServerOptions = {}) {
     handleBuildEventReceiptIngest,
   );
   app.post(
+    '/ingest/jusspay-receipts',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '8kb' }),
+    handleJussPayReceiptIngest,
+  );
+  app.post(
     '/ingest/hair-commerce-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '32kb' }),
@@ -278,6 +286,13 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/mcp/founder-signal-engine',
+    rateLimit({
+      windowMs: 60 * 1_000,
+      limit: 60,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: 'Rate limit exceeded.' },
+    }),
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '64kb' }),
     requireFounderSignalEngineMcpToken,
@@ -439,6 +454,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/goalfix', goalfixRouter);
   app.use('/founder-os', founderOsSkillsRouter);
   app.use('/mirror', mirrorRouter);
+  app.use('/friend-intake', friendIntakeRouter);
   app.use('/missions', missionsRouter);
   app.use('/operator/continuity', operatorContinuationRouter);
   app.use('/promptos', createPromptOSCommandIntakeRouter(options.chiefAiBinding));
