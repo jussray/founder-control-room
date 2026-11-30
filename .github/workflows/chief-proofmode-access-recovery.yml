@@ -180,7 +180,13 @@ jobs:
             [[ "$orphan_run" =~ ^[0-9]+$ ]] || continue
             [[ "$orphan_subject" =~ ^sha256:[0-9a-f]{64}$ ]] || continue
             [[ "$orphan_subject" == "$CURRENT_SUBJECT" ]] || continue
-            if ! [[ "$CURRENT_SUBJECT_CONFIGURED" == 'true' || "$CURRENT_SUBJECT_REASON" == 'service-auth-policy-missing' ]]; then continue; fi
+            if [[ "$CURRENT_SUBJECT_CONFIGURED" == 'true' ]]; then
+              orphan_recovery_basis='configured'
+            elif [[ "$CURRENT_SUBJECT_REASON" == 'service-auth-policy-missing' ]]; then
+              orphan_recovery_basis='service-auth-policy-missing'
+            else
+              continue
+            fi
 
             run_status="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${orphan_run}" --jq '.status' 2>/dev/null || printf 'unknown')"
             [[ "$run_status" == 'completed' ]] || continue
@@ -193,7 +199,8 @@ jobs:
               echo '## Chief ProofMode Access orphaned-latch recovery'
               echo
               echo '- Disposition: `CLEAR`'
-              echo "- Provider subject: `$CURRENT_SUBJECT`"
+              printf '\x2d Provider subject: %s\n' "$CURRENT_SUBJECT"
+              printf '\x2d Recovery basis: %s\n' "$orphan_recovery_basis"
               echo "- Original terminal workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$orphan_run"
               echo "- Recovery workflow run: $GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
               echo '- Recovery evidence: original run is terminal and fresh read-only Cloudflare observation proves the same exact provider subject is configured or its Service Auth policy is definitively missing.'
