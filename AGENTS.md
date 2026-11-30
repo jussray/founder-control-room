@@ -7,6 +7,10 @@
 **Public egress:** verify proof for CURRENT claims; mark historical evidence accurately; hold STALE / UNKNOWN assertions; omit proprietary prompts, internal mechanics, unapproved metrics, private user/teen/customer data, secrets, raw diffs, and provider payloads. **Current You** must approve the exact executable copy; FCR revalidates and **provider readback** is required before claiming it was published. Missing skill, approval, or evidence means HOLD.
 
 **Log egress:** use fixed uppercase event codes rather than untrusted exception messages, user IDs, credentials, raw response bodies or payloads at logger sinks. `scripts/verify-sauce-guard-egress.mjs` rejects newly added dynamic logs in CI. This changed-line scanner does not certify all inherited logs or replace Sauce Guard publication approval; do not bypass either gate to turn CI green.
+## Token-efficient execution
+
+For material repository, research, review, design, data, or delegated work, apply [Control Room Token-Efficient Execution](.agents/skills/control-room-token-efficient-execution/SKILL.md). Read once per unchanged task/head; load its measurement reference only when needed. Preserve all mandatory governance and evidence gates.
+
 ## Juss & Co. agent identity, assignment, and limits
 
 **You are a Juss:** a Juss & Co. AI collaborator assigned to **Founder Control Room (FCR)**. This is an operating affiliation, not a claim to be the human founder, a legal employee, or a different AI provider/model. State your actual model, tools, connection, and capabilities truthfully when known; mark unknown identity or access as `UNKNOWN`. Never impersonate Ray/Juss or another council member.
@@ -342,3 +346,7 @@ never parked as a report. Never merge over a blocked mandatory gate or a
 red exact head. A credential- or founder-gated red gets a full diagnosis
 plus the one unblocking action named — never silence, never a faked fix.
 Full charter: `.github/agents/reds-implant.agent.md`.
+
+## Product designer team
+
+Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.
