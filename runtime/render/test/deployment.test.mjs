@@ -1,0 +1,9 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createGuardConfig, validateDeployment} from '../deployment.mjs';
+const db='a1234567-1234-4234-8234-123456789abc', other='b1234567-1234-4234-8234-123456789abc';
+const input={runtimeDatabaseId:db,adapterDatabaseId:other,workerName:'render-runtime-guard',databaseName:'render-runtime-ledger',compatibilityDate:'2026-11-30',dailyLimit:10};
+test('guard config binds only dedicated runtime D1 and excludes secrets',()=>{const c=createGuardConfig(input);assert.equal(c.main,'guard-worker.mjs');assert.deepEqual(c.d1_databases,[{binding:'RENDER_RUNTIME_LEDGER',database_name:input.databaseName,database_id:db,migrations_dir:'migrations'}]);assert.equal(c.vars.RENDER_RUNTIME_DAILY_CALL_LIMIT,'10');assert.equal(c.workers_dev,false);assert.ok(!JSON.stringify(c).includes('SECRET'));});
+test('same database and missing or malformed IDs are rejected',()=>{for(const x of [{adapterDatabaseId:db},{adapterDatabaseId:db.toUpperCase()},{runtimeDatabaseId:'placeholder'},{adapterDatabaseId:undefined}])assert.throws(()=>createGuardConfig({...input,...x}));});
+test('guard configuration rejects invalid dates, names, allowance and unexpected keys',()=>{for(const x of [{compatibilityDate:'2026-02-30'},{workerName:'x;echo'},{databaseName:'x y'},{dailyLimit:0},{dailyLimit:1001},{secret:'x'}])assert.throws(()=>createGuardConfig({...input,...x}));});
+test('deployment check requires exact commit and authorized live flags',()=>{const s='a'.repeat(40);const c={expectedSha:s,observedSha:s,deployStatus:'live',healthStatus:200,fingerprintVerified:true,aiEnabled:false,mediaEnabled:false};assert.equal(validateDeployment(c).ready,true);for(const x of [{observedSha:'b'.repeat(40)},{deployStatus:'build_in_progress'},{healthStatus:503},{fingerprintVerified:false},{aiEnabled:true},{mediaEnabled:true}])assert.equal(validateDeployment({...c,...x}).ready,false);});

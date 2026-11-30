@@ -1,0 +1,15 @@
+{
+  "name": "jussco-execution-runtime",
+  "version": "0.9.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
+  "scripts": {
+    "test": "node --test",
+    "build": "node --check server.mjs && node --check render-adapter.mjs && node --check queue.mjs && node --check operations.mjs && node --check provider.mjs && node --check budget.mjs && node --check runtime-guard.mjs && node --check guard-worker.mjs && node --check media.mjs && node --check deployment.mjs && node --check scripts/guard-config.mjs && node --check staging-smoke.mjs && node --check scripts/staging-smoke.mjs && npm test",
+    "start": "node server.mjs",
+    "smoke:staging": "node scripts/staging-smoke.mjs"
+  }
+}

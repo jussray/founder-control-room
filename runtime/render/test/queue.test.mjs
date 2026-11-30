@@ -1,0 +1,14 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
+import {enqueue, claim, finish, runNext, getJob} from '../queue.mjs';
+function db(){const sql=new DatabaseSync(':memory:');for(const f of ['0001_render_jobs.sql','0002_render_job_results.sql'])sql.exec(readFileSync(new URL('../migrations/'+f,import.meta.url),'utf8'));return {prepare(q){return {bind(...args){return {first:async()=>sql.prepare(q).get(...args)??null}}}}};}
+const job={id:'job-1',project:'FCR',operation:'fingerprint',payload:{artifact:'synthetic'}};
+test('queue deduplicates identical jobs and rejects changed content',async()=>{const d=db();await enqueue(d,job,100);await enqueue(d,job,100);await assert.rejects(enqueue(d,{...job,payload:{artifact:'different'}},100),/conflict/);assert.equal((await getJob(d,job.id)).status,'queued')});
+test('rejects unsupported projects and operations',async()=>{const d=db();await assert.rejects(enqueue(d,{...job,project:'unknown'},100));await assert.rejects(enqueue(d,{...job,operation:'execute-shell'},100));});
+test('expired lease can be reclaimed but old token cannot complete',async()=>{const d=db();await enqueue(d,job,100);const a=await claim(d,100,10);assert.equal(await claim(d,105,10),null);const b=await claim(d,111,10);assert.notEqual(a.lease_token,b.lease_token);assert.equal(await finish(d,a,{ok:true,fingerprint:'a'.repeat(64)},112),null);assert.equal((await finish(d,b,{ok:true,fingerprint:'a'.repeat(64)},112)).status,'succeeded');});
+test('retry is bounded and failure is terminal',async()=>{const d=db();await enqueue(d,job,100);for(let i=0;i<3;i++){const now=100+i*100;const a=await claim(d,now,10);assert.ok(a);await finish(d,a,{ok:false},now);}assert.equal((await getJob(d,job.id)).status,'failed');assert.equal(await claim(d,500,10),null);});
+test('expired final lease becomes terminal rather than hanging',async()=>{const d=db();await enqueue(d,job,100);for(let i=0;i<3;i++)assert.ok(await claim(d,100+i*20,10));assert.equal(await claim(d,200,10),null);assert.equal((await getJob(d,job.id)).status,'failed');});
+test('execution disabled by default',async()=>{const d=db();await enqueue(d,job,100);assert.equal(await runNext(d,{}, {now:()=>100}),null);assert.equal((await getJob(d,job.id)).status,'queued');});
+test('enabled worker validates digest from real runtime',async()=>{const {createRuntime}=await import('../server.mjs');const secret='test-only-secret-32-bytes-or-longer';const s=createRuntime({secret});await new Promise(r=>s.listen(0,'127.0.0.1',r));try{const d=db();await enqueue(d,job,100);const result=await runNext(d,{RENDER_ENABLED:'true',RENDER_RUNTIME_URL:`http://127.0.0.1:${s.address().port}`,RUNTIME_SECRET:secret},{now:()=>100,adapterOptions:{allowLoopback:true}});assert.equal(result.status,'succeeded');assert.match(result.fingerprint,/^[a-f0-9]{64}$/);}finally{await new Promise(r=>s.close(r));}});

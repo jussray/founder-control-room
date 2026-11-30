@@ -1,0 +1,16 @@
+services:
+  - name: jussco-execution-runtime
+    type: web
+    runtime: docker
+    region: virginia
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    autoDeployTrigger: checksPass
+    envVars:
+      - key: RUNTIME_SECRET
+        sync: false
+      - key: RENDER_AI_ENABLED
+        value: 'false'
+      - key: RENDER_MEDIA_ENABLED
+        value: 'false'
