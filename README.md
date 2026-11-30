@@ -252,6 +252,10 @@ Founder Control Room is the provider-independent founder operating plane for gov
 
 GitHub, Cloudflare, Supabase, n8n, Zapier, HubSpot, Shopify, and other providers may supply execution or evidence. None of them becomes the product constitution.
 
+## ACTUAL-FLOW V5.2 — offline verification candidate
+
+The standalone signed-evidence verifier and regression suite are documented in [`docs/ACTUAL_FLOW_FCR_READONLY_INTEGRATION.md`](docs/ACTUAL_FLOW_FCR_READONLY_INTEGRATION.md). Signature verification with an independently pinned key does not establish runtime, deployment, source custody or founder approval. No endpoint, production key or publication authority is introduced.
+
 ## October 22, 2026 StoryEngine peer-pin recovery for Council PR #996
 
 PR #996's Council-scoped tests completed, but the broader Playwright workflow stopped at the stale peer-ref guard. Independently observed StoryEngine `main` moved forward from `26b1c34ae7c97c5d1b66a23d6345b3965cfcdc1f` to `1669d920f28bc81ddd04fea6d0bdb5ee41c29ec9` in three commits changing 24 files. All 15 StoryEngine commit checks passed at observation; that evidence is *not* an FCR browser-integration proof. The reviewed pin refresh retains the live-ref-equality guard, immutable checkout and complete FCR-to-StoryEngine Playwright witness. Only the exact successor FCR commit and peer pair may earn new federation evidence. Council cost controls and authenticated founder mission creation remain unchanged; no new live Council verdict is established by CI.
@@ -766,6 +770,16 @@ StoryEngine `main` advanced from the previously pinned `168d65ede38d2477ea00902f
 
 Rebinding `.github/workflows/playwright.yml` to `3c1689fe67142e783fe7d18b5ff610640bdc81d6` selects the successor evidence subject only. The successor FCR head must complete the live-ref check, immutable peer checkout, exact StoryEngine runtime identity, directive/receipt binding, replay protections, and full Playwright browser witness before federation may be called current. Pin alignment grants no merge, deploy, production, publication, billing, or provider-mutation authority.
 
+## Deploy credential receipts: evidence boundary (October 13, 2026)
+
+The manual-only `.github/workflows/deploy.yml` authority gate verifies exact current `main` and production approval before any provider mutation. After credential-shape validation and Cloudflare Worker secret-name readback, its `if: always()` upload step retains any generated `fcr-deploy-credential-shape.json` and `fcr-worker-secret-names.json` runner-temp receipts as a 90-day `fcr-deploy-credential-audit-<run_id>-<attempt>` artifact. The credential-shape receipt classifies input shape, while the Worker receipt contains secret **names**, never values.
+
+The upload reports a warning if neither file exists; it cannot manufacture evidence when checkout, authorization, or required configuration fails before files are written. An artifact or preview build is not a live Cloudflare deploy, full provider observation, or authorization for production mutation. Actual artifact retention on an authority run must be confirmed with that exact run's artifacts and logs; PR CI can verify only source and contracts.
+
+## October 13 StoryEngine federation peer freshness transition
+
+FCR's exact-head Playwright E2E harness passed locally on `e4a366e6fed071464ee5cd1ae2b1cd3851dbc5ae`, but the independent live StoryEngine `refs/heads/main` check blocked the federation: workflow pin `a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3`, observed peer `809d30ae2ef57dce6d4fee9a3b6afa24bfa83497`. The new peer is 19 commits forward, and the source comparison did not change a named product-build federation endpoint; that alone does not prove runtime compatibility. This refresh binds the successor peer SHA, preserving the fail-closed exact-ref comparison and requiring the full FCR-to-StoryEngine Playwright/browser witness again at the new FCR head. It does not authorize merge, deploy, production, or publication.
+
 ## October 13 federation recovery and PR continuity
 
 FCR PR #969 refreshed its StoryEngine peer identity after a live-ref check proved that the historical peer SHA no longer matched StoryEngine `main`. The successor must still pass the complete exact-head federation Playwright flow: immutable peer checkout, runtime identity, directive and receipt binding, replay protections, and browser witness. The first successor branch run passed, but later branch reconciliation with `main` changed the FCR head, so that result is historical for the new head and must not be reused as current proof. Branch ancestry repair also does not repair documentation truth by itself; this documentation transition records the source and evidence limits. Neither the peer pin nor a successful CI job establishes production deployment, Shopify payments, provider mutation, or merge authority.
@@ -932,6 +946,22 @@ The portfolio brand-bound review helper compares a campaign's repository, produc
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
 
+The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
+
+The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior.
+
+For user-facing implementation and release review, use Product Design and Font Pairing when available and relevant. Preserve each product's existing approved brand, assets and typography; preview alternatives without replacing the canonical identity. Review actual desktop/mobile screenshots, text hierarchy, contrast, zoom, wrapping, keyboard and error states before visual signoff. A font specimen or source inspection alone is not accessibility or browser proof. Do not block backend-only repairs on visual exploration.
+
+**FCR is a builder first.** For an authorized build or repair, identify the existing implementation, route to the relevant installed skills and connected plugins (including GitHub for repository changes, Product Design and Font Pairing for user-facing work, and Game Development Studio for game asset/rendering work), implement the smallest complete reversible change, run exact-candidate tests, preserve evidence, and advance through the established review and release gates. Research and audits are inputs to implementation, not substitutes for it. Use independent parallel lanes for disjoint work; serialize shared branch or production mutations, and reread the live base and head before each write. Use only relevant tools, not every plugin indiscriminately. For games, implement original or license-verified assets, physically plausible lighting, materials, characters and environments in the actual game renderer, not a static backdrop; verify playable captures and performance separately. Never copy proprietary game assets without permission or interpret a workflow preference as authority to spend, publish, delete, activate payments, bypass protections or deploy unverified code.
+
+The FCR skill router now returns task-scoped `suggestedToolIds` as advisory discovery hints, preserving repository provider selection and requiring authoritative repository context for explicit build and game implementation writes. Typography and game requests carry brand, licensing and playable-renderer proof requirements. Suggestions never attest that a plugin is connected, change a Chief capability plan or grant execution authority.
+
+## Product designer team
+
+Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.
+
+Design team routing is advisory and validates exclusive ownership of the existing design command deck. Scoped roles do not imply independent agent execution or tool availability.
+
 ### Explicit remember continuity
 
 `skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion. See [Continuity Fingerprint Protocol](docs/CONTINUITY_FINGERPRINT_PROTOCOL.md) for the scope and freshness boundary.
@@ -970,3 +1000,7 @@ npm run verify:buffer-cli
 ```
 
 This preflight runs only fixed read commands and emits check status without forwarding account, channel, or credential output. It is not a publication path. FCR remains able to originate and publish its own founder-authorized content; SignalLoop supplies optional evidence-bound drafts and a non-authorizing handoff. See [Buffer CLI / SignalLoop integration](docs/founder-signal-engine/buffer-cli-signal-loop-integration.md).
+
+## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
+
+PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.

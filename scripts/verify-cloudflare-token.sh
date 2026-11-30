@@ -63,5 +63,5 @@ if [[ "$account_result" == active ]]; then
   exit 0
 fi
 
-echo "::error title=Cloudflare rejected the deploy credential::sha256_12=${FINGERPRINT}; user-token verify: ${user_result}; account-token verify: ${account_result}. The job-resolved CLOUDFLARE_API_TOKEN was not accepted by Cloudflare. This job's environment may affect secret precedence, but this result alone does not identify the secret scope. Compare the no-environment repository-secret probe before changing any secret. Do not print, paste, or rotate a value based on this result."
+echo "::error title=Cloudflare rejected the deploy credential::sha256_12=${FINGERPRINT}; user-token verify: ${user_result}; account-token verify: ${account_result}. The job-resolved CLOUDFLARE_API_TOKEN was not accepted by Cloudflare. When a job uses the production environment, a production environment secret named CLOUDFLARE_API_TOKEN overrides the repository secret if both exist. This result alone does not identify the secret scope. Compare the no-environment repository-secret probe before changing any secret. Do not print, paste, or rotate a value based on this result."
 exit 1
