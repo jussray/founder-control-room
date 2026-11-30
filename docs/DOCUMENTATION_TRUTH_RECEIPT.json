@@ -1300,6 +1300,54 @@
       ]
     },
     {
+      "path": "src/providers/authorizedBrowserAction.ts",
+      "claims": [
+        "`src/providers/authorizedBrowserAction.ts` must resolve server-owned approval and recheck authenticated state after a durable single-use reservation, never replay an uncertain mutation automatically, and withhold verified status until independent exact outcome readback and receipt persistence."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must retain the synthetic scalability smoke receipt from the bounded loopback integration test; receipt upload does not prove live capacity and never substitutes for required tests or independent release evidence."
+      ]
+    },
+    {
+      "path": ".ai/skills/juss-flow-launch-loop/SKILL.md",
+      "claims": [
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must require authoritative repository context for explicit build and game implementation writes, return only task-relevant advisory tool-discovery identifiers, preserve approved typography and license-verified game assets, require actual renderer evidence and never treat suggested plugins as availability, execution or production authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/designOs.ts",
+      "claims": [
+        "The founder-authenticated Design OS may expose the source-only product designer team and existing command deck; it does not provision agents, grant execution, or prove runtime availability."
+      ]
+    },
+    {
+      "path": "src/design-os/team.ts",
+      "claims": [
+        "The product designer team must assign each of the 23 existing design commands exactly once, preserve advisory tool discovery, and keep execution and live staffing unproven until independently verified."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must select task-relevant source-only product designer roles and preserve command ownership without granting live agent execution or mutation authority."
+      ]
+    },
+    {
+      "path": "src/design-os/team.ts",
+      "claims": [
+        "`src/design-os/team.ts` must validate exclusive ownership of the existing design command deck and select game visual specialization only for relevant game work."
+      ]
+    },
+    {
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
         "Source-only semantic review of Se’kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
