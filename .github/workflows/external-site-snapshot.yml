@@ -30,6 +30,21 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Require explicit public-artifact authorization
+        env:
+          PUBLISH_PUBLIC_ARTIFACTS: ${{ inputs.publish_public_artifacts }}
+          SNAPSHOT_TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISH_PUBLIC_ARTIFACTS" != "true" ]; then
+            echo "::error title=BLOCKED_PUBLIC_ARTIFACT_AUTHORIZATION::Select the public-artifact opt-in only when the target page and screenshots are safe to publish."
+            exit 2
+          fi
+          node --input-type=module - <<'NODE'
+          const url = new URL(process.env.SNAPSHOT_TARGET_URL);
+          if (url.search || url.hash) throw new Error('Public snapshots reject query strings and fragments; use a clean public URL.');
+          if (url.username || url.password) throw new Error('Credentials in the target URL are not allowed.');
+          NODE
 
   snapshot:
     needs: authorize-public-artifacts
@@ -52,21 +67,6 @@ jobs:
           node-version: '24'
       - name: Install Playwright Chromium
         run: npm i --no-save --no-audit --no-fund playwright@1.61.1 && npx playwright install chromium --with-deps
-      - name: Require explicit public-artifact authorization
-        env:
-          PUBLISH_PUBLIC_ARTIFACTS: ${{ inputs.publish_public_artifacts }}
-          SNAPSHOT_TARGET_URL: ${{ inputs.target_url }}
-        run: |
-          set -euo pipefail
-          if [ "$PUBLISH_PUBLIC_ARTIFACTS" != "true" ]; then
-            echo "::error title=BLOCKED_PUBLIC_ARTIFACT_AUTHORIZATION::Select the public-artifact opt-in only when the target page and screenshots are safe to publish."
-            exit 2
-          fi
-          node --input-type=module - <<'NODE'
-          const url = new URL(process.env.SNAPSHOT_TARGET_URL);
-          if (url.search || url.hash) throw new Error('Public snapshots reject query strings and fragments; use a clean public URL.');
-          if (url.username || url.password) throw new Error('Credentials in the target URL are not allowed.');
-          NODE
       - name: Capture snapshot
         env:
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
