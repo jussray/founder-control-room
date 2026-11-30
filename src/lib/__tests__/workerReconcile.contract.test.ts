@@ -96,7 +96,7 @@ describe('canonical Worker reconcile credential preflight contract', () => {
 
   it('preserves exact-head authority and the existing runtime proof boundary', () => {
     expect(workflow).toContain('test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"');
-    expect(workflow).toContain('needs: authority-gate');
+    expect(workflow).toContain('needs: [authority-gate, repository-secret-probe]');
     expect(workflow).toContain('needs: worker-deploy');
     expect(workflow).toContain('api.foundercontrolroom.org did not prove canonical service identity and exact deployed SHA');
     expect(workflow).toContain('.founderSignalAutomationGrant.configured == true');
