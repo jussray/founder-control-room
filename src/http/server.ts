@@ -13,6 +13,7 @@ import { buildEventsRouter } from './routes/buildEvents.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
+import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
 import { l99Router } from './routes/l99.js';
 import { productBuildRouter } from './routes/productBuild.js';
 import { handleProductBuildReceiptIngest } from './routes/productBuildReceipts.js';
@@ -446,6 +447,7 @@ export function createServer(options: CreateServerOptions = {}) {
     requireV10DecisionFounderBinding,
   );
   app.use('/approvals', approvalsRouter);
+  app.use('/editorial-grants', founderEditorialGrantsRouter);
   app.use('/l99', l99Router);
   app.use('/l99/product-build', productBuildRouter);
   app.use('/terminal', terminalRouter);
