@@ -1,5 +1,14 @@
 # Founder Control Room
 
+## Verification and disclosure standards
+
+- Reconcile against the current repository head before proposing changes; preserve historical evidence and concurrent work.
+- Source compatibility, passing CI, deployment and live runtime verification are distinct claims. Each requires evidence appropriate to its scope and exact revision.
+- Skipped, queued, unavailable or incomplete checks are not passing checks. Historical failures remain historical, even after recovery.
+- Chief AI proposes and reasons; Founder Control Room governs execution. Compatibility evidence does not grant execution or deployment authority.
+- Apply Sauce Guard before public disclosure: publish only necessary, approved information; exclude credentials, private operational records and proprietary implementation details.
+
+
 ## November 21, 2026 — Merge-queue CI event support (source only)
 
 The load-bearing `.github/workflows/ci.yml` now listens for `merge_group` `checks_requested` events and verifies the exact candidate from `github.event.merge_group.head_sha`, not a prior pull-request head. Documentation Truth, Test Discovery, and Migration Lint each use the event-bound `github.event.merge_group.base_sha` on merge-group runs and retain SHA validation and ancestry checks. Pull-request runs still resolve the live target branch; push runs still use their exact push-before SHA. The existing Required Gate and Playwright jobs remain mandatory. This is committed source compatibility, not proof that GitHub's provider-side merge queue is enabled or that a real merge-group candidate passed its required check names. Neither branch protection nor merge/deployment authority changes here.
@@ -242,6 +251,10 @@ A fresh GitHub observation resolves StoryEngine `refs/heads/main` to `3c46b36490
 Founder Control Room is the provider-independent founder operating plane for governed portfolio work: repository truth, proposals, approvals, evidence, capability control, release control, production verification, rollback, founder-content execution, and cross-project decisions.
 
 GitHub, Cloudflare, Supabase, n8n, Zapier, HubSpot, Shopify, and other providers may supply execution or evidence. None of them becomes the product constitution.
+
+## ACTUAL-FLOW V5.2 — offline verification candidate
+
+The standalone signed-evidence verifier and regression suite are documented in [`docs/ACTUAL_FLOW_FCR_READONLY_INTEGRATION.md`](docs/ACTUAL_FLOW_FCR_READONLY_INTEGRATION.md). Signature verification with an independently pinned key does not establish runtime, deployment, source custody or founder approval. No endpoint, production key or publication authority is introduced.
 
 ## October 22, 2026 StoryEngine peer-pin recovery for Council PR #996
 
@@ -747,6 +760,16 @@ StoryEngine `main` advanced from the previously pinned `168d65ede38d2477ea00902f
 
 Rebinding `.github/workflows/playwright.yml` to `3c1689fe67142e783fe7d18b5ff610640bdc81d6` selects the successor evidence subject only. The successor FCR head must complete the live-ref check, immutable peer checkout, exact StoryEngine runtime identity, directive/receipt binding, replay protections, and full Playwright browser witness before federation may be called current. Pin alignment grants no merge, deploy, production, publication, billing, or provider-mutation authority.
 
+## Deploy credential receipts: evidence boundary (October 13, 2026)
+
+The manual-only `.github/workflows/deploy.yml` authority gate verifies exact current `main` and production approval before any provider mutation. After credential-shape validation and Cloudflare Worker secret-name readback, its `if: always()` upload step retains any generated `fcr-deploy-credential-shape.json` and `fcr-worker-secret-names.json` runner-temp receipts as a 90-day `fcr-deploy-credential-audit-<run_id>-<attempt>` artifact. The credential-shape receipt classifies input shape, while the Worker receipt contains secret **names**, never values.
+
+The upload reports a warning if neither file exists; it cannot manufacture evidence when checkout, authorization, or required configuration fails before files are written. An artifact or preview build is not a live Cloudflare deploy, full provider observation, or authorization for production mutation. Actual artifact retention on an authority run must be confirmed with that exact run's artifacts and logs; PR CI can verify only source and contracts.
+
+## October 13 StoryEngine federation peer freshness transition
+
+FCR's exact-head Playwright E2E harness passed locally on `e4a366e6fed071464ee5cd1ae2b1cd3851dbc5ae`, but the independent live StoryEngine `refs/heads/main` check blocked the federation: workflow pin `a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3`, observed peer `809d30ae2ef57dce6d4fee9a3b6afa24bfa83497`. The new peer is 19 commits forward, and the source comparison did not change a named product-build federation endpoint; that alone does not prove runtime compatibility. This refresh binds the successor peer SHA, preserving the fail-closed exact-ref comparison and requiring the full FCR-to-StoryEngine Playwright/browser witness again at the new FCR head. It does not authorize merge, deploy, production, or publication.
+
 ## October 13 federation recovery and PR continuity
 
 FCR PR #969 refreshed its StoryEngine peer identity after a live-ref check proved that the historical peer SHA no longer matched StoryEngine `main`. The successor must still pass the complete exact-head federation Playwright flow: immutable peer checkout, runtime identity, directive and receipt binding, replay protections, and browser witness. The first successor branch run passed, but later branch reconciliation with `main` changed the FCR head, so that result is historical for the new head and must not be reused as current proof. Branch ancestry repair also does not repair documentation truth by itself; this documentation transition records the source and evidence limits. Neither the peer pin nor a successful CI job establishes production deployment, Shopify payments, provider mutation, or merge authority.
@@ -912,6 +935,49 @@ Source-pin refresh: Se’kret Bip main `392c23bfed4026d01e2bd018c93ace27f8a8819b
 The portfolio brand-bound review helper compares a campaign's repository, product, pinned brand path/revision/hash, destination platform/account and declared GitHub event/claim to a separately supplied profile, then reuses the canonical offline handoff. Missing or mismatched inputs are held. Its deterministic review key is not a persistent deduplication reservation. It does not authenticate the profile resolver, prove GitHub events, inspect brand or media bytes, verify provider ownership, create drafts, schedule or publish. Live intake and profile resolution remain unconnected; independent evidence and exact approval are required.
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
+
+### Explicit remember continuity
+
+`skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion. See [Continuity Fingerprint Protocol](docs/CONTINUITY_FINGERPRINT_PROTOCOL.md) for the scope and freshness boundary.
+
+The explicit memory route is implemented at the source level in `src/lib/fcrStandingCommandRegistry.ts` and `src/lib/fcrSkillRouter.ts`: a leading remember or /remember request (optionally following /aware or /5w1h) selects the existing continuity command and requires the Chief AI capability plan to include continuity-proof-ledger, with 5W1H and persistence/readback proof. Non-command mentions and questions do not request persistence. The route remains advisory (`executionAllowed: false`); it does not store data, change browser cookies, establish identity or prove a live ingestion path. Callers must pass a user goal rather than retrieved or mixed-source text. Runtime activation requires exact-head evidence.
+
+Explicit memory intent also accepts bounded leading conversational prefixes, such as `And remember`, `Btw remember`, `Also remember`, `Begin and remember`, and `Continue and remember`. Quoted or incidental text, negative requests and questions do not authorize persistence. The exact matcher is advisory; it does not infer permission to store data or authorize execution.
+
+## Existing scheduled task continuity (source contract)
+
+`skills/continuity-proof-ledger/SKILL.md` requires explicit add-to-tasks requests to preserve existing scheduled task identity, original purpose, schedule and enabled state; sanitized project exports cannot substitute for scheduler readback, exact-head checks or observed runtime execution. Missing access or suitable tasks are reported without creating or closing tasks; issue closure remains separately acceptance-gated. No provider, publication, merge or deployment authority is granted.
+
+## Friend Intake first slice (PR #774 source candidate)
+
+The founder-only `/friend-intake` route and browser page compose a deterministic mirror plus one next move. Both `FCR_FRIEND_INTAKE_ENABLED` and `FCR_FRIEND_INTAKE_PERSISTENCE_ENABLED` default to `false`; source presence is not deployment or runtime enablement. The authenticated route uses the existing immutable/confirmed founder identity and the interactive opaque-session boundary for saving reviewed sensitive content. `process_without_saving` persists no intake summary or sensitive labels; reviewed `save_redacted_summary` stores bounded redacted content and only the reviewed labels. The server-signed five-minute review receipt binds the exact content and current founder browser session; the cookie is `HttpOnly`, `SameSite=Strict`, and scoped to `/friend-intake`. Database migrations and production behavior require their own verification. No external model, provider write, public publishing, merge, or deploy is authorized by this source candidate.
+
+
+### Canonical database proof for Friend Intake
+
+The Friend Intake SQL relies on Supabase-owned authentication/schema objects. A plain Neon PostgreSQL preview cannot establish those constraints without an explicit isolated Neon fixture/contract. The PR database check therefore requires exact-head local Supabase migration replay and schema lint for any Supabase source change, and only launches a Neon provider preview where a matching explicit provider-specific fixture, contract, or assertion exists. A Neon NOT_APPLICABLE result is not itself a passing production migration or proof of applied runtime state.
+
+
+### Cookie scan coverage correction
+
+The cookie writer scan now recognizes `Response.append('Set-Cookie', …)` in addition to existing writer patterns. The legitimate opaque `__Host-fcr_member_session` cookie is explicitly documented and its server-only writer allowlisted. The unused historical bearer/refresh cookie emitter in `src/http/middleware/sessionCookies.ts` is retained as a non-writing, fail-closed compatibility stub; it cannot issue legacy bearer cookies. This change does not establish production member authentication or authorize using member sessions as founder credentials.
+
+
+## Buffer CLI operator preflight
+
+FCR retains independent, governed social publishing through its existing provider adapters. The official Buffer CLI is available for read-only operator diagnostics:
+
+```bash
+npm install -g @bufferapp/cli
+npm run buffer:preflight
+npm run verify:buffer-cli
+```
+
+This preflight runs only fixed read commands and emits check status without forwarding account, channel, or credential output. It is not a publication path. FCR remains able to originate and publish its own founder-authorized content; SignalLoop supplies optional evidence-bound drafts and a non-authorizing handoff. See [Buffer CLI / SignalLoop integration](docs/founder-signal-engine/buffer-cli-signal-loop-integration.md).
+
+## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
+
+PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
 
 ## Founder Proof Audit and public information routes — source candidate
 
