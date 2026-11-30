@@ -355,7 +355,7 @@ async function run() {
   report.blockedDestinations = [...new Set(blockedDestinations)];
   report.redirectHops = walk.hops.map((url) => sanitizeUrlForReport(url)).filter(Boolean);
   writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2));
-  const captured = Object.values(report.viewports).filter((v) => !v.error).length;
+  const captured = Object.values(report.viewports).filter((v) => !v.navigationFailed).length;
   if (captured === 0) {
     console.error(`::error title=No viewport captured::all ${VIEWPORTS.length} viewports failed; see ${dir}/report.json`);
     process.exit(3);
