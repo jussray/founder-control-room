@@ -65,7 +65,10 @@
         "`.github/workflows/deploy.yml` must pass `--tag ${{ inputs.expected_head_sha }}` (the exact approved 40-character SHA) and a short space-free `--message` run provenance to the production `wrangler deploy`, keeping `--var GIT_SHA`; this records intent on the provider Worker version only and does not prove any deploy succeeded.",
         "`.github/workflows/deploy.yml` must, after the Worker deploy and before the Pages release, read back `wrangler deployments list --json` and `versions view --json` (names/ids/annotations only) and fail closed via `scripts/worker-deployment-version-tag.mjs` unless the newest deployment routes 100% to one version whose `workers/tag` equals the exact SHA; a pass proves the provider tag only, not runtime `/version`, Pages binding, or any past deploy.",
         "The production Deploy authority gate in `.github/workflows/deploy.yml` must run the var/secret collision verifier on the same name-only secret receipt it already reads, after that readback and before the Supabase, Worker and Pages mutation jobs, so a [vars] name that already exists as a Worker secret stops the run. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health.",
-        "`.github/workflows/deploy.yml` must wait read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to serve the exact `expected_head_sha` before its fail-closed health, identity, exact-SHA and disabled-grant checks; the wait itself never passes a run and only emits a warning when propagation is slow."
+        "`.github/workflows/deploy.yml` must wait read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to serve the exact `expected_head_sha` before its fail-closed health, identity, exact-SHA and disabled-grant checks; the wait itself never passes a run and only emits a warning when propagation is slow.",
+        "`.github/workflows/deploy.yml` must retain any available credential-shape and names-only Worker secret audit receipts through an `if: always()` pinned upload-artifact step inside `authority-gate`, including failed preflight paths, with per-run artifact identity and 90-day retention.",
+        "The upload must warn when no files were produced rather than claiming an audit receipt exists; an early checkout or authority failure leaves provider-secret state UNKNOWN/BLOCKED, never falsely verified.",
+        "The artifact-upload source contract does not confer production dispatch, merge, Cloudflare mutation, credential access or rotation authority, and exact-run artifact readback is required before claiming live retained evidence."
       ]
     },
     {
@@ -156,7 +159,8 @@
         "`.github/workflows/playwright.yml` must cancel only superseded pull-request check runs using PR-scoped concurrency, preserve each main-push and workflow-run source identity with a unique non-PR run ID, and continue to enforce exact-head evidence, complete required tests, and original authority boundaries.",
         "`.github/workflows/playwright.yml` must pin StoryEngine `1730f316b74bdb9b638312c57987dc2897953948` only as the new exact peer evidence subject after a forward four-commit, zero-behind transition from `b2397272a37ed5d987f0b71b2a37dc31c9c84cf5` that includes runtime code; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
         "`.github/workflows/playwright.yml` must pin StoryEngine `1a4a581687481b2ec2025539efae02032bef5287` only as the new exact peer evidence subject after a forward one-commit, zero-behind receipt-only transition from `1730f316b74bdb9b638312c57987dc2897953948`; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
-        "`.github/workflows/playwright.yml` must require the pinned StoryEngine commit to be equal to or an ancestor of live StoryEngine `main`, fail closed when the pin leaves live history, bind fetched history to the reported live SHA, and keep checkout, runtime and browser/federation proof bound to the exact pinned commit."
+        "`.github/workflows/playwright.yml` must require the pinned StoryEngine commit to be equal to or an ancestor of live StoryEngine `main`, fail closed when the pin leaves live history, bind fetched history to the reported live SHA, and keep checkout, runtime and browser/federation proof bound to the exact pinned commit.",
+        "The October 13, 2026 FCR PR #972 peer refresh moved STORYENGINE_PEER_SHA from a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3 to independently observed StoryEngine refs/heads/main 809d30ae2ef57dce6d4fee9a3b6afa24bfa83497 after exact-head Playwright E2E passed locally but failed its live peer-ref check; the new pin remains a source-level selector and cannot inherit browser green, runtime compatibility proof, merge, deploy, or founder approval."
       ]
     },
     {
@@ -1293,6 +1297,33 @@
       "path": "src/http/server.ts",
       "claims": [
         "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "Source-only semantic review of Se’kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
+        "Teen welcome copy changes and a matching source contract test is added. Four other contract blobs match previous pins. Retain read-only preview execution denial, founder review, and fail-closed subsequent drift; no runtime, merge, deploy, publication or provider authority. GitHub CI and rendered real-path proof are outstanding.",
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head d3123cb3004c002046f67f41d51811db7753ea78 to the updated exact blob pins for `app/index.tsx` and `screens/WebWelcomeScreen.tsx` and `test/dual-front-door-contract.test.mjs` while retaining the other four reviewed blobs and existing Chief pins; later mismatches must fail closed.",
+        "The source-only Bip review at d3123cb3004c002046f67f41d51811db7753ea78 remains applicable to the same seven audited contract blobs on 8f695e7004801d25ac03d1fc344d33deef210071; the exact source pin must move together with its focused assertions and path-bound receipt. Preserve preview-only execution denial, founder review and fail-closed drift. No production or provider authority is granted."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/__tests__/projectAdapters.test.ts",
+      "claims": [
+        "The focused Bip source-head assertion must match 8f695e7004801d25ac03d1fc344d33deef210071 and retain all seven audited blob assertions; no runtime or merge authority is implied."
+      ]
+    },
+    {
+      "path": "scripts/verify-cloudflare-token.sh",
+      "claims": [
+        "Credential failure guidance must explain conditional production-environment secret precedence without claiming to identify the failing scope; require comparison of the no-environment probe before any rotation. Preserve fail-closed verification, stdin-only token transport and non-reversible diagnostic receipts."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/cloudflareTokenVerifyGate.contract.test.ts",
+      "claims": [
+        "The credential-contract regression test must require both the explicit conditional precedence explanation and the no-scope-inference/no-environment-probe safeguards."
       ]
     }
   ]

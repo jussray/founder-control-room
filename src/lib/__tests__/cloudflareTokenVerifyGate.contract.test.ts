@@ -26,15 +26,14 @@ describe('fail-closed Cloudflare credential verification gate', () => {
     expect(script).toMatch(/\nexit 1\n?$/);
   });
 
-  it('never places the token in argv or output and reports uncertain secret scope and requires a comparison before credential changes', () => {
+  it('never places the token in argv or output and names secret precedence on failure', () => {
     expect(script).toContain('curl -sS --max-time 20 -K -');
     expect(script).not.toMatch(/echo[^\n]*\$CLOUDFLARE_API_TOKEN/);
     expect(script).not.toMatch(/-H\s+"Authorization/);
-    expect(script).toContain('environment may affect secret precedence');
-    expect(script).toContain('this result alone does not identify the secret scope');
-    expect(script).toContain('Compare the no-environment repository-secret probe before changing any secret');
-    expect(script).toContain('Do not print, paste, or rotate a value based on this result');
-    expect(script).not.toContain('production environment secret named CLOUDFLARE_API_TOKEN overrides the repository secret');
+    expect(script).toContain('production environment secret named CLOUDFLARE_API_TOKEN overrides the repository secret');
+    expect(script).toContain('When a job uses the production environment');
+    expect(script).toContain('This result alone does not identify the secret scope.');
+    expect(script).toContain('Compare the no-environment repository-secret probe before changing any secret.');
   });
 
   it('records a non-reversible credential fingerprint on every run without argv exposure', () => {
