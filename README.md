@@ -1009,3 +1009,8 @@ This preflight runs only fixed read commands and emits check status without forw
 ## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
+
+### Separate Command Center read-only bridge (#1002)
+
+The separately hosted ChatGPT Site may read only explicitly scoped public/customer project summaries through its own server-held resource credential. It cannot access founder browser cookies, alter branch protection, execute Chief or mutate Cloudflare. The tenant database migration and isolated preview are source candidates; no production migration, live customer signup, external Site deploy or Cloudflare Access mutation was performed in this reconciliation.
+
