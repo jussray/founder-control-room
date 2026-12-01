@@ -1,0 +1,67 @@
+{
+  "schema": "juss/external-project-surfaces@v1",
+  "provider": "lovable",
+  "authorityRepository": "jussray/founder-control-room",
+  "bindings": [
+    {
+      "surfaceId": "lovable:0fa1fd0f-9ec2-4bf3-9415-79bbfd4b3917",
+      "name": "Truth Compass",
+      "role": "founder-control-surface",
+      "canonicalRepository": "jussray/truth-compass",
+      "canonicalBranch": "main",
+      "surfaceCommit": "3c6f382bd39775cc927b05e20562a446fa1ce935",
+      "surfaceState": "durable-backend-ui-incomplete",
+      "truthAuthority": false,
+      "executionAllowed": false,
+      "externalMutationAllowed": false,
+      "rules": [
+        "Provider surface identity and surfaceCommit are historical candidate data, not a verified current binding.",
+        "Resolve the current canonical repository head and independently verify provider ownership and surface identity before current-state claims.",
+        "Registry membership is descriptive and grants no execution, mutation, or truth authority; external and continuity-only projects cannot inherit active-project authority.",
+        "If provider or repository identity is unavailable or conflicts, return UNKNOWN or BLOCKED."
+      ],
+      "registryClass": "external",
+      "bindingStatus": "unverified-historical"
+    },
+    {
+      "surfaceId": "lovable:e1436754-7a41-40bb-927c-c9a0e081e70b",
+      "name": "Exact Match Engine",
+      "role": "reconciliation-prototype",
+      "canonicalRepository": "jussray/exact-match-engine",
+      "canonicalBranch": "main",
+      "surfaceCommit": "e4767d59e6421924565c338f2ba817fd04d0b13b",
+      "surfaceState": "browser-local-launch-test",
+      "truthAuthority": false,
+      "executionAllowed": false,
+      "externalMutationAllowed": false,
+      "rules": [
+        "Provider surface identity and surfaceCommit are historical candidate data, not a verified current binding.",
+        "Resolve the current canonical repository head and independently verify provider ownership and surface identity before current-state claims.",
+        "Registry membership is descriptive and grants no execution, mutation, or truth authority; external and continuity-only projects cannot inherit active-project authority.",
+        "If provider or repository identity is unavailable or conflicts, return UNKNOWN or BLOCKED."
+      ],
+      "registryClass": "continuity-only",
+      "bindingStatus": "unverified-historical"
+    },
+    {
+      "surfaceId": "lovable:8ef43cd3-8d93-4494-a685-59ce0f795614",
+      "name": "Truth Weaver",
+      "role": "reasoning-proposal-surface",
+      "canonicalRepository": "jussray/truth-weaver",
+      "canonicalBranch": "main",
+      "surfaceCommit": "a2d5310fc5e3e4301173cb85112719c2542b3440",
+      "surfaceState": "ui-incomplete",
+      "truthAuthority": false,
+      "executionAllowed": false,
+      "externalMutationAllowed": false,
+      "rules": [
+        "Provider surface identity and surfaceCommit are historical candidate data, not a verified current binding.",
+        "Resolve the current canonical repository head and independently verify provider ownership and surface identity before current-state claims.",
+        "Registry membership is descriptive and grants no execution, mutation, or truth authority; external and continuity-only projects cannot inherit active-project authority.",
+        "If provider or repository identity is unavailable or conflicts, return UNKNOWN or BLOCKED."
+      ],
+      "registryClass": "external",
+      "bindingStatus": "unverified-historical"
+    }
+  ]
+}

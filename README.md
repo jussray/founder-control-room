@@ -946,6 +946,10 @@ The portfolio brand-bound review helper compares a campaign's repository, produc
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
 
+### Lovable external surface registry candidate (#829)
+
+The historical Lovable identifiers and source commits are candidate records only. Current FCR registry source lists Truth Compass and Truth Weaver as external repositories and Exact Match Engine as continuity-only; the manifest records those descriptive candidates with `bindingStatus=unverified-historical`. It does not verify that an external provider surface belongs to a repository today, promote it into the active portfolio, or establish current runtime/deployment state. All three authority flags remain false. Changes to the manifest and schema are governed under `external-surface-authority` with fresh path-bound documentation evidence. Provider ownership/identity must be independently verified before any publication or current-state claim.
+
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
 
 The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior.
