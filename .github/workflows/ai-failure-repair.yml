@@ -1,6 +1,11 @@
 name: AI Failure Repair
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/ai-failure-repair.yml'
+      - 'scripts/verify-ai-repair-payment-route.mjs'
+      - 'scripts/verify-ai-repair-payment-route.test.mjs'
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -10,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ai-failure-repair-${{ github.event.workflow_run.id }}
+  group: ai-failure-repair-${{ github.event_name }}-${{ github.event.workflow_run.id || github.event.pull_request.number }}
   cancel-in-progress: false
 
 env:
@@ -21,20 +26,43 @@ env:
   FAILED_BRANCH: ${{ github.event.workflow_run.head_branch }}
 
 jobs:
+  verify-review-route:
+    name: Verify payment repair route
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact candidate without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify routing without provider secrets
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          node --test scripts/verify-ai-repair-payment-route.test.mjs
+
   prepare:
     name: Bind exact failed CI receipt
     if: >-
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'failure' &&
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.pull_requests[0].number != null &&
-      github.event.workflow_run.head_branch != 'main' &&
+      github.event.workflow_run.event == 'push' &&
+      github.event.workflow_run.head_branch == 'main' &&
       github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
       allowed: ${{ steps.gate.outputs.allowed }}
       repair_attempt: ${{ steps.gate.outputs.repair_attempt }}
-      pr_number: ${{ steps.gate.outputs.pr_number }}
       fingerprint: ${{ steps.receipt.outputs.fingerprint }}
     steps:
       - name: Check out exact failed head
@@ -44,11 +72,8 @@ jobs:
           fetch-depth: 2
           persist-credentials: false
 
-      - name: Fail closed on stale PR head and repair loops
+      - name: Fail closed on stale head and repair loops
         id: gate
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.workflow_run.pull_requests[0].number }}
         shell: bash
         run: |
           set -euo pipefail
@@ -57,31 +82,15 @@ jobs:
             exit 1
           fi
 
-          # Only an existing, founder-owned, same-repository PR may be repaired.
-          # A workflow_run notification and an AI candidate carry no merge authority.
-          if [[ ! "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || [[ -z "$FAILED_BRANCH" ]] ||
-             [[ "$FAILED_BRANCH" == main ]] || ! git check-ref-format --branch "$FAILED_BRANCH" >/dev/null; then
-            echo '::error title=Invalid PR binding::Missing or unsafe existing PR target.'
-            exit 1
-          fi
-          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
-          if ! jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$FAILED_BRANCH" --arg sha "$FAILED_SHA" '
-            .state == "open" and .base.ref == "main" and
-            .head.repo.full_name == $repo and .head.ref == $branch and
-            .head.sha == $sha and .user.login == ($repo | split("/")[0])
-          ' <<<"$pr" >/dev/null; then
-            echo '::notice title=Stale or unauthorized PR::PR identity, author, branch, base or head no longer matches the failed run.'
+          actual="$(git rev-parse HEAD)"
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
+          current_main="$(git rev-parse refs/remotes/origin/main)"
+          test "$actual" = "$FAILED_SHA"
+          if [[ "$current_main" != "$FAILED_SHA" ]]; then
+            echo "::notice title=Stale failure skipped::main advanced from $FAILED_SHA to $current_main; refusing to repair stale code."
             echo 'allowed=false' >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          git fetch --no-tags --depth=1 origin "refs/heads/$FAILED_BRANCH:refs/remotes/origin/repair-target"
-          test "$(git rev-parse HEAD)" = "$FAILED_SHA"
-          if [[ "$(git rev-parse refs/remotes/origin/repair-target)" != "$FAILED_SHA" ]]; then
-            echo '::notice title=Stale PR branch::Branch advanced; do not replay the old failure.'
-            echo 'allowed=false' >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "pr_number=$PR_NUMBER" >> "$GITHUB_OUTPUT"
 
           subject="$(git log -1 --pretty=%B)"
           if grep -Fq '[ai-repair 2/2]' <<<"$subject"; then
@@ -202,7 +211,7 @@ jobs:
           permission-profile: ':workspace'
           output-file: .repair/codex-final-message.txt
           prompt: |
-            You are the first bounded repair pass for a failed Founder Control Room PR CI run.
+            You are the first bounded repair pass for a failed Founder Control Room CI run.
             Read AGENTS.md, .ai/skills/goalfix/SKILL.md, and .agents/skills/control-room-incident-triage/SKILL.md first.
             Then read .repair/failure-receipt.json and .repair/failure.log.
 
@@ -212,7 +221,8 @@ jobs:
 
             STRICT AUTHORITY:
             - Modify source/product code only.
-            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, billing, DNS, or auth credentials.
+            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, live billing settings, DNS, or auth credentials.
+            - A focused repair in payment-related source may be proposed for ordinary PR review only. No provider calls, spend, charges, activation, new permissions, or production configuration changes. Use only local non-provider fixtures. Separate merchant, product/price/tax, end-to-end checkout and fulfillment evidence from CI proof.
             - Never delete/suppress tests, weaken assertions, swallow errors, fake provider/runtime evidence, or make a failing signal green by hiding it.
             - Do not commit or push. Leave only the focused working-tree diff.
             - No public/network research is needed. Use repository evidence and the captured failure only.
@@ -309,7 +319,8 @@ jobs:
 
             STRICT AUTHORITY:
             - Modify source/product code only.
-            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, billing, DNS, or auth credentials.
+            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, live billing settings, DNS, or auth credentials.
+            - A focused repair in payment-related source may be proposed for ordinary PR review only. No provider calls, spend, charges, activation, new permissions, or production configuration changes. Use only local non-provider fixtures. Separate merchant, product/price/tax, end-to-end checkout and fulfillment evidence from CI proof.
             - Never delete/suppress tests, weaken assertions, hide failures, or invent runtime/provider proof.
             - Do not commit, push, create a PR, or widen scope.
             - If the real cause is outside this authority, leave the candidate unchanged and report BLOCKED.
@@ -366,22 +377,17 @@ jobs:
           mkdir -p .repair
           printf '.repair/\n' >> .git/info/exclude
 
-      - name: Reconfirm original PR head before verification
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
+      - name: Reconfirm failed head is still current main
         shell: bash
         run: |
           set -euo pipefail
-          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
-          jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$FAILED_BRANCH" --arg sha "$FAILED_SHA" '
-            .state == "open" and .base.ref == "main" and
-            .head.repo.full_name == $repo and .head.ref == $branch and
-            .head.sha == $sha and .user.login == ($repo | split("/")[0])
-          ' <<<"$pr" >/dev/null
-          git fetch --no-tags --depth=1 origin "refs/heads/$FAILED_BRANCH:refs/remotes/origin/repair-target"
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
           test "$(git rev-parse HEAD)" = "$FAILED_SHA"
-          test "$(git rev-parse refs/remotes/origin/repair-target)" = "$FAILED_SHA"
+          current_main="$(git rev-parse refs/remotes/origin/main)"
+          if [[ "$current_main" != "$FAILED_SHA" ]]; then
+            echo "::error title=Stale before commit::main advanced to $current_main; refusing to overwrite newer work."
+            exit 1
+          fi
 
       - name: Download failure receipt
         uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093
@@ -459,6 +465,7 @@ jobs:
           npm run verify:rls-contract
           npm run verify:test-discovery
           node scripts/verify-documentation-truth.mjs
+          node --test scripts/verify-ai-repair-payment-route.test.mjs
           node --check scripts/provider-credential-contract.mjs
           node --check scripts/reconcile-cloudflare-access-public-zone.mjs
           node --check scripts/verify-fcr-front-door-playwright.mjs
@@ -482,7 +489,55 @@ jobs:
           npm run test:e2e
           npx playwright test -c playwright.config.ts e2e/pages-api-recovery.spec.ts e2e/public-work-directory.spec.ts
 
+      - name: Route payment-sensitive repairs to ordinary review before granting write access
+        id: repair-route
+        shell: bash
+        env:
+          FAILURE_FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FAILED_SHA"
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
+          test "$(git rev-parse refs/remotes/origin/main)" = "$FAILED_SHA"
+
+          # Trust the failed-main copy, never a model's working-tree version.
+          git add -N -- .
+          git show "$FAILED_SHA:scripts/verify-ai-repair-payment-route.mjs" > .repair/trusted-payment-route.mjs
+          disposition="$(node .repair/trusted-payment-route.mjs)"
+          case "$disposition" in
+            ordinary-code|review-required) ;;
+            *) exit 1 ;;
+          esac
+          echo "disposition=$disposition" >> "$GITHUB_OUTPUT"
+          if [[ "$disposition" == 'review-required' ]]; then
+            git diff --no-renames --no-ext-diff --no-textconv --binary HEAD -- > .repair/payment-review.patch
+            patch_hash="$(sha256sum .repair/payment-review.patch | awk '{print $1}')"
+            jq -n --arg head "$FAILED_SHA" --arg fingerprint "$FAILURE_FINGERPRINT" --arg patchHash "$patch_hash" \
+              '{schemaVersion:1,state:"PAYMENT_REVIEW_REQUIRED",failedSha:$head,failureFingerprint:$fingerprint,patchSha256:$patchHash,livePaymentVerified:false,mainWritten:false}' \
+              > .repair/payment-review-receipt.json
+            {
+              echo '## Payment-sensitive repair: ordinary PR review required'
+              echo 'A local CI candidate was preserved. No GitHub write token was minted.'
+              echo '- Open a scoped PR from the verified patch; require exact-head checks, independent review, and normal founder approval.'
+              echo '- Before any live launch, independently verify merchant, product/price/tax, checkout, and fulfillment.'
+              echo '- No automatic deployment or payment authorization.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload payment repair review handoff
+        if: steps.repair-route.outputs.disposition == 'review-required'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ai-repair-payment-review-${{ github.event.workflow_run.id }}-${{ github.run_attempt }}
+          path: |
+            .repair/payment-review.patch
+            .repair/payment-review-receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Mint repository-scoped GitHub App write token
+        if: steps.repair-route.outputs.disposition == 'ordinary-code'
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
         with:
@@ -490,10 +545,9 @@ jobs:
           private-key: ${{ secrets.APP_PRIVATE_KEY }}
           permission-contents: write
 
-      - name: Commit and push only to the existing verified PR branch
+      - name: Commit and push only the verified repair
+        if: steps.repair-route.outputs.disposition == 'ordinary-code'
         env:
-          GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ needs.prepare.outputs.pr_number }}
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
           REPAIR_ATTEMPT: ${{ needs.prepare.outputs.repair_attempt }}
           FAILURE_FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
@@ -502,15 +556,8 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The push is a fast-forward to the same existing PR branch, never main.
-          pr="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER")"
-          jq -e --arg repo "$GITHUB_REPOSITORY" --arg branch "$FAILED_BRANCH" --arg sha "$FAILED_SHA" '
-            .state == "open" and .base.ref == "main" and
-            .head.repo.full_name == $repo and .head.ref == $branch and
-            .head.sha == $sha and .user.login == ($repo | split("/")[0])
-          ' <<<"$pr" >/dev/null
-          git fetch --no-tags --depth=1 origin "refs/heads/$FAILED_BRANCH:refs/remotes/origin/repair-target"
-          test "$(git rev-parse refs/remotes/origin/repair-target)" = "$FAILED_SHA"
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
+          test "$(git rev-parse refs/remotes/origin/main)" = "$FAILED_SHA"
 
           git add -A
           git reset -- .repair >/dev/null 2>&1 || true
@@ -529,23 +576,21 @@ jobs:
 
           repaired_sha="$(git rev-parse HEAD)"
           remote="https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push "$remote" "HEAD:refs/heads/$FAILED_BRANCH"
+          git push "$remote" HEAD:main
 
           jq -n \
             --arg state 'REPAIR_PUSHED_AWAITING_FRESH_CI' \
             --arg failureFingerprint "$FAILURE_FINGERPRINT" \
             --arg failedSha "$FAILED_SHA" \
-            --arg prNumber "$PR_NUMBER" \
-            --arg repairBranch "$FAILED_BRANCH" \
             --arg repairedSha "$repaired_sha" \
             --arg repairAttempt "$REPAIR_ATTEMPT" \
             --arg codex "$CODEX_OUTCOME" \
             --arg claude "$CLAUDE_OUTCOME" \
-            '{schemaVersion:1,state:$state,failureFingerprint:$failureFingerprint,failedSha:$failedSha,repairedSha:$repairedSha,prNumber:($prNumber|tonumber),repairBranch:$repairBranch,repairAttempt:($repairAttempt|tonumber),codexOutcome:$codex,claudeOutcome:$claude,verification:{typecheck:true,lint:true,tests:true,rlsContract:true,testDiscovery:true,documentationTruth:true,cloudflareAuthority:true,playwright:true},freshCiRequired:true,mergeAuthorized:false,founderExactCandidateApprovalRequired:true}' \
+            '{schemaVersion:1,state:$state,failureFingerprint:$failureFingerprint,failedSha:$failedSha,repairedSha:$repairedSha,repairAttempt:($repairAttempt|tonumber),codexOutcome:$codex,claudeOutcome:$claude,verification:{typecheck:true,lint:true,tests:true,rlsContract:true,testDiscovery:true,documentationTruth:true,cloudflareAuthority:true,playwright:true},freshCiRequired:true}' \
             > .repair/final-repair-receipt.json
 
           {
-            echo '## AI repair pushed to existing PR branch'
+            echo '## AI repair pushed'
             echo
             echo "- Failure fingerprint: \`$FAILURE_FINGERPRINT\`"
             echo "- Failed head: \`$FAILED_SHA\`"
@@ -555,8 +600,7 @@ jobs:
             echo "- Claude: \`$CLAUDE_OUTCOME\`"
             echo '- Local runner verification: `GREEN` including Playwright'
             echo '- Final state: `REPAIR_PUSHED_AWAITING_FRESH_CI`'
-            echo '- PR branch requires new exact-head CI, independent review, and exact-candidate founder merge approval.'
-            echo '- No merge, deployment, or main-branch mutation is authorized by this workflow.'
+            echo '- The GitHub App push is expected to trigger a fresh CI run; that new exact-head run is the final authority.'
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload final repair receipt
