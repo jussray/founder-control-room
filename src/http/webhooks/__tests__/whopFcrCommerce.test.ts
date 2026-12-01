@@ -4,7 +4,8 @@ import express from 'express';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { createWhopFcrCommerceWebhookHandler, type FcrWhopReceiptStore } from '../whopFcrCommerce.js';
+import { buildFcrWhopPaidReceipt } from '../../../fcrCommerce/whopMoneyPath.js';
+import { createWhopFcrCommerceWebhookHandler, storedFcrWhopDeliveryReceiptMatches, type FcrWhopReceiptStore } from '../whopFcrCommerce.js';
 
 const SECRET = 'ws_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const HASH_SALT = 'fcr-whop-test-hash-salt';
@@ -67,6 +68,24 @@ describe('FCR Whop commerce webhook', () => {
     else process.env.FCR_WHOP_WEBHOOK_SECRET = originalSecret;
     if (originalSalt === undefined) delete process.env.FCR_COMMERCE_HASH_SALT;
     else process.env.FCR_COMMERCE_HASH_SALT = originalSalt;
+  });
+
+  it('matches the same persisted instant across timezone formats without accepting changed or invalid timestamps', () => {
+    const receipt = buildFcrWhopPaidReceipt({ rawPayload: payload(), webhookId: WEBHOOK_ID, hashSalt: HASH_SALT });
+    const stored = {
+      provider: receipt.provider, delivery_id: receipt.webhookId, event_id: receipt.eventId,
+      contract_id: receipt.contract, account_fingerprint: receipt.accountFingerprint,
+      resource_ref_hash: receipt.paymentRefHash, event_type: receipt.event,
+      revenue_state: receipt.revenueState, collected_value_cents: receipt.collectedValueCents,
+      currency: receipt.currency, api_version: receipt.apiVersion, api_version_date: receipt.apiVersionDate,
+      occurred_at: '2026-08-10T17:03:24.291+00:00',
+    };
+    expect(storedFcrWhopDeliveryReceiptMatches(stored, receipt)).toBe(true);
+    expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, occurred_at: '2026-08-10T13:03:24.291-04:00' }, receipt)).toBe(true);
+    expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, occurred_at: '2026-08-10T17:03:24.292Z' }, receipt)).toBe(false);
+    expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, occurred_at: 'invalid' }, receipt)).toBe(false);
+    expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, occurred_at: null }, receipt)).toBe(false);
+    expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, collected_value_cents: 1 }, receipt)).toBe(false);
   });
 
   it('accepts a verified payment.succeeded event', async () => {
