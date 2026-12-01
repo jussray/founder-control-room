@@ -37,6 +37,33 @@ function isRecord(value: unknown): value is JsonRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+// A consent decision may append OAuth response parameters, but must return to
+// the same callback that the provider supplied for the allowlisted client.
+function parseCallback(value: unknown): URL | null {
+  if (typeof value !== 'string' || !value) return null;
+  try {
+    const url = new URL(value);
+    const loopback = url.protocol === 'http:' &&
+      (url.hostname === 'localhost' || url.hostname === '127.0.0.1');
+    if ((url.protocol !== 'https:' && !loopback) || url.username || url.password || url.hash) return null;
+    return url;
+  } catch {
+    return null;
+  }
+}
+
+function matchesCallback(expected: URL, value: unknown): boolean {
+  const actual = parseCallback(value);
+  if (!actual || actual.origin !== expected.origin || actual.pathname !== expected.pathname) return false;
+  // Keep every existing callback query parameter intact, including duplicates.
+  for (const key of new Set(expected.searchParams.keys())) {
+    const before = expected.searchParams.getAll(key);
+    const after = actual.searchParams.getAll(key);
+    if (before.length !== after.length || before.some((entry, i) => entry !== after[i])) return false;
+  }
+  return true;
+}
+
 function authorizationId(req: Request): string | null {
   const value = typeof req.params.authorizationId === 'string'
     ? req.params.authorizationId.trim()
@@ -99,6 +126,12 @@ async function callSupabaseConsentApi(
   if (!authorizedClient(body, authorizationIdValue)) {
     return { status: 403, body: { error: 'OAuth client is not allowed for this connection.' } };
   }
+  // A redirect-only response does not prove the client identity. The check above
+  // deliberately rejects it until the provider can return a verified client.
+  const expectedCallback = isRecord(body) ? parseCallback(body.redirect_uri) : null;
+  if (!expectedCallback) {
+    return { status: 403, body: { error: 'OAuth callback is not valid for this connection.' } };
+  }
   if (!action) return {status: response.status, body};
 
   // Re-read the live provider authorization before every consequential consent
@@ -113,7 +146,11 @@ async function callSupabaseConsentApi(
     },
     body: JSON.stringify({ action }),
   });
-  return { status: decision.status, body: await decision.json().catch(() => null) };
+  const decisionBody: unknown = await decision.json().catch(() => null);
+  if (decision.ok && (!isRecord(decisionBody) || !matchesCallback(expectedCallback, decisionBody.redirect_url))) {
+    return { status: 502, body: { error: 'OAuth callback did not match the authorized destination.' } };
+  }
+  return { status: decision.status, body: decisionBody };
 }
 
 function sendUpstream(res: Response, status: number, body: unknown): Response {
