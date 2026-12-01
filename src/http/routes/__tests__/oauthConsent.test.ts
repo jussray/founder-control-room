@@ -268,4 +268,45 @@ describe('OAuth consent proxy', () => {
     expect(response.status).toBe(403);
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['https://other.example/callback?code=test', 'https://chatgpt.com/other?code=test'])(
+    'rejects a substituted redirect in authorization details: %s', async (redirectUrl) => {
+      mockReadFounderSession.mockResolvedValue({ accessToken: 'synthetic', refreshToken: 'synthetic' });
+      vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+        authorization_id: AUTHORIZATION_ID, client: { id: 'chatgpt-client' },
+        redirect_uri: 'https://chatgpt.com/aip/callback',
+        redirect_url: redirectUrl, scope: 'email',
+      })));
+      const response = await request(app()).get('/auth/oauth/authorizations/'+AUTHORIZATION_ID);
+      expect(response.status).toBe(502);
+      expect(response.body).not.toHaveProperty('redirect_url');
+    },
+  );
+
+  it('returns a matching pre-authorized callback only after verifying its client identity', async () => {
+    mockReadFounderSession.mockResolvedValue({ accessToken: 'synthetic', refreshToken: 'synthetic' });
+    const redirectUrl = 'https://chatgpt.com/aip/callback?code=test&state=synthetic';
+    vi.stubGlobal('fetch', vi.fn(async () => jsonResponse({
+      authorization_id: AUTHORIZATION_ID, client: { id: 'chatgpt-client' },
+      redirect_uri: 'https://chatgpt.com/aip/callback', redirect_url: redirectUrl,
+    })));
+    const response = await request(app()).get('/auth/oauth/authorizations/'+AUTHORIZATION_ID);
+    expect(response.status).toBe(200);
+    expect(response.body).toEqual({ redirect_url: redirectUrl });
+  });
+
+  it('does not dispatch a second consent decision for an already completed authorization', async () => {
+    mockReadFounderSession.mockResolvedValue({ accessToken: 'synthetic', refreshToken: 'synthetic' });
+    const fetchMock = vi.fn(async () => jsonResponse({
+      authorization_id: AUTHORIZATION_ID, client: { id: 'chatgpt-client' },
+      redirect_uri: 'https://chatgpt.com/aip/callback',
+      redirect_url: 'https://chatgpt.com/aip/callback?code=test',
+    }));
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await request(app())
+      .post('/auth/oauth/authorizations/'+AUTHORIZATION_ID+'/consent').send({ action: 'deny' });
+    expect(response.status).toBe(409);
+    expect(response.body).not.toHaveProperty('redirect_url');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
 });

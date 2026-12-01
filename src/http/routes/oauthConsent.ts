@@ -132,6 +132,17 @@ async function callSupabaseConsentApi(
   if (!expectedCallback) {
     return { status: 403, body: { error: 'OAuth callback is not valid for this connection.' } };
   }
+  // The details endpoint can also return an already-completed authorization.
+  // Never send an unvalidated provider redirect to the browser on either path.
+  if (isRecord(body) && Object.prototype.hasOwnProperty.call(body, 'redirect_url')) {
+    if (!matchesCallback(expectedCallback, body.redirect_url)) {
+      return { status: 502, body: { error: 'OAuth callback did not match the authorized destination.' } };
+    }
+    if (action) {
+      return { status: 409, body: { error: 'OAuth authorization is already complete. Restart from the requesting app.' } };
+    }
+    return { status: response.status, body: { redirect_url: body.redirect_url } };
+  }
   if (!action) return {status: response.status, body};
 
   // Re-read the live provider authorization before every consequential consent
