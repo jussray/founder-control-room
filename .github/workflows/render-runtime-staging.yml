@@ -27,6 +27,13 @@ jobs:
           docker run --rm --entrypoint node \
             --volume "$GITHUB_WORKSPACE:/workspace:ro" --workdir /workspace \
             "fcr-render-proof:$GITHUB_SHA" --test test/render-staging-proof.node-test.mjs
+      - name: Prove canonical FCR timeline compatibility in isolated container
+        shell: bash
+        run: |
+          docker run --rm --network none --entrypoint node \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" --workdir /workspace \
+            "fcr-render-proof:$GITHUB_SHA" --experimental-strip-types \
+            runtime/render/compat/canonical-timeline-proof.mjs
       - name: Verify container runtime with all provider lanes disabled
         shell: bash
         run: |

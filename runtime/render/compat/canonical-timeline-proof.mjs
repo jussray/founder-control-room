@@ -1,0 +1,13 @@
+import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
+import {validateTimelineSpec,renderFfmpegTimelineV1} from '../../../src/lib/mediaFfmpegRender.ts';
+import {renderTimelineCandidate} from './timeline.mjs';
+const sort=v=>Array.isArray(v)?v.map(sort):v&&typeof v==='object'?Object.fromEntries(Object.keys(v).sort((a,b)=>a.localeCompare(b)).map(k=>[k,sort(v[k])])):v;
+const spec={width:320,height:180,fps:24,frameColor:'#FFFFFF',edgeFadeSec:0.2,audio:{kind:'synth-bed',bpm:100,gain:0.2},segments:[{durationSec:2,background:'#101018',lines:[{text:'FCR staging proof',sizeFrac:0.08,yFrac:0.5,color:'#FFFFFF',bold:true}]}]};
+const timelineJson=JSON.stringify(sort(spec));
+const inputSha256=createHash('sha256').update(timelineJson).digest('hex');
+const receipt=await renderTimelineCandidate({timelineJson,inputSha256},{validate:validateTimelineSpec,render:renderFfmpegTimelineV1});
+assert.equal(receipt.probe.videoCodec,'h264');
+assert.equal(receipt.probe.audioCodec,'aac');
+assert.equal(receipt.probe.frameCount,48);
+console.log(JSON.stringify(receipt,null,2));
