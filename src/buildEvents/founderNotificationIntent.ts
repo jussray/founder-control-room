@@ -25,7 +25,7 @@ function label(value: unknown): string | undefined {
   return typeof value === 'string' && value.trim() && value.length <= 255 && !/[\x00-\x1f\x7f]/.test(value) ? value : undefined;
 }
 function time(value: unknown): string | null {
-  return typeof value === 'string' && value.length <= 64 && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
+  return typeof value === 'string' && value.length <= 64 && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,9})?(?:Z|[+-]\d{2}:\d{2})$/.test(value) && Number.isFinite(Date.parse(value)) ? new Date(value).toISOString() : null;
 }
 export function githubNotificationIntent(eventType: string, payload: RecordValue): FounderNotificationIntent | null {
   const repository = record(payload.repository).full_name;
