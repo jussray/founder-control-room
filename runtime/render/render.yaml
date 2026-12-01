@@ -4,9 +4,12 @@ services:
     runtime: docker
     region: virginia
     plan: free
+    branch: feat/render-staging-proof-20261130
+    rootDir: runtime/render
     dockerfilePath: ./Dockerfile
+    dockerContext: .
     healthCheckPath: /health
-    autoDeployTrigger: checksPass
+    autoDeployTrigger: 'off'
     envVars:
       - key: RUNTIME_SECRET
         sync: false

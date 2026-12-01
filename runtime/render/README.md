@@ -11,3 +11,7 @@ This directory contains the secondary execution runtime; Cloudflare remains the 
 - Live staging requires separate authority, a configured Render service and a fresh authenticated revision-bound probe using provider-observed deployment evidence.
 
 Do not commit secrets or weaken existing FCR required checks. No merge, deployment or paid-provider activation is performed by this workflow.
+
+## Blueprint setup
+
+Select the staging branch `feat/render-staging-proof-20261130` and custom Blueprint path `runtime/render/render.yaml`. The service root is `runtime/render`; Dockerfile and build context are relative to that root. Automatic deployments are off until an exact candidate is approved. The first provisioning operation can initiate a build, so do not create or sync the Blueprint before the container gate and separate deployment authority are satisfied. Keep AI/media flags off, and set the runtime secret through the provider's secure configuration surface only.
