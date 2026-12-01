@@ -1027,3 +1027,7 @@ Source-only merge-freshness rule: when FCR integrates a verified PR, `src/http/r
 
 
 After the external StoryEngine peer roundtrip, the merge route re-reads both the approved FCR base and head immediately before integration. Movement of either ref fails closed without calling the provider integration sink; peer verification cannot extend an earlier approval to a newer base.
+## November 24, 2026 — founder success notifications (candidate only)
+
+`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
+The source adds a private enrollment and evidence feed, with delivery disabled by default. Database migration, exact-head CI, independent review, authorized deployment, and witnessed device receipt remain distinct gates. See [activation runbook](docs/FOUNDER_SUCCESS_NOTIFICATIONS.md).
