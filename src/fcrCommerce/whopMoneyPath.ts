@@ -162,22 +162,24 @@ export function buildFcrWhopPaidReceipt(input: {
     throw new FcrWhopMoneyPathError('payment_not_succeeded');
   }
 
-  // Native money objects were introduced in the 2026-09-02-1 API version.
+  // Preserve the complete version identifier, not just its calendar date.
+  const rawPin = body.api_version_date;
+  const apiVersionDate = rawPin == null ? null : stringValue(rawPin);
+  if (rawPin != null) {
+    const match = apiVersionDate?.match(/^(\d{4}-\d{2}-\d{2})(?:-[1-9]\d{0,8})?$/);
+    const date = match?.[1];
+    const instant = date ? new Date(`${date}T00:00:00.000Z`) : null;
+    if (!date || date.startsWith('0000-') || !instant
+      || !Number.isFinite(instant.getTime()) || instant.toISOString().slice(0, 10) !== date) {
+      throw new FcrWhopMoneyPathError('invalid_api_version_date');
+    }
+  }
+
+  // Structured money objects begin at the 2026-09-02-1 revision.
   // Unpinned and earlier versions can carry numeric totals in explicit USD.
-  const pin = body.api_version_date;
-  const allowLegacy = pin === null || (typeof pin === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pin) && pin <= '2026-09-02');
+  const allowLegacy = apiVersionDate === null || apiVersionDate < '2026-09-02-1';
   const totalCents = parseUsdCents(data.total, data.currency, allowLegacy);
   if (totalCents === null) throw new FcrWhopMoneyPathError('invalid_total');
-
-  const apiVersionDate = body.api_version_date === null
-    ? null
-    : stringValue(body.api_version_date);
-  if (
-    apiVersionDate !== null
-    && !/^\d{4}-\d{2}-\d{2}$/.test(apiVersionDate)
-  ) {
-    throw new FcrWhopMoneyPathError('invalid_api_version_date');
-  }
 
   return {
     contract: FCR_WHOP_MONEY_PATH_CONTRACT,
