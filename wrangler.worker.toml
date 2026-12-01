@@ -61,6 +61,8 @@ custom_domain = true
 # the Pages origin so browser sessions and relative /control-room redirects
 # remain same-origin from the founder's point of view.
 [vars]
+# Approved release pin; change only through reviewed exact-SHA configuration.
+FCR_DISTRIBUTION_EXPECTED_SHA = "de476e73754ca9616cb7ed178e1ff9c2f84416ba"
 # Public-source observation and scheduled monitor remain inactive until an approved activation.
 FCR_FIRECRAWL_ENABLED = "false"
 FCR_FIRECRAWL_MONITOR_ENABLED = "false"
