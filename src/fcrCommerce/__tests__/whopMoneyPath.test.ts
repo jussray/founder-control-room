@@ -126,6 +126,29 @@ describe('FCR Whop payment witness', () => {
     );
   });
 
+  it('accepts legacy numeric USD totals without rounding or inferring currency', () => {
+    const legacy = (total: unknown, currency?: string) => buildFcrWhopPaidReceipt({
+      rawPayload: payload({
+        api_version_date: null,
+        data: { ...payload().data as Record<string, unknown>, total, currency },
+      }),
+      webhookId: WEBHOOK_ID,
+      hashSalt: HASH_SALT,
+    });
+    expect(legacy(50.01, 'usd').collectedValueCents).toBe(5001);
+    expect(legacy(0.29, 'USD').collectedValueCents).toBe(29);
+    for (const total of [0, -1, 1.001, Infinity, 1_000_000.01, '50.00']) {
+      expect(() => legacy(total, 'usd')).toThrowError(/invalid_total/);
+    }
+    expect(() => legacy(50, 'eur')).toThrowError(/invalid_total/);
+    expect(() => legacy(50)).toThrowError(/invalid_total/);
+    expect(() => buildFcrWhopPaidReceipt({
+      rawPayload: payload({ data: { ...payload().data as Record<string, unknown>, total: 50, currency: 'usd' } }),
+      webhookId: WEBHOOK_ID,
+      hashSalt: HASH_SALT,
+    })).toThrowError(/invalid_total/);
+  });
+
   it('uses payment id as semantic event identity while webhook id stays delivery identity', () => {
     const first = buildFcrWhopPaidReceipt({
       rawPayload: payload(),
