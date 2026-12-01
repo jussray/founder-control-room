@@ -6,7 +6,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildFcrWhopPaidReceipt } from '../../../fcrCommerce/whopMoneyPath.js';
-import { createWhopFcrCommerceWebhookHandler, storedFcrWhopDeliveryReceiptMatches, type FcrWhopReceiptStore } from '../whopFcrCommerce.js';
+import { createWhopFcrCommerceWebhookHandler, storedFcrWhopDeliveryReceiptMatches, whopReceiptVersionColumns, type FcrWhopReceiptStore } from '../whopFcrCommerce.js';
 
 const SECRET = 'ws_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const HASH_SALT = 'fcr-whop-test-hash-salt';
@@ -88,6 +88,30 @@ describe('FCR Whop commerce webhook', () => {
     expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, occurred_at: 'invalid' }, receipt)).toBe(false);
     expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, occurred_at: null }, receipt)).toBe(false);
     expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, collected_value_cents: 1 }, receipt)).toBe(false);
+  });
+
+  it('round-trips the full API revision through existing text and date columns', () => {
+    const receipt = buildFcrWhopPaidReceipt({
+      rawPayload: payload({ api_version_date: '2026-11-23-3' }),
+      webhookId: WEBHOOK_ID, hashSalt: HASH_SALT,
+    });
+    const columns = whopReceiptVersionColumns(receipt);
+    expect(columns).toEqual({ api_version: 'v1@2026-11-23-3', api_version_date: '2026-11-23' });
+    const stored = {
+      provider: receipt.provider, delivery_id: receipt.webhookId, event_id: receipt.eventId,
+      contract_id: receipt.contract, account_fingerprint: receipt.accountFingerprint,
+      resource_ref_hash: receipt.paymentRefHash, event_type: receipt.event,
+      revenue_state: receipt.revenueState, collected_value_cents: receipt.collectedValueCents,
+      currency: receipt.currency, occurred_at: receipt.occurredAt, ...columns,
+    };
+    expect(storedFcrWhopDeliveryReceiptMatches(stored, receipt)).toBe(true);
+    expect(storedFcrWhopDeliveryReceiptMatches({ ...stored, api_version: 'v1@2026-11-23-2' }, receipt)).toBe(false);
+    expect(whopReceiptVersionColumns({ ...receipt, apiVersionDate: '2026-09-29' })).toEqual({
+      api_version: 'v1', api_version_date: '2026-09-29',
+    });
+    expect(whopReceiptVersionColumns({ ...receipt, apiVersionDate: null })).toEqual({
+      api_version: 'v1', api_version_date: null,
+    });
   });
 
   it('accepts a verified payment.succeeded event', async () => {
