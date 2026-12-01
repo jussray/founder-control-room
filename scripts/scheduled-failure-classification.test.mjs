@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {classify} from './scheduled-failure-classification.mjs';
+const head='a'.repeat(40);
+const run={id:1,run_attempt:1,event:'schedule',conclusion:'failure',head_branch:'main',head_sha:head,head_repository:{full_name:'jussray/founder-control-room'},name:'Portfolio Project Adapter Freshness'};
+test('current scheduled failure is review only',()=>assert.equal(classify(run,head).disposition,'review-required'));
+test('old head is historical',()=>assert.equal(classify(run,'b'.repeat(40)).disposition,'historical'));
+test('success is ignored',()=>assert.equal(classify({...run,conclusion:'success'},head).disposition,'ignored'));
+test('foreign repository is ignored',()=>assert.equal(classify({...run,head_repository:{full_name:'other/repo'}},head).disposition,'ignored'));
+test('invalid head fails closed',()=>assert.equal(classify(run,null).disposition,'unknown'));
+test('receipt grants no mutation authority',()=>assert.equal(classify(run,head).mutationAuthorized,false));
