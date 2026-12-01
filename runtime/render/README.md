@@ -15,3 +15,7 @@ Do not commit secrets or weaken existing FCR required checks. No merge, deployme
 ## Blueprint setup
 
 Select the staging branch `feat/render-staging-proof-20261130` and custom Blueprint path `runtime/render/render.yaml`. The service root is `runtime/render`; Dockerfile and build context are relative to that root. Automatic deployments are off until an exact candidate is approved. The first provisioning operation can initiate a build, so do not create or sync the Blueprint before the container gate and separate deployment authority are satisfied. Keep AI/media flags off, and set the runtime secret through the provider's secure configuration surface only.
+
+## Guard connectivity prerequisite
+
+The guard configuration generator now requires an explicit `guardHostname` in its approved input. Use a dedicated, authorized hostname in a zone controlled by the operator; the generator does not verify domain ownership or authorize deployment. It generates a Cloudflare custom domain route and keeps provider preview endpoints disabled. Before applying any configuration, obtain separate approval for the hostname, D1 bindings and route exposure; provision the runtime and guard credentials securely, and verify authentication rejection, TLS and cross-provider connectivity. Until these checks pass, keep AI execution disabled.
