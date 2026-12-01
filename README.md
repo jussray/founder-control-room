@@ -1020,3 +1020,7 @@ PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41
 
 The separately hosted ChatGPT Site may read only explicitly scoped public/customer project summaries through its own server-held resource credential. It cannot access founder browser cookies, alter branch protection, execute Chief or mutate Cloudflare. The tenant database migration and isolated preview are source candidates; no production migration, live customer signup, external Site deploy or Cloudflare Access mutation was performed in this reconciliation.
 
+## November 24, 2026 — founder success notifications (candidate only)
+
+`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
+The source adds a private enrollment and evidence feed, with delivery disabled by default. Database migration, exact-head CI, independent review, authorized deployment, and witnessed device receipt remain distinct gates. See [activation runbook](docs/FOUNDER_SUCCESS_NOTIFICATIONS.md).
