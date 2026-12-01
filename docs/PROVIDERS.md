@@ -124,6 +124,9 @@ Child apps are reconciled by provider-account identity, installation identity, a
 
 The current source module accepts an already authenticated, sanitized provider snapshot. It performs no Shopify network request, persists no provider inventory as current truth, creates no `project_connections` row, exposes no credential, and provides no order, checkout, product, price, refund, app-installation, scope-change, or customer mutation path. A future runtime observer must re-read Shopify at the use boundary, exhaust pagination, keep credentials server-side/provider-held, and fail closed when provider state is unavailable, partial, stale, or identity-mismatched.
 
-## FCR standalone-peer required check
+The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
 
-`src/providers/providerFactory.ts` rejects active FCR main rulesets lacking `verify-pair-contract`, alongside `Required Gate` and `Verify test-ledger contract`. This source-level check does not modify GitHub rulesets or authorize a merge. The peer check compares current exact-head source to live main and does not grant authority from historical Chief PR evidence. Provider enforcement requires independent readback.
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.

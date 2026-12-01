@@ -305,6 +305,8 @@ try {
   const receipt = {
     contract: 'juss-v10/security-posture-playwright-proof@v1',
     verified: true,
+    scope: 'isolated-browser-render-with-synthetic-api-responses',
+    liveAuthenticationVerified: false,
     assertions: {
       stages: 10,
       projects: 9,

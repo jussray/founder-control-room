@@ -229,6 +229,14 @@ Production Deploy and canonical Worker Reconcile authority gates must keep `scri
 
 **Blocked documentation evidence:** a missing verifier report after a failed step is retained as a BLOCKED receipt, never as exact-head proof, a passed required check, or merge authorization. An existing verifier report remains untouched.
 
-## Standalone-peer pair-check merge freshness — PR #781
+The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior. Required Gate and exact-candidate review remain independent.
 
-FCR's source-level native ruleset policy now requires `Required Gate`, `Verify test-ledger contract`, and `verify-pair-contract`. The pair check must produce an exact-head result on every PR and perform cross-repository Chief-main verification for any change to a load-bearing pair input, comparing the candidate against observed current FCR main. A no-op is valid only if that dependency surface is genuinely unchanged. Already-merged Chief #142/#151 head snapshots are historical evidence, not live authority. Green source checks do not establish that GitHub provider rulesets currently enforce these settings or authorize a merge or deployment. Any candidate SHA movement expires prior proof.
+
+### Public Site bridge and protected founder authority (#1002)
+
+The `Command Center` route is a separate server-to-server read-only capability, not delegated founder approval. Public signup and discovery must remain reachable, while owner/admin/privileged functions use separate identity and authorization gates. A passing test or matching bearer does not authorize a PR merge, production deployment, database migration or provider-policy change.
+
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.
