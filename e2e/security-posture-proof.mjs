@@ -1,6 +1,4 @@
 import assert from 'node:assert/strict';
-import { createServer } from 'node:http';
-import { once } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -15,8 +13,9 @@ const jsPath = resolve(here, '../public/control-room/security.js');
 const html = await readFile(htmlPath, 'utf8');
 const css = await readFile(cssPath, 'utf8');
 const js = await readFile(jsPath, 'utf8');
-const catalogModule = await readFile(resolve(here, '../public/control-room/security-skill-catalog.mjs'), 'utf8');
+const catalogJs = await readFile(resolve(here, '../public/control-room/security-skill-catalog.mjs'), 'utf8');
 const catalog = JSON.parse(await readFile(resolve(here, '../docs/security-skill-catalog.v1.json'), 'utf8'));
+const fixtureOrigin = 'http://security-posture.test';
 
 const stageNames = [
   'Inventory and Ownership',
@@ -205,26 +204,30 @@ const fixture = {
   },
 };
 
-// Serve the unmodified page and its relative module imports from one isolated
-// origin. API responses are synthetic; this is not live authentication proof.
-const assets = new Map([
-  ['/control-room/security.html', ['text/html; charset=utf-8', html]],
-  ['/control-room/security.css', ['text/css; charset=utf-8', css]],
-  ['/control-room/security.js', ['text/javascript; charset=utf-8', js]],
-  ['/control-room/security-skill-catalog.mjs', ['text/javascript; charset=utf-8', catalogModule]],
-  ['/security-posture', ['application/json', JSON.stringify(fixture)]],
-  ['/founder-os/security-skills/catalog', ['application/json', JSON.stringify(catalog)]],
-]);
-const server = createServer((req, res) => {
-  const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
-  if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
-  if (pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
-  const asset = assets.get(pathname);
-  if (!asset) { res.writeHead(404); res.end(); return; }
-  res.writeHead(200, { 'Content-Type': asset[0], 'Cache-Control': 'no-store' });
-  res.end(asset[1]);
-});
-let origin;
+async function installRouteFixture(page) {
+  const resources = new Map([
+    ['/control-room/security.html', { contentType: 'text/html', body: html }],
+    ['/control-room/security.css', { contentType: 'text/css', body: css }],
+    ['/control-room/security.js', { contentType: 'text/javascript', body: js }],
+    ['/control-room/security-skill-catalog.mjs', { contentType: 'text/javascript', body: catalogJs }],
+    ['/security-posture', { contentType: 'application/json', body: JSON.stringify(fixture) }],
+    ['/founder-os/security-skills/catalog', { contentType: 'application/json', body: JSON.stringify(catalog) }],
+  ]);
+  await page.route('**/*', async route => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (url.origin !== fixtureOrigin || request.method() !== 'GET') {
+      await route.abort();
+      return;
+    }
+    if (url.pathname === '/favicon.ico') {
+      await route.fulfill({ status: 204, body: '' });
+      return;
+    }
+    const resource = resources.get(url.pathname);
+    await route.fulfill(resource ? { status: 200, ...resource } : { status: 404, body: 'Not found' });
+  });
+}
 
 async function proveViewport(browser, { name, width, height, isMobile = false }) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile });
@@ -234,18 +237,15 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
-  await page.route('**/*', route => {
-    if (new URL(route.request().url()).origin !== origin) return route.abort();
-    return route.continue();
-  });
-  const catalogResponse = page.waitForResponse(response =>
-    response.url() === origin + '/founder-os/security-skills/catalog' && response.status() === 200
-  );
-  await page.goto(origin + '/control-room/security.html', { waitUntil: 'domcontentloaded' });
-  await catalogResponse;
-  await page.getByRole('heading', { name: 'Security Skills Library' }).waitFor({ state: 'visible' });
+  // Navigate a real document origin so browser module resolution stays intact.
+  await installRouteFixture(page);
+  const response = await page.goto(fixtureOrigin + '/control-room/security.html');
+  assert.equal(response.status(), 200, `${name}: security document served`);
 
   await page.getByRole('heading', { name: 'Security posture without the green-check theater.' }).waitFor({ state: 'visible' });
+  const library = page.locator('#security-skill-library');
+  await library.getByRole('heading', { name: 'Security Skills Library' }).waitFor({ state: 'visible' });
+  assert.equal(await library.locator('article').count(), 3, `${name}: imported catalog module renders all records`);
   assert.equal(await page.locator('.stage-card').count(), 10, `${name}: V1-V10 ladder renders all stages`);
   assert.equal(await page.locator('.project-card:not(.crypto-entry-card):not(.crypto-review-card):not(.pqc-provider-card)').count(), 9, `${name}: registered portfolio renders all project cards`);
   assert.equal(await page.locator('.project-card[data-target-version="10"]').count(), 3, `${name}: V10 target count is visible`);
@@ -296,12 +296,8 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   };
 }
 
-let browser;
+const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
 try {
-  server.listen(0, '127.0.0.1');
-  await once(server, 'listening');
-  origin = 'http://127.0.0.1:' + server.address().port;
-  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const results = [];
   results.push(await proveViewport(browser, { name: 'desktop', width: 1440, height: 1000 }));
   results.push(await proveViewport(browser, { name: 'mobile', width: 390, height: 844, isMobile: true }));
@@ -337,9 +333,5 @@ try {
   await writeFile(resolve(outputDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`, 'utf8');
   console.log(JSON.stringify(receipt));
 } finally {
-  try {
-    if (browser) await browser.close();
-  } finally {
-    if (server.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
-  }
+  await browser.close();
 }
