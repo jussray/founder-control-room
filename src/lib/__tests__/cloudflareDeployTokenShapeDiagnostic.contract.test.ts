@@ -103,9 +103,13 @@ describe('read-only Worker secret proof uses repository Actions credentials', ()
 
   it('retains fail-closed token validation before the read-only provider registry proof', () => {
     const credentialCheck = runtimeProofWorkflow.indexOf('node scripts/provider-credential-contract.mjs');
-    const providerRead = runtimeProofWorkflow.indexOf('wrangler secret list');
+    const providerRead = runtimeProofWorkflow.indexOf('await readSecretRegistry(process.env)');
     expect(credentialCheck).toBeGreaterThanOrEqual(0);
     expect(providerRead).toBeGreaterThan(credentialCheck);
+    expect(runtimeProofWorkflow).toContain("from './scripts/runtime-secret-registry-read.mjs'");
+    const registry = readFileSync(new URL('../../../scripts/runtime-secret-registry-read.mjs', import.meta.url), 'utf8');
+    expect(registry).toContain("method:'GET',redirect:'error'");
+    expect(registry).toContain('/workers/scripts/founder-control-room/secrets');
     expect(runtimeProofWorkflow).not.toContain('wrangler secret put');
     expect(runtimeProofWorkflow).not.toContain('wrangler deploy');
   });
