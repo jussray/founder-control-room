@@ -6,7 +6,7 @@ import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { buildFcrWhopPaidReceipt } from '../../../fcrCommerce/whopMoneyPath.js';
-import { createWhopFcrCommerceWebhookHandler, storedFcrWhopDeliveryReceiptMatches, whopReceiptVersionColumns, type FcrWhopReceiptStore } from '../whopFcrCommerce.js';
+import { createWhopFcrCommerceWebhookHandler, storedFcrWhopDeliveryReceiptMatches, whopReceiptVersionColumns, whopConflictAuditRow, type FcrWhopConflictRecorder, type FcrWhopReceiptStore } from '../whopFcrCommerce.js';
 
 const SECRET = 'ws_0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef';
 const HASH_SALT = 'fcr-whop-test-hash-salt';
@@ -31,13 +31,13 @@ function payload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function app(store: FcrWhopReceiptStore, limit = 120) {
+function app(store: FcrWhopReceiptStore, limit = 120, recordConflict?: FcrWhopConflictRecorder) {
   const instance = express();
   instance.post(
     '/webhooks/whop/fcr/payments-succeeded',
     rateLimit({ windowMs: 60_000, limit, standardHeaders: true, legacyHeaders: false }),
     express.raw({ type: 'application/json', limit: '64kb' }),
-    createWhopFcrCommerceWebhookHandler(store),
+    createWhopFcrCommerceWebhookHandler(store, recordConflict),
   );
   return instance;
 }
@@ -173,12 +173,38 @@ describe('FCR Whop commerce webhook', () => {
     expect(duplicate.status).toBe(200);
     expect(duplicate.body.duplicate).toBe(true);
 
-    const conflict = await request(app(conflictStore))
+    const recordConflict = vi.fn<FcrWhopConflictRecorder>().mockResolvedValue(undefined);
+    const conflict = await request(app(conflictStore, 120, recordConflict))
       .post('/webhooks/whop/fcr/payments-succeeded')
       .set(headers(raw))
       .send(raw);
-    expect(conflict.status).toBe(409);
-    expect(conflict.body.error).toBe('commerce_receipt_conflict');
+    expect(conflict.status).toBe(200);
+    expect(conflict.body).toMatchObject({ accepted: false, conflict: true, error: 'commerce_receipt_conflict' });
+    expect(conflict.body).not.toHaveProperty('collectedValueCents');
+    expect(recordConflict).toHaveBeenCalledOnce();
+  });
+
+  it('returns a retryable failure when the conflict audit cannot be persisted', async () => {
+    const store = vi.fn<FcrWhopReceiptStore>().mockResolvedValue('conflict');
+    const recordConflict = vi.fn<FcrWhopConflictRecorder>().mockRejectedValue(new Error('unavailable'));
+    const raw = JSON.stringify(payload());
+    const response = await request(app(store, 120, recordConflict))
+      .post('/webhooks/whop/fcr/payments-succeeded').set(headers(raw)).send(raw);
+    expect(response.status).toBe(503);
+    expect(response.body.error).toBe('receipt_store_unavailable');
+  });
+
+  it('creates stable, privacy-minimized audit evidence without recording revenue', () => {
+    const receipt = buildFcrWhopPaidReceipt({ rawPayload: payload(), webhookId: WEBHOOK_ID, hashSalt: HASH_SALT });
+    const first = whopConflictAuditRow(receipt);
+    expect(whopConflictAuditRow(receipt)).toEqual(first);
+    expect(whopConflictAuditRow({ ...receipt, collectedValueCents: 5001 }).id).not.toBe(first.id);
+    expect(first.id).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-8[0-9a-f]{3}-8[0-9a-f]{3}-[0-9a-f]{12}$/);
+    expect(first.action).toBe('fcr_whop_receipt_conflict');
+    expect(Object.keys(first.metadata).sort()).toEqual(['conflict_fingerprint', 'provider']);
+    expect(first.metadata.conflict_fingerprint).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(first)).not.toContain(WEBHOOK_ID);
+    expect(JSON.stringify(first)).not.toContain(receipt.eventId);
   });
 
   it('fails closed when bindings are absent', async () => {
