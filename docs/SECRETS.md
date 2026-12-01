@@ -129,7 +129,7 @@ What that does and does not establish:
   base64/base64url PEM, base64 DER (PKCS#1 and PKCS#8), and space-collapsed PEM. The failure is
   therefore **not** evidence that support for those shapes is missing.
 - `b64charset=true` describes a character set only. It is not proof the stored value is a
-  complete key, or valid DER.
+  complete key, or valid DER. `derEnvelope` answers that second question directly: see below.
 - The founder reports prior replacements of `APP_PRIVATE_KEY`. A failing run does not prove a
   replacement never happened. Stored secret values are deliberately unreadable, and neither this
   repository nor the workflow log establishes the provider-held `updated_at` or which scope was
@@ -145,6 +145,34 @@ lower-scope replacement that never reached it.
 
 A corrected secret shape is only the first gate. An installation-token mint, the cross-repository
 evidence sync, and the deployed browser proof each still require their own successful receipt.
+
+#### The `derEnvelope` shape fact
+
+A rejected secret used to report only that its characters looked like base64. That cannot
+separate a key that is merely misencoded from a value that is not a key at all, which is what
+left this incident classified UNKNOWN.
+
+`derEnvelope` supplies that one structural bit. The value is base64-decoded and the decoded bytes
+are checked for a well-formed ASN.1 SEQUENCE header whose declared length equals the payload's
+own size. Every DER-encoded private key satisfies this; a token, a client secret, random bytes,
+and a truncated payload do not.
+
+Read it with `b64charset`:
+
+| `b64charset` | `derEnvelope` | Reading |
+|---|---|---|
+| `true` | `true` | Decodes to a DER structure. The value is key-shaped; a remaining failure is about the key itself, not the paste. |
+| `true` | `false` | Base64-looking but not DER. Consistent with a token, a client secret, or a truncated paste — **not** a private key. |
+| `false` | `false` | Not base64 at all. Check for a PEM that lost its header lines, or a wrong value entirely. |
+
+The check is derived and discarded. It emits one boolean and never the decoded bytes, their size,
+or any hash, so it stays inside the `reconstructableSecretMetadataLogged: false` contract.
+
+`scripts/mint-portfolio-github-app-token.mjs` and the inline classifier in
+`github-app-secret-shape-diagnostic.yml` each implement it. They are deliberately separate copies,
+because that workflow holds the production App key and must never execute repository-checked-out
+code; `src/lib/__tests__/appPrivateKeyTransport.test.ts` executes the workflow's copy in a sandbox
+and asserts both agree on every vector, including this fact.
 
 #### Accepted `APP_PRIVATE_KEY` transport shapes
 
@@ -232,6 +260,8 @@ The former `founder-control-room2` Worker was deleted and must not be recreated 
 | `GITHUB_TOKEN` | secret | Local/development fallback only when the GitHub App pair is absent. |
 | `FOUNDER_ALLOWED_ORIGINS` | non-secret variable | `https://foundercontrolroom.org`. |
 | `FOUNDER_API_URL` | non-secret variable | `https://foundercontrolroom.org` so auth callbacks return through Pages and are proxied to the API Worker. |
+| `FCR_REMOTE_MCP_OAUTH_CLIENT_IDS` | non-secret variable | Comma-separated exact Supabase Auth OAuth client IDs approved to call canonical FCR `/mcp`. Populate only from verified OAuth Apps; an empty value fails closed. |
+| `FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP` | non-secret variable | JSON object mapping each exact allowlisted OAuth client ID to the canonical **calling source identity** (`fcr`, `chatgpt`, `work`, `gemini`, `codex`, `claude-code`, `perplexity`, `deepseek`, or `muse`). This identifies who is calling, not the destination peer; a client must be both allowlisted and mapped before it can invoke `fcr_relay_operator`, and the requested target must remain a distinct approved peer. This grants no mutation, merge, deploy, or publication authority. |
 | `FCR_SHOPIFY_WEBHOOK_SECRET` | secret | Required Shopify `orders/paid` HMAC signing secret for the FCR first-party commerce ingress. Provider-held; never log or copy its value into proof. |
 | `FCR_COMMERCE_HASH_SALT` | secret | Required independent server-only salt for privacy-safe FCR Shopify order-reference HMACs. This marker creates no Shopify authority. |
 | `FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON` | secret | Scoped, revocable, fail-closed automation grant. |
@@ -381,6 +411,7 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 
 | Secret | Referenced by | Requirement / boundary |
 |---|---|---|
+| `RULESET_ADMIN_TOKEN` | `handshake-ruleset-reconciliation.yml` | Protected `founder-signal-engine-review` environment credential for explicitly approved ruleset reconciliation apply only; mapped to the internal `GITHUB_RULESET_ADMIN_TOKEN` environment variable. No value is provisioned by this change. Missing credentials or approval must block apply. Never log or expose its value. |
 | `QODO_API_KEY` | `quality-gate.yml` | Optional Qodo workflow-contract integration; the job records missing configuration and keeps required repository gates separate. |
 | `SONAR_TOKEN` | `quality-gate.yml` | Optional SonarQube scan credential; scan runs only when both Sonar names are configured. |
 | `SONAR_HOST_URL` | `quality-gate.yml` | SonarQube server URL stored in the Actions secret plane because the workflow reads it through `secrets.*`. |
@@ -390,7 +421,7 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 | `ANTHROPIC_API_KEY` | `ai-failure-repair.yml` | Provider credential used only by the bounded Claude second-pass repair job in the protected `production` environment. Its presence authorizes no merge, deployment, provider mutation, or publication, and its value must never appear in logs, artifacts, source, or chat. |
 | `PERPLEXITY_API_KEY` | `playwright.yml` | Injected only into the E2E harness when configured; do not expose it to browser/static assets. |
 | `FCR_PLAYWRIGHT_FOUNDER_BEARER` | `prompt-workflow-router-runtime-proof.yml` | Founder bearer credential used only for authorized deployed-runtime Playwright proof of the prompt workflow router. Keep it workflow-side, never log or expose the value in browser/static assets or receipts. |
-| `FCR_OPERATOR_RELAY_OAUTH_TOKEN` | `prompt-workflow-router-runtime-proof.yml` | Dedicated short-lived Supabase OAuth access token for the canonical `POST /mcp` operator-relay witness. It must carry the configured MCP audience, an allowed `client_id`, `mcp:read`, at least one allowed `mcp_projects` grant, and a current founder identity. Do not reuse the founder browser bearer, static `/mcp/read` token, provider API key, deploy token, or service-role credential. Never log or expose the token value in artifacts. |
+| `FCR_OPERATOR_RELAY_OAUTH_TOKEN` | `prompt-workflow-router-runtime-proof.yml` | Dedicated short-lived Supabase OAuth access token for the canonical `POST /mcp` operator-relay witness. It must carry the configured issuer, audience `authenticated`, required scope `email`, an allowed exact `client_id`, an unexpired token subject matching the current Supabase user, and a founder-allowlisted identity. The server-owned portfolio registry defines the maximum project grant; an optional `mcp_projects` claim may narrow that grant but is not required and can never widen it. Do not reuse the founder browser bearer, static `/mcp/read` token, provider API key, deploy token, or service-role credential. Never log or expose the token value in artifacts. |
 | `N8N_CONVEYOR_WEBHOOK_URL` | `n8n-conveyor-live-probe.yml` | Required private webhook URL for the founder-approved live conveyor probe. |
 | `N8N_CONVEYOR_BEARER_TOKEN` | `n8n-conveyor-live-probe.yml` | Required bearer credential paired with the live conveyor webhook probe. |
 | `FCR_JIRA_AUTOMATION_INGRESS_TOKEN` | `jira-work-automation-live-probe.yml` | Required bearer credential for the bounded FCR Jira automation ingress. Never log or expose the value. |
@@ -412,7 +443,6 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 - Required by the canonical Founder Control Room Cloudflare Worker for the bounded Muse provider adapter.
 - Store the value only as a provider-held Cloudflare Worker secret; never commit, print, echo, attach, or include it in proof artifacts.
 - Source declaration or documentation proves the required secret name only. Live presence requires a successful provider-side secret-name readback, and successful Council/Muse operation requires a separate authenticated runtime receipt.
-
 
 ### JBH receipt receiver credential — current integration boundary
 
