@@ -25,7 +25,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: node --test scripts/scheduled-failure-classification.test.mjs
+      - run: node --test scripts/scheduled-failure-classification*.test.mjs
       - name: Classify without mutation
         if: github.event_name == 'workflow_run'
         env:
@@ -37,4 +37,43 @@ jobs:
             import {classify} from "./scripts/scheduled-failure-classification.mjs";
             const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
             console.log(JSON.stringify(classify(event.workflow_run, process.env.CURRENT_HEAD)));
+          '
+  observe-portfolio-retry:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.repository == 'jussray/founder-control-room' &&
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.name == 'Juss & Co portfolio evidence sync' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.run_attempt > 1
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read exact retry evidence without mutation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import {readScheduledRetryEvidence} from "./scripts/scheduled-failure-classification-readback.mjs";
+            const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            const read = async path => {
+              const result = await fetch("https://api.github.com" + path, {
+                headers: {authorization: "Bearer " + process.env.GH_TOKEN, accept: "application/vnd.github+json"},
+                redirect: "error", signal: AbortSignal.timeout(15000),
+              });
+              if (!result.ok) throw Error("GITHUB_READ_FAILED");
+              return result.json();
+            };
+            const receipt = await readScheduledRetryEvidence({eventRun:event.workflow_run,read});
+            console.log(JSON.stringify(receipt));
+            if (receipt.recovery !== "verified_workflow_recovery") process.exitCode = 1;
           '
