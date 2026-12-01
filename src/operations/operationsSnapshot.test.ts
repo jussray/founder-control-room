@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, it, expect } from 'vitest';
 import { collectOperations, makeReaders } from './operationsSnapshot.js';
 
@@ -251,5 +252,26 @@ describe('aggregate log and dedicated meeting-calendar boundaries',()=>{
     expect(result.sections.meetings.data?.scheduledMeetingInstances).toBeNull();
     const blocked=await collectOperations(makeReaders({...meetings,FCR_OPERATIONS_MEETINGS_CALENDAR_ID:'primary'},async()=>{throw Error('unexpected read');}),clock);
     expect(blocked.sections.meetings.status).toBe('not_configured');
+  });
+});
+
+
+describe('operations deployment binding contract',()=>{
+  it('declares every operations binding as optional and documents the same names without committed values',()=>{
+    const source=readFileSync(new URL('./operationsSnapshot.ts',import.meta.url),'utf8');
+    const config=readFileSync(new URL('../../wrangler.worker.toml',import.meta.url),'utf8');
+    const template=readFileSync(new URL('../../.env.example',import.meta.url),'utf8');
+    const docs=readFileSync(new URL('../../docs/SECRETS.md',import.meta.url),'utf8');
+    const required=config.match(/\[secrets\][\s\S]*?required\s*=\s*\[([\s\S]*?)\]/)?.[1]??'';
+    const optional=config.match(/\[secrets\][\s\S]*?optional\s*=\s*\[([\s\S]*?)\]/)?.[1]??'';
+    const names=[...new Set(source.match(/\b(?:FCR_OPERATIONS_[A-Z0-9_]+|GRANOLA_READ_ENABLED|GRANOLA_API_KEY|GRANOLA_ALLOWED_FOLDER_ID)\b/g)??[])];
+    expect(names.length).toBeGreaterThan(20);
+    for(const name of names){
+      expect(optional).toContain('"'+name+'"');
+      expect(required).not.toContain('"'+name+'"');
+      expect(template.split('\n').filter(line=>line.startsWith(name+'='))).toHaveLength(1);
+      expect(docs).toContain('`'+name+'`');
+      if(name.startsWith('FCR_OPERATIONS_')) expect(template.split('\n').find(line=>line.startsWith(name+'='))).toBe(name+'=');
+    }
   });
 });
