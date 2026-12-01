@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { createServer } from 'node:http';
+import { once } from 'node:events';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -10,11 +12,11 @@ const htmlPath = resolve(here, '../public/control-room/security.html');
 const cssPath = resolve(here, '../public/control-room/security.css');
 const jsPath = resolve(here, '../public/control-room/security.js');
 
-const html = (await readFile(htmlPath, 'utf8'))
-  .replace('<link rel="stylesheet" href="/control-room/security.css" />', '')
-  .replace('<script type="module" src="/control-room/security.js"></script>', '');
+const html = await readFile(htmlPath, 'utf8');
 const css = await readFile(cssPath, 'utf8');
 const js = await readFile(jsPath, 'utf8');
+const catalogModule = await readFile(resolve(here, '../public/control-room/security-skill-catalog.mjs'), 'utf8');
+const catalog = JSON.parse(await readFile(resolve(here, '../docs/security-skill-catalog.v1.json'), 'utf8'));
 
 const stageNames = [
   'Inventory and Ownership',
@@ -203,20 +205,26 @@ const fixture = {
   },
 };
 
-async function installFetchFixture(page) {
-  await page.evaluate((securityFixture) => {
-    window.fetch = async (input) => {
-      const path = typeof input === 'string' ? input : input.url;
-      const status = path === '/security-posture' ? 200 : 404;
-      const body = status === 200 ? securityFixture : { error: 'fixture_not_found' };
-      return {
-        ok: status === 200,
-        status,
-        async json() { return body; },
-      };
-    };
-  }, fixture);
-}
+// Serve the unmodified page and its relative module imports from one isolated
+// origin. API responses are synthetic; this is not live authentication proof.
+const assets = new Map([
+  ['/control-room/security.html', ['text/html; charset=utf-8', html]],
+  ['/control-room/security.css', ['text/css; charset=utf-8', css]],
+  ['/control-room/security.js', ['text/javascript; charset=utf-8', js]],
+  ['/control-room/security-skill-catalog.mjs', ['text/javascript; charset=utf-8', catalogModule]],
+  ['/security-posture', ['application/json', JSON.stringify(fixture)]],
+  ['/founder-os/security-skills/catalog', ['application/json', JSON.stringify(catalog)]],
+]);
+const server = createServer((req, res) => {
+  const pathname = new URL(req.url, 'http://127.0.0.1').pathname;
+  if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
+  if (pathname === '/favicon.ico') { res.writeHead(204); res.end(); return; }
+  const asset = assets.get(pathname);
+  if (!asset) { res.writeHead(404); res.end(); return; }
+  res.writeHead(200, { 'Content-Type': asset[0], 'Cache-Control': 'no-store' });
+  res.end(asset[1]);
+});
+let origin;
 
 async function proveViewport(browser, { name, width, height, isMobile = false }) {
   const context = await browser.newContext({ viewport: { width, height }, isMobile, hasTouch: isMobile });
@@ -226,10 +234,16 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   page.on('pageerror', error => pageErrors.push(error.message));
   page.on('console', message => { if (message.type() === 'error') consoleErrors.push(message.text()); });
 
-  await page.setContent(html, { waitUntil: 'domcontentloaded' });
-  await page.addStyleTag({ content: css });
-  await installFetchFixture(page);
-  await page.addScriptTag({ content: js, type: 'module' });
+  await page.route('**/*', route => {
+    if (new URL(route.request().url()).origin !== origin) return route.abort();
+    return route.continue();
+  });
+  const catalogResponse = page.waitForResponse(response =>
+    response.url() === origin + '/founder-os/security-skills/catalog' && response.status() === 200
+  );
+  await page.goto(origin + '/control-room/security.html', { waitUntil: 'domcontentloaded' });
+  await catalogResponse;
+  await page.getByRole('heading', { name: 'Security Skills Library' }).waitFor({ state: 'visible' });
 
   await page.getByRole('heading', { name: 'Security posture without the green-check theater.' }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('.stage-card').count(), 10, `${name}: V1-V10 ladder renders all stages`);
@@ -282,8 +296,12 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   };
 }
 
-const browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
+let browser;
 try {
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  origin = 'http://127.0.0.1:' + server.address().port;
+  browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const results = [];
   results.push(await proveViewport(browser, { name: 'desktop', width: 1440, height: 1000 }));
   results.push(await proveViewport(browser, { name: 'mobile', width: 390, height: 844, isMobile: true }));
@@ -291,6 +309,8 @@ try {
   const receipt = {
     contract: 'juss-v10/security-posture-playwright-proof@v1',
     verified: true,
+    scope: 'isolated-browser-render-with-synthetic-api-responses',
+    liveAuthenticationVerified: false,
     assertions: {
       stages: 10,
       projects: 9,
@@ -317,5 +337,9 @@ try {
   await writeFile(resolve(outputDir, 'receipt.json'), `${JSON.stringify(receipt, null, 2)}\n`, 'utf8');
   console.log(JSON.stringify(receipt));
 } finally {
-  await browser.close();
+  try {
+    if (browser) await browser.close();
+  } finally {
+    if (server.listening) await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+  }
 }
