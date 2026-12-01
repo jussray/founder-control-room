@@ -962,6 +962,11 @@ Use the existing Product Design Gate team handoff at `skills/product-design-gate
 
 Design team routing is advisory and validates exclusive ownership of the existing design command deck. Scoped roles do not imply independent agent execution or tool availability.
 
+
+## Firecrawl public-web observation (inactive integration candidate)
+
+The existing authenticated public-web observation capability accepts an explicit Firecrawl fetch against a small fixed public-source registry; the default Exa path remains unchanged. Both Firecrawl feature flags default to false. A separate provider-held credential is required before an approved activation; ChatGPT plugin authentication does not configure the application. Manual and scheduled attempts share a durable daily claim per target. The evidence ledger stores minimized receipts and content fingerprints, not page text or credentials. Public content remains untrusted and receipt acceptance is not verification of founder outcomes. The scheduled monitor is opt-in and uses the existing Worker cron, once daily at 12:00 UTC. No production credential, schedule activation, merge, or deployment is established by this candidate. Exact-head CI, live provider readback and receipt persistence must be verified before promotion.
+
 ### Explicit remember continuity
 
 `skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion. See [Continuity Fingerprint Protocol](docs/CONTINUITY_FINGERPRINT_PROTOCOL.md) for the scope and freshness boundary.
