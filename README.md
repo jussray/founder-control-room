@@ -1004,3 +1004,8 @@ This preflight runs only fixed read commands and emits check status without forw
 ## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
+
+
+### Async stacked GitHub PR merge source contract (#857)
+
+GitHub may accept an authorized PR merge asynchronously. An HTTP acceptance or `mergeable` flag is not evidence that the merge occurred; the source contract must poll exact-PR state and verify merged commit ancestry, approved head and base, and required gates before recording completion. This source-only repair retains current founder-only approval, external provider authorization boundaries, branch protection, Code Owners, review checks and existing latest `main` policy. No PR was merged or production deployment activated through this change.
