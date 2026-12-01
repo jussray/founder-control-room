@@ -149,6 +149,34 @@ describe('FCR Whop payment witness', () => {
     })).toThrowError(/invalid_total/);
   });
 
+  it('preserves full dated API revisions and rejects invalid version pins', () => {
+    const pinned = (api_version_date: unknown) => buildFcrWhopPaidReceipt({
+      rawPayload: payload({ api_version_date }),
+      webhookId: WEBHOOK_ID,
+      hashSalt: HASH_SALT,
+    });
+    expect(pinned('2026-11-23-3').apiVersionDate).toBe('2026-11-23-3');
+    expect(pinned('2026-09-29').apiVersionDate).toBe('2026-09-29');
+    expect(pinned(null).apiVersionDate).toBeNull();
+    for (const invalid of ['2026-02-30', '0000-01-01', '2026-11-23-0', '2026-11-23-03', '', 12, {}]) {
+      expect(() => pinned(invalid)).toThrowError(/invalid_api_version_date/);
+    }
+  });
+
+  it('distinguishes pre-money-object revision pins from the structured-money cutoff', () => {
+    const legacy = (api_version_date: string) => buildFcrWhopPaidReceipt({
+      rawPayload: payload({
+        api_version_date,
+        data: { ...payload().data as Record<string, unknown>, total: 50.01, currency: 'usd' },
+      }),
+      webhookId: WEBHOOK_ID,
+      hashSalt: HASH_SALT,
+    });
+    expect(legacy('2026-09-01-2').collectedValueCents).toBe(5001);
+    expect(() => legacy('2026-09-02-1')).toThrowError(/invalid_total/);
+    expect(() => legacy('2026-11-23-3')).toThrowError(/invalid_total/);
+  });
+
   it('uses payment id as semantic event identity while webhook id stays delivery identity', () => {
     const first = buildFcrWhopPaidReceipt({
       rawPayload: payload(),
