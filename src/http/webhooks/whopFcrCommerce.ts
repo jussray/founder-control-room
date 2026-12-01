@@ -58,7 +58,9 @@ export function storedFcrWhopDeliveryReceiptMatches(
 ): boolean {
   return isRecord(stored)
     && stored.delivery_id === receipt.webhookId
-    && stored.occurred_at === receipt.occurredAt
+    && typeof stored.occurred_at === 'string'
+    && Number.isFinite(Date.parse(stored.occurred_at))
+    && Date.parse(stored.occurred_at) === Date.parse(receipt.occurredAt)
     && storedFcrWhopSemanticReceiptMatches(stored, receipt);
 }
 
