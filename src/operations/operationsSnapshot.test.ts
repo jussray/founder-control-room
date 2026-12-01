@@ -39,3 +39,29 @@ describe('operations snapshot', () => {
     for(const key of ['runtimeErrors','github','stripe','growth','calendar','granola'] as const) expect(r.sections[key].status).toBe('not_configured');
   });
 });
+
+describe('additional scoped providers', () => {
+  it('reads only FCR GitHub PRs and main Actions, and does not equate latest runs with release proof', async () => {
+    const response = await collectOperations(makeReaders({FCR_OPERATIONS_GITHUB_READ_TOKEN:'fixture'}, async (url) => {
+      expect(url).toMatch(/^https:\/\/api\.github\.com\/repos\/jussray\/founder-control-room\//);
+      if (url.includes('/pulls?')) return new Response(JSON.stringify([{number:3,title:'Review',draft:false,body:'private body'}]), {headers:{link:'<https://api.github.com/example>; rel="next"'}});
+      return reply({workflow_runs:[{name:'CI',head_sha:'a'.repeat(40),status:'completed',conclusion:'success'}]});
+    }),clock);
+    expect(response.sections.github.status).toBe('partial');
+    expect(response.sections.github.data?.openCount).toBeNull();
+    expect(JSON.stringify(response)).not.toContain('private body');
+    expect(response.sections.github.data?.runs).toEqual([{name:'CI',headSha:'a'.repeat(40),status:'completed',conclusion:'success'}]);
+  });
+  it('requires Granola opt-in and uses only minimized folder metadata', async () => {
+    const config = {GRANOLA_READ_ENABLED:'true',GRANOLA_API_KEY:'fixture',GRANOLA_ALLOWED_FOLDER_ID:'fol_4y6LduVdwSKC27'};
+    const off = await collectOperations(makeReaders(config,async()=>{throw Error('unexpected read');}),clock);
+    expect(off.sections.granola.status).toBe('not_configured');
+    const on = await collectOperations(makeReaders({...config,FCR_OPERATIONS_GRANOLA_ENABLED:'true'},async(url)=>{
+      expect(url).toBe('https://public-api.granola.ai/v1/notes?folder_id=fol_4y6LduVdwSKC27&page_size=10');
+      return new Response(JSON.stringify({notes:[{id:'not_1d3tmYTlCICgjy',title:'private title',summary_text:'private summary'}],hasMore:false,cursor:null}),{headers:{'content-type':'application/json'}});
+    }),clock);
+    expect(on.sections.granola.status).toBe('observed');
+    expect(on.sections.granola.data?.notesInWindow).toBe(1);
+    expect(JSON.stringify(on)).not.toMatch(/private title|private summary/);
+  });
+});

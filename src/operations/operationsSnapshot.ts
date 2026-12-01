@@ -1,3 +1,5 @@
+import { createGranolaReadOnlyClient } from '../integrations/granola/GranolaReadOnlyClient.js';
+
 type Env = Record<string, string | undefined>;
 type Json = Record<string, unknown>;
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
@@ -54,7 +56,35 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch): Record<Key, Rea
       const missingWorkers = allowed.filter(name => !workers.some(w => w.name === name));
       return { data: { workers, missingWorkers }, partial: missingWorkers.length > 0 };
     } : null,
-    runtimeErrors: null, github: null, stripe: null, growth: null, calendar: null, granola: null,
+    runtimeErrors: null,
+    github: env.FCR_OPERATIONS_GITHUB_READ_TOKEN ? async () => {
+      // Fixed FCR repository. No caller-supplied repository or ambient credential fallback.
+      const base = 'https://api.github.com/repos/jussray/founder-control-room';
+      const headers = { Authorization: 'Bearer ' + env.FCR_OPERATIONS_GITHUB_READ_TOKEN, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' };
+      const [pullResponse, actions] = await Promise.all([
+        fetcher(base + '/pulls?state=open&per_page=50', { headers, redirect: 'error', signal: AbortSignal.timeout(8000) }),
+        request(fetcher, base + '/actions/runs?branch=main&per_page=20', { headers }),
+      ]);
+      if (!pullResponse.ok) throw new Error('provider unavailable');
+      const pulls = rows(await pullResponse.json()).map(p => {
+        if (typeof p.number !== 'number' || !Number.isSafeInteger(p.number)) throw new Error('invalid PR');
+        return { number: p.number, title: string(p.title), draft: p.draft === true };
+      });
+      const hasNext = (pullResponse.headers.get('link') ?? '').includes('rel="next"');
+      const runs = rows(actions.workflow_runs).map(r => ({ name: string(r.name), headSha: string(r.head_sha), status: string(r.status), conclusion: optional(r.conclusion) }));
+      return { data: { pulls, openCount: hasNext ? null : pulls.length, runs, scope: 'FCR open PR window and latest 20 main Actions runs; not exact-head release proof' }, partial: hasNext };
+    } : null,
+    stripe: null, growth: null, calendar: null,
+    granola: env.FCR_OPERATIONS_GRANOLA_ENABLED === 'true' && env.GRANOLA_READ_ENABLED === 'true' && env.GRANOLA_API_KEY && env.GRANOLA_ALLOWED_FOLDER_ID ? async () => {
+      const client = createGranolaReadOnlyClient({
+        apiKey: env.GRANOLA_API_KEY ?? '',
+        allowedFolderId: env.GRANOLA_ALLOWED_FOLDER_ID ?? '',
+        fetchImpl: (async (input, init) => fetcher(String(input), init ?? {})) as typeof fetch,
+      });
+      const result = await client.listNotes();
+      // Count only; do not expose meeting titles, transcripts or note bodies.
+      return { data: { notesInWindow: result.notes.length, scope: 'First page of approved folder; not a calendar or seven-day meeting count' }, partial: result.hasMore };
+    } : null,
   };
 }
 export async function collectOperations(readers: Record<Key, Reader>, now = () => new Date()) {

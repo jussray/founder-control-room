@@ -623,51 +623,6 @@ function bindFounderChat(mount) {
   });
 }
 
-function mountOperationsDashboard(mount) {
-  const panel = el('<section class="panel" aria-labelledby="operations-heading"><div class="panel-head"><h2 id="operations-heading">Operations</h2><button type="button" data-operations-refresh>Refresh provider data</button></div><p role="status" data-operations-status>Not read. Refresh to request current provider evidence.</p><div data-operations-results></div></section>');
-  const button = panel.querySelector('[data-operations-refresh]');
-  const status = panel.querySelector('[data-operations-status]');
-  const results = panel.querySelector('[data-operations-results]');
-  const labels = { linear:'Linear', vercel:'Vercel', cloudflare:'Cloudflare', runtimeErrors:'Runtime errors', github:'GitHub', stripe:'Stripe', growth:'Growth', calendar:'Calendar', granola:'Granola' };
-  button.addEventListener('click', async () => {
-    button.disabled = true;
-    results.replaceChildren();
-    status.textContent = 'Reading configured providers…';
-    try {
-      const snapshot = await api('/dashboard/operations', { cache:'no-store' });
-      if (snapshot?.schema !== 'fcr/operations@1' || !snapshot.sections) throw new Error('Unexpected response');
-      if (!panel.isConnected) return;
-      let allObserved = true;
-      for (const [key, label] of Object.entries(labels)) {
-        const section = snapshot.sections[key];
-        const card = document.createElement('section');
-        const heading = document.createElement('h3');
-        heading.textContent = label;
-        const message = document.createElement('p');
-        const state = ['observed','partial','unavailable','not_configured'].includes(section?.status) ? section.status : 'unavailable';
-        allObserved &&= state === 'observed';
-        card.dataset.truth = state;
-        message.textContent = state.replaceAll('_',' ') + (section?.observedAt ? ' · ' + section.observedAt : '');
-        card.append(heading, message);
-        if ((state === 'observed' || state === 'partial') && section?.data) {
-          const details = document.createElement('pre');
-          details.style.whiteSpace = 'pre-wrap';
-          details.style.overflowWrap = 'anywhere';
-          details.textContent = JSON.stringify(section.data, null, 2);
-          card.append(details);
-        }
-        results.append(card);
-      }
-      status.textContent = allObserved ? 'All requested provider reads observed in this session. Release proof remains separate.' : 'Integration incomplete: one or more providers lack complete current evidence.';
-    } catch {
-      status.textContent = 'Provider dashboard unavailable. No live data verified.';
-    } finally {
-      button.disabled = false;
-    }
-  });
-  mount.append(panel);
-}
-
 function renderHomeTab(mount) {
   const metrics = homeMetrics();
   const focus = state.missions.filter((m) => IN_FLIGHT_LANES.has(m.status)).slice(0, 6);
@@ -771,7 +726,6 @@ function renderHomeTab(mount) {
   });
 
   bindFounderChat(mount);
-  mountOperationsDashboard(mount);
 
   const projectsMount = mount.querySelector('[data-home-projects]');
   renderProjectsTab(projectsMount);
