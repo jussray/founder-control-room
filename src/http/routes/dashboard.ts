@@ -1,3 +1,4 @@
+import { collectOperations, makeReaders } from '../../operations/operationsSnapshot.js';
 /**
  * Founder dashboard — read model + manual-analysis trigger.
  *
@@ -25,6 +26,12 @@ import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservati
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
+
+// On-demand founder-only provider reads. Never treat an unavailable source as zero.
+dashboardRouter.get('/operations', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(await collectOperations(makeReaders(process.env)));
+});
 
 const TASKS_LIMIT = 200;
 const ACTIVITY_LIMIT = 100;
