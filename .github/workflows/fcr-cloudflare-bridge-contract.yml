@@ -17,6 +17,11 @@ on:
       - 'scripts/reconcile-cloudflare-access-public-zone.node-test.mjs'
       - 'scripts/reconcile-chief-proofmode-access.mjs'
       - 'scripts/reconcile-chief-proofmode-access.node-test.mjs'
+      - 'scripts/reconcile-chief-proofmode-access-subject.node-test.mjs'
+      - 'scripts/resolve-chief-proofmode-access-selector.mjs'
+      - 'scripts/resolve-chief-proofmode-access-selector.node-test.mjs'
+      - 'scripts/chief-proofmode-access-reconciliation-state.mjs'
+      - 'scripts/chief-proofmode-access-reconciliation-state.node-test.mjs'
       - 'scripts/chief-proofmode-access-bridge-contract.node-test.mjs'
       - 'scripts/publish-chief-runtime-witness.mjs'
       - 'scripts/publish-chief-runtime-witness.node-test.mjs'
@@ -40,6 +45,11 @@ on:
       - 'scripts/reconcile-cloudflare-access-public-zone.node-test.mjs'
       - 'scripts/reconcile-chief-proofmode-access.mjs'
       - 'scripts/reconcile-chief-proofmode-access.node-test.mjs'
+      - 'scripts/reconcile-chief-proofmode-access-subject.node-test.mjs'
+      - 'scripts/resolve-chief-proofmode-access-selector.mjs'
+      - 'scripts/resolve-chief-proofmode-access-selector.node-test.mjs'
+      - 'scripts/chief-proofmode-access-reconciliation-state.mjs'
+      - 'scripts/chief-proofmode-access-reconciliation-state.node-test.mjs'
       - 'scripts/chief-proofmode-access-bridge-contract.node-test.mjs'
       - 'scripts/publish-chief-runtime-witness.mjs'
       - 'scripts/publish-chief-runtime-witness.node-test.mjs'
@@ -54,6 +64,12 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   contract:
@@ -86,11 +102,16 @@ jobs:
           node --check scripts/provider-credential-contract.mjs
           node --check scripts/reconcile-cloudflare-access-public-zone.mjs
           node --check scripts/reconcile-chief-proofmode-access.mjs
+          node --check scripts/resolve-chief-proofmode-access-selector.mjs
+          node --check scripts/chief-proofmode-access-reconciliation-state.mjs
           node --check scripts/publish-chief-runtime-witness.mjs
           node --check scripts/verify-fcr-front-door-playwright.mjs
           node --test scripts/provider-credential-contract.node-test.mjs
           node --test scripts/reconcile-cloudflare-access-public-zone.node-test.mjs
           node --test scripts/reconcile-chief-proofmode-access.node-test.mjs
+          node --test scripts/reconcile-chief-proofmode-access-subject.node-test.mjs
+          node --test scripts/resolve-chief-proofmode-access-selector.node-test.mjs
+          node --test scripts/chief-proofmode-access-reconciliation-state.node-test.mjs
           node --test scripts/chief-proofmode-access-bridge-contract.node-test.mjs
           node --test scripts/publish-chief-runtime-witness.node-test.mjs
           node --test scripts/chief-proofmode-runtime-witness-contract.node-test.mjs
