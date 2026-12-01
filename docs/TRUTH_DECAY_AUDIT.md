@@ -827,3 +827,10 @@ The explicit memory route is implemented at the source level in `src/lib/fcrStan
 ## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
+
+## November 24, 2026 — notification intent is not delivery proof
+
+`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
+`src/buildEvents/founderNotificationIntent.ts` must reject closed but unmerged pull requests and derive workflow evidence URLs from the validated repository name and positive run and attempt identifiers rather than accepting arbitrary event payload links.
+
+A provider success event is evidence of that reported event, not proof that the entire portfolio is healthy. The notification pipeline must retain that distinction through enrollment, queueing, provider acceptance and device observation. Earlier head evidence expires on candidate movement.
