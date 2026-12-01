@@ -14,8 +14,8 @@ test('completed workflow success yields a CI receipt, not production proof', () 
   assert.equal(result?.evidenceUrl, 'https://github.com/example/project/actions/runs/42/attempts/2');
 });
 
-test('failure, skipped, or nonterminal runs never produce a success intent', () => {
-  for (const conclusion of ['failure', 'skipped', 'cancelled', null]) {
+test('skipped, cancelled, neutral, or nonterminal runs do not produce a notification intent', () => {
+  for (const conclusion of ['skipped', 'cancelled', 'neutral', null]) {
     assert.equal(githubNotificationIntent('workflow_run', { repository: repo, action: 'completed', workflow_run: { ...workflow, conclusion } }), null);
   }
   assert.equal(githubNotificationIntent('workflow_run', { repository: repo, action: 'requested', workflow_run: { ...workflow, status: 'queued' } }), null);
@@ -60,4 +60,19 @@ test('recovery requires an earlier completed failure for the same run and exact 
   assert.equal(recoverWorkflowIntent(intent, { ...failure, workflow_run: { ...failure.workflow_run, head_sha: 'b'.repeat(40) } }).kind, 'workflow_passed');
   assert.equal(recoverWorkflowIntent(intent, { ...failure, workflow_run: { ...failure.workflow_run, conclusion: 'cancelled' } }).kind, 'workflow_passed');
   assert.equal(recoverWorkflowIntent(intent, { ...failure, workflow_run: { ...failure.workflow_run, updated_at: '2026-11-24T12:01:00Z' } }).kind, 'workflow_passed');
+});
+
+test('terminal workflow failures retain exact run identity without implying current-head resolution', () => {
+  for (const conclusion of ['failure', 'timed_out', 'startup_failure']) {
+    const payload = { repository: repo, action: 'completed', workflow_run: { ...workflow, conclusion } };
+    const intent = githubNotificationIntent('workflow_run', payload);
+    assert.equal(intent?.kind, 'workflow_failed');
+    assert.equal(intent?.commitSha, sha);
+    assert.equal(intent?.key, 'github:example/project:workflow:42:2');
+    assert.equal(intent?.evidenceUrl, 'https://github.com/example/project/actions/runs/42/attempts/2');
+    assert.deepEqual(githubNotificationIntent('workflow_run', payload), intent);
+    assert.notEqual(githubNotificationIntent('workflow_run', { ...payload, workflow_run: { ...payload.workflow_run, run_attempt: 3 } })?.key, intent?.key);
+    assert.equal(githubNotificationIntent('workflow_run', { ...payload, workflow_run: { ...payload.workflow_run, status: 'in_progress' } }), null);
+    assert.equal(githubNotificationIntent('workflow_run', { ...payload, workflow_run: { ...payload.workflow_run, head_sha: 'invalid' } }), null);
+  }
 });

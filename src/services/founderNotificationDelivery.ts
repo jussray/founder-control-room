@@ -22,6 +22,7 @@ type Config = NonNullable<ReturnType<typeof founderPushConfig>>;
 type Claim = { delivery_id: string; subscription_id: string; user_id: string; encrypted_subscription: string; claim_token: string; attempt_count: number; metadata: unknown };
 const titles: Record<string, string> = {
   workflow_passed: 'Workflow passed',
+  workflow_failed: 'Workflow failed',
   workflow_recovered: 'Workflow recovered',
   pull_request_merged: 'Pull request merged',
   deployment_succeeded: 'Deployment succeeded',

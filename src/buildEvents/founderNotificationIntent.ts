@@ -2,7 +2,7 @@
 type RecordValue = Record<string, unknown>;
 export interface FounderNotificationIntent {
   key: string;
-  kind: 'workflow_passed' | 'workflow_recovered' | 'pull_request_merged' | 'deployment_succeeded';
+  kind: 'workflow_passed' | 'workflow_failed' | 'workflow_recovered' | 'pull_request_merged' | 'deployment_succeeded';
   repository: string;
   commitSha: string;
   branch?: string;
@@ -35,8 +35,11 @@ export function githubNotificationIntent(eventType: string, payload: RecordValue
   if (eventType === 'workflow_run') {
     const run = record(payload.workflow_run);
     const id = positive(run.id), attempt = positive(run.run_attempt), commitSha = exactSha(run.head_sha), occurredAt = time(run.updated_at);
-    if (payload.action !== 'completed' || run.status !== 'completed' || run.conclusion !== 'success' || !id || !attempt || !commitSha || !occurredAt) return null;
-    return { key: `${prefix}:workflow:${id}:${attempt}`, kind: 'workflow_passed', repository, commitSha, workflowName: label(run.name), branch: label(run.head_branch), occurredAt, evidenceUrl: `${url}/actions/runs/${id}/attempts/${attempt}` };
+    if (payload.action !== 'completed' || run.status !== 'completed' || !id || !attempt || !commitSha || !occurredAt) return null;
+    const kind = run.conclusion === 'success' ? 'workflow_passed'
+      : ['failure', 'timed_out', 'startup_failure'].includes(String(run.conclusion)) ? 'workflow_failed' : null;
+    if (!kind) return null;
+    return { key: `${prefix}:workflow:${id}:${attempt}`, kind, repository, commitSha, workflowName: label(run.name), branch: label(run.head_branch), occurredAt, evidenceUrl: `${url}/actions/runs/${id}/attempts/${attempt}` };
   }
   if (eventType === 'pull_request') {
     const pr = record(payload.pull_request);

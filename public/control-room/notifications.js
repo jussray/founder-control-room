@@ -2,7 +2,7 @@ const byId = id => document.getElementById(id);
 const state=byId('state'), device=byId('device'), operation=byId('operation');
 const enable=byId('enable'), disable=byId('disable'), test=byId('test');
 let config, registration, busy=false;
-const labels={workflow_passed:'Workflow passed',workflow_recovered:'Workflow recovered',pull_request_merged:'Pull request merged',deployment_succeeded:'Deployment succeeded'};
+const labels={workflow_passed:'Workflow passed',workflow_failed:'Workflow failed',workflow_recovered:'Workflow recovered',pull_request_merged:'Pull request merged',deployment_succeeded:'Deployment succeeded'};
 async function api(path, body) {
   const response=await fetch('/founder-notifications/'+path,{method:body===undefined?'GET':'POST',credentials:'same-origin',cache:'no-store',headers:{Accept:'application/json',...(body===undefined?{}:{'Content-Type':'application/json'})},...(body===undefined?{}:{body:JSON.stringify(body)})});
   if(response.status===401||response.status===403)throw new Error('Sign in again to continue.');
@@ -23,7 +23,7 @@ async function feed(){
     const href=link(intent.evidenceUrl);if(href){const a=document.createElement('a');a.href=href;a.textContent='Open evidence';a.rel='noreferrer';row.append(a);}
     list.append(row);
   }
-  if(!list.children.length){const li=document.createElement('li');li.textContent='No success receipts observed yet.';list.append(li);}
+  if(!list.children.length){const li=document.createElement('li');li.textContent='No notification receipts observed yet.';list.append(li);}
 }
 function decodeKey(key){const s=key.replace(/-/g,'+').replace(/_/g,'/');return Uint8Array.from(atob(s+'='.repeat((4-s.length%4)%4)),c=>c.charCodeAt(0));}
 async function current(){return registration?.pushManager.getSubscription();}

@@ -4,9 +4,9 @@ Status: candidate branch only. This document is not a production or phone delive
 
 ## Scope and proof boundaries
 
-- Signed registered GitHub workflow success, same-run exact-SHA recovery, actual PR merge, and provider-reported deployment success feed the existing project event ledger.
+- Signed registered GitHub workflow failure and success, same-run exact-SHA recovery, actual PR merge, and provider-reported deployment success feed the existing project event ledger.
 - The push worker claims one delivery per opted-in device and event; provider acceptance is distinct from a phone displaying a notification.
-- Existing GitHub failure alerts, approval gates, and production deployment authority are unchanged.
+- Existing GitHub failure alerts, approval gates, and production deployment authority are unchanged. Private push deduplicates each run attempt; a failure receipt describes that attempt, not necessarily current branch health. Diagnosis and current-head reconciliation remain separate.
 - Independent live verification and all-project completion alerts remain held until a canonical proof-engine adapter is implemented. Never label ordinary green CI as either.
 - The notification page is a standalone Home Screen app on iPhone. Browser permission must be granted through the owner's tap.
 

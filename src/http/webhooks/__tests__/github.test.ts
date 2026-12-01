@@ -297,7 +297,7 @@ describe('GitHub webhook ingestion', () => {
     });
   });
 
-  it('queues a stable receipt for an authenticated completed workflow without interrupting reconciliation', async () => {
+  it.each([['success', 'workflow_passed'], ['failure', 'workflow_failed']])('queues a stable receipt for an authenticated %s workflow without interrupting reconciliation', async (conclusion, kind) => {
     const insert = vi.fn().mockResolvedValue({ error: null });
     mockFrom.mockReturnValueOnce({
       select: mockSelect, eq: mockEq, filter: mockFilter, limit: mockLimit, maybeSingle: mockMaybeSingle,
@@ -305,14 +305,14 @@ describe('GitHub webhook ingestion', () => {
     const req = signedRequest({
       repository: { full_name: 'jussray/founder-control-room' },
       action: 'completed',
-      workflow_run: { id: 42, run_attempt: 1, name: 'CI', status: 'completed', conclusion: 'success',
+      workflow_run: { id: 42, run_attempt: 1, name: 'CI', status: 'completed', conclusion,
         head_sha: 'a'.repeat(40), head_branch: 'main', updated_at: '2026-11-24T12:00:00Z' },
     }, 'workflow_run');
     const res = makeResponse();
     await handleGitHubWebhook(req, res as unknown as Response);
     expect(insert).toHaveBeenCalledWith(expect.objectContaining({
       project_id: 'project-123', event_type: 'founder_notification_intent',
-      metadata: expect.objectContaining({ delivery: 'queued', intent: expect.objectContaining({ kind: 'workflow_passed', commitSha: 'a'.repeat(40) }) }),
+      metadata: expect.objectContaining({ delivery: 'queued', intent: expect.objectContaining({ kind, commitSha: 'a'.repeat(40) }) }),
     }));
     expect(mockEnqueueReconcile).toHaveBeenCalledTimes(2);
     expect(res.status).toHaveBeenCalledWith(200);

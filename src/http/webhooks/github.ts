@@ -279,7 +279,7 @@ export async function handleGitHubWebhook(req: Request, res: Response): Promise<
     });
   }
 
-  // Queue success receipts from authenticated, registered, sanitized events.
+  // Queue completed workflow receipts from authenticated, registered, sanitized events.
   // Duplicate deliveries are safe because project_events has a stable source identity.
   // Keep the existing reconciliation and failure-alert paths independent.
   try {
