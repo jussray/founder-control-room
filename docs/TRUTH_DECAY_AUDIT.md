@@ -828,6 +828,13 @@ The explicit memory route is implemented at the source level in `src/lib/fcrStan
 
 PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
 
+## November 24, 2026 — notification intent is not delivery proof
+
+`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
+`src/buildEvents/founderNotificationIntent.ts` must reject closed but unmerged pull requests and derive workflow evidence URLs from the validated repository name and positive run and attempt identifiers rather than accepting arbitrary event payload links.
+
+A provider success event is evidence of that reported event, not proof that the entire portfolio is healthy. The notification pipeline must retain that distinction through enrollment, queueing, provider acceptance and device observation. Earlier head evidence expires on candidate movement.
+
 ## November 21, 2026: Git security bootstrap is candidate-scoped
 
 PR #1161 proposes checksum-verified upstream Git 2.56.1 before checkout in FCR's main CI and Playwright workflows. The upstream release contains fixes for CVE-2026-111760, CVE-2026-113408, CVE-2026-114466, CVE-2026-114467, CVE-2026-114469, and CVE-2026-105437. Ubuntu's CVE tracker still reports these Git issues as needing evaluation for supported Ubuntu releases, so an apt-get upgrade git result alone is not accepted as remediation evidence. The candidate action verifies the kernel.org tarball checksum and exact executable version. This is not yet merge proof: the exact current head must pass CI and Playwright. Every other FCR workflow, portfolio repository, local runner, self-hosted runner, container image, and bundled Git copy remains outside this verified scope until independently inventoried and tested.

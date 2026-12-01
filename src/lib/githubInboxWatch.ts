@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { classifyAiInboxMessage } from './aiInboxRouting.js';
 import { reconcileGithubInboxMessage, type GithubInboxProject } from './githubInboxReconciliation.js';
 import type { AiInboxMessage } from './aiInboxRouting.js';
+import type { GmailReadEnv } from './growthInboxReply.js';
 import type { RawProviderEvent } from '../events/inbox.js';
 
 export type GithubInboxWatchEvent = RawProviderEvent;
@@ -31,7 +32,20 @@ interface GithubInboxWatchSummary {
   pages: number;
   coverage: 'unknown' | 'bounded_inbox' | 'truncated';
 }
-type ConfiguredGithubInboxWatchResult = GithubInboxWatchSummary | { status: 'skipped'; reason: string };
+type ConfiguredGithubInboxWatchResult = GithubInboxWatchSummary | { status: 'skipped' | 'blocked'; reason: string };
+export function githubInboxWatchReadEnvironments(readEnv: GmailReadEnv): GmailReadEnv[] | null {
+  const raw = readEnv('FCR_GMAIL_GITHUB_WATCH_SCOPE_IDS');
+  if (raw === null) return [readEnv];
+  const ids = raw.split(',').map(id => id.trim());
+  if (ids.length > 5 || ids.some(id => !/^[A-Z][A-Z0-9_]{0,15}$/.test(id)) || new Set(ids).size !== ids.length) return null;
+  const readKeys = new Set(['EXPECTED_EMAIL', 'INBOX_PROJECT_SLUG', 'INBOX_LABEL_ID', 'ACCESS_TOKEN', 'REFRESH_TOKEN', 'CLIENT_ID', 'CLIENT_SECRET']);
+  return ids.map(id => name => {
+    if (!name.startsWith('FCR_GMAIL_')) return null;
+    const key = name.slice('FCR_GMAIL_'.length);
+    return readKeys.has(key) ? readEnv('FCR_GMAIL_WATCH_' + id + '_' + key) : null;
+  });
+}
+
 
 const PAGE_SIZE = 5;
 const MAX_PAGES = 3;
@@ -155,10 +169,23 @@ export async function runConfiguredGithubInboxWatch(now = new Date()): Promise<C
     import('../events/inbox.js'),
     import('./supabaseClient.js'),
   ]);
-  return runGithubInboxWatch(true, now, {
-    status: gmailInboxReadStatus,
-    probe: probeGmailInbox,
-    read: readGmailInbox,
+  const readEnv: GmailReadEnv = name => process.env[name] === undefined ? null : process.env[name]!.trim();
+  const scopes = githubInboxWatchReadEnvironments(readEnv);
+  if (!scopes) return { status: 'blocked', reason: 'invalid_mailbox_scope_registry' };
+  const identities = new Set<string>();
+  for (const scope of scopes) {
+    const config = gmailInboxReadStatus(scope);
+    if (!config.configured) return { status: 'blocked', reason: 'mailbox_scope_unconfigured' };
+    const key = fingerprint([config.expectedAccount, config.projectSlug, config.labelId]);
+    if (identities.has(key)) return { status: 'blocked', reason: 'duplicate_mailbox_scope' };
+    identities.add(key);
+  }
+  const outcomes: GithubInboxWatchSummary[] = [];
+  // Deliberately bounded and sequential: never mutate process.env or share mailbox credentials.
+  for (const scope of scopes) outcomes.push(await runGithubInboxWatch(true, now, {
+    status: () => gmailInboxReadStatus(scope),
+    probe: () => probeGmailInbox(fetch, scope),
+    read: options => readGmailInbox(options, fetch, scope),
     reader: providerForProject,
     persist: persistProviderEvent,
     async project(slug) {
@@ -168,5 +195,17 @@ export async function runConfiguredGithubInboxWatch(now = new Date()): Promise<C
       if (error) throw new Error('github_inbox_project_lookup_failed');
       return data as GithubInboxProject | null;
     },
-  });
+  }));
+  if (outcomes.length === 1) return outcomes[0];
+  const status = outcomes.some(x => x.status === 'failed') ? 'failed'
+    : outcomes.some(x => x.status === 'blocked') ? 'blocked' : 'observed';
+  return {
+    status, reason: status === 'observed' ? 'multi_scope_intake_only_no_resolution' : 'multi_scope_incomplete',
+    inserted: outcomes.reduce((n, x) => n + x.inserted, 0),
+    duplicates: outcomes.reduce((n, x) => n + x.duplicates, 0),
+    outOfScope: outcomes.reduce((n, x) => n + x.outOfScope, 0),
+    pages: outcomes.reduce((n, x) => n + x.pages, 0),
+    coverage: outcomes.some(x => x.coverage === 'unknown') ? 'unknown'
+      : outcomes.some(x => x.coverage === 'truncated') ? 'truncated' : 'bounded_inbox',
+  };
 }
