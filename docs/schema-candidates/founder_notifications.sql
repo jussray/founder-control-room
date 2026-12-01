@@ -56,7 +56,12 @@ begin
 
   -- An interrupted final attempt is unknown, never falsely marked delivered.
   update public.founder_notification_deliveries d set state = 'unknown', claim_token = null
-   where d.state = 'sending' and d.lease_until <= now() and d.attempt_count >= 3;
+   where d.state = 'sending' and d.lease_until <= now() and d.attempt_count >= 3
+     and exists (
+       select 1 from public.founder_notification_subscriptions s
+       join public.founder_users f on f.user_id = s.user_id
+       where s.id = d.subscription_id and s.user_id = owner_user_id
+     );
 
   return query with candidates as (
     select d.id

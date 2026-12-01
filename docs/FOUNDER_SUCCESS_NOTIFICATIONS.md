@@ -31,3 +31,7 @@ Status: candidate branch only. This document is not a production or phone delive
 ## Rollback
 
 Set FCR_WEB_PUSH_ENABLED=false. This stops new push delivery without changing GitHub alert settings or deleting event history. Revert candidate source through the normal review process if needed. Keep database rows and keys according to the approved retention/rotation policy.
+
+## Isolated schema proof
+
+The existing repair-reservation PostgreSQL CI workflow now includes a separate notification-proof job. It uses the repository-pinned CLI to generate a migration locally, compares the generated file with this reviewed candidate, and tests it against a disposable PostgreSQL database using synthetic users and events only. The job checks RLS/grants, owner scope, duplicate/concurrent claims and retry exhaustion, then retains the migration candidate as a CI artifact. A successful job does not apply a production migration, verify the complete production schema or prove a phone notification. The generated migration must be integrated and reviewed before the trusted deployment workflow can apply it.
