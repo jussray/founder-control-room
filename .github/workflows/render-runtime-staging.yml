@@ -1,0 +1,57 @@
+name: Render staging container proof
+
+on:
+  push:
+    branches: [feat/render-staging-proof-20261130]
+
+permissions:
+  contents: read
+
+jobs:
+  container-proof:
+    name: Render container proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify source revision
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - name: Build container and execute runtime tests
+        run: docker build --tag "fcr-render-proof:$GITHUB_SHA" runtime/render
+      - name: Verify FCR staging proof regression tests
+        run: |
+          docker run --rm --entrypoint node \
+            --volume "$GITHUB_WORKSPACE:/workspace:ro" --workdir /workspace \
+            "fcr-render-proof:$GITHUB_SHA" --test test/render-staging-proof.node-test.mjs
+      - name: Verify container runtime with all provider lanes disabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          container="fcr-render-proof-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
+          trap 'docker rm -f "$container" >/dev/null 2>&1 || true' EXIT
+          export RUNTIME_SECRET
+          RUNTIME_SECRET="$(openssl rand -hex 32)"
+          docker run --detach --name "$container" --network none \
+            --env RUNTIME_SECRET --env "RENDER_GIT_COMMIT=$GITHUB_SHA" \
+            --env RENDER_AI_ENABLED=false --env RENDER_MEDIA_ENABLED=false \
+            --env PORT=10000 "fcr-render-proof:$GITHUB_SHA"
+          ready=false
+          for attempt in $(seq 1 30); do
+            if docker exec "$container" node -e 'fetch("http://127.0.0.1:10000/health").then(r=>{if(r.status!==200)process.exitCode=1}).catch(()=>{process.exitCode=1})'; then
+              ready=true
+              break
+            fi
+            sleep 1
+          done
+          test "$ready" = true
+          docker exec --env "EXPECTED_SOURCE_SHA=$GITHUB_SHA" \
+            --env RENDER_RUNTIME_URL=http://127.0.0.1:10000 "$container" \
+            node --input-type=module -e 'import {runStagingSmoke} from "./staging-smoke.mjs"; const receipt=await runStagingSmoke(process.env,{allowLoopback:true}); console.log(JSON.stringify(receipt)); if(!receipt.ready)process.exitCode=1;' \
+            | tee render-container-receipt.json
+          printf '### Container-only runtime proof\n\n```json\n' >> "$GITHUB_STEP_SUMMARY"
+          cat render-container-receipt.json >> "$GITHUB_STEP_SUMMARY"
+          printf '\n```\n' >> "$GITHUB_STEP_SUMMARY"

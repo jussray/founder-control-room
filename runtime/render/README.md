@@ -1,0 +1,13 @@
+# Render runtime — isolated staging candidate
+
+This directory contains the secondary execution runtime; Cloudflare remains the primary public gateway. This branch does not configure live routes or credentials. Provider AI and media lanes must stay disabled during staging proof.
+
+## Verification
+
+- Local: Node 22, FFmpeg, and `npm run build` in this directory.
+- Container: the branch-only Render staging container proof workflow checks out the exact push SHA, builds the Docker image (including its tests), runs the FCR staging verifier tests, and probes the running container over loopback.
+- Container probe uses an ephemeral synthetic credential and disables networking; no AI provider calls or external runtime requests occur during that probe.
+- A successful container proof establishes only the tested image and local HTTP contract. It does not establish Render deployment, Cloudflare bindings, provider authorization, or production readiness.
+- Live staging requires separate authority, a configured Render service and a fresh authenticated revision-bound probe using provider-observed deployment evidence.
+
+Do not commit secrets or weaken existing FCR required checks. No merge, deployment or paid-provider activation is performed by this workflow.
