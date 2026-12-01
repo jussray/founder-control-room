@@ -1,5 +1,9 @@
 # Founder Control Room
 
+## External discovery verification
+
+The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
+
 ## Verification and disclosure standards
 
 - Reconcile against the current repository head before proposing changes; preserve historical evidence and concurrent work.
