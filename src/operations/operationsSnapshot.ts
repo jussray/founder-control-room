@@ -5,7 +5,7 @@ type Json = Record<string, unknown>;
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 type ReadResult = { data: Json; partial?: boolean };
 type Reader = (() => Promise<ReadResult>) | null;
-const keys = ['linear', 'vercel', 'cloudflare', 'runtimeErrors', 'github', 'stripe', 'growth', 'youtube', 'calendar', 'granola'] as const;
+const keys = ['linear', 'vercel', 'cloudflare', 'runtimeErrors', 'github', 'stripe', 'growth', 'youtube', 'facebook', 'calendar', 'granola'] as const;
 type Key = typeof keys[number];
 type Section = { status: 'observed' | 'partial' | 'unavailable' | 'not_configured'; data: Json | null; observedAt: string | null };
 function record(v: unknown): Json {
@@ -151,6 +151,32 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: 
       // Never turn missing days into zeros or relabel an incomplete sum.
       const total = complete ? Object.fromEntries(names.map(name=>[name,observations.reduce((sum,row)=>sum+row[name as keyof Omit<typeof row,'day'>],0)])) : null;
       return {data:{channelId:channel,window:{start:dates[0],end:dates[6],timeZone:'America/Los_Angeles'},observations,totals:total,missingDays:dates.filter(d=>!seen.has(d)),scope:'Authorized channel daily analytics; views, watch time and subscription counts only; not revenue or cross-account totals'},partial:!complete};
+    } : null,
+    facebook: env.FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN && /^[0-9]{1,30}$/.test(env.FCR_OPERATIONS_FACEBOOK_PAGE_ID ?? '') && /^v[0-9]{1,2}\.0$/.test(env.FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION ?? '') ? async () => {
+      const page = env.FCR_OPERATIONS_FACEBOOK_PAGE_ID ?? '';
+      const version = env.FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION ?? '';
+      const end = new Date(Math.floor(now().getTime()/1000)*1000);
+      const start = new Date(end.getTime()-7*86400000);
+      const params = new URLSearchParams({metric:'page_media_view',period:'day',since:String(start.getTime()/1000),until:String(end.getTime()/1000)});
+      const body = await request(fetcher,'https://graph.facebook.com/'+version+'/'+page+'/insights?'+params,{headers:{Authorization:'Bearer '+env.FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN}});
+      const series = rows(body.data);
+      if (series.length !== 1 || series[0].name !== 'page_media_view' || series[0].period !== 'day' || series[0].id !== page+'/insights/page_media_view/day') throw new Error('Facebook observation identity mismatch');
+      const values = rows(series[0].values);
+      if (!values.length || values.length > 8) throw new Error('Facebook daily observation missing or out of scope');
+      const seen = new Set<number>();
+      const daily = values.map(v=>{
+        const endTime=string(v.end_time);
+        const epoch=Date.parse(endTime);
+        if(!Number.isFinite(epoch)||epoch<=start.getTime()||epoch>end.getTime()||seen.has(epoch))throw new Error('invalid Facebook daily window');
+        seen.add(epoch);
+        const count=metric(v.value);
+        if(!Number.isSafeInteger(count))throw new Error('invalid Facebook view count');
+        return {endTime:new Date(epoch).toISOString(),mediaViews:count};
+      }).sort((a,b)=>a.endTime.localeCompare(b.endTime));
+      const paging = body.paging && typeof body.paging==='object' ? record(body.paging) : {};
+      // Do not follow provider-supplied URLs, which may contain credentials.
+      // Preserve daily measurements rather than asserting a complete period total.
+      return {data:{pageId:page,metric:'page_media_view',definition:'Times Page content was played or displayed; includes videos, posts, stories and ads',requestedWindow:{since:start.toISOString(),until:end.toISOString()},daily,total:null,scope:'Provider-returned daily points only; no reach, follower growth or period-total claim'},partial:daily.length!==7||typeof paging.next==='string'};
     } : null,
     calendar: env.FCR_OPERATIONS_CALENDAR_OAUTH_JSON && env.FCR_OPERATIONS_CALENDAR_ID ? async () => {
       const token = await googleReadToken(env.FCR_OPERATIONS_CALENDAR_OAUTH_JSON ?? '',fetcher,'https://www.googleapis.com/auth/calendar.freebusy');

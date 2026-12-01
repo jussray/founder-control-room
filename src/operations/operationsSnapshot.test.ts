@@ -161,3 +161,46 @@ describe('YouTube channel analytics boundary',()=>{
     expect(result.sections.youtube.status).toBe('not_configured');
   });
 });
+
+describe('Facebook Page Insights boundary',()=>{
+  const config={FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN:'fixture-private-token',FCR_OPERATIONS_FACEBOOK_PAGE_ID:'123456789',FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION:'v27.0'};
+  const daily=Array.from({length:7},(_,i)=>({value:i,end_time:new Date(clock().getTime()-(6-i)*86400000-3600000).toISOString()}));
+  const fixture=(values:unknown[],id='123456789/insights/page_media_view/day')=>({data:[{id,name:'page_media_view',period:'day',values}]});
+  it('uses only the authorized page and never follows provider pagination or leaks credentials',async()=>{
+    let requests=0;
+    const result=await collectOperations(makeReaders(config,async(url,init)=>{
+      requests++;
+      const parsed=new URL(url);
+      expect(parsed.origin).toBe('https://graph.facebook.com');
+      expect(parsed.pathname).toBe('/v27.0/123456789/insights');
+      expect(parsed.searchParams.get('metric')).toBe('page_media_view');
+      expect(parsed.searchParams.get('period')).toBe('day');
+      expect(parsed.searchParams.has('access_token')).toBe(false);
+      expect(new Headers(init.headers).get('Authorization')).toBe('Bearer fixture-private-token');
+      return reply({...fixture(daily),paging:{next:'https://example.invalid/?access_token=fixture-private-token'}});
+    },undefined,clock),clock);
+    expect(requests).toBe(1);
+    expect(result.sections.facebook.status).toBe('partial');
+    expect(result.sections.facebook.data?.total).toBeNull();
+    expect(JSON.stringify(result)).not.toContain('fixture-private-token');
+  });
+  it('preserves explicit zero daily counts without inventing a weekly total',async()=>{
+    const result=await collectOperations(makeReaders(config,async()=>reply(fixture(daily)),undefined,clock),clock);
+    expect(result.sections.facebook.status).toBe('observed');
+    expect(result.sections.facebook.data?.daily).toEqual(daily.map(v=>({endTime:v.end_time,mediaViews:v.value})));
+    expect(result.sections.facebook.data?.total).toBeNull();
+    expect(result.coverageGaps).toContain('facebook_growth');
+    expect(result.fullyIntegrated).toBe(false);
+  });
+  it('rejects another page identity, missing data, and duplicate timestamps',async()=>{
+    for(const body of [fixture(daily,'999/insights/page_media_view/day'),fixture([]),fixture([daily[0],daily[0]])]){
+      const result=await collectOperations(makeReaders(config,async()=>reply(body),undefined,clock),clock);
+      expect(result.sections.facebook.status).toBe('unavailable');
+      expect(result.sections.facebook.data).toBeNull();
+    }
+  });
+  it('does not read an unconfigured page',async()=>{
+    const result=await collectOperations(makeReaders({...config,FCR_OPERATIONS_FACEBOOK_PAGE_ID:'me'},async()=>{throw Error('unexpected request');}),clock);
+    expect(result.sections.facebook.status).toBe('not_configured');
+  });
+});
