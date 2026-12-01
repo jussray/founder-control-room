@@ -85,4 +85,12 @@ jobs:
           grep -F "CREATE TABLE IF NOT EXISTS public.fcr_external_commerce_receipts" supabase/migrations/20261003010000_provider_neutral_commerce_receipts.sql
           grep -F "CREATE UNIQUE INDEX IF NOT EXISTS fcr_external_commerce_provider_event_uidx" supabase/migrations/20261003010000_provider_neutral_commerce_receipts.sql
           grep -F "ALTER TABLE public.fcr_external_commerce_receipts ENABLE ROW LEVEL SECURITY" supabase/migrations/20261003010000_provider_neutral_commerce_receipts.sql
-          ! grep -Eiq 'customer_(name|email|phone)|shipping_address|payment_instrument|raw_order' supabase/migrations/20261003010000_provider_neutral_commerce_receipts.sql
+          if grep -Eiq 'customer_(name|email|phone)|shipping_address|payment_instrument|raw_order' \
+            supabase/migrations/20260920030000_fcr_commerce_receipts.sql \
+            supabase/migrations/20260920031500_fcr_commerce_event_identity.sql \
+            supabase/migrations/20261003010000_provider_neutral_commerce_receipts.sql; then
+            echo 'Forbidden commerce ledger field detected' >&2
+            exit 1
+          else
+            test "$?" -eq 1
+          fi
