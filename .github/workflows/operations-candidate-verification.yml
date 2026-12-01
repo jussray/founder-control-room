@@ -1,0 +1,41 @@
+name: Operations candidate verification
+
+on:
+  push:
+    branches: [feat/operations-dashboard-integration-20261201]
+
+permissions:
+  contents: read
+
+jobs:
+  candidate-tests:
+    name: Operations exact-head source and browser proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Confirm source identity
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npm run lint
+      - name: Focused provider and authenticated route tests
+        run: npx --no-install vitest run src/operations/operationsSnapshot.test.ts src/http/routes/__tests__/dashboard.integration.test.ts
+        env:
+          NODE_ENV: test
+      - run: npm test
+        env:
+          NODE_ENV: test
+          FCR_SCALABILITY_RECEIPT: '1'
+      - run: npx --no-install playwright install --with-deps chromium
+      - run: npm run verify:founder-home
+        env:
+          NODE_ENV: test

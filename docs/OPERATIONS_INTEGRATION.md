@@ -28,3 +28,9 @@ Rollback: revert this candidate's changes through the normal approved review and
 ## Standing execution rule
 
 Run independent, authorized outstanding integration work in parallel where possible; serialize changes to the same file/ref and use exact-head leases. Parallel work never substitutes for complete source-to-provider-to-authenticated-UI-to-production evidence. A blocked lane does not excuse false completion or prevent unrelated authorized remediation. Preserve existing release controls.
+
+## Candidate verification
+
+The candidate-only push workflow runs the repository typecheck, lint, full test command, focused operations/authorization tests and the existing founder Home browser proof on the exact branch commit with read-only repository permissions. It does not replace required PR/merge queue checks, use production secrets, publish, or deploy. The operations API distinguishes bounded provider-read completeness from full integration and explicitly lists unimplemented coverage. Current known gaps: complete runtime logs, Stripe revenue/payout/settlement, Facebook and YouTube growth, and calendar meeting counts.
+
+The earlier alias Worker preview build failed because Wrangler could not resolve the required Worker name. This is a separate preview-target configuration defect; production settings and routes are not changed by this candidate.

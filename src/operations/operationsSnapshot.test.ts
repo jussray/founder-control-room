@@ -102,3 +102,28 @@ describe('remaining provider boundaries', () => {
     expect(result.sections.growth.data).toBeNull();
   });
 });
+
+describe('completion boundary and OAuth credentials', () => {
+  it('does not claim full integration even if every bounded reader succeeds', async () => {
+    const readers = makeReaders({});
+    for (const key of Object.keys(readers) as Array<keyof typeof readers>) readers[key] = async () => ({data:{}});
+    const result = await collectOperations(readers, clock);
+    expect(result.providerReadsComplete).toBe(true);
+    expect(result.fullyIntegrated).toBe(false);
+    expect(result.coverageGaps).toContain('stripe_revenue_payouts_settlement');
+  });
+  it('preserves full-length OAuth credentials rather than truncating them', async () => {
+    const refreshToken='r'.repeat(800), accessToken='a'.repeat(900);
+    const config={FCR_OPERATIONS_GA4_OAUTH_JSON:JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:refreshToken}),FCR_OPERATIONS_GA4_PROPERTY_ID:'123'};
+    const result=await collectOperations(makeReaders(config,async(url,init)=>{
+      if(url.includes('oauth2.googleapis.com')){
+        expect(new URLSearchParams(String(init.body)).get('refresh_token')).toBe(refreshToken);
+        return reply({access_token:accessToken,scope:'https://www.googleapis.com/auth/analytics.readonly'});
+      }
+      expect(new Headers(init.headers).get('authorization')).toBe('Bearer '+accessToken);
+      return reply({rowCount:1,metricHeaders:[{name:'activeUsers'},{name:'sessions'}],rows:[{metricValues:[{value:'12'},{value:'15'}]}]});
+    }),clock);
+    expect(result.sections.growth.status).toBe('observed');
+    expect(JSON.stringify(result)).not.toContain(accessToken);
+  });
+});

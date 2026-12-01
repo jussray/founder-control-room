@@ -378,7 +378,15 @@ function mountOperationsDashboard(mount) {
         }
         results.append(card);
       }
-      status.textContent = allObserved ? 'All requested provider reads observed in this session. Release proof remains separate.' : 'Integration incomplete: one or more providers lack complete current evidence.';
+      const gaps = Array.isArray(snapshot.coverageGaps) ? snapshot.coverageGaps : [];
+      status.textContent = allObserved
+        ? 'Bounded provider reads observed. Full integration and release proof remain unverified.'
+        : 'Integration incomplete: one or more providers lack complete current evidence.';
+      if (gaps.length) {
+        const note = document.createElement('p');
+        note.textContent = 'Outstanding coverage: ' + gaps.map(gap => String(gap).replaceAll('_',' ')).join('; ');
+        results.append(note);
+      }
     } catch {
       status.textContent = 'Provider dashboard unavailable. No live data verified.';
     } finally {

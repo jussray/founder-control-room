@@ -32,14 +32,19 @@ function metric(v: unknown): number {
   if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error('invalid metric');
   return v;
 }
+function credential(value: unknown): string {
+  if (typeof value !== 'string' || !value.trim()) throw new Error('invalid credential');
+  return value;
+}
 async function googleReadToken(secret: string, fetcher: Fetcher, scope: string): Promise<string> {
   const config = record(JSON.parse(secret));
   const payload = await request(fetcher, 'https://oauth2.googleapis.com/token', {
     method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({client_id:string(config.client_id),client_secret:string(config.client_secret),refresh_token:string(config.refresh_token),grant_type:'refresh_token'}).toString(),
+    body: new URLSearchParams({client_id:credential(config.client_id),client_secret:credential(config.client_secret),refresh_token:credential(config.refresh_token),grant_type:'refresh_token'}).toString(),
   });
   if (typeof payload.scope !== 'string' || !payload.scope.split(' ').includes(scope)) throw new Error('required read scope not proven');
-  return string(payload.access_token);
+  if (typeof payload.access_token !== 'string' || !payload.access_token.trim()) throw new Error('missing access token');
+  return payload.access_token;
 }
 export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: () => Promise<unknown>, now = () => new Date()): Record<Key, Reader> {
   const { FCR_OPERATIONS_LINEAR_KEY: linearKey, FCR_OPERATIONS_LINEAR_USER_ID: assignee, FCR_OPERATIONS_LINEAR_PROJECT_ID: project, FCR_OPERATIONS_VERCEL_TOKEN: vercelToken, FCR_OPERATIONS_VERCEL_PROJECT_ID: projectId, FCR_OPERATIONS_VERCEL_TEAM_ID: teamId, FCR_OPERATIONS_CLOUDFLARE_TOKEN: cfToken, FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID: account, FCR_OPERATIONS_CLOUDFLARE_WORKERS: workerList } = env;
@@ -47,7 +52,7 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: 
   return {
     linear: linearKey && assignee && project ? async () => {
       const body = await request(fetcher, 'https://api.linear.app/graphql', { method: 'POST', headers: { Authorization: linearKey, 'Content-Type': 'application/json' }, body: JSON.stringify({ query: 'query Operations($assignee: ID!, $project: ID!) { issues(first: 50, filter: {assignee: {id: {eq: $assignee}}, project: {id: {eq: $project}}, state: {type: {nin: ["completed", "canceled"]}}}) { nodes { identifier title priority state { name type } project { name } } pageInfo { hasNextPage } } }', variables: { assignee, project } }) });
-      if (body.errors !== undefined) throw new Error('provider error');
+      if (body.errors != null) throw new Error('provider error');
       const issues = record(record(body.data).issues);
       const next = record(issues.pageInfo).hasNextPage;
       if (typeof next !== 'boolean') throw new Error('missing page metadata');
@@ -156,5 +161,14 @@ export async function collectOperations(readers: Record<Key, Reader>, now = () =
       return [key, { status: 'unavailable', data: null, observedAt: null }];
     }
   }));
-  return { schema: 'fcr/operations@1', sections: Object.fromEntries(entries) as Record<Key, Section> };
+  const sections = Object.fromEntries(entries) as Record<Key, Section>;
+  const coverageGaps = ['stripe_revenue_payouts_settlement', 'facebook_youtube_growth', 'calendar_meeting_counts', 'complete_runtime_error_logs'];
+  return {
+    schema: 'fcr/operations@1',
+    sections,
+    coverageGaps,
+    providerReadsComplete: keys.every(key => sections[key].status === 'observed'),
+    // A bounded snapshot cannot prove the deployed revision or end-to-end release.
+    fullyIntegrated: false,
+  };
 }
