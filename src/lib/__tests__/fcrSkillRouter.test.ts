@@ -360,6 +360,25 @@ describe('FCR skill router trust gate', () => {
     expect(prose.policyRequiredCapabilityIds).not.toContain('repair-to-proof');
   });
 
+  it.each(['remember this approved decision.', '/remember record the approved decision.', 'Please remember this.', '/aware /5w1h /remember this.', 'And remember this too.', 'Btw remember this.', 'Btw, remember this.', 'Begin and remember this.', 'Also remember this.', 'Continue and remember this.', 'By the way, please remember this.'])('routes an explicit remember request through the existing non-authorizing continuity skill: %s', (goal) => {
+    const blocked = route(goal, 'plan', ['juss-chief-ai']);
+    expect(blocked.explicitCommandIds).toContain('continuity');
+    expect(blocked.missingPolicyCapabilityIds).toContain('continuity-proof-ledger');
+    expect(blocked.status).toBe('blocked');
+    const ready = route(goal, 'plan', ['continuity-proof-ledger']);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.requiredProof.join(' ')).toMatch(/5W1H/);
+    expect(ready.requiredProof.join(' ')).toMatch(/NOT_PERSISTED/);
+    expect(ready.executionAllowed).toBe(false);
+  });
+
+  it.each(['Review the word remember.', 'Explain "/remember".', '"/remember this"', '> /remember this', 'Read https://example.com/remember', 'Do not remember this.', 'Remember when we discussed this?', 'Remembered state is historical.', 'Review the quoted command: /remember this.', 'Begin and do not remember this.', 'Btw, the quoted command is /remember this.', 'And remember when we discussed this?', 'Also explain /remember.'])('does not infer memory permission from non-command text: %s', (goal) => {
+    const decision = route(goal, 'plan', ['juss-chief-ai']);
+    expect(decision.policyRequiredCapabilityIds).not.toContain('continuity-proof-ledger');
+    expect(decision.explicitCommandIds).not.toContain('continuity');
+    expect(decision.executionAllowed).toBe(false);
+  });
+
   it('requires explicitly named skills to be present in the Chief AI plan', () => {
     const goal = '/goalfix repair this regression.';
     const decision = route(goal, 'write', ['juss-chief-ai']);
@@ -367,5 +386,60 @@ describe('FCR skill router trust gate', () => {
     expect(decision.policyRequiredCapabilityIds).toContain('goalfix');
     expect(decision.missingPolicyCapabilityIds).toContain('goalfix');
     expect(decision.status).toBe('blocked');
+  });
+});
+
+describe('builder-first task-scoped plugin discovery', () => {
+  it('requires repository context for explicit build writes and never grants execution', () => {
+    const blocked = route('/build improve the implementation', 'write', ['juss-chief-ai']);
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.errors).toContain('authoritative repository context is required for repository work');
+    expect(blocked.executionAllowed).toBe(false);
+  });
+
+  it('routes game implementation to actual scene, license and capture proof', () => {
+    const decision = route('/build improve WebGL game lighting and materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['github', 'game-development-studio', 'product-design', 'font-pairing']));
+    expect(decision.requiredProof.join(' ')).toMatch(/license-verified/);
+    expect(decision.requiredProof.join(' ')).toMatch(/actual playable renderer/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('routes typography to design and font discovery without claiming availability', () => {
+    const decision = route('Review the dashboard typography and font hierarchy', 'review', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['product-design', 'font-pairing']));
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.requiredProof.join(' ')).toMatch(/approved product brand/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not attach unrelated plugins to a backend-only repair', () => {
+    const decision = route('Repair repository CI tests', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'forgejo' },
+    });
+    expect(decision.suggestedToolIds).toEqual(['forgejo']);
+    expect(decision.suggestedToolIds).not.toContain('github');
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not infer game or font intent from URL paths alone', () => {
+    const decision = route('Inspect https://example.com/game/font', 'inspect', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.suggestedToolIds).not.toContain('font-pairing');
+  });
+});
+
+describe('product designer team scope', () => {
+  it('selects the game specialist only for a game build and leaves execution disabled', () => {
+    const result = route('/build improve game WebGL materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(result.productDesignerRoleIds).toContain('game-visual-specialist');
+    expect(result.executionAllowed).toBe(false);
+    expect(route('Repair repository CI', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    }).productDesignerRoleIds).toEqual([]);
   });
 });
