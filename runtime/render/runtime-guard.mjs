@@ -9,6 +9,14 @@ export function createGuardWorker({secret,db,limit}={}){
  return async req=>{
   if(!await authorized(req.headers.get('authorization'),secret))return new Response(null,{status:401});
   const path=new URL(req.url).pathname;
+  if(path==='/ready'){
+   if(req.method!=='GET')return new Response(null,{status:405});
+   try{
+    if(!db||typeof db.prepare!=='function'||typeof limit!=='string'||! /^(?:[1-9][0-9]{0,2}|1000)$/.test(limit))throw Error('Guard configuration invalid');
+    await db.prepare('SELECT id,project,utc_day,status,created_at,updated_at,input_tokens,output_tokens FROM render_ai_attempts WHERE 0').bind().first();
+    return Response.json({ready:true,scope:'guard-ledger-read-only'},{headers:{'cache-control':'no-store'}});
+   }catch{return new Response(null,{status:503,headers:{'cache-control':'no-store'}});}
+  }
   if(!['/reserve','/outcome'].includes(path))return new Response(null,{status:404});
   if(req.method!=='POST')return new Response(null,{status:405});
   try{
@@ -27,5 +35,5 @@ export function createGuardWorker({secret,db,limit}={}){
 export function createGuard({url,secret,fetcher=fetch}={}){
  const base=new URL(url);if(base.protocol!=='https:'||base.username||base.password||!goodSecret(secret))throw Error('Invalid guard configuration');
  async function request(path,data){return fetcher(new URL(path,base),{method:'POST',headers:{authorization:`Bearer ${secret}`,'content-type':'application/json'},body:JSON.stringify(data),redirect:'error',signal:AbortSignal.timeout(5000)});}
- return {async reserve(job){const r=await request('/reserve',{id:job.id,project:job.project});if(r.status===429)return false;if(!r.ok||(await r.json()).reserved!==true)throw Error('Guard unavailable');return true;},async outcome(job,status,usage){const r=await request('/outcome',{id:job.id,status,usage});if(!r.ok||(await r.json()).recorded!==true)throw Error('Guard outcome unavailable');}};
+ return {async ready(){const r=await fetcher(new URL('/ready',base),{method:'GET',headers:{authorization:`Bearer ${secret}`},redirect:'error',signal:AbortSignal.timeout(5000)});if(r.status!==200)throw Error('Guard readiness unavailable');const x=await r.json();if(!exact(x,['ready','scope'])||x.ready!==true||x.scope!=='guard-ledger-read-only')throw Error('Guard readiness invalid');return true;},async reserve(job){const r=await request('/reserve',{id:job.id,project:job.project});if(r.status===429)return false;if(!r.ok||(await r.json()).reserved!==true)throw Error('Guard unavailable');return true;},async outcome(job,status,usage){const r=await request('/outcome',{id:job.id,status,usage});if(!r.ok||(await r.json()).recorded!==true)throw Error('Guard outcome unavailable');}};
 }

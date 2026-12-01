@@ -19,3 +19,7 @@ Select the staging branch `feat/render-staging-proof-20261130` and custom Bluepr
 ## Guard connectivity prerequisite
 
 The guard configuration generator now requires an explicit `guardHostname` in its approved input. Use a dedicated, authorized hostname in a zone controlled by the operator; the generator does not verify domain ownership or authorize deployment. It generates a Cloudflare custom domain route and keeps provider preview endpoints disabled. Before applying any configuration, obtain separate approval for the hostname, D1 bindings and route exposure; provision the runtime and guard credentials securely, and verify authentication rejection, TLS and cross-provider connectivity. Until these checks pass, keep AI execution disabled.
+
+## Read-only guard readiness
+
+After separate authorization and provisioning, use `createGuard({url, secret}).ready()` from `runtime-guard.mjs` against the approved HTTPS guard origin. It calls authenticated `GET /ready` and accepts only the expected readiness response. The Worker verifies the configured allowance and required ledger columns using a query that returns no rows. This does not reserve an attempt, expose customer records or call a model. It does not establish that remote writes, concurrency, actual Render connectivity or billing work; verify those separately before activation. Missing or invalid configuration fails closed.

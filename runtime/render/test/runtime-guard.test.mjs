@@ -15,3 +15,23 @@ test('direct requests share durable limit across runtime instances',async()=>{le
 test('guard unavailable never calls provider',async()=>{let calls=0;await withServer({draftProvider:async()=>{calls++;return result},draftGuard:createGuard({url:'https://guard.example',secret,fetcher:async()=>{throw Error('offline')}})},async post=>assert.equal((await post(job)).status,503));assert.equal(calls,0)});
 test('guard worker refuses unauthorized and arbitrary operations',async()=>{const w=createGuardWorker({secret,db:db(),limit:'1'});for(const [path,auth,status] of [['/reserve','wrong',401],['/sql',secret,404]])assert.equal((await w(new Request('https://guard.example'+path,{method:'POST',headers:{authorization:`Bearer ${auth}`},body:'{}'}))).status,status)});
 test('provider failure consumes runtime reservation',async()=>{let calls=0;await withServer({draftGuard:guard(db()),draftProvider:async()=>{calls++;throw Error('timeout')}},async post=>{assert.equal((await post(job)).status,502);assert.equal((await post(job)).status,429)});assert.equal(calls,1)});
+
+test('guard readiness is authenticated and does not reserve an attempt',async()=>{
+ const d=db(),w=createGuardWorker({secret,db:d,limit:'1'});
+ const url='https://guard.example/ready';
+ assert.equal((await w(new Request(url))).status,401);
+ const r=await w(new Request(url,{headers:{authorization:`Bearer ${secret}`}}));
+ assert.equal(r.status,200);assert.deepEqual(await r.json(),{ready:true,scope:'guard-ledger-read-only'});
+ assert.equal(await d.prepare('SELECT count(*) AS n FROM render_ai_attempts').bind().first().then(x=>x.n),0);
+ assert.equal(await guard(d).ready(),true);
+});
+test('guard readiness fails closed on missing schema, invalid allowance or absent database',async()=>{
+ const s=new DatabaseSync(':memory:');const empty={prepare(q){return {bind(...a){return {first:async()=>s.prepare(q).get(...a)??null}}}}};
+ try{for(const opts of [{db:empty,limit:'1'},{db:db(),limit:'0'},{db:undefined,limit:'1'}]){
+ const w=createGuardWorker({secret,...opts});const r=await w(new Request('https://guard.example/ready',{headers:{authorization:`Bearer ${secret}`}}));assert.equal(r.status,503);
+ }}finally{s.close();}
+});
+test('guard client rejects invalid readiness responses without reserving',async()=>{
+ const g=createGuard({url:'https://guard.example',secret,fetcher:async(url,opts)=>{assert.equal(url.pathname,'/ready');assert.equal(opts.method,'GET');assert.equal(opts.body,undefined);return Response.json({ready:true,scope:'wrong'});}});
+ await assert.rejects(()=>g.ready());
+});
