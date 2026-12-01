@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { Request, RequestHandler, Response } from 'express';
 
 import {
@@ -11,6 +12,46 @@ export type FcrWhopReceiptStoreDisposition = 'stored' | 'duplicate' | 'conflict'
 export type FcrWhopReceiptStore = (
   receipt: FcrWhopPaidReceipt,
 ) => Promise<FcrWhopReceiptStoreDisposition>;
+
+export type FcrWhopConflictRecorder = (receipt: FcrWhopPaidReceipt) => Promise<void>;
+
+/** Stable, privacy-minimized conflict evidence in the existing service-only audit ledger. */
+export function whopConflictAuditRow(receipt: FcrWhopPaidReceipt) {
+  const fingerprint = createHash('sha256').update(JSON.stringify([
+    'fcr-whop-receipt-conflict@v1', receipt.contract, receipt.provider,
+    receipt.webhookId, receipt.eventId, receipt.accountFingerprint, receipt.paymentRefHash,
+    receipt.event, receipt.revenueState, receipt.collectedValueCents, receipt.currency,
+    receipt.occurredAt, receipt.apiVersion, receipt.apiVersionDate,
+  ])).digest('hex');
+  const id = [
+    fingerprint.slice(0, 8), fingerprint.slice(8, 12),
+    '8' + fingerprint.slice(13, 16), '8' + fingerprint.slice(17, 20),
+    fingerprint.slice(20, 32),
+  ].join('-');
+  return {
+    id,
+    action: 'fcr_whop_receipt_conflict',
+    metadata: { provider: 'whop', conflict_fingerprint: fingerprint },
+  };
+}
+
+export const persistFcrWhopConflict: FcrWhopConflictRecorder = async (receipt) => {
+  const { supabase: admin } = await import('../../lib/supabaseClient.js');
+  const row = whopConflictAuditRow(receipt);
+  const { error } = await admin.from('audit_logs')
+    .upsert(row, { onConflict: 'id', ignoreDuplicates: true });
+  if (error) throw new Error('fcr_whop_conflict_audit_failed');
+
+  // Confirm the durable record, including on retries; never overwrite an audit row.
+  const { data, error: readError } = await admin.from('audit_logs')
+    .select('action,metadata').eq('id', row.id).maybeSingle();
+  if (readError || !isRecord(data) || data.action !== row.action
+    || !isRecord(data.metadata)
+    || data.metadata.provider !== row.metadata.provider
+    || data.metadata.conflict_fingerprint !== row.metadata.conflict_fingerprint) {
+    throw new Error('fcr_whop_conflict_audit_failed');
+  }
+};
 
 const RECEIPT_COLUMNS = [
   'provider',
@@ -170,6 +211,7 @@ export const persistFcrWhopReceipt: FcrWhopReceiptStore = async (receipt) => {
 
 export function createWhopFcrCommerceWebhookHandler(
   store: FcrWhopReceiptStore = persistFcrWhopReceipt,
+  recordConflict: FcrWhopConflictRecorder = persistFcrWhopConflict,
 ): RequestHandler {
   return async function handleWhopFcrCommerceWebhook(req: Request, res: Response) {
     res.set({
@@ -220,8 +262,10 @@ export function createWhopFcrCommerceWebhookHandler(
     try {
       const disposition = await store(receipt);
       if (disposition === 'conflict') {
-        return res.status(409).json({
+        await recordConflict(receipt);
+        return res.status(200).json({
           accepted: false,
+          conflict: true,
           error: 'commerce_receipt_conflict',
           webhookId: receipt.webhookId,
         });
