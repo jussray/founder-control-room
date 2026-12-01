@@ -76,3 +76,14 @@ test('terminal workflow failures retain exact run identity without implying curr
     assert.equal(githubNotificationIntent('workflow_run', { ...payload, workflow_run: { ...payload.workflow_run, head_sha: 'invalid' } }), null);
   }
 });
+
+test('rejects ambiguous GitHub event times without an explicit timezone', () => {
+  for (const updated_at of ['2026-11-24', '2026-11-24T12:00:00', '2026-11-24T12:00:00.123']) {
+    assert.equal(githubNotificationIntent('workflow_run', {
+      repository: repo, action: 'completed', workflow_run: { ...workflow, updated_at },
+    }), null);
+  }
+  assert.equal(githubNotificationIntent('workflow_run', {
+    repository: repo, action: 'completed', workflow_run: { ...workflow, updated_at: '2026-11-24T07:00:00-05:00' },
+  })?.occurredAt, '2026-11-24T12:00:00.000Z');
+});
