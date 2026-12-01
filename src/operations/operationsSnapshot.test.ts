@@ -13,9 +13,9 @@ describe('operations snapshot', () => {
   it('separates ready, failed and canceled deployments, and scopes provider reads', async () => {
     const r = await collectOperations(makeReaders(env, async (url, init) => {
       expect(init.redirect).toBe('error');
-      if (url.includes('linear.app')) { const body = JSON.parse(String(init.body)); expect(body.variables).toEqual({assignee:'user-1',project:'project-1'}); return reply({ data:{ issues:{ nodes:[{identifier:'ENG-1',title:'Adapter',priority:2,state:{name:'Backlog',type:'backlog'},project:{name:'Fabric'}}],pageInfo:{hasNextPage:false} } } }); }
-      if (url.includes('vercel.com')) { const q = new URL(url).searchParams; expect(q.get('projectId')).toBe('prj_test'); expect(q.get('teamId')).toBe('team_test'); return reply({deployments:[{uid:'a',name:'test',state:'READY'},{uid:'b',name:'test',state:'ERROR'},{uid:'c',name:'test',state:'CANCELED'}]}); }
-      if (url.includes('cloudflare.com')) return reply({success:true,result:[{id:'founder-control-room',modified_on:'2026-12-01T00:00:00Z'},{id:'unrelated-private'}]});
+      if ((new URL(url).origin === 'https://api.linear.app')) { const body = JSON.parse(String(init.body)); expect(body.variables).toEqual({assignee:'user-1',project:'project-1'}); return reply({ data:{ issues:{ nodes:[{identifier:'ENG-1',title:'Adapter',priority:2,state:{name:'Backlog',type:'backlog'},project:{name:'Fabric'}}],pageInfo:{hasNextPage:false} } } }); }
+      if ((new URL(url).origin === 'https://api.vercel.com')) { const q = new URL(url).searchParams; expect(q.get('projectId')).toBe('prj_test'); expect(q.get('teamId')).toBe('team_test'); return reply({deployments:[{uid:'a',name:'test',state:'READY'},{uid:'b',name:'test',state:'ERROR'},{uid:'c',name:'test',state:'CANCELED'}]}); }
+      if ((new URL(url).origin === 'https://api.cloudflare.com')) return reply({success:true,result:[{id:'founder-control-room',modified_on:'2026-12-01T00:00:00Z'},{id:'unrelated-private'}]});
       throw new Error('unexpected request');
     }),clock);
     expect(r.sections.linear.data?.openCount).toBe(1);
@@ -26,12 +26,12 @@ describe('operations snapshot', () => {
     expect(r.sections.runtimeErrors.data).toBeNull();
   });
   it('does not expose provider error details or report malformed data as observed', async () => {
-    const r = await collectOperations(makeReaders(env, async url => url.includes('linear.app') ? reply({errors:[{message:'secret-token'}]}) : url.includes('vercel.com') ? reply({deployments:[{name:'test'}]}) : reply({success:false},403)),clock);
+    const r = await collectOperations(makeReaders(env, async url => (new URL(url).origin === 'https://api.linear.app') ? reply({errors:[{message:'secret-token'}]}) : (new URL(url).origin === 'https://api.vercel.com') ? reply({deployments:[{name:'test'}]}) : reply({success:false},403)),clock);
     for (const key of ['linear','vercel','cloudflare'] as const) expect(r.sections[key]).toEqual({status:'unavailable',data:null,observedAt:null});
     expect(JSON.stringify(r)).not.toContain('secret-token');
   });
   it('labels a truncated Linear result partial instead of returning a total',async()=>{
-    const r=await collectOperations(makeReaders(env,async url=>url.includes('linear.app')?reply({data:{issues:{nodes:[],pageInfo:{hasNextPage:true}}}}):reply({},503)),clock);
+    const r=await collectOperations(makeReaders(env,async url=>(new URL(url).origin === 'https://api.linear.app')?reply({data:{issues:{nodes:[],pageInfo:{hasNextPage:true}}}}):reply({},503)),clock);
     expect(r.sections.linear.status).toBe('partial');
     expect(r.sections.linear.data?.openCount).toBeNull();
   });
@@ -45,7 +45,7 @@ describe('additional scoped providers', () => {
   it('reads only FCR GitHub PRs and main Actions, and does not equate latest runs with release proof', async () => {
     const response = await collectOperations(makeReaders({FCR_OPERATIONS_GITHUB_READ_TOKEN:'fixture'}, async (url) => {
       expect(url).toMatch(/^https:\/\/api\.github\.com\/repos\/jussray\/founder-control-room\//);
-      if (url.includes('/pulls?')) return new Response(JSON.stringify([{number:3,title:'Review',draft:false,body:'private body'}]), {headers:{link:'<https://api.github.com/example>; rel="next"'}});
+      if (new URL(url).pathname.endsWith('/pulls')) return new Response(JSON.stringify([{number:3,title:'Review',draft:false,body:'private body'}]), {headers:{link:'<https://api.github.com/example>; rel="next"'}});
       return reply({workflow_runs:[{name:'CI',head_sha:'a'.repeat(40),status:'completed',conclusion:'success'}]});
     }),clock);
     expect(response.sections.github.status).toBe('partial');
@@ -71,7 +71,7 @@ describe('remaining provider boundaries', () => {
   it('reports missing runtime analytics as partial, not zero errors', async () => {
     const config={...env,FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN:'fixture'};
     const result=await collectOperations(makeReaders(config,async(url,init)=>{
-      if(!url.endsWith('/graphql')||!url.includes('cloudflare.com'))return reply({},503);
+      if(!new URL(url).pathname.endsWith('/graphql')||!(new URL(url).origin === 'https://api.cloudflare.com'))return reply({},503);
       const worker=JSON.parse(String(init.body)).variables.worker;
       return reply({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:worker==='founder-control-room'?[{dimensions:{scriptName:worker},sum:{requests:12,errors:2}}]:[]}]}}});
     },undefined,clock),clock);
@@ -88,8 +88,8 @@ describe('remaining provider boundaries', () => {
     const secret=JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:'fixture'});
     const config={FCR_OPERATIONS_GA4_OAUTH_JSON:secret,FCR_OPERATIONS_GA4_PROPERTY_ID:'12345',FCR_OPERATIONS_CALENDAR_OAUTH_JSON:secret,FCR_OPERATIONS_CALENDAR_ID:'approved-calendar'};
     const result=await collectOperations(makeReaders(config,async(url,init)=>{
-      if(url.includes('oauth2.googleapis.com'))return reply({access_token:'fixture-access',scope:'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/calendar.freebusy'});
-      if(url.includes('analyticsdata.googleapis.com')){expect(url).toContain('/properties/12345:runReport');return reply({rowCount:1,metricHeaders:[{name:'activeUsers'},{name:'sessions'}],rows:[{metricValues:[{value:'12'},{value:'15'}]}]});}
+      if((new URL(url).origin === 'https://oauth2.googleapis.com'))return reply({access_token:'fixture-access',scope:'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/calendar.freebusy'});
+      if((new URL(url).origin === 'https://analyticsdata.googleapis.com')){expect(url).toContain('/properties/12345:runReport');return reply({rowCount:1,metricHeaders:[{name:'activeUsers'},{name:'sessions'}],rows:[{metricValues:[{value:'12'},{value:'15'}]}]});}
       expect(JSON.parse(String(init.body)).items).toEqual([{id:'approved-calendar'}]);
       return reply({calendars:{'approved-calendar':{busy:[{start:'2026-12-02T10:00:00Z',end:'2026-12-02T11:00:00Z',summary:'private'}]}}});
     },undefined,clock),clock);
@@ -117,7 +117,7 @@ describe('completion boundary and OAuth credentials', () => {
     const refreshToken='r'.repeat(800), accessToken='a'.repeat(900);
     const config={FCR_OPERATIONS_GA4_OAUTH_JSON:JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:refreshToken}),FCR_OPERATIONS_GA4_PROPERTY_ID:'123'};
     const result=await collectOperations(makeReaders(config,async(url,init)=>{
-      if(url.includes('oauth2.googleapis.com')){
+      if((new URL(url).origin === 'https://oauth2.googleapis.com')){
         expect(new URLSearchParams(String(init.body)).get('refresh_token')).toBe(refreshToken);
         return reply({access_token:accessToken,scope:'https://www.googleapis.com/auth/analytics.readonly'});
       }
@@ -135,7 +135,7 @@ describe('YouTube channel analytics boundary',()=>{
   const days=['2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30'];
   it('keeps exact channel and Pacific day scope and does not invent missing totals',async()=>{
     const result=await collectOperations(makeReaders(config,async(url,init)=>{
-      if(url.includes('oauth2.googleapis.com'))return reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/yt-analytics.readonly'});
+      if((new URL(url).origin === 'https://oauth2.googleapis.com'))return reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/yt-analytics.readonly'});
       const q=new URL(url);
       expect(q.origin).toBe('https://youtubeanalytics.googleapis.com');
       expect(q.searchParams.get('ids')).toBe('channel=='+config.FCR_OPERATIONS_YOUTUBE_CHANNEL_ID);
@@ -150,7 +150,7 @@ describe('YouTube channel analytics boundary',()=>{
     expect(result.sections.youtube.data?.missingDays).toEqual(days.slice(1));
   });
   it('returns totals only for all seven observed days',async()=>{
-    const result=await collectOperations(makeReaders(config,async url=>url.includes('oauth2.googleapis.com')?reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/yt-analytics.readonly'}):reply({columnHeaders:headers,rows:days.map(day=>[day,2,3,0,1])}),undefined,clock),clock);
+    const result=await collectOperations(makeReaders(config,async url=>(new URL(url).origin === 'https://oauth2.googleapis.com')?reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/yt-analytics.readonly'}):reply({columnHeaders:headers,rows:days.map(day=>[day,2,3,0,1])}),undefined,clock),clock);
     expect(result.sections.youtube.status).toBe('observed');
     expect(result.sections.youtube.data?.totals).toEqual({views:14,estimatedMinutesWatched:21,subscribersGained:0,subscribersLost:7});
     expect(result.coverageGaps).not.toContain('youtube_growth');
@@ -210,7 +210,7 @@ describe('aggregate log and dedicated meeting-calendar boundaries',()=>{
   const cf={...env,FCR_OPERATIONS_CF_LOGS_TOKEN:'log-fixture',FCR_OPERATIONS_CF_LOGS_DATASET:'approved-dataset'};
   it('requests only allowlisted aggregate error telemetry and preserves missing worker and sampling uncertainty',async()=>{
     const result=await collectOperations(makeReaders(cf,async(url,init)=>{
-      if(!url.endsWith('/observability/telemetry/query'))return reply({},503);
+      if(!new URL(url).pathname.endsWith('/observability/telemetry/query'))return reply({},503);
       const q=JSON.parse(String(init.body));
       expect(q.dry).toBe(true);
       expect(q.view).toBe('calculations');
@@ -226,7 +226,7 @@ describe('aggregate log and dedicated meeting-calendar boundaries',()=>{
   });
   it('rejects out-of-scope log groups',async()=>{
     const result=await collectOperations(makeReaders(cf,async(url,init)=>{
-      if(!url.endsWith('/observability/telemetry/query'))return reply({},503);
+      if(!new URL(url).pathname.endsWith('/observability/telemetry/query'))return reply({},503);
       const q=JSON.parse(String(init.body));
       return reply({success:true,result:{run:{status:'COMPLETED',accountId:cf.FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID,timeframe:q.timeframe},calculations:[{alias:'error_events',calculation:'count',aggregates:[{groups:[{key:'$metadata.service',value:'unapproved'}],value:1,sampleInterval:1}]}]}});
     },undefined,clock),clock);
@@ -235,7 +235,7 @@ describe('aggregate log and dedicated meeting-calendar boundaries',()=>{
   const meetings={FCR_OPERATIONS_MEETINGS_ENABLED:'true',FCR_OPERATIONS_MEETINGS_CALENDAR_ID:'approved-work-calendar',FCR_OPERATIONS_MEETINGS_OAUTH_JSON:JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:'fixture'})};
   it('counts only non-cancelled scheduled instances and never emits meeting content',async()=>{
     const result=await collectOperations(makeReaders(meetings,async(url)=>{
-      if(url.includes('oauth2.googleapis.com'))return reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/calendar.events.readonly'});
+      if((new URL(url).origin === 'https://oauth2.googleapis.com'))return reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/calendar.events.readonly'});
       const q=new URL(url);
       expect(q.pathname).toBe('/calendar/v3/calendars/approved-work-calendar/events');
       expect(q.searchParams.get('fields')).toBe('nextPageToken,items(id,status)');
@@ -247,7 +247,7 @@ describe('aggregate log and dedicated meeting-calendar boundaries',()=>{
     expect(JSON.stringify(result)).not.toMatch(/private-id|private meeting/);
   });
   it('keeps truncated meeting count unknown and rejects primary calendar fallback',async()=>{
-    const result=await collectOperations(makeReaders(meetings,async url=>url.includes('oauth2.googleapis.com')?reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/calendar.events.readonly'}):reply({items:[],nextPageToken:'cursor'}),undefined,clock),clock);
+    const result=await collectOperations(makeReaders(meetings,async url=>(new URL(url).origin === 'https://oauth2.googleapis.com')?reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/calendar.events.readonly'}):reply({items:[],nextPageToken:'cursor'}),undefined,clock),clock);
     expect(result.sections.meetings.status).toBe('partial');
     expect(result.sections.meetings.data?.scheduledMeetingInstances).toBeNull();
     const blocked=await collectOperations(makeReaders({...meetings,FCR_OPERATIONS_MEETINGS_CALENDAR_ID:'primary'},async()=>{throw Error('unexpected read');}),clock);
