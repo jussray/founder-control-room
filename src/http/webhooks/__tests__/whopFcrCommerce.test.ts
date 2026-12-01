@@ -1,6 +1,7 @@
 import { createHmac } from 'node:crypto';
 
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -30,10 +31,11 @@ function payload(overrides: Record<string, unknown> = {}) {
   };
 }
 
-function app(store: FcrWhopReceiptStore) {
+function app(store: FcrWhopReceiptStore, limit = 120) {
   const instance = express();
   instance.post(
     '/webhooks/whop/fcr/payments-succeeded',
+    rateLimit({ windowMs: 60_000, limit, standardHeaders: true, legacyHeaders: false }),
     express.raw({ type: 'application/json', limit: '64kb' }),
     createWhopFcrCommerceWebhookHandler(store),
   );
@@ -111,6 +113,16 @@ describe('FCR Whop commerce webhook', () => {
       eventId: 'pay_FCRTESTPAYMENT',
     });
     expect(JSON.stringify(store.mock.calls[0]?.[0])).not.toMatch(/customer|email|phone|address/i);
+  });
+
+  it('rate limits the test ingress before a second request reaches persistence', async () => {
+    const store = vi.fn<FcrWhopReceiptStore>().mockResolvedValue('stored');
+    const instance = app(store, 1);
+    const raw = JSON.stringify(payload());
+    const send = () => request(instance).post('/webhooks/whop/fcr/payments-succeeded').set(headers(raw)).send(raw);
+    expect((await send()).status).toBe(201);
+    expect((await send()).status).toBe(429);
+    expect(store).toHaveBeenCalledOnce();
   });
 
   it('rejects an invalid signature before persistence', async () => {
