@@ -14,3 +14,40 @@ test('redirect is not followed and malformed readiness never passes',async()=>{l
 test('staging refuses healthy runtime on a different revision',()=>withServer({sourceSha:'b'.repeat(40)},async base=>{const r=await runStagingSmoke({RENDER_RUNTIME_URL:base,RUNTIME_SECRET:secret,EXPECTED_SOURCE_SHA:revision},{allowLoopback:true});assert.equal(r.ready,false);assert.equal(r.sourceSha,'b'.repeat(40));assert.ok(r.blockers.includes('source revision mismatch'));assert.equal(r.fingerprintVerified,false);}));
 test('staging refuses a missing runtime revision',()=>withServer({sourceSha:undefined},async base=>{const r=await runStagingSmoke({RENDER_RUNTIME_URL:base,RUNTIME_SECRET:secret,EXPECTED_SOURCE_SHA:revision},{allowLoopback:true});assert.equal(r.ready,false);assert.ok(r.blockers.includes('source revision mismatch'));}));
 test('smoke requires a valid expected SHA before making requests',async()=>{await assert.rejects(runStagingSmoke({RENDER_RUNTIME_URL:'https://runtime.example',RUNTIME_SECRET:secret},{fetcher:()=>assert.fail('unexpected request')}),/expected source SHA/i);});
+
+test('authenticated guard probe crosses runtime and worker boundaries without reserving or invoking AI',async()=>{
+ const {createGuard,createGuardWorker}=await import('../runtime-guard.mjs');
+ const {DatabaseSync}=await import('node:sqlite');
+ const {readFileSync}=await import('node:fs');
+ const sql=new DatabaseSync(':memory:');
+ try{
+  sql.exec(readFileSync(new URL('../migrations/0003_render_ai_attempts.sql',import.meta.url),'utf8'));
+  const db={prepare(q){return {bind(...a){return {first:async()=>sql.prepare(q).get(...a)??null}}}}};
+  const guardSecret='synthetic-guard-secret-for-staging-test';
+  const worker=createGuardWorker({secret:guardSecret,db,limit:'1'});
+  const draftGuard=createGuard({url:'https://guard.example',secret:guardSecret,fetcher:(url,opts)=>worker(new Request(url,opts))});
+  await withServer({draftGuard},async base=>{
+   assert.equal((await fetch(base+'/guard-ready')).status,401);
+   assert.equal((await fetch(base+'/guard-ready',{method:'POST',headers:{authorization:`Bearer ${secret}`}})).status,405);
+   const r=await runStagingSmoke({RENDER_RUNTIME_URL:base,RUNTIME_SECRET:secret,EXPECTED_SOURCE_SHA:revision,REQUIRE_GUARD_READY:'true'},{allowLoopback:true});
+   assert.equal(r.ready,true);assert.equal(r.guardVerified,true);assert.equal(r.scope,'runtime-and-guard-read-only');assert.equal(r.aiEnabled,false);
+   assert.equal(sql.prepare('SELECT count(*) AS n FROM render_ai_attempts').get().n,0);
+   assert.ok(!JSON.stringify(r).includes(guardSecret));
+  });
+ }finally{sql.close();}
+});
+test('required guard readiness fails closed if missing or unreachable',async()=>{
+ for(const draftGuard of [undefined,{ready:async()=>{throw Error('offline')}},{ready:async()=>false}]){
+  await withServer({draftGuard},async base=>{
+   const r=await runStagingSmoke({RENDER_RUNTIME_URL:base,RUNTIME_SECRET:secret,EXPECTED_SOURCE_SHA:revision,REQUIRE_GUARD_READY:'true'},{allowLoopback:true});
+   assert.equal(r.ready,false);assert.equal(r.guardVerified,false);assert.equal(r.fingerprintVerified,false);
+  });
+ }
+});
+test('ordinary staging probe does not call guard; invalid requirement fails before requests',async()=>{
+ await withServer({draftGuard:{ready:async()=>assert.fail('unexpected guard call')}},async base=>{
+  const env={RENDER_RUNTIME_URL:base,RUNTIME_SECRET:secret,EXPECTED_SOURCE_SHA:revision};
+  const r=await runStagingSmoke(env,{allowLoopback:true});assert.equal(r.ready,true);assert.equal(r.guardVerified,null);
+  await assert.rejects(runStagingSmoke({...env,REQUIRE_GUARD_READY:'yes'},{allowLoopback:true,fetcher:()=>assert.fail('unexpected network request')}),/guard readiness requirement/i);
+ });
+});

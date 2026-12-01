@@ -21,6 +21,11 @@ export function createRuntime({ secret, maxBytes = 1024 * 1024, draftProvider, d
     if (req.method === 'GET' && req.url === '/health') return reply(200,{status:'healthy',runtime:'render'});
     if (!timingSafeEqual(digest(req.headers.authorization || ''),expected)) return reply(401,{error:'Unauthorized'},true);
     if (req.url === '/staging' && req.method === 'GET') return reply(200,{runtime:'render',aiEnabled:Boolean(draftProvider),mediaEnabled:mediaEnabled===true,sourceSha:revision});
+    if (req.url === '/guard-ready') {
+      if (req.method !== 'GET') return reply(405,{error:'Method not allowed'},true);
+      if (typeof draftGuard?.ready !== 'function') return reply(503,{error:'Guard readiness unavailable'});
+      return Promise.resolve().then(()=>draftGuard.ready()).then(ready=>ready===true?reply(200,{runtime:'render',sourceSha:revision,ready:true,scope:'guard-ledger-read-only'}):reply(503,{error:'Guard readiness unavailable'})).catch(()=>reply(503,{error:'Guard readiness unavailable'}));
+    }
     if (!['/fingerprint','/execute'].includes(req.url)) return reply(404,{error:'Unknown operation'},true);
     if (req.method !== 'POST') return reply(405,{error:'Method not allowed'},true);
     if (Number(req.headers['content-length']) > maxBytes) return reply(413,{error:'Payload too large'},true);
@@ -31,7 +36,9 @@ export function createRuntime({ secret, maxBytes = 1024 * 1024, draftProvider, d
   return server;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const server=createRuntime({secret:process.env.RUNTIME_SECRET,sourceSha:process.env.RENDER_GIT_COMMIT,mediaEnabled:process.env.RENDER_MEDIA_ENABLED==='true',draftGuard:process.env.RENDER_AI_ENABLED==='true'?createGuard({url:process.env.RENDER_GUARD_URL,secret:process.env.RENDER_GUARD_SECRET}):undefined,draftProvider:process.env.RENDER_AI_ENABLED==='true'?createDraftProvider({enabled:true,token:process.env.OPENAI_API_KEY,model:process.env.RENDER_AI_MODEL}):undefined});
+  const aiEnabled=process.env.RENDER_AI_ENABLED==='true';
+  const guardConfigured=aiEnabled||Boolean(process.env.RENDER_GUARD_URL||process.env.RENDER_GUARD_SECRET);
+  const server=createRuntime({secret:process.env.RUNTIME_SECRET,sourceSha:process.env.RENDER_GIT_COMMIT,mediaEnabled:process.env.RENDER_MEDIA_ENABLED==='true',draftGuard:guardConfigured?createGuard({url:process.env.RENDER_GUARD_URL,secret:process.env.RENDER_GUARD_SECRET}):undefined,draftProvider:aiEnabled?createDraftProvider({enabled:true,token:process.env.OPENAI_API_KEY,model:process.env.RENDER_AI_MODEL}):undefined});
   server.listen(Number(process.env.PORT || 10000),'0.0.0.0');
   for(const signal of ['SIGTERM','SIGINT']) process.once(signal,()=>{server.close(()=>process.exit(0));setTimeout(()=>process.exit(1),10000).unref();});
 }
