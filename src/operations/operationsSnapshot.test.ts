@@ -204,3 +204,52 @@ describe('Facebook Page Insights boundary',()=>{
     expect(result.sections.facebook.status).toBe('not_configured');
   });
 });
+
+describe('aggregate log and dedicated meeting-calendar boundaries',()=>{
+  const cf={...env,FCR_OPERATIONS_CF_LOGS_TOKEN:'log-fixture',FCR_OPERATIONS_CF_LOGS_DATASET:'approved-dataset'};
+  it('requests only allowlisted aggregate error telemetry and preserves missing worker and sampling uncertainty',async()=>{
+    const result=await collectOperations(makeReaders(cf,async(url,init)=>{
+      if(!url.endsWith('/observability/telemetry/query'))return reply({},503);
+      const q=JSON.parse(String(init.body));
+      expect(q.dry).toBe(true);
+      expect(q.view).toBe('calculations');
+      expect(q.parameters.datasets).toEqual(['approved-dataset']);
+      expect(q.parameters.filters[0].value).toBe(cf.FCR_OPERATIONS_CLOUDFLARE_WORKERS);
+      return reply({success:true,result:{run:{status:'COMPLETED',accountId:cf.FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID,timeframe:q.timeframe},calculations:[{alias:'error_events',calculation:'count',aggregates:[{groups:[{key:'$metadata.service',value:'founder-control-room'}],value:4,sampleInterval:2}]}],statistics:{abr_level:1},events:[{message:'private raw log'}]}});
+    },undefined,clock),clock);
+    expect(result.sections.errorLogs.status).toBe('partial');
+    expect(result.sections.errorLogs.data?.groups).toEqual([{worker:'founder-control-room',errorEvents:4,sampleInterval:2}]);
+    expect(result.sections.errorLogs.data?.missingWorkers).toEqual(['truth-weaver']);
+    expect(JSON.stringify(result)).not.toContain('private raw log');
+    expect(result.coverageGaps).toContain('complete_runtime_error_logs');
+  });
+  it('rejects out-of-scope log groups',async()=>{
+    const result=await collectOperations(makeReaders(cf,async(url,init)=>{
+      if(!url.endsWith('/observability/telemetry/query'))return reply({},503);
+      const q=JSON.parse(String(init.body));
+      return reply({success:true,result:{run:{status:'COMPLETED',accountId:cf.FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID,timeframe:q.timeframe},calculations:[{alias:'error_events',calculation:'count',aggregates:[{groups:[{key:'$metadata.service',value:'unapproved'}],value:1,sampleInterval:1}]}]}});
+    },undefined,clock),clock);
+    expect(result.sections.errorLogs.status).toBe('unavailable');
+  });
+  const meetings={FCR_OPERATIONS_MEETINGS_ENABLED:'true',FCR_OPERATIONS_MEETINGS_CALENDAR_ID:'approved-work-calendar',FCR_OPERATIONS_MEETINGS_OAUTH_JSON:JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:'fixture'})};
+  it('counts only non-cancelled scheduled instances and never emits meeting content',async()=>{
+    const result=await collectOperations(makeReaders(meetings,async(url)=>{
+      if(url.includes('oauth2.googleapis.com'))return reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/calendar.events.readonly'});
+      const q=new URL(url);
+      expect(q.pathname).toBe('/calendar/v3/calendars/approved-work-calendar/events');
+      expect(q.searchParams.get('fields')).toBe('nextPageToken,items(id,status)');
+      expect(q.searchParams.get('singleEvents')).toBe('true');
+      return reply({items:[{id:'private-id',status:'confirmed',summary:'private meeting'},{id:'other-id',status:'cancelled'}]});
+    },undefined,clock),clock);
+    expect(result.sections.meetings.status).toBe('observed');
+    expect(result.sections.meetings.data?.scheduledMeetingInstances).toBe(1);
+    expect(JSON.stringify(result)).not.toMatch(/private-id|private meeting/);
+  });
+  it('keeps truncated meeting count unknown and rejects primary calendar fallback',async()=>{
+    const result=await collectOperations(makeReaders(meetings,async url=>url.includes('oauth2.googleapis.com')?reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/calendar.events.readonly'}):reply({items:[],nextPageToken:'cursor'}),undefined,clock),clock);
+    expect(result.sections.meetings.status).toBe('partial');
+    expect(result.sections.meetings.data?.scheduledMeetingInstances).toBeNull();
+    const blocked=await collectOperations(makeReaders({...meetings,FCR_OPERATIONS_MEETINGS_CALENDAR_ID:'primary'},async()=>{throw Error('unexpected read');}),clock);
+    expect(blocked.sections.meetings.status).toBe('not_configured');
+  });
+});

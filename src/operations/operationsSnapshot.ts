@@ -5,7 +5,7 @@ type Json = Record<string, unknown>;
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 type ReadResult = { data: Json; partial?: boolean };
 type Reader = (() => Promise<ReadResult>) | null;
-const keys = ['linear', 'vercel', 'cloudflare', 'runtimeErrors', 'github', 'stripe', 'growth', 'youtube', 'facebook', 'calendar', 'granola'] as const;
+const keys = ['linear', 'vercel', 'cloudflare', 'runtimeErrors', 'errorLogs', 'github', 'stripe', 'growth', 'youtube', 'facebook', 'calendar', 'meetings', 'granola'] as const;
 type Key = typeof keys[number];
 type Section = { status: 'observed' | 'partial' | 'unavailable' | 'not_configured'; data: Json | null; observedAt: string | null };
 function record(v: unknown): Json {
@@ -92,6 +92,38 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: 
       const observed = results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []);
       if (!observed.length) throw new Error('no runtime metrics observed');
       return {data:{workers:observed,missingWorkers:allowed.filter(w=>!observed.some(r=>r.worker===w)),start:start.toISOString(),end:end.toISOString(),scope:'Production invocation analytics; sampled estimates, not complete error logs'},partial:observed.length!==allowed.length};
+    } : null,
+    errorLogs: env.FCR_OPERATIONS_CF_LOGS_TOKEN && account && /^[a-f0-9]{32}$/i.test(account) && allowed.length && /^[A-Za-z0-9_-]{1,100}$/.test(env.FCR_OPERATIONS_CF_LOGS_DATASET ?? '') ? async () => {
+      const to=now().getTime(),from=to-7*86400000;
+      const selected=allowed.slice(0,10);
+      const query={queryId:'fcr-operations-error-counts',dry:true,view:'calculations',chartType:'aggregate',ignoreSeries:true,limit:10,timeframe:{from,to},parameters:{
+        datasets:[env.FCR_OPERATIONS_CF_LOGS_DATASET],
+        calculations:[{operator:'count',alias:'error_events'}],
+        filters:[{key:'$metadata.service',type:'string',operation:'in',value:selected.join(',')},{key:'$metadata.error',type:'string',operation:'exists'}],
+        filterCombination:'and',groupBys:[{type:'string',value:'$metadata.service'}]
+      }};
+      const body=await request(fetcher,'https://api.cloudflare.com/client/v4/accounts/'+account+'/workers/observability/telemetry/query',{method:'POST',headers:{Authorization:'Bearer '+env.FCR_OPERATIONS_CF_LOGS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify(query)});
+      if(body.success!==true)throw new Error('log aggregation unavailable');
+      const result=record(body.result),run=record(result.run),window=record(run.timeframe);
+      if(run.status!=='COMPLETED'||run.accountId!==account||window.from!==from||window.to!==to)throw new Error('log query identity mismatch');
+      const calculations=rows(result.calculations);
+      if(calculations.length!==1||calculations[0].alias!=='error_events'||String(calculations[0].calculation).toLowerCase()!=='count')throw new Error('log calculation mismatch');
+      const seen=new Set<string>();
+      const groups=rows(calculations[0].aggregates).map(aggregate=>{
+        const labels=rows(aggregate.groups);
+        if(labels.length!==1||labels[0].key!=='$metadata.service')throw new Error('log group mismatch');
+        const worker=string(labels[0].value);
+        if(!selected.includes(worker)||seen.has(worker))throw new Error('unexpected log service');
+        seen.add(worker);
+        const sampleInterval=metric(aggregate.sampleInterval);
+        if(sampleInterval<1)throw new Error('invalid sampling interval');
+        return {worker,errorEvents:metric(aggregate.value),sampleInterval};
+      });
+      if(!groups.length)throw new Error('no observed log groups');
+      const statistics=result.statistics&&typeof result.statistics==='object'?record(result.statistics):{};
+      const abrLevel=statistics.abr_level===undefined?1:metric(statistics.abr_level);
+      if(abrLevel<1)throw new Error('invalid query sampling');
+      return {data:{window:{from:new Date(from).toISOString(),to:new Date(to).toISOString()},groups,missingWorkers:allowed.filter(w=>!seen.has(w)),abrLevel,scope:'Stored telemetry matching the error metadata filter; estimated when sampled; absence is unknown; not exhaustive log coverage'},partial:seen.size!==allowed.length||abrLevel!==1||groups.some(g=>g.sampleInterval!==1)};
     } : null,
     github: env.FCR_OPERATIONS_GITHUB_READ_TOKEN ? async () => {
       // Fixed FCR repository. No caller-supplied repository or ambient credential fallback.
@@ -189,6 +221,25 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: 
       for(const interval of busy){if(!Number.isFinite(Date.parse(string(interval.start)))||!Number.isFinite(Date.parse(string(interval.end)))||Date.parse(string(interval.end))<=Date.parse(string(interval.start)))throw new Error('invalid interval');}
       return { data:{busyIntervals:busy.length,start:start.toISOString(),end:end.toISOString(),scope:'Approved calendar free/busy only; not meeting count, event details or personal schedule'} };
     } : null,
+    meetings: env.FCR_OPERATIONS_MEETINGS_ENABLED==='true' && env.FCR_OPERATIONS_MEETINGS_OAUTH_JSON && env.FCR_OPERATIONS_MEETINGS_CALENDAR_ID && env.FCR_OPERATIONS_MEETINGS_CALENDAR_ID!=='primary' ? async () => {
+      const token=await googleReadToken(env.FCR_OPERATIONS_MEETINGS_OAUTH_JSON??'',fetcher,'https://www.googleapis.com/auth/calendar.events.readonly');
+      const calendar=env.FCR_OPERATIONS_MEETINGS_CALENDAR_ID??'';
+      const start=now(),end=new Date(start.getTime()+7*86400000);
+      // Dedicated approved work-meeting calendar only. No names, descriptions, attendees or times in the dashboard.
+      const params=new URLSearchParams({timeMin:start.toISOString(),timeMax:end.toISOString(),singleEvents:'true',showDeleted:'false',maxResults:'250',eventTypes:'default',fields:'nextPageToken,items(id,status)'});
+      const body=await request(fetcher,'https://www.googleapis.com/calendar/v3/calendars/'+encodeURIComponent(calendar)+'/events?'+params,{headers:{Authorization:'Bearer '+token}});
+      const events=rows(body.items??[]);
+      const ids=new Set<string>();
+      let count=0;
+      for(const event of events){
+        const id=string(event.id);
+        if(ids.has(id)||!['confirmed','tentative','cancelled'].includes(String(event.status)))throw new Error('invalid meeting instance');
+        ids.add(id);
+        if(event.status!=='cancelled')count++;
+      }
+      const partial=typeof body.nextPageToken==='string'&&body.nextPageToken.length>0;
+      return {data:{window:{start:start.toISOString(),end:end.toISOString()},scheduledMeetingInstances:partial?null:count,observedPageCount:count,scope:'Non-cancelled scheduled instances overlapping the next seven days in an explicitly designated work-meeting calendar; not attendance or completed meetings'},partial};
+    } : null,
     granola: env.FCR_OPERATIONS_GRANOLA_ENABLED === 'true' && env.GRANOLA_READ_ENABLED === 'true' && env.GRANOLA_API_KEY && env.GRANOLA_ALLOWED_FOLDER_ID ? async () => {
       const client = createGranolaReadOnlyClient({
         apiKey: env.GRANOLA_API_KEY ?? '',
@@ -213,7 +264,7 @@ export async function collectOperations(readers: Record<Key, Reader>, now = () =
     }
   }));
   const sections = Object.fromEntries(entries) as Record<Key, Section>;
-  const coverageGaps = ['stripe_revenue_payouts_settlement', 'facebook_growth', ...(sections.youtube.status === 'observed' ? [] : ['youtube_growth']), 'calendar_meeting_counts', 'complete_runtime_error_logs'];
+  const coverageGaps = ['stripe_revenue_payouts_settlement', 'facebook_growth', ...(sections.youtube.status === 'observed' ? [] : ['youtube_growth']), ...(sections.meetings.status==='observed'?[]:['calendar_meeting_counts']), 'complete_runtime_error_logs'];
   return {
     schema: 'fcr/operations@1',
     sections,
