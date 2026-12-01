@@ -1511,7 +1511,8 @@
     {
       "path": "src/providers/providerFactory.ts",
       "claims": [
-        "FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence."
+        "FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.",
+        "`src/providers/providerFactory.ts` must reject an active canonical FCR main ruleset that omits `verify-pair-contract` even when `Required Gate` and `Verify test-ledger contract` are present; the founder-only native approval count remains unchanged and source validation cannot prove live ruleset enforcement."
       ]
     },
     {
