@@ -387,6 +387,59 @@ async function runGuardedTerminalProof(page) {
     'same browser proposal reused its idempotency key and returned the first commit receipt');
   assert(repoAfterPatch?.branches.get('terminal-proof')?.sha === patchedHead,
     'replayed patch did not create another Git commit');
+
+  // Stage a replacement from the exact committed source, then use the real
+  // mission patch route. The GitHub/Supabase providers remain isolated fixtures.
+  await page.getByText('Stage an exact repair locally',{exact:true}).click();
+  await page.fill('#stage-branch','terminal-proof');
+  await page.fill('#stage-sha',patchedHead);
+  await page.fill('#stage-find','integration proof');
+  await page.fill('#stage-replace','verified repair proof');
+  await page.fill('#commit-message','E2E: staged exact-source repair');
+  await page.click('#stage-repair');
+  const stagedText = await waitForText(page,'#stage-receipt','"status": "staged"');
+  const staged = JSON.parse(stagedText);
+  assert(staged.sourceSha === patchedHead && staged.externalExecutionAllowed === false,
+    'local staging is bound to the current commit without granting execution authority');
+  assert(await page.locator('#file-content').inputValue() === proofContent.replace('integration proof','verified repair proof'),
+    'reviewed replacement produced the expected candidate bytes');
+  assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
+    'staging alone did not write a repository commit');
+  // A newly committed fixture head has no checks. Exercise the real denial
+  // before supplying simulated provider evidence for this exact test SHA.
+  await page.click('#submit-staged-repair');
+  const stagedDenied = await waitForText(page,'#stage-receipt','UNVERIFIED');
+  assert(stagedDenied.includes('Forward patching is blocked'),
+    'production guard rejects forward patching on an unverified fixture head');
+  assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
+    'unverified staged patch leaves the mission branch unchanged');
+
+  // This is an in-process fake GitHub check result, never real CI evidence.
+  // Clone the existing fixture's successful check shape for the exact new head.
+  const fixtureChecks = repoAfterPatch.checkRuns.get(REAL_REPO_HEAD_SHA);
+  if (!fixtureChecks?.length || repoAfterPatch.checkRuns.has(patchedHead))
+    throw new Error('Expected an unverified fixture head and a verified root fixture');
+  repoAfterPatch.checkRuns.set(patchedHead, fixtureChecks.map(check => ({
+    ...check, id:check.id + 100, head_sha:patchedHead,
+  })));
+  // The failed action is terminal in the ledger; explicitly restage after
+  // observing denial and unchanged branch, which obtains a new action key.
+  await page.click('#stage-repair');
+  await waitForText(page,'#stage-receipt','"status": "staged"');
+  await page.click('#submit-staged-repair');
+  const stagedResult = JSON.parse(await waitForText(page,'#stage-receipt','"commitSha"'));
+  assert(stagedResult.ok === true && /^[a-f0-9]{40}$/.test(stagedResult.commitSha),
+    'guarded staged-repair route returned a commit receipt');
+  assert(stagedResult.sourceProof?.sourceReadback === 'verified_exact_commit' && stagedResult.sourceProof.commitSha === stagedResult.commitSha,
+    'independent exact-commit content readback succeeded');
+  const stagedHead = repoAfterPatch.branches.get('terminal-proof');
+  assert(stagedHead.sha === stagedResult.commitSha && stagedHead.sha !== patchedHead,
+    'mission branch moved to the independently verified staged commit');
+  assert(repoAfterPatch.trees.get(stagedHead.treeSha).get(proofPath) === proofContent.replace('integration proof','verified repair proof'),
+    'exact staged replacement exists on the isolated mission branch');
+  assert(repoAfterPatch.branches.get('main').sha === REAL_REPO_HEAD_SHA,
+    'staged repair left main unchanged');
+
 }
 
 async function verifyLogoutAndProtectedBoundary(page, priorSessionCookie) {
