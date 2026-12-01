@@ -65,3 +65,40 @@ describe('additional scoped providers', () => {
     expect(JSON.stringify(on)).not.toMatch(/private title|private summary/);
   });
 });
+
+describe('remaining provider boundaries', () => {
+  it('reports missing runtime analytics as partial, not zero errors', async () => {
+    const config={...env,FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN:'fixture'};
+    const result=await collectOperations(makeReaders(config,async(url,init)=>{
+      if(!url.endsWith('/graphql')||!url.includes('cloudflare.com'))return reply({},503);
+      const worker=JSON.parse(String(init.body)).variables.worker;
+      return reply({errors:null,data:{viewer:{accounts:[{workersInvocationsAdaptive:worker==='founder-control-room'?[{dimensions:{scriptName:worker},sum:{requests:12,errors:2}}]:[]}]}}});
+    },undefined,clock),clock);
+    expect(result.sections.runtimeErrors.status).toBe('partial');
+    expect(result.sections.runtimeErrors.data?.workers).toEqual([{worker:'founder-control-room',requests:12,errors:2}]);
+    expect(result.sections.runtimeErrors.data?.missingWorkers).toEqual(['truth-weaver']);
+  });
+  it('only exposes sanitized sync proof and marks incomplete reconciliation partial',async()=>{
+    const result=await collectOperations(makeReaders({FCR_OPERATIONS_STRIPE_WITNESS_ENABLED:'true'},async()=>reply({},503),async()=>({available:true,proof_scope:'latest_full_sync_run',run_present:true,reconciliation_proven:false,status:'running',triggered_by:'private',revenue:999})),clock);
+    expect(result.sections.stripe.status).toBe('partial');
+    expect(JSON.stringify(result.sections.stripe.data)).not.toMatch(/private|999/);
+  });
+  it('reads only aggregate GA4 metrics and approved calendar free/busy, not event content',async()=>{
+    const secret=JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:'fixture'});
+    const config={FCR_OPERATIONS_GA4_OAUTH_JSON:secret,FCR_OPERATIONS_GA4_PROPERTY_ID:'12345',FCR_OPERATIONS_CALENDAR_OAUTH_JSON:secret,FCR_OPERATIONS_CALENDAR_ID:'approved-calendar'};
+    const result=await collectOperations(makeReaders(config,async(url,init)=>{
+      if(url.includes('oauth2.googleapis.com'))return reply({access_token:'fixture-access',scope:'https://www.googleapis.com/auth/analytics.readonly https://www.googleapis.com/auth/calendar.freebusy'});
+      if(url.includes('analyticsdata.googleapis.com')){expect(url).toContain('/properties/12345:runReport');return reply({rowCount:1,metricHeaders:[{name:'activeUsers'},{name:'sessions'}],rows:[{metricValues:[{value:'12'},{value:'15'}]}]});}
+      expect(JSON.parse(String(init.body)).items).toEqual([{id:'approved-calendar'}]);
+      return reply({calendars:{'approved-calendar':{busy:[{start:'2026-12-02T10:00:00Z',end:'2026-12-02T11:00:00Z',summary:'private'}]}}});
+    },undefined,clock),clock);
+    expect(result.sections.growth.data?.activeUsers).toBe(12);
+    expect(result.sections.calendar.data?.busyIntervals).toBe(1);
+    expect(JSON.stringify(result.sections.calendar.data)).not.toMatch(/private|approved-calendar|2026-12-02T10:00/);
+  });
+  it('fails closed if read-only OAuth scope is not evidenced',async()=>{
+    const result=await collectOperations(makeReaders({FCR_OPERATIONS_GA4_OAUTH_JSON:JSON.stringify({client_id:'x',client_secret:'y',refresh_token:'z'}),FCR_OPERATIONS_GA4_PROPERTY_ID:'123'},async url=>{expect(url).toBe('https://oauth2.googleapis.com/token');return reply({access_token:'fixture',scope:'wrong-scope'});}),clock);
+    expect(result.sections.growth.status).toBe('unavailable');
+    expect(result.sections.growth.data).toBeNull();
+  });
+});

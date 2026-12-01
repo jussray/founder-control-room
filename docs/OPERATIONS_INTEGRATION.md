@@ -11,7 +11,13 @@ Configure dedicated read-only, least-privilege server-side credentials in the ap
 - Cloudflare: FCR_OPERATIONS_CLOUDFLARE_TOKEN, FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID, FCR_OPERATIONS_CLOUDFLARE_WORKERS. Dedicated account read token and comma-separated Worker allowlist. Only allowlisted names are returned. Inventory is not runtime error evidence.
 - GitHub: FCR_OPERATIONS_GITHUB_READ_TOKEN, a dedicated read-only repository-scoped token (PRs and Actions read). Latest main run window is not release proof.
 - Granola: FCR_OPERATIONS_GRANOLA_ENABLED=true plus the existing GRANOLA_READ_ENABLED, GRANOLA_API_KEY and GRANOLA_ALLOWED_FOLDER_ID. Counts only from the approved folder's first page; no note content or calendar claims.
-- Runtime errors, Stripe, growth and calendar remain not configured by this candidate. No provider mutations, automatic refresh, or public data endpoint.
+- Runtime metrics: FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN with account analytics read permission; reuses the explicit Worker allowlist, first ten per read. Missing metrics are partial or unavailable. Production invocation metrics are not exhaustive error logs.
+- Stripe: FCR_OPERATIONS_STRIPE_WITNESS_ENABLED=true enables the existing service-role sanitized sync-witness RPC. No direct payment or financial data access; no revenue/payout/settlement proof.
+- GA4: FCR_OPERATIONS_GA4_OAUTH_JSON (dedicated server-side refresh credentials with analytics.readonly) and FCR_OPERATIONS_GA4_PROPERTY_ID. Aggregate active users and sessions only; Facebook and YouTube remain outstanding.
+- Calendar: FCR_OPERATIONS_CALENDAR_OAUTH_JSON (dedicated calendar.freebusy scope) and FCR_OPERATIONS_CALENDAR_ID. Only aggregate free/busy interval count, no event details; not a meeting count.
+- No provider mutations, automatic refresh, or public data endpoint.
+
+Provider API references: https://developers.cloudflare.com/analytics/graphql-api/tutorials/querying-workers-metrics/ ; https://developers.google.com/analytics/devguides/reporting/data/v1/rest/v1beta/properties/runReport ; https://developers.google.com/workspace/calendar/api/v3/reference/freebusy/query . These define source contracts, not live verification.
 
 ## Required completion gate
 

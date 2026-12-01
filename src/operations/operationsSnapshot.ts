@@ -28,7 +28,20 @@ async function request(fetcher: Fetcher, url: string, init: RequestInit): Promis
   if (!response.ok) throw new Error('provider unavailable');
   return record(await response.json());
 }
-export function makeReaders(env: Env, fetcher: Fetcher = fetch): Record<Key, Reader> {
+function metric(v: unknown): number {
+  if (typeof v !== 'number' || !Number.isFinite(v) || v < 0) throw new Error('invalid metric');
+  return v;
+}
+async function googleReadToken(secret: string, fetcher: Fetcher, scope: string): Promise<string> {
+  const config = record(JSON.parse(secret));
+  const payload = await request(fetcher, 'https://oauth2.googleapis.com/token', {
+    method: 'POST', headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams({client_id:string(config.client_id),client_secret:string(config.client_secret),refresh_token:string(config.refresh_token),grant_type:'refresh_token'}).toString(),
+  });
+  if (typeof payload.scope !== 'string' || !payload.scope.split(' ').includes(scope)) throw new Error('required read scope not proven');
+  return string(payload.access_token);
+}
+export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: () => Promise<unknown>, now = () => new Date()): Record<Key, Reader> {
   const { FCR_OPERATIONS_LINEAR_KEY: linearKey, FCR_OPERATIONS_LINEAR_USER_ID: assignee, FCR_OPERATIONS_LINEAR_PROJECT_ID: project, FCR_OPERATIONS_VERCEL_TOKEN: vercelToken, FCR_OPERATIONS_VERCEL_PROJECT_ID: projectId, FCR_OPERATIONS_VERCEL_TEAM_ID: teamId, FCR_OPERATIONS_CLOUDFLARE_TOKEN: cfToken, FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID: account, FCR_OPERATIONS_CLOUDFLARE_WORKERS: workerList } = env;
   const allowed = [...new Set((workerList ?? '').split(',').map(x => x.trim()).filter(x => /^[a-z0-9_-]{1,100}$/i.test(x)))].slice(0, 100);
   return {
@@ -56,7 +69,25 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch): Record<Key, Rea
       const missingWorkers = allowed.filter(name => !workers.some(w => w.name === name));
       return { data: { workers, missingWorkers }, partial: missingWorkers.length > 0 };
     } : null,
-    runtimeErrors: null,
+    runtimeErrors: env.FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN && account && /^[a-f0-9]{32}$/i.test(account) && allowed.length ? async () => {
+      const end = now(), start = new Date(end.getTime() - 7 * 86400000);
+      // Bound concurrency and preserve missing/empty data as unknown, never zero.
+      const workers = allowed.slice(0, 10);
+      const results = await Promise.allSettled(workers.map(async worker => {
+        const query = 'query Metrics($accountTag: string, $start: string, $end: string, $worker: string) { viewer { accounts(filter:{accountTag:$accountTag}) { workersInvocationsAdaptive(limit:100,filter:{scriptName:$worker,datetime_geq:$start,datetime_leq:$end,isPreview:0}) { sum { requests errors } dimensions { scriptName } } } } }';
+        const body = await request(fetcher,'https://api.cloudflare.com/client/v4/graphql',{method:'POST',headers:{Authorization:'Bearer '+env.FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN,'Content-Type':'application/json'},body:JSON.stringify({query,variables:{accountTag:account,start:start.toISOString(),end:end.toISOString(),worker}})});
+        if (body.errors != null) throw new Error('analytics error');
+        const accounts = rows(record(record(body.data).viewer).accounts);
+        if (accounts.length !== 1) throw new Error('account scope missing');
+        const groups = rows(accounts[0].workersInvocationsAdaptive);
+        if (groups.length !== 1 || record(groups[0].dimensions).scriptName !== worker) throw new Error('worker observation missing');
+        const sum = record(groups[0].sum);
+        return {worker,requests:metric(sum.requests),errors:metric(sum.errors)};
+      }));
+      const observed = results.flatMap(r => r.status === 'fulfilled' ? [r.value] : []);
+      if (!observed.length) throw new Error('no runtime metrics observed');
+      return {data:{workers:observed,missingWorkers:allowed.filter(w=>!observed.some(r=>r.worker===w)),start:start.toISOString(),end:end.toISOString(),scope:'Production invocation analytics; sampled estimates, not complete error logs'},partial:observed.length!==allowed.length};
+    } : null,
     github: env.FCR_OPERATIONS_GITHUB_READ_TOKEN ? async () => {
       // Fixed FCR repository. No caller-supplied repository or ambient credential fallback.
       const base = 'https://api.github.com/repos/jussray/founder-control-room';
@@ -74,7 +105,34 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch): Record<Key, Rea
       const runs = rows(actions.workflow_runs).map(r => ({ name: string(r.name), headSha: string(r.head_sha), status: string(r.status), conclusion: optional(r.conclusion) }));
       return { data: { pulls, openCount: hasNext ? null : pulls.length, runs, scope: 'FCR open PR window and latest 20 main Actions runs; not exact-head release proof' }, partial: hasNext };
     } : null,
-    stripe: null, growth: null, calendar: null,
+    stripe: env.FCR_OPERATIONS_STRIPE_WITNESS_ENABLED === 'true' && stripeWitness ? async () => {
+      const witness = record(await stripeWitness());
+      if (witness.available !== true || witness.proof_scope !== 'latest_full_sync_run') throw new Error('Stripe witness unavailable');
+      const runPresent = witness.run_present === true;
+      return { data: { runPresent, status: optional(witness.status), closedAt: optional(witness.closed_at), reconciliationProven: witness.reconciliation_proven === true, scope:'Sanitized Stripe Sync witness only; no revenue, payout or settlement proof' }, partial: !runPresent || witness.reconciliation_proven !== true };
+    } : null,
+    growth: env.FCR_OPERATIONS_GA4_OAUTH_JSON && /^[0-9]{1,20}$/.test(env.FCR_OPERATIONS_GA4_PROPERTY_ID ?? '') ? async () => {
+      const token = await googleReadToken(env.FCR_OPERATIONS_GA4_OAUTH_JSON ?? '',fetcher,'https://www.googleapis.com/auth/analytics.readonly');
+      const body = await request(fetcher,'https://analyticsdata.googleapis.com/v1beta/properties/'+env.FCR_OPERATIONS_GA4_PROPERTY_ID+':runReport',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({dateRanges:[{startDate:'7daysAgo',endDate:'yesterday'}],metrics:[{name:'activeUsers'},{name:'sessions'}]})});
+      const headers = rows(body.metricHeaders).map(x=>x.name);
+      const resultRows = rows(body.rows ?? []);
+      if (headers.join(',') !== 'activeUsers,sessions' || resultRows.length !== 1 || body.rowCount !== 1) throw new Error('aggregate data missing');
+      const values = rows(resultRows[0].metricValues).map(x=>{if(typeof x.value!=='string'||!/^\d+$/.test(x.value)||!Number.isSafeInteger(Number(x.value)))throw new Error('invalid metric');return Number(x.value);});
+      if (values.length !== 2) throw new Error('metric mismatch');
+      const metadata = body.metadata && typeof body.metadata === 'object' ? record(body.metadata) : {};
+      return { data:{activeUsers:values[0],sessions:values[1],scope:'One approved GA4 property, previous seven completed property-local days; excludes Facebook and YouTube'},partial:metadata.subjectToThresholding===true || (Array.isArray(metadata.samplingMetadatas)&&metadata.samplingMetadatas.length>0) };
+    } : null,
+    calendar: env.FCR_OPERATIONS_CALENDAR_OAUTH_JSON && env.FCR_OPERATIONS_CALENDAR_ID ? async () => {
+      const token = await googleReadToken(env.FCR_OPERATIONS_CALENDAR_OAUTH_JSON ?? '',fetcher,'https://www.googleapis.com/auth/calendar.freebusy');
+      const start=now(),end=new Date(start.getTime()+7*86400000);
+      const id=env.FCR_OPERATIONS_CALENDAR_ID ?? '';
+      const body=await request(fetcher,'https://www.googleapis.com/calendar/v3/freeBusy',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({timeMin:start.toISOString(),timeMax:end.toISOString(),items:[{id}]})});
+      const entry=record(record(body.calendars)[id]);
+      if (entry.errors !== undefined) throw new Error('calendar unavailable');
+      const busy=rows(entry.busy);
+      for(const interval of busy){if(!Number.isFinite(Date.parse(string(interval.start)))||!Number.isFinite(Date.parse(string(interval.end)))||Date.parse(string(interval.end))<=Date.parse(string(interval.start)))throw new Error('invalid interval');}
+      return { data:{busyIntervals:busy.length,start:start.toISOString(),end:end.toISOString(),scope:'Approved calendar free/busy only; not meeting count, event details or personal schedule'} };
+    } : null,
     granola: env.FCR_OPERATIONS_GRANOLA_ENABLED === 'true' && env.GRANOLA_READ_ENABLED === 'true' && env.GRANOLA_API_KEY && env.GRANOLA_ALLOWED_FOLDER_ID ? async () => {
       const client = createGranolaReadOnlyClient({
         apiKey: env.GRANOLA_API_KEY ?? '',

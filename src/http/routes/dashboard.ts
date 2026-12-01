@@ -30,7 +30,11 @@ dashboardRouter.use(requireFounder);
 // On-demand founder-only provider reads. Never treat an unavailable source as zero.
 dashboardRouter.get('/operations', async (_req, res) => {
   res.set('Cache-Control', 'no-store');
-  return res.json(await collectOperations(makeReaders(process.env)));
+  return res.json(await collectOperations(makeReaders(process.env, fetch, async () => {
+    const { data, error } = await supabase.rpc('stripe_sync_witness_v1');
+    if (error) throw new Error('Stripe witness unavailable');
+    return data;
+  })));
 });
 
 const TASKS_LIMIT = 200;
