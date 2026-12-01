@@ -43,11 +43,13 @@ function stringValue(value: unknown): string | null {
   return typeof value === 'string' && value.trim() ? value.trim() : null;
 }
 
-function parseUsdCents(value: unknown): number | null {
-  if (!isRecord(value)) return null;
-  const amount = stringValue(value.amount);
-  const currency = stringValue(value.currency)?.toLowerCase();
-  const decimals = value.decimals;
+function parseUsdCents(value: unknown, legacyCurrency: unknown, allowLegacy: boolean): number | null {
+  const money = isRecord(value) ? value : null;
+  const amount = money
+    ? stringValue(money.amount)
+    : allowLegacy && typeof value === 'number' && Number.isFinite(value) ? String(value) : null;
+  const currency = stringValue(money ? money.currency : legacyCurrency)?.toLowerCase();
+  const decimals = money ? money.decimals : 2;
 
   if (!amount || currency !== 'usd' || decimals !== 2) return null;
   if (!/^\d+(?:\.\d{1,2})?$/.test(amount)) return null;
@@ -160,7 +162,11 @@ export function buildFcrWhopPaidReceipt(input: {
     throw new FcrWhopMoneyPathError('payment_not_succeeded');
   }
 
-  const totalCents = parseUsdCents(data.total);
+  // Native money objects were introduced in the 2026-09-02-1 API version.
+  // Unpinned and earlier versions can carry numeric totals in explicit USD.
+  const pin = body.api_version_date;
+  const allowLegacy = pin === null || (typeof pin === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(pin) && pin <= '2026-09-02');
+  const totalCents = parseUsdCents(data.total, data.currency, allowLegacy);
   if (totalCents === null) throw new FcrWhopMoneyPathError('invalid_total');
 
   const apiVersionDate = body.api_version_date === null
