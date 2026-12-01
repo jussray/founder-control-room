@@ -25,6 +25,8 @@ jobs:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
+      - name: Verify alias Worker routing
+        run: node --test workers/juss-welcome-aliases/alias.node-test.mjs
       - run: npm run typecheck
       - run: npm run lint
       - name: Focused provider and authenticated route tests
