@@ -32,11 +32,23 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
+/** Preserve revision identifiers losslessly without changing the existing DATE column.
+ * Legacy date-only receipts retain their original storage representation.
+ */
+export function whopReceiptVersionColumns(receipt: FcrWhopPaidReceipt) {
+  const pin = receipt.apiVersionDate;
+  return {
+    api_version: pin && pin.length > 10 ? `${receipt.apiVersion}@${pin}` : receipt.apiVersion,
+    api_version_date: pin?.slice(0, 10) ?? null,
+  };
+}
+
 export function storedFcrWhopSemanticReceiptMatches(
   stored: unknown,
   receipt: FcrWhopPaidReceipt,
 ): boolean {
   if (!isRecord(stored)) return false;
+  const version = whopReceiptVersionColumns(receipt);
   return (
     stored.event_id === receipt.eventId
     && stored.contract_id === receipt.contract
@@ -47,8 +59,8 @@ export function storedFcrWhopSemanticReceiptMatches(
     && stored.revenue_state === receipt.revenueState
     && stored.collected_value_cents === receipt.collectedValueCents
     && stored.currency === receipt.currency
-    && stored.api_version === receipt.apiVersion
-    && stored.api_version_date === receipt.apiVersionDate
+    && stored.api_version === version.api_version
+    && stored.api_version_date === version.api_version_date
   );
 }
 
@@ -143,8 +155,7 @@ export const persistFcrWhopReceipt: FcrWhopReceiptStore = async (receipt) => {
     collected_value_cents: receipt.collectedValueCents,
     currency: receipt.currency,
     occurred_at: receipt.occurredAt,
-    api_version: receipt.apiVersion,
-    api_version_date: receipt.apiVersionDate,
+    ...whopReceiptVersionColumns(receipt),
   });
 
   if (!insertError) return 'stored';
