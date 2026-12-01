@@ -31,6 +31,9 @@ describe('fail-closed Cloudflare credential verification gate', () => {
     expect(script).not.toMatch(/echo[^\n]*\$CLOUDFLARE_API_TOKEN/);
     expect(script).not.toMatch(/-H\s+"Authorization/);
     expect(script).toContain('production environment secret named CLOUDFLARE_API_TOKEN overrides the repository secret');
+    expect(script).toContain('When a job uses the production environment');
+    expect(script).toContain('This result alone does not identify the secret scope.');
+    expect(script).toContain('Compare the no-environment repository-secret probe before changing any secret.');
   });
 
   it('records a non-reversible credential fingerprint on every run without argv exposure', () => {

@@ -112,6 +112,7 @@ export function buildTestLedger({runtimeState = null,
   checks,
   observerState = 'observing',
   observedAt = new Date(),
+  snapshotComplete = true,
 }) {
   const aggregate = aggregateTestLedger(checks);
   return {
@@ -125,7 +126,7 @@ export function buildTestLedger({runtimeState = null,
       provider: 'github-check-runs',
       exactRef: 'commit-sha',
       dedupe: 'latest-by-app-and-name',
-      includesAllDiscoveredChecks: true,
+      includesAllDiscoveredChecks: snapshotComplete,
       excludesObserverCheck: true,
     },
     runner: {
@@ -187,6 +188,13 @@ export async function githubJson(url, token, {
 // missing runs or treat an incomplete snapshot as a passing observation.
 const CHECK_SNAPSHOT_RETRY_DELAYS_MS = [250, 500];
 
+export class CheckSnapshotUnstableError extends Error {
+  constructor(message) {
+    super(message);
+    this.name = 'CheckSnapshotUnstableError';
+  }
+}
+
 export async function fetchAllCheckRuns({
   repository, sha, token, getJson = githubJson, sleepImpl = sleep,
 }) {
@@ -221,8 +229,8 @@ export async function fetchAllCheckRuns({
     if (!invalidIds && !countMoved && providerTotal === runs.length) return runs;
 
     lastError = invalidIds
-      ? new Error('GitHub check-run pagination returned missing or duplicate IDs; refusing partial ledger.')
-      : new Error(`GitHub check-run enumeration incomplete: fetched ${runs.length} of ${providerTotal}; refusing partial ledger.`);
+      ? new CheckSnapshotUnstableError('GitHub check-run pagination returned missing or duplicate IDs; refusing partial ledger.')
+      : new CheckSnapshotUnstableError(`GitHub check-run enumeration incomplete: fetched ${runs.length} of ${providerTotal}; refusing partial ledger.`);
     if (attempt < CHECK_SNAPSHOT_RETRY_DELAYS_MS.length) {
       await sleepImpl(CHECK_SNAPSHOT_RETRY_DELAYS_MS[attempt]);
     }
@@ -239,7 +247,9 @@ function writeLedger(outputPath, ledger) {
   fs.writeFileSync(outputPath, `${JSON.stringify(ledger, null, 2)}\n`, 'utf8');
 }
 
-export async function observeExactHeadChecks(env = process.env) {
+export async function observeExactHeadChecks(env = process.env, {
+  now = Date.now, sleepImpl = sleep, fetchRuns = fetchAllCheckRuns, writeLedgerImpl = writeLedger,
+} = {}) {
   const repository = clean(env.GITHUB_REPOSITORY);
   const sha = normalizeSha(env.EXPECTED_HEAD_SHA || env.GITHUB_SHA);
   const branch = clean(env.GITHUB_HEAD_REF || env.GITHUB_REF_NAME);
@@ -264,21 +274,39 @@ export async function observeExactHeadChecks(env = process.env) {
     throw new Error('GITHUB_REPOSITORY, EXPECTED_HEAD_SHA/GITHUB_SHA, and GITHUB_TOKEN are required.');
   }
 
-  const startedAt = Date.now();
+  const startedAt = now();
   let stableTerminalPolls = 0;
   let previousFingerprint = '';
   let checks = [];
   let reachedStableTerminal = false;
+  let snapshotComplete = false;
 
-  while (Date.now() - startedAt < timeoutMs) {
-    const runs = await fetchAllCheckRuns({repository, sha, token});
+  while (now() - startedAt < timeoutMs) {
+    let runs;
+    try {
+      runs = await fetchRuns({repository, sha, token});
+    } catch (error) {
+      if (!(error instanceof CheckSnapshotUnstableError)) throw error;
+      // Moving page boundaries are not observations. Discard stale checks and
+      // restart the stable-poll criterion; never publish a prior green as current.
+      snapshotComplete = false;
+      stableTerminalPolls = 0;
+      previousFingerprint = '';
+      checks = [];
+      writeLedgerImpl(outputPath, buildTestLedger({runtimeState, repository, sha, branch, runId, checks,
+        observerState: 'observing', snapshotComplete: false, observedAt: new Date(now())}));
+      console.warn('Check-run snapshot unstable; retrying within the observation window.');
+      await sleepImpl(pollMs);
+      continue;
+    }
+    snapshotComplete = true;
     checks = selectLatestChecks(runs, sha, observerCheckName);
     const ledger = buildTestLedger({runtimeState, repository, sha, branch, runId, checks});
-    writeLedger(outputPath, ledger);
+    writeLedgerImpl(outputPath, ledger);
 
     const fingerprint = JSON.stringify(checks.map((check) => [check.app, check.name, check.state]));
     const terminal = !checks.some((check) => check.state === 'queued' || check.state === 'running');
-    const oldEnough = Date.now() - startedAt >= minimumObservationMs;
+    const oldEnough = now() - startedAt >= minimumObservationMs;
     stableTerminalPolls = terminal && oldEnough && fingerprint === previousFingerprint
       ? stableTerminalPolls + 1
       : 0;
@@ -288,7 +316,7 @@ export async function observeExactHeadChecks(env = process.env) {
       reachedStableTerminal = true;
       break;
     }
-    await sleep(pollMs);
+    await sleepImpl(pollMs);
   }
 
   const ledger = buildTestLedger({runtimeState, 
@@ -298,8 +326,13 @@ export async function observeExactHeadChecks(env = process.env) {
     runId,
     checks,
     observerState: reachedStableTerminal ? 'stable' : 'window-expired',
+    snapshotComplete,
   });
-  writeLedger(outputPath, ledger);
+  writeLedgerImpl(outputPath, ledger);
+
+  if (!snapshotComplete) {
+    throw new Error(`No complete current exact-head snapshot. Evidence: ${outputPath}`);
+  }
 
   if (ledger.aggregate.counts.total === 0) {
     throw new Error(`No exact-head checks were discovered. Evidence: ${outputPath}`);
