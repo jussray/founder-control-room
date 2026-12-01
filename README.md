@@ -97,6 +97,12 @@ The `Roll Current Main Through Open PR Graph` job (`scripts/pr-continuity.mjs` r
 
 Rollover deferral does not cancel or skip any check on a pull request that is rolled forward. Separately, `e2e/control-room-read-truth-proof.mjs` now opens `/control-room/?screen=control&view=overview`: since the five-screen shell the Control Room boots to Home, where the Projects list is hidden, so this proof had failed on every run regardless of the change under test. Its assertions (UNKNOWN on a failed read, verified empty state on a successful empty read, no browser-readable tokens) are unchanged. Runner throughput after merge is not proven by this source change; read actual queue times on GitHub.
 
+## October 23, 2026 federation peer revalidation (historical observation)
+
+The FCR Playwright live-federation check was stopped on October 23 by a stale StoryEngine `main` pin: it expected `26b1c34ae7c97c5d1b66a23d6345b3965cfcdc1f` but independently observed `be4fe1a006fcecdad077d5c3878cd76443274c65`. The workflow's live-federation pin was refreshed to that observed main SHA. The existing exact-live-ref equality, pinned checkout, immutable runtime identity, and real browser/directive-receipt checks remain mandatory. This is a **source-pin repair only**; passing integration must be re-proven on the updated FCR head and becomes historical after either peer changes.
+
+The separately founder-selected **`portfolio-v0.1.0` release candidate** intentionally freezes StoryEngine at `cd0b9be794d7b1a1b682e1c457aa632f27a2112a`, Chief AI at `68f5cdb5c63a81531d8c877add50735cfbb389ff`, and Se’kret Bip at `9c7c91ecb408e6a694e9a2549d1b9f0950010798`. FCR's live-federation `main` pin is a **different proof subject** and does not upgrade, rewrite, or certify the frozen release tuple. The portfolio candidate remains blocked on peer-manifest conflicts and missing end-to-end cross-application runtime verification; no merge, promotion, deployment, or publication follows from pin renewal.
+
 ## November 10, 2026 — direct-push detector and PR hygiene (candidate, not provider proof)
 
 `main` changes only through merged pull requests. `.github/workflows/direct-push-detector.yml` runs on every push to `main`, requires a merged pull request for the pushed head commit, and otherwise fails and opens a `direct-push-to-main` issue so any break-glass push is recorded. It detects; it does not prevent. Prevention is the live GitHub ruleset, which source cannot prove: read it back on GitHub before claiming direct pushes are blocked.
@@ -963,6 +969,11 @@ The FCR skill router now returns task-scoped `suggestedToolIds` as advisory disc
 Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.
 
 Design team routing is advisory and validates exclusive ownership of the existing design command deck. Scoped roles do not imply independent agent execution or tool availability.
+
+
+## Firecrawl public-web observation (inactive integration candidate)
+
+The existing authenticated public-web observation capability accepts an explicit Firecrawl fetch against a small fixed public-source registry; the default Exa path remains unchanged. Both Firecrawl feature flags default to false. A separate provider-held credential is required before an approved activation; ChatGPT plugin authentication does not configure the application. Manual and scheduled attempts share a durable daily claim per target. The evidence ledger stores minimized receipts and content fingerprints, not page text or credentials. Public content remains untrusted and receipt acceptance is not verification of founder outcomes. The scheduled monitor is opt-in and uses the existing Worker cron, once daily at 12:00 UTC. No production credential, schedule activation, merge, or deployment is established by this candidate. Exact-head CI, live provider readback and receipt persistence must be verified before promotion.
 
 ### Explicit remember continuity
 

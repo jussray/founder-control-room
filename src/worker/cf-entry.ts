@@ -55,6 +55,9 @@ const composed = composeWorkerHandler(
       { publishCloudflareRuntimeSignal },
       { runAiProviderChangeWatchCycle },
       { runConfiguredGithubInboxWatch },
+      { runFirecrawlMonitorCycle },
+      { firecrawlEventStore },
+      { supabase },
     ] = await Promise.all([
       import('./reconciler.js'),
       import('../services/portfolioVerificationScheduler.js'),
@@ -64,6 +67,9 @@ const composed = composeWorkerHandler(
       import('./cloudflareRuntimeSignal.js'),
       import('../external-use/aiProviderChangeWatchService.js'),
       import('../lib/githubInboxWatch.js'),
+      import('../capabilities/firecrawlObservationRun.js'),
+      import('../capabilities/firecrawlEventStore.js'),
+      import('../lib/supabaseClient.js'),
     ]);
 
     return {
@@ -76,6 +82,7 @@ const composed = composeWorkerHandler(
           mondayOrientationResult,
           cloudflareRuntimeSignalResult,
           aiProviderChangeWatchResult,
+          firecrawlMonitorResult,
           githubInboxWatchResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
@@ -84,6 +91,7 @@ const composed = composeWorkerHandler(
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           publishCloudflareRuntimeSignal(),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
+          runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
           runConfiguredGithubInboxWatch().then((result) => {
             // Worker runtime observation: only the sanitized watch summary is logged.
             // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
@@ -100,6 +108,7 @@ const composed = composeWorkerHandler(
           { name: 'cloudflare-runtime-signal', result: cloudflareRuntimeSignalResult },
           { name: 'ai-provider-change-watch', result: aiProviderChangeWatchResult },
           { name: 'github-inbox-watch', result: githubInboxWatchResult },
+          { name: 'firecrawl-monitor', result: firecrawlMonitorResult },
         ]);
       },
     };
