@@ -13,7 +13,8 @@ Configure dedicated read-only, least-privilege server-side credentials in the ap
 - Granola: FCR_OPERATIONS_GRANOLA_ENABLED=true plus the existing GRANOLA_READ_ENABLED, GRANOLA_API_KEY and GRANOLA_ALLOWED_FOLDER_ID. Counts only from the approved folder's first page; no note content or calendar claims.
 - Runtime metrics: FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN with account analytics read permission; reuses the explicit Worker allowlist, first ten per read. Missing metrics are partial or unavailable. Production invocation metrics are not exhaustive error logs.
 - Stripe: FCR_OPERATIONS_STRIPE_WITNESS_ENABLED=true enables the existing service-role sanitized sync-witness RPC. No direct payment or financial data access; no revenue/payout/settlement proof.
-- GA4: FCR_OPERATIONS_GA4_OAUTH_JSON (dedicated server-side refresh credentials with analytics.readonly) and FCR_OPERATIONS_GA4_PROPERTY_ID. Aggregate active users and sessions only; Facebook and YouTube remain outstanding.
+- GA4: FCR_OPERATIONS_GA4_OAUTH_JSON (dedicated server-side refresh credentials with analytics.readonly) and FCR_OPERATIONS_GA4_PROPERTY_ID. Aggregate active users and sessions only; Facebook remains outstanding. YouTube is separate.
+- YouTube: FCR_OPERATIONS_YOUTUBE_OAUTH_JSON (dedicated yt-analytics.readonly authorization) and FCR_OPERATIONS_YOUTUBE_CHANNEL_ID (exact approved channel). Daily metrics for the seven completed Pacific days; missing days are partial and totals are null. No monetary or individual viewer data. See https://developers.google.com/youtube/analytics/reference/reports/query and https://developers.google.com/youtube/analytics/channel_reports .
 - Calendar: FCR_OPERATIONS_CALENDAR_OAUTH_JSON (dedicated calendar.freebusy scope) and FCR_OPERATIONS_CALENDAR_ID. Only aggregate free/busy interval count, no event details; not a meeting count.
 - No provider mutations, automatic refresh, or public data endpoint.
 
@@ -31,6 +32,6 @@ Run independent, authorized outstanding integration work in parallel where possi
 
 ## Candidate verification
 
-The candidate-only push workflow runs the repository typecheck, lint, full test command, focused operations/authorization tests and the existing founder Home browser proof on the exact branch commit with read-only repository permissions. It does not replace required PR/merge queue checks, use production secrets, publish, or deploy. The operations API distinguishes bounded provider-read completeness from full integration and explicitly lists unimplemented coverage. Current known gaps: complete runtime logs, Stripe revenue/payout/settlement, Facebook and YouTube growth, and calendar meeting counts.
+The candidate-only push workflow runs the repository typecheck, lint, full test command, focused operations/authorization tests and the existing founder Home browser proof on the exact branch commit with read-only repository permissions. It does not replace required PR/merge queue checks, use production secrets, publish, or deploy. The operations API distinguishes bounded provider-read completeness from full integration and explicitly lists unimplemented coverage. Current known gaps: complete runtime logs, Stripe revenue/payout/settlement, Facebook growth, incomplete YouTube observations when applicable, and calendar meeting counts.
 
 The earlier alias Worker preview build failed because Wrangler could not resolve the required Worker name. This is a separate preview-target configuration defect; production settings and routes are not changed by this candidate.

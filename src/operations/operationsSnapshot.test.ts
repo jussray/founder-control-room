@@ -127,3 +127,37 @@ describe('completion boundary and OAuth credentials', () => {
     expect(JSON.stringify(result)).not.toContain(accessToken);
   });
 });
+
+describe('YouTube channel analytics boundary',()=>{
+  const config={FCR_OPERATIONS_YOUTUBE_OAUTH_JSON:JSON.stringify({client_id:'fixture',client_secret:'fixture',refresh_token:'fixture'}),FCR_OPERATIONS_YOUTUBE_CHANNEL_ID:'UC'+'a'.repeat(22)};
+  const headers=['day','views','estimatedMinutesWatched','subscribersGained','subscribersLost'].map(name=>({name}));
+  const days=['2026-11-24','2026-11-25','2026-11-26','2026-11-27','2026-11-28','2026-11-29','2026-11-30'];
+  it('keeps exact channel and Pacific day scope and does not invent missing totals',async()=>{
+    const result=await collectOperations(makeReaders(config,async(url,init)=>{
+      if(url.includes('oauth2.googleapis.com'))return reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/yt-analytics.readonly'});
+      const q=new URL(url);
+      expect(q.origin).toBe('https://youtubeanalytics.googleapis.com');
+      expect(q.searchParams.get('ids')).toBe('channel=='+config.FCR_OPERATIONS_YOUTUBE_CHANNEL_ID);
+      expect(q.searchParams.get('startDate')).toBe(days[0]);
+      expect(q.searchParams.get('endDate')).toBe(days[6]);
+      expect(q.searchParams.get('dimensions')).toBe('day');
+      expect(new Headers(init.headers).get('Authorization')).toBe('Bearer fixture');
+      return reply({columnHeaders:headers,rows:[[days[0],4,5,0,1]]});
+    },undefined,clock),clock);
+    expect(result.sections.youtube.status).toBe('partial');
+    expect(result.sections.youtube.data?.totals).toBeNull();
+    expect(result.sections.youtube.data?.missingDays).toEqual(days.slice(1));
+  });
+  it('returns totals only for all seven observed days',async()=>{
+    const result=await collectOperations(makeReaders(config,async url=>url.includes('oauth2.googleapis.com')?reply({access_token:'fixture',scope:'https://www.googleapis.com/auth/yt-analytics.readonly'}):reply({columnHeaders:headers,rows:days.map(day=>[day,2,3,0,1])}),undefined,clock),clock);
+    expect(result.sections.youtube.status).toBe('observed');
+    expect(result.sections.youtube.data?.totals).toEqual({views:14,estimatedMinutesWatched:21,subscribersGained:0,subscribersLost:7});
+    expect(result.coverageGaps).not.toContain('youtube_growth');
+    expect(result.coverageGaps).toContain('facebook_growth');
+    expect(result.fullyIntegrated).toBe(false);
+  });
+  it('rejects unapproved channel identity without a network request',async()=>{
+    const result=await collectOperations(makeReaders({...config,FCR_OPERATIONS_YOUTUBE_CHANNEL_ID:'MINE'},async()=>{throw Error('unexpected request');}),clock);
+    expect(result.sections.youtube.status).toBe('not_configured');
+  });
+});

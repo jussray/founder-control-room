@@ -5,7 +5,7 @@ type Json = Record<string, unknown>;
 type Fetcher = (url: string, init: RequestInit) => Promise<Response>;
 type ReadResult = { data: Json; partial?: boolean };
 type Reader = (() => Promise<ReadResult>) | null;
-const keys = ['linear', 'vercel', 'cloudflare', 'runtimeErrors', 'github', 'stripe', 'growth', 'calendar', 'granola'] as const;
+const keys = ['linear', 'vercel', 'cloudflare', 'runtimeErrors', 'github', 'stripe', 'growth', 'youtube', 'calendar', 'granola'] as const;
 type Key = typeof keys[number];
 type Section = { status: 'observed' | 'partial' | 'unavailable' | 'not_configured'; data: Json | null; observedAt: string | null };
 function record(v: unknown): Json {
@@ -127,6 +127,31 @@ export function makeReaders(env: Env, fetcher: Fetcher = fetch, stripeWitness?: 
       const metadata = body.metadata && typeof body.metadata === 'object' ? record(body.metadata) : {};
       return { data:{activeUsers:values[0],sessions:values[1],scope:'One approved GA4 property, previous seven completed property-local days; excludes Facebook and YouTube'},partial:metadata.subjectToThresholding===true || (Array.isArray(metadata.samplingMetadatas)&&metadata.samplingMetadatas.length>0) };
     } : null,
+    youtube: env.FCR_OPERATIONS_YOUTUBE_OAUTH_JSON && /^UC[A-Za-z0-9_-]{22}$/.test(env.FCR_OPERATIONS_YOUTUBE_CHANNEL_ID ?? '') ? async () => {
+      const token = await googleReadToken(env.FCR_OPERATIONS_YOUTUBE_OAUTH_JSON ?? '',fetcher,'https://www.googleapis.com/auth/yt-analytics.readonly');
+      const channel = env.FCR_OPERATIONS_YOUTUBE_CHANNEL_ID ?? '';
+      // YouTube days are Pacific dates; request the seven completed days.
+      const parts = new Intl.DateTimeFormat('en-US',{timeZone:'America/Los_Angeles',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(now());
+      const datePart = (type:string) => Number(parts.find(p=>p.type===type)?.value);
+      const today = Date.UTC(datePart('year'),datePart('month')-1,datePart('day'));
+      const dates = Array.from({length:7},(_,i)=>new Date(today-(7-i)*86400000).toISOString().slice(0,10));
+      const names = ['views','estimatedMinutesWatched','subscribersGained','subscribersLost'];
+      const params = new URLSearchParams({ids:'channel=='+channel,startDate:dates[0],endDate:dates[6],dimensions:'day',metrics:names.join(','),sort:'day'});
+      const body = await request(fetcher,'https://youtubeanalytics.googleapis.com/v2/reports?'+params,{headers:{Authorization:'Bearer '+token}});
+      if(rows(body.columnHeaders).map(x=>x.name).join(',')!==['day',...names].join(',')) throw new Error('YouTube header mismatch');
+      if(!Array.isArray(body.rows)||body.rows.length===0) throw new Error('YouTube observation missing');
+      const seen = new Set<string>();
+      const observations = body.rows.map((value:unknown)=>{
+        if(!Array.isArray(value)||value.length!==5||typeof value[0]!=='string'||!dates.includes(value[0])||seen.has(value[0]))throw new Error('invalid YouTube day');
+        const day=value[0];
+        seen.add(day);
+        return {day,views:metric(value[1]),estimatedMinutesWatched:metric(value[2]),subscribersGained:metric(value[3]),subscribersLost:metric(value[4])};
+      });
+      const complete=seen.size===dates.length;
+      // Never turn missing days into zeros or relabel an incomplete sum.
+      const total = complete ? Object.fromEntries(names.map(name=>[name,observations.reduce((sum,row)=>sum+row[name as keyof Omit<typeof row,'day'>],0)])) : null;
+      return {data:{channelId:channel,window:{start:dates[0],end:dates[6],timeZone:'America/Los_Angeles'},observations,totals:total,missingDays:dates.filter(d=>!seen.has(d)),scope:'Authorized channel daily analytics; views, watch time and subscription counts only; not revenue or cross-account totals'},partial:!complete};
+    } : null,
     calendar: env.FCR_OPERATIONS_CALENDAR_OAUTH_JSON && env.FCR_OPERATIONS_CALENDAR_ID ? async () => {
       const token = await googleReadToken(env.FCR_OPERATIONS_CALENDAR_OAUTH_JSON ?? '',fetcher,'https://www.googleapis.com/auth/calendar.freebusy');
       const start=now(),end=new Date(start.getTime()+7*86400000);
@@ -162,7 +187,7 @@ export async function collectOperations(readers: Record<Key, Reader>, now = () =
     }
   }));
   const sections = Object.fromEntries(entries) as Record<Key, Section>;
-  const coverageGaps = ['stripe_revenue_payouts_settlement', 'facebook_youtube_growth', 'calendar_meeting_counts', 'complete_runtime_error_logs'];
+  const coverageGaps = ['stripe_revenue_payouts_settlement', 'facebook_growth', ...(sections.youtube.status === 'observed' ? [] : ['youtube_growth']), 'calendar_meeting_counts', 'complete_runtime_error_logs'];
   return {
     schema: 'fcr/operations@1',
     sections,

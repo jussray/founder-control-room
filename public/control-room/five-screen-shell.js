@@ -348,7 +348,7 @@ function mountOperationsDashboard(mount) {
   const button = panel.querySelector('[data-operations-refresh]');
   const status = panel.querySelector('[data-operations-status]');
   const results = panel.querySelector('[data-operations-results]');
-  const labels = { linear:'Linear', vercel:'Vercel', cloudflare:'Cloudflare', runtimeErrors:'Runtime errors', github:'GitHub', stripe:'Stripe', growth:'Growth', calendar:'Calendar', granola:'Granola' };
+  const labels = { linear:'Linear', vercel:'Vercel', cloudflare:'Cloudflare', runtimeErrors:'Runtime errors', github:'GitHub', stripe:'Stripe', growth:'Website growth (GA4)', youtube:'YouTube analytics', calendar:'Calendar', granola:'Granola' };
   button.addEventListener('click', async () => {
     button.disabled = true;
     results.replaceChildren();
