@@ -365,7 +365,9 @@
       "jussray/Juss-beautiful-hair-",
       "jussray/jbh-private"
     ],
-    "appliesOnlyTo": "individually registered Juss & Co. digital subscription products after founder-approved recurring prices and verified billing gates",
+    "appliesOnlyTo": "individually registered Juss & Co. digital subscription products after founder-approved recurring prices and verified billing gates; excludes separately governed family products",
+    "familyMerchantIsolationRequired": true,
+    "familyProductPolicy": "Se’kret Bip, Bip Jr and Parent Bridge remain denied by this company guard, including when guardian consent is present. No separate merchant is presumed verified.",
     "existingSubscriptionsUnchanged": true,
     "freeTiersPreserved": true,
     "adultOrGuardianBillingRequired": true,

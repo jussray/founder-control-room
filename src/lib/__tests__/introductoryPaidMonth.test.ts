@@ -126,8 +126,22 @@ describe('portfolio $1 paid introductory month', () => {
     });
     expect(assessIntroductoryPaidMonth(bip).blockers)
       .toContain('guardian_billing_consent_unverified');
-    expect(assessIntroductoryPaidMonth({ ...bip, guardianBillingConsentVerified: true })
-      .readyForSandboxVerification).toBe(true);
+    const isolated = assessIntroductoryPaidMonth({ ...bip, guardianBillingConsentVerified: true });
+    expect(isolated.blockers).toContain('separate_family_merchant_required');
+    expect(isolated.readyForSandboxVerification).toBe(false);
+    expect(isolated.allowLiveCheckout).toBe(false);
+    expect(isolated.couponAmountOffCents).toBeNull();
+  });
+
+  it.each([
+    ['parent portal repository', { repositoryFullName: 'jussray/Sekret-Bip-Parents' }],
+    ['family brand', { brandName: "Se'kret Bip" }],
+  ])('denies a family identity using a spoofed software key: %s', (_name, overrides) => {
+    const result = assessIntroductoryPaidMonth(eligible({ ...overrides, guardianBillingConsentVerified: true }));
+    expect(result.blockers).toContain('separate_family_merchant_required');
+    expect(result.readyForSandboxVerification).toBe(false);
+    expect(result.allowLiveCheckout).toBe(false);
+    expect(result.couponAmountOffCents).toBeNull();
   });
 
   it('rejects a fixed day duration, non-USD currency and an unapproved $1 renewal', () => {

@@ -66,6 +66,17 @@ function isHairStoreIdentity(input: IntroductoryMonthCandidate): boolean {
     || brand === 'jbh';
 }
 
+// Family products cannot inherit the company merchant lane, even with guardian consent.
+const FAMILY_IDENTITIES = new Set([
+  'sekretbip', 'sekretbipparents', 'sekretbipparentbridge', 'bip', 'bipjr', 'parentbridge',
+]);
+
+function isFamilyProductIdentity(input: IntroductoryMonthCandidate): boolean {
+  const compact = (value: string): string => normalize(value).replace(/[^a-z0-9]/g, '');
+  const repoName = input.repositoryFullName.split('/').pop() ?? '';
+  return [input.productKey, repoName, input.brandName].some(value => FAMILY_IDENTITIES.has(compact(value)));
+}
+
 export interface IntroductoryMonthCandidate {
   /** Server-resolved canonical product identity; never accept client strings. */
   productKey: string;
@@ -119,6 +130,7 @@ export function assessIntroductoryPaidMonth(
 
   // Deny hair store first, even if the caller spoofs another product key.
   if (isHairStoreIdentity(input)) blockers.push('hair_store_permanently_excluded');
+  if (isFamilyProductIdentity(input)) blockers.push('separate_family_merchant_required');
   if (!registeredRepo) blockers.push('product_not_registered');
   else if (actualRepo !== normalize(registeredRepo)) blockers.push('product_repository_mismatch');
   if (!input.brandName.trim()) blockers.push('brand_identity_missing');
