@@ -136,8 +136,27 @@ export function validateSnapshotsAndExemptions(bundle, live) {
 // validation time. No hardcoded count exists anywhere in this module.
 export function validateInventory(registry, live) {
   const errors = [];
-  const liveNames = new Set((live?.inventory ?? []).map((r) => r.name));
-  const regNames = new Set((registry.repositories ?? []).map((r) => r.name));
+  function collect(rows, side) {
+    const names = new Set();
+    if (!Array.isArray(rows) || rows.length === 0) {
+      errors.push(err(`${side}_INVENTORY_INVALID`, `${side} inventory must be a nonempty array`));
+      return names;
+    }
+    for (const row of rows) {
+      const name = row?.name;
+      if (typeof name !== "string" || !name || name.trim() !== name) {
+        errors.push(err(`${side}_REPO_INVALID`, `${side} inventory contains an invalid repository name`));
+        continue;
+      }
+      if (names.has(name)) {
+        errors.push(err(`${side}_REPO_DUPLICATE`, `${side} inventory repeats "${name}"`, name));
+      }
+      names.add(name);
+    }
+    return names;
+  }
+  const liveNames = collect(live?.inventory, "LIVE");
+  const regNames = collect(registry?.repositories, "REGISTRY");
   for (const name of liveNames) {
     if (!regNames.has(name)) errors.push(err("REPO_MISSING_FROM_REGISTRY", `"${name}" is live but absent from the registry`, name));
   }
