@@ -1,3 +1,4 @@
+import { collectCloudflareBuild } from './cloudflareBuildObservation.js';
 /** Read-only review kernel. Adapter observations are not independent proof or authority. */
 type Registry = Readonly<Record<string, string>>;
 const phases = ['local_test', 'ci_check', 'source_inspection', 'deployment_observation', 'runtime_observation'] as const;
@@ -44,4 +45,10 @@ export function buildReviewPacket(p: Plan, observations: readonly unknown[]) {
     return [phase, tied.every(row => row.outcome === latest.outcome) ? latest.outcome : 'blocked'];
   })) as Record<Phase, Outcome>;
   return { project: p.project, repo: p.repo, head: p.head, artifact: p.artifact, gates, evidenceTrust: 'adapter_reported_only' as const, authority: 'none' as const, activation: false as const };
+}
+
+/** The configured server caller supplies the provider target and token; no release authority is inferred. */
+export async function reviewWithCloudflareBuild(p: Plan, observations: readonly unknown[], target: Parameters<typeof collectCloudflareBuild>[1], token: string, fetcher: typeof fetch = fetch) {
+  const packet = buildReviewPacket(p, observations);
+  return { ...packet, providerBuild: await collectCloudflareBuild(p, target, token, fetcher) };
 }
