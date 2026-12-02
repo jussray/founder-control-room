@@ -348,6 +348,12 @@ npx playwright test e2e/cloudflare-reasoning.spec.ts
 
 The browser/API suite verifies the public-safe contract, founder protection, absence of credential leakage, presence of the implementation stack, and absence of an accidental deployment endpoint. Unit tests verify exact-commit reasoning, stale evidence, duplicate authority, authentication failures, runtime failure, rollback preparation, first-principles deletion/simplification output, and approval boundaries.
 
+## Deploy authority credential-shape and secret-name receipts
+
+The canonical manual `Deploy` workflow has one `authority-gate`. Its bounded preflight writes a credential-shape classification to `$RUNNER_TEMP/fcr-deploy-credential-shape.json` before attempting a provider-held Worker secret-name readback at `$RUNNER_TEMP/fcr-worker-secret-names.json`. The latter is a Cloudflare-provided list of names only; neither artifact should include credential values. The gate's unconditional artifact-upload step retains files that exist for 90 days, including when preflight exits unsuccessfully. If there are no files because execution stopped earlier, GitHub emits a missing-file warning rather than claiming successful evidence capture.
+
+A credential-transport failure is not proof that a provider secret is absent. Names-only readback, workflow YAML validity, preview deployment, and exact-head CI each establish different evidence. Only a separately authorized manual production dispatch and observed artifact readback can prove this upload occurred in a real authority run. This observability change does not add a second deploy path, mutate Cloudflare configuration, or authorize secret rotation.
+
 ## OAuth consent browser-origin boundary
 
 For an external connector's authorization request, the Pages edge redirects only www consent GET navigation to canonical `https://foundercontrolroom.org/oauth/consent`, preserving the query string. On the apex, Pages forwards the consent GET, API-owned assets, and protected consent POST through its existing `FCR_API` service binding without changing the browser origin. The browser's host-only founder cookie and same-tab authorization ID therefore remain on the configured Pages origin; the API service still performs authentication, CSRF enforcement, and the server-to-Supabase consent request. Pages must never serve the consent assets from public `ASSETS` or mint its own founder authority. Full acceptance requires current Supabase OAuth settings, Access routing readback, a real authenticated consent decision, and a subsequent scoped MCP tool receipt; source testing is not deployment proof.
@@ -373,3 +379,17 @@ The production Cloudflare credential diagnostic is founder-dispatched only. It c
 ## Live exact-SHA proof propagation window
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
+
+
+### JussPay commerce observations (source candidate)
+
+`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+
+### Firecrawl public-source observation (inactive candidate)
+
+`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority. The existing Worker cron can invoke the bounded daily monitor only when both enablement flags are true; it shares the manual path's durable per-target daily claim. No new production schedule, credential or deployment is established by this source change. Runtime evidence and an approved activation are required before promotion.
+
+## Operations dashboard optional runtime bindings (source candidate)
+
+The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.

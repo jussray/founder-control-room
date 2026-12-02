@@ -1,13 +1,7 @@
 name: AI Skills README paths
 on:
   pull_request:
-    paths:
-      - '.ai-skills/**'
-      - 'src/lib/founderControlDecision.ts'
-      - 'scripts/verify-ai-skills-readme-paths.mjs'
-      - 'test/verify-ai-skills-readme-paths.test.mjs'
-      - '.github/workflows/ai-skills-readme-paths.yml'
-      - 'package.json'
+    branches: [main]
   push:
     paths:
       - '.ai-skills/**'
@@ -18,6 +12,12 @@ on:
       - 'package.json'
 permissions:
   contents: read
+
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 env:
   EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 jobs:

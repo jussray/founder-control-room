@@ -1,5 +1,9 @@
 # Founder Control Room Global AI Contract
 
+## Merge-group exact-candidate proof boundary
+
+For a GitHub `merge_group` `checks_requested` run, the canonical `.github/workflows/ci.yml` must check out and verify `github.event.merge_group.head_sha`, not reuse the ordinary pull-request head as queue proof. Its Documentation Truth, Test Discovery, and Migration Lint jobs must use `github.event.merge_group.base_sha` for the reviewed range and keep their SHA/ancestry fail-closed checks; ordinary PR events continue to resolve the live target and push events continue to use push-before. Agents must require live provider evidence that Required Gate and Playwright ran on the combined queue candidate with the correct required-check identities before claiming merge readiness. Workflow source, an auto-merge selection, or a green predecessor cannot authorize merge, deployment, or production status.
+
 ## Simulator editing boundary
 
 A Founder OS stage can describe a bounded edit, but must never carry founder session credentials, a raw GitHub token, inherited approval, or authority to merge and deploy. The existing FCR founder-authenticated mission patch route must reread current repository and mission state, branch SHA, original provider files, staged SHA-256 hashes and the idempotency ledger before a write. Local test results and an exported request are not provider commit or production proof.
@@ -308,3 +312,14 @@ For `main` pull requests, `.github/workflows/ci.yml` remains the load-bearing ow
 ## November 15, 2026 — Worker `[vars]`/secret collision gate
 
 Production Deploy and canonical Worker Reconcile authority gates must keep `scripts/verify-worker-var-secret-collisions.mjs` after the name-only `wrangler secret list` readback and before any mutation job. A collision is a founder decision (remove the secret or the var), never something an agent resolves by deleting or rewriting provider secrets. Passing the gate is name-disjointness evidence only, not deploy, credential or runtime proof.
+
+**Documentation Truth preflight:** retain the attempted-head BLOCKED receipt when a failed standalone gate cannot produce its normal report; do not reinterpret stale ancestry or missing verification as permission to merge or deploy.
+
+For user-facing implementation and release review, use Product Design and Font Pairing when available and relevant. Preserve each product's existing approved brand, assets and typography; preview alternatives without replacing the canonical identity. Review actual desktop/mobile screenshots, text hierarchy, contrast, zoom, wrapping, keyboard and error states before visual signoff. A font specimen or source inspection alone is not accessibility or browser proof. Do not block backend-only repairs on visual exploration.
+
+**FCR is a builder first.** For an authorized build or repair, identify the existing implementation, route to the relevant installed skills and connected plugins (including GitHub for repository changes, Product Design and Font Pairing for user-facing work, and Game Development Studio for game asset/rendering work), implement the smallest complete reversible change, run exact-candidate tests, preserve evidence, and advance through the established review and release gates. Research and audits are inputs to implementation, not substitutes for it. Use independent parallel lanes for disjoint work; serialize shared branch or production mutations, and reread the live base and head before each write. Use only relevant tools, not every plugin indiscriminately. For games, implement original or license-verified assets, physically plausible lighting, materials, characters and environments in the actual game renderer, not a static backdrop; verify playable captures and performance separately. Never copy proprietary game assets without permission or interpret a workflow preference as authority to spend, publish, delete, activate payments, bypass protections or deploy unverified code.
+
+
+### Public vs private FCR front door (#1002)
+
+FCR's public homepage, legitimate customer signup and public product discovery must remain available without a founder session. Founder Control Room, privileged bridge/API and admin operations must remain behind both Cloudflare Access policy and application identity checks. A public Site resource token is not interchangeable with founder authentication. Deployment and Access provider state require independent exact-live checks.

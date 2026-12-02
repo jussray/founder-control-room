@@ -27,6 +27,59 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
 
 jobs:
+  # This job deliberately has NO GitHub Environment. It tests the repository/org
+  # Actions secret independently, before the production-environment job resolves
+  # a same-named environment secret. No Worker mutation occurs here.
+  repository-secret-probe:
+    name: Verify repository Actions secret independently
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    env:
+      EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+    steps:
+      - name: Checkout exact approved commit
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.expected_head_sha }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Validate and verify repository-level Cloudflare token
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "${CLOUDFLARE_API_TOKEN:-}" ]]; then
+            echo '::error title=Repository Actions secret unavailable::CLOUDFLARE_API_TOKEN is empty in a job without a GitHub Environment. Check repository Actions secret visibility; do not expose or rotate the value based on this message.'
+            exit 1
+          fi
+          python3 - <<'PY'
+          import os
+          import sys
+          token = os.environ.get("CLOUDFLARE_API_TOKEN", "")
+          try:
+              token.encode("ascii")
+          except UnicodeEncodeError:
+              print("::error title=Repository Actions secret malformed::The repository-level CLOUDFLARE_API_TOKEN contains non-ASCII characters. The value was not printed.")
+              sys.exit(1)
+          if any(ord(char) < 33 or ord(char) > 126 or char.isspace() for char in token):
+              print("::error title=Repository Actions secret malformed::The repository-level CLOUDFLARE_API_TOKEN contains whitespace or non-printable characters. The value was not printed.")
+              sys.exit(1)
+          if token.lower().startswith("bearer ") or token.startswith("CLOUDFLARE_API_TOKEN="):
+              print("::error title=Repository Actions secret malformed::Store only the raw Cloudflare token, without a Bearer prefix or NAME=value wrapper.")
+              sys.exit(1)
+          print("Repository-level Actions secret has a header-safe shape; value not printed.")
+          PY
+          ACCOUNT_ID="$(sed -nE 's/^account_id[[:space:]]*=[[:space:]]*"([0-9a-f]+)"[[:space:]]*$/\1/p' wrangler.worker.toml | head -n 1)"
+          if [[ ! "$ACCOUNT_ID" =~ ^[0-9a-f]{32}$ ]]; then
+            echo '::error title=Invalid Worker account authority::wrangler.worker.toml must declare a 32-character lowercase Cloudflare account_id.'
+            exit 1
+          fi
+          bash scripts/verify-cloudflare-token.sh "$ACCOUNT_ID"
+
   authority-gate:
     name: Worker Reconcile Authority and Exact-Head Gate
     runs-on: ubuntu-latest
@@ -260,7 +313,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment: production
-    needs: authority-gate
+    needs: [authority-gate, repository-secret-probe]
     steps:
       - uses: actions/checkout@v4
         with:
