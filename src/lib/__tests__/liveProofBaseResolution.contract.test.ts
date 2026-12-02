@@ -174,3 +174,40 @@ describe('live-base shell behavior against real local Git repositories', () => {
     });
   });
 });
+
+
+describe('standalone Documentation Truth failure receipts', () => {
+  it('retains a blocked receipt without replacing an existing verifier report', () => {
+    const lines = documentationTruth.split('\n');
+    const start = lines.indexOf('      - name: Retain blocked receipt when verification did not finish');
+    expect(start).toBeGreaterThan(-1);
+    expect(lines[start + 1]).toBe('        if: failure()');
+    const runIndex = lines.indexOf('        run: |', start);
+    const script: string[] = [];
+    for (const line of lines.slice(runIndex + 1)) {
+      if (line && !line.startsWith('          ')) break;
+      script.push(line.slice(10));
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'fcr-doc-blocked-'));
+    try {
+      const file = join(dir, 'artifacts', 'documentation-truth-report.json');
+      const head = 'a'.repeat(40);
+      const run = (sha: string) => spawnSync('bash', ['-c', script.join('\n')], {
+        cwd: dir, encoding: 'utf8', env: { ...process.env, EXPECTED_HEAD_SHA: sha },
+      });
+      expect(run(head).status).toBe(0);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+        status: 'BLOCKED', expectedHeadSha: head, verificationCompleted: false, failureCount: 1,
+      });
+      const existing = '{"status":"DRIFT","failureCount":2}';
+      writeFileSync(file, existing);
+      expect(run(head).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(existing);
+      rmSync(file);
+      expect(run('invalid"head').status).toBe(0);
+      expect(JSON.parse(readFileSync(file, 'utf8')).expectedHeadSha).toBe('unknown');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+});

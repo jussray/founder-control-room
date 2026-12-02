@@ -5,13 +5,15 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  merge_group:
+    types: [checks_requested]
 
 permissions:
   contents: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
 
 concurrency:
   group: fcr-ci-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
@@ -90,6 +92,23 @@ jobs:
         run: npm test
         env:
           NODE_ENV: test
+          FCR_SCALABILITY_RECEIPT: '1'
+      - name: Upload synthetic scalability receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fcr-scalability-smoke-receipt
+          path: fcr-scalability-smoke-receipt.json
+          if-no-files-found: error
+          retention-days: 14
+      - name: Verify site identity, wiring and customer tenancy defaults
+        run: node --experimental-strip-types --test tests/command-center-site-access.test.mjs tests/command-center-site-wiring.test.mjs tests/fcr-public-tenancy-migration.test.mjs tests/command-center-neon-preview-contract.test.mjs
+      - name: Verify guarded terminal and AI skill contracts (required)
+        run: |
+          npm run verify:terminal-contract
+          npm run verify:juss-flow
+          npm run verify:production-authority
+          npm run verify:ai-skills
 
   e2e:
     name: Playwright e2e
@@ -154,8 +173,22 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
         with:
           python-version: '3.11'
+      - name: Install PyYAML for workflow YAML guard
+        run: python3 -m pip install --disable-pip-version-check PyYAML==6.0.2
+      - name: Verify every workflow file parses as YAML
+        run: python3 scripts/verify_workflow_yaml.py .
       - name: Run Python unit tests
-        run: python3 -m unittest scripts.test_whoami scripts.test_capability_receipt scripts.test_linkedin_analytics_continuity -v
+        run: python3 -m unittest scripts.test_whoami scripts.test_capability_receipt scripts.test_linkedin_analytics_continuity scripts.test_verify_workflow_yaml -v
+      - name: Run runtime-kernel receipt checker tests
+        run: python3 -m unittest discover -s systems/skills/local-runtime-kernel/scripts -p 'test_check_receipt.py' -v
+      - name: Run Juss OS export conformance
+        run: |
+          python3 -m compileall -q skills/juss-authored/juss-os/scripts
+          (cd skills/juss-authored/juss-os/scripts && python3 -m unittest -v test_modes.py test_evidence_ledger.py)
+      - name: Run exported receipt regression tests
+        run: python3 -m unittest discover -s skills/juss-authored/tests -p 'test_*.py' -v
+      - name: Verify complete export SHA-256 inventory
+        run: python3 skills/juss-authored/scripts/verify_inventory.py skills/juss-authored
 
   rls-contract:
     name: RLS migration contract
@@ -209,6 +242,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
         run: |
           set -euo pipefail
@@ -217,6 +251,8 @@ jobs:
             test -n "$BASE_REF"
             git check-ref-format "refs/heads/${BASE_REF}"
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            live_base_sha="$MERGE_GROUP_BASE_SHA"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -278,6 +314,8 @@ jobs:
           node --test scripts/provider-credential-contract.node-test.mjs
           node --test scripts/reconcile-cloudflare-access-public-zone.node-test.mjs
           node --test scripts/fcr-cloudflare-bridge-contract.node-test.mjs
+          node --test scripts/verify-worker-var-secret-collisions.node-test.mjs
+          node scripts/verify-worker-var-secret-collisions.mjs --config wrangler.worker.toml
 
   test-discovery:
     name: Test discovery ratchet
@@ -300,6 +338,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
         run: |
           set -euo pipefail
@@ -308,6 +347,8 @@ jobs:
             test -n "$BASE_REF"
             git check-ref-format "refs/heads/${BASE_REF}"
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            live_base_sha="$MERGE_GROUP_BASE_SHA"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -356,6 +397,7 @@ jobs:
         env:
           EVENT_NAME: ${{ github.event_name }}
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
         run: |
           set -euo pipefail
@@ -365,6 +407,8 @@ jobs:
             test -n "$BASE_REF"
             git check-ref-format "refs/heads/${BASE_REF}"
             base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            base_sha="$MERGE_GROUP_BASE_SHA"
           else
             base_sha="$PUSH_BEFORE_SHA"
           fi
