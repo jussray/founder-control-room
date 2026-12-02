@@ -64,6 +64,8 @@
     "verify:goalfix": "vitest run src/goalfix/__tests__/engine.test.ts src/goalfix/__tests__/intent.test.ts src/goalfix/__tests__/skillRuntime.test.ts src/goalfix/__tests__/stagnation.test.ts src/http/routes/__tests__/goalfix.integration.test.ts src/http/routes/__tests__/goalfix.refresh.integration.test.ts",
     "verify:mirror": "vitest run src/http/routes/__tests__/mirror.integration.test.ts",
     "verify:mirror-contract": "node scripts/verify-mirror-and-fact-check-contract.mjs",
+    "verify:evidence-contract": "npm --prefix packages/evidence-contract test",
+    "verify:release-gate": "npm --prefix packages/release-gate test",
     "proof:goalfix": "npm run build && node e2e/goalfix-proof.mjs && node e2e/goalfix-same-sha-proof.mjs",
     "verify:test-discovery": "node scripts/verify-test-discovery.mjs",
     "generate:worker-types": "node -e \"require('node:fs').mkdirSync('.wrangler/types',{recursive:true})\" && wrangler types .wrangler/types/worker-configuration.d.ts --config wrangler.worker.toml --env-interface FcrWorkerEnv --include-env=false",
