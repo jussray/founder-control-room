@@ -341,6 +341,61 @@ async function apiJson(path) {
   return unwrapApiData(await response.json());
 }
 
+function mountOperationsDashboard(mount) {
+  const template = document.createElement('template');
+  template.innerHTML = '<section class="panel" aria-labelledby="operations-heading"><div class="panel-head"><h2 id="operations-heading">Operations</h2><button type="button" data-operations-refresh>Refresh provider data</button></div><p role="status" data-operations-status>Not read. Refresh to request current provider evidence.</p><div data-operations-results></div></section>';
+  const panel = template.content.firstElementChild;
+  const button = panel.querySelector('[data-operations-refresh]');
+  const status = panel.querySelector('[data-operations-status]');
+  const results = panel.querySelector('[data-operations-results]');
+  const labels = { linear:'Linear', vercel:'Vercel', cloudflare:'Cloudflare', runtimeErrors:'Invocation error metrics', errorLogs:'Error telemetry', github:'GitHub', stripe:'Stripe', growth:'Website growth (GA4)', youtube:'YouTube analytics', facebook:'Facebook Page media views', calendar:'Calendar availability', meetings:'Scheduled work meetings', granola:'Granola' };
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    results.replaceChildren();
+    status.textContent = 'Reading configured providers…';
+    try {
+      const snapshot = await apiJson('/dashboard/operations');
+      if (snapshot?.schema !== 'fcr/operations@1' || !snapshot.sections) throw new Error('Unexpected response');
+      if (!panel.isConnected) return;
+      let allObserved = true;
+      for (const [key, label] of Object.entries(labels)) {
+        const section = snapshot.sections[key];
+        const card = document.createElement('section');
+        const heading = document.createElement('h3');
+        heading.textContent = label;
+        const message = document.createElement('p');
+        const state = ['observed','partial','unavailable','not_configured'].includes(section?.status) ? section.status : 'unavailable';
+        allObserved &&= state === 'observed';
+        card.dataset.truth = state;
+        message.textContent = state.replaceAll('_',' ') + (section?.observedAt ? ' · ' + section.observedAt : '');
+        card.append(heading, message);
+        if ((state === 'observed' || state === 'partial') && section?.data) {
+          const details = document.createElement('pre');
+          details.style.whiteSpace = 'pre-wrap';
+          details.style.overflowWrap = 'anywhere';
+          details.textContent = JSON.stringify(section.data, null, 2);
+          card.append(details);
+        }
+        results.append(card);
+      }
+      const gaps = Array.isArray(snapshot.coverageGaps) ? snapshot.coverageGaps : [];
+      status.textContent = allObserved
+        ? 'Bounded provider reads observed. Full integration and release proof remain unverified.'
+        : 'Integration incomplete: one or more providers lack complete current evidence.';
+      if (gaps.length) {
+        const note = document.createElement('p');
+        note.textContent = 'Outstanding coverage: ' + gaps.map(gap => String(gap).replaceAll('_',' ')).join('; ');
+        results.append(note);
+      }
+    } catch {
+      status.textContent = 'Provider dashboard unavailable. No live data verified.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  mount.append(panel);
+}
+
 function mountFounderChat(home, content) {
   const chatPanel = content.querySelector('[data-home-founder-chat]');
   if (!(chatPanel instanceof HTMLElement)) return false;
@@ -408,10 +463,12 @@ async function renderHome(home, content) {
       button.addEventListener('click', () => setLocation(button.dataset.homeTarget));
     });
     mountFounderChat(home, content);
+    mountOperationsDashboard(home);
   } catch (error) {
     if (token !== homeLoadToken || locationState.screen !== 'home') return;
     home.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
     mountFounderChat(home, content);
+    mountOperationsDashboard(home);
   }
 }
 

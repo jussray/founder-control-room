@@ -184,6 +184,11 @@ function startServer(mode) {
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
+      '/dashboard/operations': {schema:'fcr/operations@1',sections:{
+        linear:{status:'observed',observedAt:iso(0),data:{openCount:4,issues:[]}},
+        vercel:{status:'partial',observedAt:iso(0),data:{counts:{ready:7,failed:0,canceled:6,other:0}}},
+        stripe:{status:'not_configured',data:null,observedAt:null}
+      }},
       '/dashboard/activity': { activity: FIXTURE.activity },
       '/dashboard/costs': FIXTURE.costs,
       '/dashboard/jusspay-observations': {state:'no_observations',scope:'latest_ingested_receipts',currency:'usd',receiptCount:0,availableReceiptCount:0,partial:false,newestObservedAt:null,observedGrossMinor:null,paymentOrders:0,refundHoldOrders:0,disputeHoldOrders:0,netRevenueMinor:null,settlementVerified:false,byProduct:[]},
@@ -282,6 +287,11 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'unread data is never presented as an observed metric');
     release();
     await page.waitForSelector('.founder-home-grid',{state:'visible',timeout:15000});
+    await page.locator('.founder-home [data-operations-refresh]').click();
+    await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
+    assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
+    assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
+    assert((await page.locator('[data-operations-results] [data-truth=not_configured]').count())===1,'Unconfigured provider is explicit');
     const cards=await page.locator('.founder-home-card').allInnerTexts();
     assert(cards.length===4,'Home exposes exactly four summary metrics');
     assert(cards[0].includes('Projects')&&cards[0].includes(String(FIXTURE.projects.length)),
