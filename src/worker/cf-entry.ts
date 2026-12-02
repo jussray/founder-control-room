@@ -55,6 +55,10 @@ const composed = composeWorkerHandler(
       { publishCloudflareRuntimeSignal },
       { runAiProviderChangeWatchCycle },
       { runConfiguredGithubInboxWatch },
+      { runFounderNotificationDeliveryCycle },
+      { runFirecrawlMonitorCycle },
+      { firecrawlEventStore },
+      { supabase },
     ] = await Promise.all([
       import('./reconciler.js'),
       import('../services/portfolioVerificationScheduler.js'),
@@ -64,6 +68,10 @@ const composed = composeWorkerHandler(
       import('./cloudflareRuntimeSignal.js'),
       import('../external-use/aiProviderChangeWatchService.js'),
       import('../lib/githubInboxWatch.js'),
+      import('../services/founderNotificationDelivery.js'),
+      import('../capabilities/firecrawlObservationRun.js'),
+      import('../capabilities/firecrawlEventStore.js'),
+      import('../lib/supabaseClient.js'),
     ]);
 
     return {
@@ -76,7 +84,9 @@ const composed = composeWorkerHandler(
           mondayOrientationResult,
           cloudflareRuntimeSignalResult,
           aiProviderChangeWatchResult,
+          firecrawlMonitorResult,
           githubInboxWatchResult,
+          founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
           runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
@@ -84,6 +94,7 @@ const composed = composeWorkerHandler(
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           publishCloudflareRuntimeSignal(),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
+          runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
           runConfiguredGithubInboxWatch().then((result) => {
             // Worker runtime observation: only the sanitized watch summary is logged.
             // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
@@ -91,6 +102,7 @@ const composed = composeWorkerHandler(
             if (result.status === 'blocked') throw new Error('github_inbox_watch_blocked:' + result.reason);
             return result;
           }),
+          runFounderNotificationDeliveryCycle(),
         ]);
         assertScheduledTaskResults([
           { name: 'reconciler', result: reconcilerResult },
@@ -100,6 +112,8 @@ const composed = composeWorkerHandler(
           { name: 'cloudflare-runtime-signal', result: cloudflareRuntimeSignalResult },
           { name: 'ai-provider-change-watch', result: aiProviderChangeWatchResult },
           { name: 'github-inbox-watch', result: githubInboxWatchResult },
+          { name: 'founder-notification-delivery', result: founderNotificationResult },
+          { name: 'firecrawl-monitor', result: firecrawlMonitorResult },
         ]);
       },
     };

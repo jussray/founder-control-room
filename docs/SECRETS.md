@@ -443,3 +443,38 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 - Required by the canonical Founder Control Room Cloudflare Worker for the bounded Muse provider adapter.
 - Store the value only as a provider-held Cloudflare Worker secret; never commit, print, echo, attach, or include it in proof artifacts.
 - Source declaration or documentation proves the required secret name only. Live presence requires a successful provider-side secret-name readback, and successful Council/Muse operation requires a separate authenticated runtime receipt.
+
+## Founder-only operations dashboard (candidate)
+
+All names below are optional provider-held Worker bindings, not evidence of installed credentials. Configure only after explicit scope approval; no values in Git or browser assets. Use separate read-only identities; do not reuse publishing, deploy, or ChatGPT connection credentials. See [Operations integration acceptance](OPERATIONS_INTEGRATION.md) for scopes, bounds and required runtime evidence.
+
+- `FCR_OPERATIONS_CALENDAR_ID`
+- `FCR_OPERATIONS_CALENDAR_OAUTH_JSON`
+- `FCR_OPERATIONS_CF_LOGS_DATASET`
+- `FCR_OPERATIONS_CF_LOGS_TOKEN`
+- `FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID`
+- `FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN`
+- `FCR_OPERATIONS_CLOUDFLARE_TOKEN`
+- `FCR_OPERATIONS_CLOUDFLARE_WORKERS`
+- `FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION`
+- `FCR_OPERATIONS_FACEBOOK_PAGE_ID`
+- `FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN`
+- `FCR_OPERATIONS_GA4_OAUTH_JSON`
+- `FCR_OPERATIONS_GA4_PROPERTY_ID`
+- `FCR_OPERATIONS_GITHUB_READ_TOKEN`
+- `FCR_OPERATIONS_GRANOLA_ENABLED`
+- `FCR_OPERATIONS_LINEAR_KEY`
+- `FCR_OPERATIONS_LINEAR_PROJECT_ID`
+- `FCR_OPERATIONS_LINEAR_USER_ID`
+- `FCR_OPERATIONS_MEETINGS_CALENDAR_ID`
+- `FCR_OPERATIONS_MEETINGS_ENABLED`
+- `FCR_OPERATIONS_MEETINGS_OAUTH_JSON`
+- `FCR_OPERATIONS_STRIPE_WITNESS_ENABLED`
+- `FCR_OPERATIONS_VERCEL_PROJECT_ID`
+- `FCR_OPERATIONS_VERCEL_TEAM_ID`
+- `FCR_OPERATIONS_VERCEL_TOKEN`
+- `FCR_OPERATIONS_YOUTUBE_CHANNEL_ID`
+- `FCR_OPERATIONS_YOUTUBE_OAUTH_JSON`
+- `GRANOLA_ALLOWED_FOLDER_ID`
+- `GRANOLA_API_KEY`
+- `GRANOLA_READ_ENABLED`

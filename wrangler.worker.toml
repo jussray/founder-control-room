@@ -61,6 +61,9 @@ custom_domain = true
 # the Pages origin so browser sessions and relative /control-room redirects
 # remain same-origin from the founder's point of view.
 [vars]
+# Public-source observation and scheduled monitor remain inactive until an approved activation.
+FCR_FIRECRAWL_ENABLED = "false"
+FCR_FIRECRAWL_MONITOR_ENABLED = "false"
 ENVIRONMENT = "production"
 SUPABASE_URL = "https://oojzfmmywbvficgybaxd.supabase.co"
 SUPABASE_PROJECT_REF = "oojzfmmywbvficgybaxd"
@@ -125,6 +128,7 @@ required = [
 # to deploy or boot. Install on the founder-control-room Worker first, then
 # move the name into [secrets].required in the feature's activation change.
 optional = [
+  "FCR_FIRECRAWL_API_KEY",
   "GITHUB_PRIVATE_KEY",
   "FCR_REMOTE_MCP_READ_TOKEN",
   "FCR_DISTRIBUTION_READ_TOKEN",
@@ -150,6 +154,38 @@ optional = [
   "N8N_FOUNDER_CONTENT_BEARER_TOKEN",
   "N8N_FOUNDER_CONTENT_EXPECTED_WORKFLOW_FINGERPRINT",
   "N8N_FOUNDER_CONTENT_IDENTITY_HMAC_SECRET",
+
+  # Founder-only operations reads: optional; provision before activation.
+  "FCR_OPERATIONS_CALENDAR_ID",
+  "FCR_OPERATIONS_CALENDAR_OAUTH_JSON",
+  "FCR_OPERATIONS_CF_LOGS_DATASET",
+  "FCR_OPERATIONS_CF_LOGS_TOKEN",
+  "FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID",
+  "FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN",
+  "FCR_OPERATIONS_CLOUDFLARE_TOKEN",
+  "FCR_OPERATIONS_CLOUDFLARE_WORKERS",
+  "FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION",
+  "FCR_OPERATIONS_FACEBOOK_PAGE_ID",
+  "FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN",
+  "FCR_OPERATIONS_GA4_OAUTH_JSON",
+  "FCR_OPERATIONS_GA4_PROPERTY_ID",
+  "FCR_OPERATIONS_GITHUB_READ_TOKEN",
+  "FCR_OPERATIONS_GRANOLA_ENABLED",
+  "FCR_OPERATIONS_LINEAR_KEY",
+  "FCR_OPERATIONS_LINEAR_PROJECT_ID",
+  "FCR_OPERATIONS_LINEAR_USER_ID",
+  "FCR_OPERATIONS_MEETINGS_CALENDAR_ID",
+  "FCR_OPERATIONS_MEETINGS_ENABLED",
+  "FCR_OPERATIONS_MEETINGS_OAUTH_JSON",
+  "FCR_OPERATIONS_STRIPE_WITNESS_ENABLED",
+  "FCR_OPERATIONS_VERCEL_PROJECT_ID",
+  "FCR_OPERATIONS_VERCEL_TEAM_ID",
+  "FCR_OPERATIONS_VERCEL_TOKEN",
+  "FCR_OPERATIONS_YOUTUBE_CHANNEL_ID",
+  "FCR_OPERATIONS_YOUTUBE_OAUTH_JSON",
+  "GRANOLA_ALLOWED_FOLDER_ID",
+  "GRANOLA_API_KEY",
+  "GRANOLA_READ_ENABLED",
 ]
 
 # With the duplicate API Worker deleted, this Worker is also the sole owner of
