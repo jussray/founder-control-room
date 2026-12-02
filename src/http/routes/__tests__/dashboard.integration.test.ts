@@ -377,3 +377,18 @@ describe('GET /dashboard/jusspay-observations',()=>{
   expect(res.headers['cache-control']).toBe('no-store');
  });
 });
+
+describe('GET /dashboard/operations', () => {
+  it('rejects unauthenticated provider reads', async () => {
+    const response = await request(buildApp()).get('/dashboard/operations');
+    expect(response.status).toBe(401);
+  });
+  it('returns a no-store operations contract to an authenticated founder', async () => {
+    authSuccess();
+    supabaseMock.from.mockImplementation((table:string) => table === 'founder_users' ? founderUsersRow() : {});
+    const response = await request(buildApp()).get('/dashboard/operations').set('Authorization',BEARER);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toContain('no-store');
+    expect(response.body.schema).toBe('fcr/operations@1');
+  });
+});
