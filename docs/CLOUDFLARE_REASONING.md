@@ -1,12 +1,16 @@
 # Cloudflare Reasoning Contract
 
+## External discovery verification
+
+The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
+
 ## November 20, 2026 — Pages public root does not become the post-login founder destination
 
 `public/_worker.js` must route safe public `/` navigations to Pages assets, continue serving `/welcome` as the separate login page, and pass API-owned callback HTML/scripts through the verified `FCR_API` service identity boundary. The callback client (`src/http/routes/onboardingAssets/callbackJs.ts`) must clear one-time URL credentials and complete same-origin session verification before navigating to `/control-room/`; the pending OAuth consent redirect remains separate and takes precedence. Neither a local Pages fixture, a public landing page, nor successful browser redirects prove founder authorization, current Cloudflare bindings or a deployed Worker SHA. Exact-head and real provider/browser checks remain release gates.
 
 ## November 18, 2026 — founder-only ULTRATHINK distribution read consumer (source-only)
 
-`src/http/routes/founderOsSkills.ts` now mounts `GET /founder-os/distribution/skills` behind the existing `requireFounder` authorization. It requests only the fixed `juss-distribution` skill inventory using `FCR_DISTRIBUTION_READ_TOKEN`, a server-held secret declared **optional** in `wrangler.worker.toml`. The route rejects missing credentials, upstream non-200 responses, stale cache, malformed payloads, and repository or skill SHA mismatches against exact ULTRATHINK source `de476e73754ca9616cb7ed178e1ff9c2f84416ba`. Its success response contains only skill names, repository provenance, and the kernel status, never raw skill bodies or the token; it grants neither execution authority nor founder canonicalization.
+`src/http/routes/founderOsSkills.ts` now mounts `GET /founder-os/distribution/skills` behind the existing `requireFounder` authorization. It requests only the fixed `juss-distribution` skill inventory using `FCR_DISTRIBUTION_READ_TOKEN`, a server-held secret declared **optional** in `wrangler.worker.toml`. The route rejects missing credentials, upstream non-200 responses, stale cache, malformed payloads, and repository or skill SHA mismatches against the deployment-owned `FCR_DISTRIBUTION_EXPECTED_SHA` (candidate release pin `751236e5b2ab4449af50fd4b91cc2b85867be091`, pending coordinated rollout). Missing or malformed pins block the feature before the upstream request. Neither request input nor the upstream response may select the expected revision. Its success response contains only skill names, repository provenance, and the kernel status, never raw skill bodies or the token; it grants neither execution authority nor founder canonicalization.
 
 The credential has **not** been provisioned to the FCR Worker, so authenticated HTTP 200 and production UI/runtime behaviour are **not verified**. No FCR Worker deployment, secret rotation, Council Bus transport, or founder approval policy was changed by this source implementation. The source pin must be reviewed explicitly before adopting future ULTRATHINK commits.
 
@@ -389,3 +393,7 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ### Firecrawl public-source observation (inactive candidate)
 
 `wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority. The existing Worker cron can invoke the bounded daily monitor only when both enablement flags are true; it shares the manual path's durable per-target daily claim. No new production schedule, credential or deployment is established by this source change. Runtime evidence and an approved activation are required before promotion.
+
+## Operations dashboard optional runtime bindings (source candidate)
+
+The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.

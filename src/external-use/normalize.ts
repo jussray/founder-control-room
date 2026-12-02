@@ -258,7 +258,9 @@ export function renderExternalUseDigest(options: {
   newItemCount: number;
   warnings?: string[];
 }): { subject: string; html: string; text: string } {
-  const subject = `[Founder Control Room] External code-use ledger: ${options.newItemCount} new / ${options.items.length} tracked`;
+  const incomplete = Boolean(options.warnings?.length);
+  const coverageNotice = "Coverage incomplete: results reflect available evidence only; zero tracked results do not establish absence of external use.";
+  const subject = `[Founder Control Room] External code-use ledger: ${options.newItemCount} new / ${options.items.length} tracked${incomplete ? " [COVERAGE INCOMPLETE]" : ""}`;
   const warningText = options.warnings?.length
     ? `\nCoverage warnings: ${options.warnings.join(", ")}`
     : "";
@@ -295,11 +297,12 @@ export function renderExternalUseDigest(options: {
 
   return {
     subject,
-    text: `Founder Control Room external code-use ledger\nGenerated: ${options.generatedAt}\nNew: ${options.newItemCount}\nTracked: ${options.items.length}${warningText}\n\n${textItems}`,
+    text: `Founder Control Room external code-use ledger\nGenerated: ${options.generatedAt}\nNew: ${options.newItemCount}\nTracked: ${options.items.length}${warningText}${incomplete ? `\n${coverageNotice}` : ""}\n\n${textItems}`,
     html: `<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.45;color:#202033;max-width:760px;margin:auto;padding:20px">
       <h1 style="font-size:22px">External code-use ledger</h1>
       <p>Generated ${escapeHtml(options.generatedAt)} · ${options.newItemCount} new · ${options.items.length} tracked</p>
       ${warnings}
+      ${incomplete ? `<p><strong>${escapeHtml(coverageNotice)}</strong></p>` : ""}
       ${htmlItems}
     </body></html>`,
   };
