@@ -1,5 +1,10 @@
 # Truth Decay Audit: When a True Claim Becomes Unsafe to Reuse
 
+## December 2, 2026 — Bip preview evidence subject transition
+
+The Se’kret Bip adapter moves from `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` to `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c`; the welcome screen, front-door variants document and dual-front-door contract test change their exact blob pins. Four other contract blobs remain unchanged. All seven observed blob SHAs match the successor candidate. The prior head's proof cannot be reused as current; require new adapter tests and exact-head CI, and keep preview execution denied. No runtime access, release, or authority is established by these observations.
+
+
 ## Monday orientation: signed receipt is not current-head proof
 
 The successor Monday-orientation repair requires a fresh passing receipt with a verified signature, a valid exact commit SHA, matching registered repository/provider, and an independently observed matching default-branch head before classifying a project as VERIFIED. Preview-only, wrong-repository, wrong-provider, unsigned or unavailable current-head evidence cannot establish VERIFIED; a passing signed receipt for a different branch or moved head is STALE when current-head evidence is available. Receipt age still uses scanned_at. The loader pages active projects and selects the newest receipt and highest-priority open finding per project, avoiding portfolio-wide 500-row truncation. HEAD_OBSERVED, PARTIAL and RECEIPTS_ONLY describe repository-head observations, not runtime availability or deployment proof. Provider read failures leave the affected passing project UNKNOWN; existing high/critical findings and at-most-once email safeguards remain intact. These are candidate source contracts, not a claim that a live provider or scheduled email was observed.

@@ -15,6 +15,12 @@
   ],
   "changes": [
     {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "`src/founder-os-lab/projectAdapters.ts` must bind the Se’kret Bip preview adapter to exact head b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c and its seven observed contract blobs, including refreshed `screens/WebWelcomeScreen.tsx`, `docs/FRONT_DOOR_VARIANTS.md` and `test/dual-front-door-contract.test.mjs`; the four other blob pins are unchanged. A changed head or blob must fail closed. This source-only identity transition never grants execution, merge, deployment, publication, or production runtime authority."
+      ]
+    },
+    {
       "path": "public/_worker.js",
       "claims": [
         "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state."

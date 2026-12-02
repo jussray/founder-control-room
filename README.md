@@ -1,5 +1,10 @@
 # Founder Control Room
 
+## December 2, 2026 — Bip preview adapter source pin (candidate)
+
+`src/founder-os-lab/projectAdapters.ts` must bind the Se’kret Bip preview adapter to exact head b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c and its seven observed contract blobs, including refreshed `screens/WebWelcomeScreen.tsx`, `docs/FRONT_DOOR_VARIANTS.md` and `test/dual-front-door-contract.test.mjs`; the four other blob pins are unchanged. A changed head or blob must fail closed. This source-only identity transition never grants execution, merge, deployment, publication, or production runtime authority. The seven blob identities were read at the pinned revision and matched the candidate constants. This verifies file identity, not semantic correctness, deployed behavior or inherited CI.
+
+
 ## Operations dashboard integration (candidate)
 
 Founder-only provider reads include issue/deployment inventory, repository checks, invocation metrics and aggregate telemetry, sanitized reconciliation witness, web and social analytics, work-calendar counts and approved note-folder counts. Provider bindings are optional, disabled or absent until explicitly authorized. See [configuration and completion gates](docs/OPERATIONS_INTEGRATION.md). Source changes and passing candidate checks do not establish a live connection, production deployment or full integration.
