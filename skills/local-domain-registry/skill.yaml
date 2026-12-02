@@ -1,0 +1,5 @@
+name: "local_domain_registry"
+title: "Local domain registry"
+description: "Run the Juss and Co domain registry work through the live Cloudflare connection, covering zone and DNS readbacks, Worker routing checks and change discipline for portfolio domains. Use for any question about which domain routes where, any DNS or Worker route change, and any audit of the portfolio routing state."
+category: "Work and knowledge"
+include_in_prompt: true
