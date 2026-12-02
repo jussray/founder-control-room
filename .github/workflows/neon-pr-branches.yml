@@ -95,8 +95,15 @@ jobs:
                   fi
                   migration="supabase/migrations/${path##*/}"
                   if ! grep -Fxq -- "$migration" <<< "$added_migrations"; then
-                    echo "::error title=Unbound Neon preview companion::${path} requires its matching added migration ${migration}."
-                    exit 1
+                    # A changed preview witness may target immutable SQL already on live main.
+                    # Require the exact historical migration to exist and remain byte-for-byte unchanged.
+                    if [ ! -f "$migration" ] ||
+                       ! git cat-file -e "${live_base_sha}:${migration}" ||
+                       ! git diff --quiet "$live_base_sha" "$EXPECTED_HEAD_SHA" -- "$migration" ||
+                       ! git show "${live_base_sha}:${migration}" | cmp -s - "$migration"; then
+                      echo "::error title=Unbound Neon preview companion::${path} requires a matching added migration or byte-identical historical ${migration}."
+                      exit 1
+                    fi
                   fi
                   ;;
               esac
@@ -311,8 +318,33 @@ jobs:
             git diff --name-status --no-renames "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- 'supabase/migrations/*.sql'
           )
 
+          # Preview-only changes must execute their matching immutable historical migration.
+          # Otherwise changed assertions could appear green without ever running.
+          changed_companions="$(git diff --name-only "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- \
+            'supabase/preview-fixtures/*.sql' \
+            'supabase/preview-contracts/*.sql' \
+            'supabase/preview-assertions/*.sql')"
+          while IFS= read -r companion; do
+            [ -n "$companion" ] || continue
+            migration="supabase/migrations/${companion##*/}"
+            if [[ ! "$migration" =~ ^supabase/migrations/[0-9]{14}_[A-Za-z0-9_]+\.sql$ ]]; then
+              echo "::error title=Invalid Neon preview migration::${migration} is not canonical."
+              exit 1
+            fi
+            if ! grep -Fxq -- "$migration" <<< "$(printf '%s\n' "${MIGRATIONS[@]}")"; then
+              if [ ! -f "$migration" ] ||
+                 ! git cat-file -e "${LIVE_BASE_SHA}:${migration}" ||
+                 ! git diff --quiet "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- "$migration" ||
+                 ! git show "${LIVE_BASE_SHA}:${migration}" | cmp -s - "$migration"; then
+                echo "::error title=Historical preview migration drift::${migration} must match exact live base."
+                exit 1
+              fi
+              MIGRATIONS+=("$migration")
+            fi
+          done <<< "$changed_companions"
+
           if (( ${#MIGRATIONS[@]} == 0 )); then
-            echo 'Supabase scope changed but no added SQL migration was found.'
+            echo 'No added or byte-identical historical SQL migration has a changed preview witness.'
             exit 0
           fi
 
@@ -354,6 +386,11 @@ jobs:
             fi
             if [ -n "$EXISTING" ]; then
               if [ "$EXISTING" = "$CHECKSUM" ]; then
+                # Changed compatibility fixtures cannot be proven by a skipped replay.
+                if [ -f "$PREVIEW_FIXTURE" ] && git diff --name-only "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- "$PREVIEW_FIXTURE" | grep -Fxq -- "$PREVIEW_FIXTURE"; then
+                  echo "::error title=Changed preview fixture not replayed::${PREVIEW_FIXTURE} needs a fresh isolated preview."
+                  exit 1
+                fi
                 echo "Preview migration already applied with matching checksum: $migration"
                 if [ -f "$PREVIEW_CONTRACT" ]; then
                   echo "Re-running migration preview contract on exact candidate: $PREVIEW_CONTRACT"

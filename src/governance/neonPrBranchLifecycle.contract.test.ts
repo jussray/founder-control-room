@@ -199,4 +199,63 @@ describe('Neon pull-request branch lifecycle contract', () => {
     }
   });
 
+
+  it('permits preview-only companions only for byte-identical historical SQL', () => {
+    const start = workflow.indexOf('# Reject unbound changed Neon preview companions before provider allocation.');
+    const end = workflow.indexOf('# End changed Neon preview companion guard.');
+    const guard = workflow.slice(start, end);
+    const directory = mkdtempSync(join(tmpdir(), 'fcr-neon-history-'));
+    const basename = '20261121052703_think_tank_private_idea_records_20261121.sql';
+    const migration = 'supabase/migrations/' + basename;
+    const companion = 'supabase/preview-fixtures/' + basename;
+    const git = (...args: string[]) => {
+      const result = spawnSync('git', args, {cwd: directory, encoding: 'utf8'});
+      if (result.status !== 0) throw new Error(result.stderr || 'isolated git fixture failed');
+      return result.stdout.trim();
+    };
+    try {
+      git('init', '-q');
+      git('config', 'user.name', 'Preview Contract');
+      git('config', 'user.email', 'preview-contract@example.invalid');
+      mkdirSync(join(directory, 'supabase/migrations'), {recursive: true});
+      mkdirSync(join(directory, 'supabase/preview-fixtures'), {recursive: true});
+      writeFileSync(join(directory, migration), 'SELECT 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'historical migration');
+      const base = git('rev-parse', 'HEAD');
+      writeFileSync(join(directory, companion), 'SELECT 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'preview-only companion');
+      const unchangedHead = git('rev-parse', 'HEAD');
+      const run = (candidate: string) => spawnSync('bash', ['-c', [
+        'set -euo pipefail',
+        'NEEDS_NEON=true',
+        'CHANGED_FILES=("' + companion + '")',
+        'live_base_sha=' + base,
+        'EXPECTED_HEAD_SHA=' + candidate,
+        guard,
+      ].join('\n')], {cwd: directory, encoding: 'utf8'});
+      const accepted = run(unchangedHead);
+      expect(accepted.status, accepted.stdout + accepted.stderr).toBe(0);
+      writeFileSync(join(directory, migration), 'SELECT 2;\n');
+      git('add', '.');
+      git('commit', '-qm', 'illegal historical migration rewrite');
+      const rejected = run(git('rev-parse', 'HEAD'));
+      expect(rejected.status, rejected.stdout + rejected.stderr).not.toBe(0);
+    } finally {
+      rmSync(directory, {recursive: true, force: true});
+    }
+  });
+
+  it('actually replays changed historical preview witnesses and fails closed on reused fixture changes', () => {
+    const start = workflow.indexOf('- name: Execute added migrations on Neon preview');
+    const end = workflow.indexOf('- name: Verify FCR commerce preview schema when present');
+    const executor = workflow.slice(start, end);
+    expect(executor).toContain('changed_companions="$(git diff --name-only');
+    expect(executor).toContain('git cat-file -e "${LIVE_BASE_SHA}:${migration}"');
+    expect(executor).toContain('git show "${LIVE_BASE_SHA}:${migration}" | cmp -s - "$migration"');
+    expect(executor).toContain('MIGRATIONS+=("$migration")');
+    expect(executor).toContain('Changed preview fixture not replayed');
+  });
+
 });
