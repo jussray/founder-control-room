@@ -1,3 +1,4 @@
+import { boundFounderRow } from './founderAuthFixture.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockGetUser, mockEnqueueReconcile, supabaseMock } = vi.hoisted(() => ({
@@ -29,18 +30,14 @@ function buildApp() {
 
 function authorizeFounder() {
   mockGetUser.mockResolvedValue({
-    data: { user: { id: 'u1', email: FOUNDER_EMAIL } },
+    data: { user: { id: 'u1', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } },
     error: null,
   });
 }
 
 function founderAllowlistBuilder() {
   return {
-    select: () => ({
-      eq: () => ({
-        maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }),
-      }),
-    }),
+    ...boundFounderRow(FOUNDER_EMAIL, 'u1'),
   };
 }
 
@@ -443,5 +440,35 @@ describe('GET /capabilities/runs/:runId', () => {
       .set('Authorization', BEARER);
 
     expect(res.status).toBe(404);
+  });
+});
+
+describe('Firecrawl fixed-target capability boundary', () => {
+  const endpoint = '/capabilities/public-web-observation-v1/runs';
+  it('rejects unauthenticated Firecrawl requests before execution', async () => {
+    const res = await request(buildApp()).post(endpoint)
+      .send({ provider: 'firecrawl', operation: 'fetch', target: 'fcr' });
+    expect(res.status).toBe(401);
+    expect(supabaseMock.from).not.toHaveBeenCalled();
+  });
+
+  it('rejects arbitrary URLs, search queries, and unrecognized payload fields before the ledger', async () => {
+    authorizeFounder();
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') return founderAllowlistBuilder();
+      throw new Error('Unexpected ledger access');
+    });
+    const base = { provider: 'firecrawl', operation: 'fetch', target: 'fcr' };
+    for (const payload of [
+      { ...base, urls: ['https://example.org'] },
+      { ...base, operation: 'search', query: 'public query' },
+      { ...base, target: 'https://example.org' },
+      { ...base, privateContext: { fixture: 'not for provider' } },
+    ]) {
+      const res = await request(buildApp()).post(endpoint).set('Authorization', BEARER).send(payload);
+      expect(res.status).toBe(400);
+      expect(res.body.code).toBe('public_web_invalid_request');
+    }
+    expect(supabaseMock.from.mock.calls.every(([table]) => table === 'founder_users')).toBe(true);
   });
 });

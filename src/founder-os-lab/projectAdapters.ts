@@ -50,24 +50,24 @@ interface NormalizedContractUrls {
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SEKRET_BIP_REPOSITORY = 'jussray/Sekret-Bip';
-const SEKRET_BIP_AUDITED_HEAD = 'e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150';
+const SEKRET_BIP_AUDITED_HEAD = 'b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c';
 const SEKRET_BIP_AUDITED_CONTRACT_BLOBS = {
-  'app/index.tsx': '299da021482968e415ab1016b19f52daeeec497a',
-  'screens/WebWelcomeScreen.tsx': '9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c',
+  'app/index.tsx': 'fcc11cd3e7921020904c4d5cf208befc012e33df',
+  'screens/WebWelcomeScreen.tsx': '6c96455d1883086f06de6977df10d9ce257fff56',
   'constants/frontDoorTheme.ts': '8e296dc2a546766c1a4fbefafdd4e11e7ad73dc2',
   'docs/COMPANION_NAME_CANON.md': 'fec910ecd3c99b08f1305225cfe3d1b1e82aa171',
-  'docs/FRONT_DOOR_VARIANTS.md': '171db3a64822a46d052b290b55ebc890dc7a8d76',
+  'docs/FRONT_DOOR_VARIANTS.md': '06fbb31f88d7f64a965a19f60d4fc480326eae78',
   'implementation-ledger.extensions/human-ai-identity-contract.json': '2266fb7f8bf51506011d976f5907e9656da5a67b',
-  'test/dual-front-door-contract.test.mjs': '459ccf28ffe785e725c20a72542a3b18780c28c8',
+  'test/dual-front-door-contract.test.mjs': '7b427cb7e843b7591fbda190d9a2b6d2d1cc172e',
 } as const;
 const CHIEF_AI_REPOSITORY = 'jussray/chief-ai-machine';
-const CHIEF_AI_AUDITED_HEAD = '0d1106424802fa21d37c6a05fc3e6f6422cc989a';
+const CHIEF_AI_AUDITED_HEAD = 'f3e66f60e12804e616b4b0cd718194792b741725';
 const CHIEF_AI_AUDITED_CONTRACT_BLOBS = {
   'src/domain/capability-plan.js': '7b0c2e8d2bbbfce6a0b053134cc79ee3e0a17ec5',
-  'src/domain/capability-registry.js': 'abb2daf0ee7ce85442cd4b04588b4881cc4b9b53',
+  'src/domain/capability-registry.js': '5b1c6e39a9ec675e03032a480ff00c2967479f22',
   'src/domain/merge-intent.js': 'ba7b3d1ff4dbc846d79489ec9ffb0c346597b559',
   'config/founder-chief-pair.contract.json': 'dd008420e1a91e78516b45d9e27de89344abf432',
-  'e2e/chief-capability-plan.pw.mjs': 'ad41d9f614dc94df7d5ebde3d9b3a8cefd96e39b',
+  'e2e/chief-capability-plan.pw.mjs': '4b8046510ad67643972fc51bc5c703e076dc4e80',
 } as const;
 
 export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapterDescriptor[] = [

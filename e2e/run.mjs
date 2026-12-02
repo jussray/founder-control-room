@@ -222,6 +222,7 @@ const server = spawn(
       SUPABASE_PUBLISHABLE_KEY: 'fake-publishable-key',
       FOUNDER_EMAIL,
       E2E_SEED_FOUNDER_EMAIL: FOUNDER_EMAIL,
+      E2E_SEED_FOUNDER_USER_ID: '11111111-1111-4111-8111-111111111111',
       E2E_AUTH_BRIDGE_FILE: BRIDGE_FILE,
       // Seed only the guarded-terminal scenario. Seeding the full journey
       // pre-populates the project list and makes its first project/mission
@@ -386,9 +387,62 @@ async function runGuardedTerminalProof(page) {
     'same browser proposal reused its idempotency key and returned the first commit receipt');
   assert(repoAfterPatch?.branches.get('terminal-proof')?.sha === patchedHead,
     'replayed patch did not create another Git commit');
+
+  // Stage a replacement from the exact committed source, then use the real
+  // mission patch route. The GitHub/Supabase providers remain isolated fixtures.
+  await page.getByText('Stage an exact repair locally',{exact:true}).click();
+  await page.fill('#stage-branch','terminal-proof');
+  await page.fill('#stage-sha',patchedHead);
+  await page.fill('#stage-find','integration proof');
+  await page.fill('#stage-replace','verified repair proof');
+  await page.fill('#commit-message','E2E: staged exact-source repair');
+  await page.click('#stage-repair');
+  const stagedText = await waitForText(page,'#stage-receipt','"status": "staged"');
+  const staged = JSON.parse(stagedText);
+  assert(staged.sourceSha === patchedHead && staged.externalExecutionAllowed === false,
+    'local staging is bound to the current commit without granting execution authority');
+  assert(await page.locator('#file-content').inputValue() === proofContent.replace('integration proof','verified repair proof'),
+    'reviewed replacement produced the expected candidate bytes');
+  assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
+    'staging alone did not write a repository commit');
+  // A newly committed fixture head has no checks. Exercise the real denial
+  // before supplying simulated provider evidence for this exact test SHA.
+  await page.click('#submit-staged-repair');
+  const stagedDenied = await waitForText(page,'#stage-receipt','UNVERIFIED');
+  assert(stagedDenied.includes('Forward patching is blocked'),
+    'production guard rejects forward patching on an unverified fixture head');
+  assert(repoAfterPatch.branches.get('terminal-proof').sha === patchedHead,
+    'unverified staged patch leaves the mission branch unchanged');
+
+  // This is an in-process fake GitHub check result, never real CI evidence.
+  // Clone the existing fixture's successful check shape for the exact new head.
+  const fixtureChecks = repoAfterPatch.checkRuns.get(REAL_REPO_HEAD_SHA);
+  if (!fixtureChecks?.length || repoAfterPatch.checkRuns.has(patchedHead))
+    throw new Error('Expected an unverified fixture head and a verified root fixture');
+  repoAfterPatch.checkRuns.set(patchedHead, fixtureChecks.map(check => ({
+    ...check, id:check.id + 100, head_sha:patchedHead,
+  })));
+  // The failed action is terminal in the ledger; explicitly restage after
+  // observing denial and unchanged branch, which obtains a new action key.
+  await page.click('#stage-repair');
+  await waitForText(page,'#stage-receipt','"status": "staged"');
+  await page.click('#submit-staged-repair');
+  const stagedResult = JSON.parse(await waitForText(page,'#stage-receipt','"commitSha"'));
+  assert(stagedResult.ok === true && /^[a-f0-9]{40}$/.test(stagedResult.commitSha),
+    'guarded staged-repair route returned a commit receipt');
+  assert(stagedResult.sourceProof?.sourceReadback === 'verified_exact_commit' && stagedResult.sourceProof.commitSha === stagedResult.commitSha,
+    'independent exact-commit content readback succeeded');
+  const stagedHead = repoAfterPatch.branches.get('terminal-proof');
+  assert(stagedHead.sha === stagedResult.commitSha && stagedHead.sha !== patchedHead,
+    'mission branch moved to the independently verified staged commit');
+  assert(repoAfterPatch.trees.get(stagedHead.treeSha).get(proofPath) === proofContent.replace('integration proof','verified repair proof'),
+    'exact staged replacement exists on the isolated mission branch');
+  assert(repoAfterPatch.branches.get('main').sha === REAL_REPO_HEAD_SHA,
+    'staged repair left main unchanged');
+
 }
 
-async function verifyLogoutAndProtectedBoundary(page) {
+async function verifyLogoutAndProtectedBoundary(page, priorSessionCookie) {
   console.log('\n[logout] Server-revoked logout returns to welcome and denies the private shell');
   // The same origin and per-IP limiter protect subsequent real page/script requests.
   // Observe its own remaining quota and wait for a bounded reset when needed;
@@ -397,6 +451,11 @@ async function verifyLogoutAndProtectedBoundary(page) {
   if (logoutHeadroom.waited) console.log(`  rate-limit reset observed before logout browser proof: ${logoutHeadroom.waitedMs}ms`);
   await page.goto(`${BASE_URL}/control-room/`);
   await page.waitForSelector('#sign-out');
+  // Capture the callback-issued capability, already paired with a successful
+  // authenticated /auth/me response, without logging or persisting its value.
+  if (!/^__Host-fcr_session=v1\.[A-Za-z0-9_-]{43}$/.test(priorSessionCookie ?? '')) {
+    throw new Error('Expected a callback-issued founder cookie for the logout replay test');
+  }
   await page.click('#sign-out');
   await page.waitForURL(`${BASE_URL}/welcome`);
   await page.waitForFunction(() => document.getElementById('door')?.dataset.state === 'signed_out');
@@ -406,6 +465,18 @@ async function verifyLogoutAndProtectedBoundary(page) {
     return response.status;
   });
   assert(identityAfterLogout === 401, 'revoked browser cookie no longer authorizes founder identity');
+  // A copied pre-logout cookie must be invalid on the server too. A fresh
+  // isolated BrowserContext makes this fail if logout only clears client state.
+  const replayContext = await page.context().browser().newContext();
+  try {
+    const replayIdentity = await replayContext.request.get(`${BASE_URL}/auth/me`, {
+      headers: { Cookie: priorSessionCookie },
+      failOnStatusCode: false,
+    });
+    assert(replayIdentity.status() === 401, 'the pre-logout cookie is rejected in an isolated browser context');
+  } finally {
+    await replayContext.close();
+  }
   await page.goto(`${BASE_URL}/control-room/`);
   await page.waitForSelector('#magic-link-form');
   assert(await page.locator('.shell').count() === 0, 'protected founder shell remains hidden after logout');
@@ -445,6 +516,19 @@ async function main() {
     status: 200,
     contentType: 'text/javascript',
     body: readFileSync(join(REPO_ROOT, 'public/assets/welcome-door.js'), 'utf8'),
+  }));
+
+  // The welcome page now uses the same public stylesheet and landscape as the root.
+  // Serve those exact source assets from the Pages fixture, never the API fallback.
+  await page.route(`${BASE_URL}/cinematic-direction.css`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/css',
+    body: readFileSync(join(REPO_ROOT, 'public/cinematic-direction.css'), 'utf8'),
+  }));
+  await page.route(`${BASE_URL}/assets/front-door/hero-peak.jpg`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'image/jpeg',
+    body: readFileSync(join(REPO_ROOT, 'public/assets/front-door/hero-peak.jpg')),
   }));
 
   console.log('\n[1] Signed-out Control Room remains founder gated');
@@ -491,6 +575,11 @@ async function main() {
     'authenticated browser identity matches the allowlisted founder',
   );
   const callbackCookies = await callbackResponse.headerValues('set-cookie');
+  // Preserve only the server-issued cookie pair in test memory, not in logs.
+  // Browser cookie listings can vary for Secure cookies on HTTP loopback.
+  const callbackSessionCookie = callbackCookies
+    .map((value) => value.split(';', 1)[0])
+    .find((value) => /^__Host-fcr_session=v1\.[A-Za-z0-9_-]{43}$/.test(value));
   assert(
     callbackCookies.some((value) =>
       /^__Host-fcr_session=[^;]+;/i.test(value) &&
@@ -512,7 +601,7 @@ async function main() {
   );
 
   if (E2E_SCENARIO === 'auth-lifecycle') {
-    await verifyLogoutAndProtectedBoundary(page);
+    await verifyLogoutAndProtectedBoundary(page, callbackSessionCookie);
     assert(jsExceptions.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(jsExceptions)})`);
     await browser.close();
     return;
@@ -606,7 +695,7 @@ async function main() {
 
   if (E2E_SCENARIO === 'guarded-terminal') {
     await runGuardedTerminalProof(page);
-    await verifyLogoutAndProtectedBoundary(page);
+    await verifyLogoutAndProtectedBoundary(page, callbackSessionCookie);
     assert(jsExceptions.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(jsExceptions)})`);
     if (networkDiagnostics.length) console.log(`  (${networkDiagnostics.length} expected network diagnostic message(s), not counted as failures: ${JSON.stringify(networkDiagnostics)})`);
     await browser.close();
@@ -686,6 +775,10 @@ async function main() {
   const branchName = createdBranches[0];
 
   console.log('\n[6c] Edit a file on the real sandbox branch through the real UI (real GitHub git-object calls: blob/tree/commit/updateRef)');
+  // This section makes real reads and a non-idempotent write. Reserve quota
+  // before entering it; never retry the commit or weaken the production limiter.
+  const fileHeadroom = await ensureRateLimitHeadroom(`${BASE_URL}/health`, { minimumRemaining: 45 });
+  if (fileHeadroom.waited) console.log(`  rate-limit reset before mission file proof: ${fileHeadroom.waitedMs}ms`);
   await page.fill('#mission-file-path', 'src/index.ts');
   await page.click('#mission-file-load');
   await waitForValue(page, '#mission-file-editor', 'hello');
