@@ -45,7 +45,18 @@ test("fixture tree: real implementation counts, placeholders and empty dirs do n
   writeFileSync(join(dir, "test", "app.test.mjs"), "import { test } from 'node:test';\ntest('x', () => {});\n");
 
   const head = gitInitRepo(dir);
-  const receipts = checkRepository(dir);
+  // Hardened tests criterion (2026-12-02): VERIFIED is earned by a
+  // test-result record binding a green run to the exact commit, so the
+  // fixture supplies one. Presence alone would cap at INFERRED.
+  const receipts = checkRepository(dir, {
+    testResults: {
+      suite: "node --test test/",
+      commitSHA: head,
+      passed: 1,
+      failed: 0,
+      observedAt: "2026-12-02T12:00:00.000Z",
+    },
+  });
   assert.equal(receipts.length, 7);
   for (const receipt of receipts) {
     assert.deepEqual(validateReceipt(receipt), { valid: true, errors: [] });
@@ -62,9 +73,11 @@ test("fixture tree: real implementation counts, placeholders and empty dirs do n
   assert.ok(byCriterion.structure.evidenceSource.includes("docs"), "empty docs dir must report absent");
   // No auth directory, but a real auth dependency (jose) -> INFERRED, never VERIFIED.
   assert.equal(byCriterion.auth.status, "INFERRED");
-  // Test files + declared test command -> VERIFIED presence (pass state not observed).
+  // Test files + a test-result record binding a green run to this exact
+  // commit -> VERIFIED (the record, not the presence, earns it).
   assert.equal(byCriterion.tests.status, "VERIFIED");
-  assert.match(byCriterion.tests.evidenceSource, /PASS STATE NOT OBSERVED/);
+  assert.match(byCriterion.tests.evidenceSource, /test-result record/);
+  assert.match(byCriterion.tests.evidenceSource, /passed 1, failed 0/);
   // No deployment surface, no evidence implementation in the fixture.
   assert.equal(byCriterion.deployment.status, "UNKNOWN");
   assert.equal(byCriterion.evidence.status, "UNKNOWN");
@@ -117,7 +130,16 @@ test("self-check: checker against founder-control-room matches a hand-verified s
   assert.equal(byCriterion.auth.status, "VERIFIED");
   assert.match(byCriterion.auth.evidenceSource, /src\/auth/);
 
-  // Deployment can never be UNKNOWN here (workflow + release surfaces
-  // exist) and can only be VERIFIED if an in-repo record pins this HEAD.
-  assert.ok(["INFERRED", "VERIFIED"].includes(byCriterion.deployment.status));
+  // Hardened deployment ceiling (2026-12-02): this bare run supplies no
+  // deployment receipt record and no production probe, so the status is
+  // UNKNOWN — surface presence alone no longer earns INFERRED. VERIFIED
+  // would require a hash-bound receipt for this HEAD plus a consistent
+  // live probe (see test/deployment-evidence.test.mjs).
+  assert.equal(byCriterion.deployment.status, "UNKNOWN");
+  assert.match(byCriterion.deployment.evidenceSource, /no deployment receipt record and no production probe/);
+
+  // Hardened tests ceiling: FCR carries no test-result record binding a
+  // run to this commit, so presence caps at INFERRED — never VERIFIED.
+  assert.equal(byCriterion.tests.status, "INFERRED");
+  assert.match(byCriterion.tests.evidenceSource, /no test-result record/);
 });

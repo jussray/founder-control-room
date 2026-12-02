@@ -101,6 +101,6 @@ that feed stages 1–3 and inform stages 10–11:
 | structure | 2 | INFERRED (applicability is a judgment) |
 | auth | 3 | VERIFIED for presence only; effectiveness unproven |
 | evidence | 2, 12 | VERIFIED for presence of an evidence implementation |
-| tests | 9 | VERIFIED for presence only; pass state requires the CI run |
-| deployment | 10 | INFERRED (live state is provider-side) |
+| tests | 9 | VERIFIED only with a test-result record binding a green run to the exact commit; presence alone caps at INFERRED; a bound red run is BLOCKED |
+| deployment | 10 | VERIFIED only with a hash-bound deployment receipt record for the exact commit AND a production probe observing the same commit live; one side alone caps at INFERRED; neither is UNKNOWN; a contradicting probe is BLOCKED |
 | recovery | 11 | INFERRED (a demonstration is required for VERIFIED) |

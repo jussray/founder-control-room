@@ -64,6 +64,7 @@ into validity.
 
 ```
 node src/check.mjs <repo-path> [--application <name>] [--out <file>]
+  [--deployment-receipt <json>] [--probe <json>] [--test-results <json>]
 npm run check -- <repo-path>
 ```
 
@@ -76,10 +77,38 @@ receipt is validated before it leaves the process.
 
 The checker is a static scan. It never runs the target's tests, calls its
 providers, or observes a live deployment, and its receipts say so wherever
-that limits the claim: `tests` VERIFIED means test files and a declared
-test command exist — pass state is not observed; `deployment` caps at
-INFERRED because live state is provider-side; `structure` is INFERRED
-because which components apply to an application is a founder judgment.
+that limits the claim: `structure` is INFERRED because which components
+apply to an application is a founder judgment.
+
+### Hardened criteria: test results, deployment receipts, production verification
+
+Since 2026-12-02 (execution-audit action: "Require commit SHAs, test
+results, deployment receipts and production verification"), two criteria
+bind to machine records instead of presence:
+
+- **`tests`** — VERIFIED requires a **test-result record**
+  (`{suite, commitSHA, passed, failed, skipped?, observedAt}`) binding a
+  green run to the exact commit under check. A bound red run is BLOCKED;
+  presence without a record, a stale record, or an empty run caps at
+  INFERRED. Records are discovered at `evidence/test-results.json`,
+  `docs/test-results.json`, `test-results.json` (or any
+  `*test-results*.json`) or supplied via `--test-results <file>`.
+- **`deployment`** — VERIFIED requires BOTH a **deployment receipt
+  record** (`{repository, commitSHA, deployedAt, deployTarget,
+  deployReceiptHash}` — the hash is canonical, `deployment-receipt/v1`,
+  so an edited record counts as no receipt) binding the exact commit AND
+  a **production probe** witness record (`{deployTarget,
+  observedCommitSHA, observedAt, witness}`) whose observed live commit
+  equals it, supplied via `--probe <file>`. One side alone caps at
+  INFERRED; neither is UNKNOWN; a probe contradicting the receipt or the
+  commit is BLOCKED with the mismatch named. A deployment receipt record
+  is likewise discovered at `evidence/deployment-receipt.json`,
+  `docs/deployment-receipt.json`, `releases/deployment-receipt.json`
+  (or any `*deployment-receipt*.json`) or supplied via
+  `--deployment-receipt <file>`.
+
+Invalid records are named in the receipt's `evidenceSource` and treated
+as absent — never silently trusted, never silently dropped.
 
 ## Lifecycle gates
 
@@ -97,5 +126,8 @@ npm test   # node --test test/
 The suites prove: a valid receipt passes; `authorizationGranted: true` is
 rejected at issuance and at validation; a tampered field fails the hash;
 SUPERSEDED without a reference fails; the checker's placeholder rules hold
-against fixture trees; and the checker run against Founder Control Room
-itself emits receipts matching a hand-verified sample of the real tree.
+against fixture trees; the hardened ceilings hold (receipt without probe
+cannot exceed INFERRED, a mismatched probe is BLOCKED with the mismatch
+named, a bound red test run is BLOCKED, presence alone earns no VERIFIED);
+and the checker run against Founder Control Room itself emits receipts
+matching a hand-verified sample of the real tree.

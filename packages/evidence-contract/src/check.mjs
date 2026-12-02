@@ -4,6 +4,7 @@
  *
  * Usage:
  *   node src/check.mjs <repo-path> [--application <name>] [--out <file>]
+ *     [--deployment-receipt <json>] [--probe <json>] [--test-results <json>]
  *
  * Emits one EvidenceReceipt per criterion (inventory, structure, auth,
  * evidence, tests, deployment, recovery) as a JSON array. Every emitted
@@ -15,10 +16,27 @@
  *  - VERIFIED only for facts the scan mechanically observes.
  *  - INFERRED when evidence exists but the conclusion needs judgment.
  *  - UNKNOWN when the scan cannot observe the criterion at all.
- *  - BLOCKED when observation was attempted and prevented.
+ *  - BLOCKED when observation was attempted and prevented, or when
+ *    evidence contradicts the claim.
  * The checker is a static scan. It does not run the target's tests, call
  * its providers, or observe a live deployment; receipts say so in their
  * evidenceSource wherever that limits the claim.
+ *
+ * Hardened criteria (2026-12-02 execution audit: "Require commit SHAs,
+ * test results, deployment receipts and production verification"):
+ *  - tests: VERIFIED requires a test-result record (suite, exact
+ *    commitSHA, pass/fail counts, observedAt) binding a green run to the
+ *    commit under check. Presence alone caps at INFERRED; a bound red
+ *    run is BLOCKED.
+ *  - deployment: VERIFIED requires BOTH a hash-bound deployment receipt
+ *    record for the exact commit AND a production probe whose observed
+ *    live commit equals it. One side alone caps at INFERRED; neither is
+ *    UNKNOWN; a probe that contradicts the receipt or the commit is
+ *    BLOCKED with the mismatch named.
+ * Records are discovered in the tree (evidence/, docs/, releases/ —
+ * *deployment-receipt*.json / *test-results*.json) or supplied via
+ * options/CLI flags. Invalid records are named in the receipt text and
+ * treated as absent — never silently trusted, never silently dropped.
  */
 
 import { execFileSync } from "node:child_process";
@@ -26,6 +44,12 @@ import { existsSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { basename, join, resolve } from "node:path";
 import { createReceipt, validateReceipt } from "./receipt.mjs";
 import { countRealFiles, scanStructure } from "./structure-scan.mjs";
+import {
+  assessDeployment,
+  validateDeploymentReceiptRecord,
+  validateProductionProbe,
+} from "./deployment-evidence.mjs";
+import { assessTestResults, validateTestResultRecord } from "./test-results.mjs";
 
 export const CRITERIA = Object.freeze([
   "inventory",
@@ -81,10 +105,56 @@ const AUTH_DEPS = [
   "firebase-admin",
 ];
 
+const DEPLOYMENT_RECEIPT_PATHS = [
+  "evidence/deployment-receipt.json",
+  "docs/deployment-receipt.json",
+  "releases/deployment-receipt.json",
+];
+const TEST_RESULT_PATHS = [
+  "evidence/test-results.json",
+  "docs/test-results.json",
+  "test-results.json",
+];
+
+/**
+ * Resolve one evidence record of a kind: an explicitly supplied record
+ * wins over tree discovery. Whatever the source, the record is validated;
+ * an invalid record is reported in `invalid` (named, with its errors)
+ * and treated as absent.
+ * @returns {{ record: object|null, invalid: string|null }}
+ */
+function resolveRecord(root, supplied, candidatePaths, filenameRe, validate, kind) {
+  if (supplied !== undefined && supplied !== null) {
+    const check = validate(supplied);
+    return check.valid
+      ? { record: supplied, invalid: null }
+      : { record: null, invalid: kind + " record supplied via options is INVALID (" + check.errors.join(", ") + ")" };
+  }
+  const candidates = [
+    ...candidatePaths.map((p) => join(root, p)),
+    ...findFiles(root, (n) => filenameRe.test(n) && n.endsWith(".json")),
+  ];
+  for (const path of [...new Set(candidates)]) {
+    if (!existsSync(path)) continue;
+    const parsed = readJson(path);
+    if (parsed === null) {
+      return { record: null, invalid: kind + " record at " + path + " is unparseable JSON" };
+    }
+    const check = validate(parsed);
+    return check.valid
+      ? { record: parsed, invalid: null }
+      : { record: null, invalid: kind + " record at " + path + " is INVALID (" + check.errors.join(", ") + ")" };
+  }
+  return { record: null, invalid: null };
+}
+
 /**
  * Run the conformance scan and return the receipts (not yet printed).
  * @param {string} repoPath
- * @param {{ application?: string }} [options]
+ * @param {{ application?: string,
+ *           deploymentReceipt?: object,
+ *           productionProbe?: object,
+ *           testResults?: object }} [options]
  * @returns {import("./evidence-receipt.d.ts").EvidenceReceipt[]}
  */
 export function checkRepository(repoPath, options = {}) {
@@ -205,71 +275,60 @@ export function checkRepository(repoPath, options = {}) {
   }
 
   // --- tests ---------------------------------------------------------------
+  // Hardened: VERIFIED requires a test-result record binding a green run
+  // to this exact commit. Presence alone caps at INFERRED.
   const testFiles = findFiles(
     root,
     (n) => /\.(test|spec)\.(mjs|cjs|js|ts|tsx)$/.test(n) || /\.test\.py$/.test(n)
   );
-  const testCommand = pkg?.scripts?.test;
-  if (testFiles.length > 0 && testCommand) {
-    emit(
-      "tests",
-      "VERIFIED",
-      "evidence-contract-checker scan: " + testFiles.length + " test files present and a test command is declared (\"" +
-        String(testCommand).slice(0, 80) + "\"). Presence verified; PASS STATE NOT OBSERVED — this scan does not run the suite"
-    );
-  } else if (testFiles.length > 0) {
-    emit(
-      "tests",
-      "INFERRED",
-      "evidence-contract-checker scan: " + testFiles.length + " test files present but no declared test command; whether they run in CI is unproven"
-    );
-  } else {
-    emit(
-      "tests",
-      "UNKNOWN",
-      "evidence-contract-checker scan: no test files observed in the scanned locations"
-    );
-  }
+  const testRecord = resolveRecord(
+    root, options.testResults, TEST_RESULT_PATHS, /test-results/, validateTestResultRecord, "test-result"
+  );
+  const testsAssessment = assessTestResults({
+    commitSHA,
+    record: testRecord.record,
+    testFileCount: testFiles.length,
+    hasTestCommand: Boolean(pkg?.scripts?.test),
+  });
+  emit(
+    "tests",
+    testsAssessment.status,
+    "evidence-contract-checker scan: " + testsAssessment.notes.join("; ") +
+      (testRecord.invalid ? "; " + testRecord.invalid + " — treated as absent" : "")
+  );
 
   // --- deployment ----------------------------------------------------------
-  const deployCandidates = [
-    "docs/DOCUMENTATION_TRUTH_RECEIPT.json",
-    "docs/deployment",
-    "releases",
-    ".github/workflows",
-  ];
-  const pinnedHeads = [];
-  const truthReceipt = readJson(join(root, "docs/DOCUMENTATION_TRUTH_RECEIPT.json"));
-  const collectShas = (value) => {
-    if (typeof value === "string" && /^[0-9a-f]{40}$/.test(value)) pinnedHeads.push(value);
-    else if (value && typeof value === "object") Object.values(value).forEach(collectShas);
-  };
-  if (truthReceipt) collectShas(truthReceipt);
-  const hasDeploySurface = deployCandidates.some((p) => existsSync(join(root, p)));
-  if (pinnedHeads.includes(commitSHA)) {
-    emit(
-      "deployment",
-      "VERIFIED",
-      "evidence-contract-checker scan: in-repo documentation truth receipt pins the current HEAD " +
-        commitSHA + " as the documented release identity. In-repo record verified; the live provider deployment itself was not observed by this scan"
-    );
-  } else if (hasDeploySurface) {
-    emit(
-      "deployment",
-      "INFERRED",
-      "evidence-contract-checker scan: deployment surface exists (" +
-        deployCandidates.filter((p) => existsSync(join(root, p))).join(", ") +
-        ") but no in-repo artifact pins the current HEAD as deployed" +
-        (pinnedHeads.length ? "; pinned SHAs found: " + [...new Set(pinnedHeads)].slice(0, 3).join(", ") : "") +
-        ". Live deployment state is provider-side and not observed here"
-    );
-  } else {
-    emit(
-      "deployment",
-      "UNKNOWN",
-      "evidence-contract-checker scan: no deployment surface or release record observed"
-    );
+  // Hardened: VERIFIED requires a hash-bound deployment receipt record
+  // for this exact commit AND a production probe whose observed live
+  // commit equals it. Surface presence alone earns nothing.
+  const deployRecord = resolveRecord(
+    root, options.deploymentReceipt, DEPLOYMENT_RECEIPT_PATHS, /deployment-receipt/,
+    validateDeploymentReceiptRecord, "deployment receipt"
+  );
+  let probe = null;
+  let probeInvalid = null;
+  if (options.productionProbe !== undefined && options.productionProbe !== null) {
+    const probeCheck = validateProductionProbe(options.productionProbe);
+    if (probeCheck.valid) probe = options.productionProbe;
+    else probeInvalid = "production probe supplied via options is INVALID (" + probeCheck.errors.join(", ") + ") — treated as absent";
   }
+  const deploymentAssessment = assessDeployment({
+    commitSHA,
+    receipt: deployRecord.record,
+    probe,
+  });
+  const deploySurfaces = ["docs/deployment", "releases", ".github/workflows"]
+    .filter((p) => existsSync(join(root, p)));
+  emit(
+    "deployment",
+    deploymentAssessment.status,
+    "evidence-contract-checker scan: " + deploymentAssessment.notes.join("; ") +
+      (deployRecord.invalid ? "; " + deployRecord.invalid + " — treated as absent" : "") +
+      (probeInvalid ? "; " + probeInvalid : "") +
+      (deploySurfaces.length
+        ? "; deployment surface present (" + deploySurfaces.join(", ") + ") — presence alone is not a deployment claim"
+        : "")
+  );
 
   // --- recovery ------------------------------------------------------------
   const recoveryScan = structure.find((c) => c.name === "recovery");
@@ -302,17 +361,38 @@ export function checkRepository(repoPath, options = {}) {
 const isMain = process.argv[1] && resolve(process.argv[1]) === resolve(new URL(import.meta.url).pathname);
 if (isMain) {
   const args = process.argv.slice(2);
-  const target = args.find((a) => !a.startsWith("--"));
-  const outIdx = args.indexOf("--out");
-  const appIdx = args.indexOf("--application");
+  const VALUE_FLAGS = ["--out", "--application", "--deployment-receipt", "--probe", "--test-results"];
+  const flagValue = (name) => {
+    const idx = args.indexOf(name);
+    return idx >= 0 ? args[idx + 1] : undefined;
+  };
+  const target = args.find((a, i) => !a.startsWith("--") && !VALUE_FLAGS.includes(args[i - 1]));
   if (!target) {
-    console.error("usage: node src/check.mjs <repo-path> [--application <name>] [--out <file>]");
+    console.error(
+      "usage: node src/check.mjs <repo-path> [--application <name>] [--out <file>] " +
+      "[--deployment-receipt <json>] [--probe <json>] [--test-results <json>]"
+    );
     process.exit(2);
   }
+  const readRecordFile = (path, kind) => {
+    const parsed = readJson(resolve(path));
+    if (parsed === null) throw new Error("cannot read " + kind + " record file: " + path);
+    return parsed;
+  };
   try {
     const receipts = checkRepository(target, {
-      application: appIdx >= 0 ? args[appIdx + 1] : undefined,
+      application: flagValue("--application"),
+      deploymentReceipt: flagValue("--deployment-receipt")
+        ? readRecordFile(flagValue("--deployment-receipt"), "deployment receipt")
+        : undefined,
+      productionProbe: flagValue("--probe")
+        ? readRecordFile(flagValue("--probe"), "production probe")
+        : undefined,
+      testResults: flagValue("--test-results")
+        ? readRecordFile(flagValue("--test-results"), "test-result")
+        : undefined,
     });
+    const outIdx = args.indexOf("--out");
     const json = JSON.stringify(receipts, null, 2) + "\n";
     if (outIdx >= 0) {
       const { writeFileSync } = await import("node:fs");
