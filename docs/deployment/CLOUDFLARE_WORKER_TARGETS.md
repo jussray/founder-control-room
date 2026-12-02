@@ -1,5 +1,9 @@
 # Cloudflare Deployment Targets
 
+## External discovery verification
+
+Treat the read-only GitHub endpoint as non-secret Worker configuration. Provision its scoped credential separately, keep the normal production approval gate, and verify a new scheduled receipt after rollout. Zero matches with provider warnings is degraded coverage, not successful discovery.
+
 ## November 20, 2026 — public Pages front door and founder callback release boundary (candidate)
 
 In the PR #837 source candidate, `public/_worker.js` serves `/` from Pages as a public landing page and `/welcome` as the separate login door. `/auth/callback` and API-owned `/assets/auth-callback.js` and `/assets/control-room.css` must be proxied to the canonical identity-checked `FCR_API` binding; they cannot be swallowed by static assets. The founder callback must redirect to `/control-room/` only after the same-origin session handoff succeeds, except for an existing pending OAuth consent flow. CI browser fixtures and source modifications are not evidence of a live Pages/Worker deployment, correct custom-domain routing, authentic Supabase sessions or independent Cloudflare Access enforcement. No deploy or credential change is authorized by this documentation update.
