@@ -32,7 +32,7 @@ describe('Se’kret Bip Founder OS project adapter', () => {
       adapterId: 'sekret-bip-project-preview',
       name: 'Se’kret Bip',
       repository: 'jussray/Sekret-Bip',
-      auditedSourceHead: '0765c804fc6d0ab4ad267d95f7cc5c7631843500',
+      auditedSourceHead: '1a8d56b485f31ff7ce8b94c1ba77b5a569032951',
       authorityOwner: 'founder-control-room',
       mode: 'preview',
       executionAllowed: false,
@@ -54,10 +54,10 @@ describe('Se’kret Bip Founder OS project adapter', () => {
       'test/dual-front-door-contract.test.mjs',
     ]);
     expect(ADAPTER.auditedContractBlobs).toMatchObject({
-      'app/index.tsx': 'e3430ef2c9bc99507f9040b90ec6d54977d28ca8',
-      'screens/WebWelcomeScreen.tsx': '9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c',
+      'app/index.tsx': 'fcc11cd3e7921020904c4d5cf208befc012e33df',
+      'screens/WebWelcomeScreen.tsx': '1e5f13f94a330bb925f03b16d2b59fe5d160c685',
       'constants/frontDoorTheme.ts': '8e296dc2a546766c1a4fbefafdd4e11e7ad73dc2',
-      'test/dual-front-door-contract.test.mjs': '459ccf28ffe785e725c20a72542a3b18780c28c8',
+      'test/dual-front-door-contract.test.mjs': '7fb144c8b707fa5ae7198ec904debe9ffab96c5a',
     });
   });
 

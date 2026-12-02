@@ -5,6 +5,10 @@ const workflow = readFileSync(
   new URL('../../../.github/workflows/worker-reconcile.yml', import.meta.url),
   'utf8',
 );
+const tokenVerifier = readFileSync(
+  new URL('../../../scripts/verify-cloudflare-token.sh', import.meta.url),
+  'utf8',
+);
 
 describe('canonical Worker reconcile credential preflight contract', () => {
   it('binds the production reconcile to the canonical Cloudflare deploy token', () => {
@@ -13,6 +17,21 @@ describe('canonical Worker reconcile credential preflight contract', () => {
     expect(workflow).toContain('wrangler secret put FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON');
     expect(workflow).toContain('--config wrangler.worker.toml');
     expect(workflow).toContain('apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}');
+  });
+
+  it('probes the repository Actions secret without an environment before production deployment', () => {
+    const probeStart = workflow.indexOf('  repository-secret-probe:');
+    const authorityStart = workflow.indexOf('  authority-gate:');
+    const probe = workflow.slice(probeStart, authorityStart);
+    expect(probeStart).toBeGreaterThanOrEqual(0);
+    expect(authorityStart).toBeGreaterThan(probeStart);
+    expect(probe).toContain('CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}');
+    expect(probe).toContain('bash scripts/verify-cloudflare-token.sh');
+    expect(probe).not.toContain('environment:');
+    expect(workflow).toContain('needs: [authority-gate, repository-secret-probe]');
+    expect(tokenVerifier).toContain('does not identify the secret scope');
+    expect(tokenVerifier).toContain('Compare the no-environment repository-secret probe');
+    expect(tokenVerifier).not.toContain('overrides the repository secret.');
   });
 
   it('fails closed on malformed token shape before Wrangler mutation without printing the token', () => {
@@ -77,10 +96,31 @@ describe('canonical Worker reconcile credential preflight contract', () => {
 
   it('preserves exact-head authority and the existing runtime proof boundary', () => {
     expect(workflow).toContain('test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"');
-    expect(workflow).toContain('needs: authority-gate');
+    expect(workflow).toContain('needs: [authority-gate, repository-secret-probe]');
     expect(workflow).toContain('needs: worker-deploy');
     expect(workflow).toContain('api.foundercontrolroom.org did not prove canonical service identity and exact deployed SHA');
     expect(workflow).toContain('.founderSignalAutomationGrant.configured == true');
     expect(workflow).toContain('.founderSignalAutomationGrant.enabled == false');
+  });
+
+  it('fails closed on missing provider-held Worker secret bindings before any mutation', () => {
+    // Current main owns the canonical reconcile secret-name preflight; this PR's
+    // contract binds that step rather than a parallel duplicate preflight.
+    const authority = workflow.slice(workflow.indexOf('  authority-gate:'), workflow.indexOf('  worker-deploy:'));
+    const secretPreflight = authority.indexOf('- name: Verify provider-held Worker secret names before reconciliation');
+    const authorityReceipt = authority.indexOf('- name: Record bounded authority receipt');
+    const reconcileMutation = workflow.indexOf('  worker-deploy:');
+
+    expect(secretPreflight).toBeGreaterThanOrEqual(0);
+    expect(authorityReceipt).toBeGreaterThan(secretPreflight);
+    expect(reconcileMutation).toBeGreaterThan(workflow.indexOf('  authority-gate:'));
+    expect(authority).toContain('npx --yes wrangler@4.110.0 secret list');
+    expect(authority).toContain('--config wrangler.worker.toml');
+    expect(authority).toContain('--format json');
+    expect(authority).toContain("workflow_written = {'FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON'}");
+    expect(authority).toContain('required = set(names) - workflow_written');
+    expect(authority).toContain('missing = sorted(required - present)');
+    expect(authority).not.toContain('wrangler secret get');
+    expect(authority).not.toContain("entry.get('value')");
   });
 });
