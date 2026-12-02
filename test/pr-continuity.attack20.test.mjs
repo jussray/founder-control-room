@@ -13,6 +13,7 @@ import {
   replaceManagedBlock,
   continuityBlock,
   observedAutoMerge,
+  observedFounderAutoMerge,
   collectRolloverOrder,
   sameRepositoryPull,
   rolloverDeferral,
@@ -91,8 +92,30 @@ test('auto-merge intent distinguishes queued, not queued, and provider-unknown w
     assert.ok(block.includes(`auto_merge_intent: **${autoMergeIntent}**`));
     assert.match(block, /merge_approved: \*\*false\*\*/);
     assert.match(block, /authorizes_merge: \*\*false\*\*/);
-    assert.match(block, /required reviews, tests, checks, and branch protections/);
+    assert.match(block, /configured required checks, tests, review-thread resolution and branch protections/);
   }
+});
+
+test('founder native Auto-merge is read from current provider actor, never promoted to in-app approval', () => {
+  const otherRepo = pr(976, 'main', 'feature');
+  const current = { ...otherRepo, auto_merge: { enabled_by: { login: 'jussray' } } };
+  assert.equal(observedFounderAutoMerge(current, 'jussray/founder-control-room'), 'UNKNOWN');
+  const ownerRepo = { full_name: 'jussray/founder-control-room' };
+  const founderPr = { ...current, head: { ...current.head, repo: ownerRepo }, base: { ...current.base, repo: ownerRepo } };
+  assert.equal(observedFounderAutoMerge(founderPr, 'jussray/founder-control-room'), 'FOUNDER_SELECTED');
+  assert.equal(observedFounderAutoMerge({ ...founderPr, auto_merge: { enabled_by: { login: 'other' } } }, 'jussray/founder-control-room'), 'OTHER_ACTOR');
+  assert.equal(observedFounderAutoMerge({ ...founderPr, auto_merge: null }, 'jussray/founder-control-room'), 'NOT_QUEUED');
+  assert.equal(observedFounderAutoMerge({ ...founderPr, auto_merge: {} }, 'jussray/founder-control-room'), 'UNKNOWN');
+  assert.equal(observedFounderAutoMerge(founderPr, 'jussray/other-repository'), 'NOT_APPLICABLE');
+  const block = continuityBlock({
+    repository: 'jussray/founder-control-room', prNumber: 976, rootBaseRef: 'main',
+    rootBaseSha: '1', baseRef: 'main', baseSha: '1', headRef: 'feature', headSha: '2',
+    continuityState: 'CURRENT', proofState: 'SEPARATE', autoMergeIntent: 'QUEUED',
+    founderAutoMergeSelection: 'FOUNDER_SELECTED',
+  });
+  assert.ok(block.includes('founder_auto_merge_selection: **FOUNDER_SELECTED**'));
+  assert.ok(block.includes('merge_approved: **false**'));
+  assert.ok(block.includes('authorizes_merge: **false**'));
 });
 
 test('auto-merge click or cancellation triggers authoritative continuity metadata refresh', () => {
@@ -277,4 +300,29 @@ test('CI-SKIP FCR06 reject unconditional and widened metadata expressions', () =
       /Unsafe or missing job-level if/,
     );
   }
+});
+
+test('CI-SKIP FCR07 Slack credential readiness stays manual-main only', () => {
+  const source = skipPolicyWorkflow('sauce-source-guard.yml');
+  const expected = "${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}";
+  assertExactJobSkipGuard(source, 'slack-agent-readiness', expected);
+  for (const replacement of ['always()', expected.replace('workflow_dispatch', 'pull_request')]) {
+    assert.throws(() => assertExactJobSkipGuard(source.replace(expected, replacement), 'slack-agent-readiness', expected), /Unsafe or missing job-level if/);
+  }
+});
+
+function assertExactMultilineSkipGuard(source, name, expected) {
+  const job = skipPolicyJob(source, name);
+  const matches = [...job.matchAll(/^    if: \|\n((?:^      [^\n]*\n)+)/gm)];
+  assert.equal(matches.length, 1, 'Missing multiline guard on ' + name);
+  assert.equal(matches[0][1], expected, 'Unsafe or widened multiline guard on ' + name);
+}
+test('CI-SKIP FCR08 Neon creation and cleanup keep exact event boundaries', () => {
+  const source = skipPolicyWorkflow('neon-pr-branches.yml');
+  const create = "      github.event_name == 'pull_request' &&\n      github.event.pull_request.head.repo.full_name == github.repository &&\n      (github.event.action == 'opened' ||\n       github.event.action == 'reopened' ||\n       github.event.action == 'synchronize')\n";
+  const cleanup = "      github.event_name == 'pull_request' &&\n      github.event.action == 'closed' &&\n      github.event.pull_request.head.repo.full_name == github.repository\n";
+  assertExactMultilineSkipGuard(source, 'create_neon_branch', create);
+  assertExactMultilineSkipGuard(source, 'delete_neon_branch', cleanup);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(create, create.replace("github.event.action == 'synchronize'", "github.event.action == 'synchronize' || true")), 'create_neon_branch', create), /Unsafe or widened multiline guard/);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(cleanup, cleanup.replace("github.event.action == 'closed'", "github.event.action == 'opened'")), 'delete_neon_branch', cleanup), /Unsafe or widened multiline guard/);
 });

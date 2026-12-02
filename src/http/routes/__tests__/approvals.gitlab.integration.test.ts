@@ -1,3 +1,4 @@
+import { boundFounderRow } from './founderAuthFixture.js';
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const {
@@ -74,11 +75,7 @@ function app() {
 
 function founderUsersRow() {
   return {
-    select: () => ({
-      eq: () => ({
-        maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }),
-      }),
-    }),
+    ...boundFounderRow(FOUNDER_EMAIL, "founder-user"),
   };
 }
 
@@ -102,7 +99,7 @@ function configureProvider() {
 beforeEach(() => {
   vi.clearAllMocks();
   mockGetUser.mockResolvedValue({
-    data: { user: { id: "founder-user", email: FOUNDER_EMAIL } },
+    data: { user: { id: "founder-user", email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } },
     error: null,
   });
   configureProvider();
@@ -318,6 +315,7 @@ describe("GitLab approvals routing", () => {
       .send({ message: "edit via GitLab", idempotencyKey: "gitlab-patch-test-1", changes: [{ path: "src/example.ts", content: "export const ok = true;" }] });
 
     expect(response.status).toBe(201);
+    expect(supabaseMock.from).toHaveBeenCalledWith("approval_executions");
     expect(mockCommitPatch).toHaveBeenCalledWith(
       "gitlab-project",
       "mission/gitlab",
