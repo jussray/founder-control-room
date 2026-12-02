@@ -337,4 +337,20 @@ describe('Neon pull-request branch lifecycle contract', () => {
     }
   });
 
+
+  it('binds the initial Think Tank vault assertion before its revoke-only final assertion', () => {
+    const create = readFileSync('supabase/preview-assertions/20261121052703_think_tank_private_idea_records_20261121.sql', 'utf8');
+    const final = readFileSync('supabase/preview-assertions/20261121052729_think_tank_revoke_extra_privileges_20261121.sql', 'utf8');
+    expect(create).toContain("to_regclass('public.think_tank_idea_records')");
+    expect(create).toContain('relforcerowsecurity');
+    expect(create).toContain("confrelid = 'auth.users'::regclass");
+    expect(create).toContain("polcmd IN ('r', 'a', 'w')");
+    expect(create).toContain("polcmd = 'd'");
+    expect(create).not.toContain('GRANT ');
+    expect(create).not.toContain('DROP ');
+    expect(final).toContain('has_table_privilege');
+    expect(final).toContain("'DELETE'");
+    expect(workflow).toContain('psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$PREVIEW_FIXTURE" -f "$PREVIEW_ASSERT"');
+  });
+
 });
