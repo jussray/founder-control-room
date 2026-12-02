@@ -14,6 +14,10 @@ connected, sanitized project records, without exposing FCR's founder portfolio.
   founder portfolio list, raw repository patches, credentials, or cross-project reads.
 - Authenticated membership changes control access. A caller-supplied project ID
   cannot expand authority, and unknown/foreign IDs share a generic denial.
+- Tenant SELECTs use a per-request Supabase publishable-key client carrying the
+  already-verified OAuth bearer. The service-role client is not used for public
+  tenant reads, so the final migration's `auth.uid()` RLS remains load-bearing;
+  explicit tenant/project filters remain defense-in-depth.
 - Opt-in activation only: `FCR_PUBLIC_MCP_ENABLED=true` **after** independent proof.
 
 ## Source-level environment configuration (not production proof)
@@ -21,7 +25,8 @@ connected, sanitized project records, without exposing FCR's founder portfolio.
 - `FCR_PUBLIC_MCP_OAUTH_CLIENT_IDS`: allowlisted OAuth client identifiers,
   e.g. a verified provided client or verified CIMD URL; never copy passwords or secrets.
 - `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` and service-role key continue to be
-  server-held bindings. The public client must never receive service-role access.
+  server-held bindings. Public tenant SELECTs use only the publishable key plus
+  the verified OAuth bearer; the service-role key is never used for those reads.
 - `GET /.well-known/oauth-protected-resource/mcp/public` advertises the issuer.
 
 ## Blockers BEFORE enabling
@@ -65,3 +70,28 @@ deploy, secret, publication, or destructive action is modified.
 checks pure tenant/OAuth logic using fixed fixture rows. `vitest` HTTP tests
 are included for execution in the full repository, but were **not** run in the
 artifact-only environment.
+
+
+## Binding, provenance, and browser-session boundary — 2026-10-31 candidate
+
+- The canonical Cloudflare Worker is `founder-control-room` at
+  `api.foundercontrolroom.org`. The repository candidate does **not** establish
+  live MCP/plugin activation or authorize a production deployment.
+- A read-only Cloudflare inspection on 2026-10-31 found the existing
+  `CF_API_TOKEN` Worker binding classified `plain_text`. The value was
+  not inspected or copied. This is a release blocker until that credential is
+  safely replaced, reviewed for exposure, and the binding type is reverified.
+- Both canonical GitHub production workflows now call
+  `node scripts/verify-worker-binding-types.mjs` before provider mutation;
+  the check fails closed when provider metadata is unavailable or credential
+  binding types are unsafe. It inspects only names and types and logs a
+  SHA-256 fingerprint of sorted names/types, **never binding values**.
+- FCR's founder browser session uses a server-owned, opaque
+  `__Host-fcr_session` cookie with Secure/HttpOnly/SameSite=Strict. It must
+  remain separate from OAuth bearer authentication for public MCP users.
+  No visitor/device fingerprinting, third-party tracking cookie, or cross-site
+  recognition is introduced by this candidate.
+- The public MCP route remains disabled until genuine OAuth consent, issuer,
+  client registration, tenant grants, RLS, revocation, and authenticated
+  cross-tenant tests have production proof. No placeholder OAuth client ID or
+  bypass token may substitute for these prerequisites.

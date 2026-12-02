@@ -1,5 +1,9 @@
 # Claude Operating Contract — founder-control-room
 
+## Token-efficient execution
+
+For material repository, research, review, design, data, or delegated work, apply [Control Room Token-Efficient Execution](.agents/skills/control-room-token-efficient-execution/SKILL.md). Read once per unchanged task/head; load its measurement reference only when needed. Preserve all mandatory governance and evidence gates.
+
 This file governs Claude (claude.ai, Claude Code, Cowork, MCP-connected sessions) when working in `jussray/founder-control-room`.
 
 Before nontrivial work Claude must also read:
@@ -13,6 +17,7 @@ Before nontrivial work Claude must also read:
 - [`docs/FOUNDER_MERGE_AUTHORITY.md`](docs/FOUNDER_MERGE_AUTHORITY.md) — current repository integration authority.
 - [`docs/TRUTH_DECAY_AUDIT.md`](docs/TRUTH_DECAY_AUDIT.md) — once-true/current-truth failure model.
 - [`docs/PUBLIC_COMMUNICATION_TRUTH_CONTRACT.md`](docs/PUBLIC_COMMUNICATION_TRUTH_CONTRACT.md) — publication and Sauce Guard boundary.
+- [`.claude/skills/founder-end-to-end/SKILL.md`](.claude/skills/founder-end-to-end/SKILL.md) — the end-to-end founder loop (observe → labeled council → smallest exact fix on a fix branch → proof → commit, never merge → memory → REALITY/FIX/PROOF/RISK/ROLLBACK/NEXT GATE).
 
 Repository/provider/runtime evidence inspected now outranks old PR bodies, older provider-routing prose, prior model context, and chat memory. Preserve old evidence as history, but never promote it back into present-tense authority without re-observation.
 

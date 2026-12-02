@@ -241,6 +241,144 @@ describe('FCR skill router trust gate', () => {
     expect(decision.requiredTools).toContain('github');
   });
 
+
+  it('binds explicit Attack/godmode to the non-authorizing companion skill', () => {
+    const goal = 'Attack/godmode repair this repository and prove the exact result.';
+    const repository = { projectId: 'founder-control-room', provider: 'github' };
+
+    const blocked = route(goal, 'write', ['goalfix'], { repository });
+    expect(blocked.policyRequiredCapabilityIds).toContain('ultrathink-attack-godmode');
+    expect(blocked.missingPolicyCapabilityIds).toContain('ultrathink-attack-godmode');
+    expect(blocked.status).toBe('blocked');
+
+    const ready = route(goal, 'write', ['ultrathink-attack-godmode'], { repository });
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.policyRequiredCapabilityIds).toContain('ultrathink-attack-godmode');
+    expect(ready.requiredProof).toContain('action-specific authority, approval, rollback, and execution receipt');
+    expect(ready.executionAllowed).toBe(false);
+  });
+
+
+  it('makes natural-language URL repair intent policy-required before Chief plan validation', () => {
+    const goal = 'Test this website URL in the browser, find issues, and repair verified defects.';
+    const repository = { projectId: 'founder-control-room', provider: 'github' };
+
+    const blocked = route(goal, 'write', ['goalfix'], { repository });
+    expect(blocked.policyRequiredCapabilityIds).toContain('urlfix');
+    expect(blocked.missingPolicyCapabilityIds).toContain('urlfix');
+    expect(blocked.status).toBe('blocked');
+
+    const ready = route(goal, 'write', ['urlfix'], { repository });
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.requiredTools).toEqual(expect.arrayContaining(['github', 'playwright']));
+    expect(ready.requiredProof.join(' ')).toMatch(/ownership and live runtime identity/);
+    expect(ready.requiredProof.join(' ')).toMatch(/same failing browser path/);
+    expect(ready.executionAllowed).toBe(false);
+  });
+
+  it('requires repository context before a mutating GODMODE repair can reach runtime discovery', () => {
+    const goal = '/godmode fix this';
+
+    const withoutRepository = route(goal, 'write', ['ultrathink-attack-godmode']);
+    expect(withoutRepository.status).not.toBe('ready_for_runtime_discovery');
+    expect(withoutRepository.executionAllowed).toBe(false);
+
+    const repository = { projectId: 'founder-control-room', provider: 'github' };
+    const withRepository = route(goal, 'write', ['ultrathink-attack-godmode'], { repository });
+    expect(withRepository.executionAllowed).toBe(false);
+  });
+
+  it('routes /urlfix through Playwright, ownership proof, and same-path regression proof', () => {
+    const goal = '/urlfix https://foundercontrolroom.org repair verified browser defects.';
+    const repository = { projectId: 'founder-control-room', provider: 'github' };
+
+    const blocked = route(goal, 'write', ['goalfix'], { repository });
+    expect(blocked.policyRequiredCapabilityIds).toContain('urlfix');
+    expect(blocked.missingPolicyCapabilityIds).toContain('urlfix');
+    expect(blocked.requiredTools).toEqual(expect.arrayContaining(['github', 'playwright']));
+    expect(blocked.status).toBe('blocked');
+
+    const ready = route(goal, 'write', ['urlfix'], { repository });
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.requiredTools).toEqual(expect.arrayContaining(['github', 'playwright']));
+    expect(ready.requiredProof.join(' ')).toMatch(/ownership and live runtime identity/);
+    expect(ready.requiredProof.join(' ')).toMatch(/same failing browser path/);
+    expect(ready.executionAllowed).toBe(false);
+  });
+
+  it('does not read command aliases inside URL path segments', () => {
+    const decision = route('Test https://example.com/receipt in the browser and repair verified defects.', 'write', ['urlfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    });
+    expect(decision.policyRequiredCapabilityIds).not.toContain('continuity-proof-ledger');
+  });
+
+  it('ignores GODMODE and other markers that appear only inside URLs', () => {
+    const decision = route('Test https://example.com/godmode and repair the issue in the browser.', 'write', ['urlfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    });
+    expect(decision.policyRequiredCapabilityIds).not.toContain('ultrathink-attack-godmode');
+  });
+
+  it('requires repository context for GODMODE regardless of action', () => {
+    const review = route('/godmode audit this implementation.', 'review', ['ultrathink-attack-godmode']);
+    expect(review.status).not.toBe('ready_for_runtime_discovery');
+    expect(review.executionAllowed).toBe(false);
+  });
+
+  it('requires repository context for repair-to-proof regardless of action', () => {
+    const review = route('/repair-to-proof release proof.', 'review', ['repair-to-proof']);
+    expect(review.status).not.toBe('ready_for_runtime_discovery');
+    expect(review.executionAllowed).toBe(false);
+  });
+
+  it('requires repository context before a mutating repair-to-proof route is accepted', () => {
+    const ready = route('repair-to-proof confirm the exact head.', 'write', ['repair-to-proof']);
+    expect(ready.status).not.toBe('ready_for_runtime_discovery');
+    expect(ready.executionAllowed).toBe(false);
+  });
+
+  it('requires the proof and continuity companions when they are explicitly named', () => {
+    for (const [goal, skill] of [
+      ['/repair-to-proof confirm the exact head.', 'repair-to-proof'],
+      ['/continuity record the handoff state.', 'continuity-proof-ledger'],
+      ['/receipt record the handoff state.', 'continuity-proof-ledger'],
+    ] as const) {
+      const decision = route(goal, 'write', ['juss-chief-ai']);
+      expect(decision.policyRequiredCapabilityIds).toContain(skill);
+      expect(decision.missingPolicyCapabilityIds).toContain(skill);
+      expect(decision.status).toBe('blocked');
+    }
+  });
+
+  it('honors a leading unprefixed repair-to-proof but not prose mentions', () => {
+    const blocked = route('repair-to-proof confirm the exact head.', 'write', ['juss-chief-ai']);
+    expect(blocked.policyRequiredCapabilityIds).toContain('repair-to-proof');
+    expect(blocked.status).toBe('blocked');
+
+    const prose = route('Yesterday the repair-to-proof run was discussed in the review notes.', 'write', ['juss-chief-ai']);
+    expect(prose.policyRequiredCapabilityIds).not.toContain('repair-to-proof');
+  });
+
+  it.each(['remember this approved decision.', '/remember record the approved decision.', 'Please remember this.', '/aware /5w1h /remember this.', 'And remember this too.', 'Btw remember this.', 'Btw, remember this.', 'Begin and remember this.', 'Also remember this.', 'Continue and remember this.', 'By the way, please remember this.'])('routes an explicit remember request through the existing non-authorizing continuity skill: %s', (goal) => {
+    const blocked = route(goal, 'plan', ['juss-chief-ai']);
+    expect(blocked.explicitCommandIds).toContain('continuity');
+    expect(blocked.missingPolicyCapabilityIds).toContain('continuity-proof-ledger');
+    expect(blocked.status).toBe('blocked');
+    const ready = route(goal, 'plan', ['continuity-proof-ledger']);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.requiredProof.join(' ')).toMatch(/5W1H/);
+    expect(ready.requiredProof.join(' ')).toMatch(/NOT_PERSISTED/);
+    expect(ready.executionAllowed).toBe(false);
+  });
+
+  it.each(['Review the word remember.', 'Explain "/remember".', '"/remember this"', '> /remember this', 'Read https://example.com/remember', 'Do not remember this.', 'Remember when we discussed this?', 'Remembered state is historical.', 'Review the quoted command: /remember this.', 'Begin and do not remember this.', 'Btw, the quoted command is /remember this.', 'And remember when we discussed this?', 'Also explain /remember.'])('does not infer memory permission from non-command text: %s', (goal) => {
+    const decision = route(goal, 'plan', ['juss-chief-ai']);
+    expect(decision.policyRequiredCapabilityIds).not.toContain('continuity-proof-ledger');
+    expect(decision.explicitCommandIds).not.toContain('continuity');
+    expect(decision.executionAllowed).toBe(false);
+  });
+
   it('requires explicitly named skills to be present in the Chief AI plan', () => {
     const goal = '/goalfix repair this regression.';
     const decision = route(goal, 'write', ['juss-chief-ai']);
@@ -248,5 +386,60 @@ describe('FCR skill router trust gate', () => {
     expect(decision.policyRequiredCapabilityIds).toContain('goalfix');
     expect(decision.missingPolicyCapabilityIds).toContain('goalfix');
     expect(decision.status).toBe('blocked');
+  });
+});
+
+describe('builder-first task-scoped plugin discovery', () => {
+  it('requires repository context for explicit build writes and never grants execution', () => {
+    const blocked = route('/build improve the implementation', 'write', ['juss-chief-ai']);
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.errors).toContain('authoritative repository context is required for repository work');
+    expect(blocked.executionAllowed).toBe(false);
+  });
+
+  it('routes game implementation to actual scene, license and capture proof', () => {
+    const decision = route('/build improve WebGL game lighting and materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['github', 'game-development-studio', 'product-design', 'font-pairing']));
+    expect(decision.requiredProof.join(' ')).toMatch(/license-verified/);
+    expect(decision.requiredProof.join(' ')).toMatch(/actual playable renderer/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('routes typography to design and font discovery without claiming availability', () => {
+    const decision = route('Review the dashboard typography and font hierarchy', 'review', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['product-design', 'font-pairing']));
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.requiredProof.join(' ')).toMatch(/approved product brand/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not attach unrelated plugins to a backend-only repair', () => {
+    const decision = route('Repair repository CI tests', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'forgejo' },
+    });
+    expect(decision.suggestedToolIds).toEqual(['forgejo']);
+    expect(decision.suggestedToolIds).not.toContain('github');
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not infer game or font intent from URL paths alone', () => {
+    const decision = route('Inspect https://example.com/game/font', 'inspect', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.suggestedToolIds).not.toContain('font-pairing');
+  });
+});
+
+describe('product designer team scope', () => {
+  it('selects the game specialist only for a game build and leaves execution disabled', () => {
+    const result = route('/build improve game WebGL materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(result.productDesignerRoleIds).toContain('game-visual-specialist');
+    expect(result.executionAllowed).toBe(false);
+    expect(route('Repair repository CI', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    }).productDesignerRoleIds).toEqual([]);
   });
 });

@@ -116,11 +116,69 @@ function appendVary(res: Response, value: string): void {
 // CORS
 // ---------------------------------------------------------------------------
 
+/**
+ * Routes meant to be called directly from a visitor's browser on a
+ * third-party brand site, not the founder admin frontend. These carry no
+ * cookies/credentials and are already project-allowlisted and rate-limited
+ * at the route; the founder-origin allowlist below does not apply to them,
+ * or the advertised "public, cross-origin" ingress could never be reached
+ * from any real browser.
+ */
+const PUBLIC_CROSS_ORIGIN_PATHS = new Set(['/webchat/messages']);
+
 export const corsMiddleware: RequestHandler = (req, res, next): void => {
   const origin = req.get('Origin');
 
   // Server-to-server requests do not carry an Origin header.
   if (!origin) {
+    next();
+    return;
+  }
+
+  if (PUBLIC_CROSS_ORIGIN_PATHS.has(req.path)) {
+    // Literal '*', not a reflected Origin: this path takes no cookies/credentials
+    // and the CORS spec forbids combining '*' with Access-Control-Allow-Credentials,
+    // so this cannot be widened into a credentialed cross-origin hole later.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
+    next();
+    return;
+  }
+
+  // A separately hosted Site must not inherit the founder dashboard's
+  // cross-origin cookie privileges. Its one endpoint is bearer-only and GET.
+  const siteOriginRaw = process.env.FCR_COMMAND_CENTER_SITE_ORIGIN?.trim() ?? '';
+  if (siteOriginRaw && origin === siteOriginRaw) {
+    let siteOriginValid = false;
+    try {
+      const url = new URL(siteOriginRaw);
+      siteOriginValid = url.protocol === 'https:' && url.origin === siteOriginRaw
+        && url.username === '' && url.password === '';
+    } catch { /* invalid configuration fails closed */ }
+    const siteRequest = req.path === '/site/command-center/bootstrap'
+      && (req.method === 'GET' || req.method === 'OPTIONS')
+      && (req.method !== 'OPTIONS' || !req.get('Access-Control-Request-Method')
+        || req.get('Access-Control-Request-Method') === 'GET');
+    if (process.env.FCR_COMMAND_CENTER_SITE_ENABLED !== 'true' || !siteOriginValid || !siteRequest) {
+      next(new Error(`CORS: origin not allowed: ${origin}`));
+      return;
+    }
+    appendVary(res, 'Origin');
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+    // Deliberately never set Access-Control-Allow-Credentials for Site calls.
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     next();
     return;
   }

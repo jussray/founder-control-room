@@ -27,6 +27,8 @@ function publicAssets(): FetchBinding {
       const pathname = new URL(request.url).pathname;
       const source = pathname === '/'
         ? 'public/index.html'
+        : pathname === '/welcome'
+          ? 'public/welcome.html'
         : pathname === '/work.html'
           ? 'public/work.html'
           : pathname === '/juss-rayy/' || pathname === '/juss-rayy'
@@ -41,7 +43,7 @@ function publicAssets(): FetchBinding {
   };
 }
 
-test('public front door visibly links people to Juss Rayy and the public work directory', async ({ page }) => {
+test('canonical root serves the approved public FCR homepage without calling the API', async ({ page }) => {
   const handler = await loadHandler();
   let apiCalls = 0;
   const fcrApi = {
@@ -60,20 +62,59 @@ test('public front door visibly links people to Juss Rayy and the public work di
   expect(apiCalls).toBe(0);
   await page.setContent(await response.text());
 
-  await expect(page.getByRole('link', { name: 'Explore public work' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Explore public work' })).toHaveAttribute('href', '/work.html');
-  await expect(page.getByRole('link', { name: 'Meet Juss Rayy' })).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Meet Juss Rayy' })).toHaveAttribute('href', '/juss-rayy/');
+  await expect(page).toHaveTitle('Founder Control Room');
+  await expect(page.locator('body')).toHaveAttribute('data-fcr-visual', 'approved-mockup-v3');
+  await expect(page.locator('#home-title')).toContainText('Back Founders.');
+  await expect(page.locator('[data-view-panel="user"]')).toBeVisible();
+  await expect(page.locator('[data-view-panel="founder"]')).toBeHidden();
+  await expect(page.getByRole('link', { name: /Explore Founders/ })).toHaveAttribute('href', '/work.html');
+  await expect(page.getByRole('link', { name: 'Sign up or sign in' }).first()).toHaveAttribute('href', '/welcome');
 
   mkdirSync(outputDir, { recursive: true });
-  await page.screenshot({ path: resolve(outputDir, 'desktop-front-door-founder-work.png'), fullPage: true });
+  await page.screenshot({ path: resolve(outputDir, 'desktop-public-front-door.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
   const hasHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(hasHorizontalOverflow).toBe(false);
-  await page.screenshot({ path: resolve(outputDir, 'mobile-front-door-founder-work.png'), fullPage: true });
+  await page.screenshot({ path: resolve(outputDir, 'mobile-public-front-door.png'), fullPage: true });
+});
+
+test('separate /welcome route serves founder sign-in without calling the API', async ({ page }) => {
+  const handler = await loadHandler();
+  let apiCalls = 0;
+  const fcrApi = {
+    fetch: async () => {
+      apiCalls += 1;
+      return new Response('unexpected API route', { status: 500 });
+    },
+  };
+
+  const response = await handler.fetch(
+    new Request('https://foundercontrolroom.org/welcome', { headers: { accept: 'text/html' } }),
+    { ASSETS: publicAssets(), FCR_API: fcrApi },
+  );
+
+  expect(response.status).toBe(200);
+  expect(apiCalls).toBe(0);
+  await page.setContent(await response.text());
+
+  await expect(page).toHaveTitle('Welcome | Founder Control Room');
+  await expect(page.getByRole('heading', { name: /Welcome to Founder Control Room/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Founder sign-in' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Explore public work' })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: 'Meet Juss Rayy' })).toHaveCount(0);
+
+  mkdirSync(outputDir, { recursive: true });
+  await page.screenshot({ path: resolve(outputDir, 'desktop-private-welcome-door.png'), fullPage: true });
+
+  await page.setViewportSize({ width: 390, height: 844 });
+  const hasHorizontalOverflow = await page.evaluate(
+    () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
+  );
+  expect(hasHorizontalOverflow).toBe(false);
+  await page.screenshot({ path: resolve(outputDir, 'mobile-private-welcome-door.png'), fullPage: true });
 });
 
 test('serves the public work directory from Pages and keeps live/source states distinct', async ({ page }) => {
@@ -121,12 +162,10 @@ test('serves the public work directory from Pages and keeps live/source states d
 
 test('renders Claude Cowork as a GitHub-grounded Council lane in the founder stack', async ({ page }) => {
   const appHtml = readFileSync(resolve(repoRoot, 'public/control-room/index.html'), 'utf8');
-  const truthConsoleSource = readFileSync(resolve(repoRoot, 'public/control-room/truth-console.js'), 'utf8');
-  const truthConsoleModuleUrl = `data:text/javascript;base64,${Buffer.from(truthConsoleSource, 'utf8').toString('base64')}`;
   const stackRouterSource = readFileSync(resolve(repoRoot, 'public/control-room/stack-router.js'), 'utf8')
     .replace("import { installMissionBoard } from './mission-board.js';", 'const installMissionBoard = () => {};')
     .replace("import { installProjectShellUi } from './project-shell-ui.js';", 'const installProjectShellUi = () => {};')
-    .replace("'./truth-console.js'", JSON.stringify(truthConsoleModuleUrl));
+    .replace("import { installTruthConsole } from './truth-console.js';", 'const installTruthConsole = () => {};');
 
   await page.setContent(appHtml);
   await expect(page.locator('.launch-dock')).toBeHidden();
