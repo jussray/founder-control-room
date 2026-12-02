@@ -69,6 +69,14 @@ const CHIEF_AI_AUDITED_CONTRACT_BLOBS = {
   'config/founder-chief-pair.contract.json': 'dd008420e1a91e78516b45d9e27de89344abf432',
   'e2e/chief-capability-plan.pw.mjs': '4b8046510ad67643972fc51bc5c703e076dc4e80',
 } as const;
+const TRUTH_WEAVER_REPOSITORY = 'jussray/truth-weaver';
+const TRUTH_WEAVER_AUDITED_HEAD = 'ca77bf15c80104c98f54a519fa2a5cfa9ca7d921';
+const TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS = {
+  'AGENTS_FOUNDER_INTELLIGENCE.md': '6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435',
+  'src/lib/notice-analyzer.server.ts': '01a314cffc923f42fdf6f2a48083bd1532f2add3',
+  'src/lib/notice-offers.ts': '3d300d28c8bcaa45285dba9dc5cd76feb6931bbd',
+  'src/lib/commerce/report-catalog.ts': '2f1cbeaeca77e67569216ffc01314d25399ce43a',
+} as const;
 
 export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapterDescriptor[] = [
   {
@@ -132,6 +140,39 @@ export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapte
     sourceTraceRequired: true,
     factualAiIdentityRequired: false,
     rollback: 'Discard the Chief AI project preview; no Chief AI repository, provider, capability registry, merge intent, or runtime state changes.',
+  },
+  {
+    id: 'truth-weaver',
+    adapterId: 'truth-weaver-project-preview',
+    name: 'Truth Weaver Counsel',
+    repository: TRUTH_WEAVER_REPOSITORY,
+    auditedSourceHead: TRUTH_WEAVER_AUDITED_HEAD,
+    auditedContractBlobs: TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS,
+    authorityOwner: 'founder-control-room',
+    mode: 'preview',
+    executionAllowed: false,
+    allowedActions: ['inspect', 'plan'],
+    allowedProviders: ['chatgpt', 'claude', 'codex', 'github'],
+    allowedAudiences: [],
+    capabilities: [
+      'project-contract-validation',
+      'proof-validation',
+      'authority-boundary-validation',
+    ],
+    requiredContractPaths: Object.keys(TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS),
+    rules: [
+      'The product is the Notice Analyzer output: a user uploads a paper and receives a plain-words explanation of that upload plus next steps; Notice Snapshot, Notice Deep Dive, and Notice Premium are the deep reports of that same flow, never standalone shelf products.',
+      'Public framing remains IN DEVELOPMENT · NOT FOR SALE: every tier stays readyForSale false with named blockers until its delivery path is proven end to end.',
+      'Upload and text extraction run on-device and are anonymous; AI analysis is server-side and requires a signed-in session. Never claim no-account analysis.',
+      'Analyzer output leads with a required plain-words explanation and next-steps section, followed by source-bound structured extraction — deadlines, obligations, questions for counsel, uncertainties — with every date and duty flagged needs-verification; it is not legal advice.',
+    ],
+    canonicalDisplayNames: ['Truth Weaver Counsel'],
+    forbiddenDisplayNames: [],
+    legacyInternalIdsPreserved: false,
+    editableOutputRequired: false,
+    sourceTraceRequired: true,
+    factualAiIdentityRequired: false,
+    rollback: 'Discard the Truth Weaver project preview; no Truth Weaver repository, storefront, provider, or runtime state changes.',
   },
 ] as const;
 

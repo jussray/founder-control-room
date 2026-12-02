@@ -26,7 +26,7 @@ function project(overrides: Record<string, unknown> = {}) {
 
 describe('Se’kret Bip Founder OS project adapter', () => {
   it('binds one portfolio identity to the audited repository and exact source head', () => {
-    expect(FOUNDER_OS_LAB_PROJECT_ADAPTERS).toHaveLength(2);
+    expect(FOUNDER_OS_LAB_PROJECT_ADAPTERS).toHaveLength(3);
     expect(ADAPTER).toMatchObject({
       id: 'sekret-bip',
       adapterId: 'sekret-bip-project-preview',
