@@ -81,5 +81,47 @@ describe("external code-use normalization", () => {
     expect(digest.subject).toContain("0 new / 0 tracked");
     expect(digest.text).toContain("No public external-use evidence");
     expect(digest.html).toContain("Coverage warnings");
+    expect(digest.subject).toContain("[COVERAGE INCOMPLETE]");
+    expect(digest.text).toContain("zero tracked results do not establish absence of external use");
+    expect(digest.html).toContain("zero tracked results do not establish absence of external use");
+  });
+
+  it("does not label a warning-free empty digest as incomplete", () => {
+    const digest = renderExternalUseDigest({
+      generatedAt: "2026-07-24T04:00:00.000Z",
+      items: [],
+      newItemCount: 0,
+      warnings: [],
+    });
+    expect(digest.subject).not.toContain("[COVERAGE INCOMPLETE]");
+    expect(digest.text).not.toContain("Coverage incomplete:");
+    expect(digest.html).not.toContain("Coverage incomplete:");
+    expect(digest.text).toContain("No public external-use evidence");
+  });
+
+  it("retains tracked evidence and flags incomplete coverage when a provider fails", () => {
+    const normalized = normalizeExternalUse(project, outsideEvidence);
+    const digest = renderExternalUseDigest({
+      generatedAt: "2026-07-24T04:00:00.000Z",
+      items: [{
+        id: "observed-example",
+        projectName: project.name,
+        projectRepository: project.repository,
+        title: normalized.title,
+        evidenceUrl: normalized.evidenceUrl,
+        evidenceSummary: normalized.evidenceSummary,
+        classification: normalized.classification,
+        confidence: normalized.confidence,
+        fiveWOneH: normalized.fiveWOneH,
+        firstSeenAt: normalized.observedAt,
+        lastSeenAt: normalized.observedAt,
+      }],
+      newItemCount: 1,
+      warnings: ["github_mcp_unavailable:test"],
+    });
+    expect(digest.subject).toContain("1 new / 1 tracked [COVERAGE INCOMPLETE]");
+    expect(digest.text).toContain("sekret-bip-copy");
+    expect(digest.html).toContain("sekret-bip-copy");
+    expect(digest.html).toContain("Coverage incomplete:");
   });
 });
