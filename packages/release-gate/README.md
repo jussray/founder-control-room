@@ -17,5 +17,7 @@ and guarded by test/mappings-readme.test.mjs — they are never hand-typed.
 |---|---|
 | Repositories inventoried (live) | 2 |
 | Repositories in registry | 2 |
-| Provider mappings complete | 2 |
-| Provider mappings partial | 0 |
+| Provider mappings complete | 1 |
+| Provider mappings partial | 1 |
+
+Mapping completeness is a single shared predicate. Supply independently observed GitHub inventory IDs and timestamps, Worker IDs with repository association and timestamps, and Supabase project references keyed by repository. Missing or conflicting claims remain partial; no current timestamp or ID is fabricated. These supplied observations are not authenticated by the package. No release authority or production behavior is established.

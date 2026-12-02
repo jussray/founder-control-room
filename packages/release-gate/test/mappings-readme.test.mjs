@@ -43,7 +43,7 @@ test("GUARD fix-7b: a hand-edited stale count is caught by the derivation check"
   const reg = cleanBundle();
   const live = cleanLive();
   const stale = renderCountsMarkdown(reg, live).replace(
-    "| Provider mappings partial | 0 |",
+    "| Provider mappings partial | 1 |",
     "| Provider mappings partial | 17 |"
   );
   const published = parsePublishedCounts(stale);

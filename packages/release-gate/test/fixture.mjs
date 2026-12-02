@@ -42,6 +42,7 @@ export function cleanBundle() {
 
 export function cleanLive() {
   return {
+    observedAt: "2026-12-02T00:00:00Z",
     inventory: [
       { name: "alpha", id: "1001" },
       { name: "beta", id: "1002" },
@@ -50,7 +51,8 @@ export function cleanLive() {
       alpha: { sha: "aaa111", source: "github-live-read", observedAt: "2026-12-02T00:00:00Z" },
       beta: { sha: "bbb222", source: "github-live-read", observedAt: "2026-12-02T00:00:00Z" },
     },
-    workers: { "worker-alpha": { id: "w-alpha", version: "v7" } },
+    workers: { "worker-alpha": { id: "w-alpha", version: "v7", repository: "alpha" } },
+    supabaseProjects: { alpha: { projectRef: "proj-alpha" } },
     providerSnapshots: {
       github: { hash: "gh-hash-1" },
       cloudflare: { hash: "cf-hash-1" },

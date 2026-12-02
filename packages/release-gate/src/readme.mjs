@@ -5,11 +5,13 @@
 // guard test (test/readme-counts.test.mjs) re-derives them and fails if any
 // published number disagrees — the drift class cannot recur silently.
 
+import { mappingStatus } from "./mappings.mjs";
+
 export function deriveCounts(registry, live) {
   const repos = registry.repositories ?? [];
-  const partial = repos.filter((r) => !(r.providerMapping?.github?.resourceId && r.providerMapping?.supabase?.projectRef));
+  const partial = repos.filter((r) => !mappingStatus(r, live).complete);
   return {
-    repositoriesInventoried: live?.inventory?.length ?? repos.length,
+    repositoriesInventoried: Array.isArray(live?.inventory) ? live.inventory.length : null,
     repositoriesInRegistry: repos.length,
     providerMappingsPartial: partial.length,
     providerMappingsComplete: repos.length - partial.length,
@@ -21,7 +23,7 @@ export function renderCountsMarkdown(registry, live) {
   return [
     "| Metric | Count |",
     "|---|---|",
-    `| Repositories inventoried (live) | ${c.repositoriesInventoried} |`,
+    `| Repositories inventoried (live) | ${c.repositoriesInventoried ?? "unknown"} |`,
     `| Repositories in registry | ${c.repositoriesInRegistry} |`,
     `| Provider mappings complete | ${c.providerMappingsComplete} |`,
     `| Provider mappings partial | ${c.providerMappingsPartial} |`,
