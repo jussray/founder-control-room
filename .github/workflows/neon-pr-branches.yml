@@ -385,13 +385,38 @@ jobs:
               exit 1
             fi
             if [ -n "$EXISTING" ]; then
-              if [ "$EXISTING" = "$CHECKSUM" ]; then
-                # Changed compatibility fixtures cannot be proven by a skipped replay.
-                if [ -f "$PREVIEW_FIXTURE" ] && git diff --name-only "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- "$PREVIEW_FIXTURE" | grep -Fxq -- "$PREVIEW_FIXTURE"; then
-                  echo "::error title=Changed preview fixture not replayed::${PREVIEW_FIXTURE} needs a fresh isolated preview."
-                  exit 1
+              # The historical PR preview may have applied canonical SQL without
+              # its final LF before main normalized the file. Check the exact live
+              # main bytes; accept only that one-byte variant, never a SQL rewrite.
+              LEGACY_FINAL_LF_ONLY=false
+              if [ "$EXISTING" != "$CHECKSUM" ] &&
+                 git cat-file -e "${LIVE_BASE_SHA}:${migration}" &&
+                 git diff --quiet "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- "$migration" &&
+                 git show "${LIVE_BASE_SHA}:${migration}" | cmp -s - "$migration" &&
+                 [ "$(tail -c 1 "$migration" | od -An -tu1 | tr -d '[:space:]')" = "10" ] &&
+                 [ "$(tail -c 2 "$migration" | head -c 1 | od -An -tu1 | tr -d '[:space:]')" != "10" ] &&
+                 [ "$EXISTING" = "$(head -c -1 "$migration" | sha256sum | awk '{print $1}')" ]; then
+                LEGACY_FINAL_LF_ONLY=true
+              fi
+
+              if [ "$EXISTING" = "$CHECKSUM" ] || [ "$LEGACY_FINAL_LF_ONLY" = "true" ]; then
+                # A changed compatibility fixture cannot be proven by a skipped replay.
+                # In the exact LF-only legacy case, run its fixture and postconditions
+                # atomically, requiring the postcondition file to exist.
+                if [ -f "$PREVIEW_FIXTURE" ] &&
+                   git diff --name-only "$LIVE_BASE_SHA" "$EXPECTED_HEAD_SHA" -- "$PREVIEW_FIXTURE" | grep -Fxq -- "$PREVIEW_FIXTURE"; then
+                  if [ "$LEGACY_FINAL_LF_ONLY" != "true" ] || [ ! -f "$PREVIEW_ASSERT" ]; then
+                    echo "::error title=Changed preview fixture not replayed::${PREVIEW_FIXTURE} requires a fresh isolated preview with postconditions."
+                    exit 1
+                  fi
+                  echo "Validating one-LF legacy migration with candidate compatibility fixture and isolated assertions: $migration"
+                  psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$PREVIEW_FIXTURE" -f "$PREVIEW_ASSERT"
                 fi
-                echo "Preview migration already applied with matching checksum: $migration"
+                if [ "$LEGACY_FINAL_LF_ONLY" = "true" ]; then
+                  echo "Verified historical migration receipt differs by exactly one final LF; leaving original ledger checksum unchanged: $migration"
+                else
+                  echo "Preview migration already applied with matching checksum: $migration"
+                fi
                 if [ -f "$PREVIEW_CONTRACT" ]; then
                   echo "Re-running migration preview contract on exact candidate: $PREVIEW_CONTRACT"
                   psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
