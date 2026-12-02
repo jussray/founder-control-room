@@ -12,6 +12,14 @@ An excluded fact is not the same as a false one, but a founder-facing read model
 
 The existing ULTRATHINK / ATTACK / GODMODE companion now specifies completed 5W1H, precise evidence-scoped claims, 80/20 cause selection and paired pre/post Red Team/Devil, L99, OODA, Bill Gates, Elon Musk and Lindy passes. Open PRs and drafts are untrusted candidates; draft containment, exact-head tests, Playwright where a user-facing browser path changed, independent review and founder merge approval are separate gates. The AI-skill verifier checks mandatory source instructions only. Neither a paired checklist nor its receipt proves model compliance, runtime adoption, execution, production restoration or independent review. Activation is limited to `/godmode` and `attack/godmode`; the unrouted phrases `implant fixes` and `fix merge review` were removed from the companion, while merge review remains owned by `repair-to-proof`.
 
+## October 23, 2026: Separate moving-main federation proof from fixed portfolio release proof
+
+FCR Playwright at candidate `8ed0916d31bbbc516b8f2ed589f7722737c26d60` failed the live StoryEngine peer-identity guard: the exact expected `26b1c34ae7c97c5d1b66a23d6345b3965cfcdc1f` did not equal the independently observed `refs/heads/main` head `be4fe1a006fcecdad077d5c3878cd76443274c65`. The application/browser steps preceding the guard did not certify the FCR-to-StoryEngine federation. This is a verified **stale federation proof subject**, not a reason to disable freshness or erase the failed receipt.
+
+The focused repair refreshes only the FCR browser federation pin to the observed StoryEngine main head and preserves the exact-live-main guard. Independent StoryEngine commit history confirmed the previous pin is ten commits behind the observed main at inspection. A fresh exact-head FCR Playwright run, peer runtime SHA readback, and directive/receipt/browser loop must succeed before a present-tense integration claim. A later StoryEngine main movement expires the moving-main witness and must be reconciled explicitly.
+
+Separately, `releases/portfolio-v0.1.0.json` selects the fixed StoryEngine SHA `cd0b9be794d7b1a1b682e1c457aa632f27a2112a`. Its frozen selection is correct for candidate-testing semantics even when main advances. The live federation check and the fixed release manifest are separate evidence planes; neither can replace the other's check. Candidate-level release promotion is still blocked by declared peer-version conflicts and the unwired behavioral three-product runtime integration suite. The historical October 16 observations below are preserved without renewing them.
+
 ## October 22, 2026: Council PR #996 — StoryEngine peer identity moved
 
 The FCR Council receipt candidate passed its scoped Council and most CI gates but its Playwright E2E job stopped at the live StoryEngine peer-ref equality gate. The workflow pinned `26b1c34ae7c97c5d1b66a23d6345b3965cfcdc1f`; the independently observed StoryEngine `refs/heads/main` resolved to `1669d920f28bc81ddd04fea6d0bdb5ee41c29ec9`. GitHub comparison reports a strictly forward, three-commit transition across 24 files, adding tenant authorization safeguards and security tests. The successor had 15 completed successful commit check runs at the observation time. Those check runs verify StoryEngine's head, not FCR-to-StoryEngine compatibility.
@@ -819,3 +827,18 @@ The explicit memory route is implemented at the source level in `src/lib/fcrStan
 ## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
+
+## November 24, 2026 — notification intent is not delivery proof
+
+`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
+`src/buildEvents/founderNotificationIntent.ts` must reject closed but unmerged pull requests and derive workflow evidence URLs from the validated repository name and positive run and attempt identifiers rather than accepting arbitrary event payload links.
+
+A provider success event is evidence of that reported event, not proof that the entire portfolio is healthy. The notification pipeline must retain that distinction through enrollment, queueing, provider acceptance and device observation. Earlier head evidence expires on candidate movement.
+
+## PR #1029 historical adapter pins
+
+The original October 25 audited sibling pins are superseded by the later reviewed main pins. Conflict repair retains the complete main adapter descriptors and tests instead of rolling dependency subjects backwards. This is a source-history reconciliation, not new provider or runtime proof.
+
+## December 1, 2026 — Se’kret Bip adapter evidence refresh (candidate)
+
+Source review of Bip main `8f695e7004801d25ac03d1fc344d33deef210071` to `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` found exactly one changed audited contract blob, `app/index.tsx` (`639b602c2ef415dc30d8185a5bf31c2b6689d762` to `fcc11cd3e7921020904c4d5cf208befc012e33df`). Founder-status lookup failures now log only the fixed FRONT_DOOR_FOUNDER_LOOKUP_FAILED identifier instead of the caught exception; the ordinary teen/parent routing fallback and control flow are unchanged in this diff. All other six audited contract blobs match. Keep the Chief pins, read-only preview, founder review and fail-closed drift unchanged. Current exact-head checks, runtime proof and approval remain separate; no production, merge or deployment authority follows from this source review.
