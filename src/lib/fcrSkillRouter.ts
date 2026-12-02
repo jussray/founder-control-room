@@ -2,6 +2,7 @@ import {
   validateV10CapabilityPlanContext,
   type V10CapabilityPlan,
 } from '../founder-os-lab/capabilityKernel.js';
+import { selectProductDesignerRoles } from '../design-os/team.js';
 import {
   DESIGN_COMMANDS,
   DESIGN_COMMAND_SHARED_CAPABILITY,
@@ -81,6 +82,9 @@ export interface FcrSkillRoutingDecision {
   attackIntensity: number | null;
   contentFoundry: ContentFoundryCouncilDecision;
   requiredTools: string[];
+  /** Advisory discovery only; never evidence that a plugin is connected or executable. */
+  suggestedToolIds: string[];
+  productDesignerRoleIds: string[];
   requiredProof: string[];
   mutationRequested: boolean;
   runtimeDiscoveryRequired: true;
@@ -189,6 +193,7 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   const goal = normalize(input.goal);
   const errors: string[] = [];
   const requiredTools: string[] = [];
+  const suggestedToolIds: string[] = [];
   const requiredProof: string[] = [];
   const policyRequiredCapabilityIds = explicitSkillsFromGoal(goal);
   if (/\bgodmode\b/.test(withoutUrls(goal))) pushUnique(policyRequiredCapabilityIds, 'ultrathink-attack-godmode');
@@ -207,8 +212,16 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   const urlfixGoal = policyRequiredCapabilityIds.includes('urlfix');
   const godmodeGoal = policyRequiredCapabilityIds.includes('ultrathink-attack-godmode');
   const repairToProofGoal = policyRequiredCapabilityIds.includes('repair-to-proof');
-  const repositoryGoal = isRepositoryGoal(goal) || Boolean(input.repository) || repairToProofGoal || godmodeGoal || (urlfixGoal && mutationRequested);
-  const uiGoal = isUiGoal(goal) || designCommandIds.length > 0;
+  const scopedGoal = withoutUrls(goal);
+  const gameProject = ['steelcity', 'iminyocity'].includes(normalize(input.projectSlug).replace(/[^a-z0-9]/g, ''));
+  const gameGoal = gameProject || /\b(game|gameplay|webgl|shader|gta|game development studio)\b/.test(scopedGoal);
+  const typographyGoal = /\b(typography|fonts?|font pairing|typeset)\b/.test(scopedGoal);
+  const explicitBuild = /(?:^|\s)\/build\b/.test(scopedGoal);
+  const repositoryGoal = isRepositoryGoal(goal) || Boolean(input.repository) || repairToProofGoal || godmodeGoal || (urlfixGoal && mutationRequested)
+    || (input.action === 'write' && (explicitBuild || gameGoal));
+  const uiGoal = isUiGoal(goal) || designCommandIds.length > 0 || typographyGoal;
+  const designDiscoveryGoal = isUiGoal(scopedGoal) || designCommandIds.length > 0 || typographyGoal || gameGoal;
+  const productDesignerRoleIds = designDiscoveryGoal ? selectProductDesignerRoles(designCommandIds, gameGoal) : [];
   const messagingGoal = isMessagingGoal(goal);
   const commercialGoal = isCommercialGoal(goal);
   const mergeReviewGoal = repositoryGoal && (input.action === 'merge' || input.action === 'review');
@@ -261,6 +274,22 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     pushUnique(requiredProof, 'authoritative project, branch/ref, and exact commit SHA');
   }
 
+  // Discover only task-relevant integrations; actual availability and authority are separate.
+  if (input.repository?.projectId.trim() && input.repository.provider.trim()) {
+    pushUnique(suggestedToolIds, input.repository.provider.trim());
+  }
+  if (designDiscoveryGoal) {
+    pushUnique(suggestedToolIds, 'product-design');
+    pushUnique(suggestedToolIds, 'font-pairing');
+    pushUnique(requiredProof, 'Preserve approved product brand, typography and assets; evaluate real desktop/mobile layouts, not font specimens alone');
+  }
+  if (gameGoal) {
+    pushUnique(suggestedToolIds, 'game-development-studio');
+    pushUnique(requiredProof, 'Use original or license-verified assets and inspect the actual playable renderer; capture gameplay, interaction and performance separately from concept art');
+  }
+  if (input.action === 'write' && repositoryGoal) {
+    pushUnique(requiredProof, 'Builder-first: inspect existing implementation, apply a reversible change, run exact-candidate tests and preserve rollback evidence; a plan alone is not delivery');
+  }
   if (mergeReviewGoal) {
     pushUnique(requiredProof, 'exact-head checks and unresolved review-thread state');
   }
@@ -337,6 +366,8 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     attackIntensity: standingCommands.attackIntensity,
     contentFoundry,
     requiredTools,
+    suggestedToolIds,
+    productDesignerRoleIds,
     requiredProof,
     mutationRequested,
     runtimeDiscoveryRequired: true,

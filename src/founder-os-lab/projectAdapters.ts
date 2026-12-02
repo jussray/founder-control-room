@@ -50,15 +50,15 @@ interface NormalizedContractUrls {
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SEKRET_BIP_REPOSITORY = 'jussray/Sekret-Bip';
-const SEKRET_BIP_AUDITED_HEAD = '392c23bfed4026d01e2bd018c93ace27f8a8819b';
+const SEKRET_BIP_AUDITED_HEAD = 'b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c';
 const SEKRET_BIP_AUDITED_CONTRACT_BLOBS = {
-  'app/index.tsx': '13201b51df3477b3032d091365d37056e411c4e9',
-  'screens/WebWelcomeScreen.tsx': '41fcf511ff5298ddf3efd9426a37e02f8c4d3197',
+  'app/index.tsx': 'fcc11cd3e7921020904c4d5cf208befc012e33df',
+  'screens/WebWelcomeScreen.tsx': '6c96455d1883086f06de6977df10d9ce257fff56',
   'constants/frontDoorTheme.ts': '8e296dc2a546766c1a4fbefafdd4e11e7ad73dc2',
   'docs/COMPANION_NAME_CANON.md': 'fec910ecd3c99b08f1305225cfe3d1b1e82aa171',
-  'docs/FRONT_DOOR_VARIANTS.md': '171db3a64822a46d052b290b55ebc890dc7a8d76',
+  'docs/FRONT_DOOR_VARIANTS.md': '06fbb31f88d7f64a965a19f60d4fc480326eae78',
   'implementation-ledger.extensions/human-ai-identity-contract.json': '2266fb7f8bf51506011d976f5907e9656da5a67b',
-  'test/dual-front-door-contract.test.mjs': '459ccf28ffe785e725c20a72542a3b18780c28c8',
+  'test/dual-front-door-contract.test.mjs': '7b427cb7e843b7591fbda190d9a2b6d2d1cc172e',
 } as const;
 const CHIEF_AI_REPOSITORY = 'jussray/chief-ai-machine';
 const CHIEF_AI_AUDITED_HEAD = 'f3e66f60e12804e616b4b0cd718194792b741725';
