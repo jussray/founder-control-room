@@ -1,5 +1,9 @@
 # Cloudflare Reasoning Contract
 
+## External discovery verification
+
+The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
+
 ## November 20, 2026 — Pages public root does not become the post-login founder destination
 
 `public/_worker.js` must route safe public `/` navigations to Pages assets, continue serving `/welcome` as the separate login page, and pass API-owned callback HTML/scripts through the verified `FCR_API` service identity boundary. The callback client (`src/http/routes/onboardingAssets/callbackJs.ts`) must clear one-time URL credentials and complete same-origin session verification before navigating to `/control-room/`; the pending OAuth consent redirect remains separate and takes precedence. Neither a local Pages fixture, a public landing page, nor successful browser redirects prove founder authorization, current Cloudflare bindings or a deployed Worker SHA. Exact-head and real provider/browser checks remain release gates.
