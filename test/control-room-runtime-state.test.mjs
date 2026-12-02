@@ -174,7 +174,8 @@ test('scheduled revalidation fails closed if provider proof is missing or drifte
 test('the ledger workflow exposes the external-state invalidation trigger', () => {
   const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
   const workflow = fs.readFileSync(path.join(repositoryRoot, '.github', 'workflows', 'control-room-test-ledger.yml'), 'utf8');
-  for (const expected of ['schedule:', "- cron: '19 */6 * * *'", 'repository_dispatch:', 'types: [runtime_state_changed]', 'external_state_epoch:', 'CONTROL_ROOM_EXTERNAL_STATE_EPOCH:', 'CONTROL_ROOM_EXTERNAL_STATE_SOURCE:', 'node --test test/control-room-runtime-state.test.mjs', 'node scripts/control-room-runtime-state.mjs', 'node scripts/observe-cloudflare-runtime-state.mjs', 'artifacts/control-room-runtime-state.json', 'artifacts/cloudflare-provider-readback.json']) assert.ok(workflow.includes(expected), `workflow missing ${expected}`);
+  assert.doesNotMatch(workflow, /^ {2}schedule\s*:/mu, 'recurring ledger schedule requires separate authorization');
+  for (const expected of ['repository_dispatch:', 'types: [runtime_state_changed]', 'external_state_epoch:', 'CONTROL_ROOM_EXTERNAL_STATE_EPOCH:', 'CONTROL_ROOM_EXTERNAL_STATE_SOURCE:', 'node --test test/control-room-runtime-state.test.mjs', 'node scripts/control-room-runtime-state.mjs', 'node scripts/observe-cloudflare-runtime-state.mjs', 'artifacts/control-room-runtime-state.json', 'artifacts/cloudflare-provider-readback.json']) assert.ok(workflow.includes(expected), `workflow missing ${expected}`);
 });
 
 test('the exact-head ledger binds the runtime-state receipt into its proof surface', () => {
