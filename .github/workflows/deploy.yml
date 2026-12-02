@@ -100,6 +100,12 @@ jobs:
 
           echo "GitHub deployment-plane configuration is present. Worker runtime secrets remain provider-held and are name-read-back in the next authority-gate step."
 
+      - name: Test Worker proof-access classification
+        run: node --test test/verify-worker-proof-access.test.mjs
+
+      - name: Preflight public Worker proof access (read-only)
+        run: node scripts/verify-worker-proof-access.mjs
+
       - name: Verify Cloudflare accepts the deploy credential (fail closed)
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
