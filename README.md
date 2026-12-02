@@ -872,6 +872,11 @@ Workflow YAML syntax is checked on the same exact head: the `python-tests` job r
 
 The portfolio governance profile for `jussray/SleepWealth-Agent` now registers `customer_scope_eligibility` and `pooled_scope_eligibility` as observation-only eligibility claims. Each requires its own signed receipts, and the two account models never share a scope or credentials. Live trading, broker enablement and capital ceiling increases remain blocked. This README entry is documentation only and is not deployment or runtime proof.
 
+## Juss-authored skills export — evidence gate (review-only)
+
+The proposed `skills/juss-authored/` tree in FCR PR #1063 is an additive export, not an installed or activated FCR runtime. Its repaired receipt checker rejects unsafe local evidence paths, ambiguous authority digests, invalid or future-dated receipts, and unaccounted receipt records; structural validation does not authenticate founder approval or prove production operation.
+
+The existing `.github/workflows/ci.yml` must execute the export's receipt regressions and complete SHA-256 inventory in its load-bearing `Python tests` job, which feeds `Required Gate`. A green test job is source/test evidence only. Do not merge or promote the export without complete current-head CI, current Documentation Truth, independent review, and exact-candidate founder-final approval; keep the current skill routing and Chief AI runtime independent.
 
 ## Member-owned project drafts (source candidate)
 
@@ -1019,6 +1024,10 @@ This preflight runs only fixed read commands and emits check status without forw
 ## November 29, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41d51811db7753ea78` and refreshes the audited source revision to Bip main `8f695e7004801d25ac03d1fc344d33deef210071`. All seven audited contract blobs match the previously reviewed pins exactly. The earlier public front-door copy and default audience review remains historical source evidence; selected routing, server-side age/consent checks, preview-only execution denial, founder review, and fail-closed drift remain required. Fresh exact-head CI and browser proof are separate. No runtime, merge, deployment, publication or provider authority follows.
+
+## PR #1094 reconciliation disposition
+
+The Pennsylvania funding workspace was already integrated through its separate source slice and has newer queued-save browser coverage on main. This reconciliation preserves that implementation. The older proposal for an extra native human review is superseded by the current founder-only native policy: zero additional human approvals, with all existing checks, freshness, deterministic in-app review and authenticated Founder Final boundaries preserved. No provider ruleset, database, merge or deployment action is performed.
 
 ### Separate Command Center read-only bridge (#1002)
 
