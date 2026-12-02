@@ -210,6 +210,17 @@ jobs:
             echo "- Proof-of-ship scheduled publication: enabled with 20-minute founder review"
           } >> "$GITHUB_STEP_SUMMARY"
 
+      - name: Upload provider credential audit receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fcr-deploy-credential-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/fcr-deploy-credential-shape.json
+            ${{ runner.temp }}/fcr-worker-secret-names.json
+
   # ── 1. Supabase migrations ──────────────────────────────────────────────────────
   supabase-migrate:
     name: Supabase DB Push
@@ -1223,7 +1234,13 @@ jobs:
       - name: Write rollback receipt
         env:
           EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
-          RESULTS: ${{ toJSON(needs) }}
+          RESULT_AUTHORITY_GATE: ${{ needs.authority-gate.result }}
+          RESULT_SUPABASE_MIGRATE: ${{ needs.supabase-migrate.result }}
+          RESULT_WORKER_DEPLOY: ${{ needs.worker-deploy.result }}
+          RESULT_PAGES_RELEASE: ${{ needs.pages-release.result }}
+          RESULT_SMOKE_TEST: ${{ needs.smoke-test.result }}
+          RESULT_PROOF_OF_SHIP: ${{ needs.proof-of-ship.result }}
+          RESULT_RECONCILE: ${{ needs.reconcile.result }}
         shell: bash
         run: |
           set -euo pipefail
@@ -1233,7 +1250,15 @@ jobs:
           import os
           import sys
 
-          results = json.loads(os.environ['RESULTS'])
+          results = {
+              'authority-gate': {'result': os.environ['RESULT_AUTHORITY_GATE']'},
+              'supabase-migrate': {'result': os.environ['RESULT_SUPABASE_MIGRATE']'},
+              'worker-deploy': {'result': os.environ['RESULT_WORKER_DEPLOY']'},
+              'pages-release': {'result': os.environ['RESULT_PAGES_RELEASE']'},
+              'smoke-test': {'result': os.environ['RESULT_SMOKE_TEST']'},
+              'proof-of-ship': {'result': os.environ['RESULT_PROOF_OF_SHIP']'},
+              'reconcile': {'result': os.environ['RESULT_RECONCILE']'},
+          }
           failed = sorted(name for name, meta in results.items() if meta.get('result') == 'failure')
           receipt = {
               'receipt': 'fcr-rollback-receipt',
