@@ -1515,6 +1515,24 @@
         "`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.",
         "`src/buildEvents/founderNotificationIntent.ts` must reject closed but unmerged pull requests and derive workflow evidence URLs from the validated repository name and positive run and attempt identifiers rather than accepting arbitrary event payload links."
       ]
+    },
+    {
+      "path": "src/worker/scheduledTaskResults.ts",
+      "claims": [
+        "The scheduled assertion must emit bounded allowlisted per-task failure diagnostics for all settled failures, never raw provider errors; failed invocations remain red."
+      ]
+    },
+    {
+      "path": "src/worker/cf-entry.ts",
+      "claims": [
+        "The canonical scheduled entry must surface portfolio-verification enqueue rejections through the same sanitized failure assertion without starting dependent tasks after a failed enqueue."
+      ]
+    },
+    {
+      "path": "src/external-use/publicCoverageService.ts",
+      "claims": [
+        "The public coverage watch must report absent search capability as failed, preserve distinct discovery, search, persistence and notification stages, and never treat unobserved coverage as a quiet successful result."
+      ]
     }
   ]
 }
