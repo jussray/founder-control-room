@@ -74,6 +74,8 @@
       "verify:goalfix",
       "verify:mirror",
       "verify:mirror-contract",
+      "verify:evidence-contract",
+      "verify:release-gate",
       "proof:goalfix"
     ],
     "workflowCatalog": [
