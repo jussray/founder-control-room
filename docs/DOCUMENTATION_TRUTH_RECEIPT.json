@@ -1533,6 +1533,12 @@
       "claims": [
         "The public coverage watch must report absent search capability as failed, preserve distinct discovery, search, persistence and notification stages, and never treat unobserved coverage as a quiet successful result."
       ]
+    },
+    {
+      "path": "src/mcp/client.ts",
+      "claims": [
+        "The Exa MCP tools/call result must reject explicit isError true even on successful HTTP/JSON-RPC transport; the sanitized failure must propagate before the hub can record passed evidence. Other providers retain existing behavior. This does not prove live Exa connectivity or production recovery."
+      ]
     }
   ]
 }

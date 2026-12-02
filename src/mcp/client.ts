@@ -203,6 +203,11 @@ export class McpHttpClient {
     args: Record<string, unknown>,
   ): Promise<unknown> {
     await this.initialize();
-    return this.rpc("tools/call", { name: toolName, arguments: args });
+    const result = await this.rpc("tools/call", { name: toolName, arguments: args });
+    if (this.server.id === "exa" && result && typeof result === "object"
+      && "isError" in result && result.isError === true) {
+      throw new Error("MCP exa tool reported failure");
+    }
+    return result;
   }
 }
