@@ -1,0 +1,11 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {runBuildEvidence} from './cloudflare-build-evidence.mjs';
+const env={FCR_BUILD_REPOSITORY:'example/repo',FCR_BUILD_HEAD:'a'.repeat(40),FCR_BUILD_ACCOUNT_ID:'b'.repeat(32),FCR_BUILD_WORKER_TAG:'c'.repeat(32),FCR_BUILD_BRANCH:'main',FCR_BUILD_UUID:'9844b06a-67e4-4b78-bad7-049a4b965bfd',FCR_WORKERS_CI_READ_TOKEN:'private-token'};
+const build={build_uuid:env.FCR_BUILD_UUID,status:'stopped',build_outcome:'success',trigger:{external_script_id:env.FCR_BUILD_WORKER_TAG},build_trigger_metadata:{provider_type:'github',provider_account_name:'example',repo_name:'repo',branch:'main',commit_hash:env.FCR_BUILD_HEAD,environment_variables:{secret:'private-value'}}};
+const mock=async()=>new Response(JSON.stringify({success:true,result:build}));
+test('valid read gives success and evidence bound to the subject',async()=>{const r=await runBuildEvidence(env,mock); assert.equal(r.exitCode,0);assert.equal(r.receipt.outcome,'pass');assert.equal(r.receipt.head,env.FCR_BUILD_HEAD);assert.equal(r.receipt.authorizationGranted,false);assert.equal(r.receipt.deploymentVerified,false);assert.ok(!JSON.stringify(r).includes('private-'));});
+test('missing read credential never falls back to a deploy token',async()=>{let calls=0;const r=await runBuildEvidence({...env,FCR_WORKERS_CI_READ_TOKEN:undefined,CLOUDFLARE_API_TOKEN:'deploy-token'},async()=>{calls++;return mock()});assert.equal(calls,0);assert.equal(r.exitCode,2);assert.equal(r.receipt.outcome,'blocked');});
+test('failure is nonzero',async()=>{const r=await runBuildEvidence(env,async()=>new Response(JSON.stringify({success:true,result:{...build,build_outcome:'fail'}})));assert.equal(r.exitCode,1);});
+test('pending is nonzero',async()=>{const r=await runBuildEvidence(env,async()=>new Response(JSON.stringify({success:true,result:{...build,status:'running'}})));assert.equal(r.exitCode,2);});
+test('malformed identity never echoed',async()=>{const r=await runBuildEvidence({...env,FCR_BUILD_REPOSITORY:'private-secret'},mock);assert.equal(r.exitCode,2);assert.ok(!JSON.stringify(r).includes('private-secret'));});
