@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { reconcileGithubInboxMessage } from '../githubInboxReconciliation.js';
-import { runGithubInboxWatch, type GithubInboxWatchEvent } from '../githubInboxWatch.js';
+import { githubInboxWatchReadEnvironments, runGithubInboxWatch, type GithubInboxWatchEvent } from '../githubInboxWatch.js';
 import { classifyAiInboxMessage, deduplicateAiInboxMessages } from '../aiInboxRouting.js';
 
 const base = {
@@ -248,5 +248,32 @@ describe('durable GitHub inbox watch', () => {
     expect(await runGithubInboxWatch(true, at, deps)).toMatchObject({ status: 'failed', reason: 'watch_cycle_failed' });
     expect(ledger.size).toBe(1);
     expect(await runGithubInboxWatch(true, at, deps)).toMatchObject({ inserted: 1, duplicates: 1 });
+  });
+});
+
+describe('isolated GitHub inbox watch scopes', () => {
+  it('isolates named mailbox credentials and never falls back to the legacy sender', () => {
+    const values: Record<string, string> = {
+      FCR_GMAIL_GITHUB_WATCH_SCOPE_IDS: 'ONE,TWO',
+      FCR_GMAIL_ACCESS_TOKEN: 'legacy',
+      FCR_GMAIL_WATCH_ONE_ACCESS_TOKEN: 'one',
+      FCR_GMAIL_WATCH_TWO_EXPECTED_EMAIL: 'second@example.com',
+    };
+    const scopes = githubInboxWatchReadEnvironments(name => values[name] ?? null)!;
+    expect(scopes).toHaveLength(2);
+    expect(scopes[0]('FCR_GMAIL_ACCESS_TOKEN')).toBe('one');
+    expect(scopes[1]('FCR_GMAIL_ACCESS_TOKEN')).toBeNull();
+    expect(scopes[1]('FCR_GMAIL_EXPECTED_EMAIL')).toBe('second@example.com');
+    expect(scopes[0]('FCR_GMAIL_FROM_EMAIL')).toBeNull();
+    expect(scopes[0]('FCR_GMAIL_WATCH_TWO_EXPECTED_EMAIL')).toBeNull();
+  });
+  it('rejects invalid, duplicate, empty or oversized scope lists without legacy fallback', () => {
+    for (const raw of ['', 'A,A', 'A,', 'a', 'A,B,C,D,E,F', '../A']) {
+      expect(githubInboxWatchReadEnvironments(name => name === 'FCR_GMAIL_GITHUB_WATCH_SCOPE_IDS' ? raw : null)).toBeNull();
+    }
+  });
+  it('preserves legacy read behavior only when the scope list is absent', () => {
+    const read = (name: string) => name === 'FCR_GMAIL_ACCESS_TOKEN' ? 'legacy' : null;
+    expect(githubInboxWatchReadEnvironments(read)).toEqual([read]);
   });
 });

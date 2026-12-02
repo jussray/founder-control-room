@@ -112,3 +112,13 @@ test('rejects logger callbacks and audits deployed browser JavaScript', () => {
   const verifier = read('scripts/verify-sauce-guard-egress.mjs');
   assert.ok(verifier.includes("'api', 'public', 'functions'"));
 });
+
+
+test('merge-group Sauce Guard uses the exact queue base and fails closed', () => {
+  const workflow = read('.github/workflows/ci.yml');
+  const guard = workflow.split('      - name: Verify founder Sauce Guard skill and logging boundary')[1].split('\n  test:')[0];
+  assert.ok(guard.includes('github.event.merge_group.base_sha'));
+  assert.ok(guard.includes('elif [ "$EVENT_NAME" = "merge_group" ]; then'));
+  assert.ok(guard.includes('SAUCE_GUARD_BASE_SHA="$MERGE_GROUP_BASE_SHA"'));
+  assert.ok(guard.includes('git merge-base --is-ancestor "$SAUCE_GUARD_BASE_SHA" "$EXPECTED_HEAD_SHA"'));
+});

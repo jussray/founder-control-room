@@ -23,9 +23,11 @@
     {
       "path": "wrangler.worker.toml",
       "claims": [
+        "`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority.",
         "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization.",
         "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
-        "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable."
+        "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
+        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority."
       ]
     },
     {
@@ -44,7 +46,8 @@
         "`.github/workflows/ci.yml` must run `scripts/verify_workflow_yaml.py .` on the exact head inside the `python-tests` job, parsing every `.github/workflows/*.yml` and `*.yaml` file with `yaml.safe_load` and failing closed on any parse error, unreadable file, or empty workflow set; this is YAML syntax evidence only, not GitHub workflow acceptance, schema validation, or merge authority.",
         "The Cloudflare bridge authority contract job in `.github/workflows/ci.yml` must run the collision verifier unit tests and the offline [vars]/[secrets] registry check on the exact head. This proves the checked-in config only, not provider state.",
         "`.github/workflows/ci.yml` The changed-line Sauce Guard audit covers deployed browser JavaScript under `public/` as well as server sources and rejects logger methods passed directly as callbacks. It preserves inherited logs as historical scope and never treats a clean changed-line scan as a complete privacy audit.",
-        "`.github/workflows/ci.yml` must handle `merge_group` `checks_requested`, verify the exact queue candidate via `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` for Documentation Truth, Test Discovery, and Migration Lint on merge-group events. All three must validate SHA shape and ancestry; PRs retain live-target resolution and pushes retain before-SHA scope. Required Gate and Playwright must remain required. Source support alone cannot prove a real queue run or its required check identities."
+        "`.github/workflows/ci.yml` must handle `merge_group` `checks_requested`, verify the exact queue candidate via `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` for Documentation Truth, Test Discovery, and Migration Lint on merge-group events. All three must validate SHA shape and ancestry; PRs retain live-target resolution and pushes retain before-SHA scope. Required Gate and Playwright must remain required. Source support alone cannot prove a real queue run or its required check identities.",
+        "`.github/workflows/ci.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its load-bearing Test job before Required Gate. An unverified ChatGPT Site URL must remain UNKNOWN; no missing Site identity or browser ownership proof may be fabricated."
       ]
     },
     {
@@ -177,7 +180,7 @@
         "`.github/workflows/ci.yml` must explicitly verify that the exact-SHA migration scope step output is true or false; a missing, malformed, or unevaluated decision cannot skip every database lint step while leaving Required Gate green.",
         "`.github/workflows/ci.yml` must run `scripts/verify_workflow_yaml.py .` on the exact head inside the `python-tests` job, parsing every `.github/workflows/*.yml` and `*.yaml` file with `yaml.safe_load` and failing closed on any parse error, unreadable file, or empty workflow set; this is YAML syntax evidence only, not GitHub workflow acceptance, schema validation, or merge authority.",
         "`.github/workflows/ci.yml` must run the runtime-kernel receipt checker tests (`systems/skills/local-runtime-kernel/scripts/test_check_receipt.py`) as a separate step in the `python-tests` job, because the checker's PERMIT-phase prospective-authority rule and its status-word actor rule are otherwise unexercised by CI; a passing run proves those tested rules only, not the validity of any real receipt or execution.",
-        "`.github/workflows/ci.yml` must run the canonical Sauce Guard agent-contract tests and block newly added dynamic logger sinks through `scripts/verify-sauce-guard-egress.mjs` in the existing PR/push Lint job; a passing changed-line guard is not a full historical log audit, published artifact proof, or authorization to bypass founder review."
+        "`.github/workflows/ci.yml` must run the canonical Sauce Guard agent-contract tests and block newly added dynamic logger sinks through `scripts/verify-sauce-guard-egress.mjs` in the existing PR/push/merge-group Lint job; a passing changed-line guard is not a full historical log audit, published artifact proof, or authorization to bypass founder review."
       ]
     },
     {
@@ -448,7 +451,8 @@
         "`src/founder-os-lab/projectAdapters.ts` must pin read-only Se’kret Bip adapter evidence to exact observed `main` `e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150` and required `screens/WebWelcomeScreen.tsx` blob `9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c`; the other six audited contract blobs must still match. Audience-to-account-side routing, composite character canon, reduced-motion protection, and preview-only non-execution remain required. Head movement or blob drift must fail closed and cannot create merge, production, publication, or provider authority.",
         "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` `e3430ef2`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (registry `5b1c6e39`, pair contract `dd008420`) after semantic review of each changed blob; the other nine blobs are unchanged. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
         "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority."
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority.",
+        "Source-only review: src/founder-os-lab/projectAdapters.ts must bind Bip 1a8d56b485f31ff7ce8b94c1ba77b5a569032951 to app/index.tsx fcc11cd3e7921020904c4d5cf208befc012e33df, after confirming only the founder-lookup exception log changed to a fixed identifier and routing control flow is unchanged; retain six unchanged blob pins, Chief pins, preview-only execution denial, founder review and fail-closed drift. No runtime or merge authority."
       ]
     },
     {
@@ -711,7 +715,8 @@
         "`.github/workflows/quality-gate.yml` must use lockfile-strict npm ci for its Node verification jobs and cache npm download content keyed to the committed dependency lockfile, while retaining typecheck, lint, coverage tests, guarded terminal contracts, RLS, and production build checks as distinct executed requirements until same-head replacement proof is verified.",
         "`.github/workflows/quality-gate.yml` must cancel superseded pull-request head runs using PR-specific concurrency while preserving main push checks, exact-head gating, and separate PR identities; cancellation of predecessor proof cannot authorize a successor head.",
         "`.github/workflows/quality-gate.yml` must cancel only superseded pull-request check runs using PR-scoped concurrency, preserve each main-push and workflow-run source identity with a unique non-PR run ID, and continue to enforce exact-head evidence, complete required tests, and original authority boundaries.",
-        "`.github/workflows/quality-gate.yml` must restrict its extended duplicate unit/coverage, lint, typecheck, migration contract, build, Qodo and SonarQube jobs to staging pull requests; the main pull-request Required Gate stays in CI and must not be weakened."
+        "`.github/workflows/quality-gate.yml` must restrict its extended duplicate unit/coverage, lint, typecheck, migration contract, build, Qodo and SonarQube jobs to staging pull requests; the main pull-request Required Gate stays in CI and must not be weakened.",
+        "`.github/workflows/quality-gate.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its Unit Tests job; schema and identity tests must fail closed without granting deployment authority or claiming provider verification."
       ]
     },
     {
@@ -1274,7 +1279,8 @@
     {
       "path": ".github/workflows/neon-pr-branches.yml",
       "claims": [
-        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: Neon preview scope must classify canonical Supabase changes separately from explicitly fixture-backed Neon previews; all Supabase changes must run exact-head local Supabase full migration replay and schema lint, and Neon provider NOT_APPLICABLE may be asserted only after canonical proof succeeds without creating, deleting, or treating provider branch state as authorization."
+        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: Neon preview scope must classify canonical Supabase changes separately from explicitly fixture-backed Neon previews; all Supabase changes must run exact-head local Supabase full migration replay and schema lint, and Neon provider NOT_APPLICABLE may be asserted only after canonical proof succeeds without creating, deleting, or treating provider branch state as authorization.",
+        "`.github/workflows/neon-pr-branches.yml` must apply actual source migration in an isolated preview with schema postconditions while preserving canonical Supabase migration replay and exact-head required checks."
       ]
     },
     {
@@ -1298,7 +1304,8 @@
     {
       "path": "src/http/server.ts",
       "claims": [
-        "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler."
+        "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler.",
+        "`src/http/server.ts` must mount the separate read-only Command Center Site routes without weakening existing founder protection, customer signup or public front-door routes."
       ]
     },
     {
@@ -1361,7 +1368,8 @@
     {
       "path": "src/founder-os-lab/__tests__/projectAdapters.test.ts",
       "claims": [
-        "The focused Bip source-head assertion must match 8f695e7004801d25ac03d1fc344d33deef210071 and retain all seven audited blob assertions; no runtime or merge authority is implied."
+        "The focused Bip source-head assertion must match 8f695e7004801d25ac03d1fc344d33deef210071 and retain all seven audited blob assertions; no runtime or merge authority is implied.",
+        "The exact source and blob assertions in src/founder-os-lab/__tests__/projectAdapters.test.ts must match Bip 1a8d56b485f31ff7ce8b94c1ba77b5a569032951 and app/index.tsx fcc11cd3e7921020904c4d5cf208befc012e33df, while preserving the existing read-only authority and freshness assertions."
       ]
     },
     {
@@ -1448,6 +1456,61 @@
       "path": ".github/workflows/fcr-cloudflare-bridge-contract.yml",
       "claims": [
         "`.github/workflows/fcr-cloudflare-bridge-contract.yml` must syntax-check and test the changed Chief Access selector, provider-subject, and reconciliation-state contracts without treating a passing test suite as authority for a Cloudflare policy mutation."
+      ]
+    },
+    {
+      "path": "src/http/routes/commandCenterSite.ts",
+      "claims": [
+        "`src/http/routes/commandCenterSite.ts` must remain read-only with server-side exact resource token validation and bounded project scope; a separate ChatGPT Site caller cannot use browser cookies, forge founder identity or trigger provider mutation."
+      ]
+    },
+    {
+      "path": "src/auth/commandCenterSiteAccess.ts",
+      "claims": [
+        "`src/auth/commandCenterSiteAccess.ts` must verify the exact site-bound server token and tenant/project authority without accepting arbitrary caller-supplied origins or bearer strings as founder approval."
+      ]
+    },
+    {
+      "path": "src/http/middleware/security.ts",
+      "claims": [
+        "`src/http/middleware/security.ts` must enforce exact allowed origin and header policy for the separate Command Center Site without widening founder CORS or CSRF protections."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261107164425_fcr_public_tenant_boundaries.sql",
+      "claims": [
+        "`supabase/migrations/20261107164425_fcr_public_tenant_boundaries.sql` must default-deny cross-tenant data reads/writes, disallow public founder portfolio access and restrict backend scope without granting service-role access to customer browsers."
+      ]
+    },
+    {
+      "path": ".control-room/public-front-door-boundary.json",
+      "claims": [
+        "`.control-room/public-front-door-boundary.json` must distinguish public website browsing and signup from private founder/admin operations, with no Include Everyone bypass on protected Cloudflare Access rules."
+      ]
+    },
+    {
+      "path": "src/http/routes/publicMcp.ts",
+      "claims": [
+        "`src/http/routes/publicMcp.ts` must authenticate exact public-MCP OAuth bearer before reading tenant data; the request-bound Supabase publishable-key client and RLS enforce tenant isolation, never the service-role client."
+      ]
+    },
+    {
+      "path": "src/lib/supabaseAuthClient.ts",
+      "claims": [
+        "`src/lib/supabaseAuthClient.ts` must create a bearer-scoped client only from a nonempty validated token and the publishable/anon key, never falling back to a service-role credential."
+      ]
+    },
+    {
+      "path": "docs/implementation/FCR_PUBLIC_MCP_PHASE1.md",
+      "claims": [
+        "`docs/implementation/FCR_PUBLIC_MCP_PHASE1.md` must keep public MCP default disabled until tenant RLS, OAuth client, migration, deployment, and real user client invocation are independently proven; source-only changes do not establish live security."
+      ]
+    },
+    {
+      "path": "src/buildEvents/founderNotificationIntent.ts",
+      "claims": [
+        "`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.",
+        "`src/buildEvents/founderNotificationIntent.ts` must reject closed but unmerged pull requests and derive workflow evidence URLs from the validated repository name and positive run and attempt identifiers rather than accepting arbitrary event payload links."
       ]
     }
   ]
