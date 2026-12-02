@@ -10,9 +10,11 @@ import { paFundingReviewsRouter } from './routes/paFundingReviews.js';
 import { projectsRouter } from './routes/projects.js';
 import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
+import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
+import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
 import { l99Router } from './routes/l99.js';
 import { productBuildRouter } from './routes/productBuild.js';
 import { handleProductBuildReceiptIngest } from './routes/productBuildReceipts.js';
@@ -33,11 +35,13 @@ import { cloudflareReasoningRouter } from './routes/cloudflareReasoning.js';
 import { mcpRouter } from './routes/mcp.js';
 import { handleRemoteMcpProtectedResourceMetadata } from './routes/remoteReadMcp.js';
 import { publicMcpRouter } from './routes/publicMcp.js';
+import { commandCenterSiteRouter } from './routes/commandCenterSite.js';
 import { externalUseRouter } from './routes/externalUse.js';
 import { futureYouRouter } from './routes/futureYou.js';
 import { goalfixRouter } from './routes/goalfix.js';
 import { founderOsSkillsRouter } from './routes/founderOsSkills.js';
 import { mirrorRouter } from './routes/mirror.js';
+import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
 import { browserOperatorRouter } from './routes/browserOperator.js';
@@ -52,6 +56,7 @@ import { createWebchatHandoffRouter, createWebchatMessageHandler } from './route
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
 import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
+import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
 import {
   handleProofOfShipCommitLookup,
@@ -218,6 +223,12 @@ export function createServer(options: CreateServerOptions = {}) {
     handleBuildEventReceiptIngest,
   );
   app.post(
+    '/ingest/jusspay-receipts',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '8kb' }),
+    handleJussPayReceiptIngest,
+  );
+  app.post(
     '/ingest/hair-commerce-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '32kb' }),
@@ -279,6 +290,13 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/mcp/founder-signal-engine',
+    rateLimit({
+      windowMs: 60 * 1_000,
+      limit: 60,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: 'Rate limit exceeded.' },
+    }),
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '64kb' }),
     requireFounderSignalEngineMcpToken,
@@ -305,6 +323,8 @@ export function createServer(options: CreateServerOptions = {}) {
   // existing founder-cookie/browser-CSRF routes remain unchanged.
   app.use('/mcp/public', express.json({ type: 'application/json', limit: '64kb' }));
   app.use(publicMcpRouter);
+  // Resource-bound, read-only Site bootstrap; never share founder browser cookies.
+  app.use(commandCenterSiteRouter);
 
   app.use(requireSameOriginBrowserMutation);
   app.use(express.json({ limit: BODY_LIMIT }));
@@ -432,14 +452,17 @@ export function createServer(options: CreateServerOptions = {}) {
     requireV10DecisionFounderBinding,
   );
   app.use('/approvals', approvalsRouter);
+  app.use('/editorial-grants', founderEditorialGrantsRouter);
   app.use('/l99', l99Router);
   app.use('/l99/product-build', productBuildRouter);
   app.use('/terminal', terminalRouter);
   app.use('/dashboard', dashboardRouter);
+  app.use('/founder-notifications', founderNotificationsRouter);
   app.use('/futureyou', futureYouRouter);
   app.use('/goalfix', goalfixRouter);
   app.use('/founder-os', founderOsSkillsRouter);
   app.use('/mirror', mirrorRouter);
+  app.use('/friend-intake', friendIntakeRouter);
   app.use('/missions', missionsRouter);
   app.use('/operator/continuity', operatorContinuationRouter);
   app.use('/promptos', createPromptOSCommandIntakeRouter(options.chiefAiBinding));

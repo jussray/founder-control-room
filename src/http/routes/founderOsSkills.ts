@@ -1,4 +1,6 @@
 import { Router } from 'express';
+import { externalSecuritySkillCatalog } from '../../founder-os-lab/externalSecuritySkillCatalog.js';
+import { listExternalSkills } from '../../lib/externalSkillIntake.js';
 import type { FirstPartySocialPostInput } from '../../lib/firstPartySocialPublisher.js';
 import {
   type FounderOsLabAction,
@@ -33,6 +35,29 @@ import { requireFounder } from '../middleware/requireFounder.js';
 
 export const founderOsSkillsRouter = Router();
 founderOsSkillsRouter.use(requireFounder);
+
+// Static, metadata-only snapshot. The existing server-side founder gate runs first.
+founderOsSkillsRouter.get('/security-skills/catalog', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(externalSecuritySkillCatalog);
+});
+
+// Discovery only: no external code, secrets, execution or approval operations.
+founderOsSkillsRouter.get('/external-skills', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const destination = req.query.destination;
+  if (destination !== undefined && destination !== 'fcr' && destination !== 'chief'
+      && destination !== 'promptos' && destination !== 'skills-library' && destination !== 'medusa') {
+    res.status(400).json({ error: 'invalid_destination' });
+    return;
+  }
+  res.json({
+    contract: 'juss/external-skill-discovery/v1',
+    executionAllowed: false,
+    skills: listExternalSkills(destination),
+  });
+});
+
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -411,7 +436,6 @@ founderOsSkillsRouter.post('/preview', (req, res) => {
 // Server-side, founder-only read receipt. Never publish provider credentials or skill bodies.
 // This exact source pin is a governance gate, not a claim of founder canonicalization.
 const DISTRIBUTION_SKILLS_URL = 'https://juss-distribution.mcgill-raylene.workers.dev/api/v1/skills';
-const DISTRIBUTION_REPO_SHA = 'de476e73754ca9616cb7ed178e1ff9c2f84416ba';
 const DISTRIBUTION_REPO = 'jussray/ULTRATHINK-';
 
 founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
@@ -419,6 +443,11 @@ founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
   const token = process.env.FCR_DISTRIBUTION_READ_TOKEN?.trim() ?? '';
   if (token.length < 24 || /\s/.test(token)) {
     return res.status(503).json({ status: 'blocked', reason: 'distribution_client_not_configured' });
+  }
+  // Deployment-owned exact SHA: never derive authority from a caller or upstream response.
+  const expectedSha = process.env.FCR_DISTRIBUTION_EXPECTED_SHA ?? '';
+  if (!/^[0-9a-f]{40}$/.test(expectedSha)) {
+    return res.status(503).json({ status: 'blocked', reason: 'distribution_release_pin_not_configured' });
   }
 
   try {
@@ -445,7 +474,7 @@ founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
     const payload: unknown = JSON.parse(raw);
     if (!isRecord(payload)
       || payload.repo !== DISTRIBUTION_REPO
-      || payload.repo_sha !== DISTRIBUTION_REPO_SHA
+      || payload.repo_sha !== expectedSha
       || typeof payload.kernel_status !== 'string'
       || payload.kernel_status.length > 64
       || !Array.isArray(payload.skills)
@@ -458,7 +487,7 @@ founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
         && typeof item.version === 'string'
         && item.version.length > 0
         && item.version.length <= 64
-        && item.repo_sha === DISTRIBUTION_REPO_SHA
+        && item.repo_sha === expectedSha
       )
       || !payload.skills.some((item: { name: string }) => item.name === 'juss-os')
       || new Set(payload.skills.map((item: { name: string }) => item.name)).size !== payload.skills.length) {
@@ -471,7 +500,7 @@ founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
       executionAllowed: false,
       canonicalizationGranted: false,
       repo: DISTRIBUTION_REPO,
-      repo_sha: DISTRIBUTION_REPO_SHA,
+      repo_sha: expectedSha,
       kernel_status: payload.kernel_status,
       skill_names: payload.skills.map((item: { name: string }) => item.name),
     });
