@@ -21,6 +21,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(buildScript).toContain("resolve(repositoryRoot, 'public')");
     expect(buildScript).toContain("resolve(repositoryRoot, 'dist-pages')");
     expect(buildScript).toContain("'_worker.js'");
+    expect(buildScript).toContain("'control-room/friend-intake.html'");
+    expect(buildScript).toContain("'control-room/friend-intake.js'");
+    expect(buildScript).toContain("'control-room/friend-intake.css'");
     expect(buildScript).toContain("'portable-founder-console/index.html'");
   });
 
@@ -36,7 +39,15 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(landing).toContain('id="community-f" aria-labelledby="founder-community-title"');
     expect(landing).toContain('<h3 id="founder-community-title">Founder Community</h3>');
     expect(landing).toContain('<script src="/fcr-public-tabs.js" defer></script>');
+    // CSP remains strict: no inline script tags, including JSON-LD.
     expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
+    expect(landing).toContain('<link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />');
+    const graph = JSON.parse(read('public/site-identity.json')) as {
+      '@context': string;
+      '@graph': Array<{ '@type': string }>;
+    };
+    expect(graph['@context']).toBe('https://schema.org');
+    expect(graph['@graph'].map(item => item['@type'])).toEqual(['Organization', 'WebSite']);
     const tabController = read('public/fcr-public-tabs.js');
     expect(tabController).toContain("addEventListener('keydown'");
     expect(tabController).toContain("addEventListener('hashchange'");
@@ -79,6 +90,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('Create / Add to Project');
     expect(app).toContain('Consistent output becomes the next Chat prompt');
     expect(app).toContain('src="/control-room/stack-router.js"');
+    expect(app).toContain('href="/control-room/friend-intake.html"');
+    expect(app).toContain('Friend Intake · mirror + one move');
+    expect(stackRouter).toContain("refreshFriendIntakeAvailability");
 
     expect(stackRouter).toContain("const PENDING_TAB_KEY = 'fcr_pending_tab'");
     expect(stackRouter).toContain("'terminal'");
@@ -104,7 +118,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('Content manager');
     expect(contentManager).toContain('Workflow content lifecycle');
     expect(contentManager).toContain('Proof → draft → review → approval → schedule → publish → metrics');
-    expect(contentManager).toContain('First-party LinkedIn publish capability implemented');
+    expect(contentManager).toContain('First-party LinkedIn, X, and Facebook Page text capabilities implemented');
+    expect(contentManager).toContain('data-first-party-facebook-capability="implemented"');
+    expect(contentManager).toContain('Facebook is text-only');
     expect(contentManager).toContain('Temporal truth UNKNOWN until execution');
     expect(contentManager).toContain('Capability is not publication proof.');
     expect(contentManager).toContain('chief-ai/founder-content-proposal');

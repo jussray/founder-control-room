@@ -1,0 +1,88 @@
+{
+  "source": "synthetic",
+  "task_class": "debug",
+  "fixture_revision": "fixture-1",
+  "rubric_revision": "rubric-1",
+  "cache_state": "cold",
+  "conditions_revision": "conditions-1",
+  "baseline": {
+    "provider": "host-a",
+    "model_version": "model-1",
+    "skill_revision": "v1.2"
+  },
+  "candidate": {
+    "provider": "host-a",
+    "model_version": "model-1",
+    "skill_revision": "v1.3"
+  },
+  "tasks": [
+    {
+      "pair_id": "a",
+      "variant": "baseline",
+      "attempts": [
+        {
+          "tokens": 100
+        },
+        {
+          "tokens": 10
+        }
+      ],
+      "elapsed_ms": 1000,
+      "first_useful_ms": 400,
+      "success": true,
+      "quality_pass": true,
+      "mandatory_gates_pass": true
+    },
+    {
+      "pair_id": "a",
+      "variant": "candidate",
+      "attempts": [
+        {
+          "tokens": 40
+        },
+        {
+          "tokens": 10
+        }
+      ],
+      "elapsed_ms": 800,
+      "first_useful_ms": 400,
+      "success": true,
+      "quality_pass": true,
+      "mandatory_gates_pass": true
+    },
+    {
+      "pair_id": "b",
+      "variant": "baseline",
+      "attempts": [
+        {
+          "tokens": 100
+        },
+        {
+          "tokens": 10
+        }
+      ],
+      "elapsed_ms": 1000,
+      "first_useful_ms": 400,
+      "success": true,
+      "quality_pass": true,
+      "mandatory_gates_pass": true
+    },
+    {
+      "pair_id": "b",
+      "variant": "candidate",
+      "attempts": [
+        {
+          "tokens": 40
+        },
+        {
+          "tokens": 10
+        }
+      ],
+      "elapsed_ms": 800,
+      "first_useful_ms": 400,
+      "success": true,
+      "quality_pass": true,
+      "mandatory_gates_pass": true
+    }
+  ]
+}
