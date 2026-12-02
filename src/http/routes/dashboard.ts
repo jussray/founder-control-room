@@ -1,3 +1,4 @@
+import { collectOperations, makeReaders } from '../../operations/operationsSnapshot.js';
 /**
  * Founder dashboard — read model + manual-analysis trigger.
  *
@@ -25,9 +26,20 @@ import {
   resolveSyncPartyGrowthRuntimeConfig,
 } from '../../lib/syncPartyGrowthOutcome.js';
 import { truthConsoleRouter } from './truthConsole.js';
+import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservationSummary.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
+
+// On-demand founder-only provider reads. Never treat an unavailable source as zero.
+dashboardRouter.get('/operations', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(await collectOperations(makeReaders(process.env, fetch, async () => {
+    const { data, error } = await supabase.rpc('stripe_sync_witness_v1');
+    if (error) throw new Error('Stripe witness unavailable');
+    return data;
+  })));
+});
 
 const TASKS_LIMIT = 200;
 const ACTIVITY_LIMIT = 100;
@@ -163,7 +175,9 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
     if (!signal) continue;
     const key = `${signal.provider}:${signal.label}`;
     if (!newest.has(key)) {
-      newest.set(key, { ...signal, checkedAt: signal.checkedAt ?? event.created_at ?? null });
+      // An event's ingestion timestamp is not a verifier readback timestamp.
+      // Preserve missing verification time so the proof engine fails closed.
+      newest.set(key, signal);
     }
   }
 
@@ -288,3 +302,18 @@ dashboardRouter.post('/manual-analysis', async (req: FounderRequest, res) => {
 // Seven-screen truth console: founder-authenticated and backed by the existing
 // evidence/reconciliation/truth/continuity spine rather than a parallel proof system.
 dashboardRouter.use('/truth', truthConsoleRouter);
+
+// Founder-only, read-only bounded ledger summary. This is not Stripe settlement.
+dashboardRouter.get('/jusspay-observations', async (_req: FounderRequest, res) => {
+  res.set('Cache-Control','no-store');
+  const unavailable=()=>res.status(503).json({state:'unavailable',error:'receipt_ledger_unavailable'});
+  try {
+    const {data:project,error:projectError}=await supabase.from('projects').select('id').eq('slug','jusspay').eq('status','active').maybeSingle();
+    if(projectError||!project?.id)return unavailable();
+    const {data,count,error}=await supabase.from('provider_events').select('payload',{count:'exact'})
+      .eq('project_id',project.id).eq('provider','system').eq('event_type','jusspay_commerce_receipt')
+      .eq('processing_status','processed').order('received_at',{ascending:false}).order('id',{ascending:false}).limit(500);
+    if(error||!Array.isArray(data)||typeof count!=='number')return unavailable();
+    return res.json(summarizeJussPayObservations(data.map(row=>row.payload),count));
+  }catch{return unavailable();}
+});
