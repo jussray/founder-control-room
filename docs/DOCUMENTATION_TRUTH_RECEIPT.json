@@ -1518,6 +1518,18 @@
       "claims": [
         "The scheduled incident triage must retain the existing exact-head freshness verifier and tests, consume its same-run receipt, and require the explicit FCR_ADAPTER_TRIAGE_ENABLED variable on trusted main before issue mutations. Current main's newer adapter pins and bounded read-only portfolio audit rate-limit circuit are retained."
       ]
+    },
+    {
+      "path": "scripts/verify-project-adapter-freshness.ts",
+      "claims": [
+        "The adapter freshness verifier records the actual Git checkout SHA and rejects a mismatch against an explicitly expected checkout before collecting live source evidence."
+      ]
+    },
+    {
+      "path": "scripts/project-adapter-triage.mjs",
+      "claims": [
+        "The incident monitor binds the receipt to the scheduled checkout and rejects authorizing receipts; successful closure requires stable source-head witnesses and matching audited and observed contract blobs. It does not grant merge or deployment authority."
+      ]
     }
   ]
 }

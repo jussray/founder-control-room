@@ -1,4 +1,5 @@
 import { mkdir, writeFile } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
 import { dirname } from 'node:path';
 import { FOUNDER_OS_LAB_PROJECT_ADAPTERS } from '../src/founder-os-lab/projectAdapters.ts';
 import { assessProjectAdapterFreshness } from '../src/founder-os-lab/projectAdapterFreshness.ts';
@@ -88,6 +89,10 @@ async function verifyAdapter(adapter: (typeof FOUNDER_OS_LAB_PROJECT_ADAPTERS)[n
 }
 
 async function main(): Promise<void> {
+  const checkoutSha = execFileSync('git', ['rev-parse', 'HEAD'], { encoding: 'utf8' }).trim();
+  if (!/^[0-9a-f]{40}$/.test(checkoutSha) || (process.env.EXPECTED_HEAD_SHA && process.env.EXPECTED_HEAD_SHA !== checkoutSha)) {
+    throw new Error('project_adapter_checkout_identity_mismatch');
+  }
   const checkedAt = new Date().toISOString();
   const results: Record<string, unknown>[] = [];
   let failed = false;
@@ -129,6 +134,7 @@ async function main(): Promise<void> {
     kind: 'portfolio-project-adapter-freshness',
     checkedAt,
     source: 'github-api-read',
+    checkoutSha,
     adapterCount: FOUNDER_OS_LAB_PROJECT_ADAPTERS.length,
     allFresh: !failed,
     results,

@@ -14,7 +14,7 @@ function head(value) {
   return typeof value === 'string' && VALID_SHA.test(value) ? value.toLowerCase() : 'unverified';
 }
 
-export function planFreshnessIncident(receipt) {
+export function planFreshnessIncident(receipt, expectedCheckoutSha) {
   if (!receipt || receipt.schemaVersion !== 1 || receipt.kind !== 'portfolio-project-adapter-freshness') {
     throw new Error('Unrecognized project-adapter freshness receipt');
   }
@@ -22,6 +22,13 @@ export function planFreshnessIncident(receipt) {
     throw new Error('Project-adapter freshness receipt lacks authoritative result');
   }
 
+  if (typeof expectedCheckoutSha !== 'string' || !VALID_SHA.test(expectedCheckoutSha)
+    || receipt.checkoutSha !== expectedCheckoutSha) {
+    throw new Error('freshness receipt checkout identity mismatch');
+  }
+  if (receipt.mutationAuthorized !== false || receipt.providerMutationPerformed !== false) {
+    throw new Error('freshness receipt must be non-authorizing and read-only');
+  }
   const results = Array.isArray(receipt.results) ? receipt.results : [];
   if (receipt.allFresh && results.length === 0) {
     throw new Error('inconsistent allFresh receipt: no adapter results');
@@ -51,7 +58,23 @@ export function planFreshnessIncident(receipt) {
   if (!receipt.allFresh && results.length > 0 && abnormal.length === 0) {
     throw new Error('inconsistent failed receipt: no failing adapter found');
   }
-  if (receipt.allFresh) return { allFresh: true, body: null };
+  if (receipt.allFresh) {
+    if (receipt.source !== 'github-api-read' || results.some(item =>
+      typeof item.adapterId !== 'string' || !item.adapterId
+      || typeof item.repository !== 'string' || !item.repository
+      || item.mainHeadConfirmedAfterBlobRead !== true
+      || !VALID_SHA.test(item.auditedHead ?? '') || !VALID_SHA.test(item.currentHead ?? '')
+      || item.mutationAuthorized !== false || item.providerMutationPerformed !== false
+      || !Array.isArray(item.assessment.contractPathsMissing)
+      || !Array.isArray(item.assessment.contractPathsDrifted)
+      || !item.auditedContractBlobs || !item.observedContractBlobs
+      || Object.keys(item.auditedContractBlobs).length === 0
+      || Object.keys(item.auditedContractBlobs).length !== Object.keys(item.observedContractBlobs).length
+      || Object.entries(item.auditedContractBlobs).some(([path, sha]) =>
+        typeof sha !== 'string' || !VALID_SHA.test(sha) || item.observedContractBlobs[path] !== sha)
+    )) throw new Error('incomplete stable source witness; cannot close incident');
+    return { allFresh: true, body: null };
+  }
 
   const rows = abnormal.map((item) => {
     const assessment = item.assessment || {};
@@ -114,7 +137,7 @@ async function reconcile() {
     throw new Error('GitHub repository identity and an issues-write token are required');
   }
   const file = process.env.PROJECT_ADAPTER_FRESHNESS_RECEIPT || 'test-results/project-adapter-freshness.json';
-  const plan = planFreshnessIncident(JSON.parse(await readFile(file, 'utf8')));
+  const plan = planFreshnessIncident(JSON.parse(await readFile(file, 'utf8')), process.env.GITHUB_SHA);
   const root = (process.env.GITHUB_API_URL || 'https://api.github.com').replace(/\/$/, '');
   const base = '/repos/' + encodeURIComponent(owner) + '/' + encodeURIComponent(name);
 

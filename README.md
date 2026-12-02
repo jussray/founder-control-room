@@ -1049,3 +1049,5 @@ Source review of Bip main `8f695e7004801d25ac03d1fc344d33deef210071` to `1a8d56b
 ### Project adapter drift triage reconciliation
 
 December 2, 2026 — PR #1051 reconciliation retains the newer main-branch Bip and Chief adapter pins and the existing shared portfolio audit rate-limit circuit. Historical November pins and predecessor retry code are superseded; no current source freshness is inferred from this rollover. The existing hourly adapter verifier retains its read-only checks. The optional incident triage job uses the same-run artifact and is off unless FCR_ADAPTER_TRIAGE_ENABLED is true on scheduled trusted main. Source tests and workflow configuration do not establish activation, issue mutation, provider runtime health or merge authority.
+
+The adapter incident monitor binds the same-run receipt to the scheduled exact checkout SHA. A green closure decision also requires read-only, non-authorizing source evidence, confirmed upstream heads and matching audited/observed contract blobs; missing or inconsistent evidence cannot close the incident. The existing live freshness gate is retained. No adapter pin is promoted by this change.
