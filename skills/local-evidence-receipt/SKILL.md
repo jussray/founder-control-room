@@ -47,3 +47,10 @@
 - Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.
 
 - If nothing here fits, look on the web for a maintained API or MCP server and set it up with [Custom Connectors and MCPs](/opt/muse/skills/custom-connector-setup/SKILL.md), or build a custom connector.
+
+## Executable enforcement
+
+- Engine: FCR `packages/evidence-contract` (PR #1245, branch fix/evidence-contract-20261202, head 331388d605dc). Validator `src/receipt.mjs` (createReceipt / validateReceipt), checker CLI `src/check.mjs`, structure scan `src/structure-scan.mjs`.
+- Validate + conformance-check a repository: `node packages/evidence-contract/src/check.mjs <repo-path> --application <name> --out <receipts.json>` — emits one self-validated receipt per criterion (inventory, structure, auth, evidence, tests, deployment, recovery).
+- Package test suite: `node --test "test/*.test.mjs"` from inside `packages/evidence-contract/` (must run in the real repo layout; the self-check resolves the repo root relative to the package).
+- Last run (2026-12-02): checker executed against founder-control-room @ 331388d605dc, truth-weaver @ 552330ec82dd, sync-party-game @ 745b3d309f1c; package suite 15/15 on a clean worktree of the PR head. Receipts + logs: ~/workspace/ecosystem-build-20261202/skills-runtime/ (fcr-receipts.json, tw-receipts.json, sync-onboarding-receipts.json, evidence-contract-tests-worktree.txt).

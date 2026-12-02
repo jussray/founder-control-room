@@ -43,3 +43,20 @@
 - Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.
 
 - If nothing here fits, look on the web for a maintained API or MCP server and set it up with [Custom Connectors and MCPs](/opt/muse/skills/custom-connector-setup/SKILL.md), or build a custom connector.
+
+## Executable enforcement
+
+Stage → executable mapping (status as of the 2026-12-02 wiring run; full table in ~/workspace/ecosystem-build-20261202/SKILLS-RUNTIME-REPORT.md):
+
+- Inventory → evidence-contract checker, inventory criterion — EXECUTED (FCR, Truth Weaver, Sync Party).
+- Protect Me 2 defensive review → no executable engine wired yet (repo + method exist; the stage runs as review discipline) — DOC-LEVEL.
+- Sarissa assessment → DOC-LEVEL (no scoring executable wired).
+- Medusa scrutiny → DOC-LEVEL (reasoning lenses, not an executable).
+- Aegis remediation proposal → DOC-LEVEL.
+- Chief AI prioritization → DOC-LEVEL from this seat (Chief's own CI exists; not invoked as a pipeline step here).
+- PromptOS governed workflow → DOC-LEVEL from this seat.
+- FCR authorization gate → FOUNDER GATE by design — no executable may pass it; FCR's CI gates (PR Continuity, Repo Reality) are its machine surface and run in GitHub, not from this skill.
+- Approved CI/CD → GitHub Actions; readbacks via the GitHub connector + the Actions failure watch — executable as verification reads, not triggered by this skill.
+- Independent verification → evidence-contract checker + package suite (`node --test "test/*.test.mjs"` in packages/evidence-contract) — EXECUTED, 15/15 on PR head 331388d605dc (clean worktree).
+- SolContinuity recovery validation → checker recovery criterion — EXECUTED as a scan (honest INFERRED/UNKNOWN); a demonstrated rollback is not executable from this seat.
+- Evidence ledger → checker-emitted receipts, each passed through validateReceipt before emission — EXECUTED (21 receipts across 3 repos, ~/workspace/ecosystem-build-20261202/skills-runtime/).

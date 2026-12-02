@@ -39,3 +39,9 @@
 - Use `muse.connector_search` to find other connectors and `muse.skill_search` to find related skills.
 
 - If nothing here fits, look on the web for a maintained API or MCP server and set it up with [Custom Connectors and MCPs](/opt/muse/skills/custom-connector-setup/SKILL.md), or build a custom connector.
+
+## Executable enforcement
+
+- Audit instrument: the evidence-contract conformance checker (FCR PR #1245) — `node packages/evidence-contract/src/check.mjs <repo-path> --application <name> --out <receipts.json>` — plus the lifecycle gate definitions in that package's `docs/LIFECYCLE-GATES.md`.
+- The checker's structure scan is the component walk this skill prescribes: a component counts only with real implementation (empty dirs and placeholder stubs report ABSENT), and criteria the scan cannot observe come back UNKNOWN, never upgraded.
+- Last run (2026-12-02): onboarding audit executed against sync-party-game @ 745b3d309f1c (a customer product outside the original 7 export repos). Result: inventory + tests VERIFIED; structure + deployment INFERRED; auth, evidence, recovery UNKNOWN. Report: ~/workspace/ecosystem-build-20261202/skills-runtime/sync-onboarding-report.md; receipts: sync-onboarding-receipts.json in the same directory.
