@@ -1,6 +1,11 @@
 name: AI Failure Repair
 
 on:
+  pull_request:
+    paths:
+      - '.github/workflows/ai-failure-repair.yml'
+      - 'scripts/verify-ai-repair-payment-route.mjs'
+      - 'scripts/verify-ai-repair-payment-route.test.mjs'
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -10,7 +15,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ai-failure-repair-${{ github.event.workflow_run.id }}
+  group: ai-failure-repair-${{ github.event_name }}-${{ github.event.workflow_run.id || github.event.pull_request.number }}
   cancel-in-progress: false
 
 env:
@@ -21,9 +26,34 @@ env:
   FAILED_BRANCH: ${{ github.event.workflow_run.head_branch }}
 
 jobs:
+  verify-review-route:
+    name: Verify payment repair route
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact candidate without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify routing without provider secrets
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          node --test scripts/verify-ai-repair-payment-route.test.mjs
+
   prepare:
     name: Bind exact failed CI receipt
     if: >-
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
@@ -191,7 +221,8 @@ jobs:
 
             STRICT AUTHORITY:
             - Modify source/product code only.
-            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, billing, DNS, or auth credentials.
+            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, live billing settings, DNS, or auth credentials.
+            - A focused repair in payment-related source may be proposed for ordinary PR review only. No provider calls, spend, charges, activation, new permissions, or production configuration changes. Use only local non-provider fixtures. Separate merchant, product/price/tax, end-to-end checkout and fulfillment evidence from CI proof.
             - Never delete/suppress tests, weaken assertions, swallow errors, fake provider/runtime evidence, or make a failing signal green by hiding it.
             - Do not commit or push. Leave only the focused working-tree diff.
             - No public/network research is needed. Use repository evidence and the captured failure only.
@@ -288,7 +319,8 @@ jobs:
 
             STRICT AUTHORITY:
             - Modify source/product code only.
-            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, billing, DNS, or auth credentials.
+            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, live billing settings, DNS, or auth credentials.
+            - A focused repair in payment-related source may be proposed for ordinary PR review only. No provider calls, spend, charges, activation, new permissions, or production configuration changes. Use only local non-provider fixtures. Separate merchant, product/price/tax, end-to-end checkout and fulfillment evidence from CI proof.
             - Never delete/suppress tests, weaken assertions, hide failures, or invent runtime/provider proof.
             - Do not commit, push, create a PR, or widen scope.
             - If the real cause is outside this authority, leave the candidate unchanged and report BLOCKED.
@@ -433,6 +465,7 @@ jobs:
           npm run verify:rls-contract
           npm run verify:test-discovery
           node scripts/verify-documentation-truth.mjs
+          node --test scripts/verify-ai-repair-payment-route.test.mjs
           node --check scripts/provider-credential-contract.mjs
           node --check scripts/reconcile-cloudflare-access-public-zone.mjs
           node --check scripts/verify-fcr-front-door-playwright.mjs
@@ -456,7 +489,55 @@ jobs:
           npm run test:e2e
           npx playwright test -c playwright.config.ts e2e/pages-api-recovery.spec.ts e2e/public-work-directory.spec.ts
 
+      - name: Route payment-sensitive repairs to ordinary review before granting write access
+        id: repair-route
+        shell: bash
+        env:
+          FAILURE_FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FAILED_SHA"
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
+          test "$(git rev-parse refs/remotes/origin/main)" = "$FAILED_SHA"
+
+          # Trust the failed-main copy, never a model's working-tree version.
+          git add -N -- .
+          git show "$FAILED_SHA:scripts/verify-ai-repair-payment-route.mjs" > .repair/trusted-payment-route.mjs
+          disposition="$(node .repair/trusted-payment-route.mjs)"
+          case "$disposition" in
+            ordinary-code|review-required) ;;
+            *) exit 1 ;;
+          esac
+          echo "disposition=$disposition" >> "$GITHUB_OUTPUT"
+          if [[ "$disposition" == 'review-required' ]]; then
+            git diff --no-renames --no-ext-diff --no-textconv --binary HEAD -- > .repair/payment-review.patch
+            patch_hash="$(sha256sum .repair/payment-review.patch | awk '{print $1}')"
+            jq -n --arg head "$FAILED_SHA" --arg fingerprint "$FAILURE_FINGERPRINT" --arg patchHash "$patch_hash" \
+              '{schemaVersion:1,state:"PAYMENT_REVIEW_REQUIRED",failedSha:$head,failureFingerprint:$fingerprint,patchSha256:$patchHash,livePaymentVerified:false,mainWritten:false}' \
+              > .repair/payment-review-receipt.json
+            {
+              echo '## Payment-sensitive repair: ordinary PR review required'
+              echo 'A local CI candidate was preserved. No GitHub write token was minted.'
+              echo '- Open a scoped PR from the verified patch; require exact-head checks, independent review, and normal founder approval.'
+              echo '- Before any live launch, independently verify merchant, product/price/tax, checkout, and fulfillment.'
+              echo '- No automatic deployment or payment authorization.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload payment repair review handoff
+        if: steps.repair-route.outputs.disposition == 'review-required'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ai-repair-payment-review-${{ github.event.workflow_run.id }}-${{ github.run_attempt }}
+          path: |
+            .repair/payment-review.patch
+            .repair/payment-review-receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Mint repository-scoped GitHub App write token
+        if: steps.repair-route.outputs.disposition == 'ordinary-code'
         id: app-token
         uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
         with:
@@ -465,6 +546,7 @@ jobs:
           permission-contents: write
 
       - name: Commit and push only the verified repair
+        if: steps.repair-route.outputs.disposition == 'ordinary-code'
         env:
           APP_TOKEN: ${{ steps.app-token.outputs.token }}
           REPAIR_ATTEMPT: ${{ needs.prepare.outputs.repair_attempt }}
