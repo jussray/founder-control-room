@@ -804,6 +804,11 @@ A skipped `pull_request_target` copy of the exact-head job shared the name of th
 - Now (candidate): pins move to Bip `0765c804fc6d0ab4ad267d95f7cc5c7631843500` and Chief `20d34e257997c866836af06a30e6af7b6f8f0b8c` after a semantic review of each changed blob. All twelve pinned blobs were re-read from the source repositories at those heads.
 - Not proven: Bip or Chief deployment, runtime behavior, served MCP reachability, or any merge, deploy, publication, or provider authority. Earlier pins remain historical provenance.
 
+
+### Browser Operator preview provenance (#1006)
+
+A source-configured manual Playwright journey is not observed live outcome. Each accepted synthetic test requires verified current founder identity, one exact owned origin, preview readback, explicit run approval, no customer credentials and a reproducible test receipt. Cross-project evidence and unattended publication remain forbidden.
+
 ## 2026-11-22 — Se'kret Bip adapter re-pin after consent-gate and site-map drift
 
 - Previously current: Se'kret Bip `0765c804fc6d0ab4ad267d95f7cc5c7631843500` with `app/index.tsx` `e3430ef2` and `screens/WebWelcomeScreen.tsx` `9d3a1128`. It became stale when Bip main moved to `568d8c4f3bb2c01faf8f369857774d1bdde88205` and both blobs changed (`13201b51`, `41fcf511`).
@@ -842,3 +847,7 @@ The original October 25 audited sibling pins are superseded by the later reviewe
 ## December 1, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 Source review of Bip main `8f695e7004801d25ac03d1fc344d33deef210071` to `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` found exactly one changed audited contract blob, `app/index.tsx` (`639b602c2ef415dc30d8185a5bf31c2b6689d762` to `fcc11cd3e7921020904c4d5cf208befc012e33df`). Founder-status lookup failures now log only the fixed FRONT_DOOR_FOUNDER_LOOKUP_FAILED identifier instead of the caught exception; the ordinary teen/parent routing fallback and control flow are unchanged in this diff. All other six audited contract blobs match. Keep the Chief pins, read-only preview, founder review and fail-closed drift unchanged. Current exact-head checks, runtime proof and approval remain separate; no production, merge or deployment authority follows from this source review.
+
+## December 2, 2026 — Se’kret Bip adapter evidence refresh (candidate)
+
+Source review of Bip main `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` to `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` found exactly three changed audited contract blobs, all from Bip PR #1240 (web family gateway): `screens/WebWelcomeScreen.tsx` (`1e5f13f94a330bb925f03b16d2b59fe5d160c685` to `6c96455d1883086f06de6977df10d9ce257fff56`), `docs/FRONT_DOOR_VARIANTS.md` (`171db3a64822a46d052b290b55ebc890dc7a8d76` to `06fbb31f88d7f64a965a19f60d4fc480326eae78`), and `test/dual-front-door-contract.test.mjs` (`7fb144c8b707fa5ae7198ec904debe9ffab96c5a` to `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e`). The teen door now renders the founder-approved family poster via CanonCompanionShowcase, whose Enter hands back to the existing onboarding gate; Suhana spelling, teen and Bip Jr audience separation, and the no-private-route boundary are unchanged in the audited diff. The display-only fifth figure Ja remains preview-only and does not join the adapter canonical display names without a separate founder canon decision. All other four audited contract blobs match. Keep the Chief pins, read-only preview, founder review and fail-closed drift unchanged. Current exact-head checks, runtime proof and approval remain separate; no production, merge or deployment authority follows from this source review.
