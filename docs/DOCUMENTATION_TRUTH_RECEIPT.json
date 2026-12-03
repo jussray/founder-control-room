@@ -1563,6 +1563,18 @@
       "claims": [
         "The trusted main rollover workflow binds EXPECTED_ROLLOVER_ROOT_SHA to github.sha and the continuity script checks the live root before graph traversal, each candidate and update-branch, then after traversal. A superseded generation cannot claim graph clearance; expected-head CAS and live-base proof remain mandatory."
       ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-deploy-authority.mjs",
+      "claims": [
+        "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
+      ]
     }
   ]
 }
