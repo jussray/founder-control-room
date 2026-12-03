@@ -8,6 +8,7 @@ import {
   isCurrentCompareStatus,
   classifyCompareStatus,
   assertExpectedHead,
+  assertRolloverGeneration,
   isStackedUpdateUnsupported,
   classifyUpdateBranchFailure,
   replaceManagedBlock,
@@ -325,4 +326,16 @@ test('CI-SKIP FCR08 Neon creation and cleanup keep exact event boundaries', () =
   assertExactMultilineSkipGuard(source, 'delete_neon_branch', cleanup);
   assert.throws(() => assertExactMultilineSkipGuard(source.replace(create, create.replace("github.event.action == 'synchronize'", "github.event.action == 'synchronize' || true")), 'create_neon_branch', create), /Unsafe or widened multiline guard/);
   assert.throws(() => assertExactMultilineSkipGuard(source.replace(cleanup, cleanup.replace("github.event.action == 'closed'", "github.event.action == 'opened'")), 'delete_neon_branch', cleanup), /Unsafe or widened multiline guard/);
+});
+
+const generationA = 'a'.repeat(40), generationB = 'b'.repeat(40);
+test('rollover generation requires exact stable root', () => assert.equal(assertRolloverGeneration(generationA, generationA), generationA));
+test('rollover generation movement stops execution', () => assert.throws(() => assertRolloverGeneration(generationA, generationB), /ROLLOVER_GENERATION_MOVED/));
+test('rollover generation rejects missing and malformed identities', () => {
+  for (const value of ['', undefined, 'main', '0'.repeat(40)]) assert.throws(() => assertRolloverGeneration(generationA, value), /ROLLOVER_GENERATION_UNVERIFIED/);
+});
+test('rollover checks the generation immediately before branch mutation and does not mark an incomplete pass clear', () => {
+  assert.match(continuitySource, /await assertGeneration\(\);\n  const update = await github\(/);
+  assert.match(continuitySource, /rolloverState: 'INCOMPLETE'/);
+  assert.match(skipPolicyWorkflow('pr-continuity.yml'), /EXPECTED_ROLLOVER_ROOT_SHA:.*github\.sha/);
 });

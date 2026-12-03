@@ -948,6 +948,11 @@ The candidate rejects protected branch writes, noncanonical repository paths, un
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
+
+### Source-only Browser Operator rollout (#1006)
+
+The founder-only Control Room now has source candidates for a Playwright journey planner, manual workflow, synthetic Sync Party journey and a read-only Grafana probe. The preview endpoint cannot run a browser or grant execution. The mission restoration fix preserves project-specific evidence, an immutable selected mission ID and the separation between script restoration and a new founder choice. No live game session was created or site deployed.
+
 ### Facebook Page text capability (source-only)
 
 Native Facebook Page text support is implemented in the first-party content path. It remains unactivated until account identity and permissions are verified and a destination-native receipt is observed; source code and tests do not establish a connected Page or live post. Media publishing is not supported.
@@ -1053,6 +1058,12 @@ Source review of Bip main `8f695e7004801d25ac03d1fc344d33deef210071` to `1a8d56b
 ## December 2, 2026 — Se’kret Bip adapter evidence refresh (candidate)
 
 Source review of Bip main `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` to `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` found exactly three changed audited contract blobs, all from Bip PR #1240 (web family gateway): `screens/WebWelcomeScreen.tsx` (`1e5f13f94a330bb925f03b16d2b59fe5d160c685` to `6c96455d1883086f06de6977df10d9ce257fff56`), `docs/FRONT_DOOR_VARIANTS.md` (`171db3a64822a46d052b290b55ebc890dc7a8d76` to `06fbb31f88d7f64a965a19f60d4fc480326eae78`), and `test/dual-front-door-contract.test.mjs` (`7fb144c8b707fa5ae7198ec904debe9ffab96c5a` to `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e`). The teen door now renders the founder-approved family poster via CanonCompanionShowcase, whose Enter hands back to the existing onboarding gate; Suhana spelling, teen and Bip Jr audience separation, and the no-private-route boundary are unchanged in the audited diff. The display-only fifth figure Ja remains preview-only and does not join the adapter canonical display names without a separate founder canon decision. All other four audited contract blobs match. Keep the Chief pins, read-only preview, founder review and fail-closed drift unchanged. Current exact-head checks, runtime proof and approval remain separate; no production, merge or deployment authority follows from this source review.
+
+### Exact-base CI preflight
+
+CI checks the exact candidate and its current live target base ancestry before starting parallel checks. A stale or unavailable base blocks the Required Gate; the Documentation Truth gate rechecks the base later to catch movement during CI. The regression suite uses synthetic Git histories. All implementation agents inherit the same fail-closed rule through GLOBAL_AI.md and AGENTS.md. No prior green receipt authorizes a new candidate.
+
+Rollover generation fence: trusted main binds each graph pass to its event SHA, rechecks that root before each PR and immediately before update-branch, and rechecks after traversal. Root movement or unknown identity stops the pass and cannot be called clear. The partial receipt preserves completed observations. This is not an atomic lock across GitHub writers: provider expected-head CAS and downstream live-base checks remain required, and merge/deploy authority is unchanged.
 
 ### Project adapter drift triage reconciliation
 
