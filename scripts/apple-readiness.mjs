@@ -10,6 +10,8 @@ export const products = Object.freeze(Object.fromEntries([
   ['protect2', 'juss-protect-me-2', 'protect2.jussco.company', 'repository-protection', 'native-client-required'],
   ['chief', 'chief-ai-machine', 'chief.jussco.company', 'executive-intelligence', 'native-client-required'],
   ['sol', 'solcontinuity', 'sol.jussco.company', 'continuity', 'native-client-required'],
+  ['sekretbip', 'Sekret-Bip', 'sekretbip.net', 'teen-family-wellness', 'existing-mobile-client'],
+  ['truthweaver', 'truth-weaver', 'truthweaver.jussco.company', 'truth-analysis', 'native-client-required'],
 ].map(([id, repo, domain, role, carrier]) => [id, Object.freeze({ id, repo: `jussray/${repo}`, domain, role, carrier })])));
 
 // A supplied receipt is a candidate reference, not independently verified evidence.
