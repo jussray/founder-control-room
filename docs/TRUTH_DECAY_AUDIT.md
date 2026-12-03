@@ -808,6 +808,11 @@ A skipped `pull_request_target` copy of the exact-head job shared the name of th
 - Now (candidate): pins move to Bip `0765c804fc6d0ab4ad267d95f7cc5c7631843500` and Chief `20d34e257997c866836af06a30e6af7b6f8f0b8c` after a semantic review of each changed blob. All twelve pinned blobs were re-read from the source repositories at those heads.
 - Not proven: Bip or Chief deployment, runtime behavior, served MCP reachability, or any merge, deploy, publication, or provider authority. Earlier pins remain historical provenance.
 
+
+### Browser Operator preview provenance (#1006)
+
+A source-configured manual Playwright journey is not observed live outcome. Each accepted synthetic test requires verified current founder identity, one exact owned origin, preview readback, explicit run approval, no customer credentials and a reproducible test receipt. Cross-project evidence and unattended publication remain forbidden.
+
 ## 2026-11-22 — Se'kret Bip adapter re-pin after consent-gate and site-map drift
 
 - Previously current: Se'kret Bip `0765c804fc6d0ab4ad267d95f7cc5c7631843500` with `app/index.tsx` `e3430ef2` and `screens/WebWelcomeScreen.tsx` `9d3a1128`. It became stale when Bip main moved to `568d8c4f3bb2c01faf8f369857774d1bdde88205` and both blobs changed (`13201b51`, `41fcf511`).

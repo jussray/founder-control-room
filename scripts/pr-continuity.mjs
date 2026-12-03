@@ -13,6 +13,13 @@ export function classifyCompareStatus(status) {
   return 'BLOCKED_UNKNOWN_COMPARE';
 }
 
+export function assertRolloverGeneration(expected, actual) {
+  const valid = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) && !/^0+$/.test(value);
+  if (!valid(expected) || !valid(actual)) throw new Error('ROLLOVER_GENERATION_UNVERIFIED');
+  if (expected !== actual) throw new Error('ROLLOVER_GENERATION_MOVED');
+  return actual;
+}
+
 export function assertExpectedHead(expected, actual) {
   if (!expected || expected !== actual) {
     throw new Error(`HEAD_MOVED: expected ${expected || '<missing>'}, live ${actual || '<missing>'}`);
@@ -295,7 +302,8 @@ async function deferOnePull(repository, pr, rootRef, state) {
   };
 }
 
-async function updateOnePull(repository, number, rootRef) {
+async function updateOnePull(repository, number, rootRef, assertGeneration) {
+  await assertGeneration();
   let pr = await getPull(repository, number);
   const rootSha = await branchSha(repository, rootRef);
   let baseSha = await liveBaseSha(repository, pr);
@@ -317,6 +325,7 @@ async function updateOnePull(repository, number, rootRef) {
   }
 
   const before = pr.head.sha;
+  await assertGeneration();
   const update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
     method: 'PUT',
     body: { expected_head_sha: before },
@@ -327,7 +336,7 @@ async function updateOnePull(repository, number, rootRef) {
     pr = await getPull(repository, number);
     baseSha = await liveBaseSha(repository, pr);
     status = sameRepositoryPull(pr, repository) ? await compare(repository, baseSha, pr.head.sha) : 'fork';
-    if (isCurrentCompareStatus(status)) return updateOnePull(repository, number, rootRef);
+    if (isCurrentCompareStatus(status)) return updateOnePull(repository, number, rootRef, assertGeneration);
 
     const failure = classifyUpdateBranchFailure(update.status, update.payload?.message || '');
     if (!failure) {
@@ -441,15 +450,29 @@ export async function rolloverMode() {
   const rootRef = env('ROOT_BASE_REF', 'main');
   if (!repository) throw new Error('GITHUB_REPOSITORY_REQUIRED');
 
+  const generation = env('EXPECTED_ROLLOVER_ROOT_SHA');
+  const assertGeneration = async () => assertRolloverGeneration(generation, await branchSha(repository, rootRef));
+  await assertGeneration();
   const pulls = await listOpenPulls(repository);
   const order = collectRolloverOrder(pulls, rootRef);
   const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
   const results = [];
-  for (const number of order) {
-    const deferral = rolloverDeferral(byNumber.get(number));
-    results.push(deferral
-      ? await deferOnePull(repository, byNumber.get(number), rootRef, deferral)
-      : await updateOnePull(repository, number, rootRef));
+  try {
+    for (const number of order) {
+      await assertGeneration();
+      const deferral = rolloverDeferral(byNumber.get(number));
+      results.push(deferral
+        ? await deferOnePull(repository, byNumber.get(number), rootRef, deferral)
+        : await updateOnePull(repository, number, rootRef, assertGeneration));
+    }
+    await assertGeneration();
+  } catch (error) {
+    writeReceipt({ schema: SCHEMA, mode: 'rollover', repository, rootBaseRef: rootRef,
+      rootBaseSha: generation, order, results, rolloverState: 'INCOMPLETE',
+      reason: /^ROLLOVER_GENERATION_(MOVED|UNVERIFIED)$/.test(error?.message ?? '')
+        ? error.message : 'ROLLOVER_OPERATION_UNVERIFIED',
+      prMergeContinuityClear: false, ...nonAuthorizingMergeState });
+    throw error;
   }
   const deferred = results.filter((item) => item.state.startsWith('DEFERRED'));
   const blocked = results.filter((item) => item.state.startsWith('BLOCKED'));
@@ -467,7 +490,7 @@ export async function rolloverMode() {
     mode: 'rollover',
     repository,
     rootBaseRef: rootRef,
-    rootBaseSha: await branchSha(repository, rootRef),
+    rootBaseSha: generation,
     order,
     results,
     deferredCount: deferred.length,

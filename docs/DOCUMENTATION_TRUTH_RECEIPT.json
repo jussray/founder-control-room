@@ -1307,7 +1307,8 @@
       "path": "src/http/server.ts",
       "claims": [
         "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler.",
-        "`src/http/server.ts` must mount the separate read-only Command Center Site routes without weakening existing founder protection, customer signup or public front-door routes."
+        "`src/http/server.ts` must mount the separate read-only Command Center Site routes without weakening existing founder protection, customer signup or public front-door routes.",
+        "`src/http/server.ts` must register browser plan preview behind current founder authentication without creating a public privileged execution endpoint."
       ]
     },
     {
@@ -1527,6 +1528,66 @@
       "claims": [
         "`src/founder-os-lab/contracts.ts` must keep FounderOsLabProjectAdapterId limited to sekret-bip, chief-ai-machine, and truth-weaver; an unlisted project identifier must fail closed as an unknown Founder OS project adapter and can never acquire preview routing by declaration alone.",
         "`src/founder-os-lab/contracts.ts` must keep FounderOsLabAdapterId project previews limited to sekret-bip-project-preview, chief-ai-machine-project-preview, and truth-weaver-project-preview; a project adapter descriptor naming any other adapter identifier must fail type validation."
+      ]
+    },
+    {
+      "path": "src/lib/browserOperatorPlan.ts",
+      "claims": [
+        "`src/lib/browserOperatorPlan.ts` must return only a founder-reviewed, non-executing exact-origin browser plan, reject ambiguous or privileged intents, and never grant browser execution, merge, deployment or provider mutation authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/browserOperator.ts",
+      "claims": [
+        "`src/http/routes/browserOperator.ts` must require confirmed and allowlisted founder identity and return no browser credentials, execution grants or provider write authority when exposing a preview."
+      ]
+    },
+    {
+      "path": "scripts/fcr-browser-journey.mjs",
+      "claims": [
+        "`scripts/fcr-browser-journey.mjs` must require an explicit reviewed synthetic journey and exact permitted origin; it may not import user sessions, harvest credentials, place payments or perform unapproved public social actions."
+      ]
+    },
+    {
+      "path": ".github/workflows/fcr-browser-operator.yml",
+      "claims": [
+        "`.github/workflows/fcr-browser-operator.yml` must remain manually triggered for live synthetic browser journeys and enforce owned origin and exact-source review, without a recurring schedule or unattended live side effects."
+      ]
+    },
+    {
+      "path": "public/control-room/five-screen-shell.js",
+      "claims": [
+        "`public/control-room/five-screen-shell.js` must preserve project-specific mission context and never treat programmatic navigation restoration as fresh founder selection or show project A evidence under project B."
+      ]
+    },
+    {
+      "path": "config/browser-journeys/sync-party.json",
+      "claims": [
+        "`config/browser-journeys/sync-party.json` must confine test actors to synthetic accounts, explicitly owned permitted Sync Party origins and non-destructive gameplay journeys."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must verify the exact checked-out head and fetched live target base ancestry before expensive CI jobs, require the preflight and every downstream required job to succeed, and retain the late Documentation Truth ancestry check; a missing or divergent base fails closed, and a documentation report upload is required only if its verifier actually ran."
+      ]
+    },
+    {
+      "path": ".github/workflows/pr-continuity.yml",
+      "claims": [
+        "The trusted main rollover workflow binds EXPECTED_ROLLOVER_ROOT_SHA to github.sha and the continuity script checks the live root before graph traversal, each candidate and update-branch, then after traversal. A superseded generation cannot claim graph clearance; expected-head CAS and live-base proof remain mandatory."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-deploy-authority.mjs",
+      "claims": [
+        "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
       ]
     }
   ]
