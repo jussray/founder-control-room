@@ -1587,6 +1587,24 @@
       "claims": [
         "Codex review remediation requires reproduction, regression protection, fresh exact-head proof, independent review and founder authority; native review and advisory intake grant no source write authority."
       ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "Founder-only exact-main dispatch binds one inline finding and one bounded model pass to a separate credential-free scope and red/green regression check; output is a non-authorizing patch/receipt, not a remote commit or full CI proof."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-repair.mjs",
+      "claims": [
+        "Reject changes outside one existing ordinary TypeScript source and one new matching regression test; require assertion-level failure before fix and pass after; do not accept protected authority paths or binary changes."
+      ]
+    },
+    {
+      "path": ".github/workflows/ai-failure-repair.yml",
+      "claims": [
+        "Both existing repair model prompts reuse the canonical token-efficient execution skill, bound repeated context and stop unchanged blockers without skipping required proof."
+      ]
     }
   ]
 }

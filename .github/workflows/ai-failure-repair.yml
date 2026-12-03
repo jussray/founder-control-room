@@ -215,6 +215,7 @@ jobs:
             Read AGENTS.md, .ai/skills/goalfix/SKILL.md, and .agents/skills/control-room-incident-triage/SKILL.md first.
             Then read .repair/failure-receipt.json and .repair/failure.log.
 
+            Apply .agents/skills/control-room-token-efficient-execution/SKILL.md once per unchanged head. Read exact errors and source ranges; rank at most three causes, reuse receipts, stop on unchanged blockers, and keep the final response to 120 words without raw logs. Do not cut verification.
             Goal: repair the earliest causal code defect that made this exact CI head fail.
             Use /goalfix discipline: one cause before symptoms, smallest reversible patch, no unrelated refactor.
             Reproduce the failing command when practical and run the cheapest focused verification after the patch.
@@ -314,6 +315,7 @@ jobs:
             You are the second, serialized repair pass. Codex has already had one chance.
             Read AGENTS.md, .ai/skills/goalfix/SKILL.md, .agents/skills/control-room-incident-triage/SKILL.md, .repair/failure-receipt.json, and .repair/failure.log.
             Inspect the current working-tree diff as Codex's candidate.
+            Apply .agents/skills/control-room-token-efficient-execution/SKILL.md; reuse the bound receipt and Codex diff rather than rediscovering unchanged facts. Limit context to causal uncertainty and required proof. Stop on an unchanged blocker; no verbose duplicate report.
 
             Red-team the candidate against the original failure. Keep it unchanged if it is the smallest correct fix; otherwise repair only what is necessary to make the causal fix correct.
 
