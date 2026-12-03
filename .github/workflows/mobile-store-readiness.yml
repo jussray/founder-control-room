@@ -4,15 +4,18 @@ on:
   push:
     branches:
       - feat/mobile-founder-client
+      - feat/apple-product-readiness-20261203
       - main
     paths:
       - mobile/**
+      - scripts/apple-readiness*.mjs
       - src/http/middleware/requireFounder.ts
       - src/http/routes/dashboard.ts
       - .github/workflows/mobile-store-readiness.yml
   pull_request:
     paths:
       - mobile/**
+      - scripts/apple-readiness*.mjs
       - src/http/middleware/requireFounder.ts
       - src/http/routes/dashboard.ts
       - .github/workflows/mobile-store-readiness.yml
@@ -311,6 +314,9 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Verify standalone Apple readiness evidence contract
+        run: node --test scripts/apple-readiness.test.mjs
+
       - name: Install mobile dependencies
         run: npm install --prefix mobile --no-audit --no-fund
 
@@ -322,14 +328,14 @@ jobs:
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-public-anon-placeholder
-          EXPO_PUBLIC_FCR_ORIGIN: https://example.invalid
+          EXPO_PUBLIC_FCR_ORIGIN: https://api.foundercontrolroom.org
 
       - name: Export iOS JavaScript bundle
         run: npm --prefix mobile run export:ios
         env:
           EXPO_PUBLIC_SUPABASE_URL: https://example.supabase.co
           EXPO_PUBLIC_SUPABASE_ANON_KEY: ci-public-anon-placeholder
-          EXPO_PUBLIC_FCR_ORIGIN: https://example.invalid
+          EXPO_PUBLIC_FCR_ORIGIN: https://api.foundercontrolroom.org
 
       - name: Retain bundle proof
         uses: actions/upload-artifact@v4
