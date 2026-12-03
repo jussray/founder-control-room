@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Haptics from 'expo-haptics';
 import { StatusBar } from 'expo-status-bar';
 import {
@@ -14,6 +15,8 @@ import {
 } from 'react-native';
 import type { Session } from '@supabase/supabase-js';
 import {
+  appleSignInAvailable,
+  signInFounderWithApple,
   currentFounderSession,
   loadActivity,
   loadCosts,
@@ -41,6 +44,14 @@ const EMPTY_DASHBOARD: DashboardState = {
 };
 
 export default function FounderControlRoomMobile() {
+  const authBusy = useRef(false);
+  const [signingIn, setSigningIn] = useState(false);
+  const [appleAvailable, setAppleAvailable] = useState(false);
+  useEffect(() => {
+    let active = true;
+    void appleSignInAvailable().then(value => { if (active) setAppleAvailable(value); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
   const [session, setSession] = useState<Session | null>(null);
   const [booting, setBooting] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -105,6 +116,9 @@ export default function FounderControlRoomMobile() {
       return;
     }
 
+    if (authBusy.current) return;
+    authBusy.current = true;
+    setSigningIn(true);
     setError(null);
     try {
       const next = await signInFounder(email, password);
@@ -115,6 +129,30 @@ export default function FounderControlRoomMobile() {
     } catch (caught) {
       setError(messageFrom(caught));
       await Haptics.notificationAsync(Haptics.NotificationFeedbackType.Warning);
+    }
+    finally {
+      authBusy.current = false;
+      setSigningIn(false);
+    }
+  }
+
+  async function signInApple() {
+    if (authBusy.current || !appleAvailable) return;
+    authBusy.current = true;
+    setSigningIn(true);
+    setError(null);
+    try {
+      const next = await signInFounderWithApple();
+      setSession(next);
+      setPassword('');
+      await refreshDashboard(false);
+    } catch (caught) {
+      if (!(caught && typeof caught === 'object' && 'code' in caught && caught.code === 'ERR_REQUEST_CANCELED')) {
+        setError('Apple sign-in could not be completed. Use your existing founder sign-in or try again.');
+      }
+    } finally {
+      authBusy.current = false;
+      setSigningIn(false);
     }
   }
 
@@ -207,9 +245,18 @@ export default function FounderControlRoomMobile() {
               value={password}
             />
             {error ? <Text style={styles.error}>{error}</Text> : null}
-            <Pressable accessibilityRole="button" onPress={() => void signIn()} style={styles.primaryButton}>
+            <Pressable accessibilityRole="button" disabled={signingIn} onPress={() => void signIn()} style={styles.primaryButton}>
               <Text style={styles.primaryText}>Enter Control Room</Text>
             </Pressable>
+            {appleAvailable && !signingIn ? (
+              <AppleAuthentication.AppleAuthenticationButton
+                buttonType={AppleAuthentication.AppleAuthenticationButtonType.SIGN_IN}
+                buttonStyle={AppleAuthentication.AppleAuthenticationButtonStyle.WHITE}
+                cornerRadius={14}
+                style={{ width: '100%', height: 50 }}
+                onPress={() => void signInApple()}
+              />
+            ) : null}
           </View>
         </ScrollView>
       </SafeAreaView>
