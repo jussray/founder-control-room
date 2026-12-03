@@ -27,7 +27,8 @@ export function parseCodexFindingSubject(raw: unknown): CodexFindingSubject {
 }
 
 type Actor = {id?: number;login?: string;type?: string} | null;
-type Review = {id:number;state:string;commit_id?:string;user:Actor};
+// GitHub returns null for a review without a bound commit; it is never current-head evidence.
+type Review = {id:number;state:string;commit_id?:string|null;user:Actor};
 type Comment = {id:number;pull_request_review_id?:number|null;commit_id?:string;path:string;body:string;pull_request_url:string;user:Actor};
 type Pull = {number:number;state:string;draft?:boolean;head:{ref:string;sha:string;repo:{full_name:string}|null};base:{ref:string;sha:string;repo:{full_name:string}|null}};
 const codexActor = (actor: Actor) => actor?.id === 199175422 && actor.login === 'chatgpt-codex-connector[bot]' && actor.type === 'Bot';

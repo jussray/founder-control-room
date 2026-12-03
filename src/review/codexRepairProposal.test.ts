@@ -27,6 +27,13 @@ describe('provider-bound Codex proposal',()=>{
   expect(()=>parseCodexFindingSubject({...subject,authorizesMerge:true})).toThrow();
   expect(()=>parseCodexFindingSubject({...subject,reviewId:0})).toThrow();
  });
+ it('rejects nullable or missing provider review commit IDs without weakening exact-head proof',()=>{
+  const f=fixture();
+  for(const commit_id of [null,undefined,'c'.repeat(40)]){
+   expect(()=>verifyCodexFinding(repository,subject,f.pr,{...f.review,commit_id},f.comment,subject.baseSha,subject.headSha)).toThrow('codex_finding_unverified_or_stale');
+  }
+  expect(verify()).toMatchObject({headSha:subject.headSha});
+ });
  it('rejects stale live refs',()=>{
   expect(()=>verify(fixture(),'c'.repeat(40))).toThrow();
   expect(()=>verify(fixture(),subject.baseSha,'c'.repeat(40))).toThrow();
