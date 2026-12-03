@@ -1,4 +1,5 @@
 import 'react-native-url-polyfill/auto';
+import { requireFcrOrigin } from './fcr-origin.mjs';
 import * as SecureStore from 'expo-secure-store';
 import { createClient, type Session } from '@supabase/supabase-js';
 
@@ -54,7 +55,7 @@ async function founderGet<T>(path: string): Promise<T> {
   const session = await currentFounderSession();
   if (!session?.access_token) throw new Error('Sign in to Founder Control Room first.');
 
-  const response = await fetch(`${required(fcrOrigin, 'EXPO_PUBLIC_FCR_ORIGIN')}${path}`, {
+  const response = await fetch(`${requireFcrOrigin(fcrOrigin)}${path}`, {
     method: 'GET',
     headers: {
       Authorization: `Bearer ${session.access_token}`,
