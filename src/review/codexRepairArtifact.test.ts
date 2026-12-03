@@ -4,7 +4,7 @@ const repository='jussray/founder-control-room',baseSha='a'.repeat(40),headSha='
 const finding={repository,baseSha,headSha,headRef:'fix/example',pullRequest:12,reviewId:34,commentId:56,recurrenceFingerprint:'sha256:'+'c'.repeat(64)};
 const fixture=()=>({
  run:{id:runId,path:'.github/workflows/codex-review-repair.yml',event:'workflow_dispatch',head_branch:'main',head_sha:baseSha,run_attempt:1,status:'completed',conclusion:'success',repository:{full_name:repository},head_repository:{full_name:repository},actor:{id:286642846},triggering_actor:{id:286642846}},
- jobs:{total_count:2,jobs:['repair','verify'].map(name=>({name,status:'completed',conclusion:'success',run_id:runId,head_sha:baseSha}))},
+ jobs:{total_count:3,jobs:['repair','verify','archive-proof'].map(name=>({name,status:'completed',conclusion:'success',run_id:runId,head_sha:baseSha}))},
  artifacts:{total_count:1,artifacts:[{id:99,name:['codex-review-verified-handoff',headSha,12,34,56,100,1].join('-'),digest:'sha256:'+'d'.repeat(64),expired:false,size_in_bytes:100}]}
 });
 const verify=(f=fixture())=>verifyCodexRepairArtifact(finding,runId,f.run,f.jobs,f.artifacts);
@@ -14,6 +14,7 @@ describe('Codex repair artifact metadata and Council handoff',()=>{
    const handoff=prepareCodexCouncilInput('mission',finding,witness);
    expect(witness.artifactId).toBe(99);
    expect(witness.artifactBytesVerified).toBe(false);
+   expect(witness.archiveVerificationJobPassed).toBe(true);
    expect(witness.focusedRegressionIndependentlyVerified).toBe(false);
    expect(handoff.executionState).toBe('PREPARED_NOT_SENT');
    expect(handoff.participants).toHaveLength(2);
@@ -30,7 +31,8 @@ describe('Codex repair artifact metadata and Council handoff',()=>{
  });
  it('rejects skipped verification or incomplete job evidence',()=>{
    const f=fixture();f.jobs.jobs[1].conclusion='skipped';expect(()=>verify(f)).toThrow();
-   const g=fixture();g.jobs.total_count=3;expect(()=>verify(g)).toThrow();
+   const g=fixture();g.jobs.total_count=4;expect(()=>verify(g)).toThrow();
+   const h=fixture();h.jobs.jobs[2].conclusion='skipped';expect(()=>verify(h)).toThrow();
  });
  it('rejects unrelated, expired, ambiguous or unhashed artifacts',()=>{
    for(const mutate of [(f:ReturnType<typeof fixture>)=>{f.artifacts.artifacts[0].name='another-finding'},(f:ReturnType<typeof fixture>)=>{f.artifacts.artifacts[0].expired=true},(f:ReturnType<typeof fixture>)=>{f.artifacts.artifacts[0].digest=''},(f:ReturnType<typeof fixture>)=>{f.artifacts.artifacts.push({...f.artifacts.artifacts[0]});f.artifacts.total_count=2}]){

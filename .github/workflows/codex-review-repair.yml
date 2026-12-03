@@ -30,6 +30,7 @@ on:
       - 'scripts/codex-review-*.mjs'
       - 'src/review/codexRepairProposal*.ts'
       - 'src/review/codexRepairArtifact*.ts'
+      - 'scripts/*codex_review_archive.py'
   pull_request:
     paths:
       - '.github/workflows/codex-review-repair.yml'
@@ -39,6 +40,7 @@ on:
       - 'scripts/codex-review-intake.test.mjs'
       - 'src/review/codexRepairProposal*.ts'
       - 'src/review/codexRepairArtifact*.ts'
+      - 'scripts/*codex_review_archive.py'
 
 permissions:
   contents: read
@@ -73,6 +75,7 @@ jobs:
           CONTRACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$CONTRACT_HEAD"
       - run: node --test scripts/codex-review-repair.test.mjs scripts/codex-review-intake.test.mjs
+      - run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py
       - run: npm ci --no-audit --no-fund
       - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts src/review/codexRepairArtifact.test.ts
 
@@ -228,5 +231,46 @@ jobs:
           path: |
             ${{ runner.temp }}/staged.patch
             ${{ runner.temp }}/review-repair-receipt.json
+          if-no-files-found: error
+          retention-days: 30
+
+  archive-proof:
+    needs: verify
+    if: github.event_name == 'workflow_dispatch' && needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Independently bind subject and provider artifact bytes
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/codex-review-repair.mjs prepare "$RUNNER_TEMP/archive-subject.json"
+          expected_name="codex-review-verified-handoff-${EXPECTED_HEAD}-${PR_NUMBER}-${REVIEW_ID}-${COMMENT_ID}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" > "$RUNNER_TEMP/artifacts.json"
+          jq -e --arg name "$expected_name" 'select(.total_count == (.artifacts|length)) | [.artifacts[] | select(.name==$name and .expired==false and .size_in_bytes>0 and .size_in_bytes<=1048576)] | select(length==1) | .[0]' "$RUNNER_TEMP/artifacts.json" > "$RUNNER_TEMP/selected-artifact.json"
+          artifact_id="$(jq -er '.id|select(type=="number" and .>0 and floor==.)' "$RUNNER_TEMP/selected-artifact.json")"
+          artifact_digest="$(jq -er '.digest|select(test("^sha256:[a-f0-9]{64}$"))' "$RUNNER_TEMP/selected-artifact.json")"
+          (ulimit -f 2048; gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$artifact_id/zip" > "$RUNNER_TEMP/repair.zip")
+          printf '%s' "$artifact_digest" > "$RUNNER_TEMP/archive-digest"
+      - name: Verify archive and non-authorizing evidence without executing candidate
+        run: |
+          set -euo pipefail
+          python3 scripts/codex_review_archive.py "$RUNNER_TEMP/repair.zip" "$(cat "$RUNNER_TEMP/archive-digest")" "$RUNNER_TEMP/archive-subject.json" "$GITHUB_RUN_ID" > "$RUNNER_TEMP/archive-proof.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: codex-review-archive-proof-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/archive-proof.json
           if-no-files-found: error
           retention-days: 30

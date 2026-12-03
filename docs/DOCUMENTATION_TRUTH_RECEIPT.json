@@ -1683,6 +1683,24 @@
       "claims": [
         "The local verified handoff artifact name binds head SHA, PR, review, comment, run and attempt; branch contract tests include artifact witness checks without paid model execution."
       ]
+    },
+    {
+      "path": "scripts/codex_review_archive.py",
+      "claims": [
+        "Bounded ZIP verification matches provider SHA-256, exact subject and patch hash, validates regression summaries and forbids release authority without extracting or executing the archive."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "An independently checked-out read-only archive-proof runner verifies the uploaded repair archive against provider digest and fresh subject before a successful founder-dispatched run can be used for Council preparation."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "Council artifact metadata witness requires successful archive-proof, repair and verify jobs; server-side byte readback and independent regression rerun remain unverified."
+      ]
     }
   ]
 }

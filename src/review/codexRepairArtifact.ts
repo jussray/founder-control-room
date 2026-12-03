@@ -9,6 +9,7 @@ export interface CodexRepairArtifactWitness {
   runAttempt:1;
   source:'github_actions_metadata';
   artifactBytesVerified:false;
+  archiveVerificationJobPassed:true;
   focusedRegressionIndependentlyVerified:false;
   authorizesMerge:false;
   authorizesDeploy:false;
@@ -32,7 +33,7 @@ export function verifyCodexRepairArtifact(
   const jobs=record(rawJobs),artifacts=record(rawArtifacts);
   if(!Array.isArray(jobs.jobs)||jobs.total_count!==jobs.jobs.length||jobs.jobs.length>100
     ||!Array.isArray(artifacts.artifacts)||artifacts.total_count!==artifacts.artifacts.length||artifacts.artifacts.length>100)return blocked();
-  for(const name of ['repair','verify']){
+  for(const name of ['repair','verify','archive-proof']){
     const matched=jobs.jobs.map(record).filter(j=>j.name===name);
     if(matched.length!==1||matched[0].status!=='completed'||matched[0].conclusion!=='success'
       ||matched[0].run_id!==runId||matched[0].head_sha!==finding.baseSha)blocked();
@@ -44,7 +45,7 @@ export function verifyCodexRepairArtifact(
   if(typeof artifactId!=='number'||!Number.isSafeInteger(artifactId)||artifactId<=0||artifact.expired!==false
     ||typeof artifactDigest!=='string'||!/^sha256:[a-f0-9]{64}$/.test(artifactDigest)
     ||typeof bytes!=='number'||!Number.isSafeInteger(bytes)||bytes<=0||bytes>1048576)return blocked();
-  return {runId,artifactId,artifactDigest,artifactName,runHeadSha:finding.baseSha,runAttempt:1,source:'github_actions_metadata',artifactBytesVerified:false,focusedRegressionIndependentlyVerified:false,authorizesMerge:false,authorizesDeploy:false};
+  return {runId,artifactId,artifactDigest,artifactName,runHeadSha:finding.baseSha,runAttempt:1,source:'github_actions_metadata',artifactBytesVerified:false,archiveVerificationJobPassed:true,focusedRegressionIndependentlyVerified:false,authorizesMerge:false,authorizesDeploy:false};
 }
 
 export function prepareCodexCouncilInput(missionId:string,finding:CodexFindingObservation,witness:CodexRepairArtifactWitness){
