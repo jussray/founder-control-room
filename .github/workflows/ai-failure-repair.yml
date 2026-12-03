@@ -355,7 +355,7 @@ jobs:
           retention-days: 30
 
   verify-and-push:
-    name: Verify, receipt, and push focused repair
+    name: Verify and stage focused repair for review
     needs: [prepare, codex, claude]
     if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.allowed == 'true'
     runs-on: ubuntu-latest
@@ -441,6 +441,8 @@ jobs:
           done
           git diff --check
           git diff --stat | tee .repair/verified-diff-stat.txt
+          git diff --no-renames --no-ext-diff --no-textconv --binary --full-index HEAD -- > .repair/pre-test.patch
+          test -s .repair/pre-test.patch
 
       - name: Set up Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -480,7 +482,7 @@ jobs:
           sudo chown -R "$USER:$USER" /opt/pw-browsers
           PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright install --with-deps chromium
 
-      - name: Run Playwright proof before mutation
+      - name: Run Playwright proof before candidate staging
         env:
           NODE_ENV: test
           PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
@@ -489,7 +491,7 @@ jobs:
           npm run test:e2e
           npx playwright test -c playwright.config.ts e2e/pages-api-recovery.spec.ts e2e/public-work-directory.spec.ts
 
-      - name: Route payment-sensitive repairs to ordinary review before granting write access
+      - name: Classify payment-sensitive repairs before review handoff
         id: repair-route
         shell: bash
         env:
@@ -536,79 +538,62 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      - name: Mint repository-scoped GitHub App write token
-        if: steps.repair-route.outputs.disposition == 'ordinary-code'
-        id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Commit and push only the verified repair
-        if: steps.repair-route.outputs.disposition == 'ordinary-code'
+      - name: Commit verified candidate locally for independent review
         env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
           REPAIR_ATTEMPT: ${{ needs.prepare.outputs.repair_attempt }}
           FAILURE_FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
           CODEX_OUTCOME: ${{ needs.codex.outputs.outcome }}
           CLAUDE_OUTCOME: ${{ needs.claude.outputs.outcome }}
+          DISPOSITION: ${{ steps.repair-route.outputs.disposition }}
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FAILED_SHA"
           git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
           test "$(git rev-parse refs/remotes/origin/main)" = "$FAILED_SHA"
-
-          git add -A
-          git reset -- .repair >/dev/null 2>&1 || true
-          git diff --cached --quiet && {
-            echo '::error title=No staged repair::Nothing remains after authority filtering.'
-            exit 1
-          }
-
+          git add -A -- .
+          git diff --cached --no-renames --no-ext-diff --no-textconv --binary --full-index HEAD -- > .repair/staged.patch
+          cmp .repair/pre-test.patch .repair/staged.patch
+          test -s .repair/staged.patch
           git config user.name 'FCR Repair Loop'
           git config user.email '286642846+jussray@users.noreply.github.com'
-          git commit -m "fix(ai-repair): repair failed CI [ai-repair ${REPAIR_ATTEMPT}/2]" \
+          git -c core.hooksPath=/dev/null commit -m "fix(ai-repair): repair failed CI [ai-repair ${REPAIR_ATTEMPT}/2]" \
             -m "Failure-Fingerprint: ${FAILURE_FINGERPRINT}" \
-            -m "Failed-Run: ${FAILED_RUN_ID}" \
-            -m "Codex-Outcome: ${CODEX_OUTCOME}" \
-            -m "Claude-Outcome: ${CLAUDE_OUTCOME}"
-
-          repaired_sha="$(git rev-parse HEAD)"
-          remote="https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push "$remote" HEAD:main
-
+            -m "Failed-Run: ${FAILED_RUN_ID}"
+          candidate_sha="$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = "$FAILED_SHA"
+          git format-patch --binary --full-index --stdout -1 HEAD > .repair/review-candidate.patch
+          patch_hash="$(sha256sum .repair/review-candidate.patch | awk '{print $1}')"
           jq -n \
-            --arg state 'REPAIR_PUSHED_AWAITING_FRESH_CI' \
-            --arg failureFingerprint "$FAILURE_FINGERPRINT" \
-            --arg failedSha "$FAILED_SHA" \
-            --arg repairedSha "$repaired_sha" \
-            --arg repairAttempt "$REPAIR_ATTEMPT" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg fingerprint "$FAILURE_FINGERPRINT" \
+            --arg baseSha "$FAILED_SHA" \
+            --arg candidateSha "$candidate_sha" \
+            --arg patchSha256 "$patch_hash" \
+            --arg disposition "$DISPOSITION" \
+            --arg failedRun "$FAILED_RUN_ID" \
+            --arg verificationRun "$GITHUB_RUN_ID" \
+            --arg verificationAttempt "$GITHUB_RUN_ATTEMPT" \
             --arg codex "$CODEX_OUTCOME" \
             --arg claude "$CLAUDE_OUTCOME" \
-            '{schemaVersion:1,state:$state,failureFingerprint:$failureFingerprint,failedSha:$failedSha,repairedSha:$repairedSha,repairAttempt:($repairAttempt|tonumber),codexOutcome:$codex,claudeOutcome:$claude,verification:{typecheck:true,lint:true,tests:true,rlsContract:true,testDiscovery:true,documentationTruth:true,cloudflareAuthority:true,playwright:true},freshCiRequired:true}' \
+            '{schemaVersion:1,state:"LOCAL_REPAIR_AWAITING_REVIEW",repository:$repository,failureFingerprint:$fingerprint,baseSha:$baseSha,localCandidateSha:$candidateSha,patchSha256:$patchSha256,disposition:$disposition,failedRun:$failedRun,verificationRun:$verificationRun,verificationAttempt:$verificationAttempt,codexOutcome:$codex,claudeOutcome:$claude,runnerVerificationPassed:true,remoteCommitVerified:false,mainWritten:false,independentReviewVerified:false,councilApproved:false,executiveApproved:false,authorizesMerge:false,authorizesDeploy:false,freshExactHeadCiRequired:true,productionVerified:false}' \
             > .repair/final-repair-receipt.json
-
           {
-            echo '## AI repair pushed'
-            echo
-            echo "- Failure fingerprint: \`$FAILURE_FINGERPRINT\`"
-            echo "- Failed head: \`$FAILED_SHA\`"
-            echo "- Repaired head: \`$repaired_sha\`"
-            echo "- Repair attempt: \`${REPAIR_ATTEMPT}/2\`"
-            echo "- Codex: \`$CODEX_OUTCOME\`"
-            echo "- Claude: \`$CLAUDE_OUTCOME\`"
-            echo '- Local runner verification: `GREEN` including Playwright'
-            echo '- Final state: `REPAIR_PUSHED_AWAITING_FRESH_CI`'
-            echo '- The GitHub App push is expected to trigger a fresh CI run; that new exact-head run is the final authority.'
+            echo '## Verified local repair candidate — review required'
+            echo "- Failed base: $FAILED_SHA"
+            echo "- Local candidate: $candidate_sha"
+            echo "- Patch SHA-256: $patch_hash"
+            echo '- No remote branch or main write. FCR receipt ingestion and independent review are required.'
+            echo '- Import only on an authorized branch; re-observe the remote exact head and run fresh CI before Council and executive approval.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload final repair receipt
-        if: always()
+      - name: Upload final repair review handoff
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ai-repair-receipt-${{ github.event.workflow_run.id }}
-          path: .repair/final-repair-receipt.json
+          name: ai-repair-receipt-${{ github.event.workflow_run.id }}-${{ github.run_attempt }}
+          path: |
+            .repair/review-candidate.patch
+            .repair/final-repair-receipt.json
           include-hidden-files: true
-          if-no-files-found: ignore
+          if-no-files-found: error
           retention-days: 30
