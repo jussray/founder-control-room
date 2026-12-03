@@ -1,3 +1,4 @@
+import type { CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
 import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
 
 /**
@@ -299,6 +300,8 @@ export interface RepositoryProvider {
 
   /** Exact provider-bound Codex finding; read-only, no approval or write authority. */
   readCodexReviewFinding?(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation>;
+  /** Advisory Actions metadata only; no artifact bytes or release authority. */
+  readCodexRepairArtifact?(projectId: string, finding: CodexFindingObservation, runId: number): Promise<CodexRepairArtifactWitness>;
 
   /** Read-only observation. Draft/closed PRs are diagnostic data, not review approval. */
   observePullRequest?(

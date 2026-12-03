@@ -29,6 +29,7 @@ on:
       - '.github/workflows/codex-review-repair.yml'
       - 'scripts/codex-review-*.mjs'
       - 'src/review/codexRepairProposal*.ts'
+      - 'src/review/codexRepairArtifact*.ts'
   pull_request:
     paths:
       - '.github/workflows/codex-review-repair.yml'
@@ -37,6 +38,7 @@ on:
       - 'scripts/codex-review-intake.mjs'
       - 'scripts/codex-review-intake.test.mjs'
       - 'src/review/codexRepairProposal*.ts'
+      - 'src/review/codexRepairArtifact*.ts'
 
 permissions:
   contents: read
@@ -72,7 +74,7 @@ jobs:
         run: test "$(git rev-parse HEAD)" = "$CONTRACT_HEAD"
       - run: node --test scripts/codex-review-repair.test.mjs scripts/codex-review-intake.test.mjs
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts
+      - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts src/review/codexRepairArtifact.test.ts
 
   repair:
     if: >-
@@ -222,7 +224,7 @@ jobs:
           jq --arg patchHash "$patch_hash" --arg run "$GITHUB_RUN_ID" --slurpfile red "$RUNNER_TEMP/red-summary.json" --slurpfile green "$RUNNER_TEMP/green-summary.json" --slurpfile scope "$RUNNER_TEMP/scope.json" '. + {state:"LOCAL_REGRESSION_VERIFIED_REVIEW_REQUIRED",patchSha256:$patchHash,verificationRun:$run,scope:$scope[0],red:$red[0],green:$green[0],focusedRegressionVerified:true,fullCiVerified:false,remoteCommitVerified:false,rootCauseIndependentlyVerified:false,councilApproved:false,executiveApproved:false,productionVerified:false,tokenUsage:"UNKNOWN",nextGate:"FCR_AUTHENTICATED_PR_REPAIR_PROPOSAL"}' "$RUNNER_TEMP/subject.json" > "$RUNNER_TEMP/review-repair-receipt.json"
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: codex-review-verified-handoff-${{ github.run_id }}-${{ github.run_attempt }}
+          name: codex-review-verified-handoff-${{ inputs.expected_head }}-${{ inputs.pr_number }}-${{ inputs.review_id }}-${{ inputs.comment_id }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: |
             ${{ runner.temp }}/staged.patch
             ${{ runner.temp }}/review-repair-receipt.json

@@ -1647,6 +1647,42 @@
       "claims": [
         "The isolated repair branch and relevant PR changes may run only the no-model contract tests on exact head; paid model repair still requires separately authorized main dispatch."
       ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "Advisory Council preparation rejects branch-only test runs, stale or unrelated provider workflow runs, skipped repair/verify jobs, and missing or ambiguous artifact identity; metadata does not establish verified archive bytes or release authority."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "Codex repair artifact readback is an optional non-authorizing provider metadata method."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "Codex repair artifact observation uses project-scoped Actions run, jobs and artifacts reads; no archive download or source write."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "Lazy repository provider forwards the bounded artifact observation or fails closed."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "Founder-only Codex Council preparation checks the current mission and independently re-reads provider finding and artifact metadata, emits an advisory two-seat input and does not invoke models or authorize execution."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "The local verified handoff artifact name binds head SHA, PR, review, comment, run and attempt; branch contract tests include artifact witness checks without paid model execution."
+      ]
     }
   ]
 }

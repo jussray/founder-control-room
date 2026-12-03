@@ -1,3 +1,4 @@
+import type { CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
 import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
 import { getGitHubInstallationToken } from "./githubAppAuth.js";
 import { DeterministicReviewGitHubProvider } from "./DeterministicReviewGitHubProvider.js";
@@ -198,6 +199,12 @@ class LazyRepositoryProvider implements RepositoryProvider {
     const delegate=await this.delegate();
     if(!delegate.readCodexReviewFinding)throw Error('Provider does not support exact Codex finding readback');
     return delegate.readCodexReviewFinding(this.governanceProjectId(projectId),subject);
+  }
+
+  async readCodexRepairArtifact(projectId:string,finding:CodexFindingObservation,runId:number):Promise<CodexRepairArtifactWitness>{
+    const delegate=await this.delegate();
+    if(!delegate.readCodexRepairArtifact)throw Error('Provider does not support Codex repair artifact observation');
+    return delegate.readCodexRepairArtifact(this.governanceProjectId(projectId),finding,runId);
   }
 
   async listReviewSignals(projectId: string, pullRequestNumber: number): Promise<ReviewSignal[]> {

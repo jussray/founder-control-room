@@ -1,3 +1,4 @@
+import { prepareCodexCouncilInput } from '../../review/codexRepairArtifact.js';
 import { buildCodexProposal, parseCodexFindingSubject } from '../../review/codexRepairProposal.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
@@ -268,6 +269,37 @@ repositoryVerificationRouter.post(
         nextGate:'existing_mission_council_review_and_separate_founder_authority',
       });
     }catch{return res.status(503).json({error:'codex_finding_or_proposal_unverified'});}
+  },
+);
+
+// Founder-only Council preparation: no external model invocation or approval.
+repositoryVerificationRouter.post(
+  '/:slug/verification/codex-prepare-council',
+  requireFounder,
+  async(req:FounderRequest,res)=>{
+    if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
+    const raw:unknown=req.body;
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))return res.status(400).json({error:'invalid_codex_handoff'});
+    const {runId,...fields}=raw as Record<string,unknown>;
+    if(typeof runId!=='number'||!Number.isSafeInteger(runId)||runId<=0)return res.status(400).json({error:'invalid_codex_run_id'});
+    let subject;
+    try{subject=parseCodexFindingSubject(fields);}catch{return res.status(400).json({error:'invalid_codex_subject'});}
+    try{
+      const project=await loadProject(req.params.slug);
+      if(!project||project.repo_provider!=='github'||project.repo_identifier!=='jussray/founder-control-room')return res.status(404).json({error:'codex_repair_pilot_not_registered'});
+      const provider=providerForProject(project);
+      if(!provider.readCodexReviewFinding||!provider.readCodexRepairArtifact)return res.status(503).json({error:'codex_provider_readback_unavailable'});
+      const finding=await provider.readCodexReviewFinding(project.id,subject);
+      const proposal=buildCodexProposal(project.id,finding);
+      const {data:mission,error}=await supabase.from('missions').select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
+      if(error||!mission||!['proposed','sandboxed','in_review'].includes(mission.status)||!mission.policy_snapshot||
+        Object.entries(proposal.policy_snapshot).some(([key,value])=>mission.policy_snapshot[key]!==value))
+        return res.status(409).json({error:'codex_mission_not_current'});
+      const witness=await provider.readCodexRepairArtifact(project.id,finding,runId);
+      const fresh=await provider.readCodexReviewFinding(project.id,subject);
+      if(fresh.recurrenceFingerprint!==finding.recurrenceFingerprint||fresh.headRef!==finding.headRef)throw Error('codex_finding_moved');
+      return res.set('Cache-Control','no-store').json(prepareCodexCouncilInput(mission.id,fresh,witness));
+    }catch{return res.status(503).json({error:'codex_council_evidence_unverified'});}
   },
 );
 
