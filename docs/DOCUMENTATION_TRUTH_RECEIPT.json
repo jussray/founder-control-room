@@ -1563,6 +1563,30 @@
       "claims": [
         "The trusted main rollover workflow binds EXPECTED_ROLLOVER_ROOT_SHA to github.sha and the continuity script checks the live root before graph traversal, each candidate and update-branch, then after traversal. A superseded generation cannot claim graph clearance; expected-head CAS and live-base proof remain mandatory."
       ]
+    },
+    {
+      "path": ".github/workflows/ai-failure-repair.yml",
+      "claims": [
+        "Verified ordinary and payment-sensitive repair candidates produce local SHA-bound review artifacts only; no GitHub App write token or main push is permitted, and staged patch bytes must match the pre-test candidate."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-intake.yml",
+      "claims": [
+        "The advisory review intake checks out the base-owned script, independently reads provider review and live PR refs with read-only permissions, and emits a sanitized receipt with no repair, merge or deploy authority."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-intake.mjs",
+      "claims": [
+        "The review intake rejects stale heads, base mismatches, forks, duplicate finding IDs and non-Codex identities; recurrence fingerprints are hints, not verified root causes."
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "claims": [
+        "Codex review remediation requires reproduction, regression protection, fresh exact-head proof, independent review and founder authority; native review and advisory intake grant no source write authority."
+      ]
     }
   ]
 }

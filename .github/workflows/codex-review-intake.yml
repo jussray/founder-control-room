@@ -1,0 +1,66 @@
+name: Codex Review Repair Intake (advisory)
+
+on:
+  pull_request_review:
+    types: [submitted]
+  pull_request:
+    paths:
+      - '.github/workflows/codex-review-intake.yml'
+      - 'scripts/codex-review-intake.mjs'
+      - 'scripts/codex-review-intake.test.mjs'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: codex-review-intake-${{ github.event_name }}-${{ github.event.pull_request.number }}-${{ github.event.review.id || github.event.pull_request.head.sha }}
+  cancel-in-progress: false
+
+jobs:
+  contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Check intake contract without provider credentials
+        run: node --test scripts/codex-review-intake.test.mjs
+
+  intake:
+    if: >-
+      github.event_name == 'pull_request_review' &&
+      github.event.review.user.id == 199175422 &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      github.event.pull_request.base.ref == 'main' &&
+      github.event.pull_request.draft == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Load base-owned intake, not candidate code
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Re-read review and exact current refs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          node scripts/codex-review-intake.mjs "$RUNNER_TEMP/codex-review-receipt.json"
+      - name: Preserve sanitized advisory request
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: codex-review-request-${{ github.event.review.id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/codex-review-receipt.json
+          if-no-files-found: ignore
+          retention-days: 30
