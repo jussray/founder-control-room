@@ -43,3 +43,7 @@ These identify public client endpoints/configuration only. No service-role key, 
 ## Rollback
 
 The client is isolated under `mobile/` plus its dedicated mobile workflow. Reverting the mobile lane removes the store carrier without changing the existing Founder Control Room API, browser UI, approval model, deployment authority, or Supabase schema.
+
+## Native Apple sign-in candidate
+
+The iOS client uses Apple's native button and a fresh SHA-256 nonce, exchanges the ID token with the existing Supabase Auth project, then confirms access through the existing founder-only dashboard endpoint. The button is disabled by default unless the reviewed build sets `EXPO_PUBLIC_FCR_APPLE_SIGN_IN=true` and iOS reports Apple authentication available. Configure the existing FCR bundle identifier with the Apple capability and Supabase Apple provider before enabling it. Verify an authorized founder and a non-founder on a signed device build. Android retains the existing password flow; web-based Apple OAuth is not implemented here. No new founder authority or product access is granted by the identity provider.
