@@ -1,3 +1,4 @@
+import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
 import { getGitHubInstallationToken } from "./githubAppAuth.js";
 import { DeterministicReviewGitHubProvider } from "./DeterministicReviewGitHubProvider.js";
 import { SecurityPreservingGitHubProvider } from "./SecurityPreservingGitHubProvider.js";
@@ -191,6 +192,12 @@ class LazyRepositoryProvider implements RepositoryProvider {
       throw new Error(`${delegate.name}: deterministic review witness publication requires GitHub App authority`);
     }
     return delegate.publishDeterministicReviewWitness(this.governanceProjectId(projectId), publication);
+  }
+
+  async readCodexReviewFinding(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation> {
+    const delegate=await this.delegate();
+    if(!delegate.readCodexReviewFinding)throw Error('Provider does not support exact Codex finding readback');
+    return delegate.readCodexReviewFinding(this.governanceProjectId(projectId),subject);
   }
 
   async listReviewSignals(projectId: string, pullRequestNumber: number): Promise<ReviewSignal[]> {

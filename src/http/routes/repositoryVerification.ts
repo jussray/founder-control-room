@@ -1,3 +1,4 @@
+import { buildCodexProposal, parseCodexFindingSubject } from '../../review/codexRepairProposal.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
 import { supabase } from "../../lib/supabaseClient.js";
@@ -230,6 +231,43 @@ repositoryVerificationRouter.post(
         detail: error instanceof Error ? error.message : String(error),
       });
     }
+  },
+);
+
+// Separate PR proposal intake: never reuse default-branch signed-scan authority.
+repositoryVerificationRouter.post(
+  '/:slug/verification/codex-propose-mission',
+  requireFounder,
+  async (req: FounderRequest, res) => {
+    if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
+    let subject;
+    try{subject=parseCodexFindingSubject(req.body);}catch{return res.status(400).json({error:'invalid_codex_subject'});}
+    try{
+      const project=await loadProject(req.params.slug);
+      if(!project||project.repo_provider!=='github')return res.status(404).json({error:'github_project_not_registered'});
+      const provider=providerForProject(project);
+      if(!provider.readCodexReviewFinding)return res.status(503).json({error:'codex_provider_readback_unavailable'});
+      const finding=await provider.readCodexReviewFinding(project.id,subject);
+      if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
+      const proposal=buildCodexProposal(project.id,finding);
+      // Primary-key insert is claim-once. A replay cannot overwrite mission state.
+      const {error:insertError}=await supabase.from('missions').insert(proposal);
+      if(insertError&&insertError.code!=='23505')return res.status(503).json({error:'codex_proposal_reservation_unavailable'});
+      const {data:mission,error:readError}=await supabase.from('missions')
+        .select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
+      const saved=mission?.policy_snapshot;
+      if(readError||!mission||!saved||Object.entries(proposal.policy_snapshot).some(([key,value])=>saved[key]!==value))
+        return res.status(409).json({error:'codex_proposal_readback_conflict'});
+      const {data:prior,error:historyError}=await supabase.from('missions').select('id')
+        .eq('project_id',project.id).contains('policy_snapshot',{source:'codex_pr_review',recurrence_fingerprint:finding.recurrenceFingerprint})
+        .neq('id',proposal.id).limit(1);
+      return res.status(insertError?200:201).json({
+        missionId:mission.id,missionStatus:mission.status,created:!insertError,
+        recurrenceFingerprint:finding.recurrenceFingerprint,priorOccurrenceObserved:historyError?null:!!prior?.length,
+        authority:'proposal_only',mutationAuthorized:false,repairVerified:false,councilApproved:false,executiveApproved:false,
+        nextGate:'existing_mission_council_review_and_separate_founder_authority',
+      });
+    }catch{return res.status(503).json({error:'codex_finding_or_proposal_unverified'});}
   },
 );
 

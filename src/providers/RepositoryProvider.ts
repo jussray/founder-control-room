@@ -1,3 +1,5 @@
+import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
+
 /**
  * Provider-agnostic repository interface.
  *
@@ -294,6 +296,9 @@ export interface RepositoryProvider {
     projectId: string,
     pullRequestNumber: number,
   ): Promise<PullRequestReviewContext>;
+
+  /** Exact provider-bound Codex finding; read-only, no approval or write authority. */
+  readCodexReviewFinding?(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation>;
 
   /** Read-only observation. Draft/closed PRs are diagnostic data, not review approval. */
   observePullRequest?(

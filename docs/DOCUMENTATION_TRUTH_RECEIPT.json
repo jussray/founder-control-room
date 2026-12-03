@@ -1605,6 +1605,36 @@
       "claims": [
         "Both existing repair model prompts reuse the canonical token-efficient execution skill, bound repeated context and stop unchanged blockers without skipping required proof."
       ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "Codex finding proposals require provider-owned bot, review, comment and exact live PR/base/head linkage. Stable proposal identity and recurrence hashes do not grant execution or review authority."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "Exact Codex finding readback uses project-scoped provider review and comment plus current branch refs, rejecting stale or mismatched findings."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "The optional Codex finding read method is read-only and distinct from integration or independent review approval."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "The lazy provider delegates exact Codex finding readback only through the mapped project and fails closed when unsupported."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "Founder-authenticated Codex PR proposal intake reserves an idempotent proposed mission in the existing store without treating a review as signed default-branch evidence or merge authority."
+      ]
     }
   ]
 }
