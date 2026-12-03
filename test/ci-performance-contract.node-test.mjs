@@ -122,3 +122,13 @@ test('Deploy workflow retains the provider secret-name JSON parser inside its ex
   assert.doesNotMatch(workflow, /^        receipt = json\.loads\(receipt_text\[array_start:array_end \+ 1\]\)$/m);
   assert.match(workflow, /secret list \\\n\s+--config wrangler\.worker\.toml/);
 });
+
+// Isolated pre-PR verification must compare the entire candidate against live main, not the previous branch push.
+test('Codex pilot branch runs canonical CI without laundering the comparison base', () => {
+  assert.match(ci, /^  push:\n    branches: \[main, fix\/codex-repair-review-handoff-20261203\]/m);
+  for (const name of ['base-preflight', 'documentation-truth', 'test-discovery', 'migration-lint']) {
+    const body = jobBody(ci, name);
+    assert.match(body, /elif \[ "\$EVENT_NAME" = "push" \] && \[ "\$GITHUB_REF" = "refs\/heads\/fix\/codex-repair-review-handoff-20261203" \]; then\n\s+(?:live_base_sha|base_sha)="\$\(git ls-remote --heads origin "refs\/heads\/main"/, name);
+  }
+  assert.match(jobBody(ci, 'required-gate'), /at least one load-bearing CI job is not successful/);
+});

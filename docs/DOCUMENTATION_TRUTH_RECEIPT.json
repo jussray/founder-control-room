@@ -1701,6 +1701,12 @@
       "claims": [
         "Council artifact metadata witness requires successful archive-proof, repair and verify jobs; server-side byte readback and independent regression rerun remain unverified."
       ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "The isolated Codex remediation pilot branch runs the canonical CI suite before opening a pull request. Exact base preflight, documentation truth, discovery and migration classification compare pilot pushes against the live main ref; ordinary main push and PR behavior is unchanged. The required gate remains fail-closed, and focused Codex intake, repair and archive contract tests are included in canonical CI. This is diagnostic verification, not merge or deploy authority."
+      ]
     }
   ]
 }
