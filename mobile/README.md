@@ -36,7 +36,7 @@ Source or JavaScript export success alone must never be promoted to a signed-bui
 
 - `EXPO_PUBLIC_SUPABASE_URL`
 - `EXPO_PUBLIC_SUPABASE_ANON_KEY`
-- `EXPO_PUBLIC_FCR_ORIGIN`
+- `EXPO_PUBLIC_FCR_ORIGIN` — `https://foundercontrolroom.org` or `https://api.foundercontrolroom.org`; other origins are rejected before sending an authenticated dashboard request.
 
 These identify public client endpoints/configuration only. No service-role key, refresh token, Apple signing credential, Google service-account file, EAS credential, or store-account secret belongs in the repository.
 
