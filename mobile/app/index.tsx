@@ -17,7 +17,7 @@ import type { Session } from '@supabase/supabase-js';
 import {
   appleSignInAvailable,
   signInFounderWithApple,
-  currentFounderSession,
+  restoreFounderSession,
   loadActivity,
   loadCosts,
   loadProofEngine,
@@ -66,7 +66,7 @@ export default function FounderControlRoomMobile() {
   useEffect(() => {
     void (async () => {
       try {
-        const restored = await currentFounderSession();
+        const restored = await restoreFounderSession();
         setSession(restored);
         if (restored) await refreshDashboard(false);
       } catch (caught) {

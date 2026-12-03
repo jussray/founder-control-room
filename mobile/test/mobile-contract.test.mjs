@@ -65,7 +65,10 @@ test('native Apple login is opt-in, uses the shared nonce flow and checks FCR ac
   assert.match(client, /completeAppleSignIn<Session>/);
   assert.match(client, /Crypto\.getRandomBytesAsync\(32\)/);
   assert.match(client, /signInWithIdToken\(input\)/);
-  assert.match(client, /confirm: async \(\) => \{[\s\S]*?await loadTasks\(\)/);
+  assert.match(client, /confirm: confirmFounderSession/);
+  assert.match(client, /founderGet<\{ tasks: DashboardTask\[\] \}>\('\/dashboard\/tasks', session\)/);
+  assert.match(client, /verifyFounderSession\(data\.session,/);
+  assert.match(screen, /const restored = await restoreFounderSession\(\);/);
   assert.match(client, /signOut\(\{ scope: 'local' \}\)/);
   assert.match(screen, /appleAvailable && !signingIn/);
   assert.match(screen, /AppleAuthentication\.AppleAuthenticationButton/);

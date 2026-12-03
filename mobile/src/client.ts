@@ -3,7 +3,7 @@ import { requireFcrOrigin } from './fcr-origin.mjs';
 import * as AppleAuthentication from 'expo-apple-authentication';
 import * as Crypto from 'expo-crypto';
 import { Platform } from 'react-native';
-import { completeAppleSignIn } from './apple-flow.mjs';
+import { completeAppleSignIn, verifyFounderSession } from './apple-flow.mjs';
 import * as SecureStore from 'expo-secure-store';
 import { createClient, type Session } from '@supabase/supabase-js';
 
@@ -41,7 +41,9 @@ export async function signInFounder(email: string, password: string): Promise<Se
     password,
   });
   if (error || !data.session) throw error ?? new Error('Founder session was not created.');
-  return data.session;
+  const verified = await verifyFounderSession(data.session, { confirm: confirmFounderSession, clear: clearLocalFounderSession });
+  if (!verified) throw new Error('FOUNDER_ACCESS_UNCONFIRMED');
+  return verified;
 }
 
 export async function appleSignInAvailable(): Promise<boolean> {
@@ -60,15 +62,8 @@ export async function signInFounderWithApple(): Promise<Session> {
       if (error) throw error;
       return data.session;
     },
-    confirm: async () => {
-      // Existing server-side founder allowlist, not Apple profile/email, decides access.
-      const result = await loadTasks();
-      if (!Array.isArray(result.tasks)) throw new Error('Founder access could not be confirmed.');
-    },
-    clear: async () => {
-      const { error } = await mobileSupabase.auth.signOut({ scope: 'local' });
-      if (error) throw error;
-    },
+    confirm: confirmFounderSession,
+    clear: clearLocalFounderSession,
   });
 }
 
@@ -83,12 +78,27 @@ export async function currentFounderSession(): Promise<Session | null> {
   return data.session;
 }
 
-async function founderGet<T>(path: string): Promise<T> {
-  const session = await currentFounderSession();
+async function clearLocalFounderSession(): Promise<void> {
+  const { error } = await mobileSupabase.auth.signOut({ scope: 'local' });
+  if (error) throw new Error('FOUNDER_SESSION_CLEANUP_FAILED');
+}
+
+async function confirmFounderSession(session: Session): Promise<void> {
+  const result = await founderGet<{ tasks: DashboardTask[] }>('/dashboard/tasks', session);
+  if (!Array.isArray(result.tasks)) throw new Error('FOUNDER_ACCESS_UNCONFIRMED');
+}
+
+export async function restoreFounderSession(): Promise<Session | null> {
+  return verifyFounderSession(await currentFounderSession(), { confirm: confirmFounderSession, clear: clearLocalFounderSession });
+}
+
+async function founderGet<T>(path: string, exactSession?: Session): Promise<T> {
+  const session = exactSession ?? await currentFounderSession();
   if (!session?.access_token) throw new Error('Sign in to Founder Control Room first.');
 
   const response = await fetch(`${requireFcrOrigin(fcrOrigin)}${path}`, {
     method: 'GET',
+    redirect: 'error',
     headers: {
       Authorization: `Bearer ${session.access_token}`,
       Accept: 'application/json',
