@@ -1,5 +1,9 @@
 import 'react-native-url-polyfill/auto';
 import { requireFcrOrigin } from './fcr-origin.mjs';
+import * as AppleAuthentication from 'expo-apple-authentication';
+import * as Crypto from 'expo-crypto';
+import { Platform } from 'react-native';
+import { completeAppleSignIn } from './apple-flow.mjs';
 import * as SecureStore from 'expo-secure-store';
 import { createClient, type Session } from '@supabase/supabase-js';
 
@@ -38,6 +42,34 @@ export async function signInFounder(email: string, password: string): Promise<Se
   });
   if (error || !data.session) throw error ?? new Error('Founder session was not created.');
   return data.session;
+}
+
+export async function appleSignInAvailable(): Promise<boolean> {
+  return process.env.EXPO_PUBLIC_FCR_APPLE_SIGN_IN === 'true' &&
+    Platform.OS === 'ios' && await AppleAuthentication.isAvailableAsync();
+}
+
+export async function signInFounderWithApple(): Promise<Session> {
+  return completeAppleSignIn<Session>({
+    available: appleSignInAvailable,
+    nonce: async () => Array.from(await Crypto.getRandomBytesAsync(32), byte => byte.toString(16).padStart(2, '0')).join(''),
+    hash: nonce => Crypto.digestStringAsync(Crypto.CryptoDigestAlgorithm.SHA256, nonce),
+    credential: nonce => AppleAuthentication.signInAsync({ nonce }),
+    exchange: async input => {
+      const { data, error } = await mobileSupabase.auth.signInWithIdToken(input);
+      if (error) throw error;
+      return data.session;
+    },
+    confirm: async () => {
+      // Existing server-side founder allowlist, not Apple profile/email, decides access.
+      const result = await loadTasks();
+      if (!Array.isArray(result.tasks)) throw new Error('Founder access could not be confirmed.');
+    },
+    clear: async () => {
+      const { error } = await mobileSupabase.auth.signOut({ scope: 'local' });
+      if (error) throw error;
+    },
+  });
 }
 
 export async function signOutFounder(): Promise<void> {
