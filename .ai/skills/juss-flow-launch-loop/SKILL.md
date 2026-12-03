@@ -462,3 +462,7 @@ Protect public landing, signup and intentionally open routes without gifting pri
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
+
+### Codex remediation pilot
+
+Treat Codex findings as repair candidates, not merge approval. For the isolated pilot branch only, resolve live main for the canonical CI base. Keep all required jobs and preserve BLOCKED_STALE_BASE when ancestry cannot be established. Archive integrity and the model's local regression receipt are not independent regression execution. Advance to an independently reviewed exact candidate, actual Council receipt and authenticated Founder Final before integration; no automatic release is granted by a diagnostic branch run.

@@ -84,6 +84,9 @@ describe('live-base shell behavior against real local Git repositories', () => {
         timeout: 10_000,
         env: {
           ...process.env,
+          // The parent Actions runner may itself be on the pilot branch.
+          // Every fixture explicitly owns its simulated ref.
+          GITHUB_REF: 'refs/heads/main',
           EVENT_NAME: 'pull_request',
           BASE_REF: 'main',
           PUSH_BEFORE_SHA: staleBaseSha,
@@ -171,6 +174,28 @@ describe('live-base shell behavior against real local Git repositories', () => {
 
     it.each(['', 'not-a-sha', '0'.repeat(40)])('rejects an invalid push-before identity %s', (beforeSha) => {
       expectRejected({ EVENT_NAME: 'push', PUSH_BEFORE_SHA: beforeSha });
+    });
+
+    it('uses live main only for an explicitly supported pilot push', () => {
+      const result = run({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/fix/codex-repair-review-handoff-20261203', PUSH_BEFORE_SHA: staleBaseSha });
+      expect(result.status).toBe(0);
+      const expected = script.includes('refs/heads/fix/codex-repair-review-handoff-20261203') ? baseSha : staleBaseSha;
+      expect(result.exported).toBe(`${outputName}=${expected}\n`);
+    });
+
+    it('keeps non-pilot push-before validation independent of the runner ref', () => {
+      const result = run({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/other-branch', PUSH_BEFORE_SHA: staleBaseSha });
+      expect(result.status).toBe(0);
+      expect(result.exported).toBe(`${outputName}=${staleBaseSha}\n`);
+      expectRejected({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/other-branch', PUSH_BEFORE_SHA: '0'.repeat(40) });
+    });
+
+    it('blocks a pilot push when live main has diverged', () => {
+      if (!script.includes('refs/heads/fix/codex-repair-review-handoff-20261203')) return;
+      const divergentSha = git('commit-tree', 'HEAD^{tree}', '-p', staleBaseSha, '-m', 'divergent main');
+      git('push', '--force', 'origin', `${divergentSha}:refs/heads/main`);
+      const result = expectRejected({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/fix/codex-repair-review-handoff-20261203', PUSH_BEFORE_SHA: staleBaseSha });
+      expect(result.stderr).toContain('live base is not an ancestor');
     });
   });
 });

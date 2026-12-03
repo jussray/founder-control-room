@@ -1707,6 +1707,43 @@
       "claims": [
         "The isolated Codex remediation pilot branch runs the canonical CI suite before opening a pull request. Exact base preflight, documentation truth, discovery and migration classification compare pilot pushes against the live main ref; ordinary main push and PR behavior is unchanged. The required gate remains fail-closed, and focused Codex intake, repair and archive contract tests are included in canonical CI. This is diagnostic verification, not merge or deploy authority."
       ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must resolve live main for the isolated Codex repair pilot push in all four base-dependent jobs while preserving push-before semantics for ordinary main pushes and exact live-target resolution for pull requests."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "`src/providers/RepositoryProvider.ts` must expose Codex finding and artifact metadata readback as optional read-only methods so an unsupported provider cannot imply merge or review approval."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "`src/providers/providerFactory.ts` must delegate the two Codex observation methods through the mapped governance project and fail closed when the underlying provider does not support them."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "`src/review/codexRepairProposal.ts` must reject null or stale review commit identifiers and require exact provider-owned inline comment linkage before creating a deterministic proposed mission with mutation authority false."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "`src/review/codexRepairArtifact.ts` must require successful repair and verify and archive-proof jobs bound to the same founder-dispatched run and exact finding while withholding merge and deployment approval."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "`src/providers/GitHubProvider.ts` must independently read the scoped GitHub review and inline comment and live base and head plus Actions job and artifact metadata before emitting a non-authorizing observation.",
+        "`src/providers/GitHubProvider.ts` must remove legacy pre-merge required_deployments as owned migration debt because production deployment is authorized separately only for exact current main after integration."
+      ]
     }
   ]
 }

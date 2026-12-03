@@ -246,3 +246,7 @@ The `Command Center` route is a separate server-to-server read-only capability, 
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.
+
+## Codex repair pilot boundary
+
+An exact-head Codex finding may reserve a proposal-only mission. Its patch and regression receipt remain advisory until independently reviewed. The pilot branch's full CI compares against live main; that run does not constitute Founder Final or authorize integration. The archive-proof job validates downloaded archive integrity without independently executing its regression. A prepared Council input is not a completed deliberation or approval. Legacy pre-merge required_deployments remain intentionally removed from the FCR-owned review ruleset; production deployment authority remains post-integration and separately gated.
