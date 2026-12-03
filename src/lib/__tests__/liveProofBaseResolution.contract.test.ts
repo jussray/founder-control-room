@@ -78,6 +78,8 @@ describe('live-base shell behavior against real local Git repositories', () => {
     }
 
     function run(overrides: Record<string, string> = {}) {
+      // Each invocation models a fresh Actions step output file, including negative controls.
+      writeFileSync(environmentFile, '');
       const result = spawnSync('bash', ['-c', script], {
         cwd: repository,
         encoding: 'utf8',
