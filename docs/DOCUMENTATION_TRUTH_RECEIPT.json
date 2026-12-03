@@ -1635,6 +1635,18 @@
       "claims": [
         "Founder-authenticated Codex PR proposal intake reserves an idempotent proposed mission in the existing store without treating a review as signed default-branch evidence or merge authority."
       ]
+    },
+    {
+      "path": "scripts/codex-review-repair.mjs",
+      "claims": [
+        "Focused repair must modify the same source path as the provider-bound inline finding; missing or different path digest blocks scope validation before regression tests."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "The isolated repair branch and relevant PR changes may run only the no-model contract tests on exact head; paid model repair still requires separately authorized main dispatch."
+      ]
     }
   ]
 }

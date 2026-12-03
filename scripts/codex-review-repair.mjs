@@ -44,12 +44,12 @@ function prepare(out, rawFinding) {
   const finding=comments.find(c=>c.id===Number(COMMENT_ID));
   const matched=receipt?.findings.find(c=>c.commentId===Number(COMMENT_ID));
   if(receipt?.state!=='REPAIR_REQUESTED'||!finding||!matched)throw Error('REPAIR_FINDING_MISSING');
-  const subject={schemaVersion:1,provenance:'FOUNDER_DISPATCH_PROVIDER_READBACK',repository,pullRequest:pr.number,baseSha:EXPECTED_BASE,headSha:EXPECTED_HEAD,reviewId:review.id,commentId:finding.id,recurrenceFingerprint:matched.recurrenceFingerprint,repairKey:sha256(JSON.stringify([receipt.requestFingerprint,finding.id])),authority:'LOCAL_CANDIDATE_ONLY',modelPassLimit:1,authorizesMerge:false,authorizesDeploy:false};
+  const subject={schemaVersion:1,provenance:'FOUNDER_DISPATCH_PROVIDER_READBACK',repository,pullRequest:pr.number,baseSha:EXPECTED_BASE,headSha:EXPECTED_HEAD,reviewId:review.id,commentId:finding.id,recurrenceFingerprint:matched.recurrenceFingerprint,findingPathHash:sha256(finding.path),repairKey:sha256(JSON.stringify([receipt.requestFingerprint,finding.id])),authority:'LOCAL_CANDIDATE_ONLY',modelPassLimit:1,authorizesMerge:false,authorizesDeploy:false};
   save(out,subject);
   if(rawFinding)save(rawFinding,{path:finding.path,body:finding.body});
 }
 
-function scope(out) {
+function scope(out,subjectPath) {
   const fields=git('diff','--cached','--raw','--no-renames','-z','HEAD','--').split('\0').filter(Boolean);
   if(fields.length!==4)throw Error('REPAIR_SCOPE_BLOCKED');
   const binary=git('diff','--cached','--numstat','--no-renames','HEAD','--').split('\n');
@@ -61,6 +61,8 @@ function scope(out) {
     entries.push({path:p,oldMode:match[1],newMode:match[2],status:match[3],binary:!stat||stat[0]==='-'||stat[1]==='-'});
   }
   const selected=validateRepairEntries(entries);
+  const subject=JSON.parse(readFileSync(subjectPath,'utf8'));
+  if(subject?.findingPathHash!==sha256(selected.source))throw Error('REPAIR_FINDING_PATH_MISMATCH');
   git('diff','--cached','--check','HEAD','--');
   save(out,selected);
 }
@@ -68,7 +70,7 @@ function scope(out) {
 try {
   const [mode,a,b]=process.argv.slice(2);
   if(mode==='prepare')prepare(a,b);
-  else if(mode==='scope')scope(a);
+  else if(mode==='scope')scope(a,b);
   else if(mode==='red'||mode==='green')console.log(JSON.stringify(verifyRegressionReport(JSON.parse(readFileSync(a,'utf8')),mode)));
   else throw Error('REPAIR_MODE_UNKNOWN');
 } catch { console.error('CODEX_REPAIR_BLOCKED: subject, scope, or regression proof failed'); process.exitCode=1; }

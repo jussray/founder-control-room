@@ -23,11 +23,20 @@ on:
         description: Exact reviewed PR head SHA
         required: true
         type: string
+  push:
+    branches: [fix/codex-repair-review-handoff-20261203]
+    paths:
+      - '.github/workflows/codex-review-repair.yml'
+      - 'scripts/codex-review-*.mjs'
+      - 'src/review/codexRepairProposal*.ts'
   pull_request:
     paths:
       - '.github/workflows/codex-review-repair.yml'
       - 'scripts/codex-review-repair.mjs'
       - 'scripts/codex-review-repair.test.mjs'
+      - 'scripts/codex-review-intake.mjs'
+      - 'scripts/codex-review-intake.test.mjs'
+      - 'src/review/codexRepairProposal*.ts'
 
 permissions:
   contents: read
@@ -46,18 +55,24 @@ env:
 
 jobs:
   contract:
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/codex-repair-review-handoff-20261203')
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.event.pull_request.head.sha }}
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Verify exact candidate checkout
+        env:
+          CONTRACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CONTRACT_HEAD"
       - run: node --test scripts/codex-review-repair.test.mjs scripts/codex-review-intake.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts
 
   repair:
     if: >-
@@ -161,7 +176,7 @@ jobs:
           test "$(wc -c < "$patch")" -le 131072
           git apply --index --check "$patch"
           git apply --index "$patch"
-          node ../policy/scripts/codex-review-repair.mjs scope "$RUNNER_TEMP/scope.json"
+          node ../policy/scripts/codex-review-repair.mjs scope "$RUNNER_TEMP/scope.json" "$RUNNER_TEMP/subject.json"
           test "$(node ../policy/scripts/verify-ai-repair-payment-route.mjs)" = ordinary-code
           source="$(jq -er '.source' "$RUNNER_TEMP/scope.json")"
           git diff --cached --binary --full-index HEAD -- "$source" > "$RUNNER_TEMP/source.patch"
