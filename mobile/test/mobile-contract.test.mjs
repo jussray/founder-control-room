@@ -54,3 +54,21 @@ test('store identity is explicit without provider credentials', () => {
   const serialized = `${JSON.stringify(appConfig)}\n${JSON.stringify(pkg)}`;
   assert.doesNotMatch(serialized, /appleId|ascAppId|appleTeamId|serviceAccountKey|api[_-]?key|secret/i);
 });
+
+test('native Apple login is opt-in, uses the shared nonce flow and checks FCR access', () => {
+  assert.equal(appConfig.expo.ios.usesAppleSignIn, true);
+  assert.ok(appConfig.expo.plugins.includes('expo-apple-authentication'));
+  assert.ok(pkg.dependencies['expo-apple-authentication']);
+  assert.ok(pkg.dependencies['expo-crypto']);
+  assert.match(client, /EXPO_PUBLIC_FCR_APPLE_SIGN_IN === 'true'/);
+  assert.match(client, /Platform\.OS === 'ios'/);
+  assert.match(client, /completeAppleSignIn<Session>/);
+  assert.match(client, /Crypto\.getRandomBytesAsync\(32\)/);
+  assert.match(client, /signInWithIdToken\(input\)/);
+  assert.match(client, /confirm: async \(\) => \{[\s\S]*?await loadTasks\(\)/);
+  assert.match(client, /signOut\(\{ scope: 'local' \}\)/);
+  assert.match(screen, /appleAvailable && !signingIn/);
+  assert.match(screen, /AppleAuthentication\.AppleAuthenticationButton/);
+  assert.match(screen, /await signInFounderWithApple\(\)/);
+  assert.match(screen, /authBusy\.current/);
+});
