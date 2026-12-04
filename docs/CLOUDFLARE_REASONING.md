@@ -192,6 +192,8 @@ The same classification covers the public work page: the Pages asset layer canon
 
 Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the mounted `/mcp/portfolio/<slug>` bridges through `env.FCR_API`; every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
 
+The candidate Truth Compass addition is a single literal Pages path, not a wildcard or a new client endpoint. The API still enforces the dedicated Truth Compass credential and one-project read-only tool catalog; SolContinuity keeps its distinct credential. A forwarded wrong-project token must fail at the API, and unknown project paths still fail at the edge. Both exact-head hosted verification and post-release provider proof remain separate.
+
 That routing distinction is source truth only. A repository diff or green unit test cannot prove the deployed Pages artifact currently serves the exact file, so the applicable Pages deployment and browser/runtime witness remain separate evidence gates.
 
 ## HTTP surfaces

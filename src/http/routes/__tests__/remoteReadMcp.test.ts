@@ -255,10 +255,14 @@ describe('Truth Compass project-scoped static bridge', () => {
       'fcr_list_task_checkpoints',
     ]);
 
+    const wrongProjectToken = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
+    expect(wrongProjectToken.status).toBe(401);
+    expect(wrongProjectToken.body.result).toBeUndefined();
+
     const writer = await modernPost(app, modernRpc('tools/call', {
       name: 'fcr_save_task_checkpoint',
       arguments: { projectId: 'truth-compass', destinationOperator: 'chatgpt', continuationInput: {} },
-    }), { token: 'truth-compass-dedicated-token' });
+    }), { token: 'truth-compass-dedicated-token', nameHeader: 'fcr_save_task_checkpoint' });
     expect(writer.status).toBe(400);
     expect(writer.body.error.message).toContain('Unknown tool');
   });
@@ -279,10 +283,14 @@ describe('SolContinuity project-scoped static bridge', () => {
     expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
     const tools = listed.body.result.tools as Array<{ name: string }>;
     expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
+    const wrongProjectToken = await modernPost(app, modernRpc('tools/list'), { token: 'truth-compass-dedicated-token' });
+    expect(wrongProjectToken.status).toBe(401);
+    expect(wrongProjectToken.body.result).toBeUndefined();
+
     const writer = await modernPost(app, modernRpc('tools/call', {
       name: 'fcr_save_task_checkpoint',
       arguments: { projectId: 'solcontinuity', destinationOperator: 'chatgpt', continuationInput: {} },
-    }), { token: 'solcontinuity-dedicated-token' });
+    }), { token: 'solcontinuity-dedicated-token', nameHeader: 'fcr_save_task_checkpoint' });
     expect(writer.status).toBe(400);
     expect(writer.body.error.message).toContain('Unknown tool');
   });
