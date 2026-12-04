@@ -243,7 +243,10 @@ describe('Codex proposal-only Council boundary', () => {
   it.each(['/council', '/council/run'])('holds %s even when caller supplies apparent approval', async (suffix) => {
     supabaseMock.from.mockImplementation((table: string) => {
       if (table === 'founder_users') return {...boundFounderRow(FOUNDER_EMAIL,'u1')};
-      if (table === 'missions') return {select:()=>({eq:()=>({maybeSingle:()=>Promise.resolve({data:{id:MISSION_ID,project_id:'project-1',policy_snapshot:{source:'codex_pr_review', authority:'proposal_only', mutation_authorized:false}},error:null})})})};
+      if (table === 'missions') return {select:(columns: string)=> {
+        expect(columns).toBe('id, project_id, policy_snapshot');
+        return {eq:()=>({maybeSingle:()=>Promise.resolve({data:{id:MISSION_ID,project_id:'project-1',policy_snapshot:{source:'codex_pr_review', authority:'proposal_only', mutation_authorized:false}},error:null})})};
+      }};
       throw new Error('unexpected post-hold table '+table);
     });
     const response=await request(app()).post(`/missions/${MISSION_ID}${suffix}`).set('Authorization','Bearer test-token').send({

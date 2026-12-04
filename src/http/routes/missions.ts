@@ -34,8 +34,14 @@ interface MissionRow {
 }
 
 async function findMission(missionId: string, includePolicy = false): Promise<MissionRow | null> {
-  const { data } = await supabase.from('missions').select(includePolicy ? 'id, project_id, policy_snapshot' : 'id, project_id').eq('id', missionId).maybeSingle();
-  return data ?? null;
+  // Keep each PostgREST projection a single literal so the typed select
+  // parser does not receive a union of incompatible column expressions.
+  if (includePolicy) {
+    const { data, error } = await supabase.from('missions').select('id, project_id, policy_snapshot').eq('id', missionId).maybeSingle();
+    return error ? null : data ?? null;
+  }
+  const { data, error } = await supabase.from('missions').select('id, project_id').eq('id', missionId).maybeSingle();
+  return error ? null : data ?? null;
 }
 
 async function missionExists(missionId: string): Promise<boolean> {
