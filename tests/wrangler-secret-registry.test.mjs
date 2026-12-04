@@ -59,6 +59,8 @@ test('keeps the legacy remote MCP static token optional in the real Worker regis
   assert.equal(registry.required.includes('FCR_REMOTE_MCP_READ_TOKEN'), false);
   assert.equal(registry.optional.includes('FCR_TRUTH_COMPASS_READ_TOKEN'), true);
   assert.equal(registry.required.includes('FCR_TRUTH_COMPASS_READ_TOKEN'), false);
+  assert.equal(registry.optional.includes('FCR_SOLCONTINUITY_READ_TOKEN'), true);
+  assert.equal(registry.required.includes('FCR_SOLCONTINUITY_READ_TOKEN'), false);
 });
 
 test('ignores closing brackets inside TOML comments while parsing secret arrays', () => {
