@@ -1,3 +1,4 @@
+import { compareBenchmarks, type BenchmarkCase, type BenchmarkRun } from '../../compete/benchmark.js';
 import { Router } from 'express';
 import { externalSecuritySkillCatalog } from '../../founder-os-lab/externalSecuritySkillCatalog.js';
 import { listExternalSkills } from '../../lib/externalSkillIntake.js';
@@ -506,6 +507,51 @@ founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
     });
   } catch {
     return res.status(502).json({ status: 'blocked', reason: 'distribution_unverified' });
+  }
+});
+
+
+// Comparison of caller-supplied measurements only. The router's existing
+// requireFounder middleware applies; this endpoint never invokes providers.
+const COMPETE_COMPARE_FIELDS = new Set(['baseline', 'candidate']);
+const COMPETE_RUN_FIELDS = new Set(['workloadHash', 'cases']);
+const COMPETE_CASE_FIELDS = new Set(['id', 'passed', 'durationMs', 'costMicros']);
+
+function parseCompeteRun(value: unknown): BenchmarkRun | null {
+  if (!isRecord(value) || !hasOnlyFields(value, COMPETE_RUN_FIELDS)
+      || typeof value.workloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(value.workloadHash)
+      || !Array.isArray(value.cases) || value.cases.length < 1 || value.cases.length > 100) return null;
+  const cases: BenchmarkCase[] = [];
+  const ids = new Set<string>();
+  for (const item of value.cases as unknown[]) {
+    if (!isRecord(item) || !hasOnlyFields(item, COMPETE_CASE_FIELDS)
+        || typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(item.id)
+        || ids.has(item.id) || typeof item.passed !== 'boolean'
+        || typeof item.durationMs !== 'number' || !Number.isFinite(item.durationMs)
+        || item.durationMs < 0 || item.durationMs > 3_600_000
+        || typeof item.costMicros !== 'number' || !Number.isSafeInteger(item.costMicros)
+        || item.costMicros < 0 || item.costMicros > 1_000_000_000_000) return null;
+    ids.add(item.id);
+    cases.push({ id: item.id, passed: item.passed, durationMs: item.durationMs, costMicros: item.costMicros });
+  }
+  return { workloadHash: value.workloadHash, cases };
+}
+
+founderOsSkillsRouter.post('/compete/compare', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const body: unknown = req.body;
+  if (!isRecord(body) || !hasOnlyFields(body, COMPETE_COMPARE_FIELDS)) {
+    return res.status(400).json({ error: 'invalid_comparison_request' });
+  }
+  const baseline = parseCompeteRun(body.baseline);
+  const candidate = parseCompeteRun(body.candidate);
+  if (!baseline || !candidate) {
+    return res.status(400).json({ error: 'invalid_benchmark_run' });
+  }
+  try {
+    return res.json(compareBenchmarks(baseline, candidate));
+  } catch {
+    return res.status(400).json({ error: 'incomparable_benchmark_runs' });
   }
 });
 
