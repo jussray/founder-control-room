@@ -129,3 +129,5 @@ The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires serve
 ## Codex review evidence observation
 
 The optional repository-provider methods `readCodexReviewFinding` and `readCodexRepairArtifact` are read-only and fail closed on unsupported implementations. GitHub verifies bot and inline finding identity against live branch references and binds repair artifact metadata to the successful founder-dispatched workflow. An archive-proof job verifies bytes in its own runner; FCR's provider metadata read is not server-side archive content verification or independent regression execution. The existing FCR-owned ruleset migration intentionally removes legacy pre-merge required_deployments; the new read methods do not alter provider mutation authority.
+
+Codex proposal and Council preparation endpoints apply a shared pre-authentication request limit of 20 per minute per client in the process-local store. Current dispatch is intake-only; provider readback cannot be treated as proof of an executed repair or completed Council round.

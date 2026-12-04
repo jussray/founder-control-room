@@ -332,3 +332,5 @@ This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementa
 ## Codex repair evidence lane
 
 For the isolated FCR repair pilot, distinguish provider-observed finding, proposed mission, local regression result, archive integrity, independent exact-head review, Council outcome and current founder approval. Never promote a prepared Council input or a successful branch test into release authority. Resolve live main for the pilot diagnostic run; retain existing main push and PR comparison rules. Use deterministic evidence checks before additional model calls.
+
+Codex default-branch dispatch now records an explicit execution hold. Candidate execution must use a separately verified isolation boundary before live repair can proceed; never substitute a successful intake receipt for execution evidence.

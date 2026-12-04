@@ -250,3 +250,5 @@ The Required Gate must fail when base preflight or any load-bearing downstream j
 ## Codex repair pilot boundary
 
 An exact-head Codex finding may reserve a proposal-only mission. Its patch and regression receipt remain advisory until independently reviewed. The pilot branch's full CI compares against live main; that run does not constitute Founder Final or authorize integration. The archive-proof job validates downloaded archive integrity without independently executing its regression. A prepared Council input is not a completed deliberation or approval. Legacy pre-merge required_deployments remain intentionally removed from the FCR-owned review ruleset; production deployment authority remains post-integration and separately gated.
+
+The Codex default-branch dispatch is intake-only until independently verified candidate isolation exists. It must not check out or execute candidate code or invoke a model. The archive and regression contracts remain validation primitives, not live execution evidence. Both Codex founder endpoints enforce a shared process-local pre-authentication request budget.

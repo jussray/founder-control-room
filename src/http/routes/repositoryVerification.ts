@@ -2,6 +2,7 @@ import { prepareCodexCouncilInput } from '../../review/codexRepairArtifact.js';
 import { buildCodexProposal, parseCodexFindingSubject } from '../../review/codexRepairProposal.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { supabase } from "../../lib/supabaseClient.js";
 import { providerForProject } from "../../providers/providerFactory.js";
 import {
@@ -19,6 +20,8 @@ import {
 import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
 
 export const repositoryVerificationRouter = Router();
+// A shared process-local budget runs before founder authorization or provider reads.
+const codexReviewRateLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'codex_review_rate_limited' } });
 
 async function loadProject(slug: string): Promise<RegisteredProjectRow | null> {
   const { data, error } = await supabase
@@ -238,6 +241,7 @@ repositoryVerificationRouter.post(
 // Separate PR proposal intake: never reuse default-branch signed-scan authority.
 repositoryVerificationRouter.post(
   '/:slug/verification/codex-propose-mission',
+  codexReviewRateLimit,
   requireFounder,
   async (req: FounderRequest, res) => {
     if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
@@ -275,6 +279,7 @@ repositoryVerificationRouter.post(
 // Founder-only Council preparation: no external model invocation or approval.
 repositoryVerificationRouter.post(
   '/:slug/verification/codex-prepare-council',
+  codexReviewRateLimit,
   requireFounder,
   async(req:FounderRequest,res)=>{
     if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});

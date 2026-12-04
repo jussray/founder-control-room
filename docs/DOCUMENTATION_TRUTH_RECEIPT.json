@@ -1756,6 +1756,24 @@
         "`src/providers/GitHubProvider.ts` must independently read the scoped GitHub review and inline comment and live base and head plus Actions job and artifact metadata before emitting a non-authorizing observation.",
         "`src/providers/GitHubProvider.ts` must remove legacy pre-merge required_deployments as owned migration debt because production deployment is authorized separately only for exact current main after integration."
       ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "`.github/workflows/codex-review-repair.yml` must bind the exact founder-dispatched finding and emit an explicit execution hold without checking out candidate code or using model credentials; the ordinary PR contract tests remain separate."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "`src/http/routes/repositoryVerification.ts` must rate limit both Codex review routes before founder authorization and any database or provider work using a shared bounded process-local request budget."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts` must exercise the shared Codex request budget and reject further calls before auth or data access."
+      ]
     }
   ]
 }

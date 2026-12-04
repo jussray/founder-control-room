@@ -32,3 +32,14 @@ test('one existing source and matching new test is eligible; modifying the exist
   writeFileSync(join(cwd,'src/a.test.ts'),'// changed test\n');git('add','src');
   assert.throws(()=>execFileSync(process.execPath,[cli,'scope',join(cwd,'second.json'),subject],{cwd,stdio:'pipe'}));
 });
+
+// A default-branch dispatch can read provider evidence but cannot execute candidate code or use model credentials.
+test('founder dispatch is intake-only until independent execution isolation exists',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/codex-review-repair.yml',import.meta.url),'utf8');
+  const dispatch=workflow.slice(workflow.indexOf('\n  prepare:'));
+  assert.ok(workflow.includes('\n  prepare:'));
+  assert.doesNotMatch(dispatch,/inputs\.expected_head\s*\}\}|openai\/codex-action|secrets\.|npm ci|vitest|git apply/);
+  assert.match(dispatch,/CODEX_REPAIR_EXECUTION_HELD/);
+  assert.match(dispatch,/scripts\/codex-review-repair\.mjs prepare/);
+  assert.match(dispatch,/persist-credentials: false/);
+});
