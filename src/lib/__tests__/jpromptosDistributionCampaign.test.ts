@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
 import { JPROMPTOS_DEMO, planJPromptOSDistribution } from '../jpromptosDistributionCampaign.js';
 const sha = 'a'.repeat(40);
@@ -23,6 +24,18 @@ describe('JPromptOS distribution review adapter', () => {
   it('inherits the repeat-post hold', () => {
     const x = planJPromptOSDistribution(source,[{thesis:'Explore reusable AI instructions through a free preview',publicPostUrl:'https://www.linkedin.com/posts/synthetic'}]);
     expect(x.state).toBe('HOLD_REPETITIVE_ANGLE');
+    expect(x.authority.canPublish).toBe(false);
+  });
+  it('holds caller-supplied semantic candidates without release authority', () => {
+    const history=[{thesis:'Try repeatable AI workflows at no cost',publicPostUrl:'https://example.org/post/1'}];
+    const hash=(v:string)=>createHash('sha256').update(v).digest('hex');
+    const x=planJPromptOSDistribution(source,history,{
+      model:'synthetic-test',candidate:{thesisSha256:hash('Explore reusable AI instructions through a free preview'),vector:[1,0]},
+      prior:[{publicPostUrl:history[0].publicPostUrl,thesisSha256:hash(history[0].thesis),vector:[1,0]}],
+    });
+    expect(x.state).toBe('HOLD_SEMANTIC_CANDIDATE');
+    expect(x.receipt.semanticStatus).toBe('ADVISORY_MATCH');
+    expect(x.receipt.packageHash).toMatch(/^[a-f0-9]{64}$/);
     expect(x.authority.canPublish).toBe(false);
   });
   it('rejects private source evidence', () => {
