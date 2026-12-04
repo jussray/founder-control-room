@@ -43,3 +43,16 @@ test('founder dispatch is intake-only until independent execution isolation exis
   assert.match(dispatch,/scripts\/codex-review-repair\.mjs prepare/);
   assert.match(dispatch,/persist-credentials: false/);
 });
+
+test('synthetic isolation proof is separate, read-only, fail-closed and cannot release dispatch',()=>{
+  const workflow=readFileSync(new URL('../.github/workflows/codex-review-repair.yml',import.meta.url),'utf8');
+  const start=workflow.indexOf('\n  isolation-proof:\n');
+  const end=workflow.indexOf('\n  prepare:\n');
+  assert.ok(start>=0&&end>start);
+  const proof=workflow.slice(start,end);
+  assert.match(proof,/python3 -I -B scripts\/codex_review_isolation\.py/);
+  assert.match(proof,/persist-credentials: false/);
+  assert.match(proof,/contents: read/);
+  assert.doesNotMatch(proof,/secrets\.|GH_TOKEN|sudo |continue-on-error|npm ci|git apply/);
+  assert.match(workflow.slice(end),/CODEX_REPAIR_EXECUTION_HELD/);
+});

@@ -1865,6 +1865,19 @@
         "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
         "`src/http/routes/approvals.ts` must reject Codex-source proposals before generic proof gate execution, action reservation, or repository mutation; no caller-supplied proof or status can replace the absent dedicated evidence-bound authority transition."
       ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "`.github/workflows/codex-review-repair.yml` must bind the exact founder-dispatched finding and emit an explicit execution hold without checking out candidate code or using model credentials; the ordinary PR contract tests remain separate.",
+        "`.github/workflows/codex-review-repair.yml` must run synthetic isolation diagnostics with read-only permission and without model credentials, fail on unsupported isolation, and preserve the intake-only dispatch hold. Candidate-owned diagnostic success never grants repair authority."
+      ]
+    },
+    {
+      "path": "scripts/codex_review_isolation.py",
+      "claims": [
+        "`scripts/codex_review_isolation.py` must test synthetic isolation with a minimal child environment and protected fixture data, fail on missing checks, and always report candidateExecuted, repairAuthorized and productionVerified false."
+      ]
     }
   ]
 }

@@ -34,6 +34,7 @@ on:
       - 'src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts'
       - 'src/http/routes/__tests__/codexReviewProposal.integration.test.ts'
       - 'scripts/*codex_review_archive.py'
+      - 'scripts/codex_review_isolation.py'
   pull_request:
     paths:
       - '.github/workflows/codex-review-repair.yml'
@@ -47,6 +48,7 @@ on:
       - 'src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts'
       - 'src/http/routes/__tests__/codexReviewProposal.integration.test.ts'
       - 'scripts/*codex_review_archive.py'
+      - 'scripts/codex_review_isolation.py'
 
 permissions:
   contents: read
@@ -84,6 +86,26 @@ jobs:
       - run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py
       - run: npm ci --no-audit --no-fund
       - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts src/review/codexRepairArtifact.test.ts src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts src/http/routes/__tests__/codexReviewProposal.integration.test.ts
+
+  isolation-proof:
+    # Synthetic diagnostic only. A candidate-owned proof cannot grant repair authority.
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/codex-repair-review-handoff-20261203')
+    name: Codex synthetic isolation proof
+    runs-on: ubuntu-22.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate checkout
+        env:
+          CONTRACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CONTRACT_HEAD"
+      - name: Verify synthetic isolation without candidate execution
+        run: python3 -I -B scripts/codex_review_isolation.py
 
   prepare:
     if: >-
