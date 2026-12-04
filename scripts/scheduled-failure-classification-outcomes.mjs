@@ -26,6 +26,26 @@ export function classifyCompletedAttempt(run,jobsPage){
  if(failed.length&&failed.every(j=>j.steps.length===0))return receipt('zero-step-failure-review','Founder Control Room',counts);
  return receipt('evidence-missing','SOL',counts);
 }
+// A recommendation is not approval. Only known source-check failures can enter the existing bounded proposal lane.
+export function deriveRepairHandoff(run,jobsPage,classification){
+ const hold=reason=>({state:'HOLD',reason,proposalEligible:false,failedChecks:[],mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deployAuthorized:false});
+ if(classification?.disposition!=='executed-failure-review'||run?.name!=='CI'||run.event!=='push'||run.conclusion!=='failure'||run.run_attempt!==1)return hold('non_proposal_classification');
+ const observed=classifyCompletedAttempt(run,jobsPage);
+ if(observed.disposition!==classification.disposition)return hold('classification_mismatch');
+ const jobs=jobsPage.jobs;
+ const known=new Map([['Test','Run tests'],['Lint','Lint'],['Type check','Type check']]);
+ if(jobs.some(j=>!['success','failure'].includes(j.conclusion)))return hold('mixed_or_conditional_job_outcome');
+ const failedChecks=[];
+ for(const j of jobs.filter(x=>x.conclusion==='failure')){
+  const failures=j.steps.filter(s=>s.conclusion==='failure');
+  if(j.name==='Required Gate'&&failures.length===1&&failures[0].name==='Enforce load-bearing CI results')continue;
+  if(!known.has(j.name)||failures.length!==1||failures[0].name!==known.get(j.name))return hold('unrecognized_failure_step');
+  failedChecks.push({job:j.name,step:failures[0].name});
+ }
+ if(!failedChecks.length)return hold('no_known_causal_check');
+ return {state:'LOCAL_PROPOSAL_ELIGIBLE',reason:'known_failed_source_check',proposalEligible:true,failedChecks,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deployAuthorized:false};
+}
+
 export async function readCompletedAttempt({eventRun,read}={}){
  const blocked=reason=>({disposition:reason,recommendedOwner:'SOL',counts:{},mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deploymentVerified:false});
  if(!eligibleRun(eventRun)||eventRun.conclusion==='success'||typeof read!=='function')return blocked('unsupported-subject');
@@ -39,6 +59,7 @@ export async function readCompletedAttempt({eventRun,read}={}){
   if(!eligibleRun(run)||['id','workflow_id','run_attempt','name','event','head_sha','conclusion'].some(k=>run[k]!==eventRun[k]))return blocked('attempt-identity-mismatch');
   const after=await read(branchPath);
   if(after?.name!=='main'||after.commit?.sha!==before.commit.sha)return blocked('current-head-moved');
-  return {repository:REPOSITORY,headSha:run.head_sha,runId:run.id,runAttempt:run.run_attempt,workflowId:run.workflow_id,runConclusion:run.conclusion,...classifyCompletedAttempt(run,page)};
+  const classification=classifyCompletedAttempt(run,page);
+  return {repository:REPOSITORY,headSha:run.head_sha,runId:run.id,runAttempt:run.run_attempt,workflowId:run.workflow_id,runConclusion:run.conclusion,...classification,handoff:deriveRepairHandoff(run,page,classification)};
  }catch{return blocked('provider-readback-unavailable');}
 }
