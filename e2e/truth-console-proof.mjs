@@ -220,7 +220,9 @@ try {
   console.log('\n[truth-10] Legal research is founder-only, consent-gated, and dark without its optional credential');
   await openTruthTab(page, 'truth-legal-research');
   assert((await page.locator('#truthweaver-research').count()) === 1, 'Legal Research tab exposes the specialist request form');
-  await page.fill('#truthweaver-research [name="project"]', 'demo-project');
+  await page.selectOption('#truthweaver-research [name="project"]', 'demo-project');
+  await page.waitForFunction(() => (document.querySelector('#truthweaver-research [name="claimId"]')?.querySelectorAll('option').length ?? 0) > 1);
+  await page.selectOption('#truthweaver-research [name="claimId"]', { index: 1 });
   await page.fill('#truthweaver-research [name="question"]', 'What current requirements apply?');
   await page.fill('#truthweaver-research [name="place"]', 'Pennsylvania, United States');
   await page.check('#truthweaver-research [name="shareWithModel"]');
@@ -232,7 +234,7 @@ try {
     'legal research remains inside the authenticated Truth Console');
 
 
-  console.log('\n[truth-10] Legacy legal-research deep link resolves to the canonical Proof view');
+  console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
   await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());
@@ -240,14 +242,14 @@ try {
     && legalResearchUrl.searchParams.get('view') === 'truth-legal-research',
     'legal-research deep link resolves through the authenticated Proof navigation');
 
-  console.log('\n[truth-10] Dashboard reflects the completed walk');
+  console.log('\n[truth-12] Dashboard reflects the completed walk');
   await openTruthTab(page, 'truth-dashboard');
   const finalDashboardText = await page.locator('[data-truth-screen="truth-dashboard"]').innerText();
   assert(finalDashboardText.includes('Stale cookies'), 'dashboard includes continuity aging after the attack');
   assert(finalDashboardText.includes('Open attacks'), 'dashboard includes attack state');
   await page.screenshot({ path: join(REPO_ROOT, 'test-results', 'truth-console-dashboard.png'), fullPage: true });
 
-  console.log('\n[truth-11] All seven signed-in screens remain usable without document overflow on mobile');
+  console.log('\n[truth-13] All eight signed-in screens remain usable without document overflow on mobile');
   await page.setViewportSize({ width: 390, height: 844 });
   for (const tab of TRUTH_TABS) {
     await openTruthTab(page, tab);
@@ -272,4 +274,4 @@ try {
 }
 
 if (failures > 0) throw new Error(`Truth console Playwright proof failed with ${failures} assertion(s)`);
-console.log('\nTruth console signed-in seven-screen Playwright proof passed.');
+console.log('\nTruth console signed-in eight-screen Playwright proof passed.');
