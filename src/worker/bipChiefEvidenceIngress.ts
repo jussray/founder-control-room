@@ -338,6 +338,33 @@ function objectValue(value: unknown): Record<string, any> | null {
     : null;
 }
 
+// Acceptance is an acknowledgement of this specific non-authorizing envelope,
+// not a durable storage or production-release receipt.
+export function chiefAcknowledgesBipReceipt(
+  input: unknown,
+  receipt: ReturnType<typeof createBipChiefEvidenceReceipt>,
+): boolean {
+  const result = objectValue(input);
+  const authority = objectValue(result?.authority);
+  const ingestion = objectValue(result?.ingestion);
+  if (result?.accepted !== true || result.contract !== BIP_FCR_CHIEF_EVIDENCE_CONTRACT
+    || authority?.scope !== 'evidence-only'
+    || authority.permitsExecution !== false || authority.permitsApproval !== false
+    || authority.permitsDeployment !== false || authority.permitsPublishing !== false
+    || ingestion?.workspaceId !== receipt.workspaceId || ingestion.projectId !== receipt.projectId
+    || ingestion.sourceSystem !== 'founder-control-room'
+    || !Array.isArray(ingestion.receiptIds) || ingestion.receiptIds.length !== 1
+    || ingestion.receiptIds[0] !== receipt.id
+    || !Array.isArray(ingestion.evidence) || ingestion.evidence.length !== 1) return false;
+  const evidence = objectValue(ingestion.evidence[0]);
+  return evidence?.state === receipt.state
+    && Array.isArray(evidence.receiptIds) && evidence.receiptIds.length === 1
+    && evidence.receiptIds[0] === receipt.id
+    && Array.isArray(evidence.sourceRefs)
+    && evidence.sourceRefs.includes(receipt.subjectRef)
+    && evidence.sourceRefs.includes(`juss-proof:${receipt.sourceRecordId}`);
+}
+
 export async function handleBipControlRoomProofIngress(
   request: Request,
   env: ControlRoomWorkerEnv,
@@ -387,7 +414,7 @@ export async function handleBipControlRoomProofIngress(
       || chiefResponse.rpcContract !== CHIEF_FCR_RPC_CONTRACT
       || chiefResponse.bipEvidenceContract !== BIP_FCR_CHIEF_EVIDENCE_CONTRACT
       || chiefResponse.releaseSha !== chiefVersion.releaseSha
-      || objectValue(chiefResponse.result)?.accepted !== true
+      || !chiefAcknowledgesBipReceipt(chiefResponse.result, chiefReceipt)
     ) {
       throw new Error('chief_evidence_ingestion_rejected');
     }
