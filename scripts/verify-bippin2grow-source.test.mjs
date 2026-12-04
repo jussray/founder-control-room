@@ -32,3 +32,9 @@ test('rejects mismatched blob and unpinned candidate', async () => {
   await assert.rejects(verifyBippin2GrowSource(candidate, 'c'.repeat(40), reader()), /source_revision_mismatch/);
   await assert.rejects(verifyBippin2GrowSource('main', blob, reader()), /exact_candidate_required/);
 });
+
+test('recovery bridge keeps its JSON receipt separate from diagnostic output', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const script = await readFile(new URL('./verify-sekret-bip-control-room-bridge.mjs', import.meta.url), 'utf8');
+  assert.match(script, /if \(recoveryIndex !== -1\)[\s\S]*?console\.log\(JSON\.stringify\(receipt\)\);\s*\} else \{\s*console\.log\(/);
+});
