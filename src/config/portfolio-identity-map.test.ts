@@ -86,6 +86,15 @@ describe('portfolio identity map', () => {
     expect(mirror?.carriers).toContainEqual(['github', 'jussray/Loveable-Sync', 'source-mirror']);
   });
 
+  it('does not invent a SYNC ChatGPT Site carrier before publication readback exists', () => {
+    const syncFamily = new Set(['sync-party', 'chat-sync', 'sync-playtest', 'lovable-sync']);
+    for (const identity of map.identities.filter((entry) => syncFamily.has(entry.slug))) {
+      for (const [, id] of identity.carriers) {
+        expect(id.toLowerCase()).not.toMatch(/\.chatgpt\.site(?:\/|$)/);
+      }
+    }
+  });
+
   it('mirrors the repository quarantine set exactly', () => {
     expect([...map.quarantinedGithub].sort()).toEqual([...QUARANTINED_REPOSITORIES].sort());
   });
