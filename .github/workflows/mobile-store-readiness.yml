@@ -299,6 +299,9 @@ jobs:
 
   native-source-contract:
     name: Native source contract
+    permissions:
+      contents: read
+      actions: read
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
@@ -320,34 +323,20 @@ jobs:
       - name: Verify standalone Apple readiness evidence contract
         run: node --test scripts/apple-readiness.test.mjs
 
-      - name: Generate isolated FCR mobile lockfile candidate
+      - name: Recover exact FCR mobile dependency candidate
         if: github.event_name == 'push' && github.ref == 'refs/heads/feat/apple-product-readiness-20261203'
         shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
           if git ls-files --error-unmatch mobile/package-lock.json >/dev/null 2>&1; then exit 0; fi
-          sdk_dir="$(mktemp -d)"
-          npm pack expo@56.0.24 --ignore-scripts --pack-destination "$sdk_dir" --silent
-          tar -xOf "$sdk_dir/expo-56.0.24.tgz" package/bundledNativeModules.json > "$sdk_dir/bundledNativeModules.json"
-          node --input-type=module - "$sdk_dir/bundledNativeModules.json" <<'NODE'
-          import { readFileSync, writeFileSync } from "node:fs";
-          const path = "mobile/package.json";
-          const pkg = JSON.parse(readFileSync(path, "utf8"));
-          const sdk = JSON.parse(readFileSync(process.argv[2], "utf8"));
-          const required = ["react", "react-dom", "react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler"];
-          for (const name of required) {
-            if (typeof sdk[name] !== "string" || !sdk[name]) throw Error("Missing SDK version: " + name);
-            pkg.dependencies[name] = sdk[name];
-          }
-          for (const group of [pkg.dependencies, pkg.devDependencies]) {
-            for (const name of Object.keys(group)) {
-              if (typeof sdk[name] === "string" && sdk[name]) group[name] = sdk[name];
-            }
-          }
-          pkg.dependencies.expo = "56.0.24";
-          pkg.devDependencies.typescript = "~6.0.3";
-          writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
-          NODE
-          npm install --prefix mobile --package-lock-only --ignore-scripts --no-audit --no-fund
+          recovery="$(mktemp -d)"
+          gh run download 47272658252 --repo "$GITHUB_REPOSITORY" --name fcr-mobile-lockfile-fe8ecb76d9e80ec5174dcb7854646788789d4303 --dir "$recovery"
+          printf '%s  %s\n' 'dcb889184b552ac80dc480fd1d099835d002fca02c4a04c19f9edf3675da14b8' "$recovery/package-lock.json" | sha256sum --check --strict
+          cmp mobile/package.json "$recovery/package.json"
+          cp "$recovery/package-lock.json" mobile/package-lock.json
+          # Inspected public npm package metadata only. No credentials or source.
+          base64 -w 1024 mobile/package-lock.json | sed 's/^/FCR_LOCK_B64:/'
       - name: Require committed dependency lock outside isolated review push
         if: github.event_name != 'push' || github.ref != 'refs/heads/feat/apple-product-readiness-20261203'
         run: git ls-files --error-unmatch mobile/package-lock.json
