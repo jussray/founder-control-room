@@ -161,3 +161,82 @@ export async function renderEvidenceIntelligence(root){
    }finally{submit.disabled=false;}
  });
 }
+
+export async function renderTruthWeaverResearch(root){
+ const view=panel(root,'TruthWeaver · Legal Research',
+   'Founder-only, consented research from the pinned specialist. Findings remain advisory and are not saved as durable FCR evidence.');
+ const form=node('form','','stack');
+ form.id='truthweaver-research';
+ const projectLabel=node('label','Registered project slug');
+ const project=node('input');project.name='project';project.required=true;project.maxLength=80;
+ project.pattern='[a-z0-9][a-z0-9-]{0,79}';project.placeholder='founder-control-room';
+ project.setAttribute('aria-label','Registered project slug');
+ projectLabel.append(project);
+ const questionLabel=node('label','Research question');
+ const question=node('textarea');question.name='question';question.required=true;
+ question.maxLength=1200;question.placeholder='What current legal or regulatory requirements apply?';
+ question.setAttribute('aria-label','Research question');
+ questionLabel.append(question);
+ const placeLabel=node('label','Jurisdiction or place');
+ const place=node('input');place.name='place';place.required=true;place.maxLength=220;
+ place.placeholder='Pennsylvania, United States';place.setAttribute('aria-label','Jurisdiction or place');
+ placeLabel.append(place);
+ const eventLabel=node('label','Relevant event date (optional)');
+ const eventDate=node('input');eventDate.type='date';eventDate.name='eventDate';
+ eventDate.setAttribute('aria-label','Relevant event date');
+ eventLabel.append(eventDate);
+ const asOfLabel=node('label','Research as-of date (optional)');
+ const asOfDate=node('input');asOfDate.type='date';asOfDate.name='asOfDate';
+ asOfDate.setAttribute('aria-label','Research as-of date');
+ asOfLabel.append(asOfDate);
+ const consentLabel=node('label','I explicitly consent to sending this question and jurisdiction to TruthWeaver. I have excluded secrets and unrelated personal information.');
+ const consent=node('input');consent.type='checkbox';consent.name='shareWithModel';consent.required=true;
+ consent.setAttribute('aria-label','Authorize sending this research request to TruthWeaver');
+ consentLabel.prepend(consent);
+ const submit=node('button','Run legal research');submit.type='submit';
+ const status=node('p','No research request has been sent. The specialist credential must be provisioned separately before the feature can run.','muted');
+ status.id='truthweaver-research-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const results=node('section');
+ form.append(projectLabel,questionLabel,placeLabel,eventLabel,asOfLabel,consentLabel,submit);
+ view.append(form,status,results);
+ form.addEventListener('submit',async ev=>{
+   ev.preventDefault();
+   if(!consent.checked)return;
+   submit.disabled=true;results.replaceChildren();
+   status.textContent='Requesting source-bound research…';
+   const payload={
+     project:project.value.trim(),
+     question:question.value.trim(),
+     place:place.value.trim(),
+     ...(eventDate.value?{eventDate:eventDate.value}:{}),
+     ...(asOfDate.value?{asOfDate:asOfDate.value}:{}),
+     shareWithModel:true
+   };
+   try{
+     const data=await request(BASE+'/legal-research',payload);
+     const receipt=data.evidenceReceipt;
+     if(!receipt||receipt.schema!=='juss/legal-evidence-receipt@v1'||
+       receipt.authorizing!==false||receipt.complianceVerified!==false)
+       throw Error('invalid_legal_evidence_receipt');
+     status.textContent='Research returned · advisory only · not persisted to durable FCR evidence.';
+     results.append(
+       row('Project',receipt.project),
+       row('Research status',receipt.researchStatus),
+       row('Source freshness',receipt.freshness),
+       row('Observed at',receipt.observedAt),
+       row('Continuity fingerprint',receipt.fingerprint),
+       row('Action authority',receipt.authorizing),
+       row('Compliance verified',receipt.complianceVerified)
+     );
+     const details=node('details');
+     details.append(node('summary','Returned research · untrusted specialist output'));
+     details.append(node('pre',String(JSON.stringify(data.research??{},null,2))));
+     results.append(details,node('p',
+       'This response is transient. It has not been attached to a Truth Console claim or stored as durable evidence. Independently verify every material source before relying on it.',
+       'muted'));
+   }catch(error){
+     status.textContent='Research unavailable: '+String(error.message??'truthweaver_unavailable')+
+       '. No research result or evidence receipt was invented.';
+   }finally{submit.disabled=false;}
+ });
+}
