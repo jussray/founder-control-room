@@ -66,7 +66,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -94,7 +94,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -120,7 +120,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -166,7 +166,7 @@ jobs:
     timeout-minutes: 30
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -214,7 +214,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -251,7 +251,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -285,7 +285,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -355,7 +355,7 @@ jobs:
     timeout-minutes: 10
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -388,7 +388,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -455,7 +455,7 @@ jobs:
     timeout-minutes: 35
     steps:
       - name: Install upstream Git security release before checkout
-        uses: jussray/founder-control-room/.github/actions/refresh-git-security@f143296fd6b35d9b0560fb352c4319a245ef1d68
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact candidate with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
