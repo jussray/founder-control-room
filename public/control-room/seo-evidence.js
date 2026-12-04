@@ -271,8 +271,9 @@ export async function renderTruthWeaverResearch(root){
        !persistence||persistence.schema!=='fcr/legal-research-persistence@v1')
        throw Error('invalid_legal_evidence_receipt');
      const persisted=persistence.state==='persisted';
+     const invalidatedCount=Number(persistence.invalidatedContinuityCount??0);
      status.textContent=persisted
-       ?'Research returned · minimized receipt persisted as pending context evidence · prior continuity invalidated.'
+       ?'Research returned · minimized receipt persisted as pending context evidence · '+invalidatedCount+' prior continuity marker(s) invalidated.'
        :'Research returned, but FCR could not persist the receipt. Findings remain advisory and are not evidence yet.';
      results.append(
        row('Project',receipt.project),
@@ -281,6 +282,7 @@ export async function renderTruthWeaverResearch(root){
        row('Observed at',receipt.observedAt),
        row('Continuity fingerprint',receipt.fingerprint),
        row('Persistence state',persistence.state),
+       row('Claim',persistence.claimId??'Unknown'),
        row('Evidence record',persistence.evidenceId??persistence.error??'Unknown'),
        row('Evidence status',persistence.evidenceStatus??'not persisted'),
        row('Claim revision',persistence.claimRevision??'Unknown'),
