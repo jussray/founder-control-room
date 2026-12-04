@@ -86,6 +86,7 @@ CREATE TABLE public.reconciliation_runs (
 );
 
 \ir ../migrations/20260917183000_truth_console_claims.sql
+\ir ../migrations/20261203235500_truth_console_evidence_revision_guard.sql
 
 DO $$
 DECLARE
@@ -199,6 +200,10 @@ BEGIN
     'EXECUTE'
   ) OR NOT has_function_privilege(
     'service_role',
+    'public.truth_console_attach_evidence_if_revision(uuid,bigint,text,text,text,text,text)',
+    'EXECUTE'
+  ) OR NOT has_function_privilege(
+    'service_role',
     'public.truth_console_reconcile_claim(uuid,bigint)',
     'EXECUTE'
   ) OR NOT has_function_privilege(
@@ -210,5 +215,55 @@ BEGIN
   END IF;
 END
 $$;
+
+
+DO $
+DECLARE
+  v_project uuid := gen_random_uuid();
+  v_claim uuid;
+  v_result jsonb;
+  v_rejected boolean := false;
+BEGIN
+  INSERT INTO public.projects(id, slug, name)
+  VALUES (v_project, 'truth-console-revision-guard-preview', 'Truth Console Revision Guard Preview');
+
+  INSERT INTO public.truth_claims(project_id, statement, created_by)
+  VALUES (v_project, 'Revision-bound specialist evidence remains pending', 'ci-preview')
+  RETURNING id INTO v_claim;
+
+  v_result := public.truth_console_attach_evidence_if_revision(
+    v_claim, 1, 'legal_research_receipt', 'pending', 'context', 'legal',
+    'truthweaver://sha256/' || repeat('a', 64) || '?status=PARTIAL&freshness=FRESH&observedAt=2026-12-04T00%3A00%3A00.000Z'
+  );
+
+  IF v_result->>'authorityEffect' IS DISTINCT FROM 'none'
+     OR v_result->'evidence'->>'status' IS DISTINCT FROM 'pending'
+     OR v_result->'evidence'->>'provider' IS DISTINCT FROM 'legal'
+     OR (v_result->'claim'->>'revision')::bigint <> 2 THEN
+    RAISE EXCEPTION 'revision-bound legal evidence did not remain pending and non-authorizing';
+  END IF;
+
+  BEGIN
+    PERFORM public.truth_console_attach_evidence_if_revision(
+      v_claim, 1, 'legal_research_receipt', 'pending', 'context', 'legal',
+      'truthweaver://sha256/' || repeat('b', 64)
+    );
+  EXCEPTION WHEN SQLSTATE '40001' THEN
+    v_rejected := true;
+  END;
+
+  IF NOT v_rejected
+     OR (SELECT revision FROM public.truth_claims WHERE id = v_claim) <> 2
+     OR (SELECT count(*) FROM public.truth_claim_evidence WHERE claim_id = v_claim) <> 1 THEN
+    RAISE EXCEPTION 'stale claim revision was not rejected atomically';
+  END IF;
+
+  v_result := public.truth_console_reconcile_claim(v_claim, 2);
+  IF v_result->'claim'->>'classification' IS DISTINCT FROM 'unknown'
+     OR v_result->>'authorityEffect' IS DISTINCT FROM 'none' THEN
+    RAISE EXCEPTION 'pending specialist receipt promoted claim truth or authority';
+  END IF;
+END
+$;
 
 ROLLBACK;
