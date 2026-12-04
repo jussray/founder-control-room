@@ -19,7 +19,7 @@ Do not fork or silently rewrite the canonical contract. This file is only the Cl
 ## Execution contract
 
 - Apply the canonical TRUE-first baseline, Runtime First-Class 5W1H/boundary diagnosis, preflight, authority separation, evidence states, ATTACK N law, Socratic falsification, MoSCoW, Pareto 80/20, Lindy twins, Red Team twins, adaptive budget, proof law, and stop conditions.
-- Preserve the exact request and exact observed response as immutable runtime evidence. `WHO` remains `UNKNOWN` until the runtime actor that produced the outcome is proven.
+- Preserve a redacted or hash-bound request/response evidence envelope; keep raw payloads only in their already-authorized source system. Never copy bearer tokens, service-role keys, credentials, private provider payloads, or customer/teen data into receipts, logs, prompts, or shared evidence stores. `WHO` remains `UNKNOWN` until the runtime actor that produced the outcome is proven.
 - Diagnose the last execution boundary proven to have received the request and the first forward transition that cannot be proven. Never attribute an outcome from HTTP status, provider code, message text, or customer-visible wording alone.
 - `ATTACK N` is a reasoning-pressure budget and failure-class breadth signal, never a literal promise to run N tests/tool calls or permission to widen the patch.
 - More reasoning never widens permissions, merge/deploy authority, publication authority, spend authority, provider administration, database mutation, secret access, or disclosure rights.
