@@ -208,6 +208,13 @@ function text(value: unknown, field: string, maxLength = 200): string {
   return normalized;
 }
 
+function auditText(value: unknown, field: string, maxLength: number): string {
+  if (typeof value !== 'string' || value.length > maxLength || !value.trim()) {
+    throw new Error(`${field} must contain 1-${maxLength} characters and at least one non-whitespace character`);
+  }
+  return value.trim();
+}
+
 function optionalText(value: unknown, field: string, maxLength = 200): string | undefined {
   if (value === undefined || value === null || value === '') return undefined;
   return text(value, field, maxLength);
@@ -848,9 +855,9 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
         additionalProperties: false,
         required: ['owner', 'repo'],
         properties: {
-          owner: { type: 'string', minLength: 1, maxLength: 120 },
-          repo: { type: 'string', minLength: 1, maxLength: 120 },
-          ref: { type: 'string', minLength: 1, maxLength: 200 },
+          owner: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+          repo: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+          ref: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
           acknowledges: {
             type: 'array',
             maxItems: 50,
@@ -1078,9 +1085,9 @@ export function createExternalMcpToolExecutor(
     if (input.name === 'chief_audit_repository') {
       allowedProject('chief-ai-machine', input.allowedProjects);
       noUnexpectedKeys(input.arguments, ['owner', 'repo', 'ref', 'acknowledges'], input.name);
-      const owner = text(input.arguments.owner, 'owner', 120);
-      const repo = text(input.arguments.repo, 'repo', 120);
-      const ref = optionalText(input.arguments.ref, 'ref', 200);
+      const owner = auditText(input.arguments.owner, 'owner', 120);
+      const repo = auditText(input.arguments.repo, 'repo', 120);
+      const ref = input.arguments.ref === undefined ? undefined : auditText(input.arguments.ref, 'ref', 200);
       const acknowledges = input.arguments.acknowledges;
       if (acknowledges !== undefined && (
         !Array.isArray(acknowledges)
