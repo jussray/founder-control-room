@@ -169,11 +169,17 @@ function latestCheckRuns(runs: Array<Record<string, any>>, sha: string): Array<R
     const app = String(run.app?.slug ?? run.app?.name ?? 'unknown-app').trim();
     const key = `${app}\u0000${name}`;
     const current = selected.get(key);
-    const candidateTime = Date.parse(run.completed_at ?? run.started_at ?? '') || 0;
-    const currentTime = current ? (Date.parse(current.completed_at ?? current.started_at ?? '') || 0) : -1;
+    // Match the Bip producer: never rank a queued retry behind an older completion.
+    const candidateTime = Date.parse(run.started_at ?? '') || 0;
+    const currentTime = Date.parse(current?.started_at ?? '') || 0;
     const candidateId = Number(run.id ?? -1);
     const currentId = Number(current?.id ?? -1);
-    if (!current || candidateTime > currentTime || (candidateTime === currentTime && candidateId > currentId)) {
+    const candidateCompleted = Date.parse(run.completed_at ?? '') || 0;
+    const currentCompleted = Date.parse(current?.completed_at ?? '') || 0;
+    if (!current || (candidateTime && currentTime && candidateTime !== currentTime
+      ? candidateTime > currentTime
+      : candidateId > currentId
+        || (candidateId === currentId && candidateCompleted > currentCompleted))) {
       selected.set(key, run);
     }
   }
