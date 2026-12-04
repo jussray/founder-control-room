@@ -25,25 +25,7 @@ on:
       - 'package.json'
       - 'package-lock.json'
   pull_request:
-    paths:
-      - '.github/workflows/design-os-contract.yml'
-      - '.agents/skills/control-room-design-implementation/SKILL.md'
-      - 'src/design-os/**'
-      - 'src/http/routes/designOs.ts'
-      - 'src/http/routes/designOs.test.ts'
-      - 'src/http/server.ts'
-      - 'src/lib/fcrSkillRouter.ts'
-      - 'src/lib/__tests__/fcrSkillRouter.test.ts'
-      - 'public/control-room/index.html'
-      - 'public/control-room/design-commands.html'
-      - 'e2e/design-commands-proof.ts'
-      - 'scripts/verify-design-os-contract.mjs'
-      - 'docs/PORTFOLIO_DESIGN_OS.md'
-      - 'artifacts/truthmode/PORTFOLIO_DESIGN_OS_PROOF.md'
-      - 'vitest.design-os.config.ts'
-      - 'tsconfig.design-os.json'
-      - 'package.json'
-      - 'package-lock.json'
+    branches: [main]
   workflow_dispatch:
 
 permissions:

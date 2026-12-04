@@ -2,7 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   aggregateTestLedger,
+  CheckSnapshotUnstableError,
+  observeExactHeadChecks,
   fetchAllCheckRuns,
+  githubJson,
   buildTestLedger,
   mapCheckState,
   selectLatestChecks,
@@ -123,7 +126,7 @@ test('paginates complete check-run snapshots and preserves all provider IDs', as
 });
 
 test('refuses partial, duplicate, malformed, and saturated check-run snapshots', async () => {
-  const base = { repository: 'jussray/founder-control-room', sha: SHA, token: 'test-token' };
+  const base = { repository: 'jussray/founder-control-room', sha: SHA, token: 'test-token', sleepImpl: async () => {} };
   await assert.rejects(fetchAllCheckRuns({
     ...base, getJson: async () => ({ total_count: 3, check_runs: [check({ id: 1 })] }),
   }), /incomplete/u);
@@ -143,4 +146,137 @@ test('refuses partial, duplicate, malformed, and saturated check-run snapshots',
       total_count: 1000, check_runs: first,
     }),
   }), /1000-record limit/u);
+});
+
+test('re-enumerates all pages after a transient duplicate from a moving GitHub check set', async () => {
+  const first = Array.from({length: 100}, (_, i) => check({id: i + 1}));
+  let snapshot = 0;
+  const delays = [];
+  const fetched = await fetchAllCheckRuns({
+    repository: 'jussray/founder-control-room', sha: SHA, token: 'test-token',
+    getJson: async (url) => {
+      if (url.searchParams.get('page') === '1') {
+        snapshot += 1;
+        return {total_count: 101, check_runs: first};
+      }
+      return {total_count: 101, check_runs: [check({id: snapshot === 1 ? 100 : 101})]};
+    },
+    sleepImpl: async (ms) => { delays.push(ms); },
+  });
+  assert.equal(snapshot, 2);
+  assert.deepEqual(delays, [250]);
+  assert.equal(fetched.length, 101);
+  assert.equal(new Set(fetched.map(({id}) => id)).size, 101);
+});
+
+test('does not accept changing provider totals across pages as an exact-head snapshot', async () => {
+  const first = Array.from({length: 100}, (_, i) => check({id: i + 1}));
+  let snapshot = 0;
+  const delays = [];
+  const fetched = await fetchAllCheckRuns({
+    repository: 'jussray/founder-control-room', sha: SHA, token: 'test-token',
+    getJson: async (url) => {
+      if (url.searchParams.get('page') === '1') {
+        snapshot += 1;
+        return {total_count: 101, check_runs: first};
+      }
+      return {total_count: snapshot === 1 ? 102 : 101, check_runs: [check({id: 101})]};
+    },
+    sleepImpl: async (ms) => { delays.push(ms); },
+  });
+  assert.equal(snapshot, 2);
+  assert.deepEqual(delays, [250]);
+  assert.equal(fetched.length, 101);
+});
+
+function fakeResponse(status, body) {
+  return {
+    ok: status >= 200 && status < 300,
+    status,
+    json: async () => body,
+    text: async () => JSON.stringify(body),
+  };
+}
+
+test('retries transient GitHub 5xx and network faults, then returns the observed page', async () => {
+  const replies = [
+    () => fakeResponse(502, {message: 'Server Error'}),
+    () => { throw new Error('socket hang up'); },
+    () => fakeResponse(503, {message: 'Unavailable'}),
+    () => fakeResponse(200, {total_count: 0, check_runs: []}),
+  ];
+  const delays = [];
+  const payload = await githubJson('https://api.github.com/x', 'token', {
+    fetchImpl: async () => replies.shift()(),
+    sleepImpl: async (ms) => { delays.push(ms); },
+    baseDelayMs: 10,
+  });
+  assert.deepEqual(payload, {total_count: 0, check_runs: []});
+  assert.deepEqual(delays, [10, 20, 40]);
+  assert.equal(replies.length, 0);
+});
+
+test('fails closed after the transient retry budget and never retries a 4xx', async () => {
+  let calls = 0;
+  await assert.rejects(githubJson('https://api.github.com/x', 'token', {
+    fetchImpl: async () => { calls += 1; return fakeResponse(502, {message: 'Server Error'}); },
+    sleepImpl: async () => {},
+  }), /GitHub check lookup failed \(502\)/);
+  assert.equal(calls, 4);
+
+  calls = 0;
+  await assert.rejects(githubJson('https://api.github.com/x', 'token', {
+    fetchImpl: async () => { calls += 1; return fakeResponse(404, {message: 'Not Found'}); },
+    sleepImpl: async () => {},
+  }), /GitHub check lookup failed \(404\)/);
+  assert.equal(calls, 1);
+});
+
+test('observer recovers from exhausted moving-page retries without reusing stale green', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const env = {
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  };
+  const result = await observeExactHeadChecks(env, {
+    now: () => clock,
+    sleepImpl: async (ms) => { clock += ms; },
+    writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    fetchRuns: async () => {
+      reads += 1;
+      if (reads === 2) throw new CheckSnapshotUnstableError('moving page boundary');
+      return [check({id: 1})];
+    },
+  });
+  assert.equal(reads, 4);
+  assert.equal(receipts[1].aggregate.state, 'unknown');
+  assert.equal(receipts[1].source.includesAllDiscoveredChecks, false);
+  assert.equal(result.runner.observerState, 'stable');
+  assert.equal(result.aggregate.state, 'passed');
+});
+
+test('observer expires closed when the latest snapshot remains incomplete', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const env = {
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '30',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  };
+  await assert.rejects(observeExactHeadChecks(env, {
+    now: () => clock,
+    sleepImpl: async (ms) => { clock += ms; },
+    writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    fetchRuns: async () => {
+      if (++reads === 1) return [check({id: 1})];
+      throw new CheckSnapshotUnstableError('moving page boundary');
+    },
+  }), /No complete current exact-head snapshot/u);
+  assert.equal(receipts.at(-1).aggregate.state, 'unknown');
+  assert.equal(receipts.at(-1).source.includesAllDiscoveredChecks, false);
+  assert.equal(receipts.at(-1).checks.length, 0);
 });
