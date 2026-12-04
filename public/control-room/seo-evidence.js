@@ -165,6 +165,7 @@ export async function renderEvidenceIntelligence(root){
 export async function renderTruthWeaverResearch(root){
  const view=panel(root,'TruthWeaver · Legal Research',
    'Founder-only, consented research from the pinned specialist. Findings remain advisory and are not saved as durable FCR evidence.');
+ view.dataset.truthScreen='truth-legal-research';
  const form=node('form','','stack');
  form.id='truthweaver-research';
  const projectLabel=node('label','Registered project slug');
