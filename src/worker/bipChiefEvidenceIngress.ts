@@ -169,13 +169,16 @@ function latestCheckRuns(runs: Array<Record<string, any>>, sha: string): Array<R
     const app = String(run.app?.slug ?? run.app?.name ?? 'unknown-app').trim();
     const key = `${app}\u0000${name}`;
     const current = selected.get(key);
-    const candidateTime = Date.parse(run.completed_at ?? run.started_at ?? '') || 0;
-    const currentTime = current ? (Date.parse(current.completed_at ?? current.started_at ?? '') || 0) : -1;
-    const candidateId = Number(run.id ?? -1);
-    const currentId = Number(current?.id ?? -1);
-    if (!current || candidateTime > currentTime || (candidateTime === currentTime && candidateId > currentId)) {
-      selected.set(key, run);
-    }
+    // Match the repository-local ledgers: newer creation IDs supersede older
+    // attempts even when the replacement is queued without timestamps.
+    const currentId = /^\d+$/.test(String(current?.id ?? '')) ? BigInt(current.id) : null;
+    const candidateId = /^\d+$/.test(String(run.id ?? '')) ? BigInt(run.id) : null;
+    const currentTime = Date.parse(current?.started_at ?? current?.completed_at ?? '') || 0;
+    const candidateTime = Date.parse(run.started_at ?? run.completed_at ?? '') || 0;
+    const newer = currentId !== null && candidateId !== null
+      ? candidateId > currentId || (candidateId === currentId && candidateTime >= currentTime)
+      : candidateTime >= currentTime;
+    if (!current || newer) selected.set(key, run);
   }
   return [...selected.values()];
 }
@@ -263,7 +266,11 @@ export function verifyBipProofAgainstGitHub(
   if (receipt.operation !== 'exact_head_test_ledger') throw new Error('bip_proof_operation_invalid');
 
   const expectedState = expectedProofState(observed.state);
-  if (receipt.state !== expectedState) throw new Error('bip_proof_state_drift');
+  // A producer may withhold a positive claim even if the independent read is
+  // green. Never let UNKNOWN conceal an independently observed failure.
+  const conservativeUnknown = receipt.state === 'unknown' && expectedState !== 'failed';
+  if (receipt.state !== expectedState && !conservativeUnknown) throw new Error('bip_proof_state_drift');
+  if (receipt.evidence.some(item => item.state !== receipt.state)) throw new Error('bip_proof_evidence_state_drift');
   const submitted = receiptAggregate(receipt);
   for (const key of Object.keys(observed.counts) as Array<keyof CheckAggregate['counts']>) {
     if (submitted[key] !== observed.counts[key]) throw new Error(`bip_proof_count_drift:${key}`);
