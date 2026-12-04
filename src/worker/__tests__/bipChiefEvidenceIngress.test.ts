@@ -270,4 +270,20 @@ describe('Bip Control Room proof ingress', () => {
     expect(response.status).toBe(409);
     expect(ingestBipEvidence).not.toHaveBeenCalled();
   });
+
+  it('does not inherit a previous green check when a newer retry is queued or running', () => {
+    const previous = {id: 10, name: 'Unit Tests', head_sha: SHA, status: 'completed',
+      conclusion: 'success', started_at: '2026-09-23T04:17:00Z',
+      completed_at: '2026-09-23T04:19:00Z', app: {slug: 'github-actions'}};
+    for (const retry of [
+      {...previous, id: 11, status: 'queued', conclusion: null, started_at: null, completed_at: null},
+      {...previous, id: 11, status: 'in_progress', conclusion: null,
+        started_at: '2026-09-23T04:18:00Z', completed_at: null},
+    ]) {
+      for (const runs of [[previous, retry], [retry, previous]]) {
+        expect(aggregateGitHubChecks(runs, SHA).state).toBe('pending');
+        expect(aggregateGitHubChecks(runs, SHA).counts.passed).toBe(0);
+      }
+    }
+  });
 });
