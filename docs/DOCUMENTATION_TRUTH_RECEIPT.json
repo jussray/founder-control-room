@@ -454,7 +454,9 @@
         "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
         "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority.",
         "Source-only review: src/founder-os-lab/projectAdapters.ts must bind Bip 1a8d56b485f31ff7ce8b94c1ba77b5a569032951 to app/index.tsx fcc11cd3e7921020904c4d5cf208befc012e33df, after confirming only the founder-lookup exception log changed to a fixed identifier and routing control flow is unchanged; retain six unchanged blob pins, Chief pins, preview-only execution denial, founder review and fail-closed drift. No runtime or merge authority.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority."
+        "`src/founder-os-lab/projectAdapters.ts` previously bound Se’kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority.",
+        "Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3.",
+        "Source-only authority boundary: The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows."
       ]
     },
     {
@@ -1517,6 +1519,20 @@
       ]
     },
     {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `ca77bf15c80104c98f54a519fa2a5cfa9ca7d921`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `2f1cbeaeca77e67569216ffc01314d25399ce43a` — and must fail closed when any observed blob differs."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/contracts.ts",
+      "claims": [
+        "`src/founder-os-lab/contracts.ts` must keep FounderOsLabProjectAdapterId limited to sekret-bip, chief-ai-machine, and truth-weaver; an unlisted project identifier must fail closed as an unknown Founder OS project adapter and can never acquire preview routing by declaration alone.",
+        "`src/founder-os-lab/contracts.ts` must keep FounderOsLabAdapterId project previews limited to sekret-bip-project-preview, chief-ai-machine-project-preview, and truth-weaver-project-preview; a project adapter descriptor naming any other adapter identifier must fail type validation."
+      ]
+    },
+    {
       "path": "src/lib/browserOperatorPlan.ts",
       "claims": [
         "`src/lib/browserOperatorPlan.ts` must return only a founder-reviewed, non-executing exact-origin browser plan, reject ambiguous or privileged intents, and never grant browser execution, merge, deployment or provider mutation authority."
@@ -1565,6 +1581,18 @@
       ]
     },
     {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-deploy-authority.mjs",
+      "claims": [
+        "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
+      ]
+    },
+    {
       "path": ".github/workflows/project-adapter-freshness.yml",
       "claims": [
         "The scheduled incident triage must retain the existing exact-head freshness verifier and tests, consume its same-run receipt, and require the explicit FCR_ADAPTER_TRIAGE_ENABLED variable on trusted main before issue mutations. Current main's newer adapter pins and bounded read-only portfolio audit rate-limit circuit are retained."
@@ -1580,18 +1608,6 @@
       "path": "scripts/project-adapter-triage.mjs",
       "claims": [
         "The incident monitor binds the receipt to the scheduled checkout and rejects authorizing receipts; successful closure requires stable source-head witnesses and matching audited and observed contract blobs. It does not grant merge or deployment authority."
-      ]
-    },
-    {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
-      ]
-    },
-    {
-      "path": "scripts/verify-production-deploy-authority.mjs",
-      "claims": [
-        "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
       ]
     }
   ]
