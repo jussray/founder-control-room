@@ -48,16 +48,30 @@ jobs:
         with:
           ref: ${{ github.event.pull_request.base.sha }}
           persist-credentials: false
+      - name: Check trusted base policy installation
+        id: policy
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f scripts/codex-review-intake.mjs ]; then
+            printf '%s\n' 'ready=false' >> "$GITHUB_OUTPUT"
+            printf '%s\n' 'BLOCKED_BASE_POLICY_NOT_INSTALLED: no repair request issued; candidate code was not executed.' >> "$GITHUB_STEP_SUMMARY"
+          else
+            printf '%s\n' 'ready=true' >> "$GITHUB_OUTPUT"
+          fi
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        if: steps.policy.outputs.ready == 'true'
         with:
           node-version: '24'
       - name: Re-read review and exact current refs
+        if: steps.policy.outputs.ready == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           node scripts/codex-review-intake.mjs "$RUNNER_TEMP/codex-review-receipt.json"
       - name: Preserve sanitized advisory request
+        if: steps.policy.outputs.ready == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: codex-review-request-${{ github.event.review.id }}-${{ github.run_attempt }}

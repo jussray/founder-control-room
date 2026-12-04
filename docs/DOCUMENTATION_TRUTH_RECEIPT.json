@@ -1774,6 +1774,12 @@
       "claims": [
         "`src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts` must exercise the shared Codex request budget and reject further calls before auth or data access."
       ]
+    },
+    {
+      "path": ".github/workflows/codex-review-intake.yml",
+      "claims": [
+        "`.github/workflows/codex-review-intake.yml` must explicitly hold when the trusted base script is absent and skip provider readback and request publication; it must never fall back to the pull request head or infer repair authority from a safe hold."
+      ]
     }
   ]
 }

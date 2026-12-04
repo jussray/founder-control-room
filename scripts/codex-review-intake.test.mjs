@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { execFileSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { buildReviewReceipt, sha256 } from './codex-review-intake.mjs';
 function fixture(){
  const repository="jussray/founder-control-room",head="a".repeat(40),base="b".repeat(40);
@@ -39,4 +43,23 @@ test('receipt contains no review text or execution authority',()=>{
   const receipt=buildReviewReceipt({...fixture(),digest:sha256});
   assert.equal(JSON.stringify(receipt).includes('Fix confirmed validation defect'),false);
   for(const key of ['providerMutation','repairExecuted','rootCauseVerified','regressionVerified','independentReviewVerified','councilApproved','executiveApproved','authorizesMerge','authorizesDeploy','productionVerified']) assert.equal(receipt[key],false,key);
+});
+
+// Exercise the exact checked-in preflight shell body in an isolated local fixture.
+test('uninstalled base policy records an explicit hold, never a candidate fallback',t=>{
+ const workflow=readFileSync(new URL('../.github/workflows/codex-review-intake.yml',import.meta.url),'utf8');
+ const match=/      - name: Check trusted base policy installation\n[\s\S]*?        run: \|\n((?:          [^\n]*\n)+)/.exec(workflow);
+ assert.ok(match,'trusted base installation preflight must exist');
+ const script=match[1].split('\n').map(line=>line.slice(10)).join('\n');
+ const cwd=mkdtempSync(join(tmpdir(),'codex-intake-base-'));
+ t.after(()=>rmSync(cwd,{recursive:true,force:true}));
+ const output=join(cwd,'output'),summary=join(cwd,'summary');
+ const run=()=>{writeFileSync(output,'');writeFileSync(summary,'');execFileSync('bash',['-c',script],{cwd,env:{...process.env,GITHUB_OUTPUT:output,GITHUB_STEP_SUMMARY:summary}});return {output:readFileSync(output,'utf8'),summary:readFileSync(summary,'utf8')};};
+ assert.deepEqual(run(),{output:'ready=false\n',summary:'BLOCKED_BASE_POLICY_NOT_INSTALLED: no repair request issued; candidate code was not executed.\n'});
+ mkdirSync(join(cwd,'scripts'));writeFileSync(join(cwd,'scripts/codex-review-intake.mjs'),'// trusted fixture, never executed by preflight');
+ assert.deepEqual(run(),{output:'ready=true\n',summary:''});
+ const intake=workflow.slice(workflow.indexOf('\n  intake:'));
+ assert.match(intake,/ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
+ assert.doesNotMatch(intake,/ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
+ assert.equal((intake.match(/if: steps\.policy\.outputs\.ready == 'true'/g)||[]).length,3);
 });
