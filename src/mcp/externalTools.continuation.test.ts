@@ -52,6 +52,14 @@ describe('Truth Compass project-scoped MCP boundary', () => {
     expect(externalMcpToolDefinitions()).toHaveLength(11);
   });
 
+  it('gives SolContinuity only the current-truth read tool', () => {
+    const tools = externalMcpToolDefinitions(new Set(['solcontinuity']));
+    expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
+    expect(isExternalMcpToolName('fcr_get_current_truth', new Set(['solcontinuity']))).toBe(true);
+    expect(isExternalMcpToolName('fcr_save_task_checkpoint', new Set(['solcontinuity']))).toBe(false);
+    expect(isExternalMcpToolName('fcr_relay_operator', new Set(['solcontinuity']))).toBe(false);
+  });
+
   it('reconstructs only the minimized non-authorizing receipt metadata from its URI', () => {
     const observedAt = '2026-12-04T00:00:00.000Z';
     const reference = 'truthweaver://sha256/' + 'a'.repeat(64) +
