@@ -1,0 +1,61 @@
+name: Cloudflare portfolio build audit
+on:
+  schedule:
+    - cron: '23 */6 * * *'
+  workflow_dispatch:
+  push:
+    branches: [repair/cloudflare-portfolio-monitor-20261204]
+  pull_request:
+    paths:
+      - 'scripts/portfolio-cloudflare-build-audit*.mjs'
+      - '.github/workflows/cloudflare-portfolio-build-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-portfolio-build-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: node --test scripts/portfolio-cloudflare-build-audit.test.mjs
+  # Provider reads and account-derived artifacts are private-repository only.
+  observe:
+    needs: verify
+    environment: production
+    if: github.event.repository.private == true && github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - name: Verify exact current main before provider read
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin refs/heads/main | cut -f1)" = "$GITHUB_SHA"
+      - name: Read provider evidence
+        env:
+          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_API_TOKEN: ${{ secrets.FCR_CLOUDFLARE_BUILDS_USER_TOKEN }}
+        run: node scripts/portfolio-cloudflare-build-audit.mjs
+      - name: Publish aggregate-only evidence; never publish private inventory
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: cloudflare-portfolio-build-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/cloudflare-portfolio-build-audit/public-summary.json
+          if-no-files-found: error
+          retention-days: 30
