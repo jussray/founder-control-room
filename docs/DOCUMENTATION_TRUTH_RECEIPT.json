@@ -1618,6 +1618,18 @@
       "claims": [
         "The Exa MCP tools/call result must reject explicit isError true even on successful HTTP/JSON-RPC transport; the sanitized failure must propagate before the hub can record passed evidence. Other providers retain existing behavior. This does not prove live Exa connectivity or production recovery."
       ]
+    },
+    {
+      "path": "scripts/inspect-cloudflare-build.mjs",
+      "claims": [
+        "The existing read-only authority audit separately checks the shared alias preview template using the discovered exact Worker tag and expected repository identity; unknown and drifted template states fail the audit without altering production or exposing command or secret data."
+      ]
+    },
+    {
+      "path": ".github/workflows/cloudflare-local-preflight.yml",
+      "claims": [
+        "Local parity explicitly runs the alias preview template classification tests alongside the alias Worker tests without provider credentials or uploads."
+      ]
     }
   ]
 }
