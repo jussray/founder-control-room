@@ -48,7 +48,7 @@ test('store identity is explicit without provider credentials', () => {
   assert.equal(appConfig.expo.ios.bundleIdentifier, 'com.jussray.foundercontrolroom');
   assert.equal(appConfig.expo.android.package, 'com.jussray.foundercontrolroom');
   assert.equal(appConfig.expo.updates.enabled, false);
-  assert.match(pkg.dependencies.expo, /^\^56\./);
+  assert.match(pkg.dependencies.expo, /^(?:\^)?56\.\d+\.\d+$/);
   assert.ok(pkg.dependencies['expo-secure-store']);
 
   const serialized = `${JSON.stringify(appConfig)}\n${JSON.stringify(pkg)}`;
