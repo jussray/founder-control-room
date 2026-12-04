@@ -44,11 +44,29 @@ export async function observe({account,token,fetcher=fetch}){
  for(let n=0;n<ids.length;n+=5) {
   hydrated.push(...await Promise.all(ids.slice(n,n+5).map(async id=>({id,policies:await list(`apps/${id}/policies`)}))));
  }
- const receipt=assess({apps:hydrated,reusable});return {...receipt,observedAt:new Date().toISOString(),digest:'sha256:'+createHash('sha256').update(JSON.stringify(receipt)).digest('hex')};
+ const receipt={...assess({apps:hydrated,reusable}),observedAt:new Date().toISOString()};
+ return {...receipt,digest:'sha256:'+createHash('sha256').update(JSON.stringify(receipt)).digest('hex')};
 }
-export function summarize(receipt,{repository,sha,runId,attempt}){
- if(repository!=='jussray/founder-control-room'||!(/^[a-f0-9]{40}$/).test(sha??'')||
-    !(/^[1-9][0-9]*$/).test(runId??'')||!(/^[1-9][0-9]*$/).test(attempt??''))throw Error('READBACK_SUBJECT_INVALID');
+function validateSubject({repository,sha,runId,attempt}={}){
+ if(repository!=='jussray/founder-control-room'||typeof sha!=='string'||!(/^[a-f0-9]{40}$/).test(sha)||/^0+$/.test(sha)||
+    typeof runId!=='string'||!(/^[1-9][0-9]*$/).test(runId)||typeof attempt!=='string'||!(/^[1-9][0-9]*$/).test(attempt))throw Error('READBACK_SUBJECT_INVALID');
+}
+const findingKinds=new Set(['service_auth_everyone_review','conditional_allow_everyone_review','conditional_bypass_everyone_review','unrestricted_allow','unrestricted_bypass','malformed_email','unused_consumer_domain']);
+function validateReceipt(receipt){
+ if(!receipt||typeof receipt!=='object'||Array.isArray(receipt))throw Error('READBACK_RECEIPT_INVALID');
+ const {digest,...data}=receipt;
+ const countOk=v=>Number.isSafeInteger(v)&&v>=0;
+ if(data.schema!=='fcr/access-policy-readback@v1'||data.scope!=='listed-policy-conditions-only'||
+    data.canClose!==false||data.canAuthorizeMutation!==false||data.containsCredentials!==false||
+    !countOk(data.appCount)||!countOk(data.reusableCount)||!Array.isArray(data.findings)||
+    data.status!==(data.findings.length?'review_required':'no_listed_conditions')||
+    !data.findings.every(f=>f&&idOk(f.policyId)&&(f.appId===null||idOk(f.appId))&&findingKinds.has(f.kind))||
+    typeof data.observedAt!=='string'||!Number.isFinite(Date.parse(data.observedAt))||new Date(data.observedAt).toISOString()!==data.observedAt||
+    digest!=='sha256:'+createHash('sha256').update(JSON.stringify(data)).digest('hex'))throw Error('READBACK_RECEIPT_INVALID');
+}
+export function summarize(receipt,subject){
+ validateSubject(subject);validateReceipt(receipt);
+ const {repository,sha,runId,attempt}=subject;
  const counts=Object.create(null);
  for(const finding of receipt.findings) counts[finding.kind]=(counts[finding.kind]??0)+1;
  return {schema:receipt.schema,repository,sha,environment:'production-read-only',
@@ -62,7 +80,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    runId:process.env.GITHUB_RUN_ID,attempt:process.env.GITHUB_RUN_ATTEMPT};
   if(process.env.GITHUB_REF!=='refs/heads/main')throw Error('READBACK_MAIN_REQUIRED');
   // Validate the exact workflow subject before any provider requests.
-  summarize({findings:[]},options);
+  validateSubject(options);
   const receipt=await observe({account:process.env.CF_ACCOUNT_ID,token:process.env.CF_ACCESS_READ_TOKEN});
   console.log(JSON.stringify(summarize(receipt,options),null,2));
   if(receipt.status!=='no_listed_conditions')process.exitCode=1;
