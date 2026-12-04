@@ -96,6 +96,10 @@ The operator posture is deliberately asymmetric: external consoles may read/insp
 
 The current-truth response includes only minimized TruthWeaver receipt metadata reconstructed from pending `legal_research_receipt` evidence links: project-bound claim ID/revision, evidence ID/status, source fingerprint, research status, freshness, observation time, and explicit non-authorizing/compliance-false flags. Raw legal findings, questions, and provider payloads are not stored or returned by this read bridge. The Truth Compass classifier must still validate project identity and freshness and must preserve world-evidence-only authority. An absent dedicated token returns unavailable; it never falls back to the broader `FCR_REMOTE_MCP_READ_TOKEN`.
 
+## SolContinuity project-scoped bridge
+
+`POST /mcp/portfolio/solcontinuity` uses the separate optional `FCR_SOLCONTINUITY_READ_TOKEN`, provisioned with the same value in the FCR Worker and SolContinuity server runtime. It is hard-scoped to project slug `solcontinuity` and exposes only `fcr_get_current_truth`. The response carries minimized pending TruthWeaver receipts from the FCR evidence ledger, including attach-time claim revision, evidence ID, source fingerprint, research status, freshness and observation time. SolContinuity compares receipt history per claim; it does not receive raw research or any mutation/approval capability. An absent dedicated token returns unavailable and never falls back to the portfolio-wide compatibility token.
+
 ## In-app Control Room MCP Hub boundary
 
 The repository-agent configuration above does **not** automatically make a remote server callable by the running Control Room.
