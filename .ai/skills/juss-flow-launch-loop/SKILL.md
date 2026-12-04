@@ -438,6 +438,12 @@ Always load the founder-owned `.agents/skills/sauce-guard/SKILL.md` before publi
 
 For workflow-authority source changes, `.github/workflows/ci.yml` must use `npm ci --no-audit --no-fund` in its Type check, Lint, Unit Tests, and Playwright e2e jobs to bind the dependency tree to the committed lockfile. Keep the test-discovery ratchet, Documentation Truth, Required Gate and systematic review intact. CI pass is exact-head evidence only, never founder-final approval, cloud-provider state, deploy success or an automatic merge permission. When stale docs or gates are observed, repair the current source under the existing authority gates and preserve the predecessor receipt.
 
+## Juss-authored skills export — evidence gate (review-only)
+
+The Juss Flow launch loop must not treat a copy under `skills/juss-authored/` as an active runtime capability or as independent proof that a provider action happened. Existing FCR skill selection and Chief AI capability routing remain separate; any new runtime adapter requires its own explicit authorization, tenant isolation, and regression evidence.
+
+For source review, `.github/workflows/ci.yml` must run the receipt-chain regression and export-inventory verification in `Python tests`, which must feed `Required Gate`. A structural exit code, successful checksum, or historical green check cannot substitute for exact-head CI, current Documentation Truth, independent review, founder-final candidate approval, or post-merge runtime observation.
+
 For workflow-authority source changes, `.github/workflows/ci.yml` must also keep the `scripts/verify_workflow_yaml.py` parse step in its `python-tests` job, so a workflow file that GitHub would reject cannot merge behind green checks. That step proves YAML syntax only.
 
 
@@ -455,3 +461,8 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public entrance and private site separation (#1002)
 
 Protect public landing, signup and intentionally open routes without gifting private founder access. The Command Center Site bridge is an independently authenticated, read-only resource API. It does not accept owner cookies or authorize provider actions. Exact origin and tenant scope must be verified before any response. Live Cloudflare Access changes require founder approval, identity-aware policies and provider readback; source code alone does not prove live public availability.
+
+### Live-base gate before parallel execution
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
