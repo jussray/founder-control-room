@@ -138,6 +138,15 @@ export interface ExternalMcpToolDependencies {
 type JsonRecord = Record<string, unknown>;
 
 const TOOL_SET = new Set<string>(EXTERNAL_MCP_TOOL_NAMES);
+const TRUTH_COMPASS_READ_TOOLS = new Set<string>([
+  'fcr_get_current_truth',
+  'fcr_list_task_checkpoints',
+  'fcr_get_task_checkpoint',
+  'fcr_audit_change_genealogy',
+]);
+function toolAllowedForProjects(name: string, projects?: ReadonlySet<string>): boolean {
+  return TOOL_SET.has(name) && !(projects?.size === 1 && projects.has('truth-compass') && !TRUTH_COMPASS_READ_TOOLS.has(name));
+}
 const READ_ONLY_ROUTE_ACTIONS = new Set<FcrSkillRouterAction>([
   'inspect',
   'plan',
@@ -687,7 +696,7 @@ async function defaultRecordEvidence(
   };
 }
 
-export function externalMcpToolDefinitions(): JsonRecord[] {
+export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>): JsonRecord[] {
   const readAnnotations = {
     readOnlyHint: true,
     destructiveHint: false,
@@ -706,7 +715,7 @@ export function externalMcpToolDefinitions(): JsonRecord[] {
     idempotentHint: false,
     openWorldHint: true,
   };
-  return [
+  const definitions: JsonRecord[] = [
     {
       name: 'chief_audit_repository',
       title: 'Audit repository evidence with Chief',
@@ -900,10 +909,13 @@ export function externalMcpToolDefinitions(): JsonRecord[] {
       annotations: relayAnnotations,
     },
   ];
+  return allowedProjects?.size === 1 && allowedProjects.has('truth-compass')
+    ? definitions.filter((tool) => typeof tool.name === 'string' && TRUTH_COMPASS_READ_TOOLS.has(tool.name))
+    : definitions;
 }
 
-export function isExternalMcpToolName(value: unknown): value is ExternalMcpToolName {
-  return typeof value === 'string' && TOOL_SET.has(value);
+export function isExternalMcpToolName(value: unknown, allowedProjects?: ReadonlySet<string>): value is ExternalMcpToolName {
+  return typeof value === 'string' && toolAllowedForProjects(value, allowedProjects);
 }
 
 export function createExternalMcpToolExecutor(
