@@ -55,17 +55,20 @@ describe('Truth Compass project-scoped MCP boundary', () => {
   it('reconstructs only the minimized non-authorizing receipt metadata from its URI', () => {
     const observedAt = '2026-12-04T00:00:00.000Z';
     const reference = 'truthweaver://sha256/' + 'a'.repeat(64) +
-      '?status=PARTIAL&freshness=FRESH&observedAt=' + encodeURIComponent(observedAt);
+      '?status=PARTIAL&freshness=FRESH&observedAt=' + encodeURIComponent(observedAt) + '&claimRevision=3';
     expect(parseTruthWeaverEvidenceReference(reference, 'truth-compass')).toEqual({
-      schema: 'juss/legal-evidence-receipt@v1',
-      project: 'truth-compass',
-      source: 'truth-weaver',
-      researchStatus: 'PARTIAL',
-      fingerprint: 'a'.repeat(64),
-      freshness: 'FRESH',
-      observedAt,
-      authorizing: false,
-      complianceVerified: false,
+      receipt: {
+        schema: 'juss/legal-evidence-receipt@v1',
+        project: 'truth-compass',
+        source: 'truth-weaver',
+        researchStatus: 'PARTIAL',
+        fingerprint: 'a'.repeat(64),
+        freshness: 'FRESH',
+        observedAt,
+        authorizing: false,
+        complianceVerified: false,
+      },
+      claimRevision: 3,
     });
   });
 
@@ -73,13 +76,13 @@ describe('Truth Compass project-scoped MCP boundary', () => {
     const observedAt = '2026-12-04T00:00:00.000Z';
     const base = 'truthweaver://sha256/' + 'b'.repeat(64);
     expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
-      encodeURIComponent(observedAt) + '&question=private', 'truth-compass')).toBeNull();
-    expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=not-a-date',
+      encodeURIComponent(observedAt) + '&claimRevision=3&question=private', 'truth-compass')).toBeNull();
+    expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=not-a-date&claimRevision=3',
       'truth-compass')).toBeNull();
     expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
-      encodeURIComponent('2099-01-01T00:00:00.000Z'), 'truth-compass')).toBeNull();
+      encodeURIComponent('2099-01-01T00:00:00.000Z') + '&claimRevision=3', 'truth-compass')).toBeNull();
     expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
-      encodeURIComponent(observedAt), 'chief-ai-machine')).toMatchObject({ project: 'chief-ai-machine' });
+      encodeURIComponent(observedAt) + '&claimRevision=3', 'chief-ai-machine')).toMatchObject({ receipt: { project: 'chief-ai-machine' }, claimRevision: 3 });
   });
 });
 
