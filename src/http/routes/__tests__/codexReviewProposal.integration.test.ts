@@ -3,8 +3,8 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCodexProposal } from '../../../review/codexRepairProposal.js';
 
-const { from, providerForProject, readFinding, readArtifact, insert } = vi.hoisted(() => ({
-  from: vi.fn(), providerForProject: vi.fn(), readFinding: vi.fn(), readArtifact: vi.fn(), insert: vi.fn(),
+const { from, providerForProject, readFinding, readArtifact, insert, insertEvent, readEvent } = vi.hoisted(() => ({
+  from: vi.fn(), providerForProject: vi.fn(), readFinding: vi.fn(), readArtifact: vi.fn(), insert: vi.fn(), insertEvent: vi.fn(), readEvent: vi.fn(),
 }));
 vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: { from } }));
 vi.mock('../../../providers/providerFactory.js', () => ({ providerForProject }));
@@ -38,6 +38,8 @@ function configure(slug: string, repository: string) {
     return finding;
   });
   insert.mockResolvedValue({ error: null });
+  insertEvent.mockResolvedValue({error:null});
+  readEvent.mockImplementation(async ()=>({data:{id:'receipt-1',...insertEvent.mock.calls[0]?.[0]},error:null}));
   from.mockImplementation((table: string) => {
     const filters: Record<string, unknown> = {};
     const chain = {
@@ -46,11 +48,16 @@ function configure(slug: string, repository: string) {
       contains: () => chain,
       neq: () => chain,
       limit: async () => { expect(filters.project_id).toBe(id); return { data: [], error: null }; },
-      insert,
+      insert: table==='project_events'?insertEvent:insert,
       maybeSingle: async () => {
         if (table === 'projects') {
           expect(filters.slug).toBe(slug);
           return { data: project, error: null };
+        }
+        if(table==='project_events'){
+          expect(filters.project_id).toBe(id);
+          expect(filters.source_event_id).toBe('codex-council-prepared:'+proposal.id+':123');
+          return readEvent();
         }
         expect(table).toBe('missions');
         expect(filters.project_id).toBe(id);
@@ -97,8 +104,25 @@ describe('Codex project routing and proposal persistence', () => {
     expect(response.status).toBe(200);
     expect(readFinding.mock.calls).toEqual([['founder-control-room', subject], ['founder-control-room', subject]]);
     expect(readArtifact).toHaveBeenCalledWith('founder-control-room', finding, 123);
-    expect(response.body).toMatchObject({ missionId: proposal.id, executionState: 'PREPARED_NOT_SENT', authorizesMerge: false, authorizesDeploy: false });
+    expect(response.body).toMatchObject({ missionId: proposal.id, executionState: 'PREPARED_NOT_SENT', authorizesMerge: false, authorizesDeploy: false,receiptId:'receipt-1',receiptPersisted:true,receiptCreated:true });
     expect(insert).not.toHaveBeenCalled();
+    expect(insertEvent).toHaveBeenCalledWith(expect.objectContaining({event_type:'codex_council_prepared',decision:'HOLD',metadata:expect.objectContaining({artifactBytesVerified:false,councilApproved:false,executiveApproved:false})}));
+    insertEvent.mockResolvedValue({error:{code:'23505'}});
+    const replay=await request(app()).post('/projects/founder-control-room/verification/codex-prepare-council').send({...subject,runId:123});
+    expect(replay.status).toBe(200);
+    expect(replay.body).toMatchObject({receiptId:'receipt-1',receiptPersisted:true,receiptCreated:false});
+    insertEvent.mockResolvedValue({error:{code:'50000'}});
+    const failed=await request(app()).post('/projects/founder-control-room/verification/codex-prepare-council').send({...subject,runId:123});
+    expect(failed.status).toBe(503);
+    insertEvent.mockResolvedValue({error:{code:'23505'}});
+    readEvent.mockResolvedValue({data:{id:'receipt-1',event_type:'codex_council_prepared',decision:'HOLD',metadata:{councilApproved:true}},error:null});
+    const conflict=await request(app()).post('/projects/founder-control-room/verification/codex-prepare-council').send({...subject,runId:123});
+    expect(conflict.status).toBe(409);
+    readArtifact.mockResolvedValue({...witness,runId:124});
+    insertEvent.mockClear();
+    const wrongRun=await request(app()).post('/projects/founder-control-room/verification/codex-prepare-council').send({...subject,runId:123});
+    expect(wrongRun.status).toBe(503);
+    expect(insertEvent).not.toHaveBeenCalled();
   });
   it('blocks a mismatched repository before reading Council artifact evidence', async () => {
     const { finding } = configure('founder-control-room', 'jussray/founder-control-room');
