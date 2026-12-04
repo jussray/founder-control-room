@@ -9,7 +9,7 @@
  */
 
 import { Router } from 'express';
-import { runCouncilRound, type CouncilConversationRow } from '../../lib/councilRound.js';
+import { runCouncilRound, auditCouncilTranscriptUsage, type CouncilConversationRow } from '../../lib/councilRound.js';
 import { OPERATOR_RELAY_PEERS } from '../../lib/operatorRelayConstants.js';
 import { createServerOperatorRelayAdapters } from '../../lib/operatorRelayModelProviders.js';
 import type { RelayCapability, RelayOperatorId, RelaySensitivity } from '../../lib/operatorRelay.js';
@@ -198,6 +198,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
       },
     }, createServerOperatorRelayAdapters(process.env));
 
+    const usageAudit = auditCouncilTranscriptUsage(relay.transcript);
     // A persisted interrupted round is evidence of a failed review, not completion.
     // Preserve its readback receipt while preventing HTTP 2xx false-green status.
     if (relay.transcript.state !== 'complete') {
@@ -206,12 +207,14 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
         executionState: relay.transcript.state,
         conversation,
         relay,
+        usageAudit,
       });
     }
     return res.status(201).set('Cache-Control', 'no-store').json({
       executionState: 'complete',
       conversation,
       relay,
+      usageAudit,
     });
   } catch (error) {
     return res.status(500).set('Cache-Control', 'no-store').json({

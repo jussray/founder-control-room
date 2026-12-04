@@ -1792,6 +1792,30 @@
       "claims": [
         "`src/http/routes/__tests__/codexReviewProposal.integration.test.ts` must exercise non-FCR slug routing, UUID persistence, exact replay, repository mismatch rejection and non-authorizing FCR Council preparation with provider fixtures."
       ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must route `/brokefounder` as a composable non-authorizing economy control without replacing deep review commands."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must return deterministic-first budget guidance and require honest usage auditing on every route while preserving mandatory verification and executionAllowed false."
+      ]
+    },
+    {
+      "path": "src/lib/founderExecutionBudget.ts",
+      "claims": [
+        "`src/lib/founderExecutionBudget.ts` must distinguish provider-reported known token components from unknown coverage and never claim actual cost or an enforced token ceiling."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must return a current Council transcript usage audit for both completed and interrupted round responses without granting authority."
+      ]
     }
   ]
 }

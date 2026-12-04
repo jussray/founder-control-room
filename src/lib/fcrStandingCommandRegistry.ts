@@ -147,6 +147,7 @@ export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescripto
   { id: 'unlearn', aliases: ['/unlearn', 'unlearn'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'identify inherited assumptions no longer supported by evidence', mayExecute: false },
   { id: 'visualize', aliases: ['/visualize', 'visualize'], owningOs: 'design-os', kind: 'entrypoint', autoTrigger: 'UI, design, visual, image, layout, or editable artifact work', mayExecute: false },
   { id: 'artifact', aliases: ['/artifact', 'artifact'], owningOs: 'founder-control-room', kind: 'control', autoTrigger: 'create or transform a durable deliverable', mayExecute: false },
+  { id: 'brokefounder', aliases: ['/brokefounder', 'brokefounder'], owningOs: 'founder-control-room', kind: 'control', autoTrigger: 'explicit economy-mode request for deterministic-first build execution and usage auditing', mayExecute: false },
   { id: 'compact', aliases: ['/compact', 'compact'], owningOs: 'founder-control-room', kind: 'mode', autoTrigger: 'explicit request for compressed output', mayExecute: false },
   { id: 'btw', aliases: ['/btw', 'btw'], owningOs: 'founder-control-room', kind: 'control', autoTrigger: 'side-context that should update the active workstream without replacing it', mayExecute: false },
   { id: 'effort', aliases: ['/effort', 'effort'], owningOs: 'founder-control-room', kind: 'mode', autoTrigger: 'explicit effort-depth routing', mayExecute: false },
@@ -227,7 +228,7 @@ function explicitCommandIdsFromGoal(goal: string): string[] {
   }
   if (/^repair-to-proof\b/.test(goal.trim())) pushUnique(ids, 'repair-to-proof');
 
-  for (const marker of ['ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize']) {
+  for (const marker of ['ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize', 'brokefounder']) {
     if (new RegExp(`\\b${marker}\\b`).test(withoutUrls(goal))) pushUnique(ids, marker);
   }
   if (/\battack\s+(?:\d+|ten)\b/.test(goal) || goal.includes('attack against itself ten times')) pushUnique(ids, 'attack');
