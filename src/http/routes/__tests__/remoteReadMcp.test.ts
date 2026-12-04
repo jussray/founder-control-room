@@ -263,6 +263,29 @@ describe('Truth Compass project-scoped static bridge', () => {
   });
 });
 
+describe('SolContinuity project-scoped static bridge', () => {
+  it('exposes only current-truth read for continuity comparisons', async () => {
+    const app = buildApp({
+      env: {
+        NODE_ENV: 'test',
+        FCR_REMOTE_MCP_RESOURCE: RESOURCE,
+        FCR_REMOTE_MCP_READ_TOKEN: 'solcontinuity-dedicated-token',
+        FCR_REMOTE_MCP_READ_PROJECTS: 'solcontinuity',
+      },
+    });
+    const listed = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
+    expect(listed.status).toBe(200);
+    const tools = listed.body.result.structuredContent.tools as Array<{ name: string }>;
+    expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
+    const writer = await modernPost(app, modernRpc('tools/call', {
+      name: 'fcr_save_task_checkpoint',
+      arguments: { projectId: 'solcontinuity', destinationOperator: 'chatgpt', continuationInput: {} },
+    }), { token: 'solcontinuity-dedicated-token' });
+    expect(writer.status).toBe(400);
+    expect(writer.body.error.message).toContain('Unknown tool');
+  });
+});
+
 describe('Founder Control Room paired remote MCP', () => {
   it('returns a protected-resource challenge when bearer auth is missing', async () => {
     const response = await request(buildApp()).post(ENDPOINT).send(rpc('tools/list'));
