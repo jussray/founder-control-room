@@ -8,6 +8,7 @@ import type { ControlRoomWorkerEnv } from '../handler.js';
 import {
   BIP_PROOF_OIDC_AUDIENCE,
   aggregateGitHubChecks,
+  reconcileBipGitHubActionsChecks,
   handleBipControlRoomProofIngress,
   verifyGitHubActionsOidc,
 } from '../bipChiefEvidenceIngress.js';
@@ -285,5 +286,29 @@ describe('Bip Control Room proof ingress', () => {
         expect(aggregateGitHubChecks(runs, SHA).counts.passed).toBe(0);
       }
     }
+  });
+});
+
+describe('independent Actions job reconciliation', () => {
+  const run = {id: 456, name: 'Unit Tests', head_sha: SHA, status: 'in_progress',
+    conclusion: null, app: {slug: 'github-actions'},
+    details_url: 'https://github.com/jussray/Sekret-Bip/actions/runs/123/job/456'};
+  const completed = {id: 456, head_sha: SHA, status: 'completed', conclusion: 'success'};
+
+  it('accepts a terminal job only when independently bound to the same head and job', async () => {
+    const checks = await reconcileBipGitHubActionsChecks([run], SHA, async () => completed);
+    expect(aggregateGitHubChecks(checks, SHA).state).toBe('passed');
+  });
+
+  it('retains pending evidence for mismatched jobs, foreign repositories and unavailable lookups', async () => {
+    for (const job of [{...completed, id: 789}, {...completed, head_sha: 'a'.repeat(40)}]) {
+      const checks = await reconcileBipGitHubActionsChecks([run], SHA, async () => job);
+      expect(aggregateGitHubChecks(checks, SHA).state).toBe('pending');
+    }
+    const lookup = vi.fn().mockResolvedValue(completed);
+    const foreign = {...run, details_url: 'https://github.com/other/repo/actions/runs/123/job/456'};
+    expect(aggregateGitHubChecks(await reconcileBipGitHubActionsChecks([foreign], SHA, lookup), SHA).state).toBe('pending');
+    expect(lookup).not.toHaveBeenCalled();
+    expect(aggregateGitHubChecks(await reconcileBipGitHubActionsChecks([run], SHA, async () => {throw new Error('offline');}), SHA).state).toBe('pending');
   });
 });
