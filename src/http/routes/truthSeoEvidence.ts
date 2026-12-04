@@ -96,7 +96,9 @@ intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
    if(!claim||claim.project_id!==project.id)
      return res.status(404).json({state:'blocked',error:'claim_project_scope_mismatch'});
 
-   const result=await requestTruthWeaverResearch(researchInput,process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN);
+   const workerToken=req.app?.locals?.truthWeaverServiceToken;
+   const serviceToken=typeof workerToken==='string'?workerToken:process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN;
+   const result=await requestTruthWeaverResearch(researchInput,serviceToken);
    if(result.status!==200)return res.status(result.status).json(result.body);
    const body=result.body&&typeof result.body==='object'&&!Array.isArray(result.body)
      ?result.body as Record<string,unknown>:null;
