@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import { FOUNDER_SIGNAL_CAMPAIGN_TOOL, planFounderSignalCampaign } from '../../lib/founderSignalCampaignPlanner.js';
+import { planJPromptOSDistribution } from '../../lib/jpromptosDistributionCampaign.js';
 import { FSE_HANDOFF_TOOL, reviewFounderSignalDraftHandoff } from '../../lib/founderSignalDraftHandoff.js';
 import { FSE_PUBLIC_SOURCE_TOOL, verifyFounderSignalPublicSource } from '../../lib/founderSignalPublicSourceCheck.js';
 import { getHandshakeBrandSpec, prepareHandshakeBrandSocialDraft, type HandshakeProject, type HandshakeDraftRequest } from '../../lib/handshakeBrandSocial.js';
@@ -620,6 +621,20 @@ function campaignToolDefinition(): DbRecord {
       },
     },
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
+  };
+}
+
+const JPROMPTOS_DISTRIBUTION_TOOL = 'plan_jpromptos_distribution';
+function jpromptosDistributionToolDefinition(): DbRecord {
+  const schema = campaignToolDefinition().inputSchema as DbRecord;
+  const properties = schema.properties as DbRecord;
+  return {
+    name: JPROMPTOS_DISTRIBUTION_TOOL,
+    title: 'Plan JPromptOS Distribution (Review Only)',
+    description: 'Prepare public-safe campaign and partner drafts. Caller evidence is unverified. No provider calls, storage, sending or publishing.',
+    inputSchema: {type:'object',additionalProperties:false,required:['source'],
+      properties:{source:properties.source,recentPosts:properties.recentPosts}},
+    annotations:{readOnlyHint:true,destructiveHint:false,idempotentHint:true,openWorldHint:false},
   };
 }
 
@@ -1311,7 +1326,7 @@ export function createFounderSignalEngineMcpHandler(
       return;
     }
     if (body.method === 'tools/list') {
-      res.json(rpcResult(id, { tools: [toolDefinition(), campaignToolDefinition(), handoffToolDefinition(), publicSourceToolDefinition(), handshakeBrandSpecToolDefinition(), handshakeBrandReviewToolDefinition()] }));
+      res.json(rpcResult(id, { tools: [toolDefinition(), campaignToolDefinition(), handoffToolDefinition(), publicSourceToolDefinition(), handshakeBrandSpecToolDefinition(), handshakeBrandReviewToolDefinition(), jpromptosDistributionToolDefinition()] }));
       return;
     }
     if (body.method !== 'tools/call') {
@@ -1387,6 +1402,24 @@ export function createFounderSignalEngineMcpHandler(
       return;
     }
 
+    if (params?.name === JPROMPTOS_DISTRIBUTION_TOOL) {
+      const args = params.arguments;
+      try {
+        if (!isRecord(args) || Object.keys(args).some(k => !['source','recentPosts'].includes(k))) {
+          throw new Error('Only source and recentPosts are accepted');
+        }
+        const kit = planJPromptOSDistribution(args.source, args.recentPosts);
+        res.json(rpcResult(id, {
+          content:[{type:'text',text:'Review-only JPromptOS campaign; no external action or verified source claim.'}],
+          structuredContent:kit,isError:false,
+        }));
+      } catch (error) {
+        res.status(400).json(rpcError(id,-32602,'Invalid JPromptOS distribution brief',[
+          error instanceof Error ? error.message : 'Input validation failed',
+        ]));
+      }
+      return;
+    }
     if (params?.name === FOUNDER_SIGNAL_CAMPAIGN_TOOL) {
       try {
         const kit = planFounderSignalCampaign(params.arguments);
