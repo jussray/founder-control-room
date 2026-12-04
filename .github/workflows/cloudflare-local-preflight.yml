@@ -8,11 +8,13 @@ on:
       - package.json
       - package-lock.json
       - wrangler.worker.toml
-      - workers/juss-welcome-aliases/**
+      - 'workers/juss-welcome-aliases/**'
       - public/**
       - src/**
       - e2e/**
       - supabase/migrations/**
+      - scripts/cloudflare-build-evidence*.mjs
+      - packages/evidence-contract/**
       - scripts/build-pages.mjs
       - scripts/verify-parallel.mjs
       - scripts/verify-production-migration-ledger.mjs
@@ -59,7 +61,12 @@ jobs:
       - name: Install locked dependencies
         run: npm ci
 
-      - name: Verify and bundle alias Worker without uploading
+      - name: Verify build evidence and shared receipt contract
+        run: |
+          npm run verify:cloudflare-build-evidence
+          npm --prefix packages/evidence-contract test
+
+      - name: Test and bundle the alias Worker without uploading
         env:
           WRANGLER_SEND_METRICS: "false"
         run: |
