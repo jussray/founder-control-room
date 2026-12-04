@@ -13,7 +13,7 @@ function bounded(value:unknown,min:number,max:number):value is string {
 async function boundedResponse(response:Response):Promise<unknown> {
   const reader=response.body?.getReader();
   if(!reader) throw new Error('empty');
-  const decoder=new TextDecoder('utf-8',{fatal:true});
+  const decoder=new TextDecoder('utf-8',{fatal:true,ignoreBOM:false});
   let bytes=0,raw='';
   try {
     for(;;){

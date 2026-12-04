@@ -28,6 +28,15 @@ describe('TruthWeaver specialist client',()=>{
  });
 });
 
+describe('provider UTF-8 decoding',()=>{
+ it('fails closed on malformed UTF-8 without an evidence receipt',async()=>{
+  const malformed=Uint8Array.from([0x7b,0x22,0xc3,0x28,0x22,0x7d]);
+  const result=await requestTruthWeaverResearch(input,token,async()=>new Response(malformed,{status:200}));
+  expect(result.status).toBe(502);
+  expect(result.body).toMatchObject({error:'truthweaver_unavailable',mutationAuthorized:false});
+ });
+});
+
 describe('minimized legal evidence receipt',()=>{
  it('emits only bounded non-authorizing metadata from the returned continuity marker',async()=>{
   const now=new Date().toISOString();
