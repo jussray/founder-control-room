@@ -331,3 +331,8 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public vs private FCR front door (#1002)
 
 FCR's public homepage, legitimate customer signup and public product discovery must remain available without a founder session. Founder Control Room, privileged bridge/API and admin operations must remain behind both Cloudflare Access policy and application identity checks. A public Site resource token is not interchangeable with founder authentication. Deployment and Access provider state require independent exact-live checks.
+
+### Shared agent stale-base recovery
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementation agent under its own capability and authority limits. No provider installation or runtime enforcement outside this repository is implied.
