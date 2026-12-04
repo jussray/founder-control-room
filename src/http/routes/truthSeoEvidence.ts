@@ -103,19 +103,32 @@ intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
    const receipt=body?.evidenceReceipt&&typeof body.evidenceReceipt==='object'&&!Array.isArray(body.evidenceReceipt)
      ?body.evidenceReceipt as Record<string,unknown>:null;
    const fingerprint=receipt?.fingerprint;
-   if(!body||!receipt||typeof fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(fingerprint)||
+   const researchStatus=receipt?.researchStatus;
+   const freshness=receipt?.freshness;
+   const observedAt=receipt?.observedAt;
+   const validResearchStatuses=['VERIFIED_SOURCES','PARTIAL','JURISDICTION UNKNOWN','LIVE_RETRIEVAL_UNAVAILABLE'];
+   const validFreshness=['FRESH','STALE','UNBOUND'];
+   const observedTime=typeof observedAt==='string'?Date.parse(observedAt):NaN;
+   if(!body||!receipt||receipt.schema!=='juss/legal-evidence-receipt@v1'||
+      receipt.project!==projectSlug||typeof fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(fingerprint)||
+      !validResearchStatuses.includes(String(researchStatus))||!validFreshness.includes(String(freshness))||
+      !Number.isFinite(observedTime)||new Date(observedTime).toISOString()!==observedAt||
       receipt.authorizing!==false||receipt.complianceVerified!==false)
      return res.status(502).json({state:'unavailable',error:'invalid_legal_evidence_receipt'});
+   const detailsRef='truthweaver://sha256/'+fingerprint+
+     '?status='+encodeURIComponent(String(researchStatus))+
+     '&freshness='+encodeURIComponent(String(freshness))+
+     '&observedAt='+encodeURIComponent(String(observedAt));
 
-   // Reuse the existing atomic Truth Console evidence transition. Only the
-   // minimized fingerprint is stored; raw research and the user's question stay transient.
+   // Reuse the existing atomic Truth Console evidence transition. Persist only
+   // the minimized receipt metadata; raw research and the user's question stay transient.
    const {data:attached,error:attachError}=await supabase.rpc('truth_console_attach_evidence',{
      p_claim_id:claimId,
      p_kind:'legal_research_receipt',
      p_status:'pending',
      p_relation:'context',
      p_provider:'legal',
-     p_details_ref:'truthweaver://sha256/'+fingerprint,
+     p_details_ref:detailsRef,
    });
    const attachment=attached&&typeof attached==='object'&&!Array.isArray(attached)
      ?attached as Record<string,unknown>:null;
