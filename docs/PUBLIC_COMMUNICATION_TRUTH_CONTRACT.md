@@ -270,3 +270,7 @@ A successful provider write response, configured Page ID, or source-level test i
 ### Portfolio brand and destination review boundary
 
 The portfolio brand-bound review helper compares a campaign's repository, product, pinned brand path/revision/hash, destination platform/account and declared GitHub event/claim to a separately supplied profile, then reuses the canonical offline handoff. Missing or mismatched inputs are held. Its deterministic review key is not a persistent deduplication reservation. It does not authenticate the profile resolver, prove GitHub events, inspect brand or media bytes, verify provider ownership, create drafts, schedule or publish. Live intake and profile resolution remain unconnected; independent evidence and exact approval are required.
+
+## JPromptOS distribution review boundary (December 4, 2026)
+
+`plan_jpromptos_distribution` emits a review-only campaign package. Exact and lexical near-duplicates are held; caller-supplied semantic vectors may produce an advisory hold but cannot prove novelty, authenticated model output or complete prior-post coverage. The receipt digest binds the supplied package for integrity checks, not source authentication, release, outreach, or publication. Chief, PromptOS and SOL receipt consumers must retain non-authorizing status. Public demo availability does not prove customer adoption, live account signup, distribution terms, or a paid entitlement. All provider actions require their independent release and approval evidence.
