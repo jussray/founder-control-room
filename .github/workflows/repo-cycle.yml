@@ -105,22 +105,30 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Verify preflight receipt regression tests
+        run: python3 -W error -m unittest discover -s scripts -p test_repo_cycle_preflight.py -v
+
       - name: Verify approved head is the current target branch tip
         shell: bash
         run: |
           set -euo pipefail
-          ACTUAL_HEAD_SHA="$(git rev-parse HEAD)"
-          git fetch --no-tags origin "${TARGET_BRANCH}"
-          TARGET_TIP_SHA="$(git rev-parse FETCH_HEAD)"
-          echo "Target branch:      ${TARGET_BRANCH}"
-          echo "Target branch tip:  ${TARGET_TIP_SHA}"
-          echo "Expected head:      ${EXPECTED_HEAD_SHA}"
-          echo "Checked-out head:   ${ACTUAL_HEAD_SHA}"
-          test "${ACTUAL_HEAD_SHA}" = "${EXPECTED_HEAD_SHA}"
-          if [ "${TARGET_TIP_SHA}" != "${EXPECTED_HEAD_SHA}" ]; then
-            echo "::error title=Stale exact-head proof::${TARGET_BRANCH} moved from ${EXPECTED_HEAD_SHA} to ${TARGET_TIP_SHA}. Reacquire current state; predecessor proof is historical."
-            exit 1
+          ACTUAL_HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || true)"
+          TARGET_TIP_SHA=""
+          if git check-ref-format "refs/heads/${TARGET_BRANCH}" &&
+             git fetch --no-tags origin "refs/heads/${TARGET_BRANCH}"; then
+            TARGET_TIP_SHA="$(git rev-parse FETCH_HEAD 2>/dev/null || true)"
           fi
+          export ACTUAL_HEAD_SHA TARGET_TIP_SHA
+          python3 scripts/repo_cycle_preflight.py
+
+      - name: Retain exact-head preflight receipt
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: repo-cycle-preflight-${{ github.run_id }}-${{ github.run_attempt }}
+          path: repo-cycle-preflight.json
+          if-no-files-found: warn
+          retention-days: 30
 
       - name: Setup Node
         uses: actions/setup-node@v4
