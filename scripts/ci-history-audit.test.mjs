@@ -232,3 +232,18 @@ test('fabricated or contradictory manual ledger claims remain integrity failures
   assert.ok(check.integrityErrors.some(entry => entry.includes('OUTCOME_MISMATCH')));
   assert.ok(check.integrityErrors.some(entry => entry.includes('EVIDENCE_MISMATCH')));
 });
+
+test('a foreign-head success cannot remediate a historical failure', () => {
+  const row = { sha: oldSha, runId: 500, name: 'Playwright e2e', candidate: fixSha, status: 'REMEDIATED' };
+  const history = historyWith([{ id: 501, name: 'Playwright e2e', head_sha: oldSha, conclusion: 'success' }]);
+  assert.match(verifyRemediation(row, history, 0), /no successful/);
+});
+test('a foreign-head success cannot supersede a cancellation or make a candidate green', () => {
+  const oldCancelled = { id: 700, name: 'CI', head_sha: oldSha, conclusion: 'cancelled' };
+  const result = auditAllCommits([], [
+    { sha: oldSha, runs: [oldCancelled] },
+    { sha: fixSha, runs: [{ id: 701, name: 'CI', head_sha: oldSha, status: 'completed', conclusion: 'success' }] },
+  ]);
+  assert.ok(result.errors.some(e => e.includes('run 700 (cancelled)')));
+  assert.equal(result.summary.currentHeadObservation, 'UNKNOWN_NO_RUNS');
+});
