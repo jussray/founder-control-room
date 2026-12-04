@@ -4,6 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
+import { createBrowserRequestBudget } from './request-budget.mjs';
 
 const PORT = 8821;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -24,6 +25,8 @@ const TRUTH_TABS = [
 
 if (existsSync(BRIDGE_FILE)) unlinkSync(BRIDGE_FILE);
 
+const requestBudget = createBrowserRequestBudget();
+let rateLimitResponses = 0;
 let failures = 0;
 function assert(condition, message) {
   if (condition) console.log(`  ok — ${message}`);
@@ -55,6 +58,7 @@ async function waitForBridge() {
 }
 
 async function openTruthTab(page, tab) {
+  await requestBudget.beforeBurst();
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
@@ -115,6 +119,11 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const jsErrors = [];
+  page.on('response', (response) => {
+    if (new URL(response.url()).origin !== BASE_URL) return;
+    requestBudget.observe(response.headers());
+    if (response.status() === 429) rateLimitResponses += 1;
+  });
   page.on('pageerror', (error) => jsErrors.push(String(error)));
   page.on('console', (message) => {
     if (message.type() === 'error' && !message.text().startsWith('Failed to load resource:')) jsErrors.push(message.text());
@@ -235,6 +244,7 @@ try {
 
 
   console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
+  await requestBudget.beforeBurst();
   await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());
@@ -261,6 +271,7 @@ try {
   await openTruthTab(page, 'truth-attacks');
   await page.screenshot({ path: join(REPO_ROOT, 'test-results', 'truth-console-mobile.png'), fullPage: true });
 
+  assert(rateLimitResponses === 0, `no local browser requests were rate limited (saw ${rateLimitResponses})`);
   assert(jsErrors.length === 0, `no uncaught browser JavaScript errors (saw ${JSON.stringify(jsErrors)})`);
   await page.close();
 } catch (error) {
