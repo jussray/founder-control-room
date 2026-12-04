@@ -62,6 +62,9 @@ describe('founder repository index', () => {
       ['bip-jr', 'jussray/Bip-Jr'],
       ['exact-match-engine', 'jussray/exact-match-engine'],
       ['ayure', 'jussray/Ayure-'],
+      ['chat-sync', 'jussray/Chat-Sync'],
+      ['sync-playtest', 'jussray/sync-playtest'],
+      ['lovable-sync', 'jussray/Loveable-Sync'],
     ] as const;
 
     for (const [slug, repository] of expectedContinuityOnly) {
