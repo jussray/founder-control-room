@@ -8,6 +8,8 @@ Founder-only provider reads include issue/deployment inventory, repository check
 
 The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
 
+The external code-use scheduler source retains hourly discovery receipts while suppressing only unchanged empty email reports for less than 24 hours after acknowledged delivery. Changed coverage warnings, nonempty results and daily heartbeats remain eligible for delivery. The `suppressed` ledger status requires its database migration before rollout; source and focused tests alone do not prove the production email cadence.
+
 ## Verification and disclosure standards
 
 - Reconcile against the current repository head before proposing changes; preserve historical evidence and concurrent work.
@@ -1078,3 +1080,7 @@ Rollover generation fence: trusted main binds each graph pass to its event SHA, 
 ## December 3, 2026 — Bip adapter evidence refresh (candidate)
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
+
+## December 4, 2026 — JPromptOS distribution review (candidate)
+
+The authenticated `plan_jpromptos_distribution` tool prepares free-preview outreach drafts and non-authorizing SHA-256 review receipts. Exact and lexical near-duplicate holds, plus bounded caller-supplied semantic comparisons, are advisory checks. The proposed similarity threshold is not provider-calibrated. No external messages, publication, history collection, live semantic provider, paid access or production deployment are established by these source changes. Separate current founder approval and provider-native evidence remain required.

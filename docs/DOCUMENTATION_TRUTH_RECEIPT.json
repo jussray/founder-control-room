@@ -1130,7 +1130,8 @@
       "claims": [
         "`src/http/routes/founderSignalEngineMcp.ts` retains `invoke_founder_signal_engine` under the exact standing write-policy boundary while adding `plan_founder_signal_campaign` as an authenticated read-only local editorial tool. A submitted campaign package is USER_SUPPLIED_UNVERIFIED and grants no Buffer, HubSpot, Zapier, publication, schedule, media or model side effect.",
         "The MCP route now also exposes authenticated `review_founder_signal_draft_handoff` as an isolated read-only tool while retaining the original invoke and campaign-plan tools; it must not use Zapier, HubSpot, provider writes or local persistence.",
-        "`src/http/routes/founderSignalEngineMcp.ts` now also exposes authenticated read-only `verify_founder_signal_public_source` without Zapier, Buffer, HubSpot, model, media or database writes; a GitHub public commit source readback never grants publishing authority."
+        "`src/http/routes/founderSignalEngineMcp.ts` now also exposes authenticated read-only `verify_founder_signal_public_source` without Zapier, Buffer, HubSpot, model, media or database writes; a GitHub public commit source readback never grants publishing authority.",
+        "`plan_jpromptos_distribution` is an authenticated read-only candidate planner that accepts bounded caller-supplied semantic evidence, emits unsigned non-authorizing review receipts, and cannot grant publication or contact authority."
       ]
     },
     {
@@ -1145,7 +1146,8 @@
       "path": "src/lib/founderSignalCampaignPlanner.ts",
       "claims": [
         "`src/lib/founderSignalCampaignPlanner.ts` uses existing platform/capability registry to create distinct proposed copy, relevant hashtags, media directions, 5W1H, documented founder style, and non-authorizing continuity markers. Media remains NOT_RENDERED, recent posting style requires provenance-linked provider history, and outcome/performance claims require independent live proof; reputational heuristics do not certify safety.",
-        "`src/lib/founderSignalCampaignPlanner.ts` must reject campaign proposals without a pinned public GitHub source and must withhold distribution permission when the proposed copy depends on unverified outcomes or account claims."
+        "`src/lib/founderSignalCampaignPlanner.ts` must reject campaign proposals without a pinned public GitHub source and must withhold distribution permission when the proposed copy depends on unverified outcomes or account claims.",
+        "`src/lib/founderSignalCampaignPlanner.ts` must hold exact and lexical near-duplicates for review; token overlap is a heuristic, not verified semantic equivalence, and unobserved history is never proof of novelty."
       ]
     },
     {
@@ -1600,6 +1602,18 @@
       "path": "scripts/verify-production-deploy-authority.mjs",
       "claims": [
         "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
+      ]
+    },
+    {
+      "path": "src/external-use/service.ts",
+      "claims": [
+        "The hourly external code-use scheduler may suppress only an empty digest matching the warnings of a recently acknowledged empty sent receipt; it records a distinct terminal suppressed receipt and does not send or fabricate a provider message ID. New evidence, changed warnings, and the 24-hour heartbeat remain eligible for email delivery. Source tests do not prove deployed cadence."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261204013800_external_code_use_digest_suppression.sql",
+      "claims": [
+        "The forward migration adds the suppressed terminal status without changing grants, RLS, existing receipts or recipient constraints. Migration application and runtime delivery remain separately verified release gates."
       ]
     }
   ]
