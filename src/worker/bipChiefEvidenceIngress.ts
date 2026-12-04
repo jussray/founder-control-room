@@ -171,7 +171,7 @@ function latestCheckRuns(runs: Array<Record<string, any>>, sha: string): Array<R
     const current = selected.get(key);
     // Match the repository-local ledgers: newer creation IDs supersede older
     // attempts even when the replacement is queued without timestamps.
-    const currentId = /^\d+$/.test(String(current?.id ?? '')) ? BigInt(current.id) : null;
+    const currentId = current && /^\d+$/.test(String(current.id ?? '')) ? BigInt(current.id) : null;
     const candidateId = /^\d+$/.test(String(run.id ?? '')) ? BigInt(run.id) : null;
     const currentTime = Date.parse(current?.started_at ?? current?.completed_at ?? '') || 0;
     const candidateTime = Date.parse(run.started_at ?? run.completed_at ?? '') || 0;
