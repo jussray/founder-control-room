@@ -1,0 +1,908 @@
+[
+  {
+    "id": "WO-0001",
+    "source": "protect-me-2",
+    "sourceCriterion": "tracked-env-files",
+    "sourceReceiptId": "5b1a7d4f53c803f23dd4be63d0810ccfb842d9eb03dd4955d40557d39484c602",
+    "sourceEvidenceHash": "5b1a7d4f53c803f23dd4be63d0810ccfb842d9eb03dd4955d40557d39484c602",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/founder-control-room",
+    "targetCommitSHA": "99bd2e1b1205b4cbcf62d11602f496124ba2eb25",
+    "application": "founder-control-room",
+    "criterion": "tracked-env-files",
+    "severity": "LOW",
+    "finding": "tracked env file(s) in git: .env.local.example",
+    "detail": {
+      "files": [
+        ".env.local.example"
+      ]
+    }
+  },
+  {
+    "id": "WO-0002",
+    "source": "protect-me-2",
+    "sourceCriterion": "security-headers-posture",
+    "sourceReceiptId": "4a84f224d666c1f91bde860d89627da40388c510e45a3d0d5a645a3b1a98924d",
+    "sourceEvidenceHash": "4a84f224d666c1f91bde860d89627da40388c510e45a3d0d5a645a3b1a98924d",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/founder-control-room",
+    "targetCommitSHA": "99bd2e1b1205b4cbcf62d11602f496124ba2eb25",
+    "application": "founder-control-room",
+    "criterion": "security-headers-posture",
+    "severity": "LOW",
+    "finding": "security-header posture is INFERRED from configuration only; live response headers were NOT probed",
+    "detail": {}
+  },
+  {
+    "id": "WO-0003",
+    "source": "protect-me-2",
+    "sourceCriterion": "dependency-risky-patterns",
+    "sourceReceiptId": "c0424f0afa3ce41288ee14e3d3b45c773323a6cfd8aca0f4095cb596cc6ae5a2",
+    "sourceEvidenceHash": "c0424f0afa3ce41288ee14e3d3b45c773323a6cfd8aca0f4095cb596cc6ae5a2",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/founder-control-room",
+    "targetCommitSHA": "99bd2e1b1205b4cbcf62d11602f496124ba2eb25",
+    "application": "founder-control-room",
+    "criterion": "dependency-risky-patterns",
+    "severity": "MEDIUM",
+    "finding": "risky dependency/source pattern(s): 1 non-test source file(s) using eval()",
+    "detail": {
+      "wildcard": 0,
+      "lifecycle": 0,
+      "evalUses": 1
+    }
+  },
+  {
+    "id": "WO-0004",
+    "source": "protect-me-2",
+    "sourceCriterion": "route-registry-alignment",
+    "sourceReceiptId": "d524f62be7caba18f7c318bf4a4fd024f9a4d79119382ef9b8594b104434bed4",
+    "sourceEvidenceHash": "d524f62be7caba18f7c318bf4a4fd024f9a4d79119382ef9b8594b104434bed4",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/founder-control-room",
+    "targetCommitSHA": "99bd2e1b1205b4cbcf62d11602f496124ba2eb25",
+    "application": "founder-control-room",
+    "criterion": "route-registry-alignment",
+    "severity": "MEDIUM",
+    "finding": "declared host(s) UNREGISTERED in Domain Registry data: foundercontrolroom.org",
+    "detail": {
+      "hosts": [
+        "foundercontrolroom.org"
+      ]
+    }
+  },
+  {
+    "id": "WO-0005",
+    "source": "protect-me-2",
+    "sourceCriterion": "tracked-env-files",
+    "sourceReceiptId": "84bc8f95d88f0d0f9a3d9f2e22f27f0b77743f919e02af20244f8a921fd68fe8",
+    "sourceEvidenceHash": "84bc8f95d88f0d0f9a3d9f2e22f27f0b77743f919e02af20244f8a921fd68fe8",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/Sekret-Bip",
+    "targetCommitSHA": "b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c",
+    "application": "sekret-bip",
+    "criterion": "tracked-env-files",
+    "severity": "HIGH",
+    "finding": "tracked env file(s) in git: .env.production",
+    "detail": {
+      "files": [
+        ".env.production"
+      ]
+    }
+  },
+  {
+    "id": "WO-0006",
+    "source": "protect-me-2",
+    "sourceCriterion": "security-headers-posture",
+    "sourceReceiptId": "713891e057d9791a253189a64b633c1920b5a202cf6cd6e5339646441f030422",
+    "sourceEvidenceHash": "713891e057d9791a253189a64b633c1920b5a202cf6cd6e5339646441f030422",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/Sekret-Bip",
+    "targetCommitSHA": "b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c",
+    "application": "sekret-bip",
+    "criterion": "security-headers-posture",
+    "severity": "LOW",
+    "finding": "security-header posture is INFERRED from configuration only; live response headers were NOT probed",
+    "detail": {}
+  },
+  {
+    "id": "WO-0007",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "ce7891b4ecea73486e46786bfa8ce40b0991a86c664906b721f18e05a270e58d",
+    "sourceEvidenceHash": "ce7891b4ecea73486e46786bfa8ce40b0991a86c664906b721f18e05a270e58d",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/ULTRATHINK-",
+    "targetCommitSHA": "751236e5b2ab4449af50fd4b91cc2b85867be091",
+    "application": "ULTRATHINK-",
+    "criterion": "evidenceShape",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension evidenceShape scored 90/100 (band CRITICAL, overall 79): no evidence component and no contract-shaped receipts",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 79
+    }
+  },
+  {
+    "id": "WO-0008",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "10a486af6bef5199f7b4daf4ba54f3fdd2a77fb8782909a20ee85437f598946d",
+    "sourceEvidenceHash": "10a486af6bef5199f7b4daf4ba54f3fdd2a77fb8782909a20ee85437f598946d",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/ULTRATHINK-",
+    "targetCommitSHA": "751236e5b2ab4449af50fd4b91cc2b85867be091",
+    "application": "ULTRATHINK-",
+    "criterion": "tests",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension tests scored 90/100 (band CRITICAL, overall 79): no test component counted",
+    "detail": {
+      "dimension": "tests",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 79
+    }
+  },
+  {
+    "id": "WO-0009",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "76dce510444191e3419572a214c11bfa0735a796ade6163aa9507a6785d3c3dd",
+    "sourceEvidenceHash": "76dce510444191e3419572a214c11bfa0735a796ade6163aa9507a6785d3c3dd",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/ULTRATHINK-",
+    "targetCommitSHA": "751236e5b2ab4449af50fd4b91cc2b85867be091",
+    "application": "ULTRATHINK-",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band CRITICAL, overall 79): CI workflows present (VERIFIED — 3 workflows: juss-distribution-contract.yml, ultrathink-conformance.yml, validate-skills.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "CRITICAL",
+      "overallRisk": 79
+    }
+  },
+  {
+    "id": "WO-0010",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "910ad98da3347fbe0e76ee97c04d5332df095f6cb1167e1f8196e8e8a9f3ad55",
+    "sourceEvidenceHash": "910ad98da3347fbe0e76ee97c04d5332df095f6cb1167e1f8196e8e8a9f3ad55",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/ULTRATHINK-",
+    "targetCommitSHA": "751236e5b2ab4449af50fd4b91cc2b85867be091",
+    "application": "ULTRATHINK-",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band CRITICAL, overall 79): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "CRITICAL",
+      "overallRisk": 79
+    }
+  },
+  {
+    "id": "WO-0011",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "22a1069f7210abba4d25b1e2e3ffc73bfac0bd155e3929a32cffa0bea53388c8",
+    "sourceEvidenceHash": "22a1069f7210abba4d25b1e2e3ffc73bfac0bd155e3929a32cffa0bea53388c8",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/ULTRATHINK-",
+    "targetCommitSHA": "751236e5b2ab4449af50fd4b91cc2b85867be091",
+    "application": "ULTRATHINK-",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band CRITICAL, overall 79): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 79
+    }
+  },
+  {
+    "id": "WO-0012",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "4cc70b3403cc7f1d976a1f2607b824958ac96d4a9a56d320f7f588cd71a49436",
+    "sourceEvidenceHash": "4cc70b3403cc7f1d976a1f2607b824958ac96d4a9a56d320f7f588cd71a49436",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/StoryEngine",
+    "targetCommitSHA": "0da47b918daeae3eac7b4b6bdc0f1d3fa849b876",
+    "application": "StoryEngine",
+    "criterion": "evidenceShape",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension evidenceShape scored 90/100 (band CRITICAL, overall 75.3): no evidence component and no contract-shaped receipts",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 75.3
+    }
+  },
+  {
+    "id": "WO-0013",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/auth-tenancy",
+    "sourceReceiptId": "27c8fb8161c0918325f9681273f51b8e1749dd519da88c19185d7fece3ab9b61",
+    "sourceEvidenceHash": "27c8fb8161c0918325f9681273f51b8e1749dd519da88c19185d7fece3ab9b61",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/StoryEngine",
+    "targetCommitSHA": "0da47b918daeae3eac7b4b6bdc0f1d3fa849b876",
+    "application": "StoryEngine",
+    "criterion": "authTenancy",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension authTenancy scored 95/100 (band CRITICAL, overall 75.3): data/api surface present with no counted authentication/authorization; isolation NOT verified",
+    "detail": {
+      "dimension": "authTenancy",
+      "score": 95,
+      "band": "CRITICAL",
+      "overallRisk": 75.3
+    }
+  },
+  {
+    "id": "WO-0014",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "f74129e5e057025a4a8b330d27f45160a34e07db2e9cb818cf11da08f91d6d95",
+    "sourceEvidenceHash": "f74129e5e057025a4a8b330d27f45160a34e07db2e9cb818cf11da08f91d6d95",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/StoryEngine",
+    "targetCommitSHA": "0da47b918daeae3eac7b4b6bdc0f1d3fa849b876",
+    "application": "StoryEngine",
+    "criterion": "tests",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension tests scored 45/100 (band CRITICAL, overall 75.3): test surface present; pass state not observed by audit (presence floor)",
+    "detail": {
+      "dimension": "tests",
+      "score": 45,
+      "band": "CRITICAL",
+      "overallRisk": 75.3
+    }
+  },
+  {
+    "id": "WO-0015",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "b6e1b0e1972fb6159cf4e6e446c623f039a5ef08c2d5d6c7479e35c3d4b599cc",
+    "sourceEvidenceHash": "b6e1b0e1972fb6159cf4e6e446c623f039a5ef08c2d5d6c7479e35c3d4b599cc",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/StoryEngine",
+    "targetCommitSHA": "0da47b918daeae3eac7b4b6bdc0f1d3fa849b876",
+    "application": "StoryEngine",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band CRITICAL, overall 75.3): CI workflows present (VERIFIED — 26 workflows incl. storyengine-tenant-security.yml, story-engine-production-proof.yml, story-engine-production-signal.yml, story-video-engine-playwright.yml, guardrails-playwright.yml, codeql.yml, secret-history-scan.yml, schema-validate.yml, pr-continuity.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "CRITICAL",
+      "overallRisk": 75.3
+    }
+  },
+  {
+    "id": "WO-0016",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "319b183a87aa0e105155894fa38fd8cc0d7d33075e8ad0efd9740da0bc78cf5e",
+    "sourceEvidenceHash": "319b183a87aa0e105155894fa38fd8cc0d7d33075e8ad0efd9740da0bc78cf5e",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/StoryEngine",
+    "targetCommitSHA": "0da47b918daeae3eac7b4b6bdc0f1d3fa849b876",
+    "application": "StoryEngine",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band CRITICAL, overall 75.3): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "CRITICAL",
+      "overallRisk": 75.3
+    }
+  },
+  {
+    "id": "WO-0017",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "fea395e2bdb90d8d34e20c49ca0e5ddeb8527acb956bd639de9374cbfd0e9fba",
+    "sourceEvidenceHash": "fea395e2bdb90d8d34e20c49ca0e5ddeb8527acb956bd639de9374cbfd0e9fba",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/StoryEngine",
+    "targetCommitSHA": "0da47b918daeae3eac7b4b6bdc0f1d3fa849b876",
+    "application": "StoryEngine",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band CRITICAL, overall 75.3): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 75.3
+    }
+  },
+  {
+    "id": "WO-0018",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "4d817680df722be4a05fe2937cfa0f5fa82246a60badd32f36070384d93af041",
+    "sourceEvidenceHash": "4d817680df722be4a05fe2937cfa0f5fa82246a60badd32f36070384d93af041",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/JussPay",
+    "targetCommitSHA": "51e7cb925c783e34d6c9063c9c40db42efdd5a8e",
+    "application": "JussPay",
+    "criterion": "evidenceShape",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension evidenceShape scored 90/100 (band CRITICAL, overall 70.3): no evidence component and no contract-shaped receipts",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 70.3
+    }
+  },
+  {
+    "id": "WO-0019",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "176743b67adc7dae457dd14888e425f5a39e444872ed6902c93c4e08c9e8ed54",
+    "sourceEvidenceHash": "176743b67adc7dae457dd14888e425f5a39e444872ed6902c93c4e08c9e8ed54",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/JussPay",
+    "targetCommitSHA": "51e7cb925c783e34d6c9063c9c40db42efdd5a8e",
+    "application": "JussPay",
+    "criterion": "tests",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension tests scored 45/100 (band CRITICAL, overall 70.3): test surface present; pass state not observed by audit (presence floor)",
+    "detail": {
+      "dimension": "tests",
+      "score": 45,
+      "band": "CRITICAL",
+      "overallRisk": 70.3
+    }
+  },
+  {
+    "id": "WO-0020",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "9d6fd03af15c5c8b7835027e7e87b04324253425d4591777d100089d16cc6626",
+    "sourceEvidenceHash": "9d6fd03af15c5c8b7835027e7e87b04324253425d4591777d100089d16cc6626",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/JussPay",
+    "targetCommitSHA": "51e7cb925c783e34d6c9063c9c40db42efdd5a8e",
+    "application": "JussPay",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band CRITICAL, overall 70.3): CI workflows present (VERIFIED — 6 workflows: ci-repair-lane.yml, jbh-release-verification.yml, jusspay-production-readiness.yml, jusspay-tests.yml, monetization-tests.yml, verify.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "CRITICAL",
+      "overallRisk": 70.3
+    }
+  },
+  {
+    "id": "WO-0021",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "8aaea15376ee794a6e2ff50105c0218f02665300e54801a6a6a748d52a7995ca",
+    "sourceEvidenceHash": "8aaea15376ee794a6e2ff50105c0218f02665300e54801a6a6a748d52a7995ca",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/JussPay",
+    "targetCommitSHA": "51e7cb925c783e34d6c9063c9c40db42efdd5a8e",
+    "application": "JussPay",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band CRITICAL, overall 70.3): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "CRITICAL",
+      "overallRisk": 70.3
+    }
+  },
+  {
+    "id": "WO-0022",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "f6b1a0c41404e7e8592fe6d5bb378d284adb4464aa821d893aedb541843908aa",
+    "sourceEvidenceHash": "f6b1a0c41404e7e8592fe6d5bb378d284adb4464aa821d893aedb541843908aa",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/JussPay",
+    "targetCommitSHA": "51e7cb925c783e34d6c9063c9c40db42efdd5a8e",
+    "application": "JussPay",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band CRITICAL, overall 70.3): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 70.3
+    }
+  },
+  {
+    "id": "WO-0023",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/billing-exposure",
+    "sourceReceiptId": "78244d49da61096db81dad242864570e887d2bbe5fabb65619af2c86af9d77fb",
+    "sourceEvidenceHash": "78244d49da61096db81dad242864570e887d2bbe5fabb65619af2c86af9d77fb",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/JussPay",
+    "targetCommitSHA": "51e7cb925c783e34d6c9063c9c40db42efdd5a8e",
+    "application": "JussPay",
+    "criterion": "billingExposure",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension billingExposure scored 75/100 (band CRITICAL, overall 70.3): billing component present while deployment binding and evidence shape are unverified",
+    "detail": {
+      "dimension": "billingExposure",
+      "score": 75,
+      "band": "CRITICAL",
+      "overallRisk": 70.3
+    }
+  },
+  {
+    "id": "WO-0024",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "53d0b24d0852f5256b043ca8df8263ad16e765c284406532c730607d16f91a1c",
+    "sourceEvidenceHash": "53d0b24d0852f5256b043ca8df8263ad16e765c284406532c730607d16f91a1c",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/ULTRATHINK-COUNCIL",
+    "targetCommitSHA": "44b7790cf6c759ea28365f9b8ddb95cc3b4ff7b4",
+    "application": "ULTRATHINK-COUNCIL",
+    "criterion": "evidenceShape",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension evidenceShape scored 90/100 (band CRITICAL, overall 70): no evidence component and no contract-shaped receipts",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 70
+    }
+  },
+  {
+    "id": "WO-0025",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "dafd8ec24271bcb03b1d590797c0e5429320f3850c785e79d3955e569e8d2288",
+    "sourceEvidenceHash": "dafd8ec24271bcb03b1d590797c0e5429320f3850c785e79d3955e569e8d2288",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/ULTRATHINK-COUNCIL",
+    "targetCommitSHA": "44b7790cf6c759ea28365f9b8ddb95cc3b4ff7b4",
+    "application": "ULTRATHINK-COUNCIL",
+    "criterion": "tests",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension tests scored 45/100 (band CRITICAL, overall 70): test surface present; pass state not observed by audit (presence floor)",
+    "detail": {
+      "dimension": "tests",
+      "score": 45,
+      "band": "CRITICAL",
+      "overallRisk": 70
+    }
+  },
+  {
+    "id": "WO-0026",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "54dab8b9524fb143803ed2bd35bba933d6cbc9bbb41bcebfcebf4b476dc5a1fd",
+    "sourceEvidenceHash": "54dab8b9524fb143803ed2bd35bba933d6cbc9bbb41bcebfcebf4b476dc5a1fd",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/ULTRATHINK-COUNCIL",
+    "targetCommitSHA": "44b7790cf6c759ea28365f9b8ddb95cc3b4ff7b4",
+    "application": "ULTRATHINK-COUNCIL",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band CRITICAL, overall 70): CI workflows present (VERIFIED — 1 workflow: conformance.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "CRITICAL",
+      "overallRisk": 70
+    }
+  },
+  {
+    "id": "WO-0027",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "796764fd6e12c2b6cca5ef3ac22eddb661c48f371036411c962087f2c1250195",
+    "sourceEvidenceHash": "796764fd6e12c2b6cca5ef3ac22eddb661c48f371036411c962087f2c1250195",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/ULTRATHINK-COUNCIL",
+    "targetCommitSHA": "44b7790cf6c759ea28365f9b8ddb95cc3b4ff7b4",
+    "application": "ULTRATHINK-COUNCIL",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band CRITICAL, overall 70): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "CRITICAL",
+      "overallRisk": 70
+    }
+  },
+  {
+    "id": "WO-0028",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "adace1551afeba7dad1ef3c38173a682b5c16e99f485aa682dc6abbfd84ae6fb",
+    "sourceEvidenceHash": "adace1551afeba7dad1ef3c38173a682b5c16e99f485aa682dc6abbfd84ae6fb",
+    "sourceStatus": "INFERRED",
+    "targetRepository": "jussray/ULTRATHINK-COUNCIL",
+    "targetCommitSHA": "44b7790cf6c759ea28365f9b8ddb95cc3b4ff7b4",
+    "application": "ULTRATHINK-COUNCIL",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band CRITICAL, overall 70): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "CRITICAL",
+      "overallRisk": 70
+    }
+  },
+  {
+    "id": "WO-0029",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "97dc50311e105b0008859bcdf57e0c998472badbb772f71833e0077929bb2a53",
+    "sourceEvidenceHash": "97dc50311e105b0008859bcdf57e0c998472badbb772f71833e0077929bb2a53",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/chief-ai-machine",
+    "targetCommitSHA": "9f0f9239c66504a49649db215f1b7896d573b52c",
+    "application": "chief-ai-machine",
+    "criterion": "evidenceShape",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension evidenceShape scored 55/100 (band HIGH, overall 67.9): evidence component present but NOT in shared EvidenceReceipt shape",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 55,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0030",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/auth-tenancy",
+    "sourceReceiptId": "bf07040f64104bc1de061406075a326a395207a1d4ee55b19b9091c2602552d0",
+    "sourceEvidenceHash": "bf07040f64104bc1de061406075a326a395207a1d4ee55b19b9091c2602552d0",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/chief-ai-machine",
+    "targetCommitSHA": "9f0f9239c66504a49649db215f1b7896d573b52c",
+    "application": "chief-ai-machine",
+    "criterion": "authTenancy",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension authTenancy scored 95/100 (band HIGH, overall 67.9): data/api surface present with no counted authentication/authorization; isolation NOT verified",
+    "detail": {
+      "dimension": "authTenancy",
+      "score": 95,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0031",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "4f9d01910fc92ba1b4a8d223157422bfb13a4c516f50fc9d70017cd20ed6d3a8",
+    "sourceEvidenceHash": "4f9d01910fc92ba1b4a8d223157422bfb13a4c516f50fc9d70017cd20ed6d3a8",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/chief-ai-machine",
+    "targetCommitSHA": "9f0f9239c66504a49649db215f1b7896d573b52c",
+    "application": "chief-ai-machine",
+    "criterion": "tests",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension tests scored 45/100 (band HIGH, overall 67.9): test surface present; pass state not observed by audit (presence floor)",
+    "detail": {
+      "dimension": "tests",
+      "score": 45,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0032",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "43e4790364c85e2362317778fbb393d12a54ae30bcc790ee19e000646fd81535",
+    "sourceEvidenceHash": "43e4790364c85e2362317778fbb393d12a54ae30bcc790ee19e000646fd81535",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/chief-ai-machine",
+    "targetCommitSHA": "9f0f9239c66504a49649db215f1b7896d573b52c",
+    "application": "chief-ai-machine",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band HIGH, overall 67.9): CI workflows present (VERIFIED — 44 workflows incl. quality-gate.yml, control-room-contracts.yml, control-room-test-ledger.yml, proofmode-mcp-playwright.yml, proofmode-production-playwright.yml, security-gates-playwright.yml, governance-required-check-materializer.yml, cloudflare-workers-deploy.yml, codeql.yml, repo-reality.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0033",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "1fe1b5367d8c970078bc92ec6dff59aebe78ff9ec3f541199f1ee036ce22bb94",
+    "sourceEvidenceHash": "1fe1b5367d8c970078bc92ec6dff59aebe78ff9ec3f541199f1ee036ce22bb94",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/chief-ai-machine",
+    "targetCommitSHA": "9f0f9239c66504a49649db215f1b7896d573b52c",
+    "application": "chief-ai-machine",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band HIGH, overall 67.9): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0034",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "d076b0b28ddc76c5f4ae151e25165b569d291373fbf5e90fe666ae6d3deb551b",
+    "sourceEvidenceHash": "d076b0b28ddc76c5f4ae151e25165b569d291373fbf5e90fe666ae6d3deb551b",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/chief-ai-machine",
+    "targetCommitSHA": "9f0f9239c66504a49649db215f1b7896d573b52c",
+    "application": "chief-ai-machine",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band HIGH, overall 67.9): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0035",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "ee06cb1576351dff92648be28809c484ae5b17fe20cfa6115149787e216a68f1",
+    "sourceEvidenceHash": "ee06cb1576351dff92648be28809c484ae5b17fe20cfa6115149787e216a68f1",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/signal-loop",
+    "targetCommitSHA": "6b9cc2092e469d91e262030b45c870641070eff0",
+    "application": "signal-loop",
+    "criterion": "evidenceShape",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension evidenceShape scored 55/100 (band HIGH, overall 67.9): evidence component present but NOT in shared EvidenceReceipt shape",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 55,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0036",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/auth-tenancy",
+    "sourceReceiptId": "d24a6ec85258186c03a477dd0f86a2f9ae978f00c74b21514d1edc9443cc0d46",
+    "sourceEvidenceHash": "d24a6ec85258186c03a477dd0f86a2f9ae978f00c74b21514d1edc9443cc0d46",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/signal-loop",
+    "targetCommitSHA": "6b9cc2092e469d91e262030b45c870641070eff0",
+    "application": "signal-loop",
+    "criterion": "authTenancy",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension authTenancy scored 95/100 (band HIGH, overall 67.9): data/api surface present with no counted authentication/authorization; isolation NOT verified",
+    "detail": {
+      "dimension": "authTenancy",
+      "score": 95,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0037",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "520f6a7ee936d728f94b103075a09d1fd06e2a07fd49a289f286b24821bee3fe",
+    "sourceEvidenceHash": "520f6a7ee936d728f94b103075a09d1fd06e2a07fd49a289f286b24821bee3fe",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/signal-loop",
+    "targetCommitSHA": "6b9cc2092e469d91e262030b45c870641070eff0",
+    "application": "signal-loop",
+    "criterion": "tests",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension tests scored 45/100 (band HIGH, overall 67.9): test surface present; pass state not observed by audit (presence floor)",
+    "detail": {
+      "dimension": "tests",
+      "score": 45,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0038",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "a0d914bfc9ac003f7286bb619b018604a8d2b36cf59bcb70c1da6fb6fb48e737",
+    "sourceEvidenceHash": "a0d914bfc9ac003f7286bb619b018604a8d2b36cf59bcb70c1da6fb6fb48e737",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/signal-loop",
+    "targetCommitSHA": "6b9cc2092e469d91e262030b45c870641070eff0",
+    "application": "signal-loop",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band HIGH, overall 67.9): CI workflows present (VERIFIED — 2 workflows: jsc-adrp-draft.yml, verify.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0039",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "3c21783cd5ab00f85ba509bf3e35cc87bdfc3b98af7c3ea0a482aeac58ace6c4",
+    "sourceEvidenceHash": "3c21783cd5ab00f85ba509bf3e35cc87bdfc3b98af7c3ea0a482aeac58ace6c4",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/signal-loop",
+    "targetCommitSHA": "6b9cc2092e469d91e262030b45c870641070eff0",
+    "application": "signal-loop",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band HIGH, overall 67.9): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0040",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "3662b4eef0b9a56c92c6c58865422cbfae48dcf70097e5c099bfb75e6ee8176c",
+    "sourceEvidenceHash": "3662b4eef0b9a56c92c6c58865422cbfae48dcf70097e5c099bfb75e6ee8176c",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/signal-loop",
+    "targetCommitSHA": "6b9cc2092e469d91e262030b45c870641070eff0",
+    "application": "signal-loop",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band HIGH, overall 67.9): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "HIGH",
+      "overallRisk": 67.9
+    }
+  },
+  {
+    "id": "WO-0041",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/evidence-shape",
+    "sourceReceiptId": "d35800185f4d6c9a132b309d540fccb9cb4463dbdd1f37fd2b1a2372272342c1",
+    "sourceEvidenceHash": "d35800185f4d6c9a132b309d540fccb9cb4463dbdd1f37fd2b1a2372272342c1",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/THINK-TANK",
+    "targetCommitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+    "application": "THINK-TANK",
+    "criterion": "evidenceShape",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension evidenceShape scored 55/100 (band HIGH, overall 63.7): evidence component present but NOT in shared EvidenceReceipt shape",
+    "detail": {
+      "dimension": "evidenceShape",
+      "score": 55,
+      "band": "HIGH",
+      "overallRisk": 63.7
+    }
+  },
+  {
+    "id": "WO-0042",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/auth-tenancy",
+    "sourceReceiptId": "5710a73969a8f250deda76fad8e6d99cc91c8e8b87330f2ede9d1276f069b879",
+    "sourceEvidenceHash": "5710a73969a8f250deda76fad8e6d99cc91c8e8b87330f2ede9d1276f069b879",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/THINK-TANK",
+    "targetCommitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+    "application": "THINK-TANK",
+    "criterion": "authTenancy",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension authTenancy scored 75/100 (band HIGH, overall 63.7): partial auth surface present, tenant isolation NOT verified",
+    "detail": {
+      "dimension": "authTenancy",
+      "score": 75,
+      "band": "HIGH",
+      "overallRisk": 63.7
+    }
+  },
+  {
+    "id": "WO-0043",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/tests",
+    "sourceReceiptId": "6be4a845249cc9eb52cdd2a6b7c4b034b7a28f4c762fac3b27ede02920e88a1a",
+    "sourceEvidenceHash": "6be4a845249cc9eb52cdd2a6b7c4b034b7a28f4c762fac3b27ede02920e88a1a",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/THINK-TANK",
+    "targetCommitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+    "application": "THINK-TANK",
+    "criterion": "tests",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension tests scored 45/100 (band HIGH, overall 63.7): test surface present; pass state not observed by audit (presence floor)",
+    "detail": {
+      "dimension": "tests",
+      "score": 45,
+      "band": "HIGH",
+      "overallRisk": 63.7
+    }
+  },
+  {
+    "id": "WO-0044",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/ci",
+    "sourceReceiptId": "4df6effeb286608e47b3ce32220070b87e596a9a5ac0efc05f308285aad38cfb",
+    "sourceEvidenceHash": "4df6effeb286608e47b3ce32220070b87e596a9a5ac0efc05f308285aad38cfb",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/THINK-TANK",
+    "targetCommitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+    "application": "THINK-TANK",
+    "criterion": "ci",
+    "severity": "MEDIUM",
+    "finding": "Sarissa dimension ci scored 40/100 (band HIGH, overall 63.7): CI workflows present (VERIFIED — 9 workflows: access-boundary-audit.yml, cloudflare-logpush-contract.yml, codeql.yml, deploy-worker.yml, jsc-adrp-draft.yml, playwright.yml, railway-iac-plan.yml, verify-live.yml, workflow-syntax.yml); posture UNKNOWN (presence floor)",
+    "detail": {
+      "dimension": "ci",
+      "score": 40,
+      "band": "HIGH",
+      "overallRisk": 63.7
+    }
+  },
+  {
+    "id": "WO-0045",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/deployment-binding",
+    "sourceReceiptId": "c339f32d245363a8770abc169cece089f01a87a693dd4424d336369e9035b5d8",
+    "sourceEvidenceHash": "c339f32d245363a8770abc169cece089f01a87a693dd4424d336369e9035b5d8",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/THINK-TANK",
+    "targetCommitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+    "application": "THINK-TANK",
+    "criterion": "deploymentBinding",
+    "severity": "HIGH",
+    "finding": "Sarissa dimension deploymentBinding scored 85/100 (band HIGH, overall 63.7): production deployment NOT verified against exact head commit",
+    "detail": {
+      "dimension": "deploymentBinding",
+      "score": 85,
+      "band": "HIGH",
+      "overallRisk": 63.7
+    }
+  },
+  {
+    "id": "WO-0046",
+    "source": "sarissa",
+    "sourceCriterion": "sarissa/recovery",
+    "sourceReceiptId": "4c11454b1c9c8a16d28ea92e9e24ce4f97ae0d32f9318b0fa489bcbc73088c80",
+    "sourceEvidenceHash": "4c11454b1c9c8a16d28ea92e9e24ce4f97ae0d32f9318b0fa489bcbc73088c80",
+    "sourceStatus": "VERIFIED",
+    "targetRepository": "jussray/THINK-TANK",
+    "targetCommitSHA": "74651e36c79ca223f102669ef92aa37df1e07d72",
+    "application": "THINK-TANK",
+    "criterion": "recovery",
+    "severity": "CRITICAL",
+    "finding": "Sarissa dimension recovery scored 90/100 (band HIGH, overall 63.7): restore/rollback NOT demonstrated",
+    "detail": {
+      "dimension": "recovery",
+      "score": 90,
+      "band": "HIGH",
+      "overallRisk": 63.7
+    }
+  }
+]

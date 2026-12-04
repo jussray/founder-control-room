@@ -1,5 +1,9 @@
 # Founder Merge Authority
 
+## Merge-queue candidate authority and evidence
+
+The load-bearing `.github/workflows/ci.yml` must trigger on `merge_group` `checks_requested` and bind its exact candidate to `github.event.merge_group.head_sha`; a prior PR-head check cannot prove the queued combined candidate. Documentation Truth, Test Discovery, and Migration Lint must evaluate the merge-group event's `base_sha` with the existing full-SHA and ancestor safeguards, without treating a historical PR base or push-before SHA as a merge-group base. The native queue may proceed only when the provider-observed required check names and exact queued candidate have completed successfully, including Required Gate and Playwright; source changes and earlier green PR checks do not authorize integration. Preserve the independent founder-final approval boundary for in-app merges and the existing founder-selected native auto-merge distinction. A missing or red queue check means blocked, not silently approved.
+
 ## Simulator-staged edits are not merge approvals
 
 The existing `POST /approvals/:missionId/patch` may write a bounded simulator-staged `repository-source` edit only after authenticated mission checks, current provider branch identity, pinned policy SHA, live source hashes and idempotent reservation. The GitHub provider must reject moved heads before its non-forced mission-branch commit. A staged artifact or successful sandbox branch patch is not a deterministic independent review, founder-final approval, exact-head merge authorization, Playwright production witness, or deployment authority.
@@ -216,9 +220,29 @@ Exact-head FCR governance must treat changes to `.github/workflows/ci.yml` as tr
 
 For `main` pull requests, `.github/workflows/ci.yml` must still execute the guarded terminal, Juss Flow, production-authority and AI-skill contracts within its load-bearing `Test` job, alongside required exact-head checks before `Required Gate` can pass. `.github/workflows/quality-gate.yml` may run its extended duplicate tests on `staging` only; this must not waive CodeQL, the required test ledger, Playwright, exact-candidate founder-final approval, review, production deployment or live provider proof. Source-side queue consolidation alone grants no merge or release authority.
 
+## Juss-authored skills export — evidence gate (review-only)
+
+Changes under `skills/juss-authored/` must not silently replace `.agents/skills`, `.ai/skills`, `.claude/skills`, or FCR runtime routing. The repaired receipt validators establish structural and byte-integrity constraints only; a matching checksum does not prove provenance, runtime invocation, authenticated founder authority, or provider readback.
+
+The existing `.github/workflows/ci.yml` must run exported receipt and inventory checks inside the load-bearing `Python tests` job, and `Required Gate` must require that job's success. Merge of the export still requires current Documentation Truth, all exact-head checks, independent review, and a new founder-final approval bound to the precise PR, base, and head; neither source publication nor passing tests grants deployment authorization.
+
 Workflow YAML syntax belongs to the same exact-head source contract: `.github/workflows/ci.yml` must keep the `scripts/verify_workflow_yaml.py` step in the load-bearing `python-tests` job, which fails closed on any unparseable workflow file. A passing parse check is syntax evidence only; it cannot substitute for independent review, authenticated Founder Final, provider readback, or GitHub's own workflow acceptance.
 
 
 ## November 15, 2026 — Worker `[vars]`/secret collision gate
 
 Production Deploy and canonical Worker Reconcile authority gates must keep `scripts/verify-worker-var-secret-collisions.mjs` after the name-only `wrangler secret list` readback and before any mutation job. A collision is a founder decision (remove the secret or the var), never something an agent resolves by deleting or rewriting provider secrets. Passing the gate is name-disjointness evidence only, not deploy, credential or runtime proof.
+
+**Blocked documentation evidence:** a missing verifier report after a failed step is retained as a BLOCKED receipt, never as exact-head proof, a passed required check, or merge authorization. An existing verifier report remains untouched.
+
+The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior. Required Gate and exact-candidate review remain independent.
+
+
+### Public Site bridge and protected founder authority (#1002)
+
+The `Command Center` route is a separate server-to-server read-only capability, not delegated founder approval. Public signup and discovery must remain reachable, while owner/admin/privileged functions use separate identity and authorization gates. A passing test or matching bearer does not authorize a PR merge, production deployment, database migration or provider-policy change.
+
+### Exact-base preflight (#1006)
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.
