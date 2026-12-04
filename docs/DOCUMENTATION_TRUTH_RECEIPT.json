@@ -1615,6 +1615,12 @@
       "claims": [
         "`scripts/control-room-test-ledger.mjs` must preserve current incomplete-snapshot rejection and raw provider conclusions. The strict candidate rejects nonzero skipped check counts without relabeling them or changing provider results; an inapplicable privileged operation remains event-scoped."
       ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "For `.github/workflows/ci.yml`, every named branch push and pull request must trigger exact-head CI; non-main branch pushes and manual branch runs resolve live main, PRs resolve their actual live target, merge groups retain event-bound base, and main pushes retain the exact push-before SHA. Manual main dispatch and deleted refs cannot supply release proof and fail closed. Required jobs and predecessor cancellation semantics remain unchanged."
+      ]
     }
   ]
 }

@@ -332,3 +332,7 @@ FCR's public homepage, legitimate customer signup and public product discovery m
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementation agent under its own capability and authority limits. No provider installation or runtime enforcement outside this repository is implied.
+
+## Continuous exact-head CI coverage (candidate)
+
+For `.github/workflows/ci.yml`, every named branch push and pull request must trigger exact-head CI; non-main branch pushes and manual branch runs resolve live main, PRs resolve their actual live target, merge groups retain event-bound base, and main pushes retain the exact push-before SHA. Manual main dispatch and deleted refs cannot supply release proof and fail closed. Required jobs and predecessor cancellation semantics remain unchanged. Source only; successful hosted runs on the new candidate and production release verification remain separate. No merge, deployment, provider-policy or billing authority is granted.
