@@ -1603,6 +1603,18 @@
       "claims": [
         "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
       ]
+    },
+    {
+      "path": "src/external-use/service.ts",
+      "claims": [
+        "The hourly external code-use scheduler may suppress only an empty digest matching the warnings of a recently acknowledged empty sent receipt; it records a distinct terminal suppressed receipt and does not send or fabricate a provider message ID. New evidence, changed warnings, and the 24-hour heartbeat remain eligible for email delivery. Source tests do not prove deployed cadence."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261204013800_external_code_use_digest_suppression.sql",
+      "claims": [
+        "The forward migration adds the suppressed terminal status without changing grants, RLS, existing receipts or recipient constraints. Migration application and runtime delivery remain separately verified release gates."
+      ]
     }
   ]
 }
