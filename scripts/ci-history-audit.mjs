@@ -100,14 +100,19 @@ export function verifyRemediation(row, history, index) {
   if (!row.candidate) return 'UNVERIFIED_REMEDIATION no candidate SHA';
   const successorIndex = history.findIndex((h, i) => i > index && h.sha === row.candidate);
   if (successorIndex < 0) return `UNVERIFIED_REMEDIATION candidate ${row.candidate.slice(0, 12)} is not a later PR commit`;
-  const green = history[successorIndex].runs.some(r => r.name === row.name && r.conclusion === 'success');
+  const green = history[successorIndex].runs.some(r => r.head_sha === row.candidate && r.name === row.name && r.conclusion === 'success');
   return green ? null : `UNVERIFIED_REMEDIATION no successful ${row.name} run on ${row.candidate.slice(0, 12)}`;
 }
 
 export function auditAllCommits(rows, history) {
+  // Never allow a run supplied under the wrong commit identity to affect evidence.
+  history = history.map(({ sha, runs }) => ({ sha, runs: runs.filter(run => run.head_sha === sha) }));
   const errors = [];
   const report = [];
+  const seenShas = new Set();
   for (const [index, { sha, runs }] of history.entries()) {
+    if (!/^[0-9a-f]{40}$/.test(sha) || seenShas.has(sha)) errors.push(`INVALID_OR_DUPLICATE_COMMIT_SHA ${sha}`);
+    seenShas.add(sha);
     const failures = runs.filter(r => ['failure', 'cancelled'].includes(r.conclusion));
     let commitErrors = auditLedger(rows, runs, sha);
     // A cancelled run is superseded when a LATER PR commit has a successful run of the same check.
@@ -120,13 +125,36 @@ export function auditAllCommits(rows, history) {
       const problem = verifyRemediation(row, history, index);
       if (problem) commitErrors.push(`${problem} (run ${row.runId})`);
     }
+    const redRuns = failures.map(run => ({ id: run.id, name: run.name, conclusion: run.conclusion,
+      ledgerRecorded: rows.some(row => row.sha === sha && row.runId === run.id && row.name === run.name && row.outcome === run.conclusion),
+    }));
+    const pending = runs.filter(r => r.status !== 'completed' && !r.conclusion).length;
+    const otherNonSuccess = runs.some(r => r.status === 'completed' && !['success', 'failure', 'cancelled'].includes(r.conclusion));
+    const observation = redRuns.length ? 'RED_OBSERVED' : pending ? 'PENDING_OBSERVED'
+      : !runs.length ? 'UNKNOWN_NO_RUNS' : otherNonSuccess ? 'NON_SUCCESS_UNVERIFIED' : 'ALL_OBSERVED_RUNS_SUCCESS';
     report.push({ sha, runs: runs.length, failures: failures.filter(r => r.conclusion === 'failure').length,
       cancelled: failures.filter(r => r.conclusion === 'cancelled').length,
-      pending: runs.filter(r => r.status !== 'completed').length, errors: commitErrors });
+      pending, observation, redRuns, errors: commitErrors });
     errors.push(...commitErrors.map(error => `${sha.slice(0, 12)} ${error}`));
   }
-  return { report, errors };
+  const current = report.at(-1) ?? null;
+  const historical = report.slice(0, -1);
+  const summary = {
+    scope: 'PR_COMMIT_HISTORY_OBSERVED_WORKFLOW_RUNS_ONLY',
+    currentHeadSha: current?.sha ?? null,
+    currentHeadObservation: current?.observation ?? 'UNKNOWN_NO_COMMITS',
+    historicalRedRuns: historical.flatMap(commit => commit.redRuns.map(run => ({ sha: commit.sha, ...run }))),
+    historicalRedCommitCount: historical.filter(commit => commit.redRuns.length).length,
+    ledgerErrorCount: errors.length,
+    unrecordedHistoricalRuns: historical.flatMap(({ sha, redRuns }) =>
+      redRuns.filter(run => !run.ledgerRecorded).map(run => ({ sha, ...run }))),
+    manualLedgerComplete: errors.length === 0,
+    requiredCheckReadinessProven: false,
+    productionReadinessProven: false,
+  };
+  return { report, errors, summary };
 }
+
 
 
 /**
@@ -165,10 +193,11 @@ async function main() {
   const inScope = Number(pr) === ledgerPr;
   const rowErrors = auditRecordedRows(rows);
   let report = [];
+  let summary = { currentHeadSha: null, currentHeadObservation: 'UNKNOWN_NOT_OBSERVED', requiredCheckReadinessProven: false, productionReadinessProven: false };
   let errors = [...rowErrors];
-  if (inScope) {
+  {
     const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token);
-    errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
+    if (inScope) errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
     const commits = await allPages(`/repos/${repo}/pulls/${pr}/commits`, token);
     if (!commits.length) throw new Error('PR commit list empty; fail closed');
     const history = [];
@@ -178,30 +207,35 @@ async function main() {
       const runs = await allPages(`/repos/${repo}/actions/runs?head_sha=${sha}`, token);
       history.push({ sha, runs: runs.filter(r => r.head_sha === sha) });
     }
-    const observed = auditAllCommits(rows, history);
+    // Other PRs receive live observations, never a borrowed historical ledger.
+    if (history.at(-1)?.sha !== pull.head?.sha) throw new Error('PR head moved during historical observation');
+    const observed = auditAllCommits(inScope ? rows : [], history);
     report = observed.report;
+    summary = observed.summary;
     errors.push(...observed.errors);
   }
   const classification = classifyHistoricalCoverage(errors);
-  const state = !inScope && !classification.integrityErrors.length
-    ? 'NOT_APPLICABLE' : classification.state;
+  const state = !inScope && classification.state === 'RECONCILED_SNAPSHOT'
+    ? 'OBSERVATION_ONLY' : classification.state;
   const receipt = {
     contract: 'fcr/historical-ci-observation@v1',
     repository: repo,
     pullRequest: Number(pr),
     ledgerPullRequest: ledgerPr,
-    auditScope: inScope ? 'LEDGER_OWNER' : 'OTHER_PR',
+    auditScope: inScope ? 'LEDGER_OWNER' : 'CURRENT_PR_OBSERVATION',
     recordedAt: new Date().toISOString(),
     status: state,
     evidenceComplete: inScope && classification.complete,
     authorizesMerge: false,
     authorizesDeployment: false,
     commitObservations: report,
+    summary,
     unrecordedRuns: classification.unrecorded,
     integrityErrors: classification.integrityErrors,
   };
   mkdirSync('artifacts', { recursive: true });
   writeFileSync('artifacts/ci-historical-accountability.json', JSON.stringify(receipt, null, 2) + '\n');
+  console.log(`FCR_CI_HISTORY_VISIBILITY ${JSON.stringify(summary)}`);
   console.log(JSON.stringify({
     contract: receipt.contract, status: receipt.status, commits: report.length,
     ledgerPullRequest: ledgerPr, auditScope: receipt.auditScope,
@@ -216,7 +250,7 @@ async function main() {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       '### Historical CI evidence: ' + state + '\n'
       + '- Ledger owner: PR #' + ledgerPr + '; checked PR: #' + pr + '\n'
-      + '- Scope: ' + (inScope ? 'owning PR; live audit' : 'other PR; recorded-row structure only') + '\n'
+      + '- Scope: ' + (inScope ? 'owning PR; live audit' : 'current PR; live observations without borrowing the legacy ledger') + '\n'
       + '- Unrecorded failures/cancellations: ' + classification.unrecorded.length + '\n'
       + '- Invalid/contradicted ledger claims: ' + classification.integrityErrors.length + '\n'
       + '- Full immutable run observation: ci-historical-accountability artifact\n'

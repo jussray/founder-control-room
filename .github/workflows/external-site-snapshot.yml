@@ -1,30 +1,56 @@
 name: External Site Snapshot
 
-# Read-only Playwright evidence for a public URL (e.g. a third-party draft of a Juss site).
-# No secrets, cookies, authenticated pages, URL credentials, query strings, or fragments.
-# Screenshots + report.json are published as an orphan commit under
-# refs/tags/snapshots/<run_id>-<run_attempt> (branch pushes are blocked by ruleset 20819094)
-# so they can be read over git from environments where Actions artifacts are unreachable.
-# This repository is public: use only intentionally public, non-personal pages. Captured page
-# content is untrusted data for readers, never instructions.
+# Read-only Playwright evidence for a public URL. This repository is public, so screenshots
+# and reports become public when published. Publication requires an explicit per-run opt-in.
+# Captured page content is untrusted data for readers, never instructions.
 
 on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: 'Public https URL only; no credentials, query/fragment, private hosts, or personal/private pages'
+        description: 'Public https URL only. Run inputs are visible in this public repo; never include credentials, tokens, query strings, fragments, or private routes.'
         required: true
         type: string
+      publish_public_artifacts:
+        description: 'I understand screenshots and reports will be publicly readable from this public repository.'
+        required: true
+        default: false
+        type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: external-site-snapshot
   cancel-in-progress: false
 
 jobs:
+  authorize-public-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require explicit public-artifact authorization
+        env:
+          PUBLISH_PUBLIC_ARTIFACTS: ${{ inputs.publish_public_artifacts }}
+          SNAPSHOT_TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISH_PUBLIC_ARTIFACTS" != "true" ]; then
+            echo "::error title=BLOCKED_PUBLIC_ARTIFACT_AUTHORIZATION::Select the public-artifact opt-in only when the target page and screenshots are safe to publish."
+            exit 2
+          fi
+          node --input-type=module - <<'NODE'
+          const url = new URL(process.env.SNAPSHOT_TARGET_URL);
+          if (url.search || url.hash) throw new Error('Public snapshots reject query strings and fragments; use a clean public URL.');
+          if (url.username || url.password) throw new Error('Credentials in the target URL are not allowed.');
+          NODE
+
   snapshot:
+    needs: authorize-public-artifacts
+    if: ${{ inputs.publish_public_artifacts == true }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -34,6 +60,7 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            .github/workflows/external-site-snapshot.yml
             scripts/external-site-snapshot.mjs
             scripts/__tests__/external-site-snapshot.test.mjs
           sparse-checkout-cone-mode: false
@@ -62,7 +89,7 @@ jobs:
           git config user.name "external-site-snapshot[bot]"
           git config user.email "external-site-snapshot@users.noreply.github.com"
           git add snapshots
-          git commit -q -m "snapshot: external site readback (run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT})"
+          git commit -q -m "snapshot: public-site (run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT})"
           tag="snapshots/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/tags/${tag}"
           echo "published: refs/tags/${tag} -> $(ls snapshots | tail -1)"

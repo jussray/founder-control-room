@@ -506,7 +506,7 @@ export function createRemoteReadMcpHandler(
         capabilities: { tools: { listChanged: false } },
         serverInfo: { name: SERVER_NAME, version: SERVER_VERSION },
         instructions:
-          'Paired Chief AI + Founder Control Room connector. Nine read/preview tools, one reference-only checkpoint write, plus one bounded peer-operator relay; relay is research/propose/review only, fails closed when the addressed provider is unavailable, carries no provider mutation or execution authority, and accepts no credential input.',
+          'Project-scoped Founder Control Room read/preview bridge. The advertised tool catalog is narrowed to the server-held project grant; only tools returned by tools/list are callable. A read token grants no mutation, approval, merge, deploy, publication, or execution authority, and no credential may be passed as a tool argument.',
       }));
       return;
     }
@@ -517,7 +517,7 @@ export function createRemoteReadMcpHandler(
     }
 
     if (body.method === 'tools/list') {
-      const result: JsonRecord = { tools: externalMcpToolDefinitions() };
+      const result: JsonRecord = { tools: externalMcpToolDefinitions(allowedProjects) };
       res.json(rpcResult(id, modern
         ? modernResult(result, { ttlMs: 300_000, cacheScope: 'private' })
         : result));
@@ -532,7 +532,7 @@ export function createRemoteReadMcpHandler(
     const params = isRecord(body.params) ? body.params : null;
     const name = boundedString(params?.name, 160);
     const args = params?.arguments === undefined ? {} : params.arguments;
-    if (!isExternalMcpToolName(name) || !isRecord(args)) {
+    if (!isExternalMcpToolName(name, allowedProjects) || !isRecord(args)) {
       res.status(400).json(rpcError(id, -32602, 'Unknown tool or invalid arguments object'));
       return;
     }
