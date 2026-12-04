@@ -156,6 +156,11 @@ describe('TruthWeaver specialist route',()=>{
     expect(unconfigured.status).toBe(503);
     expect(unconfigured.body.error).toBe('truthweaver_not_configured');
     expect(dbMocks.rpc).not.toHaveBeenCalled();
+    vi.stubEnv('TRUTHWEAVER_FCR_SERVICE_TOKEN','valid-env-fallback-token');
+    const darkBinding=await request(createApp('')).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
+    expect(darkBinding.status).toBe(503);
+    expect(mocks.research).toHaveBeenLastCalledWith(expect.objectContaining({project:'example'}),'');
+    expect(dbMocks.rpc).not.toHaveBeenCalled();
   });
   it('rejects a claim that is not owned by the selected project before specialist access',async()=>{
     mockLegalScope('project-1','project-2');
