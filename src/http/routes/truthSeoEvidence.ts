@@ -120,7 +120,8 @@ intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
    const detailsRef='truthweaver://sha256/'+fingerprint+
      '?status='+encodeURIComponent(String(researchStatus))+
      '&freshness='+encodeURIComponent(String(freshness))+
-     '&observedAt='+encodeURIComponent(String(observedAt));
+     '&observedAt='+encodeURIComponent(String(observedAt))+
+     '&claimRevision='+encodeURIComponent(String(claim.revision+1));
 
    // Reuse the existing atomic Truth Console evidence transition. Persist only
    // the minimized receipt metadata; raw research and the user's question stay transient.
