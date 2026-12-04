@@ -21,8 +21,9 @@ vi.mock('../../lib/supabaseClient.js',()=>({supabase:dbMocks}));
 vi.mock('../../lib/truthWeaverSpecialist.js',()=>({requestTruthWeaverResearch:mocks.research}));
 
 const { intelligenceRouter } = await import('./truthSeoEvidence.js');
-function createApp() {
+function createApp(serviceToken = process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN) {
   const app = express();
+  app.locals.truthWeaverServiceToken = serviceToken;
   app.use(express.json());
   app.use('/dashboard/truth/intelligence', intelligenceRouter);
   return app;
@@ -155,6 +156,11 @@ describe('TruthWeaver specialist route',()=>{
     expect(unconfigured.status).toBe(503);
     expect(unconfigured.body.error).toBe('truthweaver_not_configured');
     expect(dbMocks.rpc).not.toHaveBeenCalled();
+    vi.stubEnv('TRUTHWEAVER_FCR_SERVICE_TOKEN','valid-env-fallback-token');
+    const darkBinding=await request(createApp('')).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
+    expect(darkBinding.status).toBe(503);
+    expect(mocks.research).toHaveBeenLastCalledWith(expect.objectContaining({project:'example'}),'');
+    expect(dbMocks.rpc).not.toHaveBeenCalled();
   });
   it('rejects a claim that is not owned by the selected project before specialist access',async()=>{
     mockLegalScope('project-1','project-2');
@@ -173,7 +179,7 @@ describe('TruthWeaver specialist route',()=>{
       invalidatedContinuity:[{id:'old-cookie'}],
       authorityEffect:'none',
     },error:null});
-    const response=await request(createApp()).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
+    const response=await request(createApp('worker-injected-test-token')).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
     expect(response.status).toBe(200);
     expect(response.body.persistenceReceipt).toMatchObject({
       schema:'fcr/legal-research-persistence@v1',state:'persisted',
@@ -183,7 +189,7 @@ describe('TruthWeaver specialist route',()=>{
     });
     expect(mocks.research).toHaveBeenCalledWith({
       project:'example',question:'What rules apply?',place:'Pennsylvania',shareWithModel:true,
-    },'test-truthweaver-service-token');
+    },'worker-injected-test-token');
     expect(dbMocks.rpc).toHaveBeenCalledWith('truth_console_attach_evidence_if_revision',{
       p_claim_id:LEGAL_CLAIM_ID,p_expected_revision:2,p_kind:'legal_research_receipt',p_status:'pending',
       p_relation:'context',p_provider:'legal',
