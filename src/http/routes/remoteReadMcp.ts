@@ -517,7 +517,7 @@ export function createRemoteReadMcpHandler(
     }
 
     if (body.method === 'tools/list') {
-      const result: JsonRecord = { tools: externalMcpToolDefinitions() };
+      const result: JsonRecord = { tools: externalMcpToolDefinitions(allowedProjects) };
       res.json(rpcResult(id, modern
         ? modernResult(result, { ttlMs: 300_000, cacheScope: 'private' })
         : result));
@@ -532,7 +532,7 @@ export function createRemoteReadMcpHandler(
     const params = isRecord(body.params) ? body.params : null;
     const name = boundedString(params?.name, 160);
     const args = params?.arguments === undefined ? {} : params.arguments;
-    if (!isExternalMcpToolName(name) || !isRecord(args)) {
+    if (!isExternalMcpToolName(name, allowedProjects) || !isRecord(args)) {
       res.status(400).json(rpcError(id, -32602, 'Unknown tool or invalid arguments object'));
       return;
     }
