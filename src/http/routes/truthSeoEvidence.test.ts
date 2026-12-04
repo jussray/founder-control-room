@@ -102,3 +102,13 @@ describe('Search Console multi-site allowlist and isolated cache',()=>{
     expect(gscMocks.snapshot).toHaveBeenCalledWith({token:'test-token-with-length',site:'fcr'});
   });
 });
+
+describe('TruthWeaver specialist route',()=>{
+  it('blocks missing service credential and missing consent',async()=>{
+    vi.stubEnv('TRUTHWEAVER_FCR_SERVICE_TOKEN','');
+    const payload={project:'example',question:'What rules apply?',place:'Pennsylvania'};
+    const app=createApp();
+    expect((await request(app).post('/dashboard/truth/intelligence/legal-research').send(payload)).status).toBe(400);
+    expect((await request(app).post('/dashboard/truth/intelligence/legal-research').send({...payload,shareWithModel:true})).status).toBe(503);
+  });
+});
