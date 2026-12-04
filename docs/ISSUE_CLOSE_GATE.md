@@ -89,3 +89,14 @@ The reusable action lives at `.github/actions/issue-close-gate/`. Active portfol
 ## Rollback
 
 Disable or revert the repository's issue-close workflow and remove `close-issue` from the approval-gate list. Do not delete gate comments or closure evidence; preserve the audit trail.
+
+## Open-issue readiness report
+
+Run **Issue closure readiness (read only)** on current FCR main. It scans
+open GitHub issues, excludes PRs, and uses the existing founder evidence
+validator. The report separates missing, invalid, stale, and incomplete
+evidence from structurally valid evidence that still needs an independent
+check against the issue's acceptance criteria. It does not publish issue
+text, edit issues, approve closures, or replace the post-close gate.
+A moved default branch blocks the report. Roll back this feature by
+reverting its workflow and reader without touching issues or receipts.
