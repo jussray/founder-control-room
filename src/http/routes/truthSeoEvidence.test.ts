@@ -193,7 +193,7 @@ describe('TruthWeaver specialist route',()=>{
     expect(dbMocks.rpc).toHaveBeenCalledWith('truth_console_attach_evidence_if_revision',{
       p_claim_id:LEGAL_CLAIM_ID,p_expected_revision:2,p_kind:'legal_research_receipt',p_status:'pending',
       p_relation:'context',p_provider:'legal',
-      p_details_ref:'truthweaver://sha256/'+LEGAL_FINGERPRINT+'?status=PARTIAL&freshness=FRESH&observedAt='+encodeURIComponent(LEGAL_OBSERVED_AT),
+      p_details_ref:'truthweaver://sha256/'+LEGAL_FINGERPRINT+'?status=PARTIAL&freshness=FRESH&observedAt='+encodeURIComponent(LEGAL_OBSERVED_AT)+'&claimRevision=3',
     });
   });
   it('rejects a claim revision changed while the specialist was researching',async()=>{
