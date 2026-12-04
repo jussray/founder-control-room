@@ -112,6 +112,7 @@ describe('Search Console multi-site allowlist and isolated cache',()=>{
 
 const LEGAL_CLAIM_ID='11111111-1111-4111-8111-111111111111';
 const LEGAL_FINGERPRINT='a'.repeat(64);
+const LEGAL_OBSERVED_AT='2026-12-04T00:00:00.000Z';
 function mockLegalScope(projectId='project-1',claimProjectId=projectId){
   dbMocks.from.mockImplementation((table:string)=>{
     const query:any={};
@@ -135,7 +136,8 @@ const legalResult={
   research:{researchStatus:'PARTIAL'},
   evidenceReceipt:{
     schema:'juss/legal-evidence-receipt@v1',project:'example',
-    fingerprint:LEGAL_FINGERPRINT,authorizing:false,complianceVerified:false,
+    fingerprint:LEGAL_FINGERPRINT,researchStatus:'PARTIAL',freshness:'FRESH',observedAt:LEGAL_OBSERVED_AT,
+    authorizing:false,complianceVerified:false,
   },
 };
 describe('TruthWeaver specialist route',()=>{
@@ -185,7 +187,7 @@ describe('TruthWeaver specialist route',()=>{
     expect(dbMocks.rpc).toHaveBeenCalledWith('truth_console_attach_evidence',{
       p_claim_id:LEGAL_CLAIM_ID,p_kind:'legal_research_receipt',p_status:'pending',
       p_relation:'context',p_provider:'legal',
-      p_details_ref:'truthweaver://sha256/'+LEGAL_FINGERPRINT,
+      p_details_ref:'truthweaver://sha256/'+LEGAL_FINGERPRINT+'?status=PARTIAL&freshness=FRESH&observedAt='+encodeURIComponent(LEGAL_OBSERVED_AT),
     });
   });
   it('reports persistence failure as blocked instead of claiming a durable receipt',async()=>{
