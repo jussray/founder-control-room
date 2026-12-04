@@ -252,7 +252,7 @@ repositoryVerificationRouter.post(
       if(!project||project.repo_provider!=='github')return res.status(404).json({error:'github_project_not_registered'});
       const provider=providerForProject(project);
       if(!provider.readCodexReviewFinding)return res.status(503).json({error:'codex_provider_readback_unavailable'});
-      const finding=await provider.readCodexReviewFinding(project.id,subject);
+      const finding=await provider.readCodexReviewFinding(project.slug,subject);
       if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
       const proposal=buildCodexProposal(project.id,finding);
       // Primary-key insert is claim-once. A replay cannot overwrite mission state.
@@ -294,15 +294,16 @@ repositoryVerificationRouter.post(
       if(!project||project.repo_provider!=='github'||project.repo_identifier!=='jussray/founder-control-room')return res.status(404).json({error:'codex_repair_pilot_not_registered'});
       const provider=providerForProject(project);
       if(!provider.readCodexReviewFinding||!provider.readCodexRepairArtifact)return res.status(503).json({error:'codex_provider_readback_unavailable'});
-      const finding=await provider.readCodexReviewFinding(project.id,subject);
+      const finding=await provider.readCodexReviewFinding(project.slug,subject);
+      if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
       const proposal=buildCodexProposal(project.id,finding);
       const {data:mission,error}=await supabase.from('missions').select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
       if(error||!mission||!['proposed','sandboxed','in_review'].includes(mission.status)||!mission.policy_snapshot||
         Object.entries(proposal.policy_snapshot).some(([key,value])=>mission.policy_snapshot[key]!==value))
         return res.status(409).json({error:'codex_mission_not_current'});
-      const witness=await provider.readCodexRepairArtifact(project.id,finding,runId);
-      const fresh=await provider.readCodexReviewFinding(project.id,subject);
-      if(fresh.recurrenceFingerprint!==finding.recurrenceFingerprint||fresh.headRef!==finding.headRef)throw Error('codex_finding_moved');
+      const witness=await provider.readCodexRepairArtifact(project.slug,finding,runId);
+      const fresh=await provider.readCodexReviewFinding(project.slug,subject);
+      if(fresh.repository!==project.repo_identifier||fresh.recurrenceFingerprint!==finding.recurrenceFingerprint||fresh.headRef!==finding.headRef)throw Error('codex_finding_moved');
       return res.set('Cache-Control','no-store').json(prepareCodexCouncilInput(mission.id,fresh,witness));
     }catch{return res.status(503).json({error:'codex_council_evidence_unverified'});}
   },

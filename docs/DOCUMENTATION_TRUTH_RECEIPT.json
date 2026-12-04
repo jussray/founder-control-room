@@ -1780,6 +1780,18 @@
       "claims": [
         "`.github/workflows/codex-review-intake.yml` must explicitly hold when the trusted base script is absent and skip provider readback and request publication; it must never fall back to the pull request head or infer repair authority from a safe hold."
       ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "`src/http/routes/repositoryVerification.ts` must use the registered project slug for Codex provider lookup while retaining the database UUID for mission identity and persistence; it must reject mismatched repository observations."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/codexReviewProposal.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/codexReviewProposal.integration.test.ts` must exercise non-FCR slug routing, UUID persistence, exact replay, repository mismatch rejection and non-authorizing FCR Council preparation with provider fixtures."
+      ]
     }
   ]
 }

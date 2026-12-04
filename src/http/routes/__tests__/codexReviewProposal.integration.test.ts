@@ -1,0 +1,110 @@
+import express, { type Request, type Response, type NextFunction } from 'express';
+import request from 'supertest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { buildCodexProposal } from '../../../review/codexRepairProposal.js';
+
+const { from, providerForProject, readFinding, readArtifact, insert } = vi.hoisted(() => ({
+  from: vi.fn(), providerForProject: vi.fn(), readFinding: vi.fn(), readArtifact: vi.fn(), insert: vi.fn(),
+}));
+vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: { from } }));
+vi.mock('../../../providers/providerFactory.js', () => ({ providerForProject }));
+vi.mock('../../../services/repositoryEvidenceStore.js', () => ({
+  persistActiveInspection: vi.fn(), persistRepositoryPacket: vi.fn(),
+}));
+vi.mock('../../../services/repositoryVerification.js', () => ({ inspectRepositoryManifest: vi.fn() }));
+vi.mock('../../middleware/requireFounder.js', () => ({
+  requireFounder: (req: Request & { founder?: { email: string; userId: string } }, _res: Response, next: NextFunction) => {
+    req.founder = { email: 'founder@example.invalid', userId: 'fixture-founder' };
+    next();
+  },
+}));
+import { repositoryVerificationRouter } from '../repositoryVerification.js';
+
+const id = '10000000-0000-4000-8000-000000000001';
+const subject = { pullRequest: 12, reviewId: 34, commentId: 56, baseSha: 'a'.repeat(40), headSha: 'b'.repeat(40) };
+function app() {
+  const server = express();
+  server.use(express.json());
+  server.use('/projects', repositoryVerificationRouter);
+  return server;
+}
+function configure(slug: string, repository: string) {
+  const project = { id, slug, repo_provider: 'github', repo_identifier: repository };
+  const finding = { ...subject, repository, headRef: 'fix/fixture', recurrenceFingerprint: 'sha256:' + 'c'.repeat(64) };
+  const proposal = buildCodexProposal(id, finding);
+  providerForProject.mockReturnValue({ readCodexReviewFinding: readFinding, readCodexRepairArtifact: readArtifact });
+  readFinding.mockImplementation(async (key: string) => {
+    if (key !== slug) throw new Error('unmapped provider project');
+    return finding;
+  });
+  insert.mockResolvedValue({ error: null });
+  from.mockImplementation((table: string) => {
+    const filters: Record<string, unknown> = {};
+    const chain = {
+      select: () => chain,
+      eq: (key: string, value: unknown) => { filters[key] = value; return chain; },
+      contains: () => chain,
+      neq: () => chain,
+      limit: async () => { expect(filters.project_id).toBe(id); return { data: [], error: null }; },
+      insert,
+      maybeSingle: async () => {
+        if (table === 'projects') {
+          expect(filters.slug).toBe(slug);
+          return { data: project, error: null };
+        }
+        expect(table).toBe('missions');
+        expect(filters.project_id).toBe(id);
+        expect(filters.id).toBe(proposal.id);
+        return { data: proposal, error: null };
+      },
+    };
+    return chain;
+  });
+  return { finding, proposal };
+}
+beforeEach(() => vi.resetAllMocks());
+describe('Codex project routing and proposal persistence', () => {
+  it('uses a mapped non-FCR slug for provider reads and the database UUID for mission writes', async () => {
+    const { proposal } = configure('story-fixture', 'fixture/story');
+    const response = await request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
+    expect(response.status).toBe(201);
+    expect(readFinding).toHaveBeenCalledWith('story-fixture', subject);
+    expect(insert).toHaveBeenCalledWith(proposal);
+    expect(response.body).toMatchObject({ missionId: proposal.id, authority: 'proposal_only', mutationAuthorized: false });
+  });
+  it('preserves the project UUID and exact proposal identity on an identical replay', async () => {
+    const { proposal } = configure('story-fixture', 'fixture/story');
+    insert.mockResolvedValue({ error: { code: '23505' } });
+    const response = await request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ missionId: proposal.id, created: false, mutationAuthorized: false });
+  });
+  it('refuses an observation from a different repository before mission insertion', async () => {
+    const { finding } = configure('story-fixture', 'fixture/story');
+    readFinding.mockResolvedValue({ ...finding, repository: 'fixture/other' });
+    const response = await request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
+    expect(response.status).toBe(409);
+    expect(insert).not.toHaveBeenCalled();
+  });
+  it('uses the registered FCR slug for every Council read and does not execute Council', async () => {
+    const { finding, proposal } = configure('founder-control-room', 'jussray/founder-control-room');
+    const witness = { runId: 123, artifactId: 456, artifactDigest: 'sha256:' + 'd'.repeat(64), artifactName: 'fixture', runHeadSha: subject.baseSha, runAttempt: 1, source: 'github_actions_metadata', artifactBytesVerified: false, archiveVerificationJobPassed: true, focusedRegressionIndependentlyVerified: false, authorizesMerge: false, authorizesDeploy: false };
+    readArtifact.mockImplementation(async (key: string) => {
+      if (key !== 'founder-control-room') throw new Error('unmapped provider project');
+      return witness;
+    });
+    const response = await request(app()).post('/projects/founder-control-room/verification/codex-prepare-council').send({ ...subject, runId: 123 });
+    expect(response.status).toBe(200);
+    expect(readFinding.mock.calls).toEqual([['founder-control-room', subject], ['founder-control-room', subject]]);
+    expect(readArtifact).toHaveBeenCalledWith('founder-control-room', finding, 123);
+    expect(response.body).toMatchObject({ missionId: proposal.id, executionState: 'PREPARED_NOT_SENT', authorizesMerge: false, authorizesDeploy: false });
+    expect(insert).not.toHaveBeenCalled();
+  });
+  it('blocks a mismatched repository before reading Council artifact evidence', async () => {
+    const { finding } = configure('founder-control-room', 'jussray/founder-control-room');
+    readFinding.mockResolvedValue({ ...finding, repository: 'fixture/other' });
+    const response = await request(app()).post('/projects/founder-control-room/verification/codex-prepare-council').send({ ...subject, runId: 123 });
+    expect(response.status).toBe(409);
+    expect(readArtifact).not.toHaveBeenCalled();
+  });
+});

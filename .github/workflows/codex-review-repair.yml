@@ -32,6 +32,7 @@ on:
       - 'src/review/codexRepairArtifact*.ts'
       - 'src/http/routes/repositoryVerification.ts'
       - 'src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts'
+      - 'src/http/routes/__tests__/codexReviewProposal.integration.test.ts'
       - 'scripts/*codex_review_archive.py'
   pull_request:
     paths:
@@ -44,6 +45,7 @@ on:
       - 'src/review/codexRepairArtifact*.ts'
       - 'src/http/routes/repositoryVerification.ts'
       - 'src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts'
+      - 'src/http/routes/__tests__/codexReviewProposal.integration.test.ts'
       - 'scripts/*codex_review_archive.py'
 
 permissions:
@@ -81,7 +83,7 @@ jobs:
       - run: node --test scripts/codex-review-repair.test.mjs scripts/codex-review-intake.test.mjs
       - run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py
       - run: npm ci --no-audit --no-fund
-      - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts src/review/codexRepairArtifact.test.ts src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts
+      - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts src/review/codexRepairArtifact.test.ts src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts src/http/routes/__tests__/codexReviewProposal.integration.test.ts
 
   prepare:
     if: >-
