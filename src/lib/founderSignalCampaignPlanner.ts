@@ -174,7 +174,19 @@ export function planFounderSignalCampaign(raw: unknown) {
     }
     return { thesis: normalize(priorThesis), postUrl: priorUrl };
   });
-  const stale = past.some(p => p.thesis === normalize(thesis));
+  const normalizedThesis = normalize(thesis);
+  const exact = past.some(p => p.thesis === normalizedThesis);
+  // Conservative review signal only: token overlap is not semantic equivalence.
+  // Short theses need exact matches to avoid noisy holds on common words.
+  const candidateTokens = new Set(normalizedThesis.split(' ').filter(Boolean));
+  const near = !exact && past.some(p => {
+    const historicalTokens = new Set(p.thesis.split(' ').filter(Boolean));
+    if (candidateTokens.size < 5 || historicalTokens.size < 5) return false;
+    const shared = [...candidateTokens].filter(token => historicalTokens.has(token)).length;
+    const union = candidateTokens.size + historicalTokens.size - shared;
+    return shared >= 4 && shared / union >= 2 / 3;
+  });
+  const stale = exact || near;
   // Risk review is separate from factual verification. This classifier is deliberately
   // conservative and makes no claim to catch every reputational problem.
   const sensitivePublicClaim = /(?:\bguaranteed\b|\b(?:\d[\d,.]*\s+)?(?:customers?|users?|partners?|investors?|sales|revenue|funding|impressions|views)\b)/i
@@ -217,7 +229,7 @@ export function planFounderSignalCampaign(raw: unknown) {
     authoringGuidance: {
       provenance: 'Documented founder editorial blueprint; NOT a verified analysis of live historical posts',
       voice: ['direct', 'human', 'founder-led', 'specific', 'technically clear', 'no inflated claims'],
-      antiRepetition: stale ? 'Exact recent thesis repeated: create a meaningfully new angle' : 'No exact recent thesis collision in provided provenance records',
+      antiRepetition: exact ? 'Exact recent thesis repeated: create a meaningfully new angle' : near ? 'Lexical near-duplicate: human review required; meaning is not verified' : 'No exact or lexical near-duplicate detected in supplied records; semantic novelty remains unverified',
       oneStructuredAiAction: true,
       noExtraSeparateFutureYouOrPlatformAiJobs: true,
     },
