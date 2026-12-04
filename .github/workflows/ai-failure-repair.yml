@@ -50,6 +50,45 @@ jobs:
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
           node --test scripts/verify-ai-repair-payment-route.test.mjs
 
+  explain-workflow-run:
+    name: Explain AI repair eligibility (no release proof)
+    if: github.event_name == 'workflow_run'
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    permissions: {}
+    steps:
+      - name: Record why the repair lane did or did not start
+        env:
+          UPSTREAM_CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          UPSTREAM_EVENT: ${{ github.event.workflow_run.event }}
+          UPSTREAM_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          UPSTREAM_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [[ -z "$UPSTREAM_CONCLUSION" || -z "$UPSTREAM_EVENT" || -z "$UPSTREAM_BRANCH" || -z "$UPSTREAM_REPOSITORY" ]]; then
+            reason=UPSTREAM_METADATA_MISSING
+          elif [[ "$UPSTREAM_CONCLUSION" != failure ]]; then
+            reason=UPSTREAM_NOT_FAILED
+          elif [[ "$UPSTREAM_EVENT" != push ]]; then
+            reason=UPSTREAM_NOT_PUSH
+          elif [[ "$UPSTREAM_BRANCH" != main ]]; then
+            reason=UPSTREAM_NOT_MAIN
+          elif [[ "$UPSTREAM_REPOSITORY" != "$GITHUB_REPOSITORY" ]]; then
+            reason=UPSTREAM_NOT_SAME_REPOSITORY
+          else
+            reason=ELIGIBLE_FOR_EXACT_HEAD_CHECK
+          fi
+
+          # Do not print upstream payloads or use this step to authorize repair.
+          {
+            printf '## AI repair eligibility\n\n'
+            printf -- '- Reason: `%s`\n' "$reason"
+            printf -- '- Repair executed: no (diagnostic only)\n'
+            printf -- '- Release proof: none\n'
+            printf -- '- The repair job independently checks the current main SHA and attempt limit.\n'
+          } >> "$GITHUB_STEP_SUMMARY"
+
   prepare:
     name: Bind exact failed CI receipt
     if: >-
