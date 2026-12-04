@@ -1617,6 +1617,30 @@
       ]
     },
     {
+      "path": "public/_worker.js",
+      "claims": [
+        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml [secrets].optional` must keep `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as separate provider-held, project-scoped read credentials; neither may become a public `[vars]` value, a shared portfolio token, or deployment proof, and source declaration does not establish that either credential is installed or live."
+      ]
+    },
+    {
+      "path": "docs/SECRETS.md",
+      "claims": [
+        "`docs/SECRETS.md` must document `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` as an Actions-side, least-privilege, non-mutating Cloudflare Access verification credential distinct from Worker runtime and deployment credentials; documenting its name does not prove presence, validity, scope, or provider acceptance."
+      ]
+    },
+    {
+      "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
+      "claims": [
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must enumerate the registered public portfolio MCP bridge paths, require explicit Pages-edge allowlisting aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`, and forbid wildcard `/mcp/portfolio/*` forwarding; source alignment is not live Cloudflare routing or authentication proof."
+      ]
+    },
+    {
       "path": ".github/workflows/project-adapter-freshness.yml",
       "claims": [
         "The scheduled incident triage must retain the existing exact-head freshness verifier and tests, consume its same-run receipt, and require the explicit FCR_ADAPTER_TRIAGE_ENABLED variable on trusted main before issue mutations. Current main's newer adapter pins and bounded read-only portfolio audit rate-limit circuit are retained."

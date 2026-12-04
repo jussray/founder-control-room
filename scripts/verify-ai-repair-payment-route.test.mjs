@@ -75,13 +75,19 @@ test('empty candidates have no route', (t) => {
   assert.equal(result.stdout, '');
 });
 
-test('both write steps require the ordinary route, which uses the trusted failed head', async () => {
+test('all repair routes produce review-only local commits without remote write credentials', async () => {
   const { readFile } = await import('node:fs/promises');
   const workflow = await readFile(new URL('../.github/workflows/ai-failure-repair.yml', import.meta.url), 'utf8');
-  for (const step of ['Mint repository-scoped GitHub App write token', 'Commit and push only the verified repair']) {
-    assert.ok(workflow.includes(`- name: ${step}\n        if: steps.repair-route.outputs.disposition == 'ordinary-code'\n`));
-  }
+  assert.doesNotMatch(workflow, /git push|Mint repository-scoped GitHub App write token|actions\/create-github-app-token/);
+  assert.match(workflow, /Commit verified candidate locally for independent review/);
+  assert.match(workflow, /cmp \.repair\/pre-test\.patch \.repair\/staged\.patch/);
   assert.match(workflow, /git show "\$FAILED_SHA:scripts\/verify-ai-repair-payment-route\.mjs"/);
   assert.match(workflow, /if: steps\.repair-route\.outputs\.disposition == 'review-required'/);
   assert.match(workflow, /livePaymentVerified:false,mainWritten:false/);
+  assert.match(workflow, /state:"LOCAL_REPAIR_AWAITING_REVIEW"/);
+  for (const claim of ['remoteCommitVerified','mainWritten','independentReviewVerified','councilApproved','executiveApproved','authorizesMerge','authorizesDeploy','productionVerified']) {
+    assert.ok(workflow.includes(`${claim}:false`));
+  }
+  assert.match(workflow, /freshExactHeadCiRequired:true/);
+  assert.match(workflow, /\.repair\/review-candidate\.patch/);
 });
