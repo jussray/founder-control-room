@@ -9,6 +9,7 @@ import type { ControlRoomWorkerEnv } from '../handler.js';
 import {
   BIP_PROOF_OIDC_AUDIENCE,
   aggregateGitHubChecks,
+  reconcileBipActionsChecks,
   handleBipControlRoomProofIngress,
   verifyGitHubActionsOidc,
   verifyBipProofAgainstGitHub,
@@ -316,5 +317,40 @@ describe('Bip federation observation parity', () => {
   it('does not permit embedded positive evidence in a conservative unknown receipt', () => {
     const source = validateFederatedProofReceipt({ ...proof(), state: 'unknown' });
     expect(() => verifyBipProofAgainstGitHub(source, passed)).toThrow('bip_proof_evidence_state_drift');
+  });
+});
+
+describe('Bip Actions job observation parity', () => {
+  const check = {
+    id: 7, name: 'CI', head_sha: SHA, status: 'pending',
+    app: { slug: 'github-actions' },
+    details_url: 'https://github.com/jussray/Sekret-Bip/actions/runs/12/job/34',
+  };
+  const job = { id: 34, run_id: 12, head_sha: SHA, status: 'completed', conclusion: 'success' };
+
+  it('reconciles delayed check status against a bound completed job', async () => {
+    const rows = await reconcileBipActionsChecks([check], SHA, async () => job);
+    expect(aggregateGitHubChecks(rows, SHA)).toMatchObject({ state: 'passed', counts: { passed: 1 } });
+  });
+
+  it('preserves independently observed job failure', async () => {
+    const rows = await reconcileBipActionsChecks([check], SHA, async () => ({ ...job, conclusion: 'failure' }));
+    expect(aggregateGitHubChecks(rows, SHA)).toMatchObject({ state: 'failed', counts: { failed: 1 } });
+  });
+
+  it('refuses completion when the SHA, run, or job identity differs', async () => {
+    for (const override of [{ head_sha: 'b'.repeat(40) }, { id: 35 }, { run_id: 13 }]) {
+      const rows = await reconcileBipActionsChecks([check], SHA, async () => ({ ...job, ...override }));
+      expect(aggregateGitHubChecks(rows, SHA)).toMatchObject({ state: 'pending', counts: { running: 1 } });
+    }
+  });
+
+  it('does not trust a foreign URL, overwrite completed checks, or promote a failed lookup', async () => {
+    const foreign = { ...check, details_url: 'https://github.com/another/repo/actions/runs/12/job/34' };
+    const completed = { ...check, status: 'completed', conclusion: 'failure' };
+    const lookup = vi.fn().mockResolvedValue(job);
+    expect(await reconcileBipActionsChecks([foreign, completed], SHA, lookup)).toEqual([foreign, completed]);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await reconcileBipActionsChecks([check], SHA, async () => { throw new Error('offline'); })).toEqual([check]);
   });
 });
