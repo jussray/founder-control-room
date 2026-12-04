@@ -2,7 +2,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { requestTruthWeaverResearch } from './truthWeaverSpecialist.js';
 const token='a'.repeat(48);
 const input={project:'example',question:'What rules apply?',place:'Pennsylvania',shareWithModel:true};
-const envelope={schema:'juss/truthweaver-research-response@v1',project:'example',authority:'advisory-only',mutationAuthorized:false,research:{researchStatus:'PARTIAL',authority:{status:'NON-AUTHORIZING'}}};
+const observedAt=new Date().toISOString();
+const continuity={schema:'truth-weaver.continuity.v1',fingerprint:'b'.repeat(64),authority:'EVIDENCE_ONLY',authorizing:false,freshness:'FRESH',createdAt:observedAt,predecessor:null,staleReason:null};
+const envelope={schema:'juss/truthweaver-research-response@v1',project:'example',authority:'advisory-only',mutationAuthorized:false,research:{researchStatus:'PARTIAL',authority:{status:'NON-AUTHORIZING'},continuity,generatedAt:observedAt}};
 describe('TruthWeaver specialist client',()=>{
  it('does not send data without explicit consent or configured credential',async()=>{
   const fetcher=vi.fn();
@@ -14,7 +16,8 @@ describe('TruthWeaver specialist client',()=>{
   const fetcher=vi.fn(async()=>Response.json(envelope));
   const result=await requestTruthWeaverResearch(input,token,fetcher);
   expect(result.status).toBe(200);
-  expect(result.body).toEqual(envelope);
+  expect(result.body).toMatchObject(envelope);
+  expect(result.body).toMatchObject({evidenceReceipt:{researchStatus:'PARTIAL',authorizing:false,complianceVerified:false}});
   expect(fetcher).toHaveBeenCalledWith('https://truthweaver.jussco.company/api/internal/legal-research',expect.objectContaining({redirect:'error',method:'POST'}));
  });
  it('rejects mismatched scope, authority escalation and provider failure',async()=>{
