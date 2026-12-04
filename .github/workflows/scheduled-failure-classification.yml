@@ -1,0 +1,79 @@
+name: Scheduled Failure Classification
+on:
+  workflow_run:
+    workflows:
+      - "Se'kret Bip Adapter Freshness"
+      - Portfolio Project Adapter Freshness
+      - Juss & Co portfolio evidence sync
+      - Portfolio Actions and Stale Evidence Audit
+      - PR Hygiene
+    types: [completed]
+  pull_request:
+    paths:
+      - 'scripts/scheduled-failure-classification*.mjs'
+      - '.github/workflows/scheduled-failure-classification.yml'
+permissions:
+  contents: read
+concurrency:
+  group: scheduled-classification-${{ github.event.workflow_run.id || github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  classify:
+    if: github.event_name == 'pull_request' || (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - run: node --test scripts/scheduled-failure-classification*.test.mjs
+      - name: Classify without mutation
+        if: github.event_name == 'workflow_run'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
+          CURRENT_HEAD="$head" node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import {classify} from "./scripts/scheduled-failure-classification.mjs";
+            const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            console.log(JSON.stringify(classify(event.workflow_run, process.env.CURRENT_HEAD)));
+          '
+  observe-portfolio-retry:
+    if: >-
+      github.event_name == 'workflow_run' &&
+      github.repository == 'jussray/founder-control-room' &&
+      github.event.workflow_run.event == 'schedule' &&
+      github.event.workflow_run.name == 'Juss & Co portfolio evidence sync' &&
+      github.event.workflow_run.head_branch == 'main' &&
+      github.event.workflow_run.conclusion == 'success' &&
+      github.event.workflow_run.run_attempt > 1
+    permissions:
+      contents: read
+      actions: read
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Read exact retry evidence without mutation
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          node --input-type=module -e '
+            import {readFileSync} from "node:fs";
+            import {readScheduledRetryEvidence} from "./scripts/scheduled-failure-classification-readback.mjs";
+            const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
+            const read = async path => {
+              const result = await fetch("https://api.github.com" + path, {
+                headers: {authorization: "Bearer " + process.env.GH_TOKEN, accept: "application/vnd.github+json"},
+                redirect: "error", signal: AbortSignal.timeout(15000),
+              });
+              if (!result.ok) throw Error("GITHUB_READ_FAILED");
+              return result.json();
+            };
+            const receipt = await readScheduledRetryEvidence({eventRun:event.workflow_run,read});
+            console.log(JSON.stringify(receipt));
+            if (receipt.recovery !== "verified_workflow_recovery") process.exitCode = 1;
+          '

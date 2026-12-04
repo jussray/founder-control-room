@@ -8,6 +8,18 @@ import type {
 import { createAppAwareRepositoryProvider } from '../providers/RepositoryProviderFactory.js';
 import { supabase } from '../lib/supabaseClient.js';
 import {
+  listRecentOperatorExecutionContinuations,
+  readOperatorExecutionContinuation,
+  storeOperatorExecutionContinuation,
+} from '../lib/operatorExecutionContinuationStore.js';
+import {
+  createOperatorContinuityReceiptV2,
+  createOperatorExecutionContinuation,
+  type OperatorContinuityInputV2,
+  type OperatorExecutionContinuation,
+  type OperatorExecutionContinuationInput,
+} from '../lib/operatorContinuity.js';
+import {
   routeFcrSkills,
   type FcrSkillRouterAction,
 } from '../lib/fcrSkillRouter.js';
@@ -16,10 +28,11 @@ import { relayBetweenOperators } from '../lib/operatorRelayBridge.js';
 import { OperatorRelayDispatchError } from '../lib/operatorRelayDispatch.js';
 import { createServerOperatorRelayAdapters } from '../lib/operatorRelayModelProviders.js';
 import { OperatorRelayProviderBoundaryError } from '../lib/operatorRelayProvider.js';
-import { OPERATOR_RELAY_PEERS } from '../lib/operatorRelayConstants.js';
+import { OPERATOR_RELAY_PEERS, OPERATOR_RELAY_SOURCES } from '../lib/operatorRelayConstants.js';
 import type {
   RelayCapability,
   RelayOperatorId,
+  RelaySourceId,
   RelaySensitivity,
 } from '../lib/operatorRelay.js';
 
@@ -29,6 +42,9 @@ export const EXTERNAL_MCP_TOOL_NAMES = [
   'chief_preview_capability_plan',
   'fcr_list_projects',
   'fcr_get_current_truth',
+  'fcr_list_task_checkpoints',
+  'fcr_get_task_checkpoint',
+  'fcr_save_task_checkpoint',
   'fcr_audit_change_genealogy',
   'fcr_preview_skill_route',
   'fcr_relay_operator',
@@ -88,6 +104,9 @@ export interface ExternalMcpToolDependencies {
   listProjects?: (allowedProjects: ReadonlySet<string>) => Promise<unknown>;
   listCapabilities?: (projectSlug: string) => Promise<unknown>;
   getCurrentTruth?: (projectSlug: string) => Promise<unknown>;
+  listTaskCheckpoints?: (input: { projectSlug: string; limit: number }) => Promise<unknown>;
+  getTaskCheckpoint?: (input: { projectSlug: string; taskId: string }) => Promise<unknown>;
+  saveTaskCheckpoint?: (input: { projectSlug: string; continuation: OperatorExecutionContinuation }) => Promise<unknown>;
   auditChangeGenealogy?: (input: {
     projectSlug: string;
     limit: number;
@@ -105,7 +124,7 @@ export interface ExternalMcpToolDependencies {
     provider: string;
   }) => Promise<unknown> | unknown;
   relayOperator?: (input: {
-    fromOperator: RelayOperatorId;
+    fromOperator: RelaySourceId;
     toOperator: RelayOperatorId;
     capability: RelayCapability;
     goal: string;
@@ -119,6 +138,20 @@ export interface ExternalMcpToolDependencies {
 type JsonRecord = Record<string, unknown>;
 
 const TOOL_SET = new Set<string>(EXTERNAL_MCP_TOOL_NAMES);
+const PROJECT_READ_TOOL_ALLOWLISTS = new Map<string, ReadonlySet<string>>([
+  ['truth-compass', new Set([
+    'fcr_get_current_truth',
+    'fcr_list_task_checkpoints',
+    'fcr_get_task_checkpoint',
+    'fcr_audit_change_genealogy',
+  ])],
+  ['solcontinuity', new Set(['fcr_get_current_truth'])],
+]);
+function toolAllowedForProjects(name: string, projects?: ReadonlySet<string>): boolean {
+  const project = projects?.size === 1 ? [...projects][0] : undefined;
+  const allowlist = project ? PROJECT_READ_TOOL_ALLOWLISTS.get(project) : undefined;
+  return TOOL_SET.has(name) && (!allowlist || allowlist.has(name));
+}
 const READ_ONLY_ROUTE_ACTIONS = new Set<FcrSkillRouterAction>([
   'inspect',
   'plan',
@@ -126,6 +159,7 @@ const READ_ONLY_ROUTE_ACTIONS = new Set<FcrSkillRouterAction>([
   'draft',
 ]);
 const RELAY_OPERATORS = new Set<RelayOperatorId>(OPERATOR_RELAY_PEERS);
+const RELAY_SOURCES = new Set<RelaySourceId>(OPERATOR_RELAY_SOURCES);
 const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'review', 'implement']);
 const RELAY_SENSITIVITIES = new Set<RelaySensitivity>(['public', 'internal']);
 const FULL_SHA = /^[0-9a-f]{40}$/i;
@@ -218,6 +252,12 @@ function relayOperator(value: unknown, field: string): RelayOperatorId {
   return operator;
 }
 
+function relaySourceOperator(value: unknown, field: string): RelaySourceId {
+  const operator = text(value, field, 40) as RelaySourceId;
+  if (!RELAY_SOURCES.has(operator)) throw new Error(`${field} is not an allowed relay source identity`);
+  return operator;
+}
+
 function relayCapability(value: unknown): RelayCapability {
   const capability = text(value, 'capability', 40) as RelayCapability;
   if (!RELAY_CAPABILITIES.has(capability)) {
@@ -234,7 +274,7 @@ function relaySensitivity(value: unknown): RelaySensitivity {
   return sensitivity;
 }
 
-function configuredOperatorClientMap(env: NodeJS.ProcessEnv): Map<string, RelayOperatorId> {
+function configuredOperatorClientMap(env: NodeJS.ProcessEnv): Map<string, RelaySourceId> {
   const raw = env.FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP?.trim();
   if (!raw) return new Map();
   let parsed: unknown;
@@ -244,15 +284,15 @@ function configuredOperatorClientMap(env: NodeJS.ProcessEnv): Map<string, RelayO
     throw new Error('FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP must be valid JSON');
   }
   if (!isRecord(parsed)) throw new Error('FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP must be an object');
-  const entries: Array<[string, RelayOperatorId]> = [];
+  const entries: Array<[string, RelaySourceId]> = [];
   for (const [clientId, value] of Object.entries(parsed)) {
     if (!clientId.trim()) throw new Error('operator client mapping contains an empty client id');
-    entries.push([clientId.trim(), relayOperator(value, 'mapped operator')]);
+    entries.push([clientId.trim(), relaySourceOperator(value, 'mapped operator')]);
   }
   return new Map(entries);
 }
 
-function sourceOperatorForIdentity(identity: ExternalMcpIdentity, env: NodeJS.ProcessEnv): RelayOperatorId {
+function sourceOperatorForIdentity(identity: ExternalMcpIdentity, env: NodeJS.ProcessEnv): RelaySourceId {
   if (identity.authMode !== 'oauth') {
     throw new Error('operator relay requires OAuth-bound client identity');
   }
@@ -292,6 +332,48 @@ async function projectRow(slug: string) {
     status: string;
     risk_level: string;
     updated_at: string;
+  };
+}
+
+async function defaultListTaskCheckpoints(input: { projectSlug: string; limit: number }) {
+  const project = await projectRow(input.projectSlug);
+  if (!project.repo_identifier) throw new Error('Project has no registered repository');
+  return listRecentOperatorExecutionContinuations(project.slug, project.repo_identifier, input.limit);
+}
+
+async function defaultGetTaskCheckpoint(input: { projectSlug: string; taskId: string }) {
+  const project = await projectRow(input.projectSlug);
+  if (!project.repo_identifier) throw new Error('Project has no registered repository');
+  const continuation = await readOperatorExecutionContinuation(
+    project.slug, project.repo_identifier, input.taskId,
+  );
+  const invalidated = continuation?.invalidatedAt !== null && continuation !== null;
+  return {
+    found: continuation !== null,
+    continuation,
+    resumeState: continuation === null ? 'NOT_FOUND' : invalidated ? 'INVALID' : 'REVALIDATE',
+    resumeAllowed: false,
+    revalidationRequired: continuation !== null,
+    currentEvidenceVerified: false,
+    executionAuthorityFromHandoff: false,
+  };
+}
+
+async function defaultSaveTaskCheckpoint(input: { projectSlug: string; continuation: OperatorExecutionContinuation }) {
+  const project = await projectRow(input.projectSlug);
+  if (!project.repo_identifier || project.repo_identifier.toLowerCase() !== input.continuation.observation.repositoryFullName.toLowerCase()) {
+    throw new Error('Checkpoint repository does not match registered project');
+  }
+  const { disposition, stored } = await storeOperatorExecutionContinuation(input.continuation);
+  return {
+    disposition, recordId: stored.id, taskId: stored.record.taskId,
+    observedAt: stored.record.observation.observedAt,
+    status: 'PERSISTED_NOT_REVALIDATED' as const,
+    taskState: stored.record.taskState ?? 'ACTIVE',
+    sourceOperator: stored.record.sourceOperator ?? null,
+    destinationOperator: stored.record.destinationOperator ?? null,
+    currentEvidenceVerified: false as const,
+    executionAuthorityFromHandoff: false as const,
   };
 }
 
@@ -392,10 +474,121 @@ async function defaultListCapabilities(slug: string) {
   };
 }
 
+type TruthWeaverLegalReceipt = {
+  schema: 'juss/legal-evidence-receipt@v1';
+  project: string;
+  source: 'truth-weaver';
+  researchStatus: 'VERIFIED_SOURCES' | 'PARTIAL' | 'JURISDICTION UNKNOWN' | 'LIVE_RETRIEVAL_UNAVAILABLE';
+  fingerprint: string;
+  freshness: 'FRESH' | 'STALE' | 'UNBOUND';
+  observedAt: string;
+  authorizing: false;
+  complianceVerified: false;
+};
+
+export function parseTruthWeaverEvidenceReference(value: unknown, project: string): { receipt: TruthWeaverLegalReceipt; claimRevision: number } | null {
+  if (typeof value !== 'string' || !PROJECT_SLUG.test(project)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'truthweaver:' || url.hostname !== 'sha256' ||
+      url.username || url.password || url.port || url.hash) return null;
+  const fingerprint = url.pathname.startsWith('/') ? url.pathname.slice(1) : '';
+  const keys = [...url.searchParams.keys()].sort();
+  if (!/^[a-f0-9]{64}$/.test(fingerprint) || /^0+$/.test(fingerprint) ||
+      keys.join(',') !== 'claimRevision,freshness,observedAt,status' ||
+      url.searchParams.getAll('freshness').length !== 1 ||
+      url.searchParams.getAll('observedAt').length !== 1 ||
+      url.searchParams.getAll('status').length !== 1 ||
+      url.searchParams.getAll('claimRevision').length !== 1) return null;
+  const researchStatus = url.searchParams.get('status');
+  const freshness = url.searchParams.get('freshness');
+  const observedAt = url.searchParams.get('observedAt');
+  const claimRevision = Number(url.searchParams.get('claimRevision'));
+  if (!Number.isSafeInteger(claimRevision) || claimRevision < 1 || !researchStatus || !['VERIFIED_SOURCES','PARTIAL','JURISDICTION UNKNOWN','LIVE_RETRIEVAL_UNAVAILABLE'].includes(researchStatus) ||
+      !freshness || !['FRESH','STALE','UNBOUND'].includes(freshness) || !observedAt) return null;
+  const observedTime = Date.parse(observedAt);
+  if (!Number.isFinite(observedTime) || observedTime <= 0 ||
+      new Date(observedTime).toISOString() !== observedAt || observedTime > Date.now()) return null;
+  return {
+    receipt: {
+      schema: 'juss/legal-evidence-receipt@v1',
+      project,
+      source: 'truth-weaver',
+      researchStatus: researchStatus as TruthWeaverLegalReceipt['researchStatus'],
+      fingerprint,
+      freshness: freshness as TruthWeaverLegalReceipt['freshness'],
+      observedAt,
+      authorizing: false,
+      complianceVerified: false,
+    },
+    claimRevision,
+  };
+}
+
+async function listTruthWeaverLegalEvidence(projectId: string, projectSlug: string) {
+  const { data: claims, error: claimsError } = await supabase
+    .from('truth_claims')
+    .select('id,revision')
+    .eq('project_id', projectId)
+    .order('updated_at', { ascending: false })
+    .limit(100);
+  if (claimsError) throw new Error(`legal_evidence_claims_failed:${claimsError.message}`);
+  const claimRows = claims ?? [];
+  const claimIds = claimRows.map((claim) => claim.id).filter((id): id is string => typeof id === 'string');
+  if (claimIds.length === 0) return { receipts: [], rejectedCount: 0 };
+
+  const { data: links, error: linksError } = await supabase
+    .from('truth_claim_evidence')
+    .select('claim_id,evidence_id,relation')
+    .in('claim_id', claimIds)
+    .eq('relation', 'context')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (linksError) throw new Error(`legal_evidence_links_failed:${linksError.message}`);
+  const linkRows = links ?? [];
+  const evidenceIds = [...new Set(linkRows.map((link) => link.evidence_id).filter((id): id is string => typeof id === 'string'))];
+  if (evidenceIds.length === 0) return { receipts: [], rejectedCount: 0 };
+
+  const { data: evidenceRows, error: evidenceError } = await supabase
+    .from('evidence')
+    .select('id,project_id,kind,status,provider,details_ref,created_at')
+    .in('id', evidenceIds)
+    .eq('project_id', projectId)
+    .eq('kind', 'legal_research_receipt')
+    .eq('status', 'pending')
+    .eq('provider', 'legal')
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (evidenceError) throw new Error(`legal_evidence_read_failed:${evidenceError.message}`);
+  const evidenceById = new Map((evidenceRows ?? []).map((evidence) => [evidence.id, evidence]));
+  const claimById = new Map(claimRows.map((claim) => [claim.id, claim]));
+  const receipts: JsonRecord[] = [];
+  let rejectedCount = 0;
+  for (const link of linkRows) {
+    const evidence = evidenceById.get(link.evidence_id);
+    const claim = claimById.get(link.claim_id);
+    if (!evidence || !claim) continue;
+    const parsedReference = parseTruthWeaverEvidenceReference(evidence.details_ref, projectSlug);
+    if (!parsedReference) { rejectedCount += 1; continue; }
+    receipts.push({
+      claimId: link.claim_id,
+      claimRevision: parsedReference.claimRevision,
+      currentClaimRevision: claim.revision,
+      evidenceId: evidence.id,
+      evidenceStatus: evidence.status,
+      relation: link.relation,
+      createdAt: evidence.created_at,
+      receipt: parsedReference.receipt,
+    });
+    if (receipts.length >= 20) break;
+  }
+  return { receipts, rejectedCount };
+}
+
 async function defaultGetCurrentTruth(slug: string) {
   const evidence = await capabilityEvidence(slug);
   const project = evidence.project;
-  const [runs, findings, manifest] = await Promise.all([
+  const [runs, findings, manifest, legalEvidence] = await Promise.all([
     supabase
       .from('repository_verification_runs')
       .select('id,source,repository_provider,repository_identifier,branch,commit_sha,manifest_hash,overall_status,signature_verified,scanned_at,received_at')
@@ -415,6 +608,7 @@ async function defaultGetCurrentTruth(slug: string) {
       .order('observed_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    listTruthWeaverLegalEvidence(project.id, project.slug),
   ]);
 
   const firstError = runs.error ?? findings.error ?? manifest.error;
@@ -457,6 +651,9 @@ async function defaultGetCurrentTruth(slug: string) {
       observedAt: manifest.data.observed_at,
     } : null,
     capabilities: evidence.capabilities,
+    legalEvidence: legalEvidence.receipts,
+    legalEvidenceRejectedCount: legalEvidence.rejectedCount,
+    legalEvidenceBoundary: { domain: 'world', complianceVerified: false, actionAuthority: false },
     findings: openFindings.map((finding) => ({
       fingerprint: finding.fingerprint,
       category: finding.category,
@@ -619,9 +816,15 @@ async function defaultRecordEvidence(
   };
 }
 
-export function externalMcpToolDefinitions(): JsonRecord[] {
+export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>): JsonRecord[] {
   const readAnnotations = {
     readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  };
+  const checkpointAnnotations = {
+    readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: false,
@@ -632,7 +835,7 @@ export function externalMcpToolDefinitions(): JsonRecord[] {
     idempotentHint: false,
     openWorldHint: true,
   };
-  return [
+  const definitions: JsonRecord[] = [
     {
       name: 'chief_audit_repository',
       title: 'Audit repository evidence with Chief',
@@ -703,6 +906,63 @@ export function externalMcpToolDefinitions(): JsonRecord[] {
       annotations: readAnnotations,
     },
     {
+      name: 'fcr_list_task_checkpoints',
+      title: 'Find recent shared FCR work checkpoints',
+      description: 'Discover only recent reference-only task checkpoints for a granted project, using the existing founder-only continuity ledger. A bounded historical scan is not proof of current progress or complete coverage.',
+      inputSchema: {
+        type: 'object', additionalProperties: false, required: ['projectId'],
+        properties: {
+          projectId: { type: 'string', minLength: 1, maxLength: 120 },
+          limit: { type: 'integer', minimum: 1, maximum: 20, default: 10 },
+        },
+      },
+      annotations: readAnnotations,
+    },
+    {
+      name: 'fcr_get_task_checkpoint',
+      title: 'Resume an existing FCR task checkpoint',
+      description: 'Read one reference-only saved task continuation from an authorized project. Historical context never grants execution, current evidence, or a founder approval.',
+      inputSchema: {
+        type: 'object', additionalProperties: false, required: ['projectId', 'taskId'],
+        properties: {
+          projectId: { type: 'string', minLength: 1, maxLength: 120 },
+          taskId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$' },
+        },
+      },
+      annotations: readAnnotations,
+    },
+    {
+      name: 'fcr_save_task_checkpoint',
+      title: 'Save reference-only FCR task progress',
+      description: 'Persist a non-authorizing historical checkpoint in the existing founder-only continuity ledger. Requires founder-bound OAuth and a granted project. No merge, deploy, execution or approval authority.',
+      inputSchema: {
+        type: 'object', additionalProperties: false, required: ['projectId', 'destinationOperator', 'continuationInput'],
+        properties: {
+          projectId: { type: 'string', minLength: 1, maxLength: 120 },
+          destinationOperator: { type: 'string', enum: [...OPERATOR_RELAY_SOURCES] },
+          continuationInput: {
+            type: 'object', additionalProperties: false,
+            required: ['sourceMode', 'taskId', 'intentRef', 'contextRefs', 'completedSteps', 'remainingStepIds', 'nextActionRef', 'pendingDecisionRefs', 'observation'],
+            properties: {
+              sourceMode: { type: 'string', enum: ['chat', 'work'] },
+              taskState: { type: 'string', enum: ['ACTIVE', 'RESULT_SUBMITTED', 'VERIFIED', 'CLOSED'] },
+              resultRef: { type: ['string', 'null'], maxLength: 256 },
+              verificationRefs: { type: 'array', maxItems: 40, items: { type: 'string', maxLength: 256 } },
+              taskId: { type: 'string', pattern: '^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$' },
+              intentRef: { type: 'string' },
+              contextRefs: { type: 'array', maxItems: 40, items: { type: 'string' } },
+              completedSteps: { type: 'array', maxItems: 40, items: { type: 'object' } },
+              remainingStepIds: { type: 'array', maxItems: 40, items: { type: 'string' } },
+              nextActionRef: { type: ['string', 'null'] },
+              pendingDecisionRefs: { type: 'array', maxItems: 40, items: { type: 'string' } },
+              observation: { type: 'object', description: 'OperatorContinuityInputV2; the server computes fingerprints and validates opaque source references.' },
+            },
+          },
+        },
+      },
+      annotations: checkpointAnnotations,
+    },
+    {
       name: 'fcr_audit_change_genealogy',
       title: 'Audit recent GitHub change genealogy',
       description:
@@ -769,10 +1029,13 @@ export function externalMcpToolDefinitions(): JsonRecord[] {
       annotations: relayAnnotations,
     },
   ];
+  return allowedProjects?.size === 1 && PROJECT_READ_TOOL_ALLOWLISTS.has([...allowedProjects][0])
+    ? definitions.filter((tool) => typeof tool.name === 'string' && toolAllowedForProjects(tool.name, allowedProjects))
+    : definitions;
 }
 
-export function isExternalMcpToolName(value: unknown): value is ExternalMcpToolName {
-  return typeof value === 'string' && TOOL_SET.has(value);
+export function isExternalMcpToolName(value: unknown, allowedProjects?: ReadonlySet<string>): value is ExternalMcpToolName {
+  return typeof value === 'string' && toolAllowedForProjects(value, allowedProjects);
 }
 
 export function createExternalMcpToolExecutor(
@@ -789,6 +1052,9 @@ export function createExternalMcpToolExecutor(
   const listProjects = overrides.listProjects ?? defaultListProjects;
   const listCapabilities = overrides.listCapabilities ?? defaultListCapabilities;
   const getCurrentTruth = overrides.getCurrentTruth ?? defaultGetCurrentTruth;
+  const listTaskCheckpoints = overrides.listTaskCheckpoints ?? defaultListTaskCheckpoints;
+  const getTaskCheckpoint = overrides.getTaskCheckpoint ?? defaultGetTaskCheckpoint;
+  const saveTaskCheckpoint = overrides.saveTaskCheckpoint ?? defaultSaveTaskCheckpoint;
   const auditChangeGenealogy = overrides.auditChangeGenealogy
     ?? ((input) => defaultAuditChangeGenealogy(input, env));
   const previewCapabilityPlan = overrides.previewCapabilityPlan
@@ -856,6 +1122,60 @@ export function createExternalMcpToolExecutor(
       noUnexpectedKeys(input.arguments, ['projectId'], input.name);
       receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
       result = await getCurrentTruth(receiptProject);
+    } else if (input.name === 'fcr_list_task_checkpoints') {
+      noUnexpectedKeys(input.arguments, ['projectId', 'limit'], input.name);
+      receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
+      result = await listTaskCheckpoints({
+        projectSlug: receiptProject,
+        limit: boundedInteger(input.arguments.limit, 'limit', 1, 20, 10),
+      });
+    } else if (input.name === 'fcr_get_task_checkpoint') {
+      noUnexpectedKeys(input.arguments, ['projectId', 'taskId'], input.name);
+      receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
+      const taskId = text(input.arguments.taskId, 'taskId', 128);
+      if (!/^[A-Za-z0-9][A-Za-z0-9_.:/-]{0,127}$/.test(taskId)) {
+        throw new Error('taskId must be a bounded task identifier');
+      }
+      result = await getTaskCheckpoint({ projectSlug: receiptProject, taskId });
+    } else if (input.name === 'fcr_save_task_checkpoint') {
+      if (input.identity.authMode !== 'oauth') throw new Error('Saving a task checkpoint requires founder-bound OAuth');
+      noUnexpectedKeys(input.arguments, ['projectId', 'destinationOperator', 'continuationInput'], input.name);
+      receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
+      if (!isRecord(input.arguments.continuationInput)) throw new Error('continuationInput must be an object');
+      const checkpoint = input.arguments.continuationInput as unknown as OperatorExecutionContinuationInput;
+      if (!isRecord(checkpoint.observation)) throw new Error('checkpoint observation must be an object');
+      const observation = createOperatorContinuityReceiptV2(checkpoint.observation as OperatorContinuityInputV2);
+      const sourceOperator = sourceOperatorForIdentity(input.identity, env);
+      const destinationOperator = relaySourceOperator(input.arguments.destinationOperator, 'destinationOperator');
+      const taskState = checkpoint.taskState ?? 'ACTIVE';
+      const prior = await getTaskCheckpoint({ projectSlug: receiptProject, taskId: text(checkpoint.taskId, 'taskId', 128) });
+      const priorRecord = isRecord(prior) && isRecord(prior.continuation) && isRecord(prior.continuation.record)
+        ? prior.continuation.record as unknown as OperatorExecutionContinuation
+        : null;
+      const closedAt = taskState === 'CLOSED'
+        ? priorRecord?.taskState === 'CLOSED' && priorRecord.closedAt
+          ? priorRecord.closedAt
+          : new Date().toISOString()
+        : null;
+      const continuation = createOperatorExecutionContinuation({
+        ...checkpoint,
+        sourceOperator,
+        destinationOperator,
+        taskState,
+        resultRef: taskState === 'ACTIVE' ? null : checkpoint.resultRef ?? priorRecord?.resultRef ?? null,
+        resultSubmittedByOperator: taskState === 'ACTIVE' ? null
+          : taskState === 'RESULT_SUBMITTED' ? sourceOperator
+            : priorRecord?.resultSubmittedByOperator ?? null,
+        verificationRefs: taskState === 'VERIFIED' ? checkpoint.verificationRefs ?? []
+          : taskState === 'CLOSED' ? priorRecord?.verificationRefs ?? [] : [],
+        verifiedByOperator: taskState === 'VERIFIED' ? sourceOperator
+          : taskState === 'CLOSED' ? priorRecord?.verifiedByOperator ?? null : null,
+        closedAt,
+        observation,
+      });
+      if (continuation.observation.projectSlug !== receiptProject) throw new Error('Checkpoint project does not match caller grant');
+      evidenceRisk = 'external_side_effect';
+      result = await saveTaskCheckpoint({ projectSlug: receiptProject, continuation });
     } else if (input.name === 'fcr_audit_change_genealogy') {
       noUnexpectedKeys(input.arguments, ['projectId', 'limit', 'includeComments', 'includeDiff'], input.name);
       receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
@@ -968,11 +1288,13 @@ export function createExternalMcpToolExecutor(
     });
 
     const relay = input.name === 'fcr_relay_operator';
+    const checkpointWrite = input.name === 'fcr_save_task_checkpoint';
     return {
       data: result,
       receipt,
       governanceBoundary: {
-        readOrPreviewOnly: !relay,
+        readOrPreviewOnly: !relay && !checkpointWrite,
+        internalCheckpointPersistenceOnly: checkpointWrite,
         externalProviderCall: relay ? relayExternalProviderCall : false,
         mutationAuthority: false,
         executionAllowed: false,

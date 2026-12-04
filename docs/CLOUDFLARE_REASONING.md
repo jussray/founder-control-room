@@ -1,5 +1,20 @@
 # Cloudflare Reasoning Contract
 
+## External discovery verification
+
+The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
+
+## November 20, 2026 — Pages public root does not become the post-login founder destination
+
+`public/_worker.js` must route safe public `/` navigations to Pages assets, continue serving `/welcome` as the separate login page, and pass API-owned callback HTML/scripts through the verified `FCR_API` service identity boundary. The callback client (`src/http/routes/onboardingAssets/callbackJs.ts`) must clear one-time URL credentials and complete same-origin session verification before navigating to `/control-room/`; the pending OAuth consent redirect remains separate and takes precedence. Neither a local Pages fixture, a public landing page, nor successful browser redirects prove founder authorization, current Cloudflare bindings or a deployed Worker SHA. Exact-head and real provider/browser checks remain release gates.
+
+## November 18, 2026 — founder-only ULTRATHINK distribution read consumer (source-only)
+
+`src/http/routes/founderOsSkills.ts` now mounts `GET /founder-os/distribution/skills` behind the existing `requireFounder` authorization. It requests only the fixed `juss-distribution` skill inventory using `FCR_DISTRIBUTION_READ_TOKEN`, a server-held secret declared **optional** in `wrangler.worker.toml`. The route rejects missing credentials, upstream non-200 responses, stale cache, malformed payloads, and repository or skill SHA mismatches against the deployment-owned `FCR_DISTRIBUTION_EXPECTED_SHA` (candidate release pin `751236e5b2ab4449af50fd4b91cc2b85867be091`, pending coordinated rollout). Missing or malformed pins block the feature before the upstream request. Neither request input nor the upstream response may select the expected revision. Its success response contains only skill names, repository provenance, and the kernel status, never raw skill bodies or the token; it grants neither execution authority nor founder canonicalization.
+
+The credential has **not** been provisioned to the FCR Worker, so authenticated HTTP 200 and production UI/runtime behaviour are **not verified**. No FCR Worker deployment, secret rotation, Council Bus transport, or founder approval policy was changed by this source implementation. The source pin must be reviewed explicitly before adopting future ULTRATHINK commits.
+
+
 ## November 15, 2026 — exact-commit Worker version tag readback (candidate)
 
 Reasoning about which commit the production Worker runs must not rely on the `/version` `gitSha` runtime marker alone. Candidate `.github/workflows/deploy.yml` tags each production Worker version with the exact approved SHA (`--tag`) and fails the deploy job unless provider readback shows the newest deployment routing 100% to one version whose `workers/tag` equals it (`scripts/worker-deployment-version-tag.mjs`). A matching tag shows only the commit recorded on the provider version. It does not show runtime behaviour, the Pages binding, or secret state. No deploy was run for this change. A read-only audit on November 15, 2026 observed that no existing version carries a tag, message or commit SHA.
@@ -337,6 +352,12 @@ npx playwright test e2e/cloudflare-reasoning.spec.ts
 
 The browser/API suite verifies the public-safe contract, founder protection, absence of credential leakage, presence of the implementation stack, and absence of an accidental deployment endpoint. Unit tests verify exact-commit reasoning, stale evidence, duplicate authority, authentication failures, runtime failure, rollback preparation, first-principles deletion/simplification output, and approval boundaries.
 
+## Deploy authority credential-shape and secret-name receipts
+
+The canonical manual `Deploy` workflow has one `authority-gate`. Its bounded preflight writes a credential-shape classification to `$RUNNER_TEMP/fcr-deploy-credential-shape.json` before attempting a provider-held Worker secret-name readback at `$RUNNER_TEMP/fcr-worker-secret-names.json`. The latter is a Cloudflare-provided list of names only; neither artifact should include credential values. The gate's unconditional artifact-upload step retains files that exist for 90 days, including when preflight exits unsuccessfully. If there are no files because execution stopped earlier, GitHub emits a missing-file warning rather than claiming successful evidence capture.
+
+A credential-transport failure is not proof that a provider secret is absent. Names-only readback, workflow YAML validity, preview deployment, and exact-head CI each establish different evidence. Only a separately authorized manual production dispatch and observed artifact readback can prove this upload occurred in a real authority run. This observability change does not add a second deploy path, mutate Cloudflare configuration, or authorize secret rotation.
+
 ## OAuth consent browser-origin boundary
 
 For an external connector's authorization request, the Pages edge redirects only www consent GET navigation to canonical `https://foundercontrolroom.org/oauth/consent`, preserving the query string. On the apex, Pages forwards the consent GET, API-owned assets, and protected consent POST through its existing `FCR_API` service binding without changing the browser origin. The browser's host-only founder cookie and same-tab authorization ID therefore remain on the configured Pages origin; the API service still performs authentication, CSRF enforcement, and the server-to-Supabase consent request. Pages must never serve the consent assets from public `ASSETS` or mint its own founder authority. Full acceptance requires current Supabase OAuth settings, Access routing readback, a real authenticated consent decision, and a subsequent scoped MCP tool receipt; source testing is not deployment proof.
@@ -344,6 +365,8 @@ For an external connector's authorization request, the Pages edge redirects only
 ## Production Deploy parser recovery and authority boundary (2026-11-04 candidate)
 
 `deploy.yml` includes a Python gate that compares the provider-observed Cloudflare Worker secret names with `wrangler.worker.toml`'s required-name registry without reading credential values. The parser must stay correctly indented within the GitHub Actions script; otherwise GitHub rejects the workflow itself and production dispatch can fail with HTTP 422 before the authority gate executes. PR #1067 repairs that syntax error and documents the distinction between candidate source and observed release. Production readiness still requires the accepted exact-commit workflow, a separate founder authorization receipt, successful gated dispatch, and direct Worker plus Pages `/version` identity readback. A successful Pages deployment or a present secret binding name cannot substitute for those observations.
+
+Browser-origin recognition follows the same separation. `FOUNDER_ALLOWED_ORIGINS` in `wrangler.worker.toml` recognizes exactly two browser origins, `https://foundercontrolroom.org` and `https://checkout.foundercontrolroom.org`, and the production deploy-authority verifier pins that exact value. Adding the checkout subdomain in source does not prove the origin is deployed, Access-routed, or serving live traffic; those remain provider-readback questions.
 
 ## Post-deploy reconciliation tolerance (2026-11-05 candidate)
 
@@ -358,3 +381,21 @@ The production Cloudflare credential diagnostic is founder-dispatched only. It c
 ## November 15, 2026 — Worker `[vars]`/secret collision boundary (candidate)
 
 `scripts/verify-worker-var-secret-collisions.mjs` compares names only: every top-level `[vars]` name in `wrangler.worker.toml` against (a) the `[secrets].required`/`optional` registries, offline, and (b) the provider secret-name list that the production Deploy and canonical Worker Reconcile authority gates already read with `wrangler secret list`. Any shared name exits non-zero and names the colliding names before any Supabase, Worker, secret or Pages mutation; values are never read or printed. Why: a name bound both as plain text and as a secret makes the first canonical `wrangler deploy` fail or leaves the runtime binding ambiguous, and the current provider Worker has never been uploaded from `wrangler.worker.toml`, so the first real deploy is untested. The gate proves only that the checked-in names and the read-back names were disjoint at gate time; it does not prove which value the runtime would use, credential validity, release, or runtime health.
+
+## Live exact-SHA proof propagation window
+
+Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
+
+
+### JussPay commerce observations (source candidate)
+
+`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
+
+
+### Firecrawl public-source observation (inactive candidate)
+
+`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority. The existing Worker cron can invoke the bounded daily monitor only when both enablement flags are true; it shares the manual path's durable per-target daily claim. No new production schedule, credential or deployment is established by this source change. Runtime evidence and an approved activation are required before promotion.
+
+## Operations dashboard optional runtime bindings (source candidate)
+
+The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
