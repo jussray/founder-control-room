@@ -554,6 +554,27 @@ describe('Founder Control Room paired remote MCP', () => {
     expect(invokeReadTool).not.toHaveBeenCalled();
   });
 
+  it('rejects out-of-schema repository fields before invoking Chief', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const invalid = [
+      { owner: 'acme' + ' '.repeat(120) },
+      { repo: 'app' + ' '.repeat(120) },
+      { ref: 'main' + ' '.repeat(200) },
+      { ref: null },
+      { ref: '' },
+      { ref: '   ' },
+    ];
+    for (const patch of invalid) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', ...patch },
+      }));
+      expect(response.status).toBe(400);
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
+  });
+
   it('rejects nested secret-bearing arguments before any tool executes', async () => {
     const getCurrentTruth = vi.fn();
     const response = await legacyPost(buildApp({ getCurrentTruth }), rpc('tools/call', {
