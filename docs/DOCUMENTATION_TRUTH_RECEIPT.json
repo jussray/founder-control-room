@@ -1844,6 +1844,27 @@
       "claims": [
         "`src/http/routes/missions.ts` must hold explicit economy or over-budget Council requests before provider adapter creation and round reservation while preserving the current transcript usage audit."
       ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "`src/review/codexRepairProposal.ts` must hold Codex-source mission policy regardless of caller-supplied approval flags until a dedicated evidence-bound transition exists."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must hold Codex-source missions before generic Council persistence or adapter creation and retain the existing per-request model-call ceiling and usage auditing."
+      ]
+    },
+    {
+      "path": "src/http/routes/approvals.ts",
+      "claims": [
+        "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
+        "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must reject Codex-source proposals before generic proof gate execution, action reservation, or repository mutation; no caller-supplied proof or status can replace the absent dedicated evidence-bound authority transition."
+      ]
     }
   ]
 }

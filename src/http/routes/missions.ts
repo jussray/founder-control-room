@@ -9,6 +9,7 @@
  */
 
 import { Router } from 'express';
+import { isCodexProposalHeld, CODEX_PROPOSAL_HOLD } from '../../review/codexRepairProposal.js';
 import { routeFcrStandingCommands } from '../../lib/fcrStandingCommandRegistry.js';
 import { evaluateCouncilCallBudget, planFounderExecutionBudget } from '../../lib/founderExecutionBudget.js';
 import { runCouncilRound, auditCouncilTranscriptUsage, type CouncilConversationRow } from '../../lib/councilRound.js';
@@ -29,10 +30,11 @@ const DEFAULT_COUNCIL_PARTICIPANTS: readonly RelayOperatorId[] = ['codex', 'clau
 interface MissionRow {
   id: string;
   project_id: string;
+  policy_snapshot?: unknown;
 }
 
-async function findMission(missionId: string): Promise<MissionRow | null> {
-  const { data } = await supabase.from('missions').select('id, project_id').eq('id', missionId).maybeSingle();
+async function findMission(missionId: string, includePolicy = false): Promise<MissionRow | null> {
+  const { data } = await supabase.from('missions').select(includePolicy ? 'id, project_id, policy_snapshot' : 'id, project_id').eq('id', missionId).maybeSingle();
   return data ?? null;
 }
 
@@ -110,7 +112,9 @@ missionsRouter.post('/:missionId/council', async (req: FounderRequest, res) => {
     return res.status(400).json({ error: 'participants must be a non-empty array of strings' });
   }
 
-  if (!(await missionExists(missionId))) return res.status(404).json({ error: 'Mission not found' });
+  const mission = await findMission(missionId, true);
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  if (isCodexProposalHeld(mission.policy_snapshot)) return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
   const round = typeof body['round'] === 'number' ? body['round'] : await nextCouncilRound(missionId);
 
   const { data: conversation, error } = await supabase
@@ -171,7 +175,9 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
     return res.status(400).json({ error: 'sensitivity must be public or internal for live Council relay' });
   }
 
-  if (!(await missionExists(missionId))) return res.status(404).json({ error: 'Mission not found' });
+  const mission = await findMission(missionId, true);
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  if (isCodexProposalHeld(mission.policy_snapshot)) return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
 
   // The founder's explicit economy request and the server-owned ceiling are
   // evaluated before constructing any provider adapters or reserving a round.

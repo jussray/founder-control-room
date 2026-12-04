@@ -238,3 +238,21 @@ describe('Council provider-call budget enforcement', () => {
     expect(runCouncilRoundMock).not.toHaveBeenCalled();
   });
 });
+
+describe('Codex proposal-only Council boundary', () => {
+  it.each(['/council', '/council/run'])('holds %s even when caller supplies apparent approval', async (suffix) => {
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') return {...boundFounderRow(FOUNDER_EMAIL,'u1')};
+      if (table === 'missions') return {select:()=>({eq:()=>({maybeSingle:()=>Promise.resolve({data:{id:MISSION_ID,project_id:'project-1',policy_snapshot:{source:'codex_pr_review', authority:'proposal_only', mutation_authorized:false}},error:null})})})};
+      throw new Error('unexpected post-hold table '+table);
+    });
+    const response=await request(app()).post(`/missions/${MISSION_ID}${suffix}`).set('Authorization','Bearer test-token').send({
+      goal:'Review the candidate',participants:['codex'],transcript:{state:'complete'},outcome:'approved',mutation_authorized:true,
+    });
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('CODEX_PROPOSAL_EVIDENCE_REQUIRED');
+    expect(createAdaptersMock).not.toHaveBeenCalled();
+    expect(runCouncilRoundMock).not.toHaveBeenCalled();
+    expect(supabaseMock.from).not.toHaveBeenCalledWith('council_conversations');
+  });
+});

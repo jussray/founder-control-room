@@ -60,3 +60,14 @@ export function buildCodexProposal(projectId:string, finding:CodexFindingObserva
   const policy={source:'codex_pr_review',repository:finding.repository,pull_request:subject.pullRequest,review_id:subject.reviewId,comment_id:subject.commentId,base_sha:subject.baseSha,source_commit:subject.headSha,source_ref:finding.headRef,recurrence_fingerprint:finding.recurrenceFingerprint,proposal_fingerprint:'sha256:'+fingerprint,authority:'proposal_only',mutation_authorized:false,repair_verified:false,independent_review_verified:false,council_approved:false,executive_approved:false,production_verified:false};
   return {id,project_id:projectId,title:'Codex review repair proposal #'+subject.pullRequest+' / '+subject.commentId,description:'Provider-observed inline review finding. Reproduce the defect, add regression coverage, and verify the exact candidate before independent review and founder approval. No execution authority is granted.',status:'proposed',base_ref:finding.headRef,risk_level:'high',builder_agent:'codex',policy_snapshot:policy};
 }
+
+/** No generic route can promote a Codex-source mission. A dedicated verified transition does not yet exist. */
+export function isCodexProposalHeld(policy: unknown): boolean {
+  return !!policy && typeof policy === 'object' && !Array.isArray(policy)
+    && (policy as Record<string, unknown>).source === 'codex_pr_review';
+}
+
+export const CODEX_PROPOSAL_HOLD = {
+  code: 'CODEX_PROPOSAL_EVIDENCE_REQUIRED',
+  error: 'Codex review proposal requires independently verified repair evidence and a dedicated authority transition before Council or approval execution.',
+} as const;
