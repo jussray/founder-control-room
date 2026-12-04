@@ -1,5 +1,12 @@
 # Cloudflare Reasoning Contract
 
+## December 4, 2026 — dedicated project-read secrets are source desired state
+
+The production Worker registry now names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as optional secrets for dedicated read-only MCP bridges. This separation prevents a project bridge from inheriting the broader `FCR_REMOTE_MCP_READ_TOKEN` authority. A name in `wrangler.worker.toml` proves only reviewed source desired state; it does not establish Cloudflare secret presence, provider acceptance, live bridge reachability, or production runtime use.
+
+The Access policy diagnostic remains outside the Worker binding set. `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is held as a GitHub Actions secret and may be used only for bounded read-only Cloudflare Access provider inspection on the protected main workflow. Never expose its value, and never convert a successful read into deployment or mutation authority.
+
+
 ## External discovery verification
 
 The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.

@@ -1,5 +1,12 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## December 4, 2026 — isolated MCP reads and Cloudflare Access diagnostic
+
+`FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` are **optional, server-held Worker secrets** for the dedicated read-only Truth Compass and SolContinuity bridges declared in `wrangler.worker.toml`. Each token is project-scoped and must not reuse the portfolio-wide `FCR_REMOTE_MCP_READ_TOKEN`. Declaring either secret name in source is desired state only; it does not prove the secret is provisioned, valid, accepted by the upstream service, or exercised by production.
+
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is a **GitHub Actions secret name**, not a Worker variable or browser credential. The main-only Cloudflare Access policy-readback workflow uses it with the configured Cloudflare account id for bounded read-only provider inspection. Keep the value out of source, logs, receipts, artifacts, client bundles, and chat. Secret presence alone does not prove provider validity or a successful Access readback.
+
+
 ## November 2, 2026: prior verification is not revoked by a new input-shape failure
 
 **Founder-reported history:** The GitHub App credential was verified approximately 2–3 months before November 2, 2026. This is preserved as a historical report, not independently reproduced App authentication on the present workflow. An exact dated provider issuer receipt for that prior verification has **not** been recovered in this scoped audit; do not fabricate one.
