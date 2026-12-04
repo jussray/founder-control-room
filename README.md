@@ -8,6 +8,8 @@ Founder-only provider reads include issue/deployment inventory, repository check
 
 The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
 
+The external code-use scheduler source retains hourly discovery receipts while suppressing only unchanged empty email reports for less than 24 hours after acknowledged delivery. Changed coverage warnings, nonempty results and daily heartbeats remain eligible for delivery. The `suppressed` ledger status requires its database migration before rollout; source and focused tests alone do not prove the production email cadence.
+
 ## Verification and disclosure standards
 
 - Reconcile against the current repository head before proposing changes; preserve historical evidence and concurrent work.
@@ -1090,3 +1092,7 @@ Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec
 ### December 4, 2026 — StoryEngine peer reconciliation
 
 The FCR Playwright pin now selects StoryEngine `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on `refs/heads/main`, observed 82 commits ahead and zero behind the previous pin. Five retrieved StoryEngine push workflows passed. Fresh FCR exact-head federation and browser evidence is required; neither pin alignment nor predecessor CI authorizes merge or production deployment.
+
+## December 4, 2026 — JPromptOS distribution review (candidate)
+
+The authenticated `plan_jpromptos_distribution` tool prepares free-preview outreach drafts and non-authorizing SHA-256 review receipts. Exact and lexical near-duplicate holds, plus bounded caller-supplied semantic comparisons, are advisory checks. The proposed similarity threshold is not provider-calibrated. No external messages, publication, history collection, live semantic provider, paid access or production deployment are established by these source changes. Separate current founder approval and provider-native evidence remain required.
