@@ -8,6 +8,11 @@ const SYNC_CONTROL_SCHEMA = 'sync-control-room/v1';
 const SYNC_CONTROL_SERVICE = 'sync-party-game';
 const SYNC_CONTROL_REPOSITORY = 'jussray/sync-party-game';
 const STATIC_METHODS = new Set(['GET', 'HEAD']);
+const MEMBER_SHELL_PATHS = new Set(['/member', '/member/', '/member/index.html']);
+const ACCOUNT_ENTRY_PATHS = new Map([
+  ['/login', '/welcome'], ['/login/', '/welcome'],
+  ['/signup', '/welcome#member-title'], ['/signup/', '/welcome#member-title'],
+]);
 const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const NON_RETRYABLE_GET_PATHS = new Set(['/auth/callback']);
 const API_OWNED_ASSET_PATHS = new Set([
@@ -356,6 +361,14 @@ export default {
       return new Response('Founder Control Room proxy loop blocked.', { status: 508 });
     }
 
+    const entry = ACCOUNT_ENTRY_PATHS.get(requestUrl.pathname);
+    if (entry && STATIC_METHODS.has(request.method)) {
+      return new Response(null, { status: 302, headers: {
+        Location: new URL(entry, 'https://foundercontrolroom.org').href,
+        'Cache-Control': 'no-store',
+      } });
+    }
+
     // OAuth consent and its API-owned assets travel through the same Pages
     // browser origin as the __Host-fcr_session cookie and same-origin CSRF
     // checks. They are served by FCR_API, never by public Pages ASSETS.
@@ -368,7 +381,8 @@ export default {
         (requestUrl.pathname === '/welcome' ||
          requestUrl.pathname === '/welcome/' ||
          requestUrl.pathname === '/member' ||
-         requestUrl.pathname === '/member/')) {
+         requestUrl.pathname === '/member/' ||
+         requestUrl.pathname === '/member/index.html')) {
       const canonicalPath = requestUrl.pathname.startsWith('/member') ? '/member/' : '/welcome';
       const destination = new URL(canonicalPath, 'https://foundercontrolroom.org');
       destination.search = requestUrl.search;
@@ -440,6 +454,38 @@ export default {
       const assetUrl = new URL(request.url);
       assetUrl.pathname = '/welcome';
       return env.ASSETS.fetch(new Request(assetUrl, request));
+    }
+
+    let memberPath = requestUrl.pathname;
+    try { memberPath = decodeURIComponent(memberPath).replace(/\/{2,}/g, '/'); } catch { /* Pages handles invalid paths. */ }
+    if (MEMBER_SHELL_PATHS.has(memberPath) && STATIC_METHODS.has(request.method)) {
+      const privateHeaders = {
+        'Cache-Control': 'private, no-store',
+        'X-Robots-Tag': 'noindex, nofollow',
+      };
+      const unavailable = () => new Response(request.method === 'HEAD' ? null : 'Member sign-in is temporarily unavailable.', {
+        status: 503, headers: privateHeaders,
+      });
+      if (typeof env.FCR_API?.fetch !== 'function') return unavailable();
+      const sessionUrl = new URL('/auth/member/me', requestUrl);
+      let session;
+      try {
+        session = await env.FCR_API.fetch(createApiRequest(new Request(sessionUrl, {
+          headers: { Cookie: request.headers.get('cookie') ?? '', Accept: 'application/json' },
+        })));
+        if (upstreamFailureCode(session)) return unavailable();
+        if (session.status === 401 || session.status === 403) {
+          return new Response(null, { status: 302, headers: { ...privateHeaders, Location: '/welcome#member-title' } });
+        }
+        if (!session.ok) return unavailable();
+        const identity = await session.json();
+        if (identity?.success !== true || typeof identity.data?.member?.userId !== 'string' ||
+            !identity.data.member.userId) return unavailable();
+      } catch { return unavailable(); }
+      const asset = await env.ASSETS.fetch(new Request(new URL('/member/', requestUrl), request));
+      const responseHeaders = new Headers(asset.headers);
+      Object.entries(privateHeaders).forEach(([name, value]) => responseHeaders.set(name, value));
+      return new Response(asset.body, { status: asset.status, headers: responseHeaders });
     }
 
     if (shouldServeFromPages(request)) {

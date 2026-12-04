@@ -65,6 +65,9 @@ jobs:
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
 
+      - name: Verify member entry and Google handoff contracts
+        run: node --test tests/pages-member-entry.test.mjs scripts/verify-fcr-google-handoff.test.mjs
+
       - name: Install Playwright browsers
         run: npx playwright install chromium --with-deps
 
@@ -300,6 +303,7 @@ jobs:
           persist-credentials: false
 
       - name: Record trusted witness source and release evidence
+        id: witness-source
         shell: bash
         run: |
           set -euo pipefail
@@ -309,6 +313,7 @@ jobs:
           [[ "$EXPECTED_RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
 
       - name: Set up Node
+        id: witness-node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -322,6 +327,10 @@ jobs:
 
       - name: Prove deployed runtime and browser share the Deploy run SHA
         run: npx playwright test e2e/production-release-sha.spec.ts --reporter=list
+
+      - name: Verify live Google handoff
+        if: ${{ !cancelled() && steps.witness-source.outcome == 'success' && steps.witness-node.outcome == 'success' }}
+        run: node scripts/verify-fcr-google-handoff.mjs
 
       - name: Upload production release witness evidence
         if: always()
