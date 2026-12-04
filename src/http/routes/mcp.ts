@@ -148,9 +148,15 @@ mcpRouter.get("/registry/v0.1/servers", (req, res) => {
 // grants only the dedicated static-token read/preview bridge, not portfolio,
 // merge, deploy, provider-write, publication, billing, or execution authority.
 for (const projectSlug of PORTFOLIO_MCP_BRIDGE_PROJECTS) {
+  const projectReadToken = projectSlug === "truth-compass"
+    ? process.env.FCR_TRUTH_COMPASS_READ_TOKEN?.trim()
+    : process.env.FCR_REMOTE_MCP_READ_TOKEN?.trim();
   const projectScopedEnv: NodeJS.ProcessEnv = {
     ...process.env,
     FCR_REMOTE_MCP_READ_PROJECTS: projectSlug,
+    // Truth Compass gets its own project-bound token; it never inherits the
+    // wider legacy static read credential.
+    FCR_REMOTE_MCP_READ_TOKEN: projectReadToken ?? "",
   };
   mcpRouter.post(
     `/portfolio/${projectSlug}`,
