@@ -24,3 +24,19 @@ describe('TruthWeaver specialist client',()=>{
   expect((await requestTruthWeaverResearch(input,token,async()=>new Response('private',{status:503}))).status).toBe(502);
  });
 });
+
+describe('minimized legal evidence receipt',()=>{
+ it('emits only bounded non-authorizing metadata from the returned continuity marker',async()=>{
+  const now=new Date().toISOString();
+  const marker={schema:'truth-weaver.continuity.v1',fingerprint:'a'.repeat(64),authority:'EVIDENCE_ONLY',authorizing:false,freshness:'FRESH',createdAt:now,predecessor:null,staleReason:null};
+  const source={...envelope,research:{...envelope.research,researchStatus:'VERIFIED_SOURCES',continuity:marker,generatedAt:now,findings:['private-marker']}};
+  const result=await requestTruthWeaverResearch(input,token,async()=>Response.json(source));
+  expect(result.status).toBe(200);
+  expect(result.body).toMatchObject({evidenceReceipt:{schema:'juss/legal-evidence-receipt@v1',project:'example',source:'truth-weaver',researchStatus:'VERIFIED_SOURCES',fingerprint:'a'.repeat(64),freshness:'FRESH',observedAt:now,authorizing:false,complianceVerified:false}});
+  expect(JSON.stringify((result.body as {evidenceReceipt:unknown}).evidenceReceipt)).not.toContain('private-marker');
+ });
+ it('does not mint a receipt without a valid non-authorizing marker',async()=>{
+  const source={...envelope,research:{...envelope.research,continuity:{fingerprint:'a'.repeat(64),authorizing:true}}};
+  expect((await requestTruthWeaverResearch(input,token,async()=>Response.json(source))).status).toBe(502);
+ });
+});
