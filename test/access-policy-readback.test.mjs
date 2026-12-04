@@ -16,7 +16,60 @@ test('malformed email selectors are flagged without exposing addresses',()=>{con
 test('unused broad domain is review only',()=>assert.equal(assess(snapshot([],[policy('p','allow',[{email_domain:{domain:'gmail.com'}}],0)])).findings[0].kind,'unused_consumer_domain'));
 test('clean inventory is not closure authorization',()=>{const r=assess(snapshot([app('a',[policy('p','allow',[{email:{email:'a@example.org'}}])])]));assert.equal(r.status,'no_listed_conditions');assert.equal(r.canClose,false);});
 test('missing policy data fails closed',()=>assert.throws(()=>assess(snapshot([{id:'a'}]))));
-test('provider pagination and individual policy readbacks are GET only',async()=>{const calls=[];const fake=async(url,opts)=>{calls.push([url,opts.method]);const u=new URL(url);let result;if(u.pathname.endsWith('/apps')) result=[{id:'a'}];else if(u.pathname.endsWith('/apps/a/policies')) result=[policy('p','bypass',[everyone])];else result=[];return {ok:true,json:async()=>({success:true,result,result_info:{page:1,total_pages:1,total_count:result.length}})}};const r=await observe({account:'a'.repeat(32),token:'test-token',fetcher:fake});assert.equal(r.status,'review_required');assert.ok(calls.every(c=>c[1]==='GET'));});
+const appList = 'apps';
+const reusableList = 'policies';
+const appPolicies = id => `apps/${id}/policies`;
+const respond = (page, result, totalPages = 1, totalCount = result.length) => ({
+ ok: true,
+ json: async () => ({
+  success: true, result,
+  result_info: {page, count: result.length, total_pages: totalPages, total_count: totalCount},
+ }),
+});
+function providerFixture(pages) {
+ const seen = [];
+ const fetcher = async (url, {method}) => {
+  assert.equal(method, 'GET');
+  const parsed = new URL(url);
+  assert.equal(parsed.origin, 'https://api.cloudflare.com');
+  const path = parsed.pathname.split('/access/')[1];
+  const key = `${path}:${parsed.searchParams.get('page')}`;
+  assert.ok(pages.has(key), `Unexpected readback: ${key}`);
+  assert.ok(!seen.includes(key), `Duplicate readback: ${key}`);
+  seen.push(key);
+  return pages.get(key);
+ };
+ return {seen, fetcher};
+}
+const readbackOptions = {account: 'a'.repeat(32), token: 'test-token'};
+test('follows all app and policy pages using only GET', async () => {
+ const pages = new Map([
+  [`${appList}:1`, respond(1, [{id: 'a'}], 2, 2)],
+  [`${appList}:2`, respond(2, [{id: 'b'}], 2, 2)],
+  [`${reusableList}:1`, respond(1, [])],
+  [`${appPolicies('a')}:1`, respond(1, [])],
+  [`${appPolicies('b')}:1`, respond(1, [policy('p1','allow',[{email_domain:{domain:'example.org'}}])], 2, 2)],
+  [`${appPolicies('b')}:2`, respond(2, [policy('p2','bypass',[everyone])], 2, 2)],
+ ]);
+ const {seen, fetcher} = providerFixture(pages);
+ const result = await observe({...readbackOptions, fetcher});
+ assert.deepEqual(seen.slice().sort(), Array.from(pages.keys()).sort());
+ assert.equal(result.appCount, 2);
+ assert.equal(result.status, 'review_required');
+ assert.deepEqual(result.findings, [{appId: 'b', policyId: 'p2', kind: 'unrestricted_bypass'}]);
+ assert.equal(result.canClose, false);
+ assert.equal(result.canAuthorizeMutation, false);
+});
+
+test('rejects a policy inventory whose total count changes between pages', async () => {
+ const {fetcher} = providerFixture(new Map([
+  [`${appList}:1`, respond(1, [])],
+  [`${reusableList}:1`, respond(1, [policy('p1','deny',[everyone])], 2, 2)],
+  [`${reusableList}:2`, respond(2, [policy('p2','deny',[everyone])], 2, 3)],
+ ]));
+ await assert.rejects(observe({...readbackOptions, fetcher}), /READBACK_CHANGED/);
+});
+
 test('unavailable provider evidence does not pass',async()=>{await assert.rejects(observe({account:'a'.repeat(32),token:'test-token',fetcher:async()=>({ok:false,status:403})}),/HTTP_403/)});
 
 test('conditional Everyone, deny, and Service Auth stay distinct',()=>{
