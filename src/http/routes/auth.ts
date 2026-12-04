@@ -108,6 +108,25 @@ authRouter.get('/google', rateLimitFounderOAuth, async (_req, res) => {
   }
 });
 
+// Apple uses the same verified Supabase callback and founder allowlist as Google.
+// Keep disabled until the Apple Services ID and Supabase provider are provisioned.
+authRouter.get('/apple', rateLimitFounderOAuth, async (_req, res) => {
+  res.setHeader('Cache-Control', 'no-store');
+  if (process.env.FCR_APPLE_SIGN_IN_ENABLED !== 'true') {
+    return respondError(res, 503, 'OAUTH_UNAVAILABLE', 'Apple sign-in is temporarily unavailable.');
+  }
+  try {
+    const { data, error } = await supabaseAuth.auth.signInWithOAuth({
+      provider: 'apple',
+      options: { redirectTo: `${FOUNDER_API_URL}/auth/callback`, skipBrowserRedirect: true },
+    });
+    if (error || !data.url) return respondError(res, 503, 'OAUTH_UNAVAILABLE', 'Apple sign-in is temporarily unavailable.');
+    return res.redirect(303, data.url);
+  } catch {
+    return respondError(res, 503, 'OAUTH_UNAVAILABLE', 'Apple sign-in is temporarily unavailable.');
+  }
+});
+
 authRouter.post('/magic-link', rateLimitMagicLink, async (req, res) => {
   const email = normalizeEmail(req.body?.email);
   if (!email || !email.includes('@')) return respondError(res, 400, 'BAD_REQUEST', 'A valid email is required.');

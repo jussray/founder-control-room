@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockSignInWithOtp, mockSetSession, mockVerifyOtp, supabaseMock, browserSessionState } = vi.hoisted(() => ({
+const { mockSignInWithOAuth, mockSignInWithOtp, mockSetSession, mockVerifyOtp, supabaseMock, browserSessionState } = vi.hoisted(() => ({
+  mockSignInWithOAuth: vi.fn(),
   mockSignInWithOtp: vi.fn(),
   mockSetSession: vi.fn(),
   mockVerifyOtp: vi.fn(),
@@ -10,7 +11,7 @@ const { mockSignInWithOtp, mockSetSession, mockVerifyOtp, supabaseMock, browserS
 
 vi.mock('../../../lib/supabaseAuthClient.js', () => ({
   createSupabaseAuthClient: () => ({ auth: { setSession: mockSetSession, verifyOtp: mockVerifyOtp } }),
-  supabaseAuth: { auth: { signInWithOtp: mockSignInWithOtp } },
+  supabaseAuth: { auth: { signInWithOtp: mockSignInWithOtp, signInWithOAuth: mockSignInWithOAuth } },
 }));
 vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: supabaseMock }));
 
@@ -69,6 +70,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   vi.stubEnv('FOUNDER_SESSION_ENCRYPTION_KEY', FOUNDER_SESSION_ENCRYPTION_KEY);
   browserSessionState.revocationError = false;
+  vi.stubEnv('FCR_APPLE_SIGN_IN_ENABLED', 'false');
+  mockSignInWithOAuth.mockReset();
   mockSignInWithOtp.mockResolvedValue({ error: null });
   mockSetSession.mockResolvedValue({ data: {}, error: null });
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
@@ -151,5 +154,33 @@ describe('POST /auth/logout', () => {
       .set('Cookie', `__Host-fcr_session=${VALID_OPAQUE_COOKIE}`);
     expect(res.status).toBe(204);
     expectClearedSessionCookie(res);
+  });
+});
+
+describe('GET /auth/apple', () => {
+  it('fails closed before provider activation', async () => {
+    const res = await request(buildApp()).get('/auth/apple');
+    expect(res.status).toBe(503);
+    expect(res.headers['cache-control']).toContain('no-store');
+    expect(mockSignInWithOAuth).not.toHaveBeenCalled();
+  });
+  it('redirects via Supabase without issuing a founder cookie', async () => {
+    vi.stubEnv('FCR_APPLE_SIGN_IN_ENABLED', 'true');
+    mockSignInWithOAuth.mockResolvedValue({ data: { url: 'https://appleid.apple.com/auth/authorize' }, error: null });
+    const res = await request(buildApp()).get('/auth/apple');
+    expect(res.status).toBe(303);
+    expect(res.headers.location).toBe('https://appleid.apple.com/auth/authorize');
+    expect(res.headers['set-cookie']).toBeUndefined();
+    expect(mockSignInWithOAuth).toHaveBeenCalledWith({
+      provider: 'apple',
+      options: { redirectTo: expect.stringMatching(/\/auth\/callback$/), skipBrowserRedirect: true },
+    });
+  });
+  it('fails closed if Supabase rejects the provider', async () => {
+    vi.stubEnv('FCR_APPLE_SIGN_IN_ENABLED', 'true');
+    mockSignInWithOAuth.mockResolvedValue({ data: { url: null }, error: { message: 'provider disabled' } });
+    const res = await request(buildApp()).get('/auth/apple');
+    expect(res.status).toBe(503);
+    expect(res.headers['set-cookie']).toBeUndefined();
   });
 });
