@@ -88,6 +88,9 @@ jobs:
       - name: Run control-room test-ledger contracts
         run: node --test test/control-room-test-ledger.test.mjs
 
+      - name: Verify Access policy readback contract (synthetic only)
+        run: node --test test/access-policy-readback.test.mjs
+
       - name: Verify runtime-state invalidation contract
         run: node --test test/control-room-runtime-state.test.mjs
 
