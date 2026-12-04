@@ -1,5 +1,12 @@
 # Cloudflare Deployment Targets
 
+## December 4, 2026 — Worker secret isolation for project MCP reads
+
+For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optional dedicated secret names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN`. They are read-only project bridge credentials and must remain isolated from the portfolio-wide MCP token. This source target declaration does not prove either binding exists in Cloudflare, that a deployment carried it, or that a live peer accepted it; release proof still requires provider secret-name readback plus exact-runtime evidence.
+
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is not a Worker target binding. It belongs to the protected main-only GitHub Actions Access-policy diagnostic and must remain outside Wrangler vars/secrets and public artifacts.
+
+
 ## External discovery verification
 
 Treat the read-only GitHub endpoint as non-secret Worker configuration. Provision its scoped credential separately, keep the normal production approval gate, and verify a new scheduled receipt after rollout. Zero matches with provider warnings is degraded coverage, not successful discovery.
