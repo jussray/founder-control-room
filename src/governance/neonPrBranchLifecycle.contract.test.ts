@@ -1,10 +1,11 @@
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const createWorkflow = readFileSync('.github/workflows/neon-pr-branches.yml', 'utf8');
 const deleteWorkflow = readFileSync('.github/workflows/neon-pr-close-cleanup.yml', 'utf8');
-// The lifecycle contract covers both event-specific workflows without making
-// cleanup eligible during an open PR.
 const workflow = `${createWorkflow}\n${deleteWorkflow}`;
 
 describe('Neon pull-request branch lifecycle contract', () => {
@@ -37,14 +38,26 @@ describe('Neon pull-request branch lifecycle contract', () => {
     expect(workflow).toContain('Re-running migration preview contract on exact candidate: $PREVIEW_CONTRACT');
   });
 
-  it('allocates Neon only for live-base Supabase changes while preserving the required job identity', () => {
+  it('requires canonical Supabase proof and gates Neon only on explicit provider preview scope', () => {
     expect(workflow).toContain('name: Create Neon Branch');
     expect(workflow).toContain('pull-requests: read');
     expect(workflow.match(/- name: Classify Neon preview scope/g)).toHaveLength(1);
+    expect(workflow).toContain('NEEDS_SUPABASE=false');
+    expect(workflow).toContain('NEEDS_NEON=false');
     expect(workflow).toContain('supabase/*)');
+    expect(workflow).toContain('supabase/preview-fixtures/*.sql');
+    expect(workflow).toContain('supabase/preview-contracts/*.sql');
+    expect(workflow).toContain('supabase/preview-assertions/*.sql');
+    expect(workflow).toContain('if [ -f "supabase/preview-fixtures/$preview_file" ]');
+    expect(workflow).toContain('needs_supabase=${NEEDS_SUPABASE}');
+    expect(workflow).toContain('needs_neon=${NEEDS_NEON}');
+    expect(workflow).toContain("if: steps.neon_scope.outputs.needs_supabase == 'true'");
+    expect(workflow).toContain("if: steps.neon_scope.outputs.needs_supabase == 'false'");
+    expect(workflow).toContain('uses: supabase/setup-cli@v1');
+    expect(workflow).toContain('supabase start');
+    expect(workflow).toContain('supabase db lint --local --fail-on error');
+    expect(workflow).toContain('Neon provider preview NOT_APPLICABLE');
     expect(workflow.match(/if: steps\.neon_scope\.outputs\.needs_neon == 'true'/g)?.length ?? 0).toBeGreaterThanOrEqual(5);
-    expect(workflow.match(/if: steps\.neon_scope\.outputs\.needs_neon == 'false'/g)).toHaveLength(1);
-    expect(workflow).toContain('Neon preview skipped because this PR does not change supabase/ against live base.');
     expect(workflow).not.toContain('Neon cleanup skipped because this PR does not change supabase/.');
   });
 
@@ -85,6 +98,32 @@ describe('Neon pull-request branch lifecycle contract', () => {
     expect(workflow).not.toContain('pulls/${PR_NUMBER}/files?per_page=100');
   });
 
+  it('pre-provisions Neon previews without an unsupported suspend override before pinned validation', () => {
+    const preflightStart = workflow.indexOf('- name: Provision PR preview with Neon default suspend settings');
+    const pinnedActionStart = workflow.indexOf('- name: Create Neon Branch');
+    expect(preflightStart).toBeGreaterThan(0);
+    expect(pinnedActionStart).toBeGreaterThan(preflightStart);
+    const preflight = workflow.slice(preflightStart, pinnedActionStart);
+    expect(preflight).toContain('endpoints: [{type: "read_write"}]');
+    expect(preflight).not.toContain('suspend_timeout_seconds: 0');
+    expect(preflight).toContain('default_id=');
+    expect(preflight).toContain('parent_id');
+    expect(preflight).toContain('exit 1');
+    expect(workflow).toContain('Verify branch creation result');
+    expect(workflow).toContain('Execute added migrations on Neon preview');
+    expect(workflow).not.toContain('continue-on-error: true');
+  });
+
+  it('retains red failure when Neon create returns 422 and permits only redacted readback', () => {
+    expect(workflow).toContain("steps.create_neon_branch.outcome == 'failure'");
+    expect(workflow).toContain('if: failure() && steps.neon_scope.outputs.needs_neon');
+    expect(workflow).toContain('https://console.neon.tech/api/v2/projects/${NEON_PROJECT_ID}/branches');
+    expect(workflow).toContain("preview/pr-${PR_NUMBER}");
+    expect(workflow).toContain('exit 1');
+    expect(workflow).not.toContain('continue-on-error: true');
+    expect(workflow).not.toContain('cat "$response_file"');
+  });
+
   it('keeps Neon credentials and the private preview URL behind the database-scope gate without exporting it', () => {
     expect(workflow).not.toContain('create_neon_branch_encode');
     expect(workflow).not.toContain('db_url_pooled');
@@ -119,6 +158,50 @@ describe('Neon pull-request branch lifecycle contract', () => {
     expect(workflow).toContain('Ambiguous Neon deletion readback');
     expect(workflow).toContain('Neon branch still exists after deletion');
     expect(workflow).toContain('sleep 5');
+  });
+
+  it('fails closed on unbound changed Neon companions before provider allocation', () => {
+    const start = workflow.indexOf('# Reject unbound changed Neon preview companions before provider allocation.');
+    const end = workflow.indexOf('# End changed Neon preview companion guard.');
+    expect(start).toBeGreaterThan(-1);
+    expect(end).toBeGreaterThan(start);
+    expect(end).toBeLessThan(workflow.indexOf('- name: Validate Neon configuration'));
+    const guard = workflow.slice(start, end);
+    const directory = mkdtempSync(join(tmpdir(), 'fcr-neon-scope-'));
+    const filename = '20261124000000_demo.sql';
+    const companion = 'supabase/preview-contracts/' + filename;
+    const migration = 'supabase/migrations/' + filename;
+    const malformed = 'supabase/preview-contracts/nested/' + filename;
+    const setup = [
+      'set -euo pipefail',
+      'CHANGED_FILES=("$PREVIEW_PATH")',
+      'live_base_sha=base',
+      'EXPECTED_HEAD_SHA=head',
+      'git(){ printf "%s\\n" "$ADDED_MIGRATIONS"; }',
+    ].join('\n') + '\n';
+    try {
+      mkdirSync(join(directory, 'supabase/preview-contracts/nested'), {recursive:true});
+      writeFileSync(join(directory, companion), 'SELECT 1;');
+      writeFileSync(join(directory, malformed), 'SELECT 1;');
+      const cases: Array<[string,string,string,string,number]> = [
+        ['bound', companion, migration, 'true', 0],
+        ['unbound', companion, '', 'true', 1],
+        ['wrong binding', companion, 'supabase/migrations/20261124000001_other.sql', 'true', 1],
+        ['deleted', 'supabase/preview-contracts/20261124000002_deleted.sql', 'supabase/migrations/20261124000002_deleted.sql', 'true', 1],
+        ['non-Neon', companion, '', 'false', 0],
+        ['malformed', malformed, migration, 'true', 1],
+      ];
+      for (const [label, previewPath, added, needsNeon, expected] of cases) {
+        const result = spawnSync('bash', ['-c', setup + guard], {
+          cwd: directory,
+          env: {...process.env, PREVIEW_PATH:previewPath, ADDED_MIGRATIONS:added, NEEDS_NEON:needsNeon},
+          encoding: 'utf8',
+        });
+        expect(result.status, label + ': ' + result.stdout + result.stderr).toBe(expected);
+      }
+    } finally {
+      rmSync(directory, {recursive:true, force:true});
+    }
   });
 
 });

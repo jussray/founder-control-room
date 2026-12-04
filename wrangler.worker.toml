@@ -61,10 +61,15 @@ custom_domain = true
 # the Pages origin so browser sessions and relative /control-room redirects
 # remain same-origin from the founder's point of view.
 [vars]
+# Approved release pin; change only through reviewed exact-SHA configuration.
+FCR_DISTRIBUTION_EXPECTED_SHA = "751236e5b2ab4449af50fd4b91cc2b85867be091"
+# Public-source observation and scheduled monitor remain inactive until an approved activation.
+FCR_FIRECRAWL_ENABLED = "false"
+FCR_FIRECRAWL_MONITOR_ENABLED = "false"
 ENVIRONMENT = "production"
 SUPABASE_URL = "https://oojzfmmywbvficgybaxd.supabase.co"
 SUPABASE_PROJECT_REF = "oojzfmmywbvficgybaxd"
-FOUNDER_ALLOWED_ORIGINS = "https://foundercontrolroom.org"
+FOUNDER_ALLOWED_ORIGINS = "https://foundercontrolroom.org,https://checkout.foundercontrolroom.org"
 FOUNDER_API_URL = "https://foundercontrolroom.org"
 FCR_EMAIL_FROM = "welcome@api.foundercontrolroom.org"
 FCR_REMOTE_MCP_READ_PROJECTS = "chief-ai-machine,founder-control-room"
@@ -82,6 +87,8 @@ FCR_V10_CONVEYOR_CONTRACT = "founder-control-room/n8n-conveyor@v3"
 FCR_V10_MAX_RUNTIME_AUTHORITY = "draft"
 FCR_V10_REGISTRY_RESOLUTION_REQUIRED = "true"
 FCR_V10_RECEIPT_PERSISTENCE_REQUIRED = "true"
+# External code-use discovery is read-only; provision its credential as a Worker secret.
+MCP_GITHUB_URL = "https://api.githubcopilot.com/mcp/readonly"
 MCP_EXA_URL = "https://mcp.exa.ai/mcp"
 MCP_RESEND_URL = "https://mcp.resend.com/mcp"
 MCP_CLOUDFLARE_API_URL = "https://mcp.cloudflare.com/mcp"
@@ -125,6 +132,7 @@ required = [
 # to deploy or boot. Install on the founder-control-room Worker first, then
 # move the name into [secrets].required in the feature's activation change.
 optional = [
+  "FCR_FIRECRAWL_API_KEY",
   "GITHUB_PRIVATE_KEY",
   "FCR_REMOTE_MCP_READ_TOKEN",
   "FCR_DISTRIBUTION_READ_TOKEN",
@@ -140,6 +148,7 @@ optional = [
   "FCR_EVIDENCE_GATEWAY_TOKEN",
   "FCR_SHOPIFY_WEBHOOK_SECRET",
   "FCR_COMMERCE_HASH_SALT",
+  "JUSSPAY_RECEIPT_INGEST_KEY",
   "FCR_CLOUDFLARE_MCP_READ_TOKEN",
   "ANTHROPIC_API_KEY",
   "MODEL_API_KEY",
@@ -149,6 +158,38 @@ optional = [
   "N8N_FOUNDER_CONTENT_BEARER_TOKEN",
   "N8N_FOUNDER_CONTENT_EXPECTED_WORKFLOW_FINGERPRINT",
   "N8N_FOUNDER_CONTENT_IDENTITY_HMAC_SECRET",
+
+  # Founder-only operations reads: optional; provision before activation.
+  "FCR_OPERATIONS_CALENDAR_ID",
+  "FCR_OPERATIONS_CALENDAR_OAUTH_JSON",
+  "FCR_OPERATIONS_CF_LOGS_DATASET",
+  "FCR_OPERATIONS_CF_LOGS_TOKEN",
+  "FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID",
+  "FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN",
+  "FCR_OPERATIONS_CLOUDFLARE_TOKEN",
+  "FCR_OPERATIONS_CLOUDFLARE_WORKERS",
+  "FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION",
+  "FCR_OPERATIONS_FACEBOOK_PAGE_ID",
+  "FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN",
+  "FCR_OPERATIONS_GA4_OAUTH_JSON",
+  "FCR_OPERATIONS_GA4_PROPERTY_ID",
+  "FCR_OPERATIONS_GITHUB_READ_TOKEN",
+  "FCR_OPERATIONS_GRANOLA_ENABLED",
+  "FCR_OPERATIONS_LINEAR_KEY",
+  "FCR_OPERATIONS_LINEAR_PROJECT_ID",
+  "FCR_OPERATIONS_LINEAR_USER_ID",
+  "FCR_OPERATIONS_MEETINGS_CALENDAR_ID",
+  "FCR_OPERATIONS_MEETINGS_ENABLED",
+  "FCR_OPERATIONS_MEETINGS_OAUTH_JSON",
+  "FCR_OPERATIONS_STRIPE_WITNESS_ENABLED",
+  "FCR_OPERATIONS_VERCEL_PROJECT_ID",
+  "FCR_OPERATIONS_VERCEL_TEAM_ID",
+  "FCR_OPERATIONS_VERCEL_TOKEN",
+  "FCR_OPERATIONS_YOUTUBE_CHANNEL_ID",
+  "FCR_OPERATIONS_YOUTUBE_OAUTH_JSON",
+  "GRANOLA_ALLOWED_FOLDER_ID",
+  "GRANOLA_API_KEY",
+  "GRANOLA_READ_ENABLED",
 ]
 
 # With the duplicate API Worker deleted, this Worker is also the sole owner of

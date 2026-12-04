@@ -7,12 +7,13 @@ on:
 permissions: {}
 
 concurrency:
-  group: pr-continuity-metadata-${{ github.event.pull_request.number }}
+  group: pr-continuity-${{ github.event_name }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
   metadata-receipt:
     name: PR Continuity Metadata Receipt
+    if: github.event_name == 'pull_request_target'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
     permissions:

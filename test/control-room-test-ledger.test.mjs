@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   aggregateTestLedger,
+  CheckSnapshotUnstableError,
+  observeExactHeadChecks,
   fetchAllCheckRuns,
   githubJson,
   buildTestLedger,
@@ -248,4 +250,53 @@ test('fails closed after the transient retry budget and never retries a 4xx', as
     sleepImpl: async () => {},
   }), /GitHub check lookup failed \(404\)/);
   assert.equal(calls, 1);
+});
+
+test('observer recovers from exhausted moving-page retries without reusing stale green', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const env = {
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  };
+  const result = await observeExactHeadChecks(env, {
+    now: () => clock,
+    sleepImpl: async (ms) => { clock += ms; },
+    writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    fetchRuns: async () => {
+      reads += 1;
+      if (reads === 2) throw new CheckSnapshotUnstableError('moving page boundary');
+      return [check({id: 1})];
+    },
+  });
+  assert.equal(reads, 4);
+  assert.equal(receipts[1].aggregate.state, 'unknown');
+  assert.equal(receipts[1].source.includesAllDiscoveredChecks, false);
+  assert.equal(result.runner.observerState, 'stable');
+  assert.equal(result.aggregate.state, 'passed');
+});
+
+test('observer expires closed when the latest snapshot remains incomplete', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const env = {
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '30',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  };
+  await assert.rejects(observeExactHeadChecks(env, {
+    now: () => clock,
+    sleepImpl: async (ms) => { clock += ms; },
+    writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    fetchRuns: async () => {
+      if (++reads === 1) return [check({id: 1})];
+      throw new CheckSnapshotUnstableError('moving page boundary');
+    },
+  }), /No complete current exact-head snapshot/u);
+  assert.equal(receipts.at(-1).aggregate.state, 'unknown');
+  assert.equal(receipts.at(-1).source.includesAllDiscoveredChecks, false);
+  assert.equal(receipts.at(-1).checks.length, 0);
 });

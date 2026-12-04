@@ -8,6 +8,7 @@ import {
   isCurrentCompareStatus,
   classifyCompareStatus,
   assertExpectedHead,
+  assertRolloverGeneration,
   isStackedUpdateUnsupported,
   classifyUpdateBranchFailure,
   replaceManagedBlock,
@@ -257,7 +258,7 @@ test('CI-SKIP FCR01 exact-head and privileged metadata use separate event workfl
   assert.match(metadataSource, /^  pull_request_target:/m);
   assert.doesNotMatch(metadataSource, /^  (pull_request|push|workflow_dispatch):/m);
   const metadata = skipPolicyJob(metadataSource, 'metadata-receipt');
-  assert.doesNotMatch(metadata, /^    if:/m, 'target-only metadata job must execute, not skip');
+  assertExactJobSkipGuard(metadataSource, 'metadata-receipt', "github.event_name == 'pull_request_target'");
   assert.match(metadata, /ref:.*github\.sha/);
   assert.doesNotMatch(metadata, /ref:.*github\.event\.pull_request\.head\.sha/);
   assert.match(metadata, /^    permissions:\n      contents: read\n      pull-requests: write$/m);
@@ -269,7 +270,7 @@ test('CI-SKIP FCR02 rollover remains in a main-scoped workflow', () => {
   assert.match(source, /^  push:\n    branches: \[main\]$/m);
   assert.match(source, /^  workflow_dispatch:/m);
   assert.doesNotMatch(source, /^  pull_request(_target)?:/m);
-  const rollover = assertExactJobSkipGuard(source, 'rollover', "github.ref == 'refs/heads/main'");
+  const rollover = assertExactJobSkipGuard(source, 'rollover', "github.ref == 'refs/heads/main' && (github.event_name == 'workflow_dispatch' || github.event_name == 'push')");
   assert.match(rollover, /^    permissions:\n      contents: write\n      pull-requests: write$/m);
   assert.match(rollover, /node scripts\/pr-continuity-rollover-observation\.mjs/);
 });
@@ -312,7 +313,7 @@ test('CI-SKIP FCR05 separates PR contract from privileged main provenance withou
   assert.doesNotMatch(main, /^  pull_request:/m);
   assert.match(skipPolicyJob(main, 'contract'), /node --test scripts\/verify-main-release-provenance\.node-test\.mjs/);
   const provenance = skipPolicyJob(main, 'provenance');
-  assert.doesNotMatch(provenance, /^    if:/m, 'main-only provenance must not create skipped PR checks');
+  assertExactJobSkipGuard(main, 'provenance', "${{ github.event_name != 'pull_request' }}");
   assert.match(provenance, /^    needs: contract$/m);
 
   assert.match(pr, /^  pull_request:\n    branches: \[main\]$/m);
@@ -337,4 +338,42 @@ test('CI-SKIP FCR06 metadata workflow refuses PR-head code and any untrusted eve
     assert.notEqual(mutant, source);
     assert.doesNotMatch(mutant, /^  pull_request_target:/m);
   }
+});
+
+test('CI-SKIP FCR07 Slack credential readiness stays manual-main only', () => {
+  const source = skipPolicyWorkflow('sauce-source-guard.yml');
+  const expected = "${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}";
+  assertExactJobSkipGuard(source, 'slack-agent-readiness', expected);
+  for (const replacement of ['always()', expected.replace('workflow_dispatch', 'pull_request')]) {
+    assert.throws(() => assertExactJobSkipGuard(source.replace(expected, replacement), 'slack-agent-readiness', expected), /Unsafe or missing job-level if/);
+  }
+});
+
+function assertExactMultilineSkipGuard(source, name, expected) {
+  const job = skipPolicyJob(source, name);
+  const matches = [...job.matchAll(/^    if: \|\n((?:^      [^\n]*\n)+)/gm)];
+  assert.equal(matches.length, 1, 'Missing multiline guard on ' + name);
+  assert.equal(matches[0][1], expected, 'Unsafe or widened multiline guard on ' + name);
+}
+test('CI-SKIP FCR08 Neon creation and cleanup keep exact event boundaries', () => {
+  const source = skipPolicyWorkflow('neon-pr-branches.yml');
+  const cleanupSource = skipPolicyWorkflow('neon-pr-close-cleanup.yml');
+  const create = "      github.event_name == 'pull_request' &&\n      github.event.pull_request.head.repo.full_name == github.repository &&\n      (github.event.action == 'opened' ||\n       github.event.action == 'reopened' ||\n       github.event.action == 'synchronize')\n";
+  const cleanup = "      github.event_name == 'pull_request' &&\n      github.event.action == 'closed' &&\n      github.event.pull_request.head.repo.full_name == github.repository\n";
+  assertExactMultilineSkipGuard(source, 'create_neon_branch', create);
+  assertExactMultilineSkipGuard(cleanupSource, 'delete_neon_branch', cleanup);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(create, create.replace("github.event.action == 'synchronize'", "github.event.action == 'synchronize' || true")), 'create_neon_branch', create), /Unsafe or widened multiline guard/);
+  assert.throws(() => assertExactMultilineSkipGuard(cleanupSource.replace(cleanup, cleanup.replace("github.event.action == 'closed'", "github.event.action == 'opened'")), 'delete_neon_branch', cleanup), /Unsafe or widened multiline guard/);
+});
+
+const generationA = 'a'.repeat(40), generationB = 'b'.repeat(40);
+test('rollover generation requires exact stable root', () => assert.equal(assertRolloverGeneration(generationA, generationA), generationA));
+test('rollover generation movement stops execution', () => assert.throws(() => assertRolloverGeneration(generationA, generationB), /ROLLOVER_GENERATION_MOVED/));
+test('rollover generation rejects missing and malformed identities', () => {
+  for (const value of ['', undefined, 'main', '0'.repeat(40)]) assert.throws(() => assertRolloverGeneration(generationA, value), /ROLLOVER_GENERATION_UNVERIFIED/);
+});
+test('rollover checks the generation immediately before branch mutation and does not mark an incomplete pass clear', () => {
+  assert.match(continuitySource, /await assertGeneration\(\);\n  const update = await github\(/);
+  assert.match(continuitySource, /rolloverState: 'INCOMPLETE'/);
+  assert.match(skipPolicyWorkflow('pr-continuity-rollover.yml'), /EXPECTED_ROLLOVER_ROOT_SHA:.*github\.sha/);
 });

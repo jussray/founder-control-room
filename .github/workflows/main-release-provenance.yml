@@ -47,6 +47,7 @@ jobs:
 
   provenance:
     name: Main release provenance
+    if: ${{ github.event_name != 'pull_request' }}
     needs: contract
     runs-on: ubuntu-latest
     steps:
