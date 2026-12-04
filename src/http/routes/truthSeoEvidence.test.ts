@@ -184,11 +184,24 @@ describe('TruthWeaver specialist route',()=>{
     expect(mocks.research).toHaveBeenCalledWith({
       project:'example',question:'What rules apply?',place:'Pennsylvania',shareWithModel:true,
     },'test-truthweaver-service-token');
-    expect(dbMocks.rpc).toHaveBeenCalledWith('truth_console_attach_evidence',{
-      p_claim_id:LEGAL_CLAIM_ID,p_kind:'legal_research_receipt',p_status:'pending',
+    expect(dbMocks.rpc).toHaveBeenCalledWith('truth_console_attach_evidence_if_revision',{
+      p_claim_id:LEGAL_CLAIM_ID,p_expected_revision:2,p_kind:'legal_research_receipt',p_status:'pending',
       p_relation:'context',p_provider:'legal',
       p_details_ref:'truthweaver://sha256/'+LEGAL_FINGERPRINT+'?status=PARTIAL&freshness=FRESH&observedAt='+encodeURIComponent(LEGAL_OBSERVED_AT),
     });
+  });
+  it('rejects a claim revision changed while the specialist was researching',async()=>{
+    mockLegalScope();
+    mocks.research.mockResolvedValue({status:200,body:legalResult});
+    dbMocks.rpc.mockResolvedValue({data:null,error:{message:'truth_claim_revision_mismatch'}});
+    const response=await request(createApp()).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
+    expect(response.status).toBe(409);
+    expect(response.body).toMatchObject({
+      state:'blocked',error:'claim_changed_during_research',authorityEffect:'none',
+    });
+    expect(dbMocks.rpc).toHaveBeenCalledWith('truth_console_attach_evidence_if_revision',expect.objectContaining({
+      p_claim_id:LEGAL_CLAIM_ID,p_expected_revision:2,
+    }));
   });
   it('reports persistence failure as blocked instead of claiming a durable receipt',async()=>{
     mockLegalScope();
