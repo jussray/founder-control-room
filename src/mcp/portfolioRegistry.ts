@@ -53,7 +53,9 @@ function bridgeRemote(slug: (typeof PORTFOLIO_MCP_BRIDGE_PROJECTS)[number]) {
     headers: [
       {
         name: "Authorization",
-        description: "Enter the server credential as: Bearer <FCR remote read token>.",
+        description: slug === "truth-compass"
+          ? "Enter the dedicated project credential as: Bearer <FCR_TRUTH_COMPASS_READ_TOKEN>."
+          : "Enter the server credential as: Bearer <FCR remote read token>.",
         isRequired: true,
         isSecret: true,
       },
