@@ -6,6 +6,7 @@ import {requireFounder} from '../middleware/requireFounder.js';
 import {getGscAccessToken,readGscSnapshot,GscReadError} from '../../lib/searchConsoleRead.js';
 import {reviewEvidence,ReviewError} from '../../lib/evidenceGatewayReview.js';
 import {requestTruthWeaverResearch} from '../../lib/truthWeaverSpecialist.js';
+import {supabase} from '../../lib/supabaseClient.js';
 export const intelligenceRouter=Router();
 intelligenceRouter.use(requireFounder);
 const readLimit=rateLimit({windowMs:60_000,limit:12,standardHeaders:true,
@@ -68,9 +69,75 @@ intelligenceRouter.post('/review',aiLimit,async (req,res)=>{
  }
 });
 
-// Founder-only, consented legal research; never grants action authority.
+// Founder-only, consented legal research. A successful specialist response is
+// attached to the selected claim as pending context evidence; it cannot verify truth.
 intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
  res.set('Cache-Control','no-store');
- const result=await requestTruthWeaverResearch(req.body,process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN);
- return res.status(result.status).json(result.body);
+ const input=req.body&&typeof req.body==='object'&&!Array.isArray(req.body)
+   ?req.body as Record<string,unknown>:null;
+ if(!input)return res.status(400).json({state:'blocked',error:'invalid_input'});
+ const {claimId,...researchInput}=input;
+ if(researchInput.shareWithModel!==true)return res.status(400).json({state:'blocked',error:'explicit_model_consent_required'});
+ if(typeof claimId!=='string'||! /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(claimId))
+   return res.status(400).json({state:'blocked',error:'invalid_claim_scope'});
+ const projectSlug=typeof researchInput.project==='string'?researchInput.project.trim():'';
+ if(!/^[a-z0-9][a-z0-9-]{0,79}$/.test(projectSlug))
+   return res.status(400).json({state:'blocked',error:'invalid_project_scope'});
+ try{
+   const [projectResult,claimResult]=await Promise.all([
+     supabase.from('projects').select('id,slug').eq('slug',projectSlug).maybeSingle(),
+     supabase.from('truth_claims').select('id,project_id,revision').eq('id',claimId).maybeSingle(),
+   ]);
+   if(projectResult.error||claimResult.error)
+     return res.status(503).json({state:'unavailable',error:'truth_scope_unavailable'});
+   const project=projectResult.data as {id:string;slug:string}|null;
+   const claim=claimResult.data as {id:string;project_id:string;revision:number}|null;
+   if(!project)return res.status(404).json({state:'blocked',error:'project_not_found'});
+   if(!claim||claim.project_id!==project.id)
+     return res.status(404).json({state:'blocked',error:'claim_project_scope_mismatch'});
+
+   const result=await requestTruthWeaverResearch(researchInput,process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN);
+   if(result.status!==200)return res.status(result.status).json(result.body);
+   const body=result.body&&typeof result.body==='object'&&!Array.isArray(result.body)
+     ?result.body as Record<string,unknown>:null;
+   const receipt=body?.evidenceReceipt&&typeof body.evidenceReceipt==='object'&&!Array.isArray(body.evidenceReceipt)
+     ?body.evidenceReceipt as Record<string,unknown>:null;
+   const fingerprint=receipt?.fingerprint;
+   if(!body||!receipt||typeof fingerprint!=='string'||! /^[a-f0-9]{64}$/.test(fingerprint)||
+      receipt.authorizing!==false||receipt.complianceVerified!==false)
+     return res.status(502).json({state:'unavailable',error:'invalid_legal_evidence_receipt'});
+
+   // Reuse the existing atomic Truth Console evidence transition. Only the
+   // minimized fingerprint is stored; raw research and the user's question stay transient.
+   const {data:attached,error:attachError}=await supabase.rpc('truth_console_attach_evidence',{
+     p_claim_id:claimId,
+     p_kind:'legal_research_receipt',
+     p_status:'pending',
+     p_relation:'context',
+     p_provider:'legal',
+     p_details_ref:'truthweaver://sha256/'+fingerprint,
+   });
+   const attachment=attached&&typeof attached==='object'&&!Array.isArray(attached)
+     ?attached as Record<string,unknown>:null;
+   const evidence=attachment?.evidence&&typeof attachment.evidence==='object'&&!Array.isArray(attachment.evidence)
+     ?attachment.evidence as Record<string,unknown>:null;
+   const attachedClaim=attachment?.claim&&typeof attachment.claim==='object'&&!Array.isArray(attachment.claim)
+     ?attachment.claim as Record<string,unknown>:null;
+   const invalidated=Array.isArray(attachment?.invalidatedContinuity)?attachment.invalidatedContinuity:[];
+   if(attachError||!evidence||typeof evidence.id!=='string'||evidence.provider!=='legal'||
+      evidence.status!=='pending'||attachment?.authorityEffect!=='none'){
+     return res.status(200).json({...body,persistenceReceipt:{
+       schema:'fcr/legal-research-persistence@v1',state:'blocked',
+       error:'legal_evidence_persistence_unavailable',authorityEffect:'none',
+     }});
+   }
+   return res.status(200).json({...body,persistenceReceipt:{
+     schema:'fcr/legal-research-persistence@v1',state:'persisted',
+     project:project.slug,claimId,evidenceId:evidence.id,evidenceProvider:'legal',
+     evidenceStatus:'pending',claimRevision:attachedClaim?.revision??null,
+     invalidatedContinuityCount:invalidated.length,authorityEffect:'none',
+   }});
+ }catch{
+   return res.status(503).json({state:'unavailable',error:'truthweaver_integration_unavailable'});
+ }
 });
