@@ -469,10 +469,115 @@ async function defaultListCapabilities(slug: string) {
   };
 }
 
+type TruthWeaverLegalReceipt = {
+  schema: 'juss/legal-evidence-receipt@v1';
+  project: string;
+  source: 'truth-weaver';
+  researchStatus: 'VERIFIED_SOURCES' | 'PARTIAL' | 'JURISDICTION UNKNOWN' | 'LIVE_RETRIEVAL_UNAVAILABLE';
+  fingerprint: string;
+  freshness: 'FRESH' | 'STALE' | 'UNBOUND';
+  observedAt: string;
+  authorizing: false;
+  complianceVerified: false;
+};
+
+export function parseTruthWeaverEvidenceReference(value: unknown, project: string): TruthWeaverLegalReceipt | null {
+  if (typeof value !== 'string' || !PROJECT_SLUG.test(project)) return null;
+  let url: URL;
+  try { url = new URL(value); } catch { return null; }
+  if (url.protocol !== 'truthweaver:' || url.hostname !== 'sha256' ||
+      url.username || url.password || url.port || url.hash) return null;
+  const fingerprint = url.pathname.startsWith('/') ? url.pathname.slice(1) : '';
+  const keys = [...url.searchParams.keys()].sort();
+  if (!/^[a-f0-9]{64}$/.test(fingerprint) || /^0+$/.test(fingerprint) ||
+      keys.join(',') !== 'freshness,observedAt,status' ||
+      url.searchParams.getAll('freshness').length !== 1 ||
+      url.searchParams.getAll('observedAt').length !== 1 ||
+      url.searchParams.getAll('status').length !== 1) return null;
+  const researchStatus = url.searchParams.get('status');
+  const freshness = url.searchParams.get('freshness');
+  const observedAt = url.searchParams.get('observedAt');
+  if (!researchStatus || !['VERIFIED_SOURCES','PARTIAL','JURISDICTION UNKNOWN','LIVE_RETRIEVAL_UNAVAILABLE'].includes(researchStatus) ||
+      !freshness || !['FRESH','STALE','UNBOUND'].includes(freshness) || !observedAt) return null;
+  const observedTime = Date.parse(observedAt);
+  if (!Number.isFinite(observedTime) || observedTime <= 0 ||
+      new Date(observedTime).toISOString() !== observedAt || observedTime > Date.now()) return null;
+  return {
+    schema: 'juss/legal-evidence-receipt@v1',
+    project,
+    source: 'truth-weaver',
+    researchStatus: researchStatus as TruthWeaverLegalReceipt['researchStatus'],
+    fingerprint,
+    freshness: freshness as TruthWeaverLegalReceipt['freshness'],
+    observedAt,
+    authorizing: false,
+    complianceVerified: false,
+  };
+}
+
+async function listTruthWeaverLegalEvidence(projectId: string, projectSlug: string) {
+  const { data: claims, error: claimsError } = await supabase
+    .from('truth_claims')
+    .select('id,revision')
+    .eq('project_id', projectId)
+    .order('updated_at', { ascending: false })
+    .limit(100);
+  if (claimsError) throw new Error(`legal_evidence_claims_failed:${claimsError.message}`);
+  const claimRows = claims ?? [];
+  const claimIds = claimRows.map((claim) => claim.id).filter((id): id is string => typeof id === 'string');
+  if (claimIds.length === 0) return { receipts: [], rejectedCount: 0 };
+
+  const { data: links, error: linksError } = await supabase
+    .from('truth_claim_evidence')
+    .select('claim_id,evidence_id,relation')
+    .in('claim_id', claimIds)
+    .eq('relation', 'context')
+    .order('created_at', { ascending: false })
+    .limit(200);
+  if (linksError) throw new Error(`legal_evidence_links_failed:${linksError.message}`);
+  const linkRows = links ?? [];
+  const evidenceIds = [...new Set(linkRows.map((link) => link.evidence_id).filter((id): id is string => typeof id === 'string'))];
+  if (evidenceIds.length === 0) return { receipts: [], rejectedCount: 0 };
+
+  const { data: evidenceRows, error: evidenceError } = await supabase
+    .from('evidence')
+    .select('id,project_id,kind,status,provider,details_ref,created_at')
+    .in('id', evidenceIds)
+    .eq('project_id', projectId)
+    .eq('kind', 'legal_research_receipt')
+    .eq('status', 'pending')
+    .eq('provider', 'legal')
+    .order('created_at', { ascending: false })
+    .limit(20);
+  if (evidenceError) throw new Error(`legal_evidence_read_failed:${evidenceError.message}`);
+  const evidenceById = new Map((evidenceRows ?? []).map((evidence) => [evidence.id, evidence]));
+  const claimById = new Map(claimRows.map((claim) => [claim.id, claim]));
+  const receipts: JsonRecord[] = [];
+  let rejectedCount = 0;
+  for (const link of linkRows) {
+    const evidence = evidenceById.get(link.evidence_id);
+    const claim = claimById.get(link.claim_id);
+    if (!evidence || !claim) continue;
+    const receipt = parseTruthWeaverEvidenceReference(evidence.details_ref, projectSlug);
+    if (!receipt) { rejectedCount += 1; continue; }
+    receipts.push({
+      claimId: link.claim_id,
+      claimRevision: claim.revision,
+      evidenceId: evidence.id,
+      evidenceStatus: evidence.status,
+      relation: link.relation,
+      createdAt: evidence.created_at,
+      receipt,
+    });
+    if (receipts.length >= 20) break;
+  }
+  return { receipts, rejectedCount };
+}
+
 async function defaultGetCurrentTruth(slug: string) {
   const evidence = await capabilityEvidence(slug);
   const project = evidence.project;
-  const [runs, findings, manifest] = await Promise.all([
+  const [runs, findings, manifest, legalEvidence] = await Promise.all([
     supabase
       .from('repository_verification_runs')
       .select('id,source,repository_provider,repository_identifier,branch,commit_sha,manifest_hash,overall_status,signature_verified,scanned_at,received_at')
@@ -492,6 +597,7 @@ async function defaultGetCurrentTruth(slug: string) {
       .order('observed_at', { ascending: false })
       .limit(1)
       .maybeSingle(),
+    listTruthWeaverLegalEvidence(project.id, project.slug),
   ]);
 
   const firstError = runs.error ?? findings.error ?? manifest.error;
@@ -534,6 +640,9 @@ async function defaultGetCurrentTruth(slug: string) {
       observedAt: manifest.data.observed_at,
     } : null,
     capabilities: evidence.capabilities,
+    legalEvidence: legalEvidence.receipts,
+    legalEvidenceRejectedCount: legalEvidence.rejectedCount,
+    legalEvidenceBoundary: { domain: 'world', complianceVerified: false, actionAuthority: false },
     findings: openFindings.map((finding) => ({
       fingerprint: finding.fingerprint,
       category: finding.category,
