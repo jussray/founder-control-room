@@ -5,6 +5,7 @@ import {rateLimit} from 'express-rate-limit';
 import {requireFounder} from '../middleware/requireFounder.js';
 import {getGscAccessToken,readGscSnapshot,GscReadError} from '../../lib/searchConsoleRead.js';
 import {reviewEvidence,ReviewError} from '../../lib/evidenceGatewayReview.js';
+import {requestTruthWeaverResearch} from '../../lib/truthWeaverSpecialist.js';
 export const intelligenceRouter=Router();
 intelligenceRouter.use(requireFounder);
 const readLimit=rateLimit({windowMs:60_000,limit:12,standardHeaders:true,
@@ -61,4 +62,11 @@ intelligenceRouter.post('/review',aiLimit,async (req,res)=>{
      reason==='gateway_rate_limited'?429:502;
    return res.status(status).json({state:'unavailable',error:reason});
  }
+});
+
+// Founder-only, consented legal research; never grants action authority.
+intelligenceRouter.post('/legal-research',aiLimit,async (req,res)=>{
+ res.set('Cache-Control','no-store');
+ const result=await requestTruthWeaverResearch(req.body,process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN);
+ return res.status(result.status).json(result.body);
 });
