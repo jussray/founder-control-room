@@ -20,7 +20,7 @@ vi.mock('../../lib/searchConsoleRead.js',async(importOriginal)=>{
 vi.mock('../../lib/supabaseClient.js',()=>({supabase:dbMocks}));
 vi.mock('../../lib/truthWeaverSpecialist.js',()=>({requestTruthWeaverResearch:mocks.research}));
 
-const { intelligenceRouter } = await import('./truthSeoEvidence.js');
+let intelligenceRouter: typeof import('./truthSeoEvidence.js').intelligenceRouter;
 function createApp(serviceToken = process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN) {
   const app = express();
   app.locals.truthWeaverServiceToken = serviceToken;
@@ -33,7 +33,10 @@ const input = {
   evidence: [{ id: 'one', source: 'Search Console inspection', text: 'Five URLs were inspected in a bounded read' }],
 };
 
-beforeEach(() => {
+beforeEach(async () => {
+  // Each scenario needs its own router, cache and in-memory rate-limit store.
+  // Production rate limiting remains enabled and is exercised below.
+  vi.resetModules();
   vi.clearAllMocks();
   gscMocks.token.mockReset();
   gscMocks.snapshot.mockReset();
@@ -52,6 +55,7 @@ beforeEach(() => {
     gaps: [], attackQuestions: [],
     nextGate: { gate: 'COLLECT_EVIDENCE', reason: 'More evidence is required', requiredEvidence: [] },
   });
+  ({ intelligenceRouter } = await import('./truthSeoEvidence.js'));
 });
 afterEach(() => vi.unstubAllEnvs());
 
@@ -142,6 +146,20 @@ const legalResult={
   },
 };
 describe('TruthWeaver specialist route',()=>{
+  it('enforces the five-request legal research budget within one test session',async()=>{
+    mockLegalScope();
+    mocks.research.mockResolvedValue({status:503,body:{error:'truthweaver_not_configured'}});
+    const app=createApp();
+    for(let attempt=0;attempt<5;attempt++){
+      const response=await request(app).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
+      expect(response.status).toBe(503);
+    }
+    const limited=await request(app).post('/dashboard/truth/intelligence/legal-research').send(legalPayload);
+    expect(limited.status).toBe(429);
+    expect(limited.body.error).toBe('legal_research_rate_limited');
+    expect(mocks.research).toHaveBeenCalledTimes(5);
+    expect(dbMocks.rpc).not.toHaveBeenCalled();
+  });
   it('blocks missing consent and missing service credential before any receipt write',async()=>{
     mockLegalScope();
     vi.stubEnv('TRUTHWEAVER_FCR_SERVICE_TOKEN','');
