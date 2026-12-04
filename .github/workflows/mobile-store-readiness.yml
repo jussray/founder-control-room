@@ -306,9 +306,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
 
-      - name: Record exact proof subject
-        run: echo "proof_subject=$(git rev-parse HEAD)"
+      - name: Verify exact proof subject
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
 
       - uses: actions/setup-node@v4
         with:
@@ -317,8 +320,52 @@ jobs:
       - name: Verify standalone Apple readiness evidence contract
         run: node --test scripts/apple-readiness.test.mjs
 
-      - name: Install mobile dependencies
-        run: npm install --prefix mobile --no-audit --no-fund
+      - name: Generate isolated FCR mobile lockfile candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/apple-product-readiness-20261203'
+        shell: bash
+        run: |
+          if git ls-files --error-unmatch mobile/package-lock.json >/dev/null 2>&1; then exit 0; fi
+          sdk_dir="$(mktemp -d)"
+          npm pack expo@56.0.24 --ignore-scripts --pack-destination "$sdk_dir" --silent
+          tar -xOf "$sdk_dir/expo-56.0.24.tgz" package/bundledNativeModules.json > "$sdk_dir/bundledNativeModules.json"
+          node --input-type=module - "$sdk_dir/bundledNativeModules.json" <<'NODE'
+          import { readFileSync, writeFileSync } from "node:fs";
+          const path = "mobile/package.json";
+          const pkg = JSON.parse(readFileSync(path, "utf8"));
+          const sdk = JSON.parse(readFileSync(process.argv[2], "utf8"));
+          const required = ["react", "react-dom", "react-native", "react-native-reanimated", "react-native-worklets", "react-native-gesture-handler"];
+          for (const name of required) {
+            if (typeof sdk[name] !== "string" || !sdk[name]) throw Error("Missing SDK version: " + name);
+            pkg.dependencies[name] = sdk[name];
+          }
+          for (const group of [pkg.dependencies, pkg.devDependencies]) {
+            for (const name of Object.keys(group)) {
+              if (typeof sdk[name] === "string" && sdk[name]) group[name] = sdk[name];
+            }
+          }
+          pkg.dependencies.expo = "56.0.24";
+          pkg.devDependencies.typescript = "~6.0.3";
+          writeFileSync(path, JSON.stringify(pkg, null, 2) + "\n");
+          NODE
+          npm install --prefix mobile --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Require committed dependency lock outside isolated review push
+        if: github.event_name != 'push' || github.ref != 'refs/heads/feat/apple-product-readiness-20261203'
+        run: git ls-files --error-unmatch mobile/package-lock.json
+      - name: Install exact locked mobile dependencies
+        run: npm ci --prefix mobile --ignore-scripts --no-audit --no-fund
+      - name: Verify Expo SDK dependency compatibility
+        working-directory: mobile
+        run: npx --no-install expo install --check
+      - name: Preserve isolated lockfile candidate
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feat/apple-product-readiness-20261203'
+        uses: actions/upload-artifact@v4
+        with:
+          name: fcr-mobile-lockfile-${{ github.sha }}
+          path: |
+            mobile/package.json
+            mobile/package-lock.json
+          if-no-files-found: error
+          retention-days: 7
 
       - name: Verify native founder client contract
         run: npm --prefix mobile run verify
