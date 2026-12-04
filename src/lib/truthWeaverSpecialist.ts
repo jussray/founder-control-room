@@ -29,6 +29,20 @@ async function boundedResponse(response:Response):Promise<unknown> {
     reader.releaseLock();
   }
 }
+// The source marker is a reported research observation, not a compliance attestation.
+function minimizeLegalReceipt(project:string,research:Record<string,unknown>) {
+  const marker=record(research.continuity);
+  if(!marker || marker.schema!=='truth-weaver.continuity.v1' || marker.authority!=='EVIDENCE_ONLY' ||
+     marker.authorizing!==false || typeof marker.fingerprint!=='string' || !/^[a-f0-9]{64}$/.test(marker.fingerprint) || /^0+$/.test(marker.fingerprint) ||
+     typeof marker.freshness!=='string' || !['FRESH','STALE','UNBOUND'].includes(marker.freshness) ||
+     typeof marker.createdAt!=='string' || typeof research.generatedAt!=='string') return null;
+  const timestamp=Date.parse(marker.createdAt);
+  const generated=Date.parse(research.generatedAt);
+  if(!Number.isFinite(timestamp)||!Number.isFinite(generated)||timestamp<=0||new Date(timestamp).toISOString()!==marker.createdAt ||
+     new Date(generated).toISOString()!==research.generatedAt || timestamp>generated || generated>Date.now()+60000) return null;
+  return {schema:'juss/legal-evidence-receipt@v1',project,source:'truth-weaver',researchStatus:research.researchStatus,
+    fingerprint:marker.fingerprint,freshness:marker.freshness,observedAt:marker.createdAt,authorizing:false,complianceVerified:false};
+}
 export async function requestTruthWeaverResearch(input:unknown,token:string|undefined,fetcher:typeof fetch=fetch):Promise<{status:number;body:unknown}> {
   const p=record(input);
   if(!p || Object.keys(p).some(k=>!allowed.has(k)) || p.shareWithModel!==true ||
@@ -49,6 +63,8 @@ export async function requestTruthWeaverResearch(input:unknown,token:string|unde
        result.authority!=='advisory-only' || result.mutationAuthorized!==false ||
        !research || typeof research.researchStatus!=='string' || !states.has(research.researchStatus) ||
        record(research.authority)?.status!=='NON-AUTHORIZING') return deny(502,'invalid_specialist_response');
-    return {status:200,body:result};
+    const evidenceReceipt=minimizeLegalReceipt(p.project,research);
+    if(!evidenceReceipt) return deny(502,'invalid_specialist_continuity');
+    return {status:200,body:{...result,evidenceReceipt}};
   } catch { return deny(502,'truthweaver_unavailable'); }
 }
