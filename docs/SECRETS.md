@@ -234,6 +234,9 @@ be issued.
 
 ## Cloudflare deployment and read credentials
 
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is a **GitHub Actions secret name**, not a Worker variable or browser credential. The main-only Cloudflare Access policy-readback workflow uses it with the configured Cloudflare account id for bounded read-only provider inspection. Keep the value out of source, logs, receipts, artifacts, client bundles, and chat. Secret presence alone does not prove provider validity or a successful Access readback.
+
+
 | Secret | Required by | Description |
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | canonical `founder-control-room` deploy and reconcile workflows | Canonical Worker mutation credential with only the permissions required for the `founder-control-room` Worker. Do not reuse it for the review-email Worker, MCP read proof, or read-only Builds inspection. Both workflows read it from the `production` environment, where a same-name environment secret overrides the repository secret; store it at the level that wins. Both verify it with Cloudflare (`scripts/verify-cloudflare-token.sh`) and fail closed before any Wrangler call. To see which value each scope resolves, run the read-only `Cloudflare Credential Resolution Diagnostic` workflow: it prints presence, length, a 12-hex SHA-256 fingerprint (compare with `printf %s "$TOKEN" \| sha256sum \| cut -c1-12`) and Cloudflare's verify verdicts for the repository scope and the production environment, never the token. Every Deploy/Reconcile run and diagnostic records the resolved value's `sha256_12` fingerprint; observations are appended to `docs/CLOUDFLARE_CREDENTIAL_FINGERPRINT_LEDGER.md`. |
