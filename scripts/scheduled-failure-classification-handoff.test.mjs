@@ -563,3 +563,32 @@ test('repair workflow uses exact readback, preserves held receipts and never dir
  assert.doesNotMatch(w,/git push|actions\/create-github-app-token|contents:\s*write|actions:\s*write|--log-failed/);
  assert.match(w,/LOCAL_REPAIR_AWAITING_REVIEW/);
 });
+
+test('a completed failure cannot queue repair after a newer attempt starts',async()=>{
+ const {readCompletedAttempt}=await import('./scheduled-failure-classification-outcomes.mjs');
+ const job={id:1,run_id:73,run_attempt:1,head_sha:run.head_sha,status:'completed',conclusion:'failure',name:'Test',steps:[{number:1,name:'Run tests',conclusion:'failure'}]};
+ const read=async path=>{
+  if(path.endsWith('/branches/main'))return {name:'main',commit:{sha:run.head_sha}};
+  if(path.endsWith('/jobs?per_page=100'))return {total_count:1,jobs:[job]};
+  if(path.endsWith('/runs/73'))return {...run,run_attempt:2,status:'in_progress',conclusion:null};
+  return run;
+ };
+ const receipt=await readCompletedAttempt({eventRun:run,read});
+ assert.equal(receipt.disposition,'superseded-attempt');
+ assert.notEqual(receipt.handoff?.proposalEligible,true);
+});
+
+test('a rerun starting during evidence collection invalidates the handoff',async()=>{
+ const {readCompletedAttempt}=await import('./scheduled-failure-classification-outcomes.mjs');
+ const job={id:1,run_id:73,run_attempt:1,head_sha:run.head_sha,status:'completed',conclusion:'failure',name:'Test',steps:[{number:1,name:'Run tests',conclusion:'failure'}]};
+ let reads=0;
+ const read=async path=>{
+  if(path.endsWith('/branches/main'))return {name:'main',commit:{sha:run.head_sha}};
+  if(path.endsWith('/jobs?per_page=100'))return {total_count:1,jobs:[job]};
+  if(path.endsWith('/runs/73'))return ++reads===1?run:{...run,run_attempt:2,status:'queued',conclusion:null};
+  return run;
+ };
+ const receipt=await readCompletedAttempt({eventRun:run,read});
+ assert.equal(receipt.disposition,'superseded-attempt');
+ assert.notEqual(receipt.handoff?.proposalEligible,true);
+});

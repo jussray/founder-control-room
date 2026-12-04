@@ -50,13 +50,23 @@ export async function readCompletedAttempt({eventRun,read}={}){
  const blocked=reason=>({disposition:reason,recommendedOwner:'SOL',counts:{},mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deploymentVerified:false});
  if(!eligibleRun(eventRun)||eventRun.conclusion==='success'||typeof read!=='function')return blocked('unsupported-subject');
  const branchPath='/repos/'+REPOSITORY+'/branches/main';
- const attempt='/repos/'+REPOSITORY+'/actions/runs/'+eventRun.id+'/attempts/'+eventRun.run_attempt;
+ const latestPath='/repos/'+REPOSITORY+'/actions/runs/'+eventRun.id;
+ const attempt=latestPath+'/attempts/'+eventRun.run_attempt;
+ const sameIdentity=r=>eligibleRun(r)&&['id','workflow_id','run_attempt','name','event','head_sha','conclusion'].every(k=>r[k]===eventRun[k]);
+ const latestDisposition=r=>{
+  if(r?.id===eventRun.id&&r.workflow_id===eventRun.workflow_id&&r.head_sha===eventRun.head_sha&&positive(r.run_attempt)&&r.run_attempt>eventRun.run_attempt)return 'superseded-attempt';
+  return sameIdentity(r)?null:'attempt-identity-mismatch';
+ };
  try{
   const before=await read(branchPath);
   if(before?.name!=='main'||!validSha(before.commit?.sha))return blocked('current-head-unknown');
   if(before.commit.sha!==eventRun.head_sha)return blocked('historical-head');
+  const latestBefore=latestDisposition(await read(latestPath));
+  if(latestBefore)return blocked(latestBefore);
   const [run,page]=await Promise.all([read(attempt),read(attempt+'/jobs?per_page=100')]);
-  if(!eligibleRun(run)||['id','workflow_id','run_attempt','name','event','head_sha','conclusion'].some(k=>run[k]!==eventRun[k]))return blocked('attempt-identity-mismatch');
+  if(!sameIdentity(run))return blocked('attempt-identity-mismatch');
+  const latestAfter=latestDisposition(await read(latestPath));
+  if(latestAfter)return blocked(latestAfter);
   const after=await read(branchPath);
   if(after?.name!=='main'||after.commit?.sha!==before.commit.sha)return blocked('current-head-moved');
   const classification=classifyCompletedAttempt(run,page);
