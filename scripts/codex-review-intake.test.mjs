@@ -8,8 +8,8 @@ import { buildReviewReceipt, sha256 } from './codex-review-intake.mjs';
 function fixture(){
  const repository="jussray/founder-control-room",head="a".repeat(40),base="b".repeat(40);
  const review={id:123,state:"COMMENTED",commit_id:head,user:{id:199175422,login:"chatgpt-codex-connector[bot]",type:"Bot"}};
- const pr={number:42,state:"open",draft:false,head:{sha:head,repo:{full_name:repository}},base:{sha:base,ref:"main",repo:{full_name:repository}}};
- return {repository,pr,review,event:{action:"submitted",repository:{full_name:repository},review:JSON.parse(JSON.stringify(review)),pull_request:JSON.parse(JSON.stringify(pr))},comments:[{id:11,pull_request_review_id:123,commit_id:head,path:"src/example.ts",body:"Fix confirmed validation defect"}],liveMainSha:base};
+ const pr={number:42,state:"open",draft:false,head:{ref:"fix/example",sha:head,repo:{full_name:repository}},base:{sha:base,ref:"main",repo:{full_name:repository}}};
+ return {repository,pr,review,event:{action:"submitted",repository:{full_name:repository},review:JSON.parse(JSON.stringify(review)),pull_request:JSON.parse(JSON.stringify(pr))},comments:[{id:11,pull_request_review_id:123,commit_id:head,path:"src/example.ts",body:"Fix confirmed validation defect",user:{...review.user},pull_request_url:"https://api.github.com/repos/"+repository+"/pulls/42"}],liveMainSha:base};
 }
 const cases = [
   ["eligible current bot finding",null,"REPAIR_REQUESTED"],
@@ -23,6 +23,14 @@ const cases = [
   ["duplicate inline finding",f=>{f.comments.push({...f.comments[0]})},"REJECT"],
   ["approved review",f=>{f.review.state="APPROVED"},"IGNORE"],
   ["mismatched event review",f=>{f.event.review.id=99},"REJECT"],
+  ["wrong inline author",f=>{f.comments[0].user.id=9},"REJECT"],
+  ["missing inline author",f=>{delete f.comments[0].user},"REJECT"],
+  ["wrong PR URL",f=>{f.comments[0].pull_request_url+="0"},"REJECT"],
+  ["wrong origin",f=>{f.comments[0].pull_request_url=f.comments[0].pull_request_url.replace("api.github.com","example.invalid")},"REJECT"],
+  ["protected head branch",f=>{f.pr.head.ref=f.event.pull_request.head.ref="main"},"REJECT"],
+  ["moved branch",f=>{f.pr.head.ref="fix/other"},"REJECT"],
+  ["zero head",f=>{f.pr.head.sha=f.event.pull_request.head.sha=f.review.commit_id=f.event.review.commit_id=f.comments[0].commit_id="0".repeat(40)},"REJECT"],
+  ["identical base and head",f=>{f.pr.base.sha=f.event.pull_request.base.sha=f.liveMainSha=f.pr.head.sha},"REJECT"],
   ["stale inline commit",f=>{f.comments[0].commit_id="c".repeat(40)},"REJECT"]
 ];
 for (const [name,mutate,expected] of cases) test(name,()=>{
@@ -62,4 +70,10 @@ test('uninstalled base policy records an explicit hold, never a candidate fallba
  assert.match(intake,/ref: \$\{\{ github\.event\.pull_request\.base\.sha \}\}/);
  assert.doesNotMatch(intake,/ref: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
  assert.equal((intake.match(/if: steps\.policy\.outputs\.ready == 'true'/g)||[]).length,3);
+});
+
+test("request fingerprint binds exact base",()=>{
+ const f=fixture(),a=buildReviewReceipt({...f,digest:sha256});
+ f.pr.base.sha=f.event.pull_request.base.sha=f.liveMainSha="c".repeat(40);
+ assert.notEqual(buildReviewReceipt({...f,digest:sha256}).requestFingerprint,a.requestFingerprint);
 });
