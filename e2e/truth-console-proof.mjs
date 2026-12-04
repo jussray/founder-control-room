@@ -226,7 +226,7 @@ try {
   await page.waitForFunction(() => document.querySelector('#truthweaver-research-status')?.textContent?.includes('truthweaver_not_configured'));
   assert((await page.locator('#truthweaver-research-status').innerText()).includes('truthweaver_not_configured'),
     'missing optional service credential fails closed without sending a provider request');
-  assert((await page.locator('#truth-legal-research-heading').count()) === 1,
+  assert((await page.locator('[data-truth-screen="truth-legal-research"] h2').innerText()).includes('TruthWeaver'),
     'legal research remains inside the authenticated Truth Console');
 
 
