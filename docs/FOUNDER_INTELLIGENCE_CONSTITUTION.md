@@ -8,6 +8,12 @@ This constitution applies to every AI agent, coding agent, product agent, resear
 
 It does not replace repository-local safety, privacy, security, approval, evidence, rollback, or merge rules. Local rules may become stricter. They may not weaken this contract.
 
+## Portfolio language and follow-through
+
+Use first-party Juss & Co. OS names in guides, Sites, examples, prompt packs, and command instructions in place of generic Claude workflow references. Name PromptOS for prompts and templates, Chief for orchestration, Founder Control Room for governed goals and approvals, and SolContinuity for independent evidence and verification. Identify the actual provider or model in runtime configuration, dependency documentation, and execution receipts.
+
+When the founder asks to continue an integration, carry forward the active objective and existing boundaries. Use the current source and live evidence to identify missing work, implement authorized fixes, and verify each change through the normal user or service entry point. Record what ran, the exact evidence, and any remaining blocker so the next operator can resume. Reuse the canonical prompt and command records when adapting a workflow to a different app.
+
 ## Required thinking loop
 
 ```text
