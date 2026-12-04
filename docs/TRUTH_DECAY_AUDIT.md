@@ -859,3 +859,10 @@ Source review of Bip main `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` to `b3e9db2
 ## December 3, 2026 — Bip adapter evidence refresh (candidate)
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
+
+
+## December 4, 2026 — FCR merge-time StoryEngine freshness candidate
+
+PR #1043 changes the exact FCR merge path so the candidate's StoryEngine pin in `.github/workflows/playwright.yml` must still equal the registered `jussray/StoryEngine` `refs/heads/main` SHA immediately before provider integration, and the reviewed FCR base and head are re-read after that external peer lookup. The Playwright pin is `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22`; pin alignment is source evidence only and cannot inherit predecessor browser, provider, merge, or deployment proof.
+
+This reconciliation also carries current-main protocol and edge truth into the stale PR branch: public Pages routing explicitly allowlists `/mcp/portfolio/truth-compass`, modern MCP `tools/list` assertions read `result.tools`, and `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is documented as a dedicated read-only workflow credential. The unrelated shared founder-permission rate limiter is not part of the peer-freshness feature because it caused cross-route 429 interference in exact-head tests. Fresh exact-head CI, browser proof, deterministic independent review, provider-backed PR identity, and authenticated exact-candidate Founder Final remain separate required gates.

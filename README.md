@@ -180,7 +180,7 @@ The existing PR #986 reconciles bounded private-key wrapper parsing against curr
 
 FCR PR #1056 protects the existing `founder-control-room` Worker by requiring `scripts/verify-worker-binding-types.mjs` in both canonical pre-mutation workflows. The verifier reads provider binding names and types only, rejects plaintext credential bindings, withholds deployment when the provider response is unavailable, and never reports credential values as proof. Cloudflare readback previously classified `CF_API_TOKEN` as `plain_text`, so this candidate does not authorize production promotion or secret re-upload.
 
-FCR Playwright selects the newly observed StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287`, one commit ahead and zero behind the prior pin `1730f316b74bdb9b638312c57987dc2897953948`. The changed peer file is a governance receipt (no runtime code), but only a fresh exact-head live-ref check, immutable checkout, runtime and browser/receipt witness can establish compatibility. Previous skipped steps and green predecessor receipts cannot transfer.
+Historical federation transition: FCR Playwright selected StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287`, one commit ahead and zero behind the prior pin `1730f316b74bdb9b638312c57987dc2897953948`. The changed peer file is a governance receipt (no runtime code), but only a fresh exact-head live-ref check, immutable checkout, runtime and browser/receipt witness can establish compatibility. Previous skipped steps and green predecessor receipts cannot transfer.
 
 The live-peer gate requires the pinned StoryEngine commit to be equal to, or an ancestor of, live StoryEngine `main`, so ordinary forward StoryEngine merges no longer turn FCR CI red. A force-push, rollback or rewrite that drops the pin from StoryEngine history still fails closed, and all federation and browser proof still runs against the exact pinned commit; compatibility with newer StoryEngine commits is not claimed until the pin is moved and re-witnessed.
 
@@ -1061,6 +1061,13 @@ The Pennsylvania funding workspace was already integrated through its separate s
 
 The separately hosted ChatGPT Site may read only explicitly scoped public/customer project summaries through its own server-held resource credential. It cannot access founder browser cookies, alter branch protection, execute Chief or mutate Cloudflare. The tenant database migration and isolated preview are source candidates; no production migration, live customer signup, external Site deploy or Cloudflare Access mutation was performed in this reconciliation.
 
+## November 2, 2026 — merge-time external peer freshness (source candidate)
+
+Source-only merge-freshness rule: when FCR integrates a verified PR, `src/http/routes/approvals.ts` must first obtain exact-candidate `.github/workflows/playwright.yml` evidence, pin StoryEngine strictly to registered `refs/heads/main`, resolve that peer through the trusted provider immediately before integration, block a moved or invalid peer, and re-read the FCR branch after any remote peer lookup. This prevents old peer/branch CI green from silently authorizing a newer merge. Current GitHub/StoryEngine provider ref readback and actual runtime execution are independent verification gates; this documentation cannot establish deployment or external callback success. Founder-only zero native human GitHub approvals remains intentional, but deterministic independent exact-head review and separate authenticated Founder Final bound to the repository, PR, base, and head must not be bypassed.
+
+
+
+After the external StoryEngine peer roundtrip, the merge route re-reads both the approved FCR base and head immediately before integration. Movement of either ref fails closed without calling the provider integration sink; peer verification cannot extend an earlier approval to a newer base.
 ## November 24, 2026 — founder success notifications (candidate only)
 
 `src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
@@ -1087,6 +1094,11 @@ Rollover generation fence: trusted main binds each graph pass to its event SHA, 
 ## December 3, 2026 — Bip adapter evidence refresh (candidate)
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
+
+
+### December 4, 2026 — StoryEngine peer reconciliation
+
+The FCR Playwright pin now selects StoryEngine `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on `refs/heads/main`, observed 82 commits ahead and zero behind the previous pin. Five retrieved StoryEngine push workflows passed. Fresh FCR exact-head federation and browser evidence is required; neither pin alignment nor predecessor CI authorizes merge or production deployment.
 
 ## December 4, 2026 — JPromptOS distribution review (candidate)
 
