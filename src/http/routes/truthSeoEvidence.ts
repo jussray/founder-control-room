@@ -122,8 +122,9 @@ intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
 
    // Reuse the existing atomic Truth Console evidence transition. Persist only
    // the minimized receipt metadata; raw research and the user's question stay transient.
-   const {data:attached,error:attachError}=await supabase.rpc('truth_console_attach_evidence',{
+   const {data:attached,error:attachError}=await supabase.rpc('truth_console_attach_evidence_if_revision',{
      p_claim_id:claimId,
+     p_expected_revision:claim.revision,
      p_kind:'legal_research_receipt',
      p_status:'pending',
      p_relation:'context',
@@ -137,6 +138,8 @@ intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
    const attachedClaim=attachment?.claim&&typeof attachment.claim==='object'&&!Array.isArray(attachment.claim)
      ?attachment.claim as Record<string,unknown>:null;
    const invalidated=Array.isArray(attachment?.invalidatedContinuity)?attachment.invalidatedContinuity:[];
+   if(attachError&&String((attachError as {message?:unknown}).message??'').includes('truth_claim_revision_mismatch'))
+     return res.status(409).json({state:'blocked',error:'claim_changed_during_research',authorityEffect:'none'});
    if(attachError||!evidence||typeof evidence.id!=='string'||evidence.provider!=='legal'||
       evidence.status!=='pending'||attachment?.authorityEffect!=='none'){
      return res.status(200).json({...body,persistenceReceipt:{
