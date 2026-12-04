@@ -93,6 +93,7 @@ jobs:
           GITHUB_TOKEN: "${{ github.token }}"
           GITHUB_REPOSITORY: "${{ github.repository }}"
           ROOT_BASE_REF: main
+          EXPECTED_ROLLOVER_ROOT_SHA: "${{ github.sha }}"
         run: node scripts/pr-continuity-rollover-observation.mjs
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

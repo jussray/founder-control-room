@@ -42,6 +42,8 @@ setCloudflareWorkerRuntime(true);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
+// Pass the optional service binding explicitly; do not rely on process.env population.
+app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
 app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI }));
 const nodeServer = createNodeHttpServer(app);
