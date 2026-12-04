@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
-export function buildReviewReceipt({repository,event,pr,review,comments,liveMainSha,digest}){
+export function buildReviewReceipt({repository,event,pr,review,comments,liveMainSha,liveHeadSha,digest}){
  const fail=()=>{throw new Error("REVIEW_INTAKE_SUBJECT_MISMATCH")};
  const isId=x=>Number.isSafeInteger(x)&&x>0;
  const isSha=x=>typeof x==="string"&&/^[0-9a-f]{40}$/.test(x)&&!/^0{40}$/.test(x);
@@ -12,7 +12,7 @@ export function buildReviewReceipt({repository,event,pr,review,comments,liveMain
  if(!codexActor(review?.user)||!["COMMENTED","CHANGES_REQUESTED"].includes(review.state))return null;
  if(!isId(pr?.number)||!isId(review.id)||event.pull_request?.number!==pr.number||event.review?.id!==review.id||event.review?.user?.id!==review.user.id||event.review?.commit_id!==review.commit_id)fail();
  const head=pr.head?.sha,base=pr.base?.sha,ref=pr.head?.ref;
- if(pr.state!=="open"||pr.draft!==false||pr.head?.repo?.full_name!==repository||pr.base?.repo?.full_name!==repository||pr.base?.ref!=="main"||typeof ref!=="string"||!ref||["main","master"].includes(ref)||ref!==event.pull_request.head?.ref||!isSha(head)||!isSha(base)||head===base||base!==liveMainSha||head!==event.pull_request.head?.sha||base!==event.pull_request.base?.sha||review.commit_id!==head)fail();
+ if(pr.state!=="open"||pr.draft!==false||pr.head?.repo?.full_name!==repository||pr.base?.repo?.full_name!==repository||pr.base?.ref!=="main"||typeof ref!=="string"||!ref||["main","master"].includes(ref)||ref!==event.pull_request.head?.ref||!isSha(head)||!isSha(base)||head===base||base!==liveMainSha||head!==liveHeadSha||head!==event.pull_request.head?.sha||base!==event.pull_request.base?.sha||review.commit_id!==head)fail();
  if(!Array.isArray(comments)||comments.length>1000)fail();
  const ids=new Set();
  const findings=comments.map(c=>{
@@ -44,7 +44,8 @@ function main() {
   const review = api(root + '/pulls/' + prNumber + '/reviews/' + reviewId);
   const comments = api(root + '/pulls/' + prNumber + '/reviews/' + reviewId + '/comments?per_page=100', true).flat();
   const liveMainSha = api(root + '/branches/main').commit?.sha;
-  const receipt = buildReviewReceipt({repository,event,pr,review,comments,liveMainSha,digest:sha256});
+  const liveHeadSha = api(root + '/branches/' + encodeURIComponent(pr.head?.ref ?? '')).commit?.sha;
+  const receipt = buildReviewReceipt({repository,event,pr,review,comments,liveMainSha,liveHeadSha,digest:sha256});
   if (!receipt) { console.log('REVIEW_INTAKE_IGNORED'); return; }
   writeFileSync(process.argv[2], JSON.stringify(receipt,null,2)+'\n',{flag:'wx',mode:0o600});
   console.log(receipt.state);

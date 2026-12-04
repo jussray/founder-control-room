@@ -40,7 +40,8 @@ function prepare(out, rawFinding) {
   const liveMainSha=api(root+'/branches/main').commit?.sha;
   if(pr.head?.sha!==EXPECTED_HEAD||pr.base?.sha!==EXPECTED_BASE||liveMainSha!==EXPECTED_BASE||pr.head?.ref==='main'||pr.head?.ref==='master'||review.id!==Number(REVIEW_ID)||pr.number!==Number(PR_NUMBER))throw Error('REPAIR_SUBJECT_MOVED');
   const event={action:'submitted',repository:{full_name:repository},review,pull_request:pr};
-  const receipt=buildReviewReceipt({repository,event,pr,review,comments,liveMainSha,digest:sha256});
+  const liveHeadSha=api(root+'/branches/'+encodeURIComponent(pr.head?.ref??'')).commit?.sha;
+  const receipt=buildReviewReceipt({repository,event,pr,review,comments,liveMainSha,liveHeadSha,digest:sha256});
   const finding=comments.find(c=>c.id===Number(COMMENT_ID));
   const matched=receipt?.findings.find(c=>c.commentId===Number(COMMENT_ID));
   if(receipt?.state!=='REPAIR_REQUESTED'||!finding||!matched)throw Error('REPAIR_FINDING_MISSING');

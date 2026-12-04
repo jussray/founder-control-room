@@ -9,7 +9,7 @@ function fixture(){
  const repository="jussray/founder-control-room",head="a".repeat(40),base="b".repeat(40);
  const review={id:123,state:"COMMENTED",commit_id:head,user:{id:199175422,login:"chatgpt-codex-connector[bot]",type:"Bot"}};
  const pr={number:42,state:"open",draft:false,head:{ref:"fix/example",sha:head,repo:{full_name:repository}},base:{sha:base,ref:"main",repo:{full_name:repository}}};
- return {repository,pr,review,event:{action:"submitted",repository:{full_name:repository},review:JSON.parse(JSON.stringify(review)),pull_request:JSON.parse(JSON.stringify(pr))},comments:[{id:11,pull_request_review_id:123,commit_id:head,path:"src/example.ts",body:"Fix confirmed validation defect",user:{...review.user},pull_request_url:"https://api.github.com/repos/"+repository+"/pulls/42"}],liveMainSha:base};
+ return {repository,pr,review,event:{action:"submitted",repository:{full_name:repository},review:JSON.parse(JSON.stringify(review)),pull_request:JSON.parse(JSON.stringify(pr))},comments:[{id:11,pull_request_review_id:123,commit_id:head,path:"src/example.ts",body:"Fix confirmed validation defect",user:{...review.user},pull_request_url:"https://api.github.com/repos/"+repository+"/pulls/42"}],liveMainSha:base,liveHeadSha:head};
 }
 const cases = [
   ["eligible current bot finding",null,"REPAIR_REQUESTED"],
@@ -18,6 +18,8 @@ const cases = [
   ["moved head",f=>{f.pr.head.sha="c".repeat(40)},"REJECT"],
   ["fork",f=>{f.pr.head.repo.full_name="other/fork"},"REJECT"],
   ["draft",f=>{f.pr.draft=true},"REJECT"],
+  ["moved live source branch",f=>{f.liveHeadSha="c".repeat(40)},"REJECT"],
+  ["missing live source branch",f=>{delete f.liveHeadSha},"REJECT"],
   ["stale base",f=>{f.liveMainSha="c".repeat(40)},"REJECT"],
   ["stale review commit",f=>{f.review.commit_id="c".repeat(40)},"REJECT"],
   ["duplicate inline finding",f=>{f.comments.push({...f.comments[0]})},"REJECT"],
