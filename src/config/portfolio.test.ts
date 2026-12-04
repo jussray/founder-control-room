@@ -19,7 +19,6 @@ describe('founder repository index', () => {
       ['sleepwealth-agent', 'jussray/SleepWealth-Agent'],
       ['sweats', 'jussray/Sweats'],
       ['truth-compass', 'jussray/truth-compass'],
-      ['truth-weaver', 'jussray/truth-weaver'],
       ['alexa-commerce-engine', 'jussray/alexa-commerce-engine-'],
     ] as const;
 
@@ -36,19 +35,26 @@ describe('founder repository index', () => {
     }
   });
 
-  it('tracks current Truth Weaver product identity without expanding authority', () => {
+  it('binds Truth Weaver Counsel as an active portfolio project', () => {
+    expect(getPortfolioProject('truth-weaver')).toMatchObject({
+      name: 'Truth Weaver Counsel',
+      repository: 'jussray/truth-weaver',
+      status: 'active',
+    });
     expect(getKnownProject('truth-weaver')).toMatchObject({
       name: 'Truth Weaver Counsel',
       repository: 'jussray/truth-weaver',
-      status: 'external',
+      status: 'active',
     });
-    expect(getKnownProject('truth-weaver')?.capabilities).toEqual([
+    expect(getPortfolioProject('truth-weaver')?.capabilities).toEqual([
       'legal-knowledge',
+      'notice-analysis',
       'decision-support',
       'evidence',
       'continuity',
     ]);
-    expect(getPortfolioProject('truth-weaver')).toBeUndefined();
+    expect(ACTIVE_PROJECT_SLUGS.has('truth-weaver')).toBe(true);
+    expect(EXTERNAL_PROJECT_SLUGS.has('truth-weaver')).toBe(false);
   });
 
   it('indexes unverified portfolio subjects for continuity without claiming inherited challenge-stack state', () => {
@@ -82,6 +88,7 @@ describe('founder repository index', () => {
       'promptos',
       'sekret-bip',
       'sync-party',
+      'truth-weaver',
       'untold-stories',
     ]);
   });
