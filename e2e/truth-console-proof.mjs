@@ -98,6 +98,8 @@ const server = spawn(
       FOUNDER_ALLOWED_ORIGINS: BASE_URL,
       GITHUB_TOKEN: 'fake-github-token',
       GITHUB_API_BASE_URL: 'http://127.0.0.1:9',
+      // Never let the browser proof send a real request to the external specialist.
+      TRUTHWEAVER_FCR_SERVICE_TOKEN: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   },
