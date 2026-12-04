@@ -17,7 +17,7 @@ concurrency:
 
 jobs:
   exact-head-audit:
-    name: PR Continuity Exact-Head Gate
+    name: ${{ github.event_name == 'pull_request' && 'PR Continuity Exact-Head Gate' || 'PR Continuity Exact-Head Gate (pull_request_target copy, not gating)' }}
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -93,6 +93,7 @@ jobs:
           GITHUB_TOKEN: "${{ github.token }}"
           GITHUB_REPOSITORY: "${{ github.repository }}"
           ROOT_BASE_REF: main
+          EXPECTED_ROLLOVER_ROOT_SHA: "${{ github.sha }}"
         run: node scripts/pr-continuity-rollover-observation.mjs
       - if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

@@ -13,6 +13,13 @@ export function classifyCompareStatus(status) {
   return 'BLOCKED_UNKNOWN_COMPARE';
 }
 
+export function assertRolloverGeneration(expected, actual) {
+  const valid = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) && !/^0+$/.test(value);
+  if (!valid(expected) || !valid(actual)) throw new Error('ROLLOVER_GENERATION_UNVERIFIED');
+  if (expected !== actual) throw new Error('ROLLOVER_GENERATION_MOVED');
+  return actual;
+}
+
 export function assertExpectedHead(expected, actual) {
   if (!expected || expected !== actual) {
     throw new Error(`HEAD_MOVED: expected ${expected || '<missing>'}, live ${actual || '<missing>'}`);
@@ -103,10 +110,23 @@ export function observedAutoMerge(pr) {
   return 'UNKNOWN';
 }
 
+/** A current provider queue observation, not an in-app FCR authority receipt. */
+export function observedFounderAutoMerge(pr, repository) {
+  if (repository !== 'jussray/founder-control-room') return 'NOT_APPLICABLE';
+  if (!pr || pr.state !== 'open' || !Object.prototype.hasOwnProperty.call(pr, 'auto_merge')) return 'UNKNOWN';
+  if (pr.head?.repo?.full_name !== repository || pr.base?.repo?.full_name !== repository) return 'UNKNOWN';
+  if (pr.auto_merge === null) return 'NOT_QUEUED';
+  const login = pr.auto_merge?.enabled_by?.login;
+  if (typeof login !== 'string' || !login.trim()) return 'UNKNOWN';
+  return login.toLowerCase() === 'jussray' ? 'FOUNDER_SELECTED' : 'OTHER_ACTOR';
+}
+
 export function continuityBlock(value) {
   const autoMergeIntent = ['QUEUED', 'NOT_QUEUED', 'UNKNOWN'].includes(value.autoMergeIntent)
     ? value.autoMergeIntent
     : 'UNKNOWN';
+  const founderAutoMergeSelection = ['FOUNDER_SELECTED', 'OTHER_ACTOR', 'NOT_QUEUED', 'UNKNOWN', 'NOT_APPLICABLE'].includes(value.founderAutoMergeSelection)
+    ? value.founderAutoMergeSelection : 'UNKNOWN';
   return [
     START_MARKER,
     '## PR Continuity Receipt',
@@ -123,15 +143,16 @@ export function continuityBlock(value) {
     `- continuity: **${value.continuityState}**`,
     `- proof: **${value.proofState}**`,
     `- auto_merge_intent: **${autoMergeIntent}**`,
+    `- founder_auto_merge_selection: **${founderAutoMergeSelection}**`,
     '- merge_authority: **true**',
     '- merge_approval: **REQUIRED_EXACT_CANDIDATE**',
     '- merge_approved: **false**',
     '- authorizes_merge: **false**',
     '- deploy_authority: **false**',
     '',
-    '> Merge authority means the merge capability exists; it is not candidate approval. Without fresh explicit founder approval bound to this exact repository, PR, base SHA, and head SHA, the merge must not execute. Base/head movement expires any prior approval.',
+    '> Merge authority means the capability exists, not that an in-app FCR approval token has been issued. For an AI-initiated FCR in-app merge, a fresh founder-final receipt bound to the exact repository, PR, base SHA and head SHA remains required; without it the in-app merge must not execute. The separately observed founder-selected GitHub native Auto-merge queue is already the founder merge instruction. Base/head movement expires prior in-app approvals and exact-head proof.',
     '> Base/head movement also expires predecessor exact-head CI, review, runtime, and browser proof. A successful rollover preserves history but does not donate green proof to the successor head.',
-    '> GitHub native Auto-merge, if queued, executes only when its configured required reviews, tests, checks, and branch protections permit it. Optional checks must be explicitly required to block; this receipt never authorizes or dispatches a merge.',
+    '> A provider-observed FCR Auto-merge selection by the founder is the founder native GitHub merge instruction, not a formal APPROVED review or an in-app FCR execution token. GitHub executes only after the configured required checks, tests, review-thread resolution and branch protections pass. The merge_approved:false field applies to the separate FCR in-app merge route; the founder-only native source policy requires no second human approving reviewer. This receipt never dispatches a merge.',
     END_MARKER,
   ].join('\n');
 }
@@ -153,6 +174,23 @@ export function collectRolloverOrder(pulls, rootRef = 'main') {
     }
   }
   return order;
+}
+
+// Rollover only spends CI on pull requests that can merge soon. Drafts and PRs
+// labelled `stale` (see scripts/pr-hygiene.mjs) are recorded as deferred instead
+// of having main merged into them; every gate still requires current-base
+// ancestry, so a deferred PR cannot merge until it is rolled forward.
+export const ROLLOVER_DEFER_LABEL = 'stale';
+export const DEFERRED_PROOF_STATE = 'REVERIFY_OR_ROLLOVER_REQUIRED';
+
+export function rolloverDeferral(pr) {
+  if (pr?.draft === true) return 'DEFERRED_DRAFT';
+  if ((pr?.labels ?? []).some((label) => label?.name === ROLLOVER_DEFER_LABEL)) return 'DEFERRED_STALE';
+  return null;
+}
+
+export function deferralAlreadyRecorded(body, state) {
+  return String(body || '').includes(`- continuity: **${state}**`);
 }
 
 export const sameRepositoryPull = (pr, repository) =>
@@ -245,9 +283,27 @@ const blockFor = (repository, pr, rootRef, rootSha, baseSha, state, proof) =>
     continuityState: state,
     proofState: proof,
     autoMergeIntent: observedAutoMerge(pr),
+    founderAutoMergeSelection: observedFounderAutoMerge(pr, repository),
   });
 
-async function updateOnePull(repository, number, rootRef) {
+async function deferOnePull(repository, pr, rootRef, state) {
+  if (deferralAlreadyRecorded(pr.body, state)) {
+    return { number: pr.number, state, headRef: pr.head?.ref, headSha: pr.head?.sha, metadata: { updated: false, blocked: false } };
+  }
+  const rootSha = await branchSha(repository, rootRef);
+  const baseSha = await liveBaseSha(repository, pr);
+  const metadata = await patchBody(repository, pr, blockFor(repository, pr, rootRef, rootSha, baseSha, state, DEFERRED_PROOF_STATE));
+  return {
+    number: pr.number,
+    state: metadata.blocked ? 'BLOCKED_METADATA' : state,
+    headRef: pr.head?.ref,
+    headSha: pr.head?.sha,
+    metadata,
+  };
+}
+
+async function updateOnePull(repository, number, rootRef, assertGeneration) {
+  await assertGeneration();
   let pr = await getPull(repository, number);
   const rootSha = await branchSha(repository, rootRef);
   let baseSha = await liveBaseSha(repository, pr);
@@ -269,6 +325,7 @@ async function updateOnePull(repository, number, rootRef) {
   }
 
   const before = pr.head.sha;
+  await assertGeneration();
   const update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
     method: 'PUT',
     body: { expected_head_sha: before },
@@ -279,7 +336,7 @@ async function updateOnePull(repository, number, rootRef) {
     pr = await getPull(repository, number);
     baseSha = await liveBaseSha(repository, pr);
     status = sameRepositoryPull(pr, repository) ? await compare(repository, baseSha, pr.head.sha) : 'fork';
-    if (isCurrentCompareStatus(status)) return updateOnePull(repository, number, rootRef);
+    if (isCurrentCompareStatus(status)) return updateOnePull(repository, number, rootRef, assertGeneration);
 
     const failure = classifyUpdateBranchFailure(update.status, update.payload?.message || '');
     if (!failure) {
@@ -356,6 +413,7 @@ export async function auditMode() {
     state,
     proofSubjectSha: pr.head.sha,
     autoMergeIntent: observedAutoMerge(pr),
+    founderAutoMergeSelection: observedFounderAutoMerge(pr, repository),
     predecessorProofExpiresOnHeadMove: true,
     ...nonAuthorizingMergeState,
   };
@@ -392,9 +450,31 @@ export async function rolloverMode() {
   const rootRef = env('ROOT_BASE_REF', 'main');
   if (!repository) throw new Error('GITHUB_REPOSITORY_REQUIRED');
 
-  const order = collectRolloverOrder(await listOpenPulls(repository), rootRef);
+  const generation = env('EXPECTED_ROLLOVER_ROOT_SHA');
+  const assertGeneration = async () => assertRolloverGeneration(generation, await branchSha(repository, rootRef));
+  await assertGeneration();
+  const pulls = await listOpenPulls(repository);
+  const order = collectRolloverOrder(pulls, rootRef);
+  const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
   const results = [];
-  for (const number of order) results.push(await updateOnePull(repository, number, rootRef));
+  try {
+    for (const number of order) {
+      await assertGeneration();
+      const deferral = rolloverDeferral(byNumber.get(number));
+      results.push(deferral
+        ? await deferOnePull(repository, byNumber.get(number), rootRef, deferral)
+        : await updateOnePull(repository, number, rootRef, assertGeneration));
+    }
+    await assertGeneration();
+  } catch (error) {
+    writeReceipt({ schema: SCHEMA, mode: 'rollover', repository, rootBaseRef: rootRef,
+      rootBaseSha: generation, order, results, rolloverState: 'INCOMPLETE',
+      reason: /^ROLLOVER_GENERATION_(MOVED|UNVERIFIED)$/.test(error?.message ?? '')
+        ? error.message : 'ROLLOVER_OPERATION_UNVERIFIED',
+      prMergeContinuityClear: false, ...nonAuthorizingMergeState });
+    throw error;
+  }
+  const deferred = results.filter((item) => item.state.startsWith('DEFERRED'));
   const blocked = results.filter((item) => item.state.startsWith('BLOCKED'));
   const blockedByState = blocked.reduce((counts, item) => {
     counts[item.state] = (counts[item.state] || 0) + 1;
@@ -410,9 +490,11 @@ export async function rolloverMode() {
     mode: 'rollover',
     repository,
     rootBaseRef: rootRef,
-    rootBaseSha: await branchSha(repository, rootRef),
+    rootBaseSha: generation,
     order,
     results,
+    deferredCount: deferred.length,
+    deferredPullRequests: deferred.map((item) => ({ pullRequest: item.number, state: item.state })),
     blockedCount: blocked.length,
     blockedByState,
     failureReceiptCount: failureReceipts.length,

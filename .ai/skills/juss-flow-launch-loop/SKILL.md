@@ -12,7 +12,19 @@ owner: Juss
 
 # Juss Flow Launch Loop
 
+## Merge-queue CI source and runtime gate
+
+The existing `.github/workflows/ci.yml` must accept `merge_group` `checks_requested`, verify the queue candidate's exact `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` as the comparison base only for merge-group events in Documentation Truth, Test Discovery, and Migration Lint. The full-SHA and ancestor validations remain mandatory; PR runs retain live-target resolution and pushes retain exact before-SHA scope. Never transfer green PR-head proof into a merge-group result. Before native queue integration is described as ready, observe the actual provider queue event, complete Required Gate and Playwright on that exact combined head, and compare required status names character-for-character against branch rules. No source-only edit grants founder approval, deployment permission, or provider mutation.
+
+## FAST versus guarded simulator write gate
+
+FAST may stage exact text edits and SHA-256 receipts in memory without provider access. A `repository-source` patch must be handed to the existing authenticated FCR mission route, which rereads exact live GitHub branch, mission policy pin and original content before an idempotent branch commit. The exported request must not execute itself or carry credentials. A local focused test is not GitHub Actions, independent review or Playwright proof. Keep full guarded checks on a stable exact head, with separate founder-final merge and release gates.
+
 When verifying pull-request Documentation Truth or test discovery, resolve the live target branch, fetch its full SHA, and require it to be an ancestor of the exact checked-out candidate before computing the reviewed range. Stored event-base identity is historical context; default-branch push verification instead uses the exact before SHA. Invalid refs, unavailable fetches, malformed identities, and stale candidate ancestry fail closed without becoming product-regression or merge-approval claims.
+
+## Queue economy and required proof
+
+For `main` pull requests, `.github/workflows/ci.yml` must own the load-bearing verification, including terminal and AI-skill contracts through the required `Test` job. `.github/workflows/quality-gate.yml` remains the extended `staging` proof lane rather than running duplicate main checks. The Search Console/evidence gate must check the exact PR head and avoid a second feature-branch push execution. Do not save runner minutes by dropping CodeQL, required test-ledger/CI gates, browser proof, independently reviewed candidate approval, or production provider readback. This source change is a candidate only until the successor exact head is verified.
 
 ## Goal
 
@@ -344,7 +356,7 @@ Merge only when:
 - rollback is understood; and
 - the PR does not mix unrelated risky work.
 
-Founder-final authority does not turn founder self-review into independent review, and it does not waive deterministic review, exact-head proof, P2 blocking, provider identity/diff readback, or last-moment ref freshness.
+Founder-final authority does not turn founder self-review into independent review, and it does not waive deterministic review, exact-head proof, P2 blocking, provider identity/diff readback, or last-moment ref freshness. Last-moment freshness covers both refs: FCR re-resolves the live base and the mutable head immediately before provider integration, and a base that moved after review fails closed with `Base moved after verification`.
 
 FCR in-app deterministic-review/founder-final enforcement and the live GitHub repository ruleset are separate authority surfaces. Never claim one proves the other without provider readback.
 
@@ -413,9 +425,40 @@ Next founder gate:
 
 A committed regression test is source evidence only until the exact-head workflow that feeds the applicable gate actually executes it. For LinkedIn analytics continuity, `.github/workflows/ci.yml` must keep `scripts.test_linkedin_analytics_continuity` inside the load-bearing `python-tests` job, and `Required Gate` must continue to depend on that job. Missing LinkedIn activity rows must remain `UNKNOWN_NO_EVIDENCE` with null metrics, never synthetic zero impressions or engagements.
 
+For runtime-kernel receipts, `.github/workflows/ci.yml` must keep the `test_check_receipt.py` discovery step inside the load-bearing `python-tests` job. A kernel receipt must prove prospective authority before PERMIT, and a receipt whose executor or verifier is a status word (`UNKNOWN`, `CANDIDATE`, `PROVEN`) is a violation rather than a verified actor. A passing checker run is evidence for receipt consistency only and never substitutes for founder approval or provider readback.
+
 For public crawler and work-directory behavior, `.github/workflows/ci.yml` must keep `e2e/pages-api-recovery.spec.ts` and `e2e/public-work-directory.spec.ts` inside the load-bearing `Playwright e2e` job that feeds `Required Gate`. The specialized Pages workflow remains useful evidence, but it cannot substitute for this required exact-head browser execution or authorize merge by itself.
 
 
 ## CI lockfile determinism — current exact-head source contract
 
 For workflow-authority source changes, `.github/workflows/ci.yml` must use `npm ci --no-audit --no-fund` in its Type check, Lint, Unit Tests, and Playwright e2e jobs to bind the dependency tree to the committed lockfile. Keep the test-discovery ratchet, Documentation Truth, Required Gate and systematic review intact. CI pass is exact-head evidence only, never founder-final approval, cloud-provider state, deploy success or an automatic merge permission. When stale docs or gates are observed, repair the current source under the existing authority gates and preserve the predecessor receipt.
+
+## Juss-authored skills export — evidence gate (review-only)
+
+The Juss Flow launch loop must not treat a copy under `skills/juss-authored/` as an active runtime capability or as independent proof that a provider action happened. Existing FCR skill selection and Chief AI capability routing remain separate; any new runtime adapter requires its own explicit authorization, tenant isolation, and regression evidence.
+
+For source review, `.github/workflows/ci.yml` must run the receipt-chain regression and export-inventory verification in `Python tests`, which must feed `Required Gate`. A structural exit code, successful checksum, or historical green check cannot substitute for exact-head CI, current Documentation Truth, independent review, founder-final candidate approval, or post-merge runtime observation.
+
+For workflow-authority source changes, `.github/workflows/ci.yml` must also keep the `scripts/verify_workflow_yaml.py` parse step in its `python-tests` job, so a workflow file that GitHub would reject cannot merge behind green checks. That step proves YAML syntax only.
+
+
+## November 15, 2026 — Worker `[vars]`/secret collision gate
+
+Production Deploy and canonical Worker Reconcile authority gates must keep `scripts/verify-worker-var-secret-collisions.mjs` after the name-only `wrangler secret list` readback and before any mutation job. A collision is a founder decision (remove the secret or the var), never something an agent resolves by deleting or rewriting provider secrets. Passing the gate is name-disjointness evidence only, not deploy, credential or runtime proof.
+
+**Launch-loop failure handling:** use the standalone Documentation Truth BLOCKED receipt to distinguish an interrupted verifier from completed documentation drift. Preserve the original failed check; re-resolve the live base and obtain fresh proof rather than replaying obsolete candidates.
+
+For user-facing implementation and release review, use Product Design and Font Pairing when available and relevant. Preserve each product's existing approved brand, assets and typography; preview alternatives without replacing the canonical identity. Review actual desktop/mobile screenshots, text hierarchy, contrast, zoom, wrapping, keyboard and error states before visual signoff. A font specimen or source inspection alone is not accessibility or browser proof. Do not block backend-only repairs on visual exploration.
+
+**FCR is a builder first.** For an authorized build or repair, identify the existing implementation, route to the relevant installed skills and connected plugins (including GitHub for repository changes, Product Design and Font Pairing for user-facing work, and Game Development Studio for game asset/rendering work), implement the smallest complete reversible change, run exact-candidate tests, preserve evidence, and advance through the established review and release gates. Research and audits are inputs to implementation, not substitutes for it. Use independent parallel lanes for disjoint work; serialize shared branch or production mutations, and reread the live base and head before each write. Use only relevant tools, not every plugin indiscriminately. For games, implement original or license-verified assets, physically plausible lighting, materials, characters and environments in the actual game renderer, not a static backdrop; verify playable captures and performance separately. Never copy proprietary game assets without permission or interpret a workflow preference as authority to spend, publish, delete, activate payments, bypass protections or deploy unverified code.
+
+
+### Public entrance and private site separation (#1002)
+
+Protect public landing, signup and intentionally open routes without gifting private founder access. The Command Center Site bridge is an independently authenticated, read-only resource API. It does not accept owner cookies or authorize provider actions. Exact origin and tenant scope must be verified before any response. Live Cloudflare Access changes require founder approval, identity-aware policies and provider readback; source code alone does not prove live public availability.
+
+### Live-base gate before parallel execution
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
