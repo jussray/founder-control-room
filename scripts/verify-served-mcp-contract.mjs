@@ -55,7 +55,7 @@ const secretsDoc = read("docs/SECRETS.md");
 /* ---------- externalTools.ts: the tool catalog invoked by /mcp and /mcp/read ---------- */
 
 const toolDefsMatch = externalTools.match(
-  /export function externalMcpToolDefinitions\(\)[\s\S]*?\n}\n/,
+  /export function externalMcpToolDefinitions\([^)]*\)[\s\S]*?\n}\n/,
 );
 assert(toolDefsMatch, "externalMcpToolDefinitions is missing");
 const toolDefsBody = toolDefsMatch[0];
