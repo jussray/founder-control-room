@@ -11,7 +11,8 @@
     "workflow-authority",
     "truth-governance",
     "capability-authority",
-    "founder-permission-authority"
+    "founder-permission-authority",
+    "founder-ui-auth-boundary"
   ],
   "changes": [
     {
@@ -307,7 +308,8 @@
         "`README.md` must describe Chief ruleset handling as trusted read-only observation plus fingerprint-bound reconciliation planning, including candidate ProofMode producer binding, zero desired bypass actors, strict freshness, pre-merge deployment removal, post-merge production-proof obligations, and the explicit non-authorizing provider-mutation boundary.",
         "`README.md` must state that the StoryEngine peer `1730f316b74bdb9b638312c57987dc2897953948` transition changes runtime code and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
         "`README.md` must state that the StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287` transition is receipt-only and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
-        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed."
+        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed.",
+        "`README.md` must describe the founder-stack launch dock as an authenticated-shell presentation boundary: signed-out/session-expired source state keeps it closed, hidden, and aria-hidden; authenticated shell state reveals the existing dock; browser/runtime proof remains separate from source implementation."
       ]
     },
     {
@@ -1259,7 +1261,8 @@
     {
       "path": "public/control-room/stack-router.js",
       "claims": [
-        "`public/control-room/stack-router.js` must uphold this invariant: The Friend Intake link remains hidden by default and must be shown only when same-origin Friend Intake status reports explicit enablement inside the existing authenticated founder launch dock."
+        "`public/control-room/stack-router.js` must uphold this invariant: The Friend Intake link remains hidden by default and must be shown only when same-origin Friend Intake status reports explicit enablement inside the existing authenticated founder launch dock.",
+        "`public/control-room/stack-router.js` must derive founder-stack launch-dock visibility only from the existing rendered authenticated `.shell` inside `#root`, close/hide/aria-hide the dock whenever that shell is absent, reveal the same dock when the shell is present, and avoid creating a parallel browser authentication authority."
       ]
     },
     {
@@ -1590,6 +1593,12 @@
       "path": "scripts/verify-production-deploy-authority.mjs",
       "claims": [
         "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
+      ]
+    },
+    {
+      "path": "e2e/conveyor-readiness-proof.mjs",
+      "claims": [
+        "`e2e/conveyor-readiness-proof.mjs` must exercise signed-out hidden → authenticated visible/readiness behavior → signed-out hidden again in the focused mobile Control Room flow, preserve opaque HttpOnly-cookie authority, and fail on signed-out mobile horizontal overflow instead of treating source attributes alone as browser proof."
       ]
     }
   ]
