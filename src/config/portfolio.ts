@@ -83,6 +83,13 @@ export const PORTFOLIO_PROJECTS: readonly PortfolioProject[] = [
     status: "active",
     capabilities: ["prompt-registry", "ooda", "redteam", "l99", "lindymode"],
   },
+  {
+    slug: "truth-weaver",
+    name: "Truth Weaver Counsel",
+    repository: "jussray/truth-weaver",
+    status: "active",
+    capabilities: ["legal-knowledge", "notice-analysis", "decision-support", "evidence", "continuity"],
+  },
 ] as const;
 
 /**
@@ -125,13 +132,6 @@ export const EXTERNAL_PROJECTS: readonly PortfolioProject[] = [
     repository: "jussray/truth-compass",
     status: "external",
     capabilities: ["truth-analysis", "evidence", "continuity"],
-  },
-  {
-    slug: "truth-weaver",
-    name: "Truth Weaver Counsel",
-    repository: "jussray/truth-weaver",
-    status: "external",
-    capabilities: ["legal-knowledge", "decision-support", "evidence", "continuity"],
   },
   {
     slug: "alexa-commerce-engine",
