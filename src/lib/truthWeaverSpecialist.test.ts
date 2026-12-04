@@ -12,6 +12,14 @@ describe('TruthWeaver specialist client',()=>{
   expect((await requestTruthWeaverResearch(input,undefined,fetcher)).status).toBe(503);
   expect(fetcher).not.toHaveBeenCalled();
  });
+ it('rejects impossible or non-ISO dates before provider access',async()=>{
+  const fetcher=vi.fn();
+  for(const eventDate of ['2026-02-30','12/04/2026','2026-2-4']){
+   const result=await requestTruthWeaverResearch({...input,eventDate},token,fetcher);
+   expect(result.status).toBe(400);
+  }
+  expect(fetcher).not.toHaveBeenCalled();
+ });
  it('uses a pinned endpoint and returns partial status as advisory',async()=>{
   const fetcher=vi.fn(async()=>Response.json(envelope));
   const result=await requestTruthWeaverResearch(input,token,fetcher);
