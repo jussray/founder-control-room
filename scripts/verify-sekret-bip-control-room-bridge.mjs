@@ -71,3 +71,11 @@ assert.equal(
 );
 
 console.log(`Se’kret Bip singleton Control Room bridge contract verified from ${repositoryRoot}`);
+
+// Optional live source proof, separate from runtime and deploy authority.
+const recoveryIndex = process.argv.indexOf('--source-recovery');
+if (recoveryIndex !== -1) {
+  const { verifyBippin2GrowSource } = await import('./verify-bippin2grow-source.mjs');
+  const receipt = await verifyBippin2GrowSource(process.argv[recoveryIndex + 1], process.argv[recoveryIndex + 2]);
+  console.log(JSON.stringify(receipt));
+}
