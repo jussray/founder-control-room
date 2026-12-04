@@ -246,7 +246,8 @@ describe('Truth Compass project-scoped static bridge', () => {
     });
     const listed = await modernPost(app, modernRpc('tools/list'), { token: 'truth-compass-dedicated-token' });
     expect(listed.status).toBe(200);
-    const tools = listed.body.result.structuredContent.tools as Array<{ name: string }>;
+    expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
+    const tools = listed.body.result.tools as Array<{ name: string }>;
     expect(tools.map(tool => tool.name).sort()).toEqual([
       'fcr_audit_change_genealogy',
       'fcr_get_current_truth',
@@ -275,7 +276,8 @@ describe('SolContinuity project-scoped static bridge', () => {
     });
     const listed = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
     expect(listed.status).toBe(200);
-    const tools = listed.body.result.structuredContent.tools as Array<{ name: string }>;
+    expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
+    const tools = listed.body.result.tools as Array<{ name: string }>;
     expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
     const writer = await modernPost(app, modernRpc('tools/call', {
       name: 'fcr_save_task_checkpoint',
