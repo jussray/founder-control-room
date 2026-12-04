@@ -20,16 +20,22 @@ test('one existing source and matching new test is eligible; modifying the exist
   const output=join(cwd,'scope.json');
   const subject=join(cwd,'subject.json');
   const pathHash=path=>'sha256:'+createHash('sha256').update(path).digest('hex');
-  writeFileSync(subject,JSON.stringify({findingPathHash:pathHash('src/b.ts')}));
+  const headSha=git('rev-parse','HEAD').toString('utf8').trim();
+  writeFileSync(subject,JSON.stringify({headSha,findingPathHash:pathHash('src/b.ts')}));
   assert.throws(()=>execFileSync(process.execPath,[cli,'scope',output,subject],{cwd,stdio:'pipe'}),'unrelated ordinary file must fail');
-  writeFileSync(subject,JSON.stringify({}));
+  writeFileSync(subject,JSON.stringify({headSha}));
   assert.throws(()=>execFileSync(process.execPath,[cli,'scope',output,subject],{cwd,stdio:'pipe'}),'missing path binding must fail');
-  writeFileSync(subject,JSON.stringify({findingPathHash:pathHash('src/a.ts')}));
+  for(const invalidHead of [undefined,'0'.repeat(40),'a'.repeat(40)]){
+    writeFileSync(subject,JSON.stringify({headSha:invalidHead,findingPathHash:pathHash('src/a.ts')}));
+    assert.throws(()=>execFileSync(process.execPath,[cli,'scope',output,subject],{cwd,stdio:'pipe'}),'missing or mismatched reviewed head must fail');
+  }
+  writeFileSync(subject,JSON.stringify({headSha,findingPathHash:pathHash('src/a.ts')}));
   execFileSync(process.execPath,[cli,'scope',output,subject],{cwd,stdio:'pipe'});
   assert.deepEqual(JSON.parse(readFileSync(output,'utf8')),{source:'src/a.ts',regression:'src/a.test.ts'});
   git('commit','-qm','repair');
   writeFileSync(join(cwd,'src/a.ts'),'export const a = 3;\n');
   writeFileSync(join(cwd,'src/a.test.ts'),'// changed test\n');git('add','src');
+  writeFileSync(subject,JSON.stringify({headSha:git('rev-parse','HEAD').toString('utf8').trim(),findingPathHash:pathHash('src/a.ts')}));
   assert.throws(()=>execFileSync(process.execPath,[cli,'scope',join(cwd,'second.json'),subject],{cwd,stdio:'pipe'}));
 });
 

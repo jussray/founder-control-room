@@ -63,6 +63,7 @@ function scope(out,subjectPath) {
   }
   const selected=validateRepairEntries(entries);
   const subject=JSON.parse(readFileSync(subjectPath,'utf8'));
+  if(typeof subject?.headSha!=='string'||!validSha(subject.headSha)||git('rev-parse','HEAD').trim()!==subject.headSha)throw Error('REPAIR_SUBJECT_MOVED');
   if(subject?.findingPathHash!==sha256(selected.source))throw Error('REPAIR_FINDING_PATH_MISMATCH');
   git('diff','--cached','--check','HEAD','--');
   save(out,selected);
