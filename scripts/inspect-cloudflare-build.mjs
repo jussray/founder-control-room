@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
-import { classifyAliasPreviewConfig } from "./cloudflare-alias-preview-config.mjs";
+import { classifyAliasPreviewConfig, inspectAliasPreviewTriggers } from "./cloudflare-alias-preview-config.mjs";
 
 const accountId = process.env.CF_ACCOUNT_ID?.trim();
 const apiToken = process.env.CF_API_TOKEN ?? "";
@@ -341,6 +341,7 @@ const receipt = {
   },
   domain: null,
   aliasPreviewTemplate: classifyAliasPreviewConfig(null),
+  aliasPreviewTriggers: { state: "UNVERIFIED", complete: false, counts: null, exceptions: [], canAuthorizeProviderMutation: false },
   workerGitAuthority: {
     state: "unknown",
     activeTriggerCount: null,
@@ -536,6 +537,15 @@ try {
               throw new Error("alias identity mismatch");
             }
             receipt.aliasPreviewTemplate = classifyAliasPreviewConfig(settings);
+            const builds = `/accounts/${accountId}/builds/workers`;
+            receipt.aliasPreviewTriggers = await inspectAliasPreviewTriggers(
+              (page, perPage) => cloudflare(`${builds}/${aliases[0].tag}/previews?page=${page}&per_page=${perPage}`),
+              (id) => cloudflare(`${builds}/${id}/triggers`),
+            );
+            // Separate preview health lane: legacy preview drift is not production authority.
+            if (receipt.aliasPreviewTriggers.state !== "MATCHED") {
+              console.warn(`ALIAS_PREVIEW_TRIGGER_INVENTORY_${receipt.aliasPreviewTriggers.state}`);
+            }
           } catch {
             receipt.aliasPreviewTemplate = classifyAliasPreviewConfig(null);
           }

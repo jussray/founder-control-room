@@ -1622,7 +1622,8 @@
     {
       "path": "scripts/inspect-cloudflare-build.mjs",
       "claims": [
-        "The existing read-only authority audit separately checks the shared alias preview template using the discovered exact Worker tag and expected repository identity; unknown and drifted template states fail the audit without altering production or exposing command or secret data."
+        "The existing read-only authority audit separately checks the shared alias preview template using the discovered exact Worker tag and expected repository identity; unknown and drifted template states fail the audit without altering production or exposing command or secret data.",
+        "The existing read-only authority audit records a separate aliasPreviewTriggers health lane, with bounded paginated branch inventory and exact preview, repository, branch and command witnesses. Missing or incomplete inventory is UNVERIFIED; observed trigger drift is DRIFT. This diagnostic lane does not alter production authority or perform provider writes."
       ]
     },
     {

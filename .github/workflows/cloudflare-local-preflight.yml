@@ -16,6 +16,7 @@ on:
       - scripts/cloudflare-build-evidence*.mjs
       - scripts/cloudflare-alias-preview-config.mjs
       - test/cloudflare-alias-preview-config.test.mjs
+      - test/cloudflare-alias-preview-trigger.test.mjs
       - scripts/inspect-cloudflare-build.mjs
       - packages/evidence-contract/**
       - scripts/build-pages.mjs
@@ -73,7 +74,7 @@ jobs:
         env:
           WRANGLER_SEND_METRICS: "false"
         run: |
-          node --test workers/juss-welcome-aliases/alias.node-test.mjs test/cloudflare-alias-preview-config.test.mjs
+          node --test workers/juss-welcome-aliases/alias.node-test.mjs test/cloudflare-alias-preview-config.test.mjs test/cloudflare-alias-preview-trigger.test.mjs
           ./node_modules/.bin/wrangler deploy --dry-run \
             --config workers/juss-welcome-aliases/wrangler.jsonc \
             --outdir "$RUNNER_TEMP/juss-welcome-aliases-dry-run"
