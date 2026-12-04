@@ -10,6 +10,11 @@ function deny(status:number,error:string) {
 function bounded(value:unknown,min:number,max:number):value is string {
   return typeof value==='string' && value.trim().length>=min && value.length<=max;
 }
+function validIsoDate(value:unknown):boolean {
+  if(typeof value!=='string'||!/^\\d{4}-\\d{2}-\\d{2}$/.test(value))return false;
+  const parsed=new Date(value+'T00:00:00.000Z');
+  return Number.isFinite(parsed.getTime())&&parsed.toISOString().slice(0,10)===value;
+}
 async function boundedResponse(response:Response):Promise<unknown> {
   const reader=response.body?.getReader();
   if(!reader) throw new Error('empty');
@@ -48,8 +53,8 @@ export async function requestTruthWeaverResearch(input:unknown,token:string|unde
   if(!p || Object.keys(p).some(k=>!allowed.has(k)) || p.shareWithModel!==true ||
      typeof p.project!=='string' || !/^[a-z0-9][a-z0-9-]{0,79}$/.test(p.project) ||
      !bounded(p.question,3,1200) || !bounded(p.place,2,220) ||
-     (p.eventDate!==undefined&&!bounded(p.eventDate,0,40)) ||
-     (p.asOfDate!==undefined&&!bounded(p.asOfDate,0,40))) return deny(400,'invalid_input_or_consent');
+     (p.eventDate!==undefined&&!validIsoDate(p.eventDate)) ||
+     (p.asOfDate!==undefined&&!validIsoDate(p.asOfDate))) return deny(400,'invalid_input_or_consent');
   if(!token || !/^[A-Za-z0-9_-]{32,128}$/.test(token)) return deny(503,'truthweaver_not_configured');
   try {
     const response=await fetcher(endpoint,{method:'POST',redirect:'error',cache:'no-store',
