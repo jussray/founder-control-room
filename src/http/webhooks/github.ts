@@ -134,11 +134,21 @@ function routeToControllers(
       }];
     }
     case 'push':
-    case 'workflow_run':
       return [
         { controller: 'ProjectController', resourceId: repoFullName },
         { controller: 'ManifestController', resourceId: repoFullName },
       ];
+    case 'workflow_run': {
+      const workflowRun = payload.workflow_run as Record<string, unknown> | undefined;
+      return [
+        { controller: 'ProjectController', resourceId: repoFullName },
+        { controller: 'ManifestController', resourceId: repoFullName },
+        {
+          controller: 'WorkflowRunEvidenceController',
+          resourceId: String(workflowRun?.id ?? repoFullName),
+        },
+      ];
+    }
     case 'deployment':
     case 'deployment_status': {
       const deployment = (payload.deployment ?? payload.deployment_status) as Record<string, unknown> | undefined;
