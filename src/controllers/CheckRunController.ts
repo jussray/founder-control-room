@@ -9,6 +9,7 @@
 import { supabase } from '../lib/supabaseClient.js';
 import { BaseController } from './base.js';
 import { enqueueReconcile } from '../events/outbox.js';
+import { matchesExactHead, normalizeExactHeadSha } from '../reconciliation/types.js';
 import type {
   ReconcileRequest,
   ReconcileResult,
@@ -94,7 +95,7 @@ export class CheckRunController extends BaseController {
 
     const checkName = (checkRun['name'] as string) ?? 'unknown';
     const conclusion = (checkRun['conclusion'] as string | null) ?? null;
-    const headSha = (checkRun['head_sha'] as string) ?? undefined;
+    const headSha = normalizeExactHeadSha(checkRun['head_sha']) ?? undefined;
     const detailsUrl = (checkRun['details_url'] as string) ?? undefined;
 
     const evidenceRecord: EvidenceRecord = {
@@ -116,10 +117,8 @@ export class CheckRunController extends BaseController {
       .limit(1)
       .maybeSingle();
 
-    const expectedHeadSha = mission?.policy_snapshot?.expectedHeadSha as string | undefined;
-    const headMatches = !expectedHeadSha || (
-      Boolean(headSha) && expectedHeadSha.toLowerCase() === headSha!.toLowerCase()
-    );
+    const expectedHeadSha = mission?.policy_snapshot?.expectedHeadSha;
+    const headMatches = matchesExactHead(expectedHeadSha, headSha);
     if (mission && headMatches) {
       evidenceRecord.missionId = mission.id;
     }
