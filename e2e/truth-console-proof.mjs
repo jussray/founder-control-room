@@ -19,6 +19,7 @@ const TRUTH_TABS = [
   'truth-attacks',
   'truth-world',
   'truth-continuity',
+  'truth-legal-research',
 ];
 
 if (existsSync(BRIDGE_FILE)) unlinkSync(BRIDGE_FILE);
@@ -97,6 +98,8 @@ const server = spawn(
       FOUNDER_ALLOWED_ORIGINS: BASE_URL,
       GITHUB_TOKEN: 'fake-github-token',
       GITHUB_API_BASE_URL: 'http://127.0.0.1:9',
+      // Never let the browser proof send a real request to the external specialist.
+      TRUTHWEAVER_FCR_SERVICE_TOKEN: '',
     },
     stdio: ['ignore', 'pipe', 'pipe'],
   },
@@ -213,15 +216,40 @@ try {
   await openTruthTab(page, 'truth-world');
   const worldText = await page.locator('[data-truth-screen="truth-world"]').innerText();
   assert(worldText.includes('No persisted world-radar records yet.'), 'world radar renders a truthful empty state instead of fixtures');
+ 
+  console.log('\n[truth-10] Legal research is founder-only, consent-gated, and dark without its optional credential');
+  await openTruthTab(page, 'truth-legal-research');
+  assert((await page.locator('#truthweaver-research').count()) === 1, 'Legal Research tab exposes the specialist request form');
+  await page.selectOption('#truthweaver-research [name="project"]', 'demo-project');
+  await page.waitForFunction(() => (document.querySelector('#truthweaver-research [name="claimId"]')?.querySelectorAll('option').length ?? 0) > 1);
+  await page.selectOption('#truthweaver-research [name="claimId"]', { index: 1 });
+  await page.fill('#truthweaver-research [name="question"]', 'What current requirements apply?');
+  await page.fill('#truthweaver-research [name="place"]', 'Pennsylvania, United States');
+  await page.check('#truthweaver-research [name="shareWithModel"]');
+  await page.click('#truthweaver-research button[type="submit"]');
+  await page.waitForFunction(() => document.querySelector('#truthweaver-research-status')?.textContent?.includes('truthweaver_not_configured'));
+  assert((await page.locator('#truthweaver-research-status').innerText()).includes('truthweaver_not_configured'),
+    'missing optional service credential fails closed without sending a provider request');
+  assert((await page.locator('[data-truth-screen="truth-legal-research"] h2').innerText()).includes('TruthWeaver'),
+    'legal research remains inside the authenticated Truth Console');
 
-  console.log('\n[truth-10] Dashboard reflects the completed walk');
+
+  console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
+  await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
+  await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
+  const legalResearchUrl = new URL(page.url());
+  assert(legalResearchUrl.searchParams.get('screen') === 'proof'
+    && legalResearchUrl.searchParams.get('view') === 'truth-legal-research',
+    'legal-research deep link resolves through the authenticated Proof navigation');
+
+  console.log('\n[truth-12] Dashboard reflects the completed walk');
   await openTruthTab(page, 'truth-dashboard');
   const finalDashboardText = await page.locator('[data-truth-screen="truth-dashboard"]').innerText();
   assert(finalDashboardText.includes('Stale cookies'), 'dashboard includes continuity aging after the attack');
   assert(finalDashboardText.includes('Open attacks'), 'dashboard includes attack state');
   await page.screenshot({ path: join(REPO_ROOT, 'test-results', 'truth-console-dashboard.png'), fullPage: true });
 
-  console.log('\n[truth-11] All seven signed-in screens remain usable without document overflow on mobile');
+  console.log('\n[truth-13] All eight signed-in screens remain usable without document overflow on mobile');
   await page.setViewportSize({ width: 390, height: 844 });
   for (const tab of TRUTH_TABS) {
     await openTruthTab(page, tab);
@@ -246,4 +274,4 @@ try {
 }
 
 if (failures > 0) throw new Error(`Truth console Playwright proof failed with ${failures} assertion(s)`);
-console.log('\nTruth console signed-in seven-screen Playwright proof passed.');
+console.log('\nTruth console signed-in eight-screen Playwright proof passed.');
