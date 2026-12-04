@@ -410,7 +410,6 @@ export async function handleBipControlRoomProofIngress(
         : drift
           ? 'bip_proof_rejected'
           : 'bip_evidence_relay_failed',
-      detail,
     });
   }
 }
