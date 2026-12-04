@@ -69,7 +69,7 @@ FCR_FIRECRAWL_MONITOR_ENABLED = "false"
 ENVIRONMENT = "production"
 SUPABASE_URL = "https://oojzfmmywbvficgybaxd.supabase.co"
 SUPABASE_PROJECT_REF = "oojzfmmywbvficgybaxd"
-FOUNDER_ALLOWED_ORIGINS = "https://foundercontrolroom.org"
+FOUNDER_ALLOWED_ORIGINS = "https://foundercontrolroom.org,https://checkout.foundercontrolroom.org"
 FOUNDER_API_URL = "https://foundercontrolroom.org"
 FCR_EMAIL_FROM = "welcome@api.foundercontrolroom.org"
 FCR_REMOTE_MCP_READ_PROJECTS = "chief-ai-machine,founder-control-room"
@@ -146,6 +146,12 @@ optional = [
   "FCR_GMAIL_CLIENT_SECRET",
   "FCR_GSC_OAUTH_JSON",
   "FCR_EVIDENCE_GATEWAY_TOKEN",
+  # Provision only after founder-approved TruthWeaver runtime activation.
+  "TRUTHWEAVER_FCR_SERVICE_TOKEN",
+  # Dedicated read-only project grant for Truth Compass; never reuse the portfolio-wide token.
+  "FCR_TRUTH_COMPASS_READ_TOKEN",
+  # Dedicated read-only project grant for SolContinuity.
+  "FCR_SOLCONTINUITY_READ_TOKEN",
   "FCR_SHOPIFY_WEBHOOK_SECRET",
   "FCR_COMMERCE_HASH_SALT",
   "JUSSPAY_RECEIPT_INGEST_KEY",

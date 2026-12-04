@@ -1,5 +1,12 @@
 # Cloudflare Reasoning Contract
 
+## December 4, 2026 — dedicated project-read secrets are source desired state
+
+The production Worker registry now names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as optional secrets for dedicated read-only MCP bridges. This separation prevents a project bridge from inheriting the broader `FCR_REMOTE_MCP_READ_TOKEN` authority. A name in `wrangler.worker.toml` proves only reviewed source desired state; it does not establish Cloudflare secret presence, provider acceptance, live bridge reachability, or production runtime use.
+
+The Access policy diagnostic remains outside the Worker binding set. `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is held as a GitHub Actions secret and may be used only for bounded read-only Cloudflare Access provider inspection on the protected main workflow. Never expose its value, and never convert a successful read into deployment or mutation authority.
+
+
 ## External discovery verification
 
 The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
@@ -192,6 +199,8 @@ The same classification covers the public work page: the Pages asset layer canon
 
 Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the mounted `/mcp/portfolio/<slug>` bridges through `env.FCR_API`; every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
 
+The candidate Truth Compass addition is a single literal Pages path, not a wildcard or a new client endpoint. The API still enforces the dedicated Truth Compass credential and one-project read-only tool catalog; SolContinuity keeps its distinct credential. A forwarded wrong-project token must fail at the API, and unknown project paths still fail at the edge. Both exact-head hosted verification and post-release provider proof remain separate.
+
 That routing distinction is source truth only. A repository diff or green unit test cannot prove the deployed Pages artifact currently serves the exact file, so the applicable Pages deployment and browser/runtime witness remain separate evidence gates.
 
 ## HTTP surfaces
@@ -365,6 +374,8 @@ For an external connector's authorization request, the Pages edge redirects only
 ## Production Deploy parser recovery and authority boundary (2026-11-04 candidate)
 
 `deploy.yml` includes a Python gate that compares the provider-observed Cloudflare Worker secret names with `wrangler.worker.toml`'s required-name registry without reading credential values. The parser must stay correctly indented within the GitHub Actions script; otherwise GitHub rejects the workflow itself and production dispatch can fail with HTTP 422 before the authority gate executes. PR #1067 repairs that syntax error and documents the distinction between candidate source and observed release. Production readiness still requires the accepted exact-commit workflow, a separate founder authorization receipt, successful gated dispatch, and direct Worker plus Pages `/version` identity readback. A successful Pages deployment or a present secret binding name cannot substitute for those observations.
+
+Browser-origin recognition follows the same separation. `FOUNDER_ALLOWED_ORIGINS` in `wrangler.worker.toml` recognizes exactly two browser origins, `https://foundercontrolroom.org` and `https://checkout.foundercontrolroom.org`, and the production deploy-authority verifier pins that exact value. Adding the checkout subdomain in source does not prove the origin is deployed, Access-routed, or serving live traffic; those remain provider-readback questions.
 
 ## Post-deploy reconciliation tolerance (2026-11-05 candidate)
 

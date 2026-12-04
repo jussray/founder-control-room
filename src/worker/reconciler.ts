@@ -27,6 +27,7 @@ import { ProjectController } from '../controllers/ProjectController.js';
 import { ReleaseController } from '../controllers/ReleaseController.js';
 import { ProofGateController } from '../controllers/ProofGateController.js';
 import { StripeSyncWitnessController } from '../controllers/StripeSyncWitnessController.js';
+import { WorkflowRunEvidenceController } from '../controllers/WorkflowRunEvidenceController.js';
 import type { ReconcileReason, ReconcileResult } from '../reconciliation/types.js';
 
 const CONTROLLERS = new Map<string, BaseController>([
@@ -39,6 +40,7 @@ const CONTROLLERS = new Map<string, BaseController>([
   ["ReleaseController", new ReleaseController()],
   ["ProofGateController", new ProofGateController()],
   ["StripeSyncWitnessController", new StripeSyncWitnessController()],
+  ["WorkflowRunEvidenceController", new WorkflowRunEvidenceController()],
 ]);
 
 const MAX_ATTEMPTS = 5;
