@@ -232,6 +232,14 @@ try {
     'legal research remains inside the authenticated Truth Console');
 
 
+  console.log('\n[truth-10] Legacy legal-research deep link resolves to the canonical Proof view');
+  await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
+  await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
+  const legalResearchUrl = new URL(page.url());
+  assert(legalResearchUrl.searchParams.get('screen') === 'proof'
+    && legalResearchUrl.searchParams.get('view') === 'truth-legal-research',
+    'legal-research deep link resolves through the authenticated Proof navigation');
+
   console.log('\n[truth-10] Dashboard reflects the completed walk');
   await openTruthTab(page, 'truth-dashboard');
   const finalDashboardText = await page.locator('[data-truth-screen="truth-dashboard"]').innerText();
