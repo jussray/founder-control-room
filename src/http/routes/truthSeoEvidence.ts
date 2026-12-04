@@ -12,6 +12,10 @@ const readLimit=rateLimit({windowMs:60_000,limit:12,standardHeaders:true,
   legacyHeaders:false,message:{error:'monitoring_rate_limited'}});
 const aiLimit=rateLimit({windowMs:60_000,limit:5,standardHeaders:true,
   legacyHeaders:false,message:{error:'review_rate_limited'}});
+// Preserve the same strict per-minute cap for specialist research without
+// allowing unrelated review requests to exhaust the specialist's budget.
+const legalResearchLimit=rateLimit({windowMs:60_000,limit:5,standardHeaders:true,
+  legacyHeaders:false,message:{error:'legal_research_rate_limited'}});
 const cached=new Map<'fcr'|'jussco',{expires:number;payload:unknown}>();
 intelligenceRouter.get('/seo',readLimit,async (req,res)=>{
  res.set('Cache-Control','private, no-store');
@@ -65,7 +69,7 @@ intelligenceRouter.post('/review',aiLimit,async (req,res)=>{
 });
 
 // Founder-only, consented legal research; never grants action authority.
-intelligenceRouter.post('/legal-research',aiLimit,async (req,res)=>{
+intelligenceRouter.post('/legal-research',legalResearchLimit,async (req,res)=>{
  res.set('Cache-Control','no-store');
  const result=await requestTruthWeaverResearch(req.body,process.env.TRUTHWEAVER_FCR_SERVICE_TOKEN);
  return res.status(result.status).json(result.body);
