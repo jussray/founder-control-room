@@ -2,7 +2,8 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash} from 'node:crypto';
 import {assess, observe, summarize} from '../scripts/access-policy-readback.mjs';
-const stamp=data=>{const receipt={...data,observedAt:'2026-12-04T21:00:00.000Z'};return {...receipt,digest:'sha256:'+createHash('sha256').update(JSON.stringify(receipt)).digest('hex')};};
+const subject={repository:'jussray/founder-control-room',sha:'a'.repeat(40),runId:'2',attempt:'1'};
+const stamp=data=>{const receipt={...data,subject:{...subject},observedAt:'2026-12-04T21:00:00.000Z'};return {...receipt,digest:'sha256:'+createHash('sha256').update(JSON.stringify(receipt)).digest('hex')};};
 const policy=(id,decision,include,app_count=1)=>({id,decision,include,app_count});
 const everyone={everyone:{}};
 const app=(id,policies)=>({id,policies});
@@ -41,7 +42,7 @@ function providerFixture(pages) {
  };
  return {seen, fetcher};
 }
-const readbackOptions = {account: 'a'.repeat(32), token: 'test-token'};
+const readbackOptions = {account: 'a'.repeat(32), token: 'test-token', subject};
 test('follows all app and policy pages using only GET', async () => {
  const pages = new Map([
   [`${appList}:1`, respond(1, [{id: 'a'}], 2, 2)],
@@ -70,7 +71,7 @@ test('rejects a policy inventory whose total count changes between pages', async
  await assert.rejects(observe({...readbackOptions, fetcher}), /READBACK_CHANGED/);
 });
 
-test('unavailable provider evidence does not pass',async()=>{await assert.rejects(observe({account:'a'.repeat(32),token:'test-token',fetcher:async()=>({ok:false,status:403})}),/HTTP_403/)});
+test('unavailable provider evidence does not pass',async()=>{await assert.rejects(observe({account:'a'.repeat(32),token:'test-token',subject,fetcher:async()=>({ok:false,status:403})}),/HTTP_403/)});
 
 test('conditional Everyone, deny, and Service Auth stay distinct',()=>{
  const r=assess(snapshot([app('a',[
@@ -92,12 +93,22 @@ test('published receipt is bound to exact FCR source but contains no policy or a
  assert.throws(()=>summarize(r,{...p,sha:'main'}),/SUBJECT_INVALID/);
 });
 
-const subject={repository:'jussray/founder-control-room',sha:'a'.repeat(40),runId:'2',attempt:'1'};
 const good=()=>stamp(assess({apps:[],reusable:[]}));
 test('rejects unstamped observation',()=>assert.throws(()=>summarize({findings:[]},subject),/RECEIPT_INVALID/));
 test('rejects changed observation',()=>assert.throws(()=>summarize({...good(),appCount:1},subject),/RECEIPT_INVALID/));
 test('rejects zero SHA',()=>assert.throws(()=>summarize(good(),{...subject,sha:'0'.repeat(40)}),/SUBJECT_INVALID/));
 test('rejects arbitrary finding kind even when digest matches',()=>assert.throws(()=>summarize(stamp({...assess({apps:[],reusable:[]}),status:'review_required',findings:[{appId:null,policyId:'p',kind:'private-unapproved-value'}]}),subject),/RECEIPT_INVALID/));
 test('rejects invalid observation time',()=>assert.throws(()=>summarize({...good(),observedAt:'not-a-date'},subject),/RECEIPT_INVALID/));
-test('valid provider observation remains non-authorizing',async()=>{const r=await observe({account:'a'.repeat(32),token:'test-token',fetcher:async()=>({ok:true,json:async()=>({success:true,result:[],result_info:{page:1,total_pages:0,total_count:0}})})});const result=summarize(r,subject);assert.equal(result.status,'no_listed_conditions');assert.equal(result.canClose,false);assert.equal(result.canAuthorizeMutation,false);assert.match(result.observationDigest,/^sha256:[a-f0-9]{64}$/);});
+test('valid provider observation remains non-authorizing',async()=>{const r=await observe({account:'a'.repeat(32),token:'test-token',subject,fetcher:async()=>({ok:true,json:async()=>({success:true,result:[],result_info:{page:1,total_pages:0,total_count:0}})})});const result=summarize(r,subject);assert.equal(result.status,'no_listed_conditions');assert.equal(result.canClose,false);assert.equal(result.canAuthorizeMutation,false);assert.match(result.observationDigest,/^sha256:[a-f0-9]{64}$/);});
 test('rejects changed observation timestamp even when valid ISO',()=>assert.throws(()=>summarize({...good(),observedAt:'2026-12-04T22:00:00.000Z'},subject),/RECEIPT_INVALID/));
+
+test('rejects replay of a valid observation under another SHA, run or attempt',async()=>{
+ const r=await observe({ ...readbackOptions, fetcher:async()=>respond(1,[]) });
+ for(const patch of [{sha:'b'.repeat(40)},{runId:'3'},{attempt:'2'}])
+  assert.throws(()=>summarize(r,{...subject,...patch}),/READBACK_SUBJECT_MISMATCH/);
+});
+test('rejects missing subject before provider requests',async()=>{
+ let calls=0;
+ await assert.rejects(observe({...readbackOptions,subject:undefined,fetcher:async()=>{calls++;return respond(1,[]);}}),/READBACK_SUBJECT_INVALID/);
+ assert.equal(calls,0);
+});
