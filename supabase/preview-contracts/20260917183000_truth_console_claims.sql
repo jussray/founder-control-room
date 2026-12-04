@@ -217,7 +217,7 @@ END
 $$;
 
 
-DO $
+DO $revguard$
 DECLARE
   v_project uuid := gen_random_uuid();
   v_claim uuid;
@@ -264,6 +264,6 @@ BEGIN
     RAISE EXCEPTION 'pending specialist receipt promoted claim truth or authority';
   END IF;
 END
-$;
+$revguard$;
 
 ROLLBACK;
