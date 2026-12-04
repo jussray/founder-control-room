@@ -13,6 +13,12 @@ describe('JPromptOS distribution review adapter', () => {
     expect(x.authority.canPublish).toBe(false);
     expect(x.authority.canSchedule).toBe(false);
     expect(x.authority.canMutateHubSpot).toBe(false);
+    expect(x.receipt.contract).toBe('fcr/jpromptos-distribution-review@v1');
+    expect(x.receipt.semanticStatus).toBe('UNVERIFIED');
+    expect(x.receipt.reviewHash).toMatch(/^[a-f0-9]{64}$/);
+    expect(x.receipt.authorizing).toBe(false);
+    expect(x.receipt.reviewHash).toBe(planJPromptOSDistribution(source).receipt.reviewHash);
+    expect(x.receipt.reviewHash).not.toBe(planJPromptOSDistribution({...source,commitSha:'b'.repeat(40),proofUrl:'https://github.com/jussray/promptos/commit/'+'b'.repeat(40)}).receipt.reviewHash);
   });
   it('inherits the repeat-post hold', () => {
     const x = planJPromptOSDistribution(source,[{thesis:'Explore reusable AI instructions through a free preview',publicPostUrl:'https://www.linkedin.com/posts/synthetic'}]);
