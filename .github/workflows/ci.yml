@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main, fix/codex-repair-review-handoff-20261203]
+    branches: [main]
   pull_request:
     branches: [main]
   merge_group:

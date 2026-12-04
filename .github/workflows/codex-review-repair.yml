@@ -23,18 +23,6 @@ on:
         description: Exact reviewed PR head SHA
         required: true
         type: string
-  push:
-    branches: [fix/codex-repair-review-handoff-20261203]
-    paths:
-      - '.github/workflows/codex-review-repair.yml'
-      - 'scripts/codex-review-*.mjs'
-      - 'src/review/codexRepairProposal*.ts'
-      - 'src/review/codexRepairArtifact*.ts'
-      - 'src/http/routes/repositoryVerification.ts'
-      - 'src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts'
-      - 'src/http/routes/__tests__/codexReviewProposal.integration.test.ts'
-      - 'scripts/*codex_review_archive.py'
-      - 'scripts/codex_review_isolation.py'
   pull_request:
     paths:
       - '.github/workflows/codex-review-repair.yml'
@@ -67,7 +55,7 @@ env:
 
 jobs:
   contract:
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/codex-repair-review-handoff-20261203')
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -89,7 +77,7 @@ jobs:
 
   isolation-proof:
     # Synthetic diagnostic only. A candidate-owned proof cannot grant repair authority.
-    if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/fix/codex-repair-review-handoff-20261203')
+    if: github.event_name == 'pull_request'
     name: Codex synthetic isolation proof
     runs-on: ubuntu-22.04
     timeout-minutes: 3

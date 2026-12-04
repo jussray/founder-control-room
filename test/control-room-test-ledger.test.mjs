@@ -307,11 +307,14 @@ test('receipt routes each outstanding conclusion without inventing cause or auth
     check({id: 4, name: 'D', conclusion: null}),
     check({id: 5, name: 'E', status: 'queued', conclusion: null}),
     check({id: 6, name: 'F'}),
+    check({id: 7, name: 'G', conclusion: 'startup_failure'}),
+    check({id: 8, name: 'H', conclusion: 'timed_out'}),
   ], SHA);
   const ledger = buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'stable'});
   assert.deepEqual(ledger.remediation.lanes.map(lane => lane.disposition), [
     'retrieve-failure-evidence-and-reproduce', 'inspect-cancellation-and-current-attempt',
     'inspect-skip-condition-and-requiredness', 'reconcile-provider-evidence', 'await-current-attempt',
+    'inspect-workflow-startup-and-job-existence', 'inspect-timeout-and-execution-evidence',
   ]);
   assert.ok(ledger.remediation.lanes.every(lane => lane.headSha === SHA && lane.rootCause === 'unverified'
     && lane.requiredness === 'unverified' && lane.automaticRetryAuthorized === false));

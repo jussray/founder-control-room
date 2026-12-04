@@ -118,6 +118,8 @@ export function buildRemediationPlan(checks, observerState, snapshotComplete) {
     disposition: check.state === 'skipped' ? 'inspect-skip-condition-and-requiredness'
       : ['queued', 'running'].includes(check.state) ? 'await-current-attempt'
       : check.conclusion === 'cancelled' ? 'inspect-cancellation-and-current-attempt'
+      : check.conclusion === 'startup_failure' ? 'inspect-workflow-startup-and-job-existence'
+      : check.conclusion === 'timed_out' ? 'inspect-timeout-and-execution-evidence'
       : check.state === 'failed' ? 'retrieve-failure-evidence-and-reproduce'
       : 'reconcile-provider-evidence',
     rootCause: 'unverified',
