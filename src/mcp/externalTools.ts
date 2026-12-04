@@ -138,14 +138,19 @@ export interface ExternalMcpToolDependencies {
 type JsonRecord = Record<string, unknown>;
 
 const TOOL_SET = new Set<string>(EXTERNAL_MCP_TOOL_NAMES);
-const TRUTH_COMPASS_READ_TOOLS = new Set<string>([
-  'fcr_get_current_truth',
-  'fcr_list_task_checkpoints',
-  'fcr_get_task_checkpoint',
-  'fcr_audit_change_genealogy',
+const PROJECT_READ_TOOL_ALLOWLISTS = new Map<string, ReadonlySet<string>>([
+  ['truth-compass', new Set([
+    'fcr_get_current_truth',
+    'fcr_list_task_checkpoints',
+    'fcr_get_task_checkpoint',
+    'fcr_audit_change_genealogy',
+  ])],
+  ['solcontinuity', new Set(['fcr_get_current_truth'])],
 ]);
 function toolAllowedForProjects(name: string, projects?: ReadonlySet<string>): boolean {
-  return TOOL_SET.has(name) && !(projects?.size === 1 && projects.has('truth-compass') && !TRUTH_COMPASS_READ_TOOLS.has(name));
+  const project = projects?.size === 1 ? [...projects][0] : undefined;
+  const allowlist = project ? PROJECT_READ_TOOL_ALLOWLISTS.get(project) : undefined;
+  return TOOL_SET.has(name) && (!allowlist || allowlist.has(name));
 }
 const READ_ONLY_ROUTE_ACTIONS = new Set<FcrSkillRouterAction>([
   'inspect',
@@ -1024,8 +1029,8 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
       annotations: relayAnnotations,
     },
   ];
-  return allowedProjects?.size === 1 && allowedProjects.has('truth-compass')
-    ? definitions.filter((tool) => typeof tool.name === 'string' && TRUTH_COMPASS_READ_TOOLS.has(tool.name))
+  return allowedProjects?.size === 1 && PROJECT_READ_TOOL_ALLOWLISTS.has([...allowedProjects][0])
+    ? definitions.filter((tool) => typeof tool.name === 'string' && toolAllowedForProjects(tool.name, allowedProjects))
     : definitions;
 }
 
