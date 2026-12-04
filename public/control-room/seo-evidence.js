@@ -193,7 +193,7 @@ export async function renderTruthWeaverResearch(root){
  const asOfDate=node('input');asOfDate.type='date';asOfDate.name='asOfDate';
  asOfDate.setAttribute('aria-label','Research as-of date');
  asOfLabel.append(asOfDate);
- const consentLabel=node('label','I explicitly consent to sending this question and jurisdiction to TruthWeaver. I have excluded secrets and unrelated personal information.');
+ const consentLabel=node('label','I explicitly consent to sending this project scope, question, jurisdiction and any dates I entered to TruthWeaver. I have excluded secrets and unrelated personal information.');
  const consent=node('input');consent.type='checkbox';consent.name='shareWithModel';consent.required=true;
  consent.setAttribute('aria-label','Authorize sending this research request to TruthWeaver');
  consentLabel.prepend(consent);
