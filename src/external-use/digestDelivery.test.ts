@@ -39,5 +39,6 @@ describe('external-use digest delivery', () => {
     expect(retryExternalUseDigest('failed', EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN)).toBeUndefined();
     expect(retryExternalUseDigest('running', EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN)).toBeUndefined();
     expect(retryExternalUseDigest('sent', null)).toBeUndefined();
+    expect(retryExternalUseDigest('suppressed', null)).toBeUndefined();
   });
 });

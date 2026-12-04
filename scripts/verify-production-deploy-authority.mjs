@@ -323,7 +323,7 @@ assert.equal(linkedinBaseline.policy?.one_off_virality_is_the_goal, false);
 
 const publicBindings = new Map([
   ['SUPABASE_URL', 'https://oojzfmmywbvficgybaxd.supabase.co'],
-  ['FOUNDER_ALLOWED_ORIGINS', 'https://foundercontrolroom.org'],
+  ['FOUNDER_ALLOWED_ORIGINS', 'https://foundercontrolroom.org,https://checkout.foundercontrolroom.org'],
   ['FOUNDER_API_URL', 'https://foundercontrolroom.org'],
 ]);
 
@@ -521,6 +521,8 @@ for (const name of [
   'GITHUB_APP_ID',
   'GITHUB_PRIVATE_KEY',
   'FCR_REMOTE_MCP_READ_TOKEN',
+  'FCR_TRUTH_COMPASS_READ_TOKEN',
+  'FCR_SOLCONTINUITY_READ_TOKEN',
   'FOUNDER_SIGNAL_ENGINE_MCP_TOKEN',
   'ZAPIER_FOUNDER_SIGNAL_ENGINE_HOOK_URL',
   'FOUNDER_REVIEW_EMAIL_INGRESS_SECRET',
