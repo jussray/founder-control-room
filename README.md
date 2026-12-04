@@ -8,6 +8,8 @@ Founder-only provider reads include issue/deployment inventory, repository check
 
 The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
 
+The external code-use scheduler source retains hourly discovery receipts while suppressing only unchanged empty email reports for less than 24 hours after acknowledged delivery. Changed coverage warnings, nonempty results and daily heartbeats remain eligible for delivery. The `suppressed` ledger status requires its database migration before rollout; source and focused tests alone do not prove the production email cadence.
+
 ## Verification and disclosure standards
 
 - Reconcile against the current repository head before proposing changes; preserve historical evidence and concurrent work.
@@ -157,6 +159,10 @@ This remains source-candidate truth only until exact-head CI and Playwright pass
 ## November 2, 2026 — FCR Council Bus and search evidence source candidate
 
 The isolated `feat/fcr-council-bus-handoff-guard-20261102` branch contains pinned Council/Court validators, a signed-ACK contract, and founder-gated Search Console and AI evidence review panels. The Search Console panel inspects five fixed public URLs and sitemap metadata; it does not claim a full indexed-page count. The evidence challenger is advisory, uses a dedicated authenticated BYOK Cloudflare AI Gateway, and never grants publishing or deployment authority. Current candidate source and tests do not prove live delivery. Google OAuth refresh credentials and the dedicated gateway token have not been installed in the Worker; `CF_API_TOKEN` remains incorrectly typed as plaintext and must be remediated through an exact-head authorized reconcile. The public homepage uses CSP-compatible WebPage Microdata, not inline scripts. No PR, merge, or production deployment follows from this source candidate.
+
+## November 4, 2026: GitHub App parser parity remains source-only
+
+PR #1061 adds cryptographically validated DER, headerless-PEM, and collapsed-PEM parsing while retaining the existing `production` environment `secrets.APP_PRIVATE_KEY` binding. The latest live read-only diagnostic still classified the stored value as `unknown`, with no valid PEM boundary or RSA parse. Source tests do not prove a usable credential or authorize governance reconciliation, merge, or deployment.
 
 ## November 1, 2026: bounded GitHub App transport reconciliation
 
@@ -1078,3 +1084,7 @@ Rollover generation fence: trusted main binds each graph pass to its event SHA, 
 ## December 3, 2026 — Bip adapter evidence refresh (candidate)
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
+
+## December 4, 2026 — JPromptOS distribution review (candidate)
+
+The authenticated `plan_jpromptos_distribution` tool prepares free-preview outreach drafts and non-authorizing SHA-256 review receipts. Exact and lexical near-duplicate holds, plus bounded caller-supplied semantic comparisons, are advisory checks. The proposed similarity threshold is not provider-calibrated. No external messages, publication, history collection, live semantic provider, paid access or production deployment are established by these source changes. Separate current founder approval and provider-native evidence remain required.
