@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { products, assessAppleReadiness } from './apple-readiness.mjs';
+import { products, assessAppleReadiness, developmentObservations, describeDevelopmentEvidence } from './apple-readiness.mjs';
 
 test('twelve standalone products have distinct domains and repositories', () => {
   assert.equal(Object.keys(products).length, 12);
@@ -37,4 +37,33 @@ test('Se’kret Bip and TruthWeaver have isolated product and evidence boundarie
     assert.equal(assessAppleReadiness(id).canAuthorize, false);
     assert.equal(assessAppleReadiness(id).storeReady, false);
   }
+});
+
+
+test('historical CI inventory covers every product and distinguishes proof scopes', () => {
+  assert.equal(Object.keys(developmentObservations).length, 12);
+  assert.equal(Object.values(developmentObservations).filter(r => r.scope === 'native-source').length, 10);
+  assert.equal(developmentObservations.sekretbip.scope, 'store-contract');
+  assert.equal(developmentObservations.promptos.scope, 'authentication-contract');
+  for (const [id, receipt] of Object.entries(developmentObservations)) {
+    assert.equal(receipt.repo, products[id].repo);
+    assert.equal(receipt.domain, products[id].domain);
+    assert.match(receipt.sha, /^[a-f0-9]{40}$/);
+    assert.equal(receipt.reference, `https://github.com/${receipt.repo}/actions/runs/${receipt.runId}`);
+    assert.equal(assessAppleReadiness(id).development.observation, receipt);
+  }
+});
+test('historical receipt never grants current readiness even for an identical supplied subject', () => {
+  const receipt = developmentObservations.protect;
+  const result = describeDevelopmentEvidence('protect', receipt);
+  assert.equal(result.subjectMatch, 'supplied_subject_matches_historical_receipt');
+  for (const key of ['currentHeadVerified','signedBuildVerified','productionVerified','canAuthorize']) assert.equal(result[key], false);
+  assert.equal(assessAppleReadiness('protect').receipts.nativeBuild, 'missing');
+  assert.equal(assessAppleReadiness('protect').storeReady, false);
+});
+test('changed or cross-product subjects cannot reuse a historical match', () => {
+  const receipt = developmentObservations.protect;
+  assert.equal(describeDevelopmentEvidence('protect2', receipt).subjectMatch, 'unconfirmed_or_different');
+  assert.equal(describeDevelopmentEvidence('protect', {...receipt, sha: '0'.repeat(40)}).subjectMatch, 'unconfirmed_or_different');
+  assert.equal(describeDevelopmentEvidence('protect', null).subjectMatch, 'unconfirmed_or_different');
 });
