@@ -109,6 +109,15 @@ describe('createServer', () => {
     expect([...failures]).toEqual([]);
   }, 25000);
 
+  it('requires founder authentication before exposing provider diagnostics', async () => {
+    const res = await request(createServer()).get('/_debug/provider');
+
+    expect(res.status).toBe(401);
+    expect(res.body).toEqual({ error: 'Founder session required' });
+    expect(res.body).not.toHaveProperty('provider');
+    expect(mockGetUser).not.toHaveBeenCalled();
+  });
+
   it('exposes exact deployed V10 and Supabase runtime identity without secrets', async () => {
     const sha = 'a'.repeat(40);
     vi.stubEnv('GIT_SHA', sha);
