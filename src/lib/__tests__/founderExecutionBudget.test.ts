@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { auditFounderUsage, planFounderExecutionBudget } from '../founderExecutionBudget.js';
+import { auditFounderUsage, planFounderExecutionBudget, evaluateCouncilCallBudget } from '../founderExecutionBudget.js';
 
 const usage = { provider: 'anthropic', inputTokens: 10, outputTokens: 3, cacheCreationInputTokens: 4, cacheReadInputTokens: 5 };
 
@@ -27,5 +27,23 @@ describe('founder execution budget', () => {
   it('rejects duplicated receipts and invalid missing-attempt counts', () => {
     expect(() => auditFounderUsage([{ id: 'a', usage }, { id: 'a', usage }])).toThrow();
     expect(() => auditFounderUsage([], -1)).toThrow();
+  });
+});
+
+describe('Council pre-dispatch model-call budget', () => {
+  it('holds all model calls in economy mode even when the host cap is larger', () => {
+    expect(evaluateCouncilCallBudget(planFounderExecutionBudget(['brokefounder','godmode'], 'review'), 2, '5', 5)).toMatchObject({ state:'HELD', maxNewModelPasses:0, requestedModelPasses:2, providerCallsAuthorized:false });
+  });
+  it('enforces an optional server-owned ceiling without treating it as authority', () => {
+    const p=planFounderExecutionBudget([], 'review');
+    expect(evaluateCouncilCallBudget(p,3,'2',5)).toMatchObject({state:'HELD',maxNewModelPasses:2,providerCallsAuthorized:false});
+    expect(evaluateCouncilCallBudget(p,2,'2',5)).toMatchObject({state:'WITHIN_BUDGET',maxNewModelPasses:2,providerCallsAuthorized:false});
+    expect(evaluateCouncilCallBudget(p,3,undefined,5)).toMatchObject({state:'WITHIN_BUDGET',maxNewModelPasses:5});
+  });
+  it('rejects malformed host budgets instead of silently permitting more calls', () => {
+    const p=planFounderExecutionBudget([], 'review');
+    for(const invalid of ['','-1','1.2','2e0','6',' 2','NaN']){
+      expect(evaluateCouncilCallBudget(p,1,invalid,5)).toMatchObject({state:'INVALID_HOST_BUDGET',maxNewModelPasses:null,providerCallsAuthorized:false});
+    }
   });
 });

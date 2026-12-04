@@ -79,3 +79,22 @@ export function auditFounderUsage(attempts: readonly ReportedUsageAttempt[], uno
     executionAuthorized: false,
   };
 }
+
+/** A ceiling on proposed Council seats for a single route invocation, not tokens, costs or account quotas. */
+export function evaluateCouncilCallBudget(plan: FounderExecutionBudget, requestedModelPasses: number, configuredLimit: string | undefined, hostMaximum: number) {
+  const validCount = count(requestedModelPasses) && requestedModelPasses > 0 && count(hostMaximum) && hostMaximum > 0 && requestedModelPasses <= hostMaximum;
+  const validConfig = configuredLimit === undefined || (/^(0|[1-9][0-9]*)$/.test(configuredLimit) && count(Number(configuredLimit)) && Number(configuredLimit) <= hostMaximum);
+  const ceiling = validCount && validConfig ? Math.min(plan.mode === 'economy' ? 0 : hostMaximum, configuredLimit === undefined ? hostMaximum : Number(configuredLimit)) : null;
+  const state = ceiling === null ? 'INVALID_HOST_BUDGET' : requestedModelPasses > ceiling ? 'HELD' : 'WITHIN_BUDGET';
+  return {
+    contract: 'juss/council-call-budget@v1' as const,
+    mode: plan.mode,
+    state,
+    requestedModelPasses,
+    maxNewModelPasses: ceiling,
+    scope: 'single_council_run_request' as const,
+    tokenLimitEnforced: false,
+    providerCallsAuthorized: false,
+    preserveRequiredVerification: true,
+  };
+}

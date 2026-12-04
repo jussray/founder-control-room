@@ -1816,6 +1816,18 @@
       "claims": [
         "`src/http/routes/missions.ts` must return a current Council transcript usage audit for both completed and interrupted round responses without granting authority."
       ]
+    },
+    {
+      "path": "src/lib/founderExecutionBudget.ts",
+      "claims": [
+        "`src/lib/founderExecutionBudget.ts` must evaluate the per-request Council seat ceiling from economy mode and server-owned configuration and fail closed on malformed limits; passing a budget never grants execution authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must hold explicit economy or over-budget Council requests before provider adapter creation and round reservation while preserving the current transcript usage audit."
+      ]
     }
   ]
 }

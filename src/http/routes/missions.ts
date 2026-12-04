@@ -9,6 +9,8 @@
  */
 
 import { Router } from 'express';
+import { routeFcrStandingCommands } from '../../lib/fcrStandingCommandRegistry.js';
+import { evaluateCouncilCallBudget, planFounderExecutionBudget } from '../../lib/founderExecutionBudget.js';
 import { runCouncilRound, auditCouncilTranscriptUsage, type CouncilConversationRow } from '../../lib/councilRound.js';
 import { OPERATOR_RELAY_PEERS } from '../../lib/operatorRelayConstants.js';
 import { createServerOperatorRelayAdapters } from '../../lib/operatorRelayModelProviders.js';
@@ -171,6 +173,17 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
 
   if (!(await missionExists(missionId))) return res.status(404).json({ error: 'Mission not found' });
 
+  // The founder's explicit economy request and the server-owned ceiling are
+  // evaluated before constructing any provider adapters or reserving a round.
+  const commandIds = routeFcrStandingCommands(goal, 'review').explicitCommandIds;
+  const budget = evaluateCouncilCallBudget(planFounderExecutionBudget(commandIds, 'review'), participants.length,
+    process.env.FCR_COUNCIL_MAX_NEW_MODEL_PASSES, OPERATOR_RELAY_PEERS.length);
+  if (budget.state !== 'WITHIN_BUDGET') {
+    return res.status(budget.state === 'INVALID_HOST_BUDGET' ? 503 : 409).set('Cache-Control', 'no-store').json({
+      code: 'council_model_budget_held', executionState: 'not_started', modelAdapterInvocations: 0, budget,
+    });
+  }
+
   const round = await nextCouncilRound(missionId);
   const sourceRef = typeof body['sourceRef'] === 'string' && body['sourceRef'].trim()
     ? body['sourceRef'].trim()
@@ -208,6 +221,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
         conversation,
         relay,
         usageAudit,
+        budget,
       });
     }
     return res.status(201).set('Cache-Control', 'no-store').json({
@@ -215,6 +229,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
       conversation,
       relay,
       usageAudit,
+      budget,
     });
   } catch (error) {
     return res.status(500).set('Cache-Control', 'no-store').json({
