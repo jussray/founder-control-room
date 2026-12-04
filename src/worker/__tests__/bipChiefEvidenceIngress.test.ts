@@ -74,7 +74,18 @@ function fakeEnv() {
     rpcContract: 'juss-v10/chief-fcr-rpc@v1',
     bipEvidenceContract: 'juss/bip-fcr-chief-evidence@v1',
     releaseSha: 'aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa',
-    result: { accepted: true },
+    result: {
+      accepted: true,
+      contract: 'juss/bip-fcr-chief-evidence@v1',
+      authority: {scope: 'evidence-only', permitsExecution: false, permitsApproval: false,
+        permitsDeployment: false, permitsPublishing: false},
+      ingestion: {
+        workspaceId: 'juss', projectId: 'sekret-bip', sourceSystem: 'founder-control-room',
+        receiptIds: [`bip-fcr-${RECEIPT_ID}`],
+        evidence: [{state: 'verified', receiptIds: [`bip-fcr-${RECEIPT_ID}`],
+          sourceRefs: [`github:jussray/Sekret-Bip@${SHA}`, `juss-proof:${RECEIPT_ID}`]}],
+      },
+    },
   });
   return {
     env: {
@@ -310,5 +321,28 @@ describe('independent Actions job reconciliation', () => {
     expect(aggregateGitHubChecks(await reconcileBipGitHubActionsChecks([foreign], SHA, lookup), SHA).state).toBe('pending');
     expect(lookup).not.toHaveBeenCalled();
     expect(aggregateGitHubChecks(await reconcileBipGitHubActionsChecks([run], SHA, async () => {throw new Error('offline');}), SHA).state).toBe('pending');
+  });
+});
+
+describe('Chief acknowledgement binds the original receipt', () => {
+  it('rejects a generic accepted response with no receipt witness', async () => {
+    const {env, ingestBipEvidence} = fakeEnv();
+    ingestBipEvidence.mockResolvedValueOnce({
+      ok: true, status: 200, service: 'chief-ai',
+      rpcContract: 'juss-v10/chief-fcr-rpc@v1',
+      bipEvidenceContract: 'juss/bip-fcr-chief-evidence@v1',
+      releaseSha: 'a'.repeat(40), result: {accepted: true},
+    });
+    const request = new Request('https://api.foundercontrolroom.org/ingest/bip-control-room-proof', {
+      method: 'POST', headers: {Authorization: 'Bearer oidc-token'}, body: JSON.stringify(proof()),
+    });
+    const response = await handleBipControlRoomProofIngress(request, env, {
+      now: () => NOW,
+      verifyOidc: vi.fn().mockResolvedValue(undefined),
+      observeGitHub: vi.fn().mockResolvedValue({state: 'passed', counts: {
+        total: 2, passed: 2, failed: 0, queued: 0, running: 0, skipped: 0, unknown: 0,
+      }}),
+    });
+    expect(response.status).toBe(422);
   });
 });
