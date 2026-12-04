@@ -49,13 +49,25 @@ export function verifyCodexRepairArtifact(
 }
 
 export function prepareCodexCouncilInput(missionId:string,finding:CodexFindingObservation,witness:CodexRepairArtifactWitness){
+  const expectedName=['codex-review-verified-handoff',finding.headSha,finding.pullRequest,finding.reviewId,finding.commentId,witness?.runId,1].join('-');
+  if(!witness||finding.repository!=='jussray/founder-control-room'||!Number.isSafeInteger(witness.runId)||witness.runId<=0
+    ||!Number.isSafeInteger(witness.artifactId)||witness.artifactId<=0||witness.artifactName!==expectedName
+    ||witness.runHeadSha!==finding.baseSha||witness.runAttempt!==1||witness.source!=='github_actions_metadata'
+    ||typeof witness.artifactDigest!=='string'||!/^sha256:[a-f0-9]{64}$/.test(witness.artifactDigest)
+    ||witness.artifactBytesVerified!==false||witness.archiveVerificationJobPassed!==true
+    ||witness.focusedRegressionIndependentlyVerified!==false||witness.authorizesMerge!==false||witness.authorizesDeploy!==false)
+    throw Error('codex_council_witness_mismatch');
+  const boundWitness:CodexRepairArtifactWitness={runId:witness.runId,artifactId:witness.artifactId,
+    artifactDigest:witness.artifactDigest,artifactName:expectedName,runHeadSha:finding.baseSha,runAttempt:1,
+    source:'github_actions_metadata',artifactBytesVerified:false,archiveVerificationJobPassed:true,
+    focusedRegressionIndependentlyVerified:false,authorizesMerge:false,authorizesDeploy:false};
   return {
     missionId,
     contract:'fcr/codex-council-handoff@v1',
     executionState:'PREPARED_NOT_SENT',
     sourceRef:'github-actions:'+finding.repository+':'+witness.runId+':'+witness.artifactId,
     goal:'Review this Codex repair candidate evidence. Identify missing independent regression and full CI proof; do not authorize a merge or deployment.',
-    seed:JSON.stringify({repository:finding.repository,pullRequest:finding.pullRequest,baseSha:finding.baseSha,headSha:finding.headSha,reviewId:finding.reviewId,commentId:finding.commentId,recurrenceFingerprint:finding.recurrenceFingerprint,witness,artifactBytesVerified:false,remoteCommitVerified:false,fullCiVerified:false}),
+    seed:JSON.stringify({repository:finding.repository,pullRequest:finding.pullRequest,baseSha:finding.baseSha,headSha:finding.headSha,reviewId:finding.reviewId,commentId:finding.commentId,recurrenceFingerprint:finding.recurrenceFingerprint,witness:boundWitness,artifactBytesVerified:false,remoteCommitVerified:false,fullCiVerified:false}),
     participants:['claude-code','muse'],
     capability:'review',
     sensitivity:'internal',

@@ -88,7 +88,7 @@ describe('Codex project routing and proposal persistence', () => {
   });
   it('uses the registered FCR slug for every Council read and does not execute Council', async () => {
     const { finding, proposal } = configure('founder-control-room', 'jussray/founder-control-room');
-    const witness = { runId: 123, artifactId: 456, artifactDigest: 'sha256:' + 'd'.repeat(64), artifactName: 'fixture', runHeadSha: subject.baseSha, runAttempt: 1, source: 'github_actions_metadata', artifactBytesVerified: false, archiveVerificationJobPassed: true, focusedRegressionIndependentlyVerified: false, authorizesMerge: false, authorizesDeploy: false };
+    const witness = { runId: 123, artifactId: 456, artifactDigest: 'sha256:' + 'd'.repeat(64), artifactName: ['codex-review-verified-handoff', subject.headSha, subject.pullRequest, subject.reviewId, subject.commentId, 123, 1].join('-'), runHeadSha: subject.baseSha, runAttempt: 1, source: 'github_actions_metadata', artifactBytesVerified: false, archiveVerificationJobPassed: true, focusedRegressionIndependentlyVerified: false, authorizesMerge: false, authorizesDeploy: false };
     readArtifact.mockImplementation(async (key: string) => {
       if (key !== 'founder-control-room') throw new Error('unmapped provider project');
       return witness;

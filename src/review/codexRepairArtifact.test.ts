@@ -40,3 +40,16 @@ describe('Codex repair artifact metadata and Council handoff',()=>{
    }
  });
 });
+
+describe('Council handoff witness boundary',()=>{
+ it('rejects substituted witness identity and authority flags',()=>{
+   const witness=verify();
+   for(const change of [{artifactName:'wrong-finding'},{runHeadSha:'e'.repeat(40)},{runId:101},{artifactDigest:'invalid'},{authorizesMerge:true},{artifactBytesVerified:true},{archiveVerificationJobPassed:false}]){
+     expect(()=>prepareCodexCouncilInput('mission',finding,{...witness,...change} as typeof witness)).toThrow('codex_council_witness_mismatch');
+   }
+ });
+ it('does not serialize unexpected witness fields',()=>{
+   const witness={...verify(),extra:'untrusted payload'};
+   expect(JSON.parse(prepareCodexCouncilInput('mission',finding,witness).seed).witness).not.toHaveProperty('extra');
+ });
+});
