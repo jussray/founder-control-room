@@ -481,7 +481,7 @@ type TruthWeaverLegalReceipt = {
   complianceVerified: false;
 };
 
-export function parseTruthWeaverEvidenceReference(value: unknown, project: string): TruthWeaverLegalReceipt | null {
+export function parseTruthWeaverEvidenceReference(value: unknown, project: string): { receipt: TruthWeaverLegalReceipt; claimRevision: number } | null {
   if (typeof value !== 'string' || !PROJECT_SLUG.test(project)) return null;
   let url: URL;
   try { url = new URL(value); } catch { return null; }
@@ -490,28 +490,33 @@ export function parseTruthWeaverEvidenceReference(value: unknown, project: strin
   const fingerprint = url.pathname.startsWith('/') ? url.pathname.slice(1) : '';
   const keys = [...url.searchParams.keys()].sort();
   if (!/^[a-f0-9]{64}$/.test(fingerprint) || /^0+$/.test(fingerprint) ||
-      keys.join(',') !== 'freshness,observedAt,status' ||
+      keys.join(',') !== 'claimRevision,freshness,observedAt,status' ||
       url.searchParams.getAll('freshness').length !== 1 ||
       url.searchParams.getAll('observedAt').length !== 1 ||
-      url.searchParams.getAll('status').length !== 1) return null;
+      url.searchParams.getAll('status').length !== 1 ||
+      url.searchParams.getAll('claimRevision').length !== 1) return null;
   const researchStatus = url.searchParams.get('status');
   const freshness = url.searchParams.get('freshness');
   const observedAt = url.searchParams.get('observedAt');
-  if (!researchStatus || !['VERIFIED_SOURCES','PARTIAL','JURISDICTION UNKNOWN','LIVE_RETRIEVAL_UNAVAILABLE'].includes(researchStatus) ||
+  const claimRevision = Number(url.searchParams.get('claimRevision'));
+  if (!Number.isSafeInteger(claimRevision) || claimRevision < 1 || !researchStatus || !['VERIFIED_SOURCES','PARTIAL','JURISDICTION UNKNOWN','LIVE_RETRIEVAL_UNAVAILABLE'].includes(researchStatus) ||
       !freshness || !['FRESH','STALE','UNBOUND'].includes(freshness) || !observedAt) return null;
   const observedTime = Date.parse(observedAt);
   if (!Number.isFinite(observedTime) || observedTime <= 0 ||
       new Date(observedTime).toISOString() !== observedAt || observedTime > Date.now()) return null;
   return {
-    schema: 'juss/legal-evidence-receipt@v1',
-    project,
-    source: 'truth-weaver',
-    researchStatus: researchStatus as TruthWeaverLegalReceipt['researchStatus'],
-    fingerprint,
-    freshness: freshness as TruthWeaverLegalReceipt['freshness'],
-    observedAt,
-    authorizing: false,
-    complianceVerified: false,
+    receipt: {
+      schema: 'juss/legal-evidence-receipt@v1',
+      project,
+      source: 'truth-weaver',
+      researchStatus: researchStatus as TruthWeaverLegalReceipt['researchStatus'],
+      fingerprint,
+      freshness: freshness as TruthWeaverLegalReceipt['freshness'],
+      observedAt,
+      authorizing: false,
+      complianceVerified: false,
+    },
+    claimRevision,
   };
 }
 
@@ -558,16 +563,17 @@ async function listTruthWeaverLegalEvidence(projectId: string, projectSlug: stri
     const evidence = evidenceById.get(link.evidence_id);
     const claim = claimById.get(link.claim_id);
     if (!evidence || !claim) continue;
-    const receipt = parseTruthWeaverEvidenceReference(evidence.details_ref, projectSlug);
-    if (!receipt) { rejectedCount += 1; continue; }
+    const parsedReference = parseTruthWeaverEvidenceReference(evidence.details_ref, projectSlug);
+    if (!parsedReference) { rejectedCount += 1; continue; }
     receipts.push({
       claimId: link.claim_id,
-      claimRevision: claim.revision,
+      claimRevision: parsedReference.claimRevision,
+      currentClaimRevision: claim.revision,
       evidenceId: evidence.id,
       evidenceStatus: evidence.status,
       relation: link.relation,
       createdAt: evidence.created_at,
-      receipt,
+      receipt: parsedReference.receipt,
     });
     if (receipts.length >= 20) break;
   }
