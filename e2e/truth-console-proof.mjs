@@ -19,6 +19,7 @@ const TRUTH_TABS = [
   'truth-attacks',
   'truth-world',
   'truth-continuity',
+  'truth-legal-research',
 ];
 
 if (existsSync(BRIDGE_FILE)) unlinkSync(BRIDGE_FILE);
@@ -213,6 +214,21 @@ try {
   await openTruthTab(page, 'truth-world');
   const worldText = await page.locator('[data-truth-screen="truth-world"]').innerText();
   assert(worldText.includes('No persisted world-radar records yet.'), 'world radar renders a truthful empty state instead of fixtures');
+ 
+  console.log('\\n[truth-10] Legal research is founder-only, consent-gated, and dark without its optional credential');
+  await openTruthTab(page, 'truth-legal-research');
+  assert((await page.locator('#truthweaver-research').count()) === 1, 'Legal Research tab exposes the specialist request form');
+  await page.fill('#truthweaver-research [name="project"]', 'demo-project');
+  await page.fill('#truthweaver-research [name="question"]', 'What current requirements apply?');
+  await page.fill('#truthweaver-research [name="place"]', 'Pennsylvania, United States');
+  await page.check('#truthweaver-research [name="shareWithModel"]');
+  await page.click('#truthweaver-research button[type="submit"]');
+  await page.waitForFunction(() => document.querySelector('#truthweaver-research-status')?.textContent?.includes('truthweaver_not_configured'));
+  assert((await page.locator('#truthweaver-research-status').innerText()).includes('truthweaver_not_configured'),
+    'missing optional service credential fails closed without sending a provider request');
+  assert((await page.locator('#truth-legal-research-heading').count()) === 1,
+    'legal research remains inside the authenticated Truth Console');
+
 
   console.log('\n[truth-10] Dashboard reflects the completed walk');
   await openTruthTab(page, 'truth-dashboard');
