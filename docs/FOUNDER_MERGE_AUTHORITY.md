@@ -244,3 +244,8 @@ The `Command Center` route is a separate server-to-server read-only capability, 
 ### Git client security is a pre-checkout gate
 
 For covered FCR Ubuntu CI and Playwright jobs, the proposed Git security bootstrap must run before the first repository checkout. It builds upstream Git 2.56.1 from the official kernel.org tarball, verifies the pinned SHA-256, and checks the active executable version. A package refresh alone is not proof of the six November 2026 Git fixes; do not infer coverage for workflows or environments not explicitly inventoried. PR #1161 remains a candidate until its exact-head CI and browser proof are green.
+
+### Exact-base preflight (#1006)
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.

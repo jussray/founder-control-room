@@ -460,3 +460,8 @@ Protect public landing, signup and intentionally open routes without gifting pri
 ### Git security before checkout
 
 For Git client vulnerabilities, the bootstrap must execute before the first actions/checkout step, not after checkout. Prefer a pinned upstream fixed release with checksum verification when the operating-system tracker has not confirmed a backport. Assert the actual executable and version used by subsequent checkout steps. Scope claims to the workflows and runner classes actually verified; do not extend one CI result to other workflows, repositories, containers, self-hosted runners, or bundled Git copies.
+
+### Live-base gate before parallel execution
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
