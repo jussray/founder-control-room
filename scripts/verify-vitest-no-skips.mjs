@@ -17,6 +17,9 @@ export function verifyVitestNoSkips(report) {
   }
   if (report.success !== true) errors.push('Vitest did not report success');
   if (report.numTotalTests === 0) errors.push('Vitest ran zero tests');
+  if (Number.isSafeInteger(report.numPassedTests) && Number.isSafeInteger(report.numTotalTests) && report.numPassedTests !== report.numTotalTests) {
+    errors.push('passed count differs from reported total');
+  }
   if (report.numPendingTests > 0) errors.push(String(report.numPendingTests) + ' skipped or pending tests');
   if (report.numTodoTests > 0) errors.push(String(report.numTodoTests) + ' todo tests');
   if (report.numFailedTests > 0) errors.push(String(report.numFailedTests) + ' failed tests');

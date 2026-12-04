@@ -45,3 +45,8 @@ test('fails malformed counts and failed test status', () => {
 test('fails mismatch between assertion and reported test counts', () => {
   assert.match(verifyVitestNoSkips({ ...passed(), numTotalTests: 3 }).join(' '), /assertion count/);
 });
+test('rejects inconsistent passed counts even when every assertion claims success', () => {
+  for (const numPassedTests of [0, 1, 3]) {
+    assert.match(verifyVitestNoSkips({ ...passed(), numPassedTests }).join(' '), /passed count differs from reported total/);
+  }
+});
