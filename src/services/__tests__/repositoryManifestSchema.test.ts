@@ -21,6 +21,14 @@ describe("repository manifest JSON schema", () => {
       ["src\\secret", false],
       ["..", false],
       ["", false],
+      ["src/file.ts\n", false],
+      ["src/\u0000file", false],
+      ["C:/outside", false],
+      ["C:relative", false],
+      ["src/\tfile", false],
+      ["src/file", false],
+      ["src/\u2028file", false],
+      ["src/file\r", false],
     ];
     for (const pattern of patterns) {
       const guard = new RegExp(pattern);
