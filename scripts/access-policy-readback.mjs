@@ -36,7 +36,7 @@ export async function observe({account,token,subject,fetcher=fetch}){
   const res=await fetcher(url.toString(),{method:'GET',headers:{Authorization:`Bearer ${token}`,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(12000)});
   if(!res.ok)throw Error('READBACK_HTTP_'+res.status);const b=await res.json(),i=b.result_info;
   if(b.success!==true||!Array.isArray(b.result)||i?.page!==page||!Number.isInteger(i.total_pages)||i.total_pages<0||!Number.isInteger(i.total_count)||i.total_count<0)throw Error('READBACK_INCOMPLETE');
-  if(b.result.length>100||(i.count!==undefined&&i.count!==b.result.length)||(!b.result.length&&page<i.total_pages))throw Error('READBACK_INCOMPLETE');
+  if((i.total_pages===0&&(i.total_count!==0||b.result.length!==0))||b.result.length>100||(i.count!==undefined&&i.count!==b.result.length)||(!b.result.length&&page<i.total_pages))throw Error('READBACK_INCOMPLETE');
   if(page===1){expectedPages=i.total_pages;expectedCount=i.total_count;}if(i.total_pages!==expectedPages||i.total_count!==expectedCount)throw Error('READBACK_CHANGED');all.push(...b.result);
   if(page>=expectedPages){if(all.length!==expectedCount)throw Error('READBACK_INCOMPLETE');return all;}
  }throw Error('READBACK_PAGE_LIMIT');}
