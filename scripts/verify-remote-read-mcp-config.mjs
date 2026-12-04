@@ -54,6 +54,7 @@ assert(
 );
 assert(
   workerSecretRegistry.optional.includes('FCR_TRUTH_COMPASS_READ_TOKEN'),
+  workerSecretRegistry.optional.includes('FCR_SOLCONTINUITY_READ_TOKEN'),
   'Truth Compass must use a dedicated optional static read credential',
 );
 assert(
@@ -105,6 +106,8 @@ for (const requiredMcpRouterFragment of [
   'FCR_REMOTE_MCP_READ_PROJECTS: portfolioRemoteReadScope',
   'projectSlug === "truth-compass"',
   'process.env.FCR_TRUTH_COMPASS_READ_TOKEN',
+  'projectSlug === "solcontinuity"',
+  'process.env.FCR_SOLCONTINUITY_READ_TOKEN',
   'FCR_REMOTE_MCP_READ_TOKEN: projectReadToken ?? ""',
   'createRemoteReadMcpHandler({',
   'authMode: "oauth"',
