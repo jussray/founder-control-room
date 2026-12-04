@@ -221,3 +221,7 @@ ADAPTIVE SIGNAL:
 NEXT GATE:
 - one exact founder decision, authority gate, or next action
 ```
+
+## Exact-attempt failure classification (read-only)
+
+The existing scheduled-failure observer also classifies non-successful current-main CI push attempts. Reacquire main before and after reading the exact provider run attempt and complete attempt-scoped job page. Distinguish no jobs, zero-step failures, interruption, skipped or neutral conditions, executed failures, payment and security/authority review, and unavailable evidence. Route the diagnostic receipt to the responsible Juss OS roles without invoking them. No disposition grants retry, write, merge, deployment or issue-closure authority. Never infer an intentional skip from the conclusion alone, and never infer infrastructure root cause from a zero-step failure. Existing successful-recovery proof stays independent. Review-only classification must not enable the existing model repair or native merge queue; PR #1254 remains a separate candidate. Scope is the existing named scheduled workflows and current-main CI pushes, not every portfolio repository or PR event.

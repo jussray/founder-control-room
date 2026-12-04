@@ -7,37 +7,65 @@ on:
       - Juss & Co portfolio evidence sync
       - Portfolio Actions and Stale Evidence Audit
       - PR Hygiene
+      - CI
     types: [completed]
+  push:
+    branches: [fix/fcr-failure-classification-continuity-20261204]
+    paths:
+      - 'scripts/scheduled-failure-classification*.mjs'
+      - '.github/workflows/scheduled-failure-classification.yml'
   pull_request:
     paths:
       - 'scripts/scheduled-failure-classification*.mjs'
       - '.github/workflows/scheduled-failure-classification.yml'
 permissions:
   contents: read
+  actions: read
 concurrency:
   group: scheduled-classification-${{ github.event.workflow_run.id || github.event.pull_request.number }}
   cancel-in-progress: false
 jobs:
   classify:
-    if: github.event_name == 'pull_request' || (github.event.workflow_run.event == 'schedule' && github.event.workflow_run.conclusion == 'failure')
+    if: >-
+      github.event_name == 'pull_request' || github.event_name == 'push' ||
+      (github.event_name == 'workflow_run' && github.repository == 'jussray/founder-control-room' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'success' &&
+      (github.event.workflow_run.event == 'schedule' ||
+      (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
+      - name: Verify exact classifier source
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
       - run: node --test scripts/scheduled-failure-classification*.test.mjs
-      - name: Classify without mutation
+      - name: Read exact completed attempt and classify without mutation
         if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          head="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
-          CURRENT_HEAD="$head" node --input-type=module -e '
+          node --input-type=module -e '
             import {readFileSync} from "node:fs";
-            import {classify} from "./scripts/scheduled-failure-classification.mjs";
+            import {readCompletedAttempt} from "./scripts/scheduled-failure-classification-outcomes.mjs";
             const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
-            console.log(JSON.stringify(classify(event.workflow_run, process.env.CURRENT_HEAD)));
+            const read = async path => {
+              const result = await fetch("https://api.github.com" + path, {
+                headers: {authorization: "Bearer " + process.env.GH_TOKEN, accept: "application/vnd.github+json"},
+                redirect: "error", signal: AbortSignal.timeout(15000),
+              });
+              if (!result.ok) throw Error("GITHUB_READ_FAILED");
+              return result.json();
+            };
+            const receipt = await readCompletedAttempt({eventRun:event.workflow_run,read});
+            console.log(JSON.stringify(receipt));
+            if (["evidence-missing","current-head-unknown","current-head-moved","attempt-identity-mismatch","provider-readback-unavailable","unsupported-subject"].includes(receipt.disposition)) process.exitCode = 1;
           '
+
   observe-portfolio-retry:
     if: >-
       github.event_name == 'workflow_run' &&
