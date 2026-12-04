@@ -142,6 +142,7 @@ describe('TruthWeaver specialist route',()=>{
   it('blocks missing consent and missing service credential before any receipt write',async()=>{
     mockLegalScope();
     vi.stubEnv('TRUTHWEAVER_FCR_SERVICE_TOKEN','');
+    mocks.research.mockResolvedValue({status:503,body:{error:'truthweaver_not_configured'}});
     const app=createApp();
     const absent=await request(app).post('/dashboard/truth/intelligence/legal-research')
       .send({...legalPayload,shareWithModel:undefined});
