@@ -25,7 +25,10 @@ export function assess({apps,reusable}){
  findings.sort((a,b)=>JSON.stringify(a).localeCompare(JSON.stringify(b)));
  return {schema:'fcr/access-policy-readback@v1',scope:'listed-policy-conditions-only',status:findings.length?'review_required':'no_listed_conditions',appCount:apps.length,reusableCount:reusable.length,findings,canClose:false,canAuthorizeMutation:false,containsCredentials:false};
 }
-export async function observe({account,token,fetcher=fetch}){
+export async function observe({account,token,subject,fetcher=fetch}){
+ validateSubject(subject);
+ const {repository,sha,runId,attempt}=subject;
+ const boundSubject={repository,sha,runId,attempt};
  if(!/^[a-f0-9]{32}$/.test(account??'')||!token||/[^\x21-\x7e]/.test(token))throw Error('READBACK_CONFIG_INVALID');
  const base=`https://api.cloudflare.com/client/v4/accounts/${account}/access/`;
  async function list(path){const all=[];let expectedPages,expectedCount;for(let page=1;page<=100;page++){
@@ -44,10 +47,12 @@ export async function observe({account,token,fetcher=fetch}){
  for(let n=0;n<ids.length;n+=5) {
   hydrated.push(...await Promise.all(ids.slice(n,n+5).map(async id=>({id,policies:await list(`apps/${id}/policies`)}))));
  }
- const receipt={...assess({apps:hydrated,reusable}),observedAt:new Date().toISOString()};
+ const receipt={...assess({apps:hydrated,reusable}),subject:boundSubject,observedAt:new Date().toISOString()};
  return {...receipt,digest:'sha256:'+createHash('sha256').update(JSON.stringify(receipt)).digest('hex')};
 }
-function validateSubject({repository,sha,runId,attempt}={}){
+function validateSubject(subject){
+ if(!subject||typeof subject!=='object'||Array.isArray(subject))throw Error('READBACK_SUBJECT_INVALID');
+ const {repository,sha,runId,attempt}=subject;
  if(repository!=='jussray/founder-control-room'||typeof sha!=='string'||!(/^[a-f0-9]{40}$/).test(sha)||/^0+$/.test(sha)||
     typeof runId!=='string'||!(/^[1-9][0-9]*$/).test(runId)||typeof attempt!=='string'||!(/^[1-9][0-9]*$/).test(attempt))throw Error('READBACK_SUBJECT_INVALID');
 }
@@ -66,6 +71,7 @@ function validateReceipt(receipt){
 }
 export function summarize(receipt,subject){
  validateSubject(subject);validateReceipt(receipt);
+ if(!receipt.subject||['repository','sha','runId','attempt'].some(key=>receipt.subject[key]!==subject[key]))throw Error('READBACK_SUBJECT_MISMATCH');
  const {repository,sha,runId,attempt}=subject;
  const counts=Object.create(null);
  for(const finding of receipt.findings) counts[finding.kind]=(counts[finding.kind]??0)+1;
@@ -81,7 +87,7 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   if(process.env.GITHUB_REF!=='refs/heads/main')throw Error('READBACK_MAIN_REQUIRED');
   // Validate the exact workflow subject before any provider requests.
   validateSubject(options);
-  const receipt=await observe({account:process.env.CF_ACCOUNT_ID,token:process.env.CF_ACCESS_READ_TOKEN});
+  const receipt=await observe({account:process.env.CF_ACCOUNT_ID,token:process.env.CF_ACCESS_READ_TOKEN,subject:options});
   console.log(JSON.stringify(summarize(receipt,options),null,2));
   if(receipt.status!=='no_listed_conditions')process.exitCode=1;
  } catch{console.error('Access readback blocked; no closure or mutation authorized.');process.exitCode=2;}
