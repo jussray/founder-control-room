@@ -354,3 +354,20 @@ describe('Bip Actions job observation parity', () => {
     expect(await reconcileBipActionsChecks([check], SHA, async () => { throw new Error('offline'); })).toEqual([check]);
   });
 });
+
+describe('Bip ingress diagnostic privacy', () => {
+  it('returns a fixed failure category without exposing provider exception details', async () => {
+    const { env, ingestBipEvidence } = fakeEnv();
+    const request = new Request('https://api.foundercontrolroom.org/ingest/bip-control-room-proof', {
+      method: 'POST', headers: { Authorization: 'Bearer oidc-token' }, body: JSON.stringify(proof()),
+    });
+    const response = await handleBipControlRoomProofIngress(request, env, {
+      now: () => NOW,
+      verifyOidc: vi.fn().mockResolvedValue(undefined),
+      observeGitHub: vi.fn().mockRejectedValue(new Error('synthetic-private-provider-diagnostic')),
+    });
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toEqual({ error: 'bip_evidence_relay_failed' });
+    expect(ingestBipEvidence).not.toHaveBeenCalled();
+  });
+});
