@@ -58,6 +58,24 @@ const toolDefsMatch = externalTools.match(
   /export function externalMcpToolDefinitions\([^)]*\)[\s\S]*?\n}\n/,
 );
 assert(toolDefsMatch, "externalMcpToolDefinitions is missing");
+
+assert(
+  (externalTools.match(/^export function externalMcpToolDefinitions\(/gm) ?? []).length === 1,
+  "external MCP source must contain exactly one catalog definition",
+);
+const receiptPattern = externalTools.match(/^const AUDIT_RECEIPT_ID_PATTERN = '([^'\n]+)';$/m);
+assert(receiptPattern, "external MCP receipt UUID pattern must be a complete string literal");
+const receiptRegex = new RegExp(receiptPattern[1]);
+const validReceipt = "abcdefab-1111-4111-8111-111111111111";
+assert(
+  receiptRegex.test(validReceipt) &&
+  receiptRegex.test(validReceipt.toUpperCase()) &&
+  ["not-a-uuid", validReceipt + "x", "x" + validReceipt,
+    "abcdefab-1111-3111-8111-111111111111",
+    "abcdefab-1111-4111-7111-111111111111"].every(value => !receiptRegex.test(value)),
+  "external MCP receipt pattern must enforce anchored UUIDv4 and variant bounds",
+);
+
 const toolDefsBody = toolDefsMatch[0];
 assert(
   /const readAnnotations = \{[\s\S]{0,160}?readOnlyHint:\s*true/.test(toolDefsBody),
