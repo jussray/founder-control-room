@@ -168,7 +168,7 @@ export async function renderTruthWeaverResearch(root){
  view.dataset.truthScreen='truth-legal-research';
  const form=node('form','','stack');
  form.id='truthweaver-research';
- const projectLabel=node('label','Registered project slug');
+ const projectLabel=node('label','Project slug');
  const project=node('input');project.name='project';project.required=true;project.maxLength=80;
  project.pattern='[a-z0-9][a-z0-9-]{0,79}';project.placeholder='founder-control-room';
  project.setAttribute('aria-label','Registered project slug');
