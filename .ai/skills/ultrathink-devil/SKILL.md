@@ -76,7 +76,7 @@ Runtime truth outranks labels, prose, provider wording, and synthesized attribut
 
 For runtime-sensitive work:
 
-1. Preserve the **exact request** and **exact observed response** as immutable evidence.
+1. Preserve an exact, redacted or hash-bound evidence envelope for the request and observed response. Keep raw payloads only in their already-authorized source system; never copy bearer tokens, service-role keys, credentials, private provider payloads, or customer/teen data into receipts, logs, prompts, or shared evidence stores. Record safe identifiers, timestamps, boundary metadata, and cryptographic digests when useful.
 2. Diagnose the **last execution boundary proven to have received the request** and the
    **first forward transition that cannot be proven**.
 3. Keep forensic actor attribution separate from authority:
