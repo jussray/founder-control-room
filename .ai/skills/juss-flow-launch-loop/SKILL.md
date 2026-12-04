@@ -457,3 +457,8 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public entrance and private site separation (#1002)
 
 Protect public landing, signup and intentionally open routes without gifting private founder access. The Command Center Site bridge is an independently authenticated, read-only resource API. It does not accept owner cookies or authorize provider actions. Exact origin and tenant scope must be verified before any response. Live Cloudflare Access changes require founder approval, identity-aware policies and provider readback; source code alone does not prove live public availability.
+
+### Live-base gate before parallel execution
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.

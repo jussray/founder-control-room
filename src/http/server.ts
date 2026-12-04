@@ -44,6 +44,7 @@ import { mirrorRouter } from './routes/mirror.js';
 import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
+import { browserOperatorRouter } from './routes/browserOperator.js';
 import { switchboardRouter } from './routes/switchboard.js';
 import { securityPostureRouter } from './routes/securityPosture.js';
 import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js';
@@ -474,6 +475,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/command-bridge', commandBridgeRouter);
   app.use('/automation/conveyor', n8nConveyorRouter);
   app.use('/quickscan', quickScanRouter);
+  app.use('/browser-operator', browserOperatorRouter);
   app.use('/design-os', designOsRouter);
   app.use('/cloudflare', cloudflareReasoningRouter);
   app.use('/mcp', mcpRouter);
