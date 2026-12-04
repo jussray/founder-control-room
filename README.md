@@ -1,5 +1,9 @@
 # Founder Control Room
 
+## December 3, 2026 — ULTRATHINK / DEVIL v1.1 source contract
+
+The canonical `skills/ultrathink-devil/SKILL.md` and mirrored `.ai/skills/ultrathink-devil/SKILL.md` define the v1.1 TRUE-first, Runtime First-Class 5W1H, ATTACK N, Socratic falsification, decision-lens, repository-native implementation, and exact-head proof workflow; `.claude/skills/ultrathink/SKILL.md` remains the Claude Code entrypoint. Runtime evidence is retained only as a redacted or hash-bound envelope: raw credentials, private provider payloads, and customer/teen data stay in their already-authorized source systems. The media router's required founder-skill registry and contract test now expect ULTRATHINK/DEVIL `1.1.0`. These are repository-source and test contracts only. They do not prove that an agent runtime loaded the skill, that a provider or database was accessed, or that any merge, deployment, publication, or external action occurred.
+
 ## Operations dashboard integration (candidate)
 
 Founder-only provider reads include issue/deployment inventory, repository checks, invocation metrics and aggregate telemetry, sanitized reconciliation witness, web and social analytics, work-calendar counts and approved note-folder counts. Provider bindings are optional, disabled or absent until explicitly authorized. See [configuration and completion gates](docs/OPERATIONS_INTEGRATION.md). Source changes and passing candidate checks do not establish a live connection, production deployment or full integration.
