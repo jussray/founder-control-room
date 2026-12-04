@@ -34,10 +34,13 @@ jobs:
         run: |
           set -euo pipefail
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          trap 'rm -f "$RUNNER_TEMP/fcr-access-readback-summary.json"' EXIT
           status=0
           node scripts/access-policy-readback.mjs > "$RUNNER_TEMP/fcr-access-readback-summary.json" || status=$?
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
-          if [ "$status" -ne 2 ] && test -s "$RUNNER_TEMP/fcr-access-readback-summary.json"; then
-            { echo '### Configuration evidence only'; echo '```json'; cat "$RUNNER_TEMP/fcr-access-readback-summary.json"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
-          fi
+          case "$status" in
+            0) echo 'Configuration readback completed; no listed conditions.' ;;
+            1) echo 'Configuration readback completed; policy review required.' ;;
+            *) echo 'Configuration readback blocked.' ;;
+          esac
           exit "$status"
