@@ -542,7 +542,31 @@ jobs:
       - migration-lint
     runs-on: ubuntu-latest
     steps:
+      - name: Check out exact head for Fastlane receipt
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test Fastlane receipt gate
+        run: node --test scripts/fastlane-ci-receipt.test.mjs
+      - name: Record required-job receipt
+        if: ${{ always() }}
+        env:
+          FCR_REQUIRED_JOB_RESULTS: ${{ toJSON(needs) }}
+        run: node scripts/fastlane-ci-receipt.mjs
+      - name: Retain required-job receipt
+        if: ${{ always() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fastlane-ci-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/fastlane-ci-receipt.json
+          if-no-files-found: error
+          retention-days: 14
       - name: Enforce load-bearing CI results
+        if: ${{ always() }}
         shell: bash
         env:
           BASE_PREFLIGHT_RESULT: ${{ needs.base-preflight.result }}
