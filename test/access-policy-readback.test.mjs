@@ -112,3 +112,11 @@ test('rejects missing subject before provider requests',async()=>{
  await assert.rejects(observe({...readbackOptions,subject:undefined,fetcher:async()=>{calls++;return respond(1,[]);}}),/READBACK_SUBJECT_INVALID/);
  assert.equal(calls,0);
 });
+
+test('rejects contradictory zero-page metadata with a nonempty inventory',async()=>{
+ const {fetcher}=providerFixture(new Map([
+  [`${appList}:1`,respond(1,[],0,0)],
+  [`${reusableList}:1`,respond(1,[policy('p1','deny',[everyone])],0,1)],
+ ]));
+ await assert.rejects(observe({...readbackOptions,fetcher}),/READBACK_INCOMPLETE/);
+});
