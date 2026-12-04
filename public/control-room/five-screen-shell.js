@@ -31,6 +31,7 @@ const PROOF_VIEWS = [
   ['truth-continuity', 'Continuity', 'truth-continuity'],
   ['truth-seo', 'SEO', 'truth-seo'],
   ['truth-ai-review', 'AI Review', 'truth-ai-review'],
+  ['truth-legal-research', 'Legal Research', 'truth-legal-research'],
 ];
 
 const LEGACY_ROUTE_MAP = {

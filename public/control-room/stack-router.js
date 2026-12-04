@@ -21,6 +21,7 @@ const ALLOWED_TABS = new Set([
   'truth-continuity',
   'truth-seo',
   'truth-ai-review',
+  'truth-legal-research',
 ]);
 
 const READINESS_COPY = {
