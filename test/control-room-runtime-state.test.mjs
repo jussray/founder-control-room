@@ -22,6 +22,9 @@ function writeReadback(root, overrides = {}) {
   const readback = {
     schema: 'fcr/cloudflare-worker-readback@v1',
     repository: 'jussray/example',
+    sourceSha: SHA,
+    trackedConfigSha256: trackedConfigFingerprint(root).sha256,
+    exactDeploymentShaVerified: false,
     worker: 'founder-control-room',
     accountId: '9b59861bd1747cf7525571b4c51d2aa0',
     scope: 'worker-bindings-crons-and-active-handler',
@@ -144,6 +147,10 @@ test('wrong provider, stale time, and forged identity fail closed', () => {
     { secretValuesRecorded: true },
     { scope: 'any-provider' },
     { observedStateDigest: 'not-a-hash' },
+    { sourceSha: 'c'.repeat(40) },
+    { sourceSha: undefined, trackedConfigSha256: undefined },
+    { trackedConfigSha256: `sha256:${'d'.repeat(64)}` },
+    { exactDeploymentShaVerified: true },
   ]) {
     writeReadback(root, poison);
     assert.throws(() => buildRuntimeStateReceipt(request, root), /stale, drifted, or untrusted/u);
@@ -202,4 +209,15 @@ test('persisted runtime-state receipt is valid JSON for the ledger consumer', ()
   const stored = fs.readFileSync(output, 'utf8');
   assert.deepEqual(JSON.parse(stored), receipt);
   assert.ok(stored.endsWith('\n'));
+});
+
+test('configuration movement invalidates a same-source Cloudflare observation', (t) => {
+  const root = fixture();
+  t.after(() => fs.rmSync(root, { recursive: true, force: true }));
+  const observed = writeReadback(root);
+  const request = env({ GITHUB_EVENT_NAME: 'workflow_dispatch', CONTROL_ROOM_EXTERNAL_STATE_EPOCH: EPOCH, CONTROL_ROOM_EXTERNAL_STATE_SOURCE: 'cloudflare:worker:founder-control-room', CONTROL_ROOM_PROVIDER_READBACK_PATH: observed.path });
+  assert.equal(buildRuntimeStateReceipt(request, root).externalState.mode, 'independently-read-back');
+  fs.appendFileSync(path.join(root, 'package.json'), '\n');
+  assert.throws(() => buildRuntimeStateReceipt(request, root), /stale, drifted, or untrusted/u);
+  assert.throws(() => buildRuntimeStateReceipt({ ...request, EXPECTED_HEAD_SHA: 'main' }, root), /exact source SHA/u);
 });

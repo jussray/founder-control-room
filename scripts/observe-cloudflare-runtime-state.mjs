@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { trackedConfigFingerprint } from './control-room-runtime-state.mjs';
 
 export const CLOUDFLARE_READBACK_CONTRACT = 'fcr/cloudflare-worker-readback@v1';
 const API_ORIGIN = 'https://api.cloudflare.com/client/v4';
@@ -128,7 +129,16 @@ export async function observeCloudflareWorker({ token, fetcher = fetch, root = p
 }
 
 export async function writeCloudflareReadback(env = process.env, root = process.cwd()) {
-  const receipt = await observeCloudflareWorker({ token: env.CF_RUNTIME_READ_TOKEN, root });
+  const sourceSha = String(env.EXPECTED_HEAD_SHA || env.GITHUB_SHA || '').trim().toLowerCase();
+  if (env.GITHUB_REPOSITORY !== REPOSITORY || !/^[a-f0-9]{40}$/.test(sourceSha)) {
+    throw new Error('CLOUDFLARE_READBACK_SOURCE_IDENTITY_INVALID');
+  }
+  const trackedConfigSha256 = trackedConfigFingerprint(root).sha256;
+  const observation = await observeCloudflareWorker({ token: env.CF_RUNTIME_READ_TOKEN, root });
+  if (trackedConfigFingerprint(root).sha256 !== trackedConfigSha256) {
+    throw new Error('CLOUDFLARE_READBACK_CONFIG_CHANGED');
+  }
+  const receipt = { ...observation, sourceSha, trackedConfigSha256 };
   const output = env.CONTROL_ROOM_PROVIDER_READBACK_PATH || OUTPUT;
   fs.mkdirSync(path.dirname(output), { recursive: true });
   fs.writeFileSync(output, JSON.stringify(receipt, null, 2) + '\n', 'utf8');

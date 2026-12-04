@@ -71,7 +71,8 @@ export function buildRuntimeStateReceipt(env = process.env, root = process.cwd()
   if (requiresExternalState && runAttempt !== 1) throw new Error('External-state revalidation must be a newly queued workflow run; reruns are not accepted as fresh proof.');
   if (requiresExternalState && eventName !== 'schedule' && !EPOCH_RE.test(externalStateEpoch)) throw new Error('CONTROL_ROOM_EXTERNAL_STATE_EPOCH must be a non-secret sha256 state epoch. Never hash raw secret values.');
   if (requiresExternalState && !SOURCE_RE.test(externalStateSource)) throw new Error('CONTROL_ROOM_EXTERNAL_STATE_SOURCE must identify the provider or authority that observed the state change.');
-  if (!repository || !sourceSha) throw new Error('GITHUB_REPOSITORY and EXPECTED_HEAD_SHA/GITHUB_SHA are required.');
+  if (!repository || !/^[a-f0-9]{40}$/.test(sourceSha)) throw new Error('GITHUB_REPOSITORY and exact source SHA are required.');
+  const tracked = trackedConfigFingerprint(root);
 
   // A repository_dispatch payload is an invalidation signal, not provider proof.
   // The readback sidecar is freshly collected from Cloudflare by this same job.
@@ -92,6 +93,9 @@ export function buildRuntimeStateReceipt(env = process.env, root = process.cwd()
     if (
       providerReadback?.schema !== 'fcr/cloudflare-worker-readback@v1'
       || providerReadback?.repository !== repository
+      || providerReadback?.sourceSha !== sourceSha
+      || providerReadback?.trackedConfigSha256 !== tracked.sha256
+      || providerReadback?.exactDeploymentShaVerified !== false
       || providerReadback?.worker !== 'founder-control-room'
       || providerReadback?.accountId !== '9b59861bd1747cf7525571b4c51d2aa0'
       || providerReadback?.scope !== 'worker-bindings-crons-and-active-handler'
@@ -105,7 +109,6 @@ export function buildRuntimeStateReceipt(env = process.env, root = process.cwd()
     }
   }
 
-  const tracked = trackedConfigFingerprint(root);
   return {
     schemaVersion: CONTROL_ROOM_RUNTIME_STATE_SCHEMA_VERSION,
     repository, sourceSha, observedAt: observedAt.toISOString(),
