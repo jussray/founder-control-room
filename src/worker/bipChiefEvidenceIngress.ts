@@ -207,6 +207,35 @@ export function aggregateGitHubChecks(runs: Array<Record<string, any>>, sha: str
   return { state, counts };
 }
 
+// Read the provider's job directly when the check-run record is still pending.
+export async function reconcileBipGitHubActionsChecks(
+  runs: Array<Record<string, any>>,
+  sha: string,
+  lookup: (jobId: number) => Promise<Record<string, any>>,
+): Promise<Array<Record<string, any>>> {
+  return Promise.all(runs.map(async (run) => {
+    const app = String(run.app?.slug || run.app?.name || '').trim();
+    const status = String(run.status ?? '').trim();
+    if (app !== 'github-actions' || !['queued', 'requested', 'waiting', 'in_progress', 'pending'].includes(status)) return run;
+    if (!FULL_SHA.test(sha) || String(run.head_sha ?? '').trim().toLowerCase() !== sha.toLowerCase()) return run;
+    try {
+      const url = new URL(String(run.details_url || run.html_url || ''));
+      if (url.origin !== 'https://github.com') return run;
+      const match = url.pathname.match(/^\/([^/]+)\/([^/]+)\/actions\/runs\/\d+\/job\/(\d+)\/?$/u);
+      if (!match || `${match[1]}/${match[2]}`.toLowerCase() !== BIP_CONTROL_ROOM_PROJECT.toLowerCase()) return run;
+      const jobId = Number(match[3]);
+      if (!Number.isSafeInteger(jobId) || jobId <= 0) return run;
+      const job = await lookup(jobId);
+      if (String(job?.id ?? '') !== match[3] || String(job?.head_sha ?? '').trim().toLowerCase() !== sha.toLowerCase()) return run;
+      const conclusion = String(job?.conclusion ?? '').trim();
+      if (job?.status !== 'completed' || !conclusion) return run;
+      return {...run, status: 'completed', conclusion, completed_at: job.completed_at || run.completed_at || null};
+    } catch {
+      return run;
+    }
+  }));
+}
+
 async function githubToken(env: ControlRoomWorkerEnv): Promise<string> {
   if (env.GITHUB_APP_ID && env.GITHUB_PRIVATE_KEY) {
     return getGitHubInstallationToken(
@@ -236,7 +265,15 @@ export async function observeBipGitHubAggregate(
     filter: 'all',
     per_page: 100,
   });
-  return aggregateGitHubChecks(runs as Array<Record<string, any>>, expectedSha);
+  const reconciled = await reconcileBipGitHubActionsChecks(
+    runs as Array<Record<string, any>>, expectedSha,
+    async (jobId) => (await octokit.actions.getJobForWorkflowRun({
+      owner: BIP_OWNER, repo: BIP_REPO, job_id: jobId,
+    })).data,
+  );
+  const finalBranch = await octokit.repos.getBranch({owner: BIP_OWNER, repo: BIP_REPO, branch: BIP_BRANCH});
+  if (String(finalBranch.data.commit.sha ?? '').toLowerCase() !== expectedSha.toLowerCase()) throw new Error('bip_proof_not_current_main');
+  return aggregateGitHubChecks(reconciled, expectedSha);
 }
 
 function expectedProofState(state: CheckAggregate['state']): FederatedProofReceipt['state'] {
