@@ -69,7 +69,7 @@ describe('Truth Compass project-scoped MCP boundary', () => {
     });
   });
 
-  it('rejects malformed, extra-field, future and wrong-project receipt references', () => {
+  it('rejects malformed, extra-field and future references while binding the database project identity', () => {
     const observedAt = '2026-12-04T00:00:00.000Z';
     const base = 'truthweaver://sha256/' + 'b'.repeat(64);
     expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
