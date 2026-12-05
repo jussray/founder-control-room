@@ -171,12 +171,12 @@ begin
     raise exception 'FOUNDER_AUTHORITY_RECEIPT_ALREADY_RESERVED';
   end if;
 
-  update public.founder_authority_receipts
+  update public.founder_authority_receipts as r
   set status = 'reserved',
-      reserved_at = coalesce(reserved_at, now()),
-      reserved_by = coalesce(reserved_by, p_execution_key)
-  where founder_authority_receipts.receipt_id = p_receipt_id
-  returning * into v_row;
+      reserved_at = coalesce(r.reserved_at, now()),
+      reserved_by = coalesce(r.reserved_by, p_execution_key)
+  where r.receipt_id = p_receipt_id
+  returning r.* into v_row;
 
   return query select
     v_row.receipt_id,

@@ -45,7 +45,12 @@ describe('canonical founder authority receipt migration', () => {
     expect(sql).toContain('FOUNDER_AUTHORITY_RECEIPT_SCOPE_MISMATCH');
     expect(sql).toContain('FOUNDER_AUTHORITY_RECEIPT_ALREADY_RESERVED');
     expect(sql).toContain("set status = 'reserved'");
-    expect(sql).toContain('reserved_by = coalesce(reserved_by, p_execution_key)');
+    expect(sql).toContain('update public.founder_authority_receipts as r');
+    expect(sql).toContain('reserved_at = coalesce(r.reserved_at, now())');
+    expect(sql).toContain('reserved_by = coalesce(r.reserved_by, p_execution_key)');
+    expect(sql).toContain('where r.receipt_id = p_receipt_id');
+    expect(sql).toContain('returning r.* into v_row');
+    expect(sql).not.toMatch(/coalesce\(reserved_(?:at|by)[,)]/);
     expect(sql).toContain('revoke all on function public.reserve_founder_authority_receipt');
     expect(sql).toContain('from public');
   });
