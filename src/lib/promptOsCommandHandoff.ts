@@ -214,6 +214,52 @@ export function acceptPromptOSChiefCommandHandoff(value: unknown): FcrPublicComm
   });
 }
 
+// Chief's private RPC returns metadata only. Bind it to the original intent
+// without copying free-form arguments into the FCR planning receipt.
+function acceptLegalMetadataHandoff(value: unknown, intent: unknown, resolvedProject?: string): FcrPublicCommandIntake {
+  const raw = record(value);
+  const source = record(intent);
+  if (!raw || !source || validateSourceIntent(source).length) throw new Error('Invalid legal handoff source');
+  const command = record(source.command)!;
+  const route = record(source.route)!;
+  const sourceProject = text(source.project, 80);
+  const project = sourceProject || text(resolvedProject, 80);
+  const commandId = text(command.id, 80);
+  const evidence = record(source.evidence)!;
+  const allowed = new Set(['schema','intentContract','acceptedBy','commandId','project','capabilityId','specialistProduct','authorityPlane','authorityResolution','actionAuthority','executionAuthorized','nextRequiredContract']);
+  if (Object.keys(raw).length !== allowed.size || unknownKeys(raw, allowed, 'legal metadata').length ||
+      !SAFE_TOKEN.test(project) || (resolvedProject && resolvedProject !== project) ||
+      !['legal','contract','privacy'].includes(commandId) || command.token !== '/' + commandId ||
+      source.capabilityId !== 'legal-navigation' || route.specialistProduct !== 'truth-weaver' ||
+      evidence.contract !== (commandId === 'privacy' ? 'product-and-current-authority' : 'current-authority') ||
+      raw.schema !== PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT ||
+      raw.intentContract !== PROMPTOS_PUBLIC_COMMAND_INTENT_CONTRACT ||
+      raw.acceptedBy !== 'chief-ai-machine' || raw.commandId !== commandId ||
+      raw.project !== project || raw.capabilityId !== 'legal-navigation' ||
+      raw.specialistProduct !== 'truth-weaver' || raw.authorityPlane !== 'founder-control-room' ||
+      raw.authorityResolution !== 'unresolved' || raw.actionAuthority !== false ||
+      raw.executionAuthorized !== false || raw.nextRequiredContract !== PROMPTOS_COMMAND_NEXT_CONTRACT) {
+    throw new Error('Invalid Chief legal metadata handoff');
+  }
+  return Object.freeze({
+    contract: FCR_PUBLIC_COMMAND_INTAKE_CONTRACT,
+    receivedFrom: 'chief-ai-machine',
+    sourceIntentFingerprint: fingerprint(source),
+    chiefHandoffFingerprint: fingerprint(raw),
+    project,
+    commandId,
+    capabilityId: 'legal-navigation',
+    specialistProduct: 'truth-weaver',
+    requestedOutcome: text(command.label, 160),
+    acceptedForCapabilityPlanning: true,
+    acceptedForAuthorityResolution: false,
+    authorityState: 'unresolved',
+    actionAuthority: false,
+    executionAuthorized: false,
+    nextRequiredContract: PROMPTOS_COMMAND_NEXT_CONTRACT,
+  });
+}
+
 export async function requestPromptOSCommandIntakeFromChief(
   binding: ChiefAiEvidenceServiceBinding,
   intent: unknown,
@@ -237,6 +283,9 @@ export async function requestPromptOSCommandIntakeFromChief(
   const chiefReleaseSha = text(response.releaseSha, 40).toLowerCase();
   if (!FULL_SHA.test(chiefReleaseSha)) throw new Error('Chief AI command handoff is not bound to an exact runtime release SHA');
 
-  const intake = acceptPromptOSChiefCommandHandoff(response.result);
+  const result = record(response.result);
+  const intake = result?.schema === PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT
+    ? acceptLegalMetadataHandoff(result, intent, resolvedProject)
+    : acceptPromptOSChiefCommandHandoff(response.result);
   return Object.freeze({ ...intake, chiefReleaseSha });
 }
