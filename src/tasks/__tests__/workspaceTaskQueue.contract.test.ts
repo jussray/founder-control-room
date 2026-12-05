@@ -51,6 +51,13 @@ describe('workspace task queue migration safety contract', () => {
     expect(source).toContain('p_evidence_fingerprint is null or p_provider_receipt_id is null');
   });
 
+  it('uses valid dollar-quoted bodies for every PL/pgSQL function', () => {
+    expect(source).not.toMatch(/\nas \$\n/);
+    expect(source).not.toMatch(/\n\$;\n/);
+    expect((source.match(/\nas \$\$\n/g) ?? []).length).toBe(3);
+    expect((source.match(/\n\$\$;\n/g) ?? []).length).toBeGreaterThanOrEqual(4);
+  });
+
   it('creates an inert draft and grant in the same SQL transaction', () => {
     expect(source).toContain('create or replace function public.create_fcr_workspace_task_draft');
     expect(source).toContain('insert into public.fcr_workspace_tasks');
