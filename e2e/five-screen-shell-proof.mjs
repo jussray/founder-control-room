@@ -257,6 +257,7 @@ async function proveMissedMutationSelfHeal(browser) {
       const result = original.call(this, position, element);
       if (!removedOnce && element?.classList?.contains('founder-screen-nav')) {
         removedOnce = true;
+        window.__fcrProofDroppedInitialPrimaryNav = true;
         element.remove();
       }
       return result;
@@ -272,6 +273,8 @@ async function proveMissedMutationSelfHeal(browser) {
     'Proof',
     'five-screen shell must self-heal if its first nav insertion is lost while reconciliation is disconnected',
   );
+  assert.equal(await page.evaluate(() => window.__fcrProofDroppedInitialPrimaryNav), true,
+    'fixture must remove the first primary navigation insertion');
   await page.close();
 }
 

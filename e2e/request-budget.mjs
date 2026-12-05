@@ -16,18 +16,16 @@ export function createBrowserRequestBudget({ now = Date.now, sleep = defaultSlee
       if (!observed || resetMs > observed.resetMs) observed = { remaining, resetMs };
       else if (resetMs === observed.resetMs) observed.remaining = Math.min(observed.remaining, remaining);
     },
+    async beforeFullNavigation() {
+      if (!observed) throw new Error('No valid global request-budget headers observed before full navigation');
+      const remainingMs = observed.resetMs - now();
+      if (remainingMs > 0) await sleep(remainingMs + 250);
+    },
     async beforeBurst(reserve = 40) {
       const current = observed;
       if (current && current.remaining < reserve && current.resetMs > now()) {
         await sleep(Math.max(0, current.resetMs - now()) + 250);
       }
-    },
-    async beforeNavigation() {
-      // A full authenticated Control Room reload can fan out into substantially
-      // more requests than an in-page tab switch. Preserve 80 requests so the
-      // shell JS and founder API reads do not cross the real 120/minute limit
-      // mid-navigation and leave a partially loaded proof surface.
-      await this.beforeBurst(80);
     },
   };
 }

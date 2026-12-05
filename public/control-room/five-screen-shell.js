@@ -587,19 +587,12 @@ function shellNeedsSelfHeal() {
   if (!parts) return false;
   const nav = parts.shell.querySelector('.founder-screen-nav');
   if (!(nav instanceof HTMLElement)) return true;
-  const expectedLabel = SCREENS.find(([id]) => id === locationState.screen)?.[1] || null;
-  const activeLabel = nav.querySelector('button[aria-current="page"]')?.textContent?.trim() || null;
-  return activeLabel !== expectedLabel;
+  const expectedLabel = SCREENS.find(([id]) => id === locationState.screen)?.[1];
+  return Boolean(expectedLabel)
+    && nav.querySelector('button[aria-current="page"]')?.textContent?.trim() !== expectedLabel;
 }
 
-function scheduleShellSelfHeal() {
-  queueMicrotask(() => {
-    if (applying || !shellNeedsSelfHeal()) return;
-    applyShell();
-  });
-}
-
-function applyShell() {
+function applyShell(isRecovery = false) {
   if (applying || !root) return;
   const initial = shellParts();
   if (!initial) return;
@@ -634,7 +627,13 @@ function applyShell() {
   } finally {
     applying = false;
     if (root && shellObserver) shellObserver.observe(root, { childList: true, subtree: true });
-    scheduleShellSelfHeal();
+    // A compatibility render can remove the nav while observation is paused.
+    // Try once after reconnecting; a persistently broken DOM must not starve the page.
+    if (!isRecovery && shellNeedsSelfHeal()) {
+      queueMicrotask(() => {
+        if (!applying && shellNeedsSelfHeal()) applyShell(true);
+      });
+    }
   }
 }
 

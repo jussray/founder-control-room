@@ -40,13 +40,19 @@ test('out-of-order responses cannot replenish the same request window', async ()
   assert.deepEqual(waits, [30_250]);
 });
 
-test('full navigation reserves enough headroom for a complete shell reload', async () => {
+test('full navigation waits for a fresh real window even when a small burst would fit', async () => {
   const { budget, waits, headers } = fixture();
-  budget.observe(headers(80));
-  await budget.beforeNavigation();
+  budget.observe(headers(40));
+  await budget.beforeBurst();
   assert.deepEqual(waits, []);
-
-  budget.observe(headers(79));
-  await budget.beforeNavigation();
+  await budget.beforeFullNavigation();
+  await budget.beforeFullNavigation();
   assert.deepEqual(waits, [30_250]);
+});
+
+test('full navigation fails closed when global budget evidence is missing', async () => {
+  const { budget, waits, headers } = fixture();
+  budget.observe(headers(30, undefined, 60));
+  await assert.rejects(budget.beforeFullNavigation(), /No valid global request-budget headers/);
+  assert.deepEqual(waits, []);
 });
