@@ -1,0 +1,74 @@
+name: Awareness Phase 1 isolated witness
+on:
+  push:
+    branches: [feat/awareness-phase1-signed-ledger-20261205]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: awareness-phase1-isolated
+  cancel-in-progress: false
+jobs:
+  witness:
+    if: ${{ github.repository == 'jussray/founder-control-room' && github.event.repository.private == false && github.ref == 'refs/heads/feat/awareness-phase1-signed-ledger-20261205' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    env:
+      FCR_AWARENESS_ISOLATED: 'true'
+    steps:
+      - name: Checkout exact candidate
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Confirm isolated scope and baseline ancestry
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$RUNNER_ENVIRONMENT" = github-hosted
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          git merge-base --is-ancestor ef55dc441551de8956f33110e7231fc05c3272f9 "$GITHUB_SHA"
+          printf 'candidate=%s\n' "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Execute signed ledger regressions
+        run: node --test test/awareness-envelope.test.mjs test/awareness-ledger.test.mjs
+      - name: Use existing Supabase CLI pin
+        uses: supabase/setup-cli@v1
+        with:
+          version: 2.101.0
+      - name: Confirm local Postgres client
+        shell: bash
+        run: |
+          set -euo pipefail
+          if ! command -v psql >/dev/null; then
+            sudo apt-get update
+            sudo apt-get install --no-install-recommends -y postgresql-client
+          fi
+          psql --version
+      - name: Start disposable local stack with canonical migrations
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f supabase/config.toml ]; then
+            supabase init
+          fi
+          if ! supabase start > "$RUNNER_TEMP/awareness-start.log" 2>&1; then
+            echo 'BLOCKED: local startup or canonical migration replay failed'
+            grep -E '^Applying migration [A-Za-z0-9_.-]+\.sql' "$RUNNER_TEMP/awareness-start.log" | tail -8 || true
+            exit 1
+          fi
+          echo 'Isolated stack started'
+      - name: Apply candidate only to disposable database and run real witness
+        run: node scripts/awareness/phase1-local-witness.mjs
+      - name: Lint local schema
+        run: supabase db lint --local --fail-on error
+      - name: Stop disposable stack
+        if: always()
+        shell: bash
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ -f supabase/config.toml ]; then
+            supabase stop >/dev/null 2>&1 || true
+          fi
