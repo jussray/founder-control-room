@@ -26,3 +26,7 @@ Preserve original provider payloads in the approved receipt. If current provider
 ## Required local test trigger repair — 2026-11-29
 
 The AI Skills README paths, Media Visual Grammar exact-head proof, and Exact-head Design OS proof workflows now propose running their unchanged read-only test jobs for every pull request targeting main. Existing push filters stay intact. This corrects three missing-check causes without creating placeholder checks, weakening assertions, or invoking protected operations. Every successor candidate must earn its own check results. The other operation-specific check requirements and required deployment environments still need independent protected ruleset reconciliation using the existing digest-bound plan workflow; this candidate grants no ruleset mutation or deployment approval.
+
+## Exact-head evidence hardening
+
+The reconciliation planner must reject mixed or missing check-run head SHAs, duplicate record IDs, incomplete provider counts, unknown conclusions and ambiguous required check names. Required checks must each have one completed successful record for the exact candidate. Nonrequired skipped or neutral lanes are not release evidence. The planner remains non-authorizing; an exact-head and plan-digest approval is required before the protected provider apply job. These source changes do not establish current ruleset or production state.

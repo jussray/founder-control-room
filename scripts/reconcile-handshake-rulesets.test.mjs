@@ -6,8 +6,8 @@ import {
 
 const SHA = 'a'.repeat(40);
 const rule = (type, parameters) => ({ type, ...(parameters ? { parameters } : {}) });
-const checks = (repo) => TARGETS[repo].requiredChecks.map((name) => ({
-  name,
+const checks = (repo) => TARGETS[repo].requiredChecks.map((name, index) => ({
+  id: index + 1, head_sha: 'b'.repeat(40), name,
   app: { id: name === 'GitGuardian Security Checks' ? 46505 : name === 'CodeQL' || name === 'Bearer' ? 57789 : 15368, slug: name === 'GitGuardian Security Checks' ? 'gitguardian' : name === 'CodeQL' || name === 'Bearer' ? 'github-advanced-security' : 'github-actions' },
   status: 'completed', conclusion: 'success',
 }));
@@ -42,7 +42,7 @@ function fixture(repo) {
   };
 }
 
-function transportFor(input, { rejectSecondWrite = false } = {}) {
+function transportFor(input, { rejectSecondWrite = false, reportedCheckCount = input.checkRuns.length } = {}) {
   const base = '/repos/' + input.repository;
   const live = new Map(input.rulesets.map((r) => [r.id, structuredClone(r)]));
   let writes = 0;
@@ -51,7 +51,7 @@ function transportFor(input, { rejectSecondWrite = false } = {}) {
     assert.equal(token, 'synthetic-scoped-token');
     if (path === base + '/branches/main') return { commit: { sha: input.observedMainSha } };
     if (path.startsWith(base + '/pulls/')) return structuredClone(input.pullRequest);
-    if (path.includes('/check-runs?')) return { total_count: input.checkRuns.length, check_runs: structuredClone(input.checkRuns) };
+    if (path.includes('/check-runs?')) return { total_count: reportedCheckCount, check_runs: structuredClone(input.checkRuns) };
     if (path === base + '/environments?per_page=100') return {
       total_count: input.environments.length, environments: structuredClone(input.environments),
     };
@@ -202,15 +202,50 @@ describe('governed Handshake ruleset reconciliation', () => {
   });
   it('rejects a newer failed attempt even when an earlier successful duplicate check exists', () => {
     const x=fixture('jussray/founder-control-room');
-    x.checkRuns.push({ name: 'Required Gate', app: { id: 15368, slug: 'github-actions' },
+    x.checkRuns.push({ id: 999, head_sha: x.expectedHeadSha, name: 'Required Gate', app: { id: 15368, slug: 'github-actions' },
       status: 'completed', conclusion: 'failure' });
     assert.throws(() => buildRulesetPlan(x), /failing or incomplete.*check/i);
   });
   it('rejects a red unrelated current-head CI check before governance mutation', () => {
     const x=fixture('jussray/Sekret-Bip');
-    x.checkRuns.push({ name: 'production browser security proof',
+    x.checkRuns.push({ id: 999, head_sha: x.expectedHeadSha, name: 'production browser security proof',
       app: { id: 15368, slug: 'github-actions' }, status: 'completed', conclusion: 'failure' });
     assert.throws(() => buildRulesetPlan(x), /failing or incomplete.*check/i);
+  });
+  it('rejects mixed-head and unbound check evidence', () => {
+    for (const head of ['c'.repeat(40), undefined]) {
+      const x = fixture('jussray/founder-control-room');
+      x.checkRuns[0].head_sha = head;
+      assert.throws(() => buildRulesetPlan(x), /failing or incomplete current-head/);
+    }
+  });
+  it('rejects unknown conclusions, duplicate IDs, and ambiguous required check names', () => {
+    const unknown = fixture('jussray/founder-control-room');
+    unknown.checkRuns.push({ ...unknown.checkRuns[0], id: 999, name: 'Other', conclusion: 'unexpected' });
+    assert.throws(() => buildRulesetPlan(unknown), /failing or incomplete current-head/);
+    const duplicateId = fixture('jussray/founder-control-room');
+    duplicateId.checkRuns.push({ ...duplicateId.checkRuns[0], name: 'Other' });
+    assert.throws(() => buildRulesetPlan(duplicateId), /failing or incomplete current-head/);
+    const duplicateName = fixture('jussray/founder-control-room');
+    duplicateName.checkRuns.push({ ...duplicateName.checkRuns[0], id: 999 });
+    assert.throws(() => buildRulesetPlan(duplicateName), /not uniquely successful/);
+  });
+  it('permits nonrequired skipped lanes but never substitutes them for required execution', () => {
+    const x = fixture('jussray/founder-control-room');
+    x.checkRuns.push({ ...x.checkRuns[0], id: 999, name: 'Nonrequired', conclusion: 'skipped' });
+    assert.equal(buildRulesetPlan(x).applied, false);
+    x.checkRuns[0].conclusion = 'skipped';
+    assert.throws(() => buildRulesetPlan(x), /not uniquely successful/);
+  });
+  it('rejects incomplete provider check lists before producing a plan or writing', async () => {
+    const x = fixture('jussray/founder-control-room');
+    const fake = transportFor(x, { reportedCheckCount: x.checkRuns.length + 1 });
+    await assert.rejects(reconcileProvider({
+      repository: x.repository, prNumber: 1254,
+      expectedMainSha: x.expectedMainSha, expectedHeadSha: x.expectedHeadSha,
+      token: 'synthetic-scoped-token', transport: fake.request,
+    }), /check-run result paginated or incomplete/);
+    assert.equal(fake.getWrites(), 0);
   });
   it('requires a matching founder-bound immutable digest before applying', () => {
     const plan=buildRulesetPlan(fixture('jussray/Sekret-Bip'));
