@@ -181,6 +181,27 @@ export const CONTINUITY_ONLY_PROJECTS: readonly PortfolioProject[] = [
     status: "continuity-only",
     capabilities: ["property-network", "intent-matching", "cloudflare-d1", "playwright", "continuity"],
   },
+  {
+    slug: "chat-sync",
+    name: "Chat SYNC",
+    repository: "jussray/Chat-Sync",
+    status: "continuity-only",
+    capabilities: ["sync-family", "chat-edition", "continuity"],
+  },
+  {
+    slug: "sync-playtest",
+    name: "LOVABLE SYNC Source",
+    repository: "jussray/sync-playtest",
+    status: "continuity-only",
+    capabilities: ["sync-family", "lovable-source", "playtest", "continuity"],
+  },
+  {
+    slug: "lovable-sync",
+    name: "LOVABLE SYNC Mirror",
+    repository: "jussray/Loveable-Sync",
+    status: "continuity-only",
+    capabilities: ["sync-family", "lovable-mirror", "continuity"],
+  },
 ] as const;
 
 export const ACTIVE_PROJECT_SLUGS = new Set(
