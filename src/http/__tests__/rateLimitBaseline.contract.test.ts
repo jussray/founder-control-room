@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { shouldApplyGeneralRateLimit } from '../middleware/security.js';
 
 const securityPath = path.resolve(process.cwd(), 'src/http/middleware/security.ts');
 
