@@ -56,7 +56,9 @@ export function validateControlRoomSupabaseUrl(
   const hostname = url.hostname.toLowerCase();
   const isLocal = LOCAL_HOSTNAMES.has(hostname);
   const testRef = options.gate0TestProjectRef;
-  if (testRef !== undefined) {
+  // The production origin remains valid independently of optional test access.
+  // A test reference never grants authority in a non-test runtime.
+  if (testRef !== undefined && hostname !== `${CONTROL_ROOM_SUPABASE_PROJECT_REF}.supabase.co`) {
     if (nodeEnv !== 'test' || !/^[a-z0-9]{20}$/.test(testRef) || testRef === CONTROL_ROOM_SUPABASE_PROJECT_REF) {
       throw new Error('Invalid isolated Gate 0 Supabase project configuration');
     }
