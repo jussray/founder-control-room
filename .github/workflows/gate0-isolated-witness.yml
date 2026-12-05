@@ -32,8 +32,19 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = 8a811fdca48eddaac2a2a7ac3fba17ca702b9f11
-          printf 'candidate=%s\n' "$GITHUB_SHA"
+          refs="$(git ls-remote --exit-code origin refs/heads/main "$GITHUB_REF")"
+          live_main="$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")"
+          live_candidate="$(awk -v ref="$GITHUB_REF" '$2 == ref {print $1}' <<< "$refs")"
+          if [[ "$live_candidate" != "$GITHUB_SHA" ]]; then
+            echo 'BLOCKED: witness branch moved before verification'
+            exit 1
+          fi
+          if ! [[ "$live_main" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$live_main" "$GITHUB_SHA"; then
+            echo 'BLOCKED: candidate does not contain current main'
+            exit 1
+          fi
+          printf 'GATE0_WITNESS_MAIN_SHA=%s\n' "$live_main" >> "$GITHUB_ENV"
+          printf 'candidate=%s\nlive_main=%s\n' "$GITHUB_SHA" "$live_main"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -96,6 +107,17 @@ jobs:
         run: supabase db lint --local --fail-on error
       - name: Run real OAuth and checkpoint witness
         run: node scripts/gate0/ci-local-oauth.mjs
+      - name: Confirm main and the witness branch did not move
+        shell: bash
+        run: |
+          set -euo pipefail
+          refs="$(git ls-remote --exit-code origin refs/heads/main "$GITHUB_REF")"
+          live_main="$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")"
+          live_candidate="$(awk -v ref="$GITHUB_REF" '$2 == ref {print $1}' <<< "$refs")"
+          if [[ ! "$GATE0_WITNESS_MAIN_SHA" =~ ^[0-9a-f]{40}$ || "$live_main" != "$GATE0_WITNESS_MAIN_SHA" || "$live_candidate" != "$GITHUB_SHA" ]]; then
+            echo 'BLOCKED: main or witness branch changed during verification'
+            exit 1
+          fi
       - name: Stop disposable runner stack
         if: always()
         shell: bash
