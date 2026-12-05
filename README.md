@@ -1,5 +1,12 @@
 # Founder Control Room
 
+## December 4, 2026 — isolated MCP read credentials and Access readback boundary
+
+`wrangler.worker.toml` now declares separate optional server-held read credentials for the Truth Compass (`FCR_TRUTH_COMPASS_READ_TOKEN`) and SolContinuity (`FCR_SOLCONTINUITY_READ_TOKEN`) MCP bridges. They are intentionally isolated from the portfolio-wide MCP read token and grant read-only project scope; the source declaration is **not** evidence that either secret is provisioned, valid, deployed, or accepted by a live peer.
+
+The Cloudflare Access diagnostic uses a different credential boundary: `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is a protected GitHub Actions secret for the main-only Access policy readback workflow, not a `wrangler.worker.toml` binding. Provider readback, runtime behavior, secret presence, and deployment identity remain separate receipts.
+
+
 ## Operations dashboard integration (candidate)
 
 Founder-only provider reads include issue/deployment inventory, repository checks, invocation metrics and aggregate telemetry, sanitized reconciliation witness, web and social analytics, work-calendar counts and approved note-folder counts. Provider bindings are optional, disabled or absent until explicitly authorized. See [configuration and completion gates](docs/OPERATIONS_INTEGRATION.md). Source changes and passing candidate checks do not establish a live connection, production deployment or full integration.
@@ -7,6 +14,8 @@ Founder-only provider reads include issue/deployment inventory, repository check
 ## External discovery verification
 
 The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
+
+The external code-use scheduler source retains hourly discovery receipts while suppressing only unchanged empty email reports for less than 24 hours after acknowledged delivery. Changed coverage warnings, nonempty results and daily heartbeats remain eligible for delivery. The `suppressed` ledger status requires its database migration before rollout; source and focused tests alone do not prove the production email cadence.
 
 ## Verification and disclosure standards
 
@@ -958,10 +967,6 @@ The candidate rejects protected branch writes, noncanonical repository paths, un
 
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
-## Workflow applicability and exact-head test execution — conflict-repair candidate
-
-The test ledger continues to reject skipped or pending exact-head test evidence. Production Playwright is moved to a dedicated Deploy-completion workflow so normal PR/main checks no longer schedule that deliberately inapplicable production job. Its trusted main source, successful manual Deploy, production environment and exact deployed SHA checks remain required; this source repair proves no deployment or production browser result.
-
 
 ### Source-only Browser Operator rollout (#1006)
 
@@ -1083,12 +1088,14 @@ Rollover generation fence: trusted main binds each graph pass to its event SHA, 
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
 
-## Mandatory Vitest execution proof
+## December 4, 2026 — JPromptOS distribution review (candidate)
 
-The required GitHub Actions `Test` job in `.github/workflows/ci.yml` must run every test discovered by the default Vitest suite, emit an exact-head JSON report, and fail when any unit/integration test is skipped, pending, todo, failed, missing, or not backed by assertion-level execution. The existing `Required Gate` depends on this Test job. The test-discovery ratchet prevents hidden test files; discovery alone does not prove execution. CI results and JSON artifacts do not grant merge or deployment authority. Conditional cleanup and production-only workflows retain their separate authorization and event conditions; their skipped states never become passing proof. See `docs/REQUIRED_TEST_EXECUTION.md`.
+The authenticated `plan_jpromptos_distribution` tool prepares free-preview outreach drafts and non-authorizing SHA-256 review receipts. Exact and lexical near-duplicate holds, plus bounded caller-supplied semantic comparisons, are advisory checks. The proposed similarity threshold is not provider-calibrated. No external messages, publication, history collection, live semantic provider, paid access or production deployment are established by these source changes. Separate current founder approval and provider-native evidence remain required.
 
-The reconciled PR #950 candidate preserves main's current check-snapshot and rollover generation safeguards while carrying the executed-test verifier, separated event workflows, and their focused contracts forward. Fresh exact-head CI is required; this source change is not proof of provider execution, merge, or deployment.
+### Truth Compass Pages bridge (candidate)
 
-## Continuous exact-head CI coverage (candidate)
+The candidate adds only the exact Truth Compass protocol path to the Pages allowlist; the registered client endpoint remains on the API origin. Forwarding is not authorization: the API still requires the separate, project-bound read credential and does not expose writer tools. This candidate is not evidence of production routing or activation.
 
-For `.github/workflows/ci.yml`, every named branch push and pull request must trigger exact-head CI; non-main branch pushes and manual branch runs resolve live main, PRs resolve their actual live target, merge groups retain event-bound base, and main pushes retain the exact push-before SHA. Manual main dispatch and deleted refs cannot supply release proof and fail closed. Required jobs and predecessor cancellation semantics remain unchanged. Source only; successful hosted runs on the new candidate and production release verification remain separate. No merge, deployment, provider-policy or billing authority is granted.
+## Required executed-test proof — #950 narrowed reconciliation
+
+The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.

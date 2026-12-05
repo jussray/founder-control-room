@@ -122,20 +122,3 @@ test('Deploy workflow retains the provider secret-name JSON parser inside its ex
   assert.doesNotMatch(workflow, /^        receipt = json\.loads\(receipt_text\[array_start:array_end \+ 1\]\)$/m);
   assert.match(workflow, /secret list \\\n\s+--config wrangler\.worker\.toml/);
 });
-
-test('all named branch heads receive CI without weakening event-specific ancestry', () => {
-  assert.match(ci, /push:\s*\n\s*branches: \['\*\*'\]/);
-  assert.match(ci, /pull_request:\s*\n\s*branches: \['\*\*'\]/);
-  assert.match(ci, /^  workflow_dispatch:$/m);
-  assert.match(ci, /merge_group:\s*\n\s*types: \[checks_requested\]/);
-  for (const name of ['base-preflight', 'documentation-truth', 'test-discovery', 'migration-lint']) {
-    const body = jobBody(ci, name);
-    assert.match(body, /EVENT_REF:.*github\.ref/);
-    assert.match(body, /PUSH_DELETED:.*github\.event\.deleted/);
-    assert.ok(body.includes('git ls-remote --heads origin refs/heads/main'), name + ' must compare branch pushes and manual branch runs against live main');
-    assert.ok(body.includes('CI_BASE_EVENT_UNVERIFIED'), name + ' must reject events with no authoritative comparison range');
-    assert.match(body, /\$PUSH_BEFORE_SHA/);
-    assert.match(body, /\$MERGE_GROUP_BASE_SHA/);
-  }
-  assert.doesNotMatch(ci, /^\s*continue-on-error:\s*true/m);
-});

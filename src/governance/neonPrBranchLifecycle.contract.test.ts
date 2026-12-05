@@ -4,16 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-const createWorkflow = readFileSync('.github/workflows/neon-pr-branches.yml', 'utf8');
-const deleteWorkflow = readFileSync('.github/workflows/neon-pr-close-cleanup.yml', 'utf8');
-const workflow = `${createWorkflow}\n${deleteWorkflow}`;
+const workflow = readFileSync('.github/workflows/neon-pr-branches.yml', 'utf8');
 
 describe('Neon pull-request branch lifecycle contract', () => {
   it('uses a stable PR-scoped branch identity and pinned Neon actions', () => {
-    expect(createWorkflow).toContain('types: [opened, reopened, synchronize]');
-    expect(deleteWorkflow).toContain('types: [closed]');
-    expect(createWorkflow).not.toContain('  delete_neon_branch:');
-    expect(deleteWorkflow).not.toContain('  create_neon_branch:');
+    expect(workflow).toContain('types: [opened, reopened, synchronize, closed]');
     expect(workflow).toContain('group: neon-pr-${{ github.event.pull_request.number }}');
     expect(workflow).toContain('branch_name: preview/pr-${{ github.event.number }}');
     expect(workflow).toContain('branch: ${{ steps.neon_branch.outputs.branch_id }}');

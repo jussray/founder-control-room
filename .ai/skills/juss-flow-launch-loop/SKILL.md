@@ -429,10 +429,6 @@ For runtime-kernel receipts, `.github/workflows/ci.yml` must keep the `test_chec
 
 For public crawler and work-directory behavior, `.github/workflows/ci.yml` must keep `e2e/pages-api-recovery.spec.ts` and `e2e/public-work-directory.spec.ts` inside the load-bearing `Playwright e2e` job that feeds `Required Gate`. The specialized Pages workflow remains useful evidence, but it cannot substitute for this required exact-head browser execution or authorize merge by itself.
 
-## Execute every required test, never relabel skips
-
-During the review/verify loop, obtain the exact-head `Test` job and its machine-readable Vitest report from the existing `.github/workflows/ci.yml` gate. The job must reject skipped, pending, todo, malformed, missing, zero-test, and inconsistent assertion-level outcomes using `scripts/verify-vitest-no-skips.mjs`; the load-bearing `Required Gate` depends on that job. Verify source discovery separately. Keep production-only and cleanup workflows event-scoped, label not-applicable skips explicitly, and do not run privileged operations merely to eliminate a grey check. Never infer merge approval from the absence of skips or from a green CI panel.
-
 
 ## CI lockfile determinism — current exact-head source contract
 
@@ -466,7 +462,3 @@ Protect public landing, signup and intentionally open routes without gifting pri
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
-
-## Continuous exact-head CI coverage (candidate)
-
-For `.github/workflows/ci.yml`, every named branch push and pull request must trigger exact-head CI; non-main branch pushes and manual branch runs resolve live main, PRs resolve their actual live target, merge groups retain event-bound base, and main pushes retain the exact push-before SHA. Manual main dispatch and deleted refs cannot supply release proof and fail closed. Required jobs and predecessor cancellation semantics remain unchanged. Source only; successful hosted runs on the new candidate and production release verification remain separate. No merge, deployment, provider-policy or billing authority is granted.

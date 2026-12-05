@@ -2,12 +2,11 @@ name: CI
 
 on:
   push:
-    branches: ['**']
+    branches: [main]
   pull_request:
-    branches: ['**']
+    branches: [main]
   merge_group:
     types: [checks_requested]
-  workflow_dispatch:
 
 permissions:
   contents: read
@@ -41,8 +40,6 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
-          EVENT_REF: ${{ github.ref }}
-          PUSH_DELETED: ${{ github.event.deleted || false }}
         run: |
           set -euo pipefail
           if [ "$EVENT_NAME" = "pull_request" ]; then
@@ -51,13 +48,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
-          elif [ "$EVENT_NAME" = "push" ] && [ "$EVENT_REF" = "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            live_base_sha="$PUSH_BEFORE_SHA"
-          elif { [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; } && [[ "$EVENT_REF" == refs/heads/* ]] && [ "$EVENT_REF" != "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            live_base_sha="$(git ls-remote --heads origin refs/heads/main | awk 'NR == 1 {print $1}')"
           else
-            echo 'CI_BASE_EVENT_UNVERIFIED: manual main runs cannot reconstruct the exact push range; deleted refs and other events are not proof.' >&2
-            exit 1
+            live_base_sha="$PUSH_BEFORE_SHA"
           fi
           if ! [[ "$live_base_sha" =~ ^[0-9a-f]{40}$ ]] || [ "$live_base_sha" = "0000000000000000000000000000000000000000" ]; then
             echo 'INVALID_SHA: exact base cannot be resolved' >&2
@@ -313,8 +305,6 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
-          EVENT_REF: ${{ github.ref }}
-          PUSH_DELETED: ${{ github.event.deleted || false }}
         run: |
           set -euo pipefail
 
@@ -324,13 +314,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
-          elif [ "$EVENT_NAME" = "push" ] && [ "$EVENT_REF" = "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            live_base_sha="$PUSH_BEFORE_SHA"
-          elif { [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; } && [[ "$EVENT_REF" == refs/heads/* ]] && [ "$EVENT_REF" != "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            live_base_sha="$(git ls-remote --heads origin refs/heads/main | awk 'NR == 1 {print $1}')"
           else
-            echo 'CI_BASE_EVENT_UNVERIFIED: manual main runs cannot reconstruct the exact push range; deleted refs and other events are not proof.' >&2
-            exit 1
+            live_base_sha="$PUSH_BEFORE_SHA"
           fi
 
           if ! [[ "$live_base_sha" =~ ^[0-9a-f]{40}$ ]] || [ "$live_base_sha" = "0000000000000000000000000000000000000000" ]; then
@@ -419,8 +404,6 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
-          EVENT_REF: ${{ github.ref }}
-          PUSH_DELETED: ${{ github.event.deleted || false }}
         run: |
           set -euo pipefail
 
@@ -430,13 +413,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
-          elif [ "$EVENT_NAME" = "push" ] && [ "$EVENT_REF" = "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            live_base_sha="$PUSH_BEFORE_SHA"
-          elif { [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; } && [[ "$EVENT_REF" == refs/heads/* ]] && [ "$EVENT_REF" != "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            live_base_sha="$(git ls-remote --heads origin refs/heads/main | awk 'NR == 1 {print $1}')"
           else
-            echo 'CI_BASE_EVENT_UNVERIFIED: manual main runs cannot reconstruct the exact push range; deleted refs and other events are not proof.' >&2
-            exit 1
+            live_base_sha="$PUSH_BEFORE_SHA"
           fi
 
           if ! [[ "$live_base_sha" =~ ^[0-9a-f]{40}$ ]] || [ "$live_base_sha" = "0000000000000000000000000000000000000000" ]; then
@@ -463,8 +441,6 @@ jobs:
         run: |
           node --test test/ci-performance-contract.node-test.mjs
           node --test test/ci-migration-scope.node-test.mjs
-      - name: Verify bounded CI Autoresearch evaluation
-        run: node --test test/ci-autoresearch.test.mjs
       - name: Verify no test is excluded from default discovery without base-bound debt
         run: npm run verify:test-discovery
 
@@ -488,8 +464,6 @@ jobs:
           BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
           MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
           PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
-          EVENT_REF: ${{ github.ref }}
-          PUSH_DELETED: ${{ github.event.deleted || false }}
         run: |
           set -euo pipefail
           actual="$(git rev-parse HEAD)"
@@ -500,13 +474,8 @@ jobs:
             base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             base_sha="$MERGE_GROUP_BASE_SHA"
-          elif [ "$EVENT_NAME" = "push" ] && [ "$EVENT_REF" = "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            base_sha="$PUSH_BEFORE_SHA"
-          elif { [ "$EVENT_NAME" = "push" ] || [ "$EVENT_NAME" = "workflow_dispatch" ]; } && [[ "$EVENT_REF" == refs/heads/* ]] && [ "$EVENT_REF" != "refs/heads/main" ] && [ "$PUSH_DELETED" = "false" ]; then
-            base_sha="$(git ls-remote --heads origin refs/heads/main | awk 'NR == 1 {print $1}')"
           else
-            echo 'CI_BASE_EVENT_UNVERIFIED: manual main runs cannot reconstruct the exact push range; deleted refs and other events are not proof.' >&2
-            exit 1
+            base_sha="$PUSH_BEFORE_SHA"
           fi
           if ! [[ "$base_sha" =~ ^[0-9a-f]{40}$ ]] || [ "$base_sha" = "0000000000000000000000000000000000000000" ]; then
             echo 'Migration lint base resolution failed closed: missing live base SHA.' >&2

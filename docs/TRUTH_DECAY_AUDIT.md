@@ -808,10 +808,6 @@ A skipped `pull_request_target` copy of the exact-head job shared the name of th
 - Now (candidate): pins move to Bip `0765c804fc6d0ab4ad267d95f7cc5c7631843500` and Chief `20d34e257997c866836af06a30e6af7b6f8f0b8c` after a semantic review of each changed blob. All twelve pinned blobs were re-read from the source repositories at those heads.
 - Not proven: Bip or Chief deployment, runtime behavior, served MCP reachability, or any merge, deploy, publication, or provider authority. Earlier pins remain historical provenance.
 
-## Workflow applicability and exact-head test execution — conflict-repair candidate
-
-The test ledger continues to reject skipped or pending exact-head test evidence. Production Playwright is moved to a dedicated Deploy-completion workflow so normal PR/main checks no longer schedule that deliberately inapplicable production job. Its trusted main source, successful manual Deploy, production environment and exact deployed SHA checks remain required; this source repair proves no deployment or production browser result.
-
 
 ### Browser Operator preview provenance (#1006)
 

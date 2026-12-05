@@ -210,9 +210,6 @@ Immediately before merge, re-read current `main`, the exact PR head, required ch
 A required test contributes to merge readiness only when the exact-head workflow that feeds the applicable gate actually executes it. A committed but uninvoked test is source evidence, not CI proof. For LinkedIn analytics continuity, `.github/workflows/ci.yml` must keep `scripts.test_linkedin_analytics_continuity` inside the load-bearing `python-tests` job, and `Required Gate` must continue to depend on that job. Missing LinkedIn activity rows must remain `UNKNOWN_NO_EVIDENCE` with null metrics, never synthetic zero impressions or engagements.
 
 For public crawler and work-directory behavior, `.github/workflows/ci.yml` must keep `e2e/pages-api-recovery.spec.ts` and `e2e/public-work-directory.spec.ts` inside the load-bearing `Playwright e2e` job that feeds `Required Gate`; a green specialized Pages workflow alone cannot satisfy merge-required browser proof or authorize integration.
-## No-silent-skips required-test gate
-
-For every exact-head PR, `.github/workflows/ci.yml` must execute its load-bearing `Test` job with machine-readable Vitest results. `scripts/verify-vitest-no-skips.mjs` must fail the Test job when any discovered test is skipped, pending, todo, failed, or missing executable assertion evidence. `Required Gate` continues to depend on Test without renaming the required status check. A skipped required test is a merge blocker, never a pass. Event-scoped production, PR-close cleanup, provider preview, and authorized deployment jobs must retain their own guards; their inapplicability cannot be promoted into test proof or merge approval.
 
 
 ## CI lockfile determinism — current exact-head source contract
@@ -249,7 +246,3 @@ The `Command Center` route is a separate server-to-server read-only capability, 
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.
-
-## Continuous exact-head CI coverage (candidate)
-
-For `.github/workflows/ci.yml`, every named branch push and pull request must trigger exact-head CI; non-main branch pushes and manual branch runs resolve live main, PRs resolve their actual live target, merge groups retain event-bound base, and main pushes retain the exact push-before SHA. Manual main dispatch and deleted refs cannot supply release proof and fail closed. Required jobs and predecessor cancellation semantics remain unchanged. Source only; successful hosted runs on the new candidate and production release verification remain separate. No merge, deployment, provider-policy or billing authority is granted.
