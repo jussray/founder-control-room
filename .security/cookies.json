@@ -105,7 +105,7 @@
       "path": "/",
       "maxAgeSeconds": 600,
       "cacheControl": "private, no-store",
-      "integrity": "Random 256-bit PKCE verifier and bounded timestamp; the broker must verify the one-time authorization code against its derived challenge. This cookie is not a session or founder approval.",
+      "integrity": "Random 256-bit PKCE verifier, explicit allowlisted provider and bounded timestamp; the broker must verify the one-time authorization code against its derived challenge. This cookie is not a session or founder approval.",
       "csrf": "Strict same-site cookie and canonical same-origin start and completion requests; broker authorization state and PKCE must be verified.",
       "deletion": "Cleared at completion attempt or browser expiry; no provider token is stored."
     }
