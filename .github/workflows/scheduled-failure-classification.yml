@@ -14,6 +14,13 @@ on:
     paths:
       - 'scripts/scheduled-failure-classification*.mjs'
       - 'scripts/scheduled-failure-receipt*.mjs'
+      - 'supabase/migrations/20261130220000_scheduled_failure_receipts.sql'
+      - 'src/http/server.ts'
+      - 'src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts'
+      - 'src/http/routes/scheduledFailureReceipts.ts'
+      - 'src/lib/scheduledFailureReceiptStore.ts'
+      - 'src/security/__tests__/githubActionsOidc.test.ts'
+      - 'src/security/githubActionsOidc.ts'
       - '.github/workflows/scheduled-failure-classification.yml'
   pull_request:
     paths:
@@ -50,6 +57,24 @@ jobs:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
       - run: node --test scripts/scheduled-failure-classification*.test.mjs scripts/scheduled-failure-receipt*.test.mjs
+      - name: Set up Node 24 for source validation
+        if: github.event_name != 'workflow_run'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install exact dependencies for source validation
+        if: github.event_name != 'workflow_run'
+        run: npm ci --no-audit --no-fund
+      - name: Validate OIDC receipt integration types
+        if: github.event_name != 'workflow_run'
+        run: >-
+          npx vitest run
+          src/security/__tests__/githubActionsOidc.test.ts
+          src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts
+      - name: Type check replay-protection source
+        if: github.event_name != 'workflow_run'
+        run: npm run typecheck
       - name: Read exact completed attempt and classify without mutation
         if: github.event_name == 'workflow_run'
         env:
@@ -75,7 +100,7 @@ jobs:
           '
 
       - name: Persist classified receipt through OIDC-authenticated FCR ingress
-        if: github.event_name == 'workflow_run'
+        if: github.event_name == 'workflow_run' && success()
         env:
           CLASSIFICATION_RECEIPT_PATH: ${{ runner.temp }}/scheduled-failure-classification.json
         run: node scripts/scheduled-failure-receipt-publish.mjs
