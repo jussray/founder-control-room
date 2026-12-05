@@ -8,6 +8,24 @@ on:
       - Portfolio Actions and Stale Evidence Audit
       - PR Hygiene
       - CI
+      - Playwright E2E
+      - Verification Core
+      - Documentation Truth
+      - PR Continuity
+      - Control Room Test Ledger
+      - Repo Reality Evidence
+      - Founder Repo Cycle
+      - Sauce Guard + Source Guard
+      - Main Release Provenance
+      - Portfolio Design OS Contract
+      - Agent Contract v1
+      - Cloudflare + Local Parallel Preflight
+      - Create/Delete Branch for Pull Request
+      - Media Visual Grammar Contract
+      - Work Supersession Contract
+      - Independent Review Contract Tests (advisory)
+      - FCR Search Console and Evidence Intelligence
+      - AI Skills README paths
     types: [completed]
   push:
     branches: [fix/current-main-failure-classifier-20261204]
@@ -32,7 +50,8 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'success' &&
       (github.event.workflow_run.event == 'schedule' ||
-      (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push')))
+      (github.event.workflow_run.event == 'push' &&
+      contains(fromJSON('["CI","Playwright E2E","Verification Core","Documentation Truth","PR Continuity","Control Room Test Ledger","Repo Reality Evidence","Founder Repo Cycle","Sauce Guard + Source Guard","Main Release Provenance","Portfolio Design OS Contract","Agent Contract v1","Cloudflare + Local Parallel Preflight","Create/Delete Branch for Pull Request","Media Visual Grammar Contract","Work Supersession Contract","Independent Review Contract Tests (advisory)","FCR Search Console and Evidence Intelligence","AI Skills README paths"]'), github.event.workflow_run.name))))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -50,7 +69,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           node --input-type=module -e '
-            import {readFileSync} from "node:fs";
+            import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
             import {readCompletedAttempt} from "./scripts/scheduled-failure-classification-outcomes.mjs";
             const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
             const read = async path => {
@@ -62,9 +81,20 @@ jobs:
               return result.json();
             };
             const receipt = await readCompletedAttempt({eventRun:event.workflow_run,read});
-            console.log(JSON.stringify(receipt));
+            mkdirSync("artifacts",{recursive:true});
+            writeFileSync("artifacts/scheduled-failure-classification.json",JSON.stringify(receipt,null,2)+"\n");
+            console.log(JSON.stringify({disposition:receipt.disposition,recommendedOwner:receipt.recommendedOwner,headSha:receipt.headSha??null,runId:receipt.runId??null,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false}));
             if (["evidence-missing","current-head-unknown","current-head-moved","attempt-identity-mismatch","provider-readback-unavailable","unsupported-subject"].includes(receipt.disposition)) process.exitCode = 1;
           '
+
+      - name: Preserve sanitized classification receipt
+        if: github.event_name == 'workflow_run' && always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: scheduled-failure-classification-receipt-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}
+          path: artifacts/scheduled-failure-classification.json
+          if-no-files-found: error
+          retention-days: 30
 
   observe-portfolio-retry:
     if: >-
