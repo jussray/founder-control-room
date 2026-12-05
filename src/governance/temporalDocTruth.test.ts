@@ -157,8 +157,14 @@ describe('repository documentation truth control', () => {
     expect(documentationVerifier).toContain('must be readable to prove claim freshness');
   });
 
+  it('registers all canonical ULTRATHINK entrypoints as truth-sensitive paths', () => {
+    expect(documentationVerifier).toContain("match: /^\\.ai\\/skills\\/ultrathink-devil\\/SKILL\\.md$/");
+    expect(documentationVerifier).toContain("match: /^\\.claude\\/skills\\/ultrathink\\/SKILL\\.md$/");
+    expect(documentationVerifier).toContain('ultrathink-devil|ultrathink-attack-godmode');
+  });
+
   it('registers mandatory ULTRATHINK companions for documentation truth without overriding canonical Goalfix', () => {
-    expect(documentationVerifier).toContain('ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger');
+    expect(documentationVerifier).toContain('ultrathink-devil|ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger');
     expect(documentationVerifier).toContain('ultrathink-suite');
     expect(documentationVerifier).toContain("file.startsWith('skills/')");
     const companion = read('skills/ultrathink-attack-godmode/SKILL.md');

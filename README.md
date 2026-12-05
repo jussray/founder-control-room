@@ -1,5 +1,12 @@
 # Founder Control Room
 
+## December 4, 2026 — isolated MCP read credentials and Access readback boundary
+
+`wrangler.worker.toml` now declares separate optional server-held read credentials for the Truth Compass (`FCR_TRUTH_COMPASS_READ_TOKEN`) and SolContinuity (`FCR_SOLCONTINUITY_READ_TOKEN`) MCP bridges. They are intentionally isolated from the portfolio-wide MCP read token and grant read-only project scope; the source declaration is **not** evidence that either secret is provisioned, valid, deployed, or accepted by a live peer.
+
+The Cloudflare Access diagnostic uses a different credential boundary: `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is a protected GitHub Actions secret for the main-only Access policy readback workflow, not a `wrangler.worker.toml` binding. Provider readback, runtime behavior, secret presence, and deployment identity remain separate receipts.
+
+
 ## Operations dashboard integration (candidate)
 
 Founder-only provider reads include issue/deployment inventory, repository checks, invocation metrics and aggregate telemetry, sanitized reconciliation witness, web and social analytics, work-calendar counts and approved note-folder counts. Provider bindings are optional, disabled or absent until explicitly authorized. See [configuration and completion gates](docs/OPERATIONS_INTEGRATION.md). Source changes and passing candidate checks do not establish a live connection, production deployment or full integration.
@@ -634,6 +641,8 @@ No approval silently carries into another authority class, and merge approval do
 
 ## Documentation truth gate
 
+The canonical `skills/ultrathink-devil/SKILL.md` and mirrored `.ai/skills/ultrathink-devil/SKILL.md` define the v1.1 TRUE-first, Runtime First-Class 5W1H, ATTACK N, Socratic falsification, decision-lens, repository-native implementation, and exact-head proof workflow; `.claude/skills/ultrathink/SKILL.md` remains the Claude Code entrypoint. Runtime evidence is retained only as a redacted or hash-bound envelope: raw credentials, private provider payloads, and customer/teen data stay in their already-authorized source systems. The media router's required founder-skill registry and contract test now expect ULTRATHINK/DEVIL `1.1.0`. These are repository-source and test contracts only. They do not prove that an agent runtime loaded the skill, that a provider or database was accessed, or that any merge, deployment, publication, or external action occurred. The Documentation Truth verifier explicitly registers all three canonical ULTRATHINK paths as truth-governance-sensitive, so future changes to them require same-range README, audit, and path-bound receipt updates.
+
 README files, current-state docs, PR descriptions, issues, AI operating contracts, and runbooks are part of the control surface when humans or agents use them to make decisions.
 
 For truth-sensitive architecture, provider, evidence, workflow, capability, publishing, security, or launch changes:
@@ -1084,6 +1093,18 @@ Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec
 ## December 4, 2026 — JPromptOS distribution review (candidate)
 
 The authenticated `plan_jpromptos_distribution` tool prepares free-preview outreach drafts and non-authorizing SHA-256 review receipts. Exact and lexical near-duplicate holds, plus bounded caller-supplied semantic comparisons, are advisory checks. The proposed similarity threshold is not provider-calibrated. No external messages, publication, history collection, live semantic provider, paid access or production deployment are established by these source changes. Separate current founder approval and provider-native evidence remain required.
+
+### Truth Compass Pages bridge (candidate)
+
+The candidate adds only the exact Truth Compass protocol path to the Pages allowlist; the registered client endpoint remains on the API origin. Forwarding is not authorization: the API still requires the separate, project-bound read credential and does not expose writer tools. This candidate is not evidence of production routing or activation.
+
+### Mobile distribution intent
+
+The portfolio registry records planned Apple App Store and Google Play distribution separately from repository status. It does not prove a signed build, device test, store approval, publication, or paid launch. Supabase registry entries are identity observations only and grant no provider mutation authority.
+
+## Required executed-test proof — #950 narrowed reconciliation
+
+The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.
 
 ### `/compete` command routing
 

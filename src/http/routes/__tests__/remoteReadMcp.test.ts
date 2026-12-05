@@ -246,7 +246,8 @@ describe('Truth Compass project-scoped static bridge', () => {
     });
     const listed = await modernPost(app, modernRpc('tools/list'), { token: 'truth-compass-dedicated-token' });
     expect(listed.status).toBe(200);
-    const tools = listed.body.result.structuredContent.tools as Array<{ name: string }>;
+    expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
+    const tools = listed.body.result.tools as Array<{ name: string }>;
     expect(tools.map(tool => tool.name).sort()).toEqual([
       'fcr_audit_change_genealogy',
       'fcr_get_current_truth',
@@ -254,10 +255,14 @@ describe('Truth Compass project-scoped static bridge', () => {
       'fcr_list_task_checkpoints',
     ]);
 
+    const wrongProjectToken = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
+    expect(wrongProjectToken.status).toBe(401);
+    expect(wrongProjectToken.body.result).toBeUndefined();
+
     const writer = await modernPost(app, modernRpc('tools/call', {
       name: 'fcr_save_task_checkpoint',
       arguments: { projectId: 'truth-compass', destinationOperator: 'chatgpt', continuationInput: {} },
-    }), { token: 'truth-compass-dedicated-token' });
+    }), { token: 'truth-compass-dedicated-token', nameHeader: 'fcr_save_task_checkpoint' });
     expect(writer.status).toBe(400);
     expect(writer.body.error.message).toContain('Unknown tool');
   });
@@ -275,12 +280,17 @@ describe('SolContinuity project-scoped static bridge', () => {
     });
     const listed = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
     expect(listed.status).toBe(200);
-    const tools = listed.body.result.structuredContent.tools as Array<{ name: string }>;
+    expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
+    const tools = listed.body.result.tools as Array<{ name: string }>;
     expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
+    const wrongProjectToken = await modernPost(app, modernRpc('tools/list'), { token: 'truth-compass-dedicated-token' });
+    expect(wrongProjectToken.status).toBe(401);
+    expect(wrongProjectToken.body.result).toBeUndefined();
+
     const writer = await modernPost(app, modernRpc('tools/call', {
       name: 'fcr_save_task_checkpoint',
       arguments: { projectId: 'solcontinuity', destinationOperator: 'chatgpt', continuationInput: {} },
-    }), { token: 'solcontinuity-dedicated-token' });
+    }), { token: 'solcontinuity-dedicated-token', nameHeader: 'fcr_save_task_checkpoint' });
     expect(writer.status).toBe(400);
     expect(writer.body.error.message).toContain('Unknown tool');
   });
@@ -476,18 +486,25 @@ describe('Founder Control Room paired remote MCP', () => {
       name: 'fcr_relay_operator',
       arguments: {
         targetOperator: 'perplexity',
-        capability: 'review',
+        capability: 'research',
         goal: 'Attack this bridge design.',
         contextSummary: 'Bounded current design context.',
       },
     });
+    const paused = await modernPost(app, modernRpc('tools/call', {
+      name: 'fcr_relay_operator',
+      arguments: { targetOperator: 'perplexity', capability: 'review', goal: 'Review', contextSummary: 'Bounded context.' },
+    }), { nameHeader: 'fcr_relay_operator' });
+    expect(paused.status).toBe(400);
+    expect(paused.body.error.message).toContain('semantic peer review is paused');
+    expect(relayOperator).not.toHaveBeenCalled();
     const response = await modernPost(app, body, { nameHeader: 'fcr_relay_operator' });
 
     expect(response.status).toBe(200);
     expect(relayOperator).toHaveBeenCalledWith(expect.objectContaining({
       fromOperator: 'codex',
       toOperator: 'perplexity',
-      capability: 'review',
+      capability: 'research',
     }));
     expect(response.body.result.structuredContent.data.response).toMatchObject({
       fromOperator: 'perplexity',
@@ -520,6 +537,42 @@ describe('Founder Control Room paired remote MCP', () => {
     expect(response.status).toBe(400);
     expect(response.body.error.message).toContain('requires OAuth-bound client identity');
     expect(relayOperator).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed and duplicate receipt IDs before the Chief provider boundary', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const receipt = 'abcdefab-1111-4111-8111-111111111111';
+    for (const acknowledges of [['invalid'], [receipt, receipt], [receipt, receipt.toUpperCase()]]) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', acknowledges },
+      }));
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toContain('distinct UUIDv4');
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
+  });
+
+  it('rejects out-of-schema repository fields before invoking Chief', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const invalid = [
+      { owner: 'acme' + ' '.repeat(120) },
+      { repo: 'app' + ' '.repeat(120) },
+      { ref: 'main' + ' '.repeat(200) },
+      { ref: null },
+      { ref: '' },
+      { ref: '   ' },
+    ];
+    for (const patch of invalid) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', ...patch },
+      }));
+      expect(response.status).toBe(400);
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
   });
 
   it('rejects nested secret-bearing arguments before any tool executes', async () => {
