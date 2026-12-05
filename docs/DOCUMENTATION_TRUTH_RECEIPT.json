@@ -1646,6 +1646,42 @@
       "claims": [
         "`scripts/verify-asset-continuity.mjs` must fail closed when governed or external-coverage repositories lack classification, a visual project has an unsupported classification, or contract, skill or manifest template invariants are missing. Structural verification cannot establish artistic fidelity, project-local manifest coverage or runtime asset existence."
       ]
+    },
+    {
+      "path": "scripts/verify-documentation-truth.mjs",
+      "claims": [
+        "`scripts/verify-documentation-truth.mjs` must classify `.ai/skills/ultrathink-devil/SKILL.md`, `skills/ultrathink-devil/SKILL.md`, and `.claude/skills/ultrathink/SKILL.md` as truth-governance-sensitive so changes to any canonical ULTRATHINK entrypoint require same-range README, truth-decay audit, and fresh path-bound receipt invariants."
+      ]
+    },
+    {
+      "path": "skills/ultrathink-devil/SKILL.md",
+      "claims": [
+        "`skills/ultrathink-devil/SKILL.md` must preserve runtime evidence only as a redacted or hash-bound envelope, keep raw credentials, private provider payloads, and customer/teen data in their already-authorized source systems, and bind the v1.1 TRUE-first, Runtime First-Class, ATTACK N, decision-lens, and proof contract to source-only limits rather than implying runtime adoption or authority."
+      ]
+    },
+    {
+      "path": ".ai/skills/ultrathink-devil/SKILL.md",
+      "claims": [
+        "`.ai/skills/ultrathink-devil/SKILL.md` must remain byte-identical to the canonical `skills/ultrathink-devil/SKILL.md` and enforce the same redacted/hash-bound runtime evidence boundary, v1.1 reasoning workflow, and non-authorizing source-only limits."
+      ]
+    },
+    {
+      "path": ".claude/skills/ultrathink/SKILL.md",
+      "claims": [
+        "`.claude/skills/ultrathink/SKILL.md` must remain the sole Claude Code `/ultrathink` entrypoint, delegate to the canonical ULTRATHINK/DEVIL skill, and prohibit copying raw credentials, private provider payloads, or customer/teen data into evidence artifacts."
+      ]
+    },
+    {
+      "path": "src/lib/mediaRouter.ts",
+      "claims": [
+        "`src/lib/mediaRouter.ts` must require `ultrathink-devil` version `1.1.0`, matching the canonical skill frontmatter, when validating media founder-skill evidence."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/mediaRouter.test.ts",
+      "claims": [
+        "`src/lib/__tests__/mediaRouter.test.ts` must assert that media founder-skill evidence accepts the canonical ULTRATHINK/DEVIL version `1.1.0` and rejects version drift."
+      ]
     }
   ]
 }
