@@ -34,7 +34,7 @@ jobs:
         with:
           node-version: '24'
       - name: Execute signed ledger regressions
-        run: node --test test/awareness-envelope.test.mjs test/awareness-ledger.test.mjs
+        run: node --test test/awareness-envelope.test.mjs test/awareness-ledger.test.mjs test/awareness-gate1.test.mjs
       - name: Use existing Supabase CLI pin
         uses: supabase/setup-cli@v1
         with:
