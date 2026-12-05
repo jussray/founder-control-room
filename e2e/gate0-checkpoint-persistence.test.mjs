@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prove, requireLocalDatabase } from './gate0-checkpoint-persistence.mjs';
+import { prove, requireLocalDatabase, selectGate0Database } from './gate0-checkpoint-persistence.mjs';
 const input = { taskId: 'gate0-test', sourceMode: 'chat', observation: { targetSha: 'a'.repeat(40) } };
 function fixture(fault = '') {
   const record = { ...input, fingerprint: 'b'.repeat(64), authorizing: false };
@@ -64,4 +64,20 @@ test('MCP receipt is bound to exact tool, project, and non-authorizing boundary'
   assert.throws(()=>validateToolReceipt(result,name,projectId,{projectId,limit:20}),/request hash mismatch/);
   assert.throws(()=>validateToolReceipt({...result,data:{taskId:'wrong-task'}},name,projectId,args),/result hash mismatch/);
   assert.throws(()=>validateToolReceipt({...result,governanceBoundary:{...result.governanceBoundary,executionAllowed:true}},name,projectId,args));
+});
+
+test('C3 selects the exact isolated database without Docker', () => {
+  const ref='abcdefghijklmnopqrst';
+  const env={NODE_ENV:'test',FCR_GATE0_MODE:'C3',FCR_GATE0_TEST_PROJECT_REF:ref,SUPABASE_URL:'https://'+ref+'.supabase.co'};
+  assert.deepEqual(selectGate0Database(env),{origin:env.SUPABASE_URL,mode:'C3'});
+  for (const changes of [
+    {NODE_ENV:'production'}, {FCR_GATE0_TEST_PROJECT_REF:undefined},
+    {FCR_GATE0_TEST_PROJECT_REF:'oojzfmmywbvficgybaxd',SUPABASE_URL:'https://oojzfmmywbvficgybaxd.supabase.co'},
+    {SUPABASE_URL:'https://oojzfmmywbvficgybaxd.supabase.co'},
+    {SUPABASE_URL:env.SUPABASE_URL+'.example.invalid'}, {SUPABASE_URL:env.SUPABASE_URL+'/rest/v1'},
+    {SUPABASE_ALLOW_LOCAL:'true'}, {FCR_GATE0_MODE:'unknown'}, {FCR_GATE0_MODE:'C1'}
+  ]) assert.throws(()=>selectGate0Database({...env,...changes}));
+});
+test('C1 remains available without a cloud test reference', () => {
+  assert.deepEqual(selectGate0Database({NODE_ENV:'test',SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ALLOW_LOCAL:'true'}),{origin:'http://127.0.0.1:54321',mode:'C1'});
 });
