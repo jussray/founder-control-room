@@ -28,4 +28,21 @@ describe('HTTP rate-limit baseline contract', () => {
     expect(source).toContain('if (generalRateLimitedRequests.has(req))');
     expect(source).toContain('generalRateLimitedRequests.add(req);');
   });
+
+  it('keeps Control Room static reads outside the API bucket without exempting mutations or APIs', () => {
+    for (const requestPath of [
+      '/control-room',
+      '/control-room/',
+      '/control-room/styles.css',
+      '/control-room/five-screen-shell.js',
+    ]) {
+      expect(shouldApplyGeneralRateLimit({ method: 'GET', path: requestPath })).toBe(false);
+      expect(shouldApplyGeneralRateLimit({ method: 'HEAD', path: requestPath })).toBe(false);
+    }
+
+    expect(shouldApplyGeneralRateLimit({ method: 'POST', path: '/control-room/' })).toBe(true);
+    expect(shouldApplyGeneralRateLimit({ method: 'GET', path: '/projects' })).toBe(true);
+    expect(shouldApplyGeneralRateLimit({ method: 'GET', path: '/health' })).toBe(true);
+  });
+
 });
