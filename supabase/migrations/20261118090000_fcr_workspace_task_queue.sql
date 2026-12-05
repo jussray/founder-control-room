@@ -218,7 +218,7 @@ returns uuid
 language plpgsql
 security invoker
 set search_path = ''
-as $
+as $$
 declare
   v_task_id uuid;
 begin
@@ -261,7 +261,7 @@ begin
   );
   return v_task_id;
 end;
-$;
+$$;
 
 revoke all on function public.claim_due_fcr_workspace_tasks(integer) from public;
 revoke all on function public.complete_fcr_workspace_task_run(uuid,uuid,uuid,uuid,text,text,text,integer) from public;
