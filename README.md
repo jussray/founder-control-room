@@ -1095,3 +1095,7 @@ The authenticated `plan_jpromptos_distribution` tool prepares free-preview outre
 ### Truth Compass Pages bridge (candidate)
 
 The candidate adds only the exact Truth Compass protocol path to the Pages allowlist; the registered client endpoint remains on the API origin. Forwarding is not authorization: the API still requires the separate, project-bound read credential and does not expose writer tools. This candidate is not evidence of production routing or activation.
+
+## PR #841 residual founder security boundaries (source candidate)
+
+The legacy terminal compatibility layer removes `confirmWrite` as an authority signal. Production and Cloudflare provider diagnostics require verified founder authentication before reporting key-presence booleans; the Worker marks its runtime context before loading Express. The current project connection credential detector is retained, and regression coverage rejects raw credentials before database writes. Existing GitHub inbox, notification and Firecrawl scheduled tasks remain intact. These source changes do not grant terminal authority, prove a live deployment or authorize provider mutation.

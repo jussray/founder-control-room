@@ -1104,7 +1104,8 @@
     {
       "path": "src/http/routes/projects.ts",
       "claims": [
-        "`POST /projects/:slug/connections` must reject credential-shaped `config` or `secretRef` with a 400 before any project lookup or `project_connections` write, and the response must not echo the submitted value. It does not redact, migrate, or re-validate existing stored rows."
+        "`POST /projects/:slug/connections` must reject credential-shaped `config` or `secretRef` with a 400 before any project lookup or `project_connections` write, and the response must not echo the submitted value. It does not redact, migrate, or re-validate existing stored rows.",
+        "`src/http/routes/projects.ts` must retain nested credential detection and reject raw secret material before a project connection database write without echoing rejected credentials."
       ]
     },
     {
@@ -1638,6 +1639,36 @@
       "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
       "claims": [
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must enumerate the registered public portfolio MCP bridge paths, require explicit Pages-edge allowlisting aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`, and forbid wildcard `/mcp/portfolio/*` forwarding; source alignment is not live Cloudflare routing or authentication proof."
+      ]
+    },
+    {
+      "path": "src/http/runtimeBoundary.ts",
+      "claims": [
+        "`src/http/runtimeBoundary.ts` must classify Cloudflare Worker execution and both production environment markers as founder-protected diagnostic scope; runtime identity itself never grants authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/debug.ts",
+      "claims": [
+        "`src/http/routes/debug.ts` must require a verified current founder session before exposing key-presence booleans from Cloudflare or Node production; diagnostic responses must never reveal secret values."
+      ]
+    },
+    {
+      "path": "src/worker/cf-entry.ts",
+      "claims": [
+        "`src/worker/cf-entry.ts` must publish Cloudflare Worker runtime identity before asynchronously importing Express, without granting privileged authority or weakening the existing worker handler."
+      ]
+    },
+    {
+      "path": "public/control-room/opaque-session-bootstrap.js",
+      "claims": [
+        "`public/control-room/opaque-session-bootstrap.js` must remove the obsolete confirmWrite browser affordance and strip that non-authorizing boolean from terminal run requests; L99 approval receipts remain server verified."
+      ]
+    },
+    {
+      "path": "docs/LOCAL_WORKSPACE.md",
+      "claims": [
+        "`docs/LOCAL_WORKSPACE.md` must state that write and verify terminal commands require fresh exact-action L99 ApprovalReceipt, never a legacy confirmWrite checkbox."
       ]
     }
   ]
