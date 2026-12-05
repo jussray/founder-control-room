@@ -30,9 +30,10 @@ Read `AGENTS.md`, `.ai/skills/juss-founder-os/SKILL.md`, `docs/GOALFIX_EXECUTION
 Label factual assertions VERIFIED, INFERRED, UNKNOWN, or BLOCKED. If independent provider/runtime readback is unavailable, say so and do not claim launch readiness.
 
 Return only:
+- **OUTCOME:** One of COMPLETE, PARTIALLY_COMPLETE, BLOCKED, or AWAITING_APPROVAL
 - **REALITY:** Current grounded state and exact refs
 - **FIX:** Minimal files changed, if any
-- **PROOF:** Tests, CI, Playwright screenshot/trace, or explicit missing proof
+- **PROOF:** Tests, CI, Playwright screenshot/trace, or explicit missing proof. NOT_RUN and QUEUED are not passing evidence.
 - **RISK:** What remains uncertain or failing
 - **ROLLBACK:** Exact safe reversal
 - **NEXT GATE:** One next founder decision or verification
