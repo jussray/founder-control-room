@@ -919,6 +919,10 @@ PR #1069 changes one line of `.github/workflows/deploy.yml` relative to main: it
 
 `.github/workflows/pr-continuity.yml` now derives the exact-head job name from its event. The `pull_request` run keeps the name `PR Continuity Exact-Head Gate`. The `pull_request_target` copy is labeled as not gating, because it is skipped by its own condition and previously shared the gate's name. Trigger set, job condition, steps, and permissions are unchanged. This is a naming change only; it does not prove exact-head CI for any SHA.
 
+### External site snapshot failure evidence (candidate)
+
+Manual public snapshot dispatches retain independent run-scoped tags rather than sharing a queue that can discard older pending runs. The existing explicit public-publication opt-in remains mandatory. If the capture step fails after writing its sanitized report, the workflow can publish that evidence without turning the capture green; canceled runs and missing reports publish nothing. This is source wiring, not confirmation of a hosted capture or publication.
+
 ### URLFIX destination and artifact guard (2026-11-05)
 
 - `scripts/external-site-snapshot.mjs` now resolves DNS and rejects non-public addresses for the target, every redirect hop and every sub-resource before the browser loads them. Failures abort the request and are recorded as `blockedDestinations`.

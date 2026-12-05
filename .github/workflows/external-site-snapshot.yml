@@ -20,9 +20,8 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: external-site-snapshot
-  cancel-in-progress: false
+# Keep dispatches independent: publication uses a run-scoped tag, and a shared
+# concurrency group can cancel an older pending dispatch even when false is set.
 
 jobs:
   authorize-public-artifacts:
@@ -68,15 +67,25 @@ jobs:
       - name: Install Playwright Chromium
         run: npm i --no-save --no-audit --no-fund playwright@1.61.1 && npx playwright install chromium --with-deps
       - name: Capture snapshot
+        id: capture
         env:
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
         run: node scripts/external-site-snapshot.mjs
       - name: Publish snapshot as an orphan tag
+        # A failed capture can still write a sanitized report. Publication never
+        # changes the capture outcome or runs after a skipped capture.
+        if: ${{ !cancelled() && (steps.capture.outcome == 'success' || steps.capture.outcome == 'failure') }}
         env:
           GH_TOKEN: ${{ github.token }}
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          reports=("$SNAPSHOT_OUT_DIR"/*/report.json)
+          if (( ${#reports[@]} == 0 )); then
+            echo 'No snapshot report to publish.'
+            exit 0
+          fi
           work="$RUNNER_TEMP/snaptag"
           rm -rf "$work" && mkdir -p "$work/snapshots"
           cp -R "$SNAPSHOT_OUT_DIR"/. "$work/snapshots/"

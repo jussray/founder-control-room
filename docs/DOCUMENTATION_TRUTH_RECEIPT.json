@@ -1675,6 +1675,12 @@
       "claims": [
         "`src/lib/__tests__/mediaRouter.test.ts` must assert that media founder-skill evidence accepts the canonical ULTRATHINK/DEVIL version `1.1.0` and rejects version drift."
       ]
+    },
+    {
+      "path": ".github/workflows/external-site-snapshot.yml",
+      "claims": [
+        "The manual snapshot workflow must keep explicit per-run opt-in and public-target validation, preserve independent run-tagged dispatches, and publish only when an attempted capture produced a report; a failed capture remains failed and canceled runs do not publish."
+      ]
     }
   ]
 }

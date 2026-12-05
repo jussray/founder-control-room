@@ -1,5 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { validateTargetUrl, snapshotDirName, sanitizeUrlForReport, sanitizeSnapshotFacts } from '../external-site-snapshot.mjs';
 
 test('accepts a public https URL', () => {
@@ -270,4 +271,16 @@ test('snapshot report strips query strings, fragments, and all page copy', () =>
   assert.equal(serialized.includes('PRIVATE PAGE CONTENT'), false);
   assert.equal(serialized.includes('person@example.com'), false);
   assert.equal(serialized.includes('secret'), false);
+});
+
+test('snapshot dispatches preserve failed report evidence without loosening publication consent', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/external-site-snapshot.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  assert.match(workflow, /publish_public_artifacts:[\s\S]+?default: false/);
+  assert.match(workflow, /needs: authorize-public-artifacts\s+if: \$\{\{ inputs\.publish_public_artifacts == true \}\}/);
+  assert.match(workflow, /name: Capture snapshot\s+id: capture/);
+  assert.match(workflow, /!cancelled\(\) && \(steps\.capture\.outcome == 'success' \|\| steps\.capture\.outcome == 'failure'\)/);
+  assert.doesNotMatch(workflow, /^\s*continue-on-error:/m);
+  assert.ok(workflow.indexOf('No snapshot report to publish.') < workflow.indexOf('git push'));
+  assert.match(workflow, /HEAD:refs\/tags\/snapshots\/\$\{GITHUB_RUN_ID\}/);
 });
