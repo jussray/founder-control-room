@@ -71,6 +71,7 @@ describe("external code-use normalization", () => {
           html_url: "https://github.com/outside-owner/sekret-bip-copy/blob/abcdef1234567890/src/index.ts",
           path: "src/index.ts",
           full_name: "outside-owner/sekret-bip-copy",
+          author: { login: "outside-owner" },
           commit: {
             sha: "abcdef1234567890abcdef1234567890abcdef12",
             html_url: "https://github.com/outside-owner/sekret-bip-copy/commit/abcdef1234567890abcdef1234567890abcdef12",
