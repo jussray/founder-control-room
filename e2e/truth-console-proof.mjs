@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
-import { createBrowserRequestBudget } from './request-budget.mjs';
+import { ensureRateLimitHeadroom } from './rate-limit-headroom.mjs';
 
 const PORT = 8821;
 const BASE_URL = `http://127.0.0.1:${PORT}`;
@@ -25,7 +25,7 @@ const TRUTH_TABS = [
 
 if (existsSync(BRIDGE_FILE)) unlinkSync(BRIDGE_FILE);
 
-const requestBudget = createBrowserRequestBudget();
+
 let rateLimitResponses = 0;
 let failures = 0;
 function assert(condition, message) {
@@ -58,7 +58,8 @@ async function waitForBridge() {
 }
 
 async function openTruthTab(page, tab) {
-  await requestBudget.beforeBurst();
+  const budget = await ensureRateLimitHeadroom(`${BASE_URL}/health`, { minimumRemaining: 70 });
+  if (budget.waited) console.log(`  rate-limit reset before ${tab} browser proof: ${budget.waitedMs}ms`);
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
