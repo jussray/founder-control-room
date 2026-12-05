@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization. This receipt also records the Facebook Page text-only publication boundary and its remaining live-activation requirements.",
+  "purpose": "Record the bounded SYNC Control Room telemetry contract: incomplete snapshots fail closed, stale rendered evidence clears, measured zero remains zero, and VERIFIED runtime identity requires an exact SHA plus build. This source receipt does not prove live provider/runtime parity, credential state, publication, merge, or deployment.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -17,7 +17,8 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state."
+        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state.",
+        "`public/_worker.js` must reject a SYNC control snapshot unless `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` are non-negative safe integers; a `VERIFIED` runtime additionally requires a full 40-character hexadecimal Git SHA and a non-empty build identifier. Incomplete or failed snapshots are no-store blocked/unknown evidence rather than measured zero, while the browser clears stale runtime, continuity, count, and event state on failure. This source contract does not prove a live SYNC deployment or provider/runtime readback."
       ]
     },
     {
