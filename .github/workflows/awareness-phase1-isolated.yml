@@ -28,13 +28,20 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor ef55dc441551de8956f33110e7231fc05c3272f9 "$GITHUB_SHA"
+          git merge-base --is-ancestor 54263ff09fa5c3089312d8f88f84e32381cee5d4 "$GITHUB_SHA"
           printf 'candidate=%s\n' "$GITHUB_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
       - name: Execute signed ledger regressions
         run: node --test test/awareness-envelope.test.mjs test/awareness-ledger.test.mjs test/awareness-gate1.test.mjs
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Verify authenticated MCP scope and build packaging
+        run: |
+          npx --no-install vitest run src/mcp/externalTools.awareness.test.ts src/mcp/externalTools.continuation.test.ts src/http/routes/__tests__/remoteReadMcp.test.ts
+          npm run build
+          node --input-type=module -e "await import('./dist/awareness/read-window.mjs')"
       - name: Use existing Supabase CLI pin
         uses: supabase/setup-cli@v1
         with:
