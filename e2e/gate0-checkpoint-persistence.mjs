@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const BASE = '13faa6a6472ec3ff03936b15160ccce3c400d69c';
 const PROTOCOL = '2026-07-28';
-const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs', 'src/lib/supabaseProjectIdentity.ts', 'src/lib/supabaseClient.ts', 'src/lib/__tests__/supabaseProjectIdentity.test.ts', 'scripts/gate0/preflight.sh', '.env.gate0.example'];
+const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs', 'src/lib/supabaseProjectIdentity.ts', 'src/lib/supabaseClient.ts', 'src/lib/__tests__/supabaseProjectIdentity.test.ts', 'scripts/gate0/preflight.sh', '.env.gate0.example', 'scripts/gate0/ci-local-oauth.mjs', '.github/workflows/gate0-isolated-witness.yml'];
 const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a,b) => a.localeCompare(b)).map(k => [k, canonical(v[k])])) : v;
 const hash = (v) => createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
 
@@ -74,6 +74,9 @@ export async function prove({ projectId, destinationOperator, input, call, readR
   assert.equal(row.invalidated_at, null);
   assert.match(row.proof_cookie, /^[a-f0-9]{64}$/);
   assert.equal(row.execution_state.fingerprint, row.proof_cookie);
+  assert.equal(row.subject_fingerprint, row.execution_state.observation.fingerprint);
+  assert.equal(Date.parse(row.checkpoint_observed_at), Date.parse(input.observation.observedAt));
+  assert.ok(Number.isFinite(Date.parse(row.checkpoint_observed_at)), 'missing persisted observation timestamp');
   assert.equal(row.execution_state.authorizing, false);
   for (const [k,v] of Object.entries(input)) {
     if (k === 'observation') for (const [field,value] of Object.entries(v)) assert.deepEqual(row.execution_state.observation[field], value);
@@ -138,7 +141,7 @@ async function main() {
   };
   const projects = await rest('projects',{select:'id,repo_identifier',slug:'eq.'+projectId});
   assert.equal(projects.length,1); assert.equal(projects[0].repo_identifier.toLowerCase(),'jussray/founder-control-room');
-  const readRows = () => rest('continuity_records',{select:'id,task_id,proof_cookie,execution_state,invalidated_at',project_id:'eq.'+projects[0].id,task_id:'eq.'+taskId});
+  const readRows = () => rest('continuity_records',{select:'id,task_id,proof_cookie,subject_fingerprint,checkpoint_observed_at,execution_state,invalidated_at',project_id:'eq.'+projects[0].id,task_id:'eq.'+taskId});
   const now = Date.now();
   const input = { sourceMode:'chat',taskId,intentRef:'fcr:intents/gate0-persistence',contextRefs:['github:commit-readback'],completedSteps:[],remainingStepIds:['verify'],nextActionRef:'fcr:actions/verify',pendingDecisionRefs:[],observation:{source:'chatgpt',projectSlug:projectId,repositoryFullName:'jussray/founder-control-room',targetBranch:'main',targetSha:BASE,prNumber:null,baseSha:null,headSha:null,scopeFingerprint:null,proofFingerprint:null,reviewFingerprint:null,providerFingerprint:null,runtimeFingerprint:null,authorityFingerprint:null,evidenceRefs:['github:commit-readback'],observedAt:new Date(now).toISOString(),expiresAt:new Date(now+3600000).toISOString(),predecessorFingerprint:null} };
   const dir = mkdtempSync(join(tmpdir(),'fcr-gate0-'));
