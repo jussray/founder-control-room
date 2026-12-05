@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization. This receipt also records the Facebook Page text-only publication boundary and its remaining live-activation requirements. It also records the SYNC Control Room current-telemetry boundary: incomplete snapshots fail closed, stale rendered evidence is cleared, measured zero remains zero, and VERIFIED runtime identity requires an exact SHA plus build.",
+  "purpose": "Record the bounded SYNC Control Room telemetry contract: incomplete snapshots fail closed, stale rendered evidence clears, measured zero remains zero, and VERIFIED runtime identity requires an exact SHA plus build. This source receipt does not prove live provider/runtime parity, credential state, publication, merge, or deployment.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
