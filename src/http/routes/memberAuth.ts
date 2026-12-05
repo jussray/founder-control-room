@@ -81,6 +81,10 @@ const MEMBER_PROVIDERS = { chatgpt: 'custom:chatgpt', google: 'google', apple: '
 type MemberProvider = keyof typeof MEMBER_PROVIDERS;
 const CHATGPT_COOKIE = '__Host-fcr_member_oauth';
 const CHATGPT_TTL_SECONDS = 600;
+// Keep the existing email-session budget intact while bounding OAuth transactions independently.
+const memberOAuthThrottle = rateLimit({
+  windowMs: 15 * 60_000, limit: 10, standardHeaders: true, legacyHeaders: false,
+});
 const memberCallback = (provider: MemberProvider) => CHATGPT_ORIGIN + '/auth/member/' + provider + '/callback';
 type ChatGPTBroker = { url: string; key: string };
 function chatgptBroker(provider: MemberProvider): ChatGPTBroker | null {
@@ -90,7 +94,11 @@ function chatgptBroker(provider: MemberProvider): ChatGPTBroker | null {
   if (!url || !/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url) || !key || key.length < 20) return null;
   return { url, key };
 }
-async function chatgptBrokerRequest(broker: ChatGPTBroker, path: string, body?: unknown, accessToken?: string) {
+function brokerRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown> : null;
+}
+async function chatgptBrokerRequest(broker: ChatGPTBroker, path: string, body?: unknown, accessToken?: string): Promise<Record<string, unknown> | null> {
   const headers: Record<string, string> = { apikey: broker.key, Accept: 'application/json' };
   if (body !== undefined) headers['Content-Type'] = 'application/json';
   if (accessToken) headers.Authorization = 'Bearer ' + accessToken;
@@ -102,14 +110,14 @@ async function chatgptBrokerRequest(broker: ChatGPTBroker, path: string, body?: 
     signal: AbortSignal.timeout(8000),
   });
   if (!response.ok) return null;
-  return await response.json();
+  return brokerRecord(await response.json());
 }
 async function readyChatGPTBroker(provider: MemberProvider): Promise<ChatGPTBroker | null> {
   const broker = chatgptBroker(provider);
   if (!broker) return null;
   try {
     const settings = await chatgptBrokerRequest(broker, '/auth/v1/settings');
-    return settings?.external?.[MEMBER_PROVIDERS[provider]] === true ? broker : null;
+    return brokerRecord(settings?.external)?.[MEMBER_PROVIDERS[provider]] === true ? broker : null;
   } catch { return null; }
 }
 function chatgptOrigin(req: import('express').Request): boolean {
@@ -139,7 +147,7 @@ memberAuthRouter.get(base + '/status', memberSessionReadThrottle, async (_req, r
   chatgptHeaders(res);
   return respondSuccess(res, { available: Boolean(await readyChatGPTBroker(provider)) });
 });
-memberAuthRouter.post(base + '/start', sessionThrottle, async (req, res) => {
+memberAuthRouter.post(base + '/start', memberOAuthThrottle, async (req, res) => {
   chatgptHeaders(res);
   if (!chatgptOrigin(req)) return respondError(res, 403, 'FORBIDDEN', 'Invalid request origin.');
   if (req.body?.consent !== true) return respondError(res, 400, 'BAD_REQUEST', 'Account consent is required.');
@@ -161,7 +169,7 @@ memberAuthRouter.get(base + '/callback', callbackThrottle, onboardingContentSecu
   chatgptHeaders(res);
   return res.type('html').send('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>Member sign-in | Founder Control Room</title><link rel="stylesheet" href="/assets/control-room.css"><script type="module" src="/assets/member-chatgpt-callback.js"></script></head><body><main class="shell callback"><section class="panel"><h1>Completing secure sign-in</h1><p id="chatgpt-status" role="status">Verifying your account.</p><a href="/welcome">Back to welcome</a></section></main></body></html>');
 });
-memberAuthRouter.post(base + '/finish', sessionThrottle, async (req, res) => {
+memberAuthRouter.post(base + '/finish', memberOAuthThrottle, async (req, res) => {
   chatgptHeaders(res);
   if (!chatgptOrigin(req)) return respondError(res, 403, 'FORBIDDEN', 'Invalid request origin.');
   const verifier = readChatGPTPending(req, provider);
@@ -178,8 +186,8 @@ memberAuthRouter.post(base + '/finish', sessionThrottle, async (req, res) => {
     if (typeof token !== 'string' || !token || token.length > 16384) return respondError(res, 401, 'UNAUTHENTICATED', 'Sign-in could not be verified.');
     const user = await chatgptBrokerRequest(broker, '/auth/v1/user', undefined, token);
     const identity = verifiedIdentity(user);
-    if (!identity || typeof user?.email_confirmed_at !== 'string' || !user.email_confirmed_at ||
-        !Array.isArray(user.identities) || !user.identities.some((item: { provider?: unknown }) => item?.provider === MEMBER_PROVIDERS[provider])) {
+    if (!identity || !user || typeof user.email_confirmed_at !== 'string' || !user.email_confirmed_at ||
+        !Array.isArray(user.identities) || !user.identities.some((item: unknown) => brokerRecord(item)?.provider === MEMBER_PROVIDERS[provider])) {
       return respondError(res, 401, 'UNAUTHENTICATED', 'Sign-in could not be verified.');
     }
     if (await isFounder(identity.email)) return respondError(res, 403, 'FORBIDDEN', 'Use founder sign-in for this account.');
