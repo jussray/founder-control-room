@@ -12,7 +12,8 @@ import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
-import { handleScheduledFailureReceiptIngest } from './routes/scheduledFailureReceipts.js';
+import { createScheduledFailureReceiptIngestHandler } from './routes/scheduledFailureReceipts.js';
+import type { ScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
 import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
@@ -178,9 +179,14 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
+  /** Explicit server-owned persistence adapter for scheduled-failure evidence. */
+  scheduledFailureReceiptStore?: ScheduledFailureReceiptStore;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
+  const scheduledFailureReceiptIngest = createScheduledFailureReceiptIngestHandler({
+    store: options.scheduledFailureReceiptStore,
+  });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -227,7 +233,7 @@ export function createServer(options: CreateServerOptions = {}) {
     '/ingest/scheduled-failure-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '8kb' }),
-    handleScheduledFailureReceiptIngest,
+    scheduledFailureReceiptIngest,
   );
   app.post(
     '/ingest/jusspay-receipts',
