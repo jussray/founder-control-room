@@ -75,6 +75,14 @@ beforeAll(async () => {
     }
 
     if (body.method === "tools/call") {
+      if (body.params?.name === "search_failure") {
+        res.end(JSON.stringify({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: { isError: true, content: [{ type: "text", text: "synthetic-private-provider-detail" }] },
+        }));
+        return;
+      }
       if (body.params?.name === "oversized") {
         res.write(`{"jsonrpc":"2.0","id":"${body.id}","result":{"text":"`);
         for (let index = 0; index < 17; index += 1) {
@@ -123,8 +131,8 @@ function definition(): McpServerDefinition {
   };
 }
 
-function client(): McpHttpClient {
-  return new McpHttpClient(definition(), {
+function client(id = "test"): McpHttpClient {
+  return new McpHttpClient({ ...definition(), id }, {
     NODE_ENV: "test",
     MCP_TEST_URL: endpoint,
     MCP_REQUEST_TIMEOUT_MS: "5000",
@@ -156,5 +164,22 @@ describe("McpHttpClient", () => {
     await expect(client().callTool("oversized", {})).rejects.toThrow(
       /MCP response exceeded 1000000 bytes/,
     );
+  });
+});
+
+describe("Exa tool failure boundary", () => {
+  it("rejects HTTP 200 tool errors without forwarding provider details", async () => {
+    await expect(client("exa").callTool("search_failure", {}))
+      .rejects.toThrow(/^MCP exa tool reported failure$/);
+  });
+
+  it("preserves successful Exa results", async () => {
+    await expect(client("exa").callTool("search_code", {}))
+      .resolves.toEqual({ content: [{ type: "text", text: "ok" }] });
+  });
+
+  it("does not change other providers' existing result handling", async () => {
+    await expect(client().callTool("search_failure", {}))
+      .resolves.toMatchObject({ isError: true });
   });
 });

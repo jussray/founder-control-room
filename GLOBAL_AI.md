@@ -342,3 +342,5 @@ This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementa
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+Treat the Launch72 temporary preflight as exact-SHA evidence only. Preserve native founder and deployment approvals, and do not enable enforcement against rules that require post-deployment or PR-only checks to pass on main first.
