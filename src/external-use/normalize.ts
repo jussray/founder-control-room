@@ -378,7 +378,8 @@ export function renderExternalUseDigest(options: {
   warnings?: string[];
 }): { subject: string; html: string; text: string } {
   const incomplete = Boolean(options.warnings?.length);
-  const coverageNotice = "Coverage incomplete: one or more public evidence providers did not return a complete result.";\n  const scopeNotice = "Scope: public evidence only. Private or unindexed use is not observable; zero tracked results do not establish absence of external use.";
+  const coverageNotice = "Coverage incomplete: one or more public evidence providers did not return a complete result.";
+  const scopeNotice = "Scope: public evidence only. Private or unindexed use is not observable; zero tracked results do not establish absence of external use.";
   const subject = "[Founder Control Room] External code-use ledger: " + options.newItemCount +
     " new / " + options.items.length + " tracked" + (incomplete ? " [COVERAGE INCOMPLETE]" : "");
   const warningText = options.warnings?.length
@@ -425,7 +426,7 @@ export function renderExternalUseDigest(options: {
 
   return {
     subject,
-    text: "Founder Control Room external code-use ledger\nGenerated: " + options.generatedAt +
+    text: "Founder Control Room external code-use ledger\n" + scopeNotice + "\nGenerated: " + options.generatedAt +
       "\nNew: " + options.newItemCount + "\nTracked: " + options.items.length +
       warningText + (incomplete ? "\n" + coverageNotice : "") + "\n\n" + textItems,
     html: '<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.45;color:#202033;max-width:760px;margin:auto;padding:20px">' +
@@ -433,7 +434,8 @@ export function renderExternalUseDigest(options: {
       "<p>Generated " + escapeHtml(options.generatedAt) + " · " + options.newItemCount +
       " new · " + options.items.length + " tracked</p>" +
       warnings +
-      "<p>" + escapeHtml(scopeNotice) + "</p>" +\n      (incomplete ? "<p><strong>" + escapeHtml(coverageNotice) + "</strong></p>" : "") +
+      "<p>" + escapeHtml(scopeNotice) + "</p>" +
+      (incomplete ? "<p><strong>" + escapeHtml(coverageNotice) + "</strong></p>" : "") +
       htmlItems + "</body></html>",
   };
 }
