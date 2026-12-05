@@ -408,3 +408,7 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+## Deploy/publication authority split
+
+Canonical Deploy may execute its separately approved production scope and retain verified Proof-of-Ship evidence for founder review, but `PUBLISH_ALLOWED=false` and no publication transport/grant secret is injected into that job. Publishing requires separate approval and provider readback.

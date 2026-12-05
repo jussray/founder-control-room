@@ -1105,3 +1105,11 @@ The portfolio registry records planned Apple App Store and Google Play distribut
 ## Required executed-test proof — #950 narrowed reconciliation
 
 The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.
+
+## Manual read-only production identity witness
+
+`.github/workflows/exact-sha-production-witness.yml` is a manual `contents: read` observation lane. It requires trusted current-main SHA equality and compares the already-deployed Worker, public proxy and browser via `e2e/production-release-sha.spec.ts`. Mismatch fails closed. It cannot deploy, publish, bill, mutate providers, access secrets or authorize merge.
+
+## Deploy versus publication authority
+
+Canonical Deploy verifies and retains Proof-of-Ship evidence for founder review with `PUBLISH_ALLOWED=false` and no publication transport or grant secret injection. Deployment approval cannot schedule or publish content; that requires separate exact reviewed-content authority and provider/outcome evidence.
