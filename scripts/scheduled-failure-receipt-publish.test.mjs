@@ -11,3 +11,16 @@ test('keeps historical and superseded attempts as evidence',()=>{assert.equal(bu
 test('invalid identity fails closed',()=>{assert.throws(()=>buildScheduledFailureReceiptEnvelope({...run,id:0},classification,'b'.repeat(40)),/INVALID_EVENT_IDENTITY/);assert.throws(()=>buildScheduledFailureReceiptEnvelope({...run,conclusion:'success'},classification,'b'.repeat(40)),/INVALID_RUN_CONCLUSION/);});
 test('publishes through GitHub OIDC and fixed FCR ingress',async()=>{const calls=[];const fetchImpl=async(url,options={})=>{calls.push({url:String(url),options});if(calls.length===1)return new Response(JSON.stringify({value:'oidc-token'}),{status:200,headers:{'content-type':'application/json'}});return new Response(JSON.stringify({accepted:true,duplicate:false,storage:'stored'}),{status:201,headers:{'content-type':'application/json'}});};const result=await publishScheduledFailureReceipt({eventRun:run,classification,classifierSha:'b'.repeat(40),requestUrl:'https://actions.example/token?x=1',requestToken:'request-token',fetchImpl});assert.deepEqual(result,{persisted:true,duplicate:false,storage:'stored'});assert.match(calls[0].url,/audience=https%3A%2F%2Fapi\.foundercontrolroom\.org%2Fingest%2Fscheduled-failure-receipts/);assert.equal(calls[0].options.headers.authorization,'Bearer request-token');assert.equal(calls[1].url,SCHEDULED_FAILURE_INGEST_URL);assert.equal(calls[1].options.headers.authorization,'Bearer oidc-token');});
 test('workflow never exposes database credentials',()=>{const workflow=readFileSync(new URL('../.github/workflows/scheduled-failure-classification.yml',import.meta.url),'utf8');assert.match(workflow,/id-token:\s*write/);assert.match(workflow,/scheduled-failure-receipt-publish\.mjs/);assert.doesNotMatch(workflow,/SUPABASE_SERVICE_ROLE_KEY|DATABASE_URL|SUPABASE_DB_URL/);});
+test('blocked disposition does not request OIDC or call FCR',async()=>{
+  let calls=0;
+  const result=await publishScheduledFailureReceipt({
+    eventRun:run,
+    classification:{disposition:'evidence-missing'},
+    classifierSha:'b'.repeat(40),
+    requestUrl:'https://actions.example/token',
+    requestToken:'request-token',
+    fetchImpl:async()=>{calls+=1;throw new Error('network must not be called');},
+  });
+  assert.deepEqual(result,{persisted:false,reason:'non_persistable_disposition'});
+  assert.equal(calls,0);
+});
