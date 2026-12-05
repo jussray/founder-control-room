@@ -21,26 +21,48 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(buildScript).toContain("resolve(repositoryRoot, 'public')");
     expect(buildScript).toContain("resolve(repositoryRoot, 'dist-pages')");
     expect(buildScript).toContain("'_worker.js'");
+    expect(buildScript).toContain("'control-room/friend-intake.html'");
+    expect(buildScript).toContain("'control-room/friend-intake.js'");
+    expect(buildScript).toContain("'control-room/friend-intake.css'");
     expect(buildScript).toContain("'portable-founder-console/index.html'");
   });
 
-  it('provides a five-screen public front door into the founder-authenticated app', () => {
+  it('provides the approved-mockup-v3 User/Founder public front door into the founder-authenticated app', () => {
     const landing = read('public/index.html');
     const app = read('public/control-room/index.html');
     const bootstrap = read('public/control-room/opaque-session-bootstrap.js');
 
     expect(landing).toContain('<link rel="canonical" href="https://www.foundercontrolroom.org/" />');
-    expect(landing).toContain('href="https://www.foundercontrolroom.org/control-room/"');
-    expect(landing).toContain('href="https://www.foundercontrolroom.org/guardrails"');
-    expect(landing).toContain('href="/control-room/" data-founder-start="authenticated"');
-    expect(landing).toContain('data-bottom-nav="five-screen"');
-    for (const screen of ['home', 'control-room', 'chief', 'promptos', 'proof']) {
-      expect(landing).toContain(`data-public-screen="${screen}"`);
-      expect(landing).toContain(`data-nav-screen="${screen}"`);
-    }
-    expect(landing).toContain('Chief turns founder intent into governed execution.');
-    expect(landing).toContain('PromptOS is an intention compiler.');
-    expect(landing).toContain('Private projects, approvals, credentials, and operating evidence stay behind product authentication.');
+    expect(landing).toContain('data-fcr-visual="approved-mockup-v3"');
+    expect(landing).toContain('<div class="wrap" id="top">');
+    expect((landing.match(/<main>/g) ?? [])).toHaveLength(1);
+    expect(landing).toContain('id="community-f" aria-labelledby="founder-community-title"');
+    expect(landing).toContain('<h3 id="founder-community-title">Founder Community</h3>');
+    expect(landing).toContain('<script src="/fcr-public-tabs.js" defer></script>');
+    // CSP remains strict: no inline script tags, including JSON-LD.
+    expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
+    expect(landing).toContain('<link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />');
+    const graph = JSON.parse(read('public/site-identity.json')) as {
+      '@context': string;
+      '@graph': Array<{ '@type': string }>;
+    };
+    expect(graph['@context']).toBe('https://schema.org');
+    expect(graph['@graph'].map(item => item['@type'])).toEqual(['Organization', 'WebSite']);
+    const tabController = read('public/fcr-public-tabs.js');
+    expect(tabController).toContain("addEventListener('keydown'");
+    expect(tabController).toContain("addEventListener('hashchange'");
+    expect(read('public/_headers')).toContain("script-src 'self'");
+    expect(landing).not.toContain('data-fcr-visual="founder-os-v2"');
+    expect(landing).toContain('Back Founders');
+    expect(landing).toContain('Same truth. Higher outcomes');
+    expect(landing).toContain('href="/welcome"');
+    expect(landing).not.toContain('href="/control-room/"');
+    expect(landing).toContain('Only verified founders can open private project controls');
+    expect(landing).toContain('Private projects are not listed on this public page');
+    expect(landing).not.toContain('<strong>Chief AI Prompt Machine</strong>');
+    expect(landing).not.toContain('<strong>StoryEngine</strong>');
+    expect(landing).toContain('Sign in to view');
+    expect(landing).toContain('Live reads only');
     expect(app).toContain('src="/control-room/opaque-session-bootstrap.js"');
     expect(app).not.toContain('src="/control-room/app.js"');
     expect(bootstrap).toContain("await import('/control-room/app.js')");
@@ -68,6 +90,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('Create / Add to Project');
     expect(app).toContain('Consistent output becomes the next Chat prompt');
     expect(app).toContain('src="/control-room/stack-router.js"');
+    expect(app).toContain('href="/control-room/friend-intake.html"');
+    expect(app).toContain('Friend Intake · mirror + one move');
+    expect(stackRouter).toContain("refreshFriendIntakeAvailability");
 
     expect(stackRouter).toContain("const PENDING_TAB_KEY = 'fcr_pending_tab'");
     expect(stackRouter).toContain("'terminal'");
@@ -93,7 +118,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('Content manager');
     expect(contentManager).toContain('Workflow content lifecycle');
     expect(contentManager).toContain('Proof → draft → review → approval → schedule → publish → metrics');
-    expect(contentManager).toContain('First-party LinkedIn publish capability implemented');
+    expect(contentManager).toContain('First-party LinkedIn, X, and Facebook Page text capabilities implemented');
+    expect(contentManager).toContain('data-first-party-facebook-capability="implemented"');
+    expect(contentManager).toContain('Facebook is text-only');
     expect(contentManager).toContain('Temporal truth UNKNOWN until execution');
     expect(contentManager).toContain('Capability is not publication proof.');
     expect(contentManager).toContain('chief-ai/founder-content-proposal');

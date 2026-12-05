@@ -19,13 +19,19 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   pinned-runtime:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Check out exact head
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
 
       - name: Verify immutable head
         shell: bash
@@ -40,7 +46,7 @@ jobs:
           bash scripts/verify-n8n-runtime-compat.sh | tee n8n-runtime-compat-receipt.json
 
       - name: Upload runtime receipt
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: n8n-runtime-compat-${{ github.sha }}
           path: n8n-runtime-compat-receipt.json

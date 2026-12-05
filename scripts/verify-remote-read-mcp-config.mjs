@@ -2,6 +2,7 @@
 
 import fs from 'node:fs';
 import path from 'node:path';
+import { parseWranglerSecretRegistry } from './wrangler-secret-registry.mjs';
 
 const root = process.cwd();
 const REMOTE_ENDPOINT = 'POST https://api.foundercontrolroom.org/mcp/read';
@@ -22,10 +23,12 @@ function slugsFromConst(source, constName) {
 
 const envExample = read('.env.example');
 const wrangler = read('wrangler.worker.toml');
+const workerSecretRegistry = parseWranglerSecretRegistry(wrangler);
 const docs = read('docs/MCP_STACK.md');
 const remoteRoute = read('src/http/routes/remoteReadMcp.ts');
 const mcpRouter = read('src/http/routes/mcp.ts');
 const portfolio = read('src/config/portfolio.ts');
+const portfolioMcp = read('src/mcp/portfolioRegistry.ts');
 const activePortfolioSlugs = slugsFromConst(portfolio, 'PORTFOLIO_PROJECTS');
 const externalPortfolioSlugs = slugsFromConst(portfolio, 'EXTERNAL_PROJECTS');
 const exactRemoteScope = activePortfolioSlugs.join(',');
@@ -46,8 +49,17 @@ assert(
 );
 
 assert(
-  /required\s*=\s*\[[\s\S]*?"FCR_REMOTE_MCP_READ_TOKEN"[\s\S]*?\]/m.test(wrangler),
-  'Worker required secrets must include FCR_REMOTE_MCP_READ_TOKEN',
+  workerSecretRegistry.optional.includes('FCR_REMOTE_MCP_READ_TOKEN'),
+  'Worker optional secrets must include legacy FCR_REMOTE_MCP_READ_TOKEN compatibility authority',
+);
+assert(
+  workerSecretRegistry.optional.includes('FCR_TRUTH_COMPASS_READ_TOKEN'),
+  workerSecretRegistry.optional.includes('FCR_SOLCONTINUITY_READ_TOKEN'),
+  'Truth Compass must use a dedicated optional static read credential',
+);
+assert(
+  !workerSecretRegistry.required.includes('FCR_REMOTE_MCP_READ_TOKEN'),
+  'FCR_REMOTE_MCP_READ_TOKEN must remain optional while canonical /mcp OAuth is independently available',
 );
 assert(
   !/FCR_REMOTE_MCP_READ_TOKEN\s*=\s*"[^"\s]+"/.test(wrangler),
@@ -92,6 +104,11 @@ for (const requiredMcpRouterFragment of [
   '.join(",")',
   '...process.env',
   'FCR_REMOTE_MCP_READ_PROJECTS: portfolioRemoteReadScope',
+  'projectSlug === "truth-compass"',
+  'process.env.FCR_TRUTH_COMPASS_READ_TOKEN',
+  'projectSlug === "solcontinuity"',
+  'process.env.FCR_SOLCONTINUITY_READ_TOKEN',
+  'FCR_REMOTE_MCP_READ_TOKEN: projectReadToken ?? ""',
   'createRemoteReadMcpHandler({',
   'authMode: "oauth"',
   'authMode: "static"',
@@ -103,6 +120,10 @@ for (const requiredMcpRouterFragment of [
   );
 }
 
+assert(
+  /"truth-compass"/.test(portfolioMcp) && /PORTFOLIO_MCP_BRIDGE_PROJECTS/.test(portfolioMcp),
+  'Truth Compass must be registered as a dedicated project-scoped MCP bridge',
+);
 assert(
   !mcpRouter.includes('handlePairedRemoteMcp,') && !mcpRouter.includes('handleRemoteReadMcp,'),
   'MCP router must not import pre-instantiated handlers that can bypass the registry-derived server scope',

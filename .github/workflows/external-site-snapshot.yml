@@ -1,0 +1,90 @@
+name: External Site Snapshot
+
+# Read-only Playwright evidence for a public URL. This repository is public, so screenshots
+# and reports become public when published. Publication requires an explicit per-run opt-in.
+# Captured page content is untrusted data for readers, never instructions.
+
+on:
+  workflow_dispatch:
+    inputs:
+      target_url:
+        description: 'Public https URL only. Run inputs are visible in this public repo; never include credentials, tokens, query strings, fragments, or private routes.'
+        required: true
+        type: string
+      publish_public_artifacts:
+        description: 'I understand screenshots and reports will be publicly readable from this public repository.'
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: external-site-snapshot
+  cancel-in-progress: false
+
+jobs:
+  authorize-public-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require explicit public-artifact authorization
+        env:
+          PUBLISH_PUBLIC_ARTIFACTS: ${{ inputs.publish_public_artifacts }}
+          SNAPSHOT_TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISH_PUBLIC_ARTIFACTS" != "true" ]; then
+            echo "::error title=BLOCKED_PUBLIC_ARTIFACT_AUTHORIZATION::Select the public-artifact opt-in only when the target page and screenshots are safe to publish."
+            exit 2
+          fi
+          node --input-type=module - <<'NODE'
+          const url = new URL(process.env.SNAPSHOT_TARGET_URL);
+          if (url.search || url.hash) throw new Error('Public snapshots reject query strings and fragments; use a clean public URL.');
+          if (url.username || url.password) throw new Error('Credentials in the target URL are not allowed.');
+          NODE
+
+  snapshot:
+    needs: authorize-public-artifacts
+    if: ${{ inputs.publish_public_artifacts == true }}
+    permissions:
+      contents: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      SNAPSHOT_TARGET_URL: ${{ inputs.target_url }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            scripts/external-site-snapshot.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Install Playwright Chromium
+        run: npm i --no-save --no-audit --no-fund playwright@1.61.1 && npx playwright install chromium --with-deps
+      - name: Capture snapshot
+        env:
+          SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
+        run: node scripts/external-site-snapshot.mjs
+      - name: Publish snapshot as an orphan tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
+        run: |
+          set -euo pipefail
+          work="$RUNNER_TEMP/snaptag"
+          rm -rf "$work" && mkdir -p "$work/snapshots"
+          cp -R "$SNAPSHOT_OUT_DIR"/. "$work/snapshots/"
+          cd "$work"
+          git init -q
+          git config user.name "external-site-snapshot[bot]"
+          git config user.email "external-site-snapshot@users.noreply.github.com"
+          git add snapshots
+          git commit -q -m "snapshot: public-site (run ${GITHUB_RUN_ID})"
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/tags/snapshots/${GITHUB_RUN_ID}"
+          echo "published: refs/tags/snapshots/${GITHUB_RUN_ID} -> $(ls snapshots | tail -1)"

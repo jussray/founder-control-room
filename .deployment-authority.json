@@ -1,7 +1,0 @@
-{
-  "version": 1,
-  "policy": "unknown-paths-invalidate-candidate",
-  "safe_drift_globs": [
-    "docs/**"
-  ]
-}

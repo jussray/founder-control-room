@@ -60,6 +60,42 @@ describe('project evidence tool', () => {
 });
 
 describe('OpenAI project evidence agent', () => {
+  it('redacts provider response bodies and transport exception details', async () => {
+    const privateMarker = 'PRIVATE_PROMPT_AND_SECRET_MARKER';
+    const providerFailure = vi.fn(async () => new Response(JSON.stringify({
+      error: { message: privateMarker },
+    }), { status: 401, headers: { 'content-type': 'application/json' } }));
+    const providerRun = createProjectEvidenceAgent({
+      env: { OPENAI_API_KEY: 'test-key' },
+      fetchFn: providerFailure as unknown as typeof fetch,
+    });
+
+    await expect(providerRun({
+      goal: 'Find the launch blocker',
+      repository: 'jussray/founder-control-room',
+      ref: 'main',
+      environment: 'canonical production',
+    })).rejects.toMatchObject({
+      message: 'OpenAI request failed with status 401',
+      code: 'OPENAI_HTTP_ERROR',
+      status: 401,
+    });
+
+    const transportFailure = vi.fn(async () => { throw new Error(privateMarker); });
+    const transportRun = createProjectEvidenceAgent({
+      env: { OPENAI_API_KEY: 'test-key' },
+      fetchFn: transportFailure as unknown as typeof fetch,
+    });
+    await expect(transportRun({
+      goal: 'Find the launch blocker',
+      repository: 'jussray/founder-control-room',
+      ref: 'main',
+      environment: 'canonical production',
+    })).rejects.toMatchObject({
+      message: 'OpenAI project evidence audit failed',
+      code: 'OPENAI_REQUEST_FAILED',
+    });
+  });
   it('executes only the read-only evidence function and replays its output before the final answer', async () => {
     const bodies: Array<Record<string, unknown>> = [];
     const fetchFn = vi.fn(async (_url: string | URL | Request, init?: RequestInit) => {
@@ -94,7 +130,7 @@ describe('OpenAI project evidence agent', () => {
     });
 
     const run = createProjectEvidenceAgent({
-      env: { OPENAI_API_KEY: 'test-key', FCR_EVIDENCE_AGENT_MODEL: 'gpt-5.6-sol' },
+      env: { OPENAI_API_KEY: 'test-key', FCR_EVIDENCE_AGENT_MODEL: 'gpt-4o-mini' },
       fetchFn: fetchFn as unknown as typeof fetch,
       providerFactory: () => fakeProvider(),
     });
@@ -108,7 +144,7 @@ describe('OpenAI project evidence agent', () => {
 
     expect(result).toMatchObject({
       provider: 'openai',
-      model: 'gpt-5.6-sol',
+      model: 'gpt-4o-mini',
       responseId: 'resp_final',
       storedByProvider: false,
       toolRounds: 1,
@@ -117,7 +153,7 @@ describe('OpenAI project evidence agent', () => {
 
     expect(bodies).toHaveLength(2);
     expect(bodies[0]).toMatchObject({
-      model: 'gpt-5.6-sol',
+      model: 'gpt-4o-mini',
       store: false,
       parallel_tool_calls: false,
       include: ['reasoning.encrypted_content'],

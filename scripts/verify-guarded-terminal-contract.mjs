@@ -1,9 +1,15 @@
 import {readFile} from 'node:fs/promises';
+import { Script } from 'node:vm';
+import { extractSingleInlineScript } from './extract-single-inline-script.mjs';
 
 const files = {
+  claudeSettings: await readFile(new URL('../.claude/settings.json', import.meta.url), 'utf8'),
+  claudeTemporaryPermissions: await readFile(new URL('../.claude/temporary-permissions.json', import.meta.url), 'utf8'),
   mission: await readFile(new URL('../src/controllers/MissionController.ts', import.meta.url), 'utf8'),
   approvals: await readFile(new URL('../src/http/routes/approvals.ts', import.meta.url), 'utf8'),
   terminalRoute: await readFile(new URL('../src/http/routes/terminal.ts', import.meta.url), 'utf8'),
+  workspaceUi: await readFile(new URL('../public/control-room/github-workspace.html', import.meta.url), 'utf8'),
+  mainUi: await readFile(new URL('../public/control-room/app.js', import.meta.url), 'utf8'),
   runner: await readFile(new URL('../src/terminal/runner.ts', import.meta.url), 'utf8'),
   registry: await readFile(new URL('../src/terminal/registry.ts', import.meta.url), 'utf8'),
   githubProvider: await readFile(new URL('../src/providers/GitHubProvider.ts', import.meta.url), 'utf8'),
@@ -12,11 +18,6 @@ const files = {
   localWorkspace: await readFile(new URL('../scripts/verify-local-workspace.mjs', import.meta.url), 'utf8'),
   localWorkspaceDocs: await readFile(new URL('../docs/LOCAL_WORKSPACE.md', import.meta.url), 'utf8'),
   localWorkspaceUx: await readFile(new URL('../docs/product-design/LOCAL_WORKSPACE_MISSION_UX.md', import.meta.url), 'utf8'),
-  claudeSettings: await readFile(new URL('../.claude/settings.json', import.meta.url), 'utf8'),
-  claudeTemporaryPermissions: await readFile(
-    new URL('../.claude/temporary-permissions.json', import.meta.url),
-    'utf8',
-  ),
   migration: await readFile(
     new URL('../supabase/migrations/20260718032552_guarded_terminal_and_schema_reconciliation.sql', import.meta.url),
     'utf8',
@@ -46,64 +47,59 @@ function forbidText(label, source, forbidden) {
   }
 }
 
-function parseJson(label, source) {
-  try {
-    return JSON.parse(source);
-  } catch (error) {
-    failures.push(`${label}: invalid JSON (${error instanceof Error ? error.message : String(error)})`);
-    return null;
+function checkClaudePermissionExpiry(settings, ledger, now) {
+  const problems = [];
+  const {allow, deny} = settings?.permissions ?? {};
+  const isRuleList = (value) => Array.isArray(value) && value.every((rule) => typeof rule === 'string' && rule.trim());
+  if (!isRuleList(allow) || !isRuleList(deny)) {
+    return ['Claude settings: malformed allow or deny rule list'];
   }
+  const directMainPush = 'Bash(git push origin main)';
+  if (allow.includes(directMainPush) || !deny.includes(directMainPush)) {
+    problems.push('Claude settings: direct push to main must be denied and never allowed');
+  }
+  if (!Array.isArray(ledger?.temporaryPermissions)) {
+    return [...problems, 'Claude temporary permissions: missing or malformed ledger'];
+  }
+  for (const [index, permission] of ledger.temporaryPermissions.entries()) {
+    const {toolRule, expiresAt} = permission ?? {};
+    const expiresMs = typeof expiresAt === 'string' ? Date.parse(expiresAt) : NaN;
+    if (typeof toolRule !== 'string' || !toolRule.trim() ||
+        !Number.isFinite(expiresMs) || new Date(expiresMs).toISOString().replace('.000Z', 'Z') !== expiresAt.replace('.000Z', 'Z')) {
+      problems.push('Claude temporary permissions: malformed rule or noncanonical UTC expiry');
+      continue;
+    }
+    if (expiresMs <= now && allow.includes(toolRule)) {
+      problems.push(`Claude settings: expired temporary permission remains allowed at ledger entry ${index + 1}`);
+    }
+  }
+  return problems;
 }
 
-const claudeSettings = parseJson('Claude settings', files.claudeSettings);
-const claudeTemporaryPermissions = parseJson(
-  'Claude temporary permissions',
-  files.claudeTemporaryPermissions,
-);
+try {
+  failures.push(...checkClaudePermissionExpiry(
+    JSON.parse(files.claudeSettings),
+    JSON.parse(files.claudeTemporaryPermissions),
+    Date.now(),
+  ));
+} catch {
+  failures.push('Claude permission settings or ledger is not parseable JSON');
+}
 
-if (claudeSettings && claudeTemporaryPermissions) {
-  const allow = Array.isArray(claudeSettings.permissions?.allow)
-    ? claudeSettings.permissions.allow
-    : [];
-  const deny = Array.isArray(claudeSettings.permissions?.deny)
-    ? claudeSettings.permissions.deny
-    : [];
-  const directMainPushRule = 'Bash(git push origin main)';
-
-  if (allow.includes(directMainPushRule)) {
-    failures.push('Claude settings: direct push to main must not be allowed');
-  }
-  if (!deny.includes(directMainPushRule)) {
-    failures.push('Claude settings: direct push to main must remain explicitly denied');
-  }
-
-  const temporaryPermissions = Array.isArray(claudeTemporaryPermissions.temporaryPermissions)
-    ? claudeTemporaryPermissions.temporaryPermissions
-    : [];
-  const now = Date.now();
-
-  for (const permission of temporaryPermissions) {
-    if (!permission || typeof permission !== 'object') {
-      failures.push('Claude temporary permissions: malformed permission entry');
-      continue;
-    }
-
-    const {toolRule, expiresAt, id} = permission;
-    if (typeof toolRule !== 'string' || !toolRule) {
-      failures.push(`Claude temporary permissions: ${id ?? 'unknown'} missing toolRule`);
-      continue;
-    }
-    if (typeof expiresAt !== 'string' || Number.isNaN(Date.parse(expiresAt))) {
-      failures.push(`Claude temporary permissions: ${id ?? toolRule} has invalid expiresAt`);
-      continue;
-    }
-
-    if (Date.parse(expiresAt) <= now && allow.includes(toolRule)) {
-      failures.push(
-        `Claude settings: expired temporary permission ${id ?? toolRule} is still allowed`,
-      );
-    }
-  }
+// Exercise the same gate in this existing check, without adding a duplicate job.
+const permissionFixture = {
+  temporaryPermissions: [{toolRule: 'synthetic fixture rule', expiresAt: '2026-07-20T18:50:00Z'}],
+};
+const beforeFixtureExpiry = Date.parse('2026-07-20T18:49:59Z');
+const atFixtureExpiry = beforeFixtureExpiry + 1000;
+const fixtureSettings = {permissions: {allow: ['synthetic fixture rule'], deny: ['Bash(git push origin main)']}};
+if (checkClaudePermissionExpiry(fixtureSettings, permissionFixture, beforeFixtureExpiry).length !== 0 ||
+    !checkClaudePermissionExpiry(fixtureSettings, permissionFixture, atFixtureExpiry).some((problem) =>
+      problem.includes('expired temporary permission remains allowed')) ||
+    !checkClaudePermissionExpiry(fixtureSettings, {temporaryPermissions: [{toolRule: 'synthetic fixture rule', expiresAt: 'not a date'}]}, atFixtureExpiry).length ||
+    !checkClaudePermissionExpiry(fixtureSettings, {}, atFixtureExpiry).length ||
+    !checkClaudePermissionExpiry({permissions: {allow: [], deny: []}}, permissionFixture, atFixtureExpiry).length) {
+  failures.push('Claude permission expiry regression fixtures did not enforce the contract');
 }
 
 requireText('MissionController', files.mission, 'branch_ref');
@@ -123,6 +119,35 @@ requireText('Approvals', files.approvals, 'ACTION_AUDIT_INCOMPLETE');
 forbidText('Approvals', files.approvals, 'connection_config');
 forbidText('Approvals', files.approvals, "eq('provider'");
 forbidText('Approvals', files.approvals, 'branch_name');
+
+// The founder's actual GitHub workbench must be reachable and mission-scoped.
+// This verifies source wiring, not production browser/runtime success.
+requireText('FCR sidebar workspace navigation', files.mainUi, "['Build · GitHub', '/control-room/github-workspace.html']");
+requireText('Portfolio-specific workspace deep link', files.mainUi, '/control-room/github-workspace.html?project=${encodeURIComponent(p.slug)}');
+requireText('Workspace mission-branch patch endpoint', files.workspaceUi, '/approvals/${encodeURIComponent(missionId)}/patch');
+requireText('Workspace patch request idempotency', files.workspaceUi, 'body: JSON.stringify({ idempotencyKey, message, changes })');
+requireText('Workspace patch UUID without guessing', files.workspaceUi, 'crypto.randomUUID()');
+requireText('Workspace stable retry proposal', files.workspaceUi, 'pendingPatch?.signature !== signature');
+requireText('Workspace idempotent readback', files.workspaceUi, "data.result && typeof data.result === 'object'");
+requireText('Workspace concurrent double-click guard', files.workspaceUi, 'if (patchInFlight) return;');
+requireText('Workspace project source read', files.workspaceUi, '/projects/${slug}/file?');
+requireText('Workspace guarded command discovery', files.workspaceUi, '/terminal/${encodeURIComponent(slug)}/commands');
+requireText('Workspace guarded command run', files.workspaceUi, '/terminal/${encodeURIComponent(slug)}/run');
+requireText('Workspace exact-head input', files.workspaceUi, 'id="terminal-head"');
+requireText('Workspace require read risk', files.workspaceUi, "cmd.risk === 'read'");
+requireText('Workspace deny write confirmation', files.workspaceUi, 'confirmWrite: false');
+requireText('Workspace project-slug validation', files.workspaceUi, "test(linkedProject)");
+requireText('Workspace browser session', files.workspaceUi, "credentials: 'same-origin'");
+requireText('Workspace command bridge link', files.workspaceUi, '/control-room/command-bridge.html');
+requireText('Workspace L99 scope note', files.workspaceUi, 'separately approved L99 sandbox');
+forbidText('Workspace unsafe shell', files.workspaceUi, 'shell: true');
+forbidText('Workspace unsafe evaluation', files.workspaceUi, 'eval(');
+const inlineScript = extractSingleInlineScript(files.workspaceUi);
+if (!inlineScript) failures.push('GitHub workspace: missing inline interaction script');
+else {
+  try { new Script(inlineScript, { filename: 'public/control-room/github-workspace.html' }); }
+  catch (error) { failures.push(`GitHub workspace: invalid inline JS: ${String(error)}`); }
+}
 
 requireText('Terminal route', files.terminalRoute, 'CONTROL_ROOM_TERMINAL_ENABLED');
 requireText('Terminal route', files.terminalRoute, 'CONTROL_ROOM_TERMINAL_ALLOW_REMOTE');
@@ -155,12 +180,16 @@ for (const project of [
   'sekret-bip',
   'l99',
   'chief-ai-machine',
+  'signal-loop',
   'juss-beautiful-hair-private',
   'juss-beautiful-hair',
   'untold-stories',
 ]) {
   requireText('Terminal registry portfolio coverage', files.registry, `'${project}'`);
 }
+requireText('SignalLoop exact-head read commands', files.registry, "...gitReadCommands('signal-loop', 'signal-loop')");
+forbidText('SignalLoop non-read execution', files.registry, "spec('signal-loop'");
+forbidText('SignalLoop unverified script execution', files.registry, "...playwrightSetupCommands('signal-loop'");
 forbidText('Terminal registry', files.registry, "'bash'");
 forbidText('Terminal registry', files.registry, "'sh'");
 forbidText('Terminal registry', files.registry, "'powershell'");
