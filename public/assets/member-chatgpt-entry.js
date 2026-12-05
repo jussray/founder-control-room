@@ -1,4 +1,4 @@
-/* Optional, independently gated member entry methods; founder login is separate. */
+/* Authentication is required; provider availability is independently gated. */
 (function () {
   'use strict';
   if (location.origin !== 'https://foundercontrolroom.org') return;
@@ -54,7 +54,7 @@
       var wrap = document.createElement('div');
       var note = document.createElement('p');
       var status = document.createElement('p');
-      note.textContent = 'Use an existing identity provider to sign in or create your member account. Your founder access is separate.';
+      note.textContent = 'Sign-in is required. Existing verified founder accounts open the private control room; other accounts open their own member workspace.';
       status.setAttribute('role', 'status');
       status.setAttribute('aria-live', 'polite');
       wrap.append(note);
