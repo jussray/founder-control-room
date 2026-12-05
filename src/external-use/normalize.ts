@@ -223,11 +223,11 @@ function extractCandidateDetails(
     ...lineageObjects.map((value) => firstText(value, ["full_name", "repository_full_name", "repo"], 500)),
   ].filter((value): value is string => Boolean(value));
   const externalLineageRepositories = [...new Set(lineageValues.map((value) => {
-    if (/^https?:\\/\\//i.test(value)) {
+    if (/^https?:\/\//i.test(value)) {
       const parsed = parseGitHubRepository(value);
       return parsed?.repository;
     }
-    return /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(value) ? value : undefined;
+    return /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(value) ? value : undefined;
   }).filter((value): value is string => Boolean(value)))];
   const externalRemixType = firstText(object, ["remix_type", "derivation_type", "relationship_type"], 120)
     ?? (object.fork === true ? "fork" : externalLineageRepositories.length ? "remix/derivative" : undefined);
