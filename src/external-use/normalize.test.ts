@@ -146,6 +146,8 @@ describe("external code-use normalization", () => {
 
     expect(digest.subject).toContain("0 new / 0 tracked");
     expect(digest.text).toContain("No public external-use evidence");
+    expect(digest.text).toContain("Scope: public evidence only");
+    expect(digest.html).toContain("Scope: public evidence only");
     expect(digest.html).toContain("Coverage warnings");
     expect(digest.subject).toContain("[COVERAGE INCOMPLETE]");
     expect(digest.text).toContain("zero tracked results do not establish absence of external use");
