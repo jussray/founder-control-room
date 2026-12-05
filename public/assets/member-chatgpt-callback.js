@@ -3,6 +3,8 @@
   'use strict';
   var status = document.getElementById('chatgpt-status');
   if (!status) return;
+  var route = /^\/auth\/member\/(chatgpt|google|apple)\/callback$/.exec(location.pathname);
+  if (!route) { status.textContent = 'Invalid sign-in route.'; return; }
   var query = new URLSearchParams(location.search);
   var codes = query.getAll('code');
   var hasError = query.has('error');
@@ -12,7 +14,7 @@
     return;
   }
   try {
-    var response = await fetch('/auth/member/chatgpt/finish', {
+    var response = await fetch('/auth/member/' + route[1] + '/finish', {
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ code: codes[0] })
