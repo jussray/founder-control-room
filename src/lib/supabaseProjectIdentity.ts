@@ -3,6 +3,8 @@ export const CONTROL_ROOM_SUPABASE_PROJECT_REF = 'oojzfmmywbvficgybaxd';
 export interface SupabaseProjectIdentityOptions {
   nodeEnv?: string;
   allowLocal?: boolean;
+  /** Explicit isolated Gate 0 cloud project; never valid outside test. */
+  gate0TestProjectRef?: string;
 }
 
 const LOCAL_HOSTNAMES = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -53,6 +55,16 @@ export function validateControlRoomSupabaseUrl(
   const nodeEnv = normalizedNodeEnv(options.nodeEnv);
   const hostname = url.hostname.toLowerCase();
   const isLocal = LOCAL_HOSTNAMES.has(hostname);
+  const testRef = options.gate0TestProjectRef;
+  if (testRef !== undefined) {
+    if (nodeEnv !== 'test' || !/^[a-z0-9]{20}$/.test(testRef) || testRef === CONTROL_ROOM_SUPABASE_PROJECT_REF) {
+      throw new Error('Invalid isolated Gate 0 Supabase project configuration');
+    }
+    if (isLocal || hostname !== `${testRef}.supabase.co` || url.protocol !== 'https:' || url.port) {
+      throw new Error('Gate 0 Supabase URL must match the isolated test project exactly');
+    }
+    return url;
+  }
 
   if (isLocal) {
     if (
