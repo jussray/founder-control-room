@@ -258,11 +258,9 @@ export function extractExternalUseCandidates(options: {
       ?? new URL(evidenceUrl).hostname;
     const evidenceSummary = firstText(object, [
       "summary",
-      "snippet",
       "description",
-      "text",
-      "content",
-      "body",
+      "relationship_summary",
+      "usage_summary",
     ]) ?? "Public evidence was discovered, but its purpose was not described.";
 
     const key = evidenceUrl.toLowerCase() + "|" + (externalRepository?.toLowerCase() ?? "");
