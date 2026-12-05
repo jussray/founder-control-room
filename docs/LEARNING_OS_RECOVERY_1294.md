@@ -3,3 +3,7 @@
 Historical source: d3dd73f99b831dc5d79f58b81dcaa9756fa4ea41. Current base: 5a047563568c4a0fa773f680b704e4cafe590ca2.
 
 This draft restores only the non-authorizing pure study reducer for review. Replayed application receipts are rejected on read and advance, and independent phase verifiers receive the last revision boundary and consumed receipts. The standalone unknown-field regression now expects the actual fail-closed diagnostic. No controller, database migration, RPC, route, approval broker, production binding or deployment is restored. The remaining database and controller obligations in #1294 are not repaired by this candidate. Do not enable runtime integration until those are reproduced and verified.
+
+## Isolated database guard recovery
+
+The SQL candidate lives outside the migration directory and is not connected to hosted Supabase. It adds insert-time lifecycle, application chronology, review scope/time, and metric-direction guards; a replacement RPC requires the caller's exact target mission. The old RPC grant is revoked only inside the staged SQL. The disposable PostgreSQL workflow tests the new predicates and role grants against a schema subset, not the historical v1-v6 chain or actual provider state. A future controller must call the new RPC with p_expected_target_mission_id and prove the exact returned lesson/state. Full migration replay, historical authorization guard composition, broker retirement support and live verification remain mandatory; no activation or merge authority is inferred.
