@@ -1,0 +1,16 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { verifyWorkerDeployment } from '../src/awareness/verify-deploy.mjs';
+const sha='a'.repeat(40), digest='b'.repeat(64), accountId='c'.repeat(32);
+const versionId='11111111-1111-4111-8111-111111111111', deploymentId='22222222-2222-4222-8222-222222222222';
+const target={project:'fcr',repository:'owner/repo',environment:'production',accountId,worker:'fcr-worker'};
+const binding={...target,commitSha:sha,versionId,scriptEtag:digest};
+const deployment={id:deploymentId,versions:[{version_id:versionId,percentage:100}],strategy:'percentage',created_on:'2026-12-01T00:00:00Z'};
+const version={id:versionId,resources:{script:{etag:digest}}};
+const fixture=(overrides={})=>({target,expectedSha:sha,resolveTrustedRelease:async()=>binding,readDeployments:async()=>[deployment],readVersion:async()=>version,...overrides});
+test('full traffic and trusted exact release mapping verify deployment only',async()=>{const r=await verifyWorkerDeployment(fixture());assert.equal(r.status,'VERIFIED');assert.equal(r.runtimeHealthVerified,false);assert.equal(r.authorizesExecution,false);});
+test('missing trusted release mapping is unknown despite deployment evidence',async()=>assert.equal((await verifyWorkerDeployment(fixture({resolveTrustedRelease:async()=>null}))).status,'UNKNOWN'));
+test('mismatched version or script digest cannot verify',async()=>{for(const overrides of [{readVersion:async()=>({...version,resources:{script:{etag:'d'.repeat(64)}}})},{resolveTrustedRelease:async()=>({...binding,versionId:'33333333-3333-4333-8333-333333333333'})}])assert.equal((await verifyWorkerDeployment(fixture(overrides))).status,'CONFLICT');});
+test('partial traffic and invalid provider ordering fail closed',async()=>{for(const ds of [[{...deployment,versions:[{version_id:versionId,percentage:50},{version_id:'33333333-3333-4333-8333-333333333333',percentage:50}]}],[deployment,{...deployment,created_on:'2026-12-02T00:00:00Z'}]])assert.notEqual((await verifyWorkerDeployment(fixture({readDeployments:async()=>ds}))).status,'VERIFIED');});
+test('deployment changed between reads is conflict',async()=>{let calls=0;assert.equal((await verifyWorkerDeployment(fixture({readDeployments:async()=>[++calls===1?deployment:{...deployment,id:'33333333-3333-4333-8333-333333333333'}]}))).status,'CONFLICT');});
+test('provider failures do not expose error details',async()=>{const r=await verifyWorkerDeployment(fixture({readVersion:async()=>{throw Error('private data')}}));assert.equal(r.status,'UNKNOWN');assert.equal(JSON.stringify(r).includes('private data'),false);});
