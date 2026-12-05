@@ -77,6 +77,7 @@ describe("external code-use normalization", () => {
             author: { name: "Avery Contributor", date: "2026-12-04T10:30:00.000Z" },
           },
           package: { name: "sekret-bip-copy", version: "2.4.1" },
+          used_at: "2026-12-04T11:00:00.000Z",
           description: "Public code reference to jussray/Sekret-Bip.",
         }],
       },
@@ -92,6 +93,7 @@ describe("external code-use normalization", () => {
       externalCommitUrl: "https://github.com/outside-owner/sekret-bip-copy/commit/abcdef1234567890abcdef1234567890abcdef12",
       externalPackageName: "sekret-bip-copy",
       externalPackageVersion: "2.4.1",
+      externalUseAt: "2026-12-04T11:00:00.000Z",
       sourceEventAt: "2026-12-04T10:30:00.000Z",
     });
 
@@ -99,13 +101,15 @@ describe("external code-use normalization", () => {
     expect(normalized.fiveWOneH.who).toContain("Avery Contributor");
     expect(normalized.fiveWOneH.what).toContain("src/index.ts");
     expect(normalized.fiveWOneH.what).toContain("abcdef1234567890abcdef1234567890abcdef12");
-    expect(normalized.fiveWOneH.when).toContain("2026-12-04T10:30:00.000Z");
+    expect(normalized.fiveWOneH.when).toContain("External-use event time: 2026-12-04T11:00:00.000Z");
+    expect(normalized.fiveWOneH.when).toContain("Public source/commit timestamp: 2026-12-04T10:30:00.000Z");
     expect(normalized.fiveWOneH.how).toContain("search_code");
   });
 
   it("marks individual attribution unknown when public evidence does not identify an author", () => {
     const normalized = normalizeExternalUse(project, outsideEvidence);
     expect(normalized.fiveWOneH.who).toContain("individual code author/contributor: UNKNOWN");
+    expect(normalized.fiveWOneH.when).toContain("External-use event time: UNKNOWN");
   });
 
   it("deduplicates the same evidence across discovery providers", () => {
