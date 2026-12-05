@@ -4,6 +4,7 @@ import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
 import { canonicalIntent, ZERO_HASH } from '../../src/awareness/envelope.mjs';
 import { createAwarenessLedger } from '../../src/awareness/ledger.mjs';
+import { proveOAuthWindow } from './phase1-oauth-window-witness.mjs';
 
 const API='http://127.0.0.1:54321';
 const scope={project:'founder-control-room',repository:'jussray/founder-control-room',environment:'awareness-test'};
@@ -98,6 +99,8 @@ async function main(){
   assert.equal(psql("select hash from fcr_awareness_private_v1.heads where project='founder-control-room' and environment='awareness-test';"),a.end.hash);
   await assert.rejects(ledger.delta({...request,through:'4'}));
   assert.throws(()=>psql("update fcr_awareness_private_v1.events set hash=hash where false;"),'ledger update must reject even through owner');
+  stage='real OAuth transport and receipt witness';
+  await proveOAuthWindow({service,anon,scope,ledgerKeyId:'fcr-test-key',ledgerPublicKey:fcr.publicKey,expectedHash:sha(a.bytes)});
   console.log('AWARENESS_C1_WITNESS '+JSON.stringify({status:'PASS',scope:'synthetic local database only',head:process.env.GITHUB_SHA,events:3,casCollisions:stale,duplicateRows:0,revocationRaceRejected:true,anonymousRejected:true,windowHash:sha(a.bytes),ledgerEnd:a.end.hash,providerEquality:'NOT_VERIFIED',productionVerified:false}));
 }
 main().catch(()=>{console.error('AWARENESS C1 BLOCKED at '+stage+'; no inferred database or Gate 1 pass');process.exitCode=1;});

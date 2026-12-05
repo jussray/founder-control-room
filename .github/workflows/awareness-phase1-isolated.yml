@@ -55,6 +55,86 @@ jobs:
             sudo apt-get install --no-install-recommends -y postgresql-client
           fi
           psql --version
+      - name: Prepare disposable local OAuth configuration
+        shell: bash
+        run: |
+          set -euo pipefail
+          test ! -f supabase/config.toml
+          test ! -f supabase/config.jsonc
+          supabase init
+          python3 - <<'PY'
+          import pathlib, re, tomllib
+          p = pathlib.Path('supabase/config.toml')
+          s = p.read_text()
+          def set_section(section, values):
+              global s
+              pattern = r'(?m)^\[' + re.escape(section) + r'\]\s*
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f supabase/config.toml
+          if ! supabase start > "$RUNNER_TEMP/awareness-start.log" 2>&1; then
+            echo 'BLOCKED: local startup or canonical migration replay failed'
+            grep -E '^Applying migration [A-Za-z0-9_.-]+\.sql' "$RUNNER_TEMP/awareness-start.log" | tail -8 || true
+            exit 1
+          fi
+          echo 'Isolated stack started'
+      - name: Apply candidate only to disposable database and run real witness
+        run: node scripts/awareness/phase1-local-witness.mjs
+      - name: Lint local schema
+        run: supabase db lint --local --fail-on error
+      - name: Stop disposable stack
+        if: always()
+        shell: bash
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ -f supabase/config.toml ]; then
+            supabase stop >/dev/null 2>&1 || true
+          fi
+
+              match = re.search(pattern, s)
+              if match:
+                  tail = re.search(r'(?m)^\[', s[match.end():])
+                  end = match.end() + tail.start() if tail else len(s)
+                  body = s[match.end():end]
+                  for key, value in values.items():
+                      body = re.sub(r'(?m)^\s*' + re.escape(key) + r'\s*=.*
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ ! -f supabase/config.toml ]; then
+            supabase init
+          fi
+          if ! supabase start > "$RUNNER_TEMP/awareness-start.log" 2>&1; then
+            echo 'BLOCKED: local startup or canonical migration replay failed'
+            grep -E '^Applying migration [A-Za-z0-9_.-]+\.sql' "$RUNNER_TEMP/awareness-start.log" | tail -8 || true
+            exit 1
+          fi
+          echo 'Isolated stack started'
+      - name: Apply candidate only to disposable database and run real witness
+        run: node scripts/awareness/phase1-local-witness.mjs
+      - name: Lint local schema
+        run: supabase db lint --local --fail-on error
+      - name: Stop disposable stack
+        if: always()
+        shell: bash
+        run: |
+          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ -f supabase/config.toml ]; then
+            supabase stop >/dev/null 2>&1 || true
+          fi
+, '', body)
+                  s = s[:match.end()] + '\n' + '\n'.join(f'{k} = {v}' for k, v in values.items()) + '\n' + body + '\n' + s[end:]
+              else:
+                  s += '\n[' + section + ']\n' + '\n'.join(f'{k} = {v}' for k, v in values.items()) + '\n'
+          set_section('auth', {'site_url': '"http://127.0.0.1:3000"', 'jwt_issuer': '"http://127.0.0.1:54321/auth/v1"'})
+          set_section('auth.oauth_server', {'enabled': 'true', 'authorization_url_path': '"/oauth/consent"', 'allow_dynamic_registration': 'false'})
+          set_section('db.seed', {'enabled': 'false'})
+          cfg = tomllib.loads(s)
+          assert cfg['auth']['oauth_server']['enabled'] is True
+          assert cfg['auth']['jwt_issuer'] == 'http://127.0.0.1:54321/auth/v1'
+          assert cfg['api']['port'] == 54321
+          p.write_text(s)
+          PY
+          test -z "$(git status --porcelain --untracked-files=no)"
       - name: Start disposable local stack with canonical migrations
         shell: bash
         run: |
