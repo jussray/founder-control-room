@@ -55,10 +55,18 @@ function requiredString(value: unknown, field: string, max = 200): string {
 
 function canonicalTime(value: unknown): string {
   const time = requiredString(value, 'observedAt', 48);
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d{1,3})?(?:Z|[+-](?:[01]\d|2[0-3]):[0-5]\d)$/.exec(time);
   const timestamp = Date.parse(time);
-  if (!Number.isFinite(timestamp) || !/(?:Z|[+-]\d\d:\d\d)$/.test(time)) {
+  if (!match || !Number.isFinite(timestamp)) {
     throw new Error('CANON_INVALID: observedAt must be RFC3339 with timezone');
   }
+  const [, year, month, day] = match;
+  const calendar = new Date(0);
+  calendar.setUTCFullYear(Number(year), Number(month) - 1, Number(day));
+  if (calendar.getUTCFullYear() !== Number(year) || calendar.getUTCMonth() !== Number(month) - 1 || calendar.getUTCDate() !== Number(day)) {
+    throw new Error('CANON_INVALID: observedAt must be RFC3339 with valid calendar date');
+  }
+  if (timestamp > Date.now()) throw new Error('CANON_INVALID: future observation');
   return new Date(timestamp).toISOString();
 }
 

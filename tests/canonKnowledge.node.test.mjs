@@ -81,3 +81,15 @@ test('missing record remains unknown, without weakening existing canon', () => {
     currentRuntimeVerified: false, totalObservations: 0,
   });
 });
+
+test('future evidence cannot poison last-known canon', () => {
+  const history = create([], proof(digestA, '2026-10-31T12:00:00Z', 'run-001'));
+  assert.throws(() => create(history, proof(digestB, '2099-01-01T00:00:00Z', 'future-run')), /future observation/);
+  assert.equal(readCanonKnowledge(history, subject).digest, digestA);
+});
+
+test('impossible calendar dates are rejected and valid offsets are normalized', () => {
+  assert.throws(() => create([], proof(digestA, '2026-02-30T00:00:00Z', 'invalid-date')), /RFC3339/);
+  const events = create([], proof(digestA, '2026-10-31T07:00:00-05:00', 'offset-run'));
+  assert.equal(readCanonKnowledge(events, subject).lastVerifiedAt, '2026-10-31T12:00:00.000Z');
+});
