@@ -28,6 +28,7 @@ async function main() {
   assert.equal(process.env.FCR_GATE0_MODE, 'C1');
   assert.equal(process.env.SUPABASE_URL, ORIGIN);
   assert.equal(process.env.SUPABASE_ALLOW_LOCAL, 'true');
+  assert.match(process.env.FCR_GATE0_EXPECTED_MAIN_SHA ?? '', /^[0-9a-f]{40}$/);
   const status = JSON.parse(execFileSync('supabase', ['status', '-o', 'json'], { encoding: 'utf8', stdio: ['ignore','pipe','pipe'] }));
   assert.equal(new URL(status.API_URL).origin, ORIGIN);
   const anon = status.ANON_KEY;
@@ -102,6 +103,7 @@ async function main() {
   const env = {
     PATH:process.env.PATH, HOME:process.env.HOME, TMPDIR:receiptRoot, CI:'true',
     NODE_ENV:'test', FCR_GATE0_MODE:'C1',FCR_GATE0_CONFIRM_ISOLATED:'true',
+    FCR_GATE0_EXPECTED_MAIN_SHA:process.env.FCR_GATE0_EXPECTED_MAIN_SHA,
     SUPABASE_ALLOW_LOCAL:'true', SUPABASE_URL:ORIGIN,
     SUPABASE_SERVICE_ROLE_KEY:service,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_ANON_KEY:anon,
     FCR_GATE0_OAUTH_TOKEN:tokens.access_token,FCR_GATE0_PROJECT_SLUG:'founder-control-room',

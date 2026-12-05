@@ -12,7 +12,7 @@ check() {
   fi
 }
 check git git --version
-check repo-sha bash -c 'set -e; actual=$(git ls-remote --exit-code origin refs/heads/main); read -r sha ref <<< "$actual"; [[ "$sha" == 8a811fdca48eddaac2a2a7ac3fba17ca702b9f11 && "$ref" == refs/heads/main ]]'
+check repo-sha bash -c 'set -e; actual=$(git ls-remote --exit-code origin refs/heads/main); read -r sha ref <<< "$actual"; [[ "${FCR_GATE0_EXPECTED_MAIN_SHA:-}" =~ ^[0-9a-f]{40}$ && "$sha" == "$FCR_GATE0_EXPECTED_MAIN_SHA" && "$ref" == refs/heads/main ]] && git merge-base --is-ancestor "$sha" HEAD'
 check node node -e 'if(Number(process.versions.node.split(".")[0])<22) process.exit(1)'
 case "${FCR_GATE0_MODE:-C1}" in
   C1)

@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { prove, requireLocalDatabase, selectGate0Database } from './gate0-checkpoint-persistence.mjs';
+import { prove, requireLocalDatabase, selectGate0Database, verifyWitnessCheckout } from './gate0-checkpoint-persistence.mjs';
 const input = { taskId: 'gate0-test', sourceMode: 'chat', observation: { targetSha: 'a'.repeat(40), observedAt: '2026-12-05T00:00:00.000Z', fingerprint: 'c'.repeat(64) } };
 function fixture(fault = '') {
   const record = { ...input, fingerprint: 'b'.repeat(64), authorizing: false };
@@ -84,4 +84,24 @@ test('C1 remains available without a cloud test reference', () => {
 
 test('database observation fingerprint mismatch fails closed', async () => {
   const f = fixture('wrong-observation'); await assert.rejects(f.run()); assert.deepEqual(f.steps,['save-prepared']);
+});
+
+test('witness accepts the exact current base with the reviewed Sync regression', () => {
+  const baseline = 'a'.repeat(40);
+  const head = 'b'.repeat(40);
+  const git = (command) => ({ remote: 'https://github.com/jussray/founder-control-room', 'ls-remote': baseline + '\trefs/heads/main',
+    'rev-parse': head, status: '', 'merge-base': baseline, diff: 'src/config/__tests__/portfolio.sync.test.ts' })[command];
+  assert.deepEqual(verifyWitnessCheckout(baseline, git), { baseline, head });
+  assert.throws(() => verifyWitnessCheckout('', git), /Explicit reviewed main SHA/);
+  assert.throws(() => verifyWitnessCheckout(head, git), /main changed/);
+});
+test('witness rejects unrelated changes, dirty tracked files and stale ancestry', () => {
+  const baseline = 'a'.repeat(40);
+  const base = { remote: 'https://github.com/jussray/founder-control-room', 'ls-remote': baseline + '\trefs/heads/main',
+    'rev-parse': 'b'.repeat(40), status: '', 'merge-base': baseline, diff: '' };
+  for (const [change, reason] of [
+    [{ diff: 'src/http/server.ts' }, /non-witness changes/],
+    [{ status: ' M src/http/server.ts' }, /checkout is dirty/],
+    [{ 'merge-base': 'c'.repeat(40) }, /not based on exact main/],
+  ]) assert.throws(() => verifyWitnessCheckout(baseline, (command) => ({ ...base, ...change })[command]), reason);
 });

@@ -7,9 +7,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const BASE = '8a811fdca48eddaac2a2a7ac3fba17ca702b9f11';
 const PROTOCOL = '2026-07-28';
-const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs', 'src/lib/supabaseProjectIdentity.ts', 'src/lib/supabaseClient.ts', 'src/lib/__tests__/supabaseProjectIdentity.test.ts', 'scripts/gate0/preflight.sh', '.env.gate0.example', 'scripts/gate0/ci-local-oauth.mjs', '.github/workflows/gate0-isolated-witness.yml'];
+const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs', 'src/lib/supabaseProjectIdentity.ts', 'src/lib/supabaseClient.ts', 'src/lib/__tests__/supabaseProjectIdentity.test.ts', 'scripts/gate0/preflight.sh', '.env.gate0.example', 'scripts/gate0/ci-local-oauth.mjs', '.github/workflows/gate0-isolated-witness.yml', 'src/config/__tests__/portfolio.sync.test.ts'];
 const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a,b) => a.localeCompare(b)).map(k => [k, canonical(v[k])])) : v;
 const hash = (v) => createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
 
@@ -111,18 +110,37 @@ export async function prove({ projectId, destinationOperator, input, call, readR
   emit('resave', { response: second, count: final.length, recordHash: hash(final[0].execution_state), payloadHash });
 }
 
+export function verifyWitnessCheckout(expectedMain, git) {
+  const sha = /^[0-9a-f]{40}$/;
+  assert.match(expectedMain ?? '', sha, 'Explicit reviewed main SHA required');
+  assert.match(git('remote', 'get-url', 'origin'), /^(https:\/\/github\.com\/jussray\/founder-control-room(?:\.git)?|git@github\.com:jussray\/founder-control-room\.git)$/);
+  const [liveMain, ref] = git('ls-remote', '--exit-code', 'origin', 'refs/heads/main').split(/\s+/);
+  assert.equal(ref, 'refs/heads/main');
+  assert.equal(liveMain, expectedMain, 'main changed; re-verify');
+  const head = git('rev-parse', 'HEAD');
+  assert.match(head, sha);
+  assert.equal(git('status', '--porcelain', '--untracked-files=no'), '', 'tracked checkout is dirty');
+  assert.equal(git('merge-base', expectedMain, head), expectedMain, 'candidate is not based on exact main');
+  const changed = git('diff', '--no-renames', '--name-only', expectedMain, head).split('\n');
+  assert.ok(changed.every(path => !path || paths.includes(path)), 'non-witness changes since baseline');
+  return { baseline: expectedMain, head };
+}
+
 async function main() {
   const e = process.env;
   const { origin: db, mode } = selectGate0Database(e);
   assert.equal(e.FCR_GATE0_CONFIRM_ISOLATED, 'true', 'Explicit isolation confirmation required');
   assert.ok(e.SUPABASE_SERVICE_ROLE_KEY && e.SUPABASE_PUBLISHABLE_KEY && e.FCR_GATE0_OAUTH_TOKEN, 'Selected test DB credentials and founder-bound OAuth required');
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore','pipe','pipe'] }).trim();
-  assert.match(git('remote','get-url','origin'), /^(https:\/\/github\.com\/jussray\/founder-control-room(?:\.git)?|git@github\.com:jussray\/founder-control-room\.git)$/);
-  assert.equal(git('ls-remote','--exit-code','origin','refs/heads/main').split(/\s+/)[0], BASE, 'main changed; re-verify');
-  const head = git('rev-parse','HEAD');
-  assert.equal(git('status','--porcelain','--untracked-files=no'), '', 'tracked checkout is dirty');
-  assert.equal(git('merge-base',BASE,head), BASE);
-  assert.ok(git('diff','--name-only',BASE,head).split('\n').every(p => !p || paths.includes(p)), 'non-test changes since baseline');
+  let checkout;
+  try {
+    checkout = verifyWitnessCheckout(e.FCR_GATE0_EXPECTED_MAIN_SHA, git);
+  } catch {
+    console.error('Gate 0 BLOCKED: exact main, checkout ancestry or witness file scope failed');
+    process.exitCode = 1;
+    return;
+  }
+  const { baseline, head } = checkout;
   if (mode === 'C1') {
     execFileSync('docker',['ps'], {stdio:'ignore'});
     execFileSync('supabase',['--version'], {stdio:'ignore'});
@@ -143,9 +161,9 @@ async function main() {
   assert.equal(projects.length,1); assert.equal(projects[0].repo_identifier.toLowerCase(),'jussray/founder-control-room');
   const readRows = () => rest('continuity_records',{select:'id,task_id,proof_cookie,subject_fingerprint,checkpoint_observed_at,execution_state,invalidated_at',project_id:'eq.'+projects[0].id,task_id:'eq.'+taskId});
   const now = Date.now();
-  const input = { sourceMode:'chat',taskId,intentRef:'fcr:intents/gate0-persistence',contextRefs:['github:commit-readback'],completedSteps:[],remainingStepIds:['verify'],nextActionRef:'fcr:actions/verify',pendingDecisionRefs:[],observation:{source:'chatgpt',projectSlug:projectId,repositoryFullName:'jussray/founder-control-room',targetBranch:'main',targetSha:BASE,prNumber:null,baseSha:null,headSha:null,scopeFingerprint:null,proofFingerprint:null,reviewFingerprint:null,providerFingerprint:null,runtimeFingerprint:null,authorityFingerprint:null,evidenceRefs:['github:commit-readback'],observedAt:new Date(now).toISOString(),expiresAt:new Date(now+3600000).toISOString(),predecessorFingerprint:null} };
+  const input = { sourceMode:'chat',taskId,intentRef:'fcr:intents/gate0-persistence',contextRefs:['github:commit-readback'],completedSteps:[],remainingStepIds:['verify'],nextActionRef:'fcr:actions/verify',pendingDecisionRefs:[],observation:{source:'chatgpt',projectSlug:projectId,repositoryFullName:'jussray/founder-control-room',targetBranch:'main',targetSha:baseline,prNumber:null,baseSha:null,headSha:null,scopeFingerprint:null,proofFingerprint:null,reviewFingerprint:null,providerFingerprint:null,runtimeFingerprint:null,authorityFingerprint:null,evidenceRefs:['github:commit-readback'],observedAt:new Date(now).toISOString(),expiresAt:new Date(now+3600000).toISOString(),predecessorFingerprint:null} };
   const dir = mkdtempSync(join(tmpdir(),'fcr-gate0-'));
-  const emit = (step, proof) => writeFileSync(join(dir,step+'.json'),JSON.stringify({step,taskId,head,baseline:BASE,mode,databaseOrigin:db,proof},null,2),{mode:0o600,flag:'wx',flush:true});
+  const emit = (step, proof) => writeFileSync(join(dir,step+'.json'),JSON.stringify({step,taskId,head,baseline,mode,databaseOrigin:db,proof},null,2),{mode:0o600,flag:'wx',flush:true});
   const { createServer } = await import('../src/http/server.ts');
   const app = createServer();
   const server = await new Promise((resolve,reject)=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));s.once('error',reject);});
