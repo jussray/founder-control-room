@@ -31,6 +31,7 @@ const PROOF_VIEWS = [
   ['truth-continuity', 'Continuity', 'truth-continuity'],
   ['truth-seo', 'SEO', 'truth-seo'],
   ['truth-ai-review', 'AI Review', 'truth-ai-review'],
+  ['truth-legal-research', 'Legal Research', 'truth-legal-research'],
 ];
 
 const LEGACY_ROUTE_MAP = {
@@ -57,6 +58,7 @@ let applying = false;
 let homeLoadToken = 0;
 let shellObserver = null;
 const restoreAttempts = new Set();
+let restoringByScript = false;
 
 function safeSessionGet(key) {
   try { return sessionStorage.getItem(key); } catch { return null; }
@@ -77,7 +79,13 @@ function readContext() {
 }
 
 function writeContext(patch) {
-  const next = { ...readContext(), ...patch };
+  const previous = readContext();
+  const next = { ...previous, ...patch };
+  if (Object.prototype.hasOwnProperty.call(patch, 'projectSlug')
+    && patch.projectSlug !== previous.projectSlug
+    && !Object.prototype.hasOwnProperty.call(patch, 'projectName')) {
+    delete next.projectName;
+  }
   for (const [key, value] of Object.entries(next)) {
     if (value === null || value === undefined || value === '') delete next[key];
   }
@@ -151,11 +159,23 @@ function installStyles() {
     .founder-proof-links{display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.7rem}
     .founder-proof-links a{display:inline-flex;padding:.5rem .75rem;border:1px solid var(--panel-border);border-radius:8px;text-decoration:none;color:var(--text)}
     .founder-proof-links a:hover{border-color:var(--accent)}
+    .founder-home-split{display:grid;grid-template-columns:1.3fr 1fr;gap:.75rem;margin-top:.75rem;align-items:start}
+    .founder-activity-feed,.founder-chief-widget{padding:1rem;border:1px solid var(--panel-border);border-radius:12px;background:var(--panel)}
+    .founder-activity-list{list-style:none;margin:.6rem 0 0;padding:0;display:grid;gap:.1rem}
+    .founder-activity-list li{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;align-items:baseline;padding:.5rem 0;border-top:1px solid var(--panel-border)}
+    .founder-activity-list li:first-child{border-top:0}
+    .founder-activity-list .meta{grid-column:1/-1;color:var(--muted);font-size:.78rem}
+    .founder-activity-list .pill{font-size:.68rem;color:var(--muted);border:1px solid var(--panel-border);border-radius:999px;padding:.15rem .5rem;white-space:nowrap;justify-self:end}
+    .founder-chief-log{color:var(--muted);font-size:.86rem;line-height:1.5;margin:.6rem 0 .8rem}
+    .founder-chief-form{display:flex;gap:.5rem}
+    .founder-chief-form input{flex:1;min-height:2.5rem;padding:.5rem .7rem;border-radius:8px;border:1px solid var(--panel-border);background:transparent;color:var(--text)}
+    .founder-chief-form input:disabled,.founder-chief-form button:disabled{opacity:.55}
     @media(max-width:760px){
       .founder-screen-nav{padding:.45rem;gap:.18rem}
       .founder-screen-nav button{padding:.6rem .2rem;font-size:.74rem}
       .founder-home,.content{padding:.75rem}
       .founder-home-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+      .founder-home-split{grid-template-columns:1fr}
     }
   `;
   document.head.appendChild(style);
@@ -257,7 +277,7 @@ function introMarkup(screen) {
     return `<div class="founder-screen-intro"><p class="eyebrow">PromptOS</p><h2>Turn instructions into reusable operating intelligence.</h2><p>Prompts and versions stay here. Workflows, execution, projects, and skills remain connected through the Founder Stack.</p></div>`;
   }
   if (screen === 'proof') {
-    return `<div class="founder-screen-intro"><p class="eyebrow">Proof</p><h2>What actually happened?</h2><p>History is evidence, not authority. Runtime identity, releases, browser receipts, and evidence-trust surfaces must agree before a green claim survives.</p><div class="founder-proof-links"><a href="/control-room/evidence-trust.html">Evidence trust plane</a><a href="/version">Runtime identity</a></div></div>`;
+    return `<div class="founder-screen-intro"><p class="eyebrow">Proof</p><h2>What actually happened?</h2><p>History is evidence, not authority. Runtime identity, releases, browser receipts, and evidence-trust surfaces must agree before a green claim survives.</p><div class="founder-proof-links"><a href="/control-room/evidence-trust.html">Evidence trust plane</a><a href="/control-room/notifications">Success notifications</a><a href="/version">Runtime identity</a></div></div>`;
   }
   return '';
 }
@@ -329,6 +349,61 @@ async function apiJson(path) {
   return unwrapApiData(await response.json());
 }
 
+function mountOperationsDashboard(mount) {
+  const template = document.createElement('template');
+  template.innerHTML = '<section class="panel" aria-labelledby="operations-heading"><div class="panel-head"><h2 id="operations-heading">Operations</h2><button type="button" data-operations-refresh>Refresh provider data</button></div><p role="status" data-operations-status>Not read. Refresh to request current provider evidence.</p><div data-operations-results></div></section>';
+  const panel = template.content.firstElementChild;
+  const button = panel.querySelector('[data-operations-refresh]');
+  const status = panel.querySelector('[data-operations-status]');
+  const results = panel.querySelector('[data-operations-results]');
+  const labels = { linear:'Linear', vercel:'Vercel', cloudflare:'Cloudflare', runtimeErrors:'Invocation error metrics', errorLogs:'Error telemetry', github:'GitHub', stripe:'Stripe', growth:'Website growth (GA4)', youtube:'YouTube analytics', facebook:'Facebook Page media views', calendar:'Calendar availability', meetings:'Scheduled work meetings', granola:'Granola' };
+  button.addEventListener('click', async () => {
+    button.disabled = true;
+    results.replaceChildren();
+    status.textContent = 'Reading configured providers…';
+    try {
+      const snapshot = await apiJson('/dashboard/operations');
+      if (snapshot?.schema !== 'fcr/operations@1' || !snapshot.sections) throw new Error('Unexpected response');
+      if (!panel.isConnected) return;
+      let allObserved = true;
+      for (const [key, label] of Object.entries(labels)) {
+        const section = snapshot.sections[key];
+        const card = document.createElement('section');
+        const heading = document.createElement('h3');
+        heading.textContent = label;
+        const message = document.createElement('p');
+        const state = ['observed','partial','unavailable','not_configured'].includes(section?.status) ? section.status : 'unavailable';
+        allObserved &&= state === 'observed';
+        card.dataset.truth = state;
+        message.textContent = state.replaceAll('_',' ') + (section?.observedAt ? ' · ' + section.observedAt : '');
+        card.append(heading, message);
+        if ((state === 'observed' || state === 'partial') && section?.data) {
+          const details = document.createElement('pre');
+          details.style.whiteSpace = 'pre-wrap';
+          details.style.overflowWrap = 'anywhere';
+          details.textContent = JSON.stringify(section.data, null, 2);
+          card.append(details);
+        }
+        results.append(card);
+      }
+      const gaps = Array.isArray(snapshot.coverageGaps) ? snapshot.coverageGaps : [];
+      status.textContent = allObserved
+        ? 'Bounded provider reads observed. Full integration and release proof remain unverified.'
+        : 'Integration incomplete: one or more providers lack complete current evidence.';
+      if (gaps.length) {
+        const note = document.createElement('p');
+        note.textContent = 'Outstanding coverage: ' + gaps.map(gap => String(gap).replaceAll('_',' ')).join('; ');
+        results.append(note);
+      }
+    } catch {
+      status.textContent = 'Provider dashboard unavailable. No live data verified.';
+    } finally {
+      button.disabled = false;
+    }
+  });
+  mount.append(panel);
+}
+
 function mountFounderChat(home, content) {
   const chatPanel = content.querySelector('[data-home-founder-chat]');
   if (!(chatPanel instanceof HTMLElement)) return false;
@@ -376,15 +451,32 @@ async function renderHome(home, content) {
         <p class="muted">Recent evidence events: ${activity.length}</p>
         <div class="founder-quick-actions"><button type="button" data-home-target="control">Open Control</button><button type="button" data-home-target="proof">Inspect Proof</button></div>
       </div>
+      <div class="founder-home-split">
+        <div class="founder-activity-feed">
+          <small class="muted">RECENT ACTIVITY</small>
+          <ul class="founder-activity-list">${activity.slice(0, 6).map((event) => `<li><strong>${escapeText(event.event_type || 'event')}</strong><span class="pill">${escapeText(event.severity || 'info')}</span><span class="meta">${escapeText(event.project?.name || event.project?.slug || 'Unassigned')} · ${escapeText(event.created_at ? new Date(event.created_at).toLocaleString() : 'unknown time')}</span></li>`).join('')}</ul>
+          ${activity.length === 0 ? '<p class="muted">No recent activity yet.</p>' : ''}
+        </div>
+        <div class="founder-chief-widget">
+          <small class="muted">CHIEF AI ASSISTANT</small>
+          <p class="founder-chief-log">Chief AI Assistant has a home here, but no live conversation endpoint is wired to this screen yet. Sending a message below does nothing today — this stays UI-only until a real Chief endpoint is authorized and connected.</p>
+          <form class="founder-chief-form" data-chief-noop>
+            <input type="text" placeholder="Ask Chief…" disabled autocomplete="off" />
+            <button type="button" disabled>Send</button>
+          </form>
+        </div>
+      </div>
     `;
     home.querySelectorAll('[data-home-target]').forEach((button) => {
       button.addEventListener('click', () => setLocation(button.dataset.homeTarget));
     });
     mountFounderChat(home, content);
+    mountOperationsDashboard(home);
   } catch (error) {
     if (token !== homeLoadToken || locationState.screen !== 'home') return;
     home.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
     mountFounderChat(home, content);
+    mountOperationsDashboard(home);
   }
 }
 
@@ -422,12 +514,18 @@ function maybeRestoreContext() {
   const context = readContext();
   if (locationState.view === 'overview' && context.projectSlug) {
     const key = `project:${context.projectSlug}`;
-    if (restoreAttempts.has(key)) return;
     const card = [...document.querySelectorAll('#project-list .card[data-slug]')]
       .find((candidate) => candidate.dataset.slug === context.projectSlug);
-    if (card instanceof HTMLElement && !document.querySelector('#project-detail h2')) {
+    const renderedSlug = document.querySelector('#project-detail h2 .mono')?.textContent?.trim();
+    const detail = document.querySelector('#project-detail');
+    if (renderedSlug && renderedSlug !== `(${context.projectSlug})` && detail instanceof HTMLElement) {
+      detail.style.display = 'none';
+    }
+    if (restoreAttempts.has(key)) return;
+    if (card instanceof HTMLElement && renderedSlug !== `(${context.projectSlug})`) {
       restoreAttempts.add(key);
-      card.click();
+      restoringByScript = true;
+      try { card.click(); } finally { restoringByScript = false; }
     }
   }
   if (locationState.view === 'work' && context.missionId) {
@@ -435,15 +533,22 @@ function maybeRestoreContext() {
     if (restoreAttempts.has(key)) return;
     const card = [...document.querySelectorAll('#mission-lanes .card[data-id]')]
       .find((candidate) => candidate.dataset.id === context.missionId);
-    const displayedMissionId = document.querySelector('#mission-detail')?.dataset?.missionId ?? null;
+    const detail = document.querySelector('#mission-detail');
+    const displayedMissionId = detail?.dataset?.missionId ?? null;
+    if (displayedMissionId && displayedMissionId !== context.missionId && detail instanceof HTMLElement) {
+      detail.style.display = 'none';
+    }
     if (card instanceof HTMLElement && displayedMissionId !== context.missionId) {
       restoreAttempts.add(key);
-      card.click();
+      restoringByScript = true;
+      try { card.click(); } finally { restoringByScript = false; }
     }
   }
 }
 
 function captureContext(event) {
+  // Programmatic restore must never count as a new founder selection.
+  if (restoringByScript) return;
   const projectCard = event.target instanceof Element ? event.target.closest('#project-list .card[data-slug]') : null;
   if (projectCard instanceof HTMLElement) {
     const title = projectCard.querySelector('.title')?.textContent?.trim() || '';

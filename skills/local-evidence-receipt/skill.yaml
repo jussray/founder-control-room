@@ -1,0 +1,5 @@
+name: "local_evidence_receipt"
+title: "Local evidence receipt"
+description: "Produce and validate a Juss and Co EvidenceReceipt for any claim about an application, with the shared field set, the status discipline and the non-authorizing rule. Use whenever a build, audit, fix or verification result needs a portable receipt another lane or application can check."
+category: "Work and knowledge"
+include_in_prompt: true
