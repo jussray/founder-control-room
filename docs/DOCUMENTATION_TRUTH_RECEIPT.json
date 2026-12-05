@@ -1676,6 +1676,12 @@
       "claims": [
         "The scheduled_failure_receipts migration must keep browser roles without access, allow service_role SELECT/INSERT only, constrain repository/SHA/outcome/disposition fields, and make repository+run_id+run_attempt+head_sha the atomic replay key."
       ]
+    },
+    {
+      "path": "src/worker/cf-entry.ts",
+      "claims": [
+        "`src/worker/cf-entry.ts` must construct the scheduled-failure receipt store from the actual Worker `SUPABASE_URL` and `SUPABASE_SERVICE_ROLE_KEY` bindings and inject that store into Express; Worker persistence must not depend on ambient Node `process.env` population, and this source wiring does not prove production migration or deployed route availability."
+      ]
     }
   ]
 }
