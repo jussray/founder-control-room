@@ -24,6 +24,7 @@ export interface ExternalUseCandidate {
   externalCommitUrl?: string;
   externalPackageName?: string;
   externalPackageVersion?: string;
+  externalUseAt?: string;
   sourceEventAt?: string;
   relationship?: string;
   title: string;
