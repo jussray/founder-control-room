@@ -34,3 +34,22 @@ test('conflicting duplicate never returns success',async()=>{const {service,rows
 test('key scope and event type checked before append',async()=>{const f=fixture();await assert.rejects(f.service.append(packet({eventType:'github.delete'})),/event type/);assert.equal(f.appendCalls(),0);f.key.state='revoked';await assert.rejects(f.service.append(packet()));assert.equal(f.appendCalls(),0);});
 test('explicit stale CAS retries; unknown outcome is never automatically retried',async()=>{const f=fixture();f.setMode('stale-once');assert.equal((await f.service.append(packet())).status,'stored');assert.equal(f.appendCalls(),2);f.setMode('ambiguous');await assert.rejects(f.service.append(packet({deliveryId:'delivery-2'})),/append outcome unknown/);assert.equal(f.appendCalls(),3);});
 test('incomplete window and wrong anchor fail closed',async()=>{const {service}=fixture();await service.append(packet());await assert.rejects(service.delta({scope,anchor:{sequence:'0',hash:ZERO_HASH},through:'2'}),/incomplete/);await assert.rejects(service.delta({scope,anchor:{sequence:'0',hash:'b'.repeat(64)},through:'1'}));});
+test('invalid scope primitives and missing fields never reach the database',async()=>{
+  const calls=[];
+  const ledger=createAwarenessLedger({rpc:async(name,args)=>{calls.push({name,args});return {data:[],error:null}},ledgerKeyId:'fcr-key',ledgerPrivateKey:fcr.privateKey,ledgerPublicKey:fcr.publicKey});
+  for(const invalid of [{repository:'owner/repo',environment:'test'},{...scope,project:null},{...scope,project:123},{...scope,repository:['owner/repo']},{...scope,environment:undefined}]){
+    await assert.rejects(ledger.delta({scope:invalid,anchor:{sequence:'0',hash:ZERO_HASH},through:'0'}),/invalid scope/);
+  }
+  assert.equal(calls.length,0);
+});
+test('append rejects unknown outer packet fields before RPC',async()=>{
+  const f=fixture(); await assert.rejects(f.service.append({...packet(),unexpected:'unbound'}),/invalid signed packet/);assert.equal(f.appendCalls(),0);
+});
+test('delta snapshots request before asynchronous database read',async()=>{
+  const f=fixture(); const saved=await f.service.append(packet());
+  const request={scope:{...scope},anchor:{sequence:'0',hash:ZERO_HASH},through:'1'};
+  let release;const gate=new Promise(resolve=>{release=resolve});
+  const ledger=createAwarenessLedger({rpc:async()=>{await gate;return {data:[saved.entry],error:null}},ledgerKeyId:'fcr-key',ledgerPrivateKey:fcr.privateKey,ledgerPublicKey:fcr.publicKey});
+  const pending=ledger.delta(request); request.scope.project='other'; request.anchor.sequence='1'; request.anchor.hash=saved.entry.hash; release();
+  const result=await pending;assert.equal(JSON.parse(result.bytes).scope.project,scope.project);assert.equal(JSON.parse(result.bytes).anchor.sequence,'0');assert.equal(result.end.sequence,'1');
+});
