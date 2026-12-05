@@ -395,7 +395,7 @@ export function renderExternalUseDigest(options: {
       "When: " + item.fiveWOneH.when,
       "First seen by FCR: " + item.firstSeenAt,
       "Last seen by FCR: " + item.lastSeenAt,
-      "Why / evidence summary: " + item.fiveWOneH.why,
+      "What the public evidence says: " + item.fiveWOneH.why,
       "How discovered: " + item.fiveWOneH.how,
     ].join("\n")).join("\n\n")
     : "No public external-use evidence is currently tracked.";
@@ -412,7 +412,7 @@ export function renderExternalUseDigest(options: {
       "<p><strong>When:</strong> " + escapeHtml(item.fiveWOneH.when) + "</p>" +
       "<p><strong>First seen by FCR:</strong> " + escapeHtml(item.firstSeenAt) + "</p>" +
       "<p><strong>Last seen by FCR:</strong> " + escapeHtml(item.lastSeenAt) + "</p>" +
-      "<p><strong>Why / evidence summary:</strong> " + escapeHtml(item.fiveWOneH.why) + "</p>" +
+      "<p><strong>What the public evidence says:</strong> " + escapeHtml(item.fiveWOneH.why) + "</p>" +
       "<p><strong>How discovered:</strong> " + escapeHtml(item.fiveWOneH.how) + "</p>" +
       "</article>"
     )).join("")
