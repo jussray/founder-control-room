@@ -110,6 +110,15 @@ describe("external code-use normalization", () => {
     expect(normalized.fiveWOneH.how).toContain("search_code");
   });
 
+  it("does not mistake a generic event timestamp for a proven external-use time", () => {
+    const normalized = normalizeExternalUse(project, {
+      ...outsideEvidence,
+      event_at: "2026-12-04T11:00:00.000Z",
+    } as typeof outsideEvidence & { event_at: string });
+    expect(normalized.externalUseAt).toBeUndefined();
+    expect(normalized.fiveWOneH.when).toContain("External-use event time: UNKNOWN");
+  });
+
   it("marks individual attribution unknown when public evidence does not identify an author", () => {
     const normalized = normalizeExternalUse(project, outsideEvidence);
     expect(normalized.fiveWOneH.who).toContain("individual code author/contributor: UNKNOWN");
