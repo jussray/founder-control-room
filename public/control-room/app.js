@@ -642,7 +642,7 @@ function renderHomeTab(mount) {
           </div>
         </div>
         <aside class="chief" aria-labelledby="chief-heading">
-          <p class="chief-kicker">Chief</p>
+          <p class="chief-kicker">Chief <span class="fcr-online" data-truth="unknown">Availability not checked</span></p>
           <h2 id="chief-heading">Your intelligence partner</h2>
           <p class="chief-prompt">What are you trying to move forward?</p>
           <div class="chief-routes">
