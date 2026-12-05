@@ -19,7 +19,7 @@
  *      can keep every internal invariant intact while a mount edit silently
  *      drops the auth middleware in front of it; nothing else checks that.
  *   3. The served discovery/initialize description stays truthful about the
- *      nine read/preview tools, one checkpoint writer, plus one bounded peer relay.
+ *      eleven baseline tools plus the separately authorized signed awareness read.
  *
  * Scope is deliberately narrow otherwise: it does not assert OAuth claim
  * handling or protocol-version literals. The external tool catalog is pinned
@@ -90,15 +90,39 @@ assert(
   falseReadOnlyCount === 2,
   `exactly two external MCP tool annotations must advertise readOnlyHint: false (found ${falseReadOnlyCount})`,
 );
-const toolCount = (toolDefsBody.match(/^\s{6}name:\s*'/gm) ?? []).length;
+const declaredTools = [...toolDefsBody.matchAll(/^ {6}name:\s*'([^'\n]+)',\s*$/gm)];
+const awarenessName = "fcr_events";
+assert(
+  declaredTools.length === 12 && new Set(declaredTools.map((tool) => tool[1])).size === 12,
+  "external MCP source must declare 11 distinct baseline tools and one distinct optional awareness read",
+);
+const awarenessIndex = declaredTools.findIndex((tool) => tool[1] === awarenessName);
+assert(awarenessIndex !== -1, "the only optional awareness tool must be fcr_events");
+const awarenessDefinition = toolDefsBody.slice(
+  declaredTools[awarenessIndex].index,
+  declaredTools[awarenessIndex + 1]?.index,
+);
+assert(
+  /annotations:\s*readAnnotations,/.test(awarenessDefinition),
+  "fcr_events must use the exact shared read-only annotations",
+);
+assert(
+  /externalMcpToolDefinitions\([^\n]*awarenessEnabled = false\)/.test(externalTools) &&
+    externalTools.includes("name === 'fcr_events') return awarenessEnabled && projects?.has('founder-control-room') === true") &&
+    externalTools.includes("toolAllowedForProjects(tool.name, allowedProjects, awarenessEnabled)") &&
+    externalTools.includes("toolAllowedForProjects(value, allowedProjects, awarenessEnabled)") &&
+    remoteReadMcp.includes("const awarenessEnabled = awarenessReadAuthorized(env, identity, allowedProjects)") &&
+    remoteReadMcp.includes("externalMcpToolDefinitions(allowedProjects, awarenessEnabled)") &&
+    remoteReadMcp.includes("isExternalMcpToolName(name, allowedProjects, awarenessEnabled)"),
+  "fcr_events must stay hidden and non-callable by default and use the same OAuth/project gate",
+);
 const readAnnotationUses = (
   toolDefsBody.match(/annotations:\s*(?:readAnnotations|\{\s*\.\.\.readAnnotations)/g) ?? []
 ).length;
 const relayAnnotationUses = (toolDefsBody.match(/annotations:\s*relayAnnotations/g) ?? []).length;
-assert(toolCount === 11, `external MCP catalog must contain nine reads, one checkpoint writer and one relay (found ${toolCount})`);
 assert(
-  readAnnotationUses === 9,
-  `exactly nine declared external MCP tools must derive from readAnnotations (found ${readAnnotationUses})`,
+  readAnnotationUses === 10,
+  `the nine baseline reads and optional fcr_events must derive from readAnnotations (found ${readAnnotationUses})`,
 );
 assert(
   ['fcr_list_task_checkpoints', 'fcr_get_task_checkpoint'].every(name =>
