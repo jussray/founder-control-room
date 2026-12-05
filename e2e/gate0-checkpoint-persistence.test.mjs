@@ -12,31 +12,39 @@ function fixture(fault = '') {
       if (name === 'fcr_save_task_checkpoint') {
         assert.deepEqual(args.continuationInput, input); saves++;
         if (saves === 1 || fault === 'duplicate-row') rows.push(row);
+        if (fault === 'ambiguous-save' && saves === 1) throw new Error('connection lost after write');
         return { recordId: row.id, taskId: input.taskId, disposition: saves === 1 ? 'stored' : 'duplicate', currentEvidenceVerified: false, executionAuthorityFromHandoff: false };
       }
       if (name === 'fcr_list_task_checkpoints') {
         assert.deepEqual(args, { projectId: 'fcr-test', limit: 20 });
-        return { items: fault === 'missing-list' ? [] : [{ taskId: input.taskId, fingerprint: row.proof_cookie }], currentEvidenceVerified: false, authorizesExecution: false };
+        return { items: fault === 'missing-list' ? [] : fault === 'conflicting-list' ? [{ taskId: input.taskId, fingerprint: row.proof_cookie }, { taskId: input.taskId, fingerprint: 'c'.repeat(64) }] : [{ taskId: input.taskId, fingerprint: row.proof_cookie }], currentEvidenceVerified: false, authorizesExecution: false };
       }
       return { found: true, continuation: { id: row.id, record: fault === 'wrong-record' ? { ...record, sourceMode: 'work' } : record }, resumeAllowed: false, currentEvidenceVerified: false, executionAuthorityFromHandoff: false };
     }
   }) };
 }
 test('four-step persistence witness accepts matching stored state', async () => {
-  const f = fixture(); await f.run(); assert.deepEqual(f.steps, ['save','list','get','resave']);
+  const f = fixture(); await f.run(); assert.deepEqual(f.steps, ['save-prepared','save','list','get','resave-prepared','resave']);
 });
 test('missing list entry fails closed', async () => {
-  const f = fixture('missing-list'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save']);
+  const f = fixture('missing-list'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save-prepared','save']);
 });
 test('mismatched get record fails closed', async () => {
-  const f = fixture('wrong-record'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save','list']);
+  const f = fixture('wrong-record'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save-prepared','save','list']);
 });
 test('duplicate database row fails closed even when MCP reports duplicate', async () => {
-  const f = fixture('duplicate-row'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save','list','get']);
+  const f = fixture('duplicate-row'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save-prepared','save','list','get','resave-prepared']);
 });
 test('production and nonlocal DB addresses are rejected', () => {
   assert.equal(requireLocalDatabase('http://127.0.0.1:54321','test','true'),'http://127.0.0.1:54321');
   for (const url of ['https://example.supabase.co','http://127.0.0.1:54321@evil.invalid','http://localhost:54321','http://127.0.0.1:54321/path']) assert.throws(()=>requireLocalDatabase(url,'test','true'));
   assert.throws(()=>requireLocalDatabase('http://127.0.0.1:54321','production','true'));
   assert.throws(()=>requireLocalDatabase('http://127.0.0.1:54321','test','false'));
+});
+
+test('ambiguous write retains the prepared marker and never retries', async () => {
+  const f = fixture('ambiguous-save'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save-prepared']);
+});
+test('conflicting list entries for the same task fail closed', async () => {
+  const f = fixture('conflicting-list'); await assert.rejects(f.run()); assert.deepEqual(f.steps, ['save-prepared','save']);
 });
