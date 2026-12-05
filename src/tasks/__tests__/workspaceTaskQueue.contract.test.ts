@@ -55,7 +55,11 @@ describe('workspace task queue migration safety contract', () => {
     expect(source).not.toMatch(/\nas \$\n/);
     expect(source).not.toMatch(/\n\$;\n/);
     expect((source.match(/\nas \$\$\n/g) ?? []).length).toBe(3);
-    expect((source.match(/\n\$\$;\n/g) ?? []).length).toBeGreaterThanOrEqual(4);
+    // Function bodies and anonymous DO blocks use distinct closing-line forms.
+    expect((source.match(/\nas \$\$\n[\s\S]*?\n\$\$;(?=\n|$)/g) ?? []).length).toBe(3);
+    expect((source.match(/\n\$\$;(?=\n|$)/g) ?? []).length).toBe(3);
+    expect((source.match(/\ndo \$\$\n/g) ?? []).length).toBe(3);
+    expect((source.match(/\nend \$\$;(?=\n|$)/g) ?? []).length).toBe(3);
   });
 
   it('creates an inert draft and grant in the same SQL transaction', () => {
