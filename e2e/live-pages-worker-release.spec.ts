@@ -1,10 +1,11 @@
 import { createHash } from 'node:crypto';
-import { expect, test, type APIResponse } from '@playwright/test';
+import { readFileSync } from 'node:fs';
+import { expect, request as playwrightRequest, test, type APIResponse } from '@playwright/test';
 
 const expectedSha = process.env.EXPECTED_HEAD_SHA ?? '';
 const canonicalOrigin = 'https://www.foundercontrolroom.org';
 
-function sha256(value: string): string {
+function sha256(value: string | Buffer): string {
   return createHash('sha256').update(value).digest('hex');
 }
 
@@ -59,22 +60,26 @@ test('live Pages front door, discovery contract, and API proxy resolve the exact
   };
   const surfaces = receipt.surfaces as Record<string, unknown>;
 
-  const disclosure = await request.get("https://www.foundercontrolroom.org/.well-known/security.txt", {
-    headers: { 'cache-control': 'no-cache' },
-    maxRedirects: 0,
-  });
-  expect(disclosure.status()).toBe(200);
-  expect(disclosure.headers()['content-type'] ?? '').toContain('text/plain');
-  const disclosureText = await disclosure.text();
-  expect(disclosureText).toMatch(/^Contact: mailto:founder@jussco\.company$/m);
-  const disclosureExpires = disclosureText.match(/^Expires: ([^\r\n]+)$/m);
-  expect(disclosureExpires).not.toBeNull();
-  expect(Date.parse(disclosureExpires![1])).toBeGreaterThan(Date.now());
-  surfaces.securityTxt = {
-    url: disclosure.url(),
-    status: disclosure.status(),
-    sha256: sha256(disclosureText),
-  };
+  const disclosureUrl = 'https://foundercontrolroom.org/.well-known/security.txt';
+  const declaredDisclosure = readFileSync(new URL('../public/.well-known/security.txt', import.meta.url));
+  const anonymous = await playwrightRequest.newContext();
+  try {
+    const disclosure = await anonymous.get(disclosureUrl, {
+      headers: { 'cache-control': 'no-cache' },
+      maxRedirects: 0,
+    });
+    expect(disclosure.status()).toBe(200);
+    expect(disclosure.url()).toBe(disclosureUrl);
+    expect(disclosure.headers()['content-type'] ?? '').toContain('text/plain');
+    const body = await disclosure.body();
+    expect(sha256(body)).toBe(sha256(declaredDisclosure));
+    const expires = [...body.toString('utf8').matchAll(/^Expires: ([^\r\n]+)$/gm)];
+    expect(expires).toHaveLength(1);
+    expect(Date.parse(expires[0]?.[1] ?? '')).toBeGreaterThan(Date.now());
+    surfaces.securityTxt = { url: disclosure.url(), status: disclosure.status(), sha256: sha256(body) };
+  } finally {
+    await anonymous.dispose();
+  }
 
   const robots = await request.get(`${canonicalOrigin}/robots.txt`, {
     headers: { 'cache-control': 'no-cache' },
