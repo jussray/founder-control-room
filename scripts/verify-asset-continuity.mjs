@@ -145,9 +145,21 @@ if (process.argv.includes('--manifest')) {
           requireString(asset.location.path, `${asset.id}.location.path`);
           if (typeof asset.location.path !== 'string' || !asset.location.path.trim()) continue;
           const localFullPath = path.join(root, asset.location.path);
-          if (!fs.existsSync(localFullPath)) fail(`${asset.id} local asset missing: ${asset.location.path}`);
-          const expectedHash = asset.location.sha256;
-          if (typeof expectedHash === 'string' && /^[a-f0-9]{64}$/i.test(expectedHash)) {
+          const localStat = fs.statSync(localFullPath, { throwIfNoEntry: false });
+          if (!localStat) {
+            fail(`${asset.id} local asset missing: ${asset.location.path}`);
+            continue;
+          }
+          if (!localStat.isFile()) {
+            fail(`${asset.id} local asset must be a file: ${asset.location.path}`);
+            continue;
+          }
+          if (Object.hasOwn(asset.location, 'sha256')) {
+            const expectedHash = asset.location.sha256;
+            if (typeof expectedHash !== 'string' || !/^[a-f0-9]{64}$/i.test(expectedHash)) {
+              fail(`${asset.id}.location.sha256 must contain 64 hexadecimal characters`);
+              continue;
+            }
             const actualHash = crypto.createHash('sha256').update(fs.readFileSync(localFullPath)).digest('hex');
             if (actualHash.toLowerCase() !== expectedHash.toLowerCase()) fail(`${asset.id} sha256 drift: ${asset.location.path}`);
           }

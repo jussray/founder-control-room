@@ -83,6 +83,14 @@
       "status": "required",
       "manifestPath": "visual/project.asset-manifest.json",
       "nextGate": "Inventory PromptOS independent interface identity, diagrams, logos, visual grammar, and any canonical prompt/workflow graphics before further product-shell work."
+    },
+    {
+      "repository": "jussray/truth-weaver",
+      "slug": "truth-weaver",
+      "visualSurface": true,
+      "status": "blocked",
+      "manifestPath": "visual/project.asset-manifest.json",
+      "nextGate": "Identify the approved TruthWeaver visual source and verify its project manifest and runtime independently."
     }
   ],
   "externalCoverage": [
