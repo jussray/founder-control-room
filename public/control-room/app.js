@@ -1681,11 +1681,11 @@ function showTerminalRunForm(mount, commandId) {
   const lastRun = state.terminal.lastRun?.commandId === commandId ? state.terminal.lastRun.result : null;
   panel.innerHTML = `
     <h3>Run ${escapeHtml(commandId)}</h3>
+    <p class="muted">This legacy terminal accepts read-only commands only. Write or deploy actions require a separately authorized exact L99 ApprovalReceipt through the approved sandboxed executor; this form cannot grant that authority.</p>
     <form id="terminal-run-form">
       <label>Mission ID</label><input name="missionId" required />
       <label>Expected commit SHA (40 hex)</label><input name="expectedCommitSha" class="mono" required />
-      <label><input type="checkbox" name="confirmWrite" style="width:auto; display:inline-block; margin-right:0.4rem;" />Confirm write-risk command</label>
-      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run</button></div>
+      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run read-only check</button></div>
     </form>
     <div id="terminal-run-result">${lastRun ? `<pre>${escapeHtml(JSON.stringify(lastRun, null, 2))}</pre>` : ''}</div>
   `;
@@ -1699,7 +1699,6 @@ function showTerminalRunForm(mount, commandId) {
           commandId,
           missionId: values.missionId,
           expectedCommitSha: values.expectedCommitSha,
-          confirmWrite: values.confirmWrite === 'on',
         }),
       });
       state.terminal.lastRun = { commandId, result };
