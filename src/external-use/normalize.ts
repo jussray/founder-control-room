@@ -188,10 +188,11 @@ function extractCandidateDetails(
   "externalActor" | "externalCodePath" | "externalCommitSha" | "externalCommitUrl" |
   "externalPackageName" | "externalPackageVersion" | "externalUseAt" | "sourceEventAt" | "relationship"> {
   const commit = asRecord(object.commit) ?? asRecord(object.latest_commit) ?? asRecord(object.head_commit);
-  const author = asRecord(object.author) ?? asRecord(commit?.author);
+  const author = asRecord(commit?.author) ?? asRecord(object.author);
   const packageInfo = asRecord(object.package);
   const release = asRecord(object.release);
   const externalActor = firstText(author ?? {}, ["login", "username", "name"], 160)
+    ?? cleanText(commit?.author, 160)
     ?? cleanText(object.author, 160)
     ?? firstText(object, ["author_login", "author_name", "commit_author"], 160);
   const externalCodePath = firstText(object, ["path", "file_path", "filename", "file_name", "blob_path"], 500);
