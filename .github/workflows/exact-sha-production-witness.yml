@@ -61,7 +61,20 @@ jobs:
         run: npx playwright install chromium --with-deps
 
       - name: Prove Worker, public proxy, and browser share current-main SHA
-        run: npx playwright test e2e/production-release-sha.spec.ts --reporter=list
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          assert_live_main() {
+            local live_main
+            live_main="$(gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')"
+            printf 'phase=%s live_main=%s expected_release=%s\n' "$1" "$live_main" "$EXPECTED_RELEASE_SHA"
+            test "$live_main" = "$EXPECTED_RELEASE_SHA"
+          }
+          assert_live_main before-browser
+          npx playwright test e2e/production-release-sha.spec.ts --reporter=list
+          assert_live_main after-browser
 
       - name: Upload production release witness evidence
         if: always()
