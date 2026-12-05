@@ -32,7 +32,9 @@ describe('check remediation intake', () => {
     const second = buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, name: 'PRIVATE_MARKER' } }, evidence);
     const successor = buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, head_sha: 'b'.repeat(40) } }, evidence);
     expect(first?.idempotencyKey).not.toBe(second?.idempotencyKey);
-    expect(first?.payload.checkFingerprint).toBe(successor?.payload.checkFingerprint);
+    if (!first?.payload || !successor?.payload) throw new Error('Expected persisted remediation proposals with payloads');
+    expect(first.payload.checkFingerprint).toMatch(/^[a-f0-9]{64}$/);
+    expect(first.payload.checkFingerprint).toBe(successor.payload.checkFingerprint);
     expect(first?.idempotencyKey).not.toBe(successor?.idempotencyKey);
     expect(second?.requiresApproval).toBe(true);
     expect(JSON.stringify(second)).not.toContain('PRIVATE_MARKER');
