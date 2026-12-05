@@ -59,6 +59,10 @@ async function waitForBridge() {
 
 async function openTruthTab(page, tab) {
   await requestBudget.beforeBurst();
+  // A legacy deep link can render its compatibility view before the async
+  // opaque-session bootstrap finishes importing the five-screen shell. Wait
+  // for the founder-facing navigation instead of racing that shell install.
+  await page.waitForSelector('.founder-screen-nav button', { state: 'visible' });
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
@@ -244,7 +248,10 @@ try {
 
 
   console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
-  await requestBudget.beforeBurst();
+  // This full page boot revalidates assets and loads dashboard data together.
+  // Use a fresh observed server window without changing the real limiter or assertions.
+  await page.waitForLoadState('networkidle');
+  await requestBudget.beforeFullNavigation();
   await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());

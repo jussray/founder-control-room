@@ -1,0 +1,12 @@
+{
+  "provenance": "RECONSTRUCTED_DRAFT",
+  "approval": "PENDING",
+  "gate0b_passed": false,
+  "originals_recovered": false,
+  "files": {
+    "protocol_v2.1.md": "c378989f0f0a4f5dd0c38a758d5a49bf579cd0de3f5190880ef354de263a1c98",
+    "runbook_v1.1.md": "d71de0f9dce4f7f692b7b1a6cb5665e2aa99b29a9d82fca3aa3ac18adae3b858",
+    "contract_v0_draft.md": "29ec0470d8d2acaf1a22b62b6a7ee95bb3ffc86d5b6e050f4bd53a280217c9a1",
+    "portfolio_audit_v0.md": "ad6c654d90443f0a148832912cac217653f9c10862a6be7a00e78e99102e93e4"
+  }
+}
