@@ -2,17 +2,17 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prove, requireLocalDatabase, selectGate0Database } from './gate0-checkpoint-persistence.mjs';
-const input = { taskId: 'gate0-test', sourceMode: 'chat', observation: { targetSha: 'a'.repeat(40) } };
+const input = { taskId: 'gate0-test', sourceMode: 'chat', observation: { targetSha: 'a'.repeat(40), observedAt: '2026-12-05T00:00:00.000Z', fingerprint: 'c'.repeat(64) } };
 function fixture(fault = '') {
   const record = { ...input, fingerprint: 'b'.repeat(64), authorizing: false };
-  const row = { id: 'row-1', task_id: input.taskId, proof_cookie: record.fingerprint, execution_state: record, invalidated_at: null };
+  const row = { id: 'row-1', task_id: input.taskId, proof_cookie: record.fingerprint, subject_fingerprint: record.observation.fingerprint, checkpoint_observed_at: record.observation.observedAt, execution_state: record, invalidated_at: null };
   let rows = []; let saves = 0; const steps = [];
   return { steps, run: () => prove({ projectId: 'fcr-test', destinationOperator: 'codex', input,
     readRows: async () => structuredClone(rows), emit: (step) => steps.push(step),
     call: async (name, args) => {
       if (name === 'fcr_save_task_checkpoint') {
         assert.deepEqual(args.continuationInput, input); saves++;
-        if (saves === 1 || fault === 'duplicate-row') rows.push(row);
+        if (saves === 1 || fault === 'duplicate-row') rows.push(fault === 'wrong-observation' ? {...row, subject_fingerprint:'d'.repeat(64)} : row);
         if (fault === 'ambiguous-save' && saves === 1) throw new Error('connection lost after write');
         return { recordId: row.id, taskId: input.taskId, disposition: saves === 1 ? 'stored' : 'duplicate', currentEvidenceVerified: false, executionAuthorityFromHandoff: false };
       }
@@ -80,4 +80,8 @@ test('C3 selects the exact isolated database without Docker', () => {
 });
 test('C1 remains available without a cloud test reference', () => {
   assert.deepEqual(selectGate0Database({NODE_ENV:'test',SUPABASE_URL:'http://127.0.0.1:54321',SUPABASE_ALLOW_LOCAL:'true'}),{origin:'http://127.0.0.1:54321',mode:'C1'});
+});
+
+test('database observation fingerprint mismatch fails closed', async () => {
+  const f = fixture('wrong-observation'); await assert.rejects(f.run()); assert.deepEqual(f.steps,['save-prepared']);
 });
