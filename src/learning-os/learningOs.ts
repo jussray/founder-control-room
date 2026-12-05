@@ -342,7 +342,7 @@ export function advanceLearningStudy(
     throw new Error('LEARNING_DENIED: same execution is not reuse');
   }
   const consumedApplicationReceiptIds = study.events.flatMap(event => event.application ? [event.application.outcomeReceiptId] : []);
-  const revisionBoundary = study.events.findLast(event => event.phase === 'revised')?.recordedAt ?? null;
+  const revisionBoundary = [...study.events].reverse().find(event => event.phase === 'revised')?.recordedAt ?? null;
   if (normalized.phase === 'applied' && consumedApplicationReceiptIds.includes(normalized.application!.outcomeReceiptId)) {
     throw new Error('LEARNING_DENIED: application receipt replay');
   }
