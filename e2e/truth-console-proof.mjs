@@ -244,7 +244,7 @@ try {
 
 
   console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
-  await requestBudget.beforeBurst();
+  await requestBudget.beforeNavigation();
   await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());
