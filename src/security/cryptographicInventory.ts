@@ -155,6 +155,11 @@ export const CRYPTOGRAPHIC_REVIEW_REQUIRED: readonly CryptographicReviewRequired
     reason: 'Sync Party entered the active portfolio after the last cryptographic inventory pass, and its multiplayer/runtime cryptographic boundary has not yet been source-proven.',
     nextEvidence: 'Inspect Sync Party session, multiplayer transport, deployment, and any signed or provider-managed authentication paths before classifying migration exposure.',
   },
+  {
+    projectSlug: 'truth-weaver',
+    reason: 'Truth Weaver entered the active portfolio after the last cryptographic inventory pass, and its sign-in, paid-order webhook, and private report-delivery cryptographic boundaries have not yet been source-proven.',
+    nextEvidence: 'Inspect Truth Weaver Supabase Auth token verification, Shopify paid-order webhook signature proof, and private report download authorization before classifying migration exposure.',
+  },
 ] as const;
 
 export function cryptographicInventoryForProject(projectSlug: string): readonly CryptographicInventoryEntry[] {

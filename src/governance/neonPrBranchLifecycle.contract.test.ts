@@ -199,4 +199,158 @@ describe('Neon pull-request branch lifecycle contract', () => {
     }
   });
 
+
+  it('permits preview-only companions only for byte-identical historical SQL', () => {
+    const start = workflow.indexOf('# Reject unbound changed Neon preview companions before provider allocation.');
+    const end = workflow.indexOf('# End changed Neon preview companion guard.');
+    const guard = workflow.slice(start, end);
+    const directory = mkdtempSync(join(tmpdir(), 'fcr-neon-history-'));
+    const basename = '20261121052703_think_tank_private_idea_records_20261121.sql';
+    const migration = 'supabase/migrations/' + basename;
+    const companion = 'supabase/preview-fixtures/' + basename;
+    const git = (...args: string[]) => {
+      const result = spawnSync('git', args, {cwd: directory, encoding: 'utf8'});
+      if (result.status !== 0) throw new Error(result.stderr || 'isolated git fixture failed');
+      return result.stdout.trim();
+    };
+    try {
+      git('init', '-q');
+      git('config', 'user.name', 'Preview Contract');
+      git('config', 'user.email', 'preview-contract@example.invalid');
+      mkdirSync(join(directory, 'supabase/migrations'), {recursive: true});
+      mkdirSync(join(directory, 'supabase/preview-fixtures'), {recursive: true});
+      writeFileSync(join(directory, migration), 'SELECT 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'historical migration');
+      const base = git('rev-parse', 'HEAD');
+      writeFileSync(join(directory, companion), 'SELECT 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'preview-only companion');
+      const unchangedHead = git('rev-parse', 'HEAD');
+      const run = (candidate: string) => spawnSync('bash', ['-c', [
+        'set -euo pipefail',
+        'NEEDS_NEON=true',
+        'CHANGED_FILES=("' + companion + '")',
+        'live_base_sha=' + base,
+        'EXPECTED_HEAD_SHA=' + candidate,
+        guard,
+      ].join('\n')], {cwd: directory, encoding: 'utf8'});
+      const accepted = run(unchangedHead);
+      expect(accepted.status, accepted.stdout + accepted.stderr).toBe(0);
+      writeFileSync(join(directory, migration), 'SELECT 2;\n');
+      git('add', '.');
+      git('commit', '-qm', 'illegal historical migration rewrite');
+      const rejected = run(git('rev-parse', 'HEAD'));
+      expect(rejected.status, rejected.stdout + rejected.stderr).not.toBe(0);
+    } finally {
+      rmSync(directory, {recursive: true, force: true});
+    }
+  });
+
+  it('actually replays changed historical preview witnesses and fails closed on reused fixture changes', () => {
+    const start = workflow.indexOf('- name: Execute added migrations on Neon preview');
+    const end = workflow.indexOf('- name: Verify FCR commerce preview schema when present');
+    const executor = workflow.slice(start, end);
+    expect(executor).toContain('changed_companions="$(git diff --name-only');
+    expect(executor).toContain('git cat-file -e "${LIVE_BASE_SHA}:${migration}"');
+    expect(executor).toContain('git show "${LIVE_BASE_SHA}:${migration}" | cmp -s - "$migration"');
+    expect(executor).toContain('MIGRATIONS+=("$migration")');
+    expect(executor).toContain('Changed preview fixture not replayed');
+  });
+
+
+  it('only accepts one-LF legacy preview receipt and requires fixture postconditions', () => {
+    const start = workflow.indexOf('            if [ -n "$EXISTING" ]; then');
+    const end = workflow.indexOf('            if [ -f "$PREVIEW_FIXTURE" ]; then', start + 100);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    const decision = workflow.slice(start, end);
+    const directory = mkdtempSync(join(tmpdir(), 'fcr-neon-legacy-lf-'));
+    const name = '20261121052703_think_tank_private_idea_records_20261121.sql';
+    const migration = 'supabase/migrations/' + name;
+    const fixture = 'supabase/preview-fixtures/' + name;
+    const assertions = 'supabase/preview-assertions/' + name;
+    const git = (...args: string[]) => {
+      const r = spawnSync('git', args, {cwd: directory, encoding: 'utf8'});
+      expect(r.status, r.stderr).toBe(0);
+      return r.stdout.trim();
+    };
+    const hash = (data: string) => {
+      const r = spawnSync('sha256sum', [], {input: data, encoding: 'utf8'});
+      expect(r.status, r.stderr).toBe(0);
+      return r.stdout.split(' ')[0];
+    };
+    try {
+      git('init', '-q');
+      git('config', 'user.name', 'Preview Contract');
+      git('config', 'user.email', 'preview-contract@example.invalid');
+      mkdirSync(join(directory, 'supabase/migrations'), {recursive: true});
+      mkdirSync(join(directory, 'supabase/preview-fixtures'), {recursive: true});
+      mkdirSync(join(directory, 'supabase/preview-assertions'), {recursive: true});
+      writeFileSync(join(directory, migration), 'SELECT 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'canonical historical migration');
+      const base = git('rev-parse', 'HEAD');
+      writeFileSync(join(directory, fixture), 'SELECT 1;\n');
+      writeFileSync(join(directory, assertions), 'SELECT 1;\n');
+      git('add', '.');
+      git('commit', '-qm', 'candidate preview evidence');
+      const head = git('rev-parse', 'HEAD');
+      const run = (recorded: string, candidate = head) => {
+        const script = [
+          'set -euo pipefail',
+          'LIVE_BASE_SHA=' + base,
+          'EXPECTED_HEAD_SHA=' + candidate,
+          'NEON_DB_URL=synthetic',
+          'EXISTING=' + recorded,
+          'CHECKSUM=' + hash('SELECT 1;\n'),
+          'PREVIEW_FIXTURE=' + fixture,
+          'PREVIEW_ASSERT=' + assertions,
+          'PREVIEW_CONTRACT=unused-contract.sql',
+          'psql() { printf "%s\\n" "$*" >> neon-proof.calls; }',
+          'for migration in "' + migration + '"; do',
+          decision,
+          'done',
+        ].join('\n');
+        return spawnSync('bash', ['-c', script], {cwd: directory, encoding: 'utf8'});
+      };
+      const accepted = run(hash('SELECT 1;'));
+      expect(accepted.status, accepted.stderr).toBe(0);
+      expect(accepted.stdout).toContain('differs by exactly one final LF');
+      const calls = readFileSync(join(directory, 'neon-proof.calls'), 'utf8');
+      expect(calls).toContain('-1 -v ON_ERROR_STOP=1');
+      expect(calls).toContain('-f ' + fixture + ' -f ' + assertions);
+      const wrongReceipt = run('0'.repeat(64));
+      expect(wrongReceipt.status).not.toBe(0);
+      expect(wrongReceipt.stdout).toContain('Applied migration changed');
+      const changedFixture = run(hash('SELECT 1;\n'));
+      expect(changedFixture.status).not.toBe(0);
+      expect(changedFixture.stdout).toContain('Changed preview fixture not replayed');
+      writeFileSync(join(directory, migration), 'SELECT 2;\n');
+      git('add', '.');
+      git('commit', '-qm', 'substantive historical SQL rewrite');
+      const changedMigration = run(hash('SELECT 1;'), git('rev-parse', 'HEAD'));
+      expect(changedMigration.status).not.toBe(0);
+      expect(changedMigration.stdout).toContain('Applied migration changed');
+    } finally {
+      rmSync(directory, {recursive: true, force: true});
+    }
+  });
+
+
+  it('binds the initial Think Tank vault assertion before its revoke-only final assertion', () => {
+    const create = readFileSync('supabase/preview-assertions/20261121052703_think_tank_private_idea_records_20261121.sql', 'utf8');
+    const final = readFileSync('supabase/preview-assertions/20261121052729_think_tank_revoke_extra_privileges_20261121.sql', 'utf8');
+    expect(create).toContain("to_regclass('public.think_tank_idea_records')");
+    expect(create).toContain('relforcerowsecurity');
+    expect(create).toContain("confrelid = 'auth.users'::regclass");
+    expect(create).toContain("polcmd IN ('r', 'a', 'w')");
+    expect(create).toContain("polcmd = 'd'");
+    expect(create).not.toContain('GRANT ');
+    expect(create).not.toContain('DROP ');
+    expect(final).toContain('has_table_privilege');
+    expect(final).toContain("'DELETE'");
+    expect(workflow).toContain('psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$PREVIEW_FIXTURE" -f "$PREVIEW_ASSERT"');
+  });
+
 });
