@@ -30,7 +30,7 @@ vi.mock('../../../lib/supabaseClient.js', () => ({
   supabase: {
     from: vi.fn((table: string) => {
       if (table === 'founder_users') {
-        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: { email: 'founder@example.com' }, error: null }) };
+        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: { user_id: founderId }, error: null }) };
         return chain;
       }
       if (table !== 'founder_permission_requests' && table !== 'founder_authority_receipts') {
@@ -108,7 +108,7 @@ const actionTarget = {
 };
 
 function founderUser() {
-  return { data: { user: { id: founderId, email: 'founder@example.com' } }, error: null };
+  return { data: { user: { id: founderId, email: 'founder@example.com', email_confirmed_at: '2026-01-01T00:00:00Z' } }, error: null };
 }
 
 function approvedPermissionRow(note: string | null = 'Approved from an external console.') {
@@ -199,6 +199,31 @@ describe('canonical founder action authority HTTP contract', () => {
 
     expect(issued.status).toBe(201);
     expect(issued.body.executionAuthorized).toBe(true);
+  });
+
+  it('does not report an existing consumed receipt as authorizing on repeated issuance', async () => {
+    const row = approvedPermissionRow();
+    permissionRows.set(String(row.request_id), row);
+    interactiveSession.enabled = true;
+    const app = createServer();
+    const path = '/mcp/founder-authority-receipts/permission:authority-receipt-001/issue';
+    const initial = await interactivePost(app, path).send();
+    expect(initial.status).toBe(201);
+
+    const replay = await interactivePost(app, path).send();
+    expect(replay.status).toBe(200);
+    expect(replay.body).toMatchObject({ idempotent: true, executionAuthorized: true });
+
+    const stored = authorityRows.get(initial.body.receipt.receipt_id)!;
+    stored.status = 'consumed';
+    stored.consumed_at = new Date().toISOString();
+    const retired = await interactivePost(app, path).send();
+    expect(retired.status).toBe(409);
+    expect(retired.body).toMatchObject({
+      code: 'FOUNDER_AUTHORITY_RECEIPT_NOT_ACTIVE',
+      executionAuthorized: false,
+    });
+    expect(authorityRows.size).toBe(1);
   });
 
   it('verifies only an exact live action scope without returning founder identity', async () => {

@@ -436,6 +436,18 @@ founderAuthorityReceiptsRouter.post(
           code: 'FOUNDER_AUTHORITY_RECEIPT_CONFLICT',
         });
       }
+      // Idempotent issuance does not renew or release a previously issued receipt.
+      if (existing.status !== 'active'
+        || existing.reserved_at != null
+        || existing.consumed_at != null
+        || existing.revoked_at != null
+        || !(Date.parse(text(existing.expires_at)) > Date.now())) {
+        return res.status(409).json({
+          error: 'The existing authority receipt is no longer available for issuance.',
+          code: 'FOUNDER_AUTHORITY_RECEIPT_NOT_ACTIVE',
+          executionAuthorized: false,
+        });
+      }
       return res.json({
         idempotent: true,
         executionAuthorized: true,
