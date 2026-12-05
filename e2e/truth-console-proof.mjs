@@ -59,6 +59,10 @@ async function waitForBridge() {
 
 async function openTruthTab(page, tab) {
   await requestBudget.beforeBurst();
+  // A legacy deep link can render its compatibility view before the async
+  // opaque-session bootstrap finishes importing the five-screen shell. Wait
+  // for the founder-facing navigation instead of racing that shell install.
+  await page.waitForSelector('.founder-screen-nav button', { state: 'visible' });
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
