@@ -249,7 +249,10 @@ try {
 
 
   console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
-  await requestBudget.beforeBurst();
+  // This full page boot revalidates assets and loads dashboard data together.
+  // Use a fresh observed server window without changing the real limiter or assertions.
+  await page.waitForLoadState('networkidle');
+  await requestBudget.beforeFullNavigation();
   await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());
