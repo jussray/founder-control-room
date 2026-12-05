@@ -1,0 +1,28 @@
+{
+  "contract": "fcr/awareness-phase0b-document-manifest@v1",
+  "provenance": "RECONSTRUCTED_DRAFT",
+  "originals_recovered": false,
+  "approval": {
+    "status": "APPROVED_REPLACEMENT",
+    "source": "requester explicit approval in originating conversation, 2026-12-05",
+    "scope": "four exact reconstructed document bytes; review PR only; no production or later-phase activation authority"
+  },
+  "note": "Draft text preserves the original reconstruction snapshot; this manifest records subsequent replacement approval. Historical queued and pending statements inside documents are snapshot facts, not current status.",
+  "gate0": {
+    "status": "PASS",
+    "scope": "isolated C1 synthetic-founder OAuth and database persistence",
+    "candidate": "4d3821c2f5f82ff7438a8c2193883c2a1aca5785",
+    "baseline": "ef55dc441551de8956f33110e7231fc05c3272f9",
+    "run_id": 47498477797,
+    "job_id": 145606879084,
+    "summary_sha256": "5e9e03f68755ec35e99a545366c2503a4e973ad3dbfd5d3b7136de9c40704f4d"
+  },
+  "gate0b_passed": false,
+  "files": {
+    "protocol_v2.1.md": "c378989f0f0a4f5dd0c38a758d5a49bf579cd0de3f5190880ef354de263a1c98",
+    "runbook_v1.1.md": "d71de0f9dce4f7f692b7b1a6cb5665e2aa99b29a9d82fca3aa3ac18adae3b858",
+    "contract_v0_draft.md": "29ec0470d8d2acaf1a22b62b6a7ee95bb3ffc86d5b6e050f4bd53a280217c9a1",
+    "portfolio_audit_v0.md": "ad6c654d90443f0a148832912cac217653f9c10862a6be7a00e78e99102e93e4"
+  },
+  "source_manifest_sha256": "659e5f3a50e0e84813a585053ccd2b602d258a03ab438487341252a9fc8f0a78"
+}
