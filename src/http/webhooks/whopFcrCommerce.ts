@@ -221,9 +221,15 @@ export function createWhopFcrCommerceWebhookHandler(
       'X-Content-Type-Options': 'nosniff',
     });
 
-    const secret = process.env.FCR_WHOP_WEBHOOK_SECRET?.trim();
-    const hashSalt = process.env.FCR_COMMERCE_HASH_SALT?.trim();
-    if (!secret || !hashSalt || hashSalt.length < 16) {
+    const secret = process.env.FCR_WHOP_WEBHOOK_SECRET;
+    const hashSalt = process.env.FCR_COMMERCE_HASH_SALT;
+    const secretConfigured = typeof secret === 'string'
+      && /^ws_[!-~]+$/.test(secret)
+      && secret === secret.trim();
+    const hashSaltConfigured = typeof hashSalt === 'string'
+      && hashSalt.length >= 16
+      && hashSalt === hashSalt.trim();
+    if (!secretConfigured || !hashSaltConfigured) {
       return res.status(503).json({ error: 'FCR Whop commerce ingest is not configured' });
     }
 
