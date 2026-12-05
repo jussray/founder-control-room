@@ -1,5 +1,9 @@
 # Claude Operating Contract — founder-control-room
 
+## Token-efficient execution
+
+For material repository, research, review, design, data, or delegated work, apply [Control Room Token-Efficient Execution](.agents/skills/control-room-token-efficient-execution/SKILL.md). Read once per unchanged task/head; load its measurement reference only when needed. Preserve all mandatory governance and evidence gates.
+
 This file governs Claude (claude.ai, Claude Code, Cowork, MCP-connected sessions) when working in `jussray/founder-control-room`.
 
 Before nontrivial work Claude must also read:
