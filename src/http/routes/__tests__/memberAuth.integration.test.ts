@@ -105,6 +105,71 @@ beforeEach(() => {
   state.setSession.mockReset().mockResolvedValue({ data: {}, error: null });
   vi.stubEnv('NODE_ENV', 'test');
 });
+describe('ChatGPT member entry candidate', () => {
+  const origin = 'https://foundercontrolroom.org';
+  const provider = 'https://fixture.supabase.co';
+  it('is disabled by default and does not mint a pending cookie', async () => {
+    vi.stubEnv('FCR_MEMBER_CHATGPT_AUTH_ENABLED', 'false');
+    try {
+      const server = app();
+      const status = await request(server).get('/auth/member/chatgpt/status');
+      expect(status.status).toBe(200);
+      expect(status.body.data.available).toBe(false);
+      const start = await request(server).post('/auth/member/chatgpt/start').set('Origin', origin).send({ consent: true });
+      expect(start.status).toBe(503);
+      expect(start.headers['set-cookie']).toBeUndefined();
+    } finally { vi.unstubAllEnvs(); }
+  });
+  it('rejects cross-origin start and completion', async () => {
+    const server = app();
+    for (const action of ['start', 'finish']) {
+      const result = await request(server).post('/auth/member/chatgpt/' + action).set('Origin', 'https://other.example').send({ consent: true, code: 'fixture-code' });
+      expect(result.status).toBe(403);
+    }
+  });
+  it('binds completion to a pending browser transaction and never grants founder access', async () => {
+    vi.stubEnv('FCR_MEMBER_CHATGPT_AUTH_ENABLED', 'true');
+    vi.stubEnv('SUPABASE_URL', provider);
+    vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_fixture_only');
+    let email = EMAIL_A;
+    const mocked = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/auth/v1/settings') return Response.json({ external: { 'custom:chatgpt': true } });
+      if (url.pathname === '/auth/v1/token') return Response.json({ access_token: 'fixture-access' });
+      if (url.pathname === '/auth/v1/user') return Response.json({ id: ID_A, email, email_confirmed_at: '2026-01-01T00:00:00Z', identities: [{ provider: 'custom:chatgpt' }] });
+      throw Error('unexpected broker request');
+    });
+    vi.stubGlobal('fetch', mocked);
+    try {
+      const server = app();
+      const start = async () => {
+        const response = await request(server).post('/auth/member/chatgpt/start').set('Origin', origin).send({ consent: true });
+        expect(response.status).toBe(200);
+        const destination = new URL(response.body.data.url);
+        expect(destination.origin).toBe(provider);
+        expect(destination.searchParams.get('provider')).toBe('custom:chatgpt');
+        expect(destination.searchParams.get('code_challenge_method')).toBe('s256');
+        return (response.headers['set-cookie'] as unknown as string[]).find(value => value.startsWith('__Host-fcr_member_oauth='))!.split(';')[0];
+      };
+      const missing = await request(server).post('/auth/member/chatgpt/finish').set('Origin', origin).send({ code: 'fixture-code' });
+      expect(missing.status).toBe(401);
+      state.founders.add(EMAIL_A);
+      const founder = await request(server).post('/auth/member/chatgpt/finish').set('Origin', origin).set('Cookie', await start()).send({ code: 'fixture-code' });
+      expect(founder.status).toBe(403);
+      expect(state.sessions.size).toBe(0);
+      state.founders.clear();
+      email = EMAIL_B;
+      const member = await request(server).post('/auth/member/chatgpt/finish').set('Origin', origin).set('Cookie', await start()).send({ code: 'fixture-code' });
+      expect(member.status).toBe(201);
+      const cookie = memberCookie(member);
+      expect((await request(server).get('/founder-only').set('Cookie', cookie)).status).toBe(401);
+    } finally {
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+    }
+  });
+});
+
 describe('isolated member access', () => {
   it('bounds repeated requests to the test-only founder guard before authorization', async () => {
     const probe = app();
