@@ -22,10 +22,9 @@
     if (response.status !== 201) throw Error('unverified');
     var payload = await response.json();
     if (payload.success !== true || !payload.data) throw Error('unverified');
-    // Only fixed same-origin destinations; no redirects supplied by a caller or provider.
-    if (payload.data.founder && !payload.data.member) location.replace('/control-room/');
-    else if (payload.data.member && !payload.data.founder) location.replace('/member/');
-    else throw Error('unverified');
+    // The member callback can only open the member workspace.
+    if (!payload.data.member || payload.data.founder) throw Error('unverified');
+    location.replace('/member/');
   } catch {
     status.textContent = 'Sign-in could not be verified. Return to welcome to try again.';
   }

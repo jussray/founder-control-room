@@ -205,7 +205,7 @@ describe('ChatGPT member entry candidate', () => {
       vi.unstubAllEnvs();
     }
   });
-  it('uses the existing founder session only for a verified prebound identity, never a member signup', async () => {
+  it('keeps the founder path separate even when the broker reports a matching email and local user ID', async () => {
     vi.stubEnv('FCR_MEMBER_CHATGPT_AUTH_ENABLED', 'true');
     vi.stubEnv('SUPABASE_URL', provider);
     vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_fixture_only');
@@ -226,10 +226,10 @@ describe('ChatGPT member entry candidate', () => {
       expect(start.status).toBe(200);
       const pending = (start.headers['set-cookie'] as unknown as string[]).find(value => value.startsWith('__Host-fcr_member_oauth='))!.split(';')[0];
       const done = await request(server).post('/auth/member/chatgpt/finish').set('X-Forwarded-For', '192.0.2.44').set('Origin', origin).set('Cookie', pending).send({ code: 'fixture-code' });
-      expect(done.status).toBe(201);
-      expect(done.body.data).toEqual({ founder: { email: EMAIL_A } });
-      expect(state.rotateFounder).toHaveBeenCalledTimes(1);
-      expect(state.rotateFounder.mock.calls[0][2].user.id).toBe(ID_A);
+      expect(done.status).toBe(403);
+      expect(state.setSession).not.toHaveBeenCalled();
+      expect(state.rotateFounder).not.toHaveBeenCalled();
+      expect(String(done.headers['set-cookie'] ?? '')).not.toContain('fcr_founder');
       expect(state.sessions.size).toBe(0);
       expect(JSON.stringify(done.body)).not.toContain('fixture-access');
     } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
