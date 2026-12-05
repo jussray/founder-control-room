@@ -5,7 +5,7 @@ import { createExternalMcpToolExecutor, externalMcpToolDefinitions, isExternalMc
 import { awarenessReadAuthorized } from '../awareness/remote-read.js';
 const PROJECT='founder-control-room', allowedProjects=new Set([PROJECT]);
 const identity: ExternalMcpIdentity={userId:'synthetic-founder',email:'founder@example.invalid',clientId:'client-a',authMode:'oauth'};
-const publicKey=generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'});
+const publicKey=generateKeyPairSync('ed25519').publicKey.export({type:'spki',format:'pem'}).toString();
 const env={FCR_AWARENESS_READ_ENABLED:'true',FCR_AWARENESS_READ_ENVIRONMENT:'awareness-test',FCR_AWARENESS_LEDGER_KEY_ID:'ledger-key',FCR_AWARENESS_LEDGER_PUBLIC_KEY:publicKey,FCR_AWARENESS_READ_CLIENT_IDS:'client-a,client-b'};
 const args={projectId:PROJECT,since:'0',through:'3',limit:100};
 function setup(settings=env) {
