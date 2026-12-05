@@ -28,7 +28,7 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor 54263ff09fa5c3089312d8f88f84e32381cee5d4 "$GITHUB_SHA"
+          git merge-base --is-ancestor 481815792404fccd70790c63c97f5528f05522aa "$GITHUB_SHA"
           printf 'candidate=%s\n' "$GITHUB_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
