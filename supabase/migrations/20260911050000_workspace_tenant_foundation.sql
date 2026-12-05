@@ -108,6 +108,40 @@ create index if not exists projects_workspace_id_idx
 comment on column public.projects.workspace_id is
   'Owning FCR workspace. Workspace-aware service-role queries must filter by this column.';
 
+-- Compatibility bridge for two immutable project-registration migrations that
+-- predate workspace tenancy. It is deliberately slug-scoped and temporary:
+-- arbitrary inserts without workspace_id still fail closed. A later migration
+-- removes this trigger after those historical registrations have replayed.
+create or replace function public.assign_known_legacy_project_workspace()
+returns trigger
+language plpgsql
+security invoker
+set search_path = public
+as $
+begin
+  if new.workspace_id is null
+     and new.slug in ('truth-compass', 'truth-weaver') then
+    select id
+      into new.workspace_id
+      from public.workspaces
+     where slug = 'juss-founder-workspace';
+
+    if new.workspace_id is null then
+      raise exception 'platform workspace is unavailable'
+        using errcode = '23502';
+    end if;
+  end if;
+
+  return new;
+end;
+$;
+
+drop trigger if exists projects_known_legacy_workspace_bridge on public.projects;
+create trigger projects_known_legacy_workspace_bridge
+before insert on public.projects
+for each row
+execute function public.assign_known_legacy_project_workspace();
+
 -- Historical founder_full_access policies call is_founder(). Narrow that
 -- helper to the platform owner. Supabase provides auth.jwt(); generic preview
 -- PostgreSQL does not. In a non-Supabase environment install a deny-all helper
