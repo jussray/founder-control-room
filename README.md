@@ -1105,3 +1105,7 @@ The portfolio registry records planned Apple App Store and Google Play distribut
 ## Required executed-test proof — #950 narrowed reconciliation
 
 The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.
+
+### `/compete` command routing
+
+The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
