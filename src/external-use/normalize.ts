@@ -155,6 +155,8 @@ function candidateDetailScore(candidate: ExternalUseCandidate): number {
     candidate.externalCommitUrl,
     candidate.externalPackageName,
     candidate.externalPackageVersion,
+    candidate.externalLineageRepositories?.length ? candidate.externalLineageRepositories.join(",") : undefined,
+    candidate.externalRemixType,
     candidate.externalUseAt,
     candidate.sourceEventAt,
   ].filter(Boolean).length;
@@ -173,6 +175,7 @@ function relationshipFor(
   const explicit = firstText(object, ["relationship", "relation", "usage_type", "match_type"], 160);
   if (explicit) return explicit;
   if (/fork/i.test(sourceTool)) return "fork";
+  if (/\\b(remix|remixed|adaptation|derived|derivative|copied)\\b/i.test(evidenceSummary)) return "remix or derivative (reported by public evidence)";
   if (/\bfork\b/i.test(evidenceSummary)) return "fork (reported by public evidence)";
   if (/\b(package|dependency|library)\b/i.test(evidenceSummary)) return "package or dependency reference (not independently verified)";
   if (/\b(deploy|deployment|hosted)\b/i.test(evidenceSummary)) return "deployment reference (not independently verified)";
@@ -186,7 +189,7 @@ function extractCandidateDetails(
   evidenceSummary: string,
 ): Pick<ExternalUseCandidate,
   "externalActor" | "externalCodePath" | "externalCommitSha" | "externalCommitUrl" |
-  "externalPackageName" | "externalPackageVersion" | "externalUseAt" | "sourceEventAt" | "relationship"> {
+  "externalPackageName" | "externalPackageVersion" | "externalLineageRepositories" | "externalRemixType" | "externalUseAt" | "sourceEventAt" | "relationship"> {
   const commit = asRecord(object.commit) ?? asRecord(object.latest_commit) ?? asRecord(object.head_commit);
   const author = asRecord(commit?.author) ?? asRecord(object.author);
   const packageInfo = asRecord(object.package);
@@ -209,6 +212,25 @@ function extractCandidateDetails(
   const externalPackageVersion = firstText(object, ["package_version", "version", "tag_name"], 120)
     ?? firstText(packageInfo ?? {}, ["version"], 120)
     ?? firstText(release ?? {}, ["tag_name", "version"], 120);
+  const lineageObjects = [
+    asRecord(object.parent),
+    asRecord(object.source),
+    asRecord(object.original_repository),
+    asRecord(object.remix_source),
+  ].filter((value): value is Record<string, unknown> => Boolean(value));
+  const lineageValues = [
+    firstText(object, ["remix_of", "derived_from", "based_on", "copied_from", "origin_repository", "parent_repository", "source_repository"], 500),
+    ...lineageObjects.map((value) => firstText(value, ["full_name", "repository_full_name", "repo"], 500)),
+  ].filter((value): value is string => Boolean(value));
+  const externalLineageRepositories = [...new Set(lineageValues.map((value) => {
+    if (/^https?:\\/\\//i.test(value)) {
+      const parsed = parseGitHubRepository(value);
+      return parsed?.repository;
+    }
+    return /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(value) ? value : undefined;
+  }).filter((value): value is string => Boolean(value)))];
+  const externalRemixType = firstText(object, ["remix_type", "derivation_type", "relationship_type"], 120)
+    ?? (object.fork === true ? "fork" : externalLineageRepositories.length ? "remix/derivative" : undefined);
   const externalUseAt = firstTimestamp(object.external_use_at, object.used_at, object.usage_at);
   const sourceEventAt = firstTimestamp(
     commit && asRecord(commit.author)?.date,
@@ -225,6 +247,8 @@ function extractCandidateDetails(
     externalCommitUrl,
     externalPackageName,
     externalPackageVersion,
+    externalLineageRepositories,
+    externalRemixType,
     externalUseAt,
     sourceEventAt,
     relationship: relationshipFor(object, sourceTool, evidenceSummary),
@@ -325,6 +349,8 @@ function fiveWOneH(candidate: ExternalUseCandidate): ExternalUseFiveWOneH {
   const commitUrl = candidate.externalCommitUrl ?? UNKNOWN;
   const packageName = candidate.externalPackageName ?? UNKNOWN;
   const packageVersion = candidate.externalPackageVersion ?? UNKNOWN;
+  const lineage = candidate.externalLineageRepositories?.length ? candidate.externalLineageRepositories.join(", ") : UNKNOWN;
+  const remixType = candidate.externalRemixType ?? UNKNOWN;
   const relationship = candidate.relationship ?? "possible reference or derivation (not confirmed)";
   const useTime = candidate.externalUseAt ?? UNKNOWN;
   const sourceTime = candidate.sourceEventAt ?? UNKNOWN;
@@ -334,6 +360,7 @@ function fiveWOneH(candidate: ExternalUseCandidate): ExternalUseFiveWOneH {
     what: "Observed relationship: " + relationship + ". External code artifact/path: " + codePath +
       ". External commit SHA: " + commit + ". Commit evidence URL: " + commitUrl +
       ". Package: " + packageName + "; version: " + packageVersion +
+      ". Remix/derivative type: " + remixType + ". Original/source/parent repositories: " + lineage +
       ". Exact copied or executed lines are not asserted unless the linked public evidence exposes them.",
     where: candidate.evidenceUrl,
     when: "External-use event time: " + useTime + ". Public source/commit timestamp: " + sourceTime +
