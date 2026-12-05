@@ -20,6 +20,21 @@ export function requireLocalDatabase(url, env, allow) {
   return 'http://127.0.0.1:54321';
 }
 
+export function validateToolReceipt(result, name, projectId) {
+  assert.equal(result?.governanceBoundary?.executionAllowed,false);
+  assert.equal(result?.governanceBoundary?.mutationAuthority,false);
+  assert.equal(result?.governanceBoundary?.founderApprovalGranted,false);
+  const receipt=result?.receipt;
+  assert.equal(receipt?.contract,'founder-control-room/external-mcp-receipt@v1');
+  assert.ok(typeof receipt.id==='string' && receipt.id.length>0,'missing receipt identity');
+  assert.equal(receipt.projectSlug,projectId);
+  assert.equal(receipt.toolName,name);
+  assert.match(receipt.requestHash,/^[a-f0-9]{64}$/);
+  assert.match(receipt.resultHash,/^[a-f0-9]{64}$/);
+  assert.ok(result.data && typeof result.data==='object',name+' missing data');
+  return result.data;
+}
+
 export async function prove({ projectId, destinationOperator, input, call, readRows, emit }) {
   const taskId = input.taskId;
   const payload = { projectId, destinationOperator, continuationInput: input };
@@ -105,7 +120,7 @@ async function main() {
   const now = Date.now();
   const input = { sourceMode:'chat',taskId,intentRef:'fcr:intents/gate0-persistence',contextRefs:['github:commit-readback'],completedSteps:[],remainingStepIds:['verify'],nextActionRef:'fcr:actions/verify',pendingDecisionRefs:[],observation:{source:'chatgpt',projectSlug:projectId,repositoryFullName:'jussray/founder-control-room',targetBranch:'main',targetSha:BASE,prNumber:null,baseSha:null,headSha:null,scopeFingerprint:null,proofFingerprint:null,reviewFingerprint:null,providerFingerprint:null,runtimeFingerprint:null,authorityFingerprint:null,evidenceRefs:['github:commit-readback'],observedAt:new Date(now).toISOString(),expiresAt:new Date(now+3600000).toISOString(),predecessorFingerprint:null} };
   const dir = mkdtempSync(join(tmpdir(),'fcr-gate0-'));
-  const emit = (step, proof) => writeFileSync(join(dir,step+'.json'),JSON.stringify({step,taskId,head,baseline:BASE,proof},null,2),{mode:0o600,flag:'wx'});
+  const emit = (step, proof) => writeFileSync(join(dir,step+'.json'),JSON.stringify({step,taskId,head,baseline:BASE,proof},null,2),{mode:0o600,flag:'wx',flush:true});
   const { createServer } = await import('../src/http/server.ts');
   const app = createServer();
   const server = await new Promise((resolve,reject)=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));s.once('error',reject);});
@@ -116,11 +131,9 @@ async function main() {
     assert.equal(r.status,200,name+' HTTP status');
     const rpc=await r.json(); assert.equal(rpc.id,requestId); assert.ok(!rpc.error && !rpc.result?.isError,name+' MCP failure');
     const result=rpc.result?.structuredContent;
-    assert.equal(result?.governanceBoundary?.executionAllowed,false);
-    assert.equal(result?.governanceBoundary?.mutationAuthority,false);
-    assert.equal(result?.governanceBoundary?.founderApprovalGranted,false);
-    assert.ok(result?.receipt?.id && result?.data,name+' missing receipt/data');
-    return result.data;
+    const data=validateToolReceipt(result,name,projectId);
+    emit('rpc-'+requestId,{name,localRequestHash:hash(args),localDataHash:hash(data),receipt:result.receipt,governanceBoundary:result.governanceBoundary});
+    return data;
   };
   try { await prove({projectId,destinationOperator,input,call,readRows,emit}); emit('summary',{status:'PASS',scope:'local C1 checkpoint persistence only',productionVerified:false}); console.log('Gate 0 C1 PASS; receipts: '+dir); }
   catch { process.exitCode=1;
