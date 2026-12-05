@@ -1,5 +1,12 @@
 # Cloudflare Deployment Targets
 
+## December 4, 2026 — Worker secret isolation for project MCP reads
+
+For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optional dedicated secret names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN`. They are read-only project bridge credentials and must remain isolated from the portfolio-wide MCP token. This source target declaration does not prove either binding exists in Cloudflare, that a deployment carried it, or that a live peer accepted it; release proof still requires provider secret-name readback plus exact-runtime evidence.
+
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is not a Worker target binding. It belongs to the protected main-only GitHub Actions Access-policy diagnostic and must remain outside Wrangler vars/secrets and public artifacts.
+
+
 ## External discovery verification
 
 Treat the read-only GitHub endpoint as non-secret Worker configuration. Provision its scoped credential separately, keep the normal production approval gate, and verify a new scheduled receipt after rollout. Zero matches with provider warnings is degraded coverage, not successful discovery.
@@ -102,7 +109,7 @@ Public discovery artifacts including `/robots.txt`, `/sitemap.xml`, `/llms.txt`,
 
 The bare `/work` and `/work/` paths carry the same static classification: `public/_worker.js` serves them by requesting the canonical `/work` URL through `env.ASSETS`, because the asset layer canonicalizes `/work.html` to `/work` with a 308 (requesting the filename loops) while the `FCR_API` proxy path answers that public page with a degraded 503. The bare `/welcome` and `/welcome/` paths carry the same static classification: `public/_worker.js` serves them by requesting the canonical `/welcome` URL through `env.ASSETS`, because the extensionless welcome path otherwise falls through to the `FCR_API` proxy and answers with a degraded 503.
 
-Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the mounted `/mcp/portfolio/<slug>` bridges through `env.FCR_API`; every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
+Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the registered portfolio bridge paths `/mcp/portfolio/founder-control-room`, `/mcp/portfolio/truth-compass`, `/mcp/portfolio/solcontinuity`, and `/mcp/portfolio/promptos` through `env.FCR_API`. The bridge list must stay aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`; a new bridge requires an explicit Pages-edge allowlist entry plus the registry-derived proxy regression test. Wildcard `/mcp/portfolio/*` forwarding is forbidden. Every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
 
 `API_ORIGIN = https://api.foundercontrolroom.org` remains part of request construction/loop protection in source. Dynamic network execution is performed through `FCR_API.fetch(...)`, not a direct public-origin `fetch()` call.
 
@@ -141,8 +148,10 @@ The literal build command `0` is invalid. This repository intentionally uses `np
 name: founder-control-room
 route: api.foundercontrolroom.org
 FOUNDER_API_URL: https://foundercontrolroom.org
-FOUNDER_ALLOWED_ORIGINS: https://foundercontrolroom.org
+FOUNDER_ALLOWED_ORIGINS: https://foundercontrolroom.org,https://checkout.foundercontrolroom.org
 ```
+
+The recognized browser origins are the apex and the checkout subdomain. `scripts/verify-production-deploy-authority.mjs` pins the same `FOUNDER_ALLOWED_ORIGINS` value, so production deploy-authority proof fails closed if the recognized origins drift from this canonical configuration.
 
 `FOUNDER_API_URL` points to the Pages origin intentionally. Supabase magic links return through Pages, Pages routes dynamic requests to the API Worker, and the Worker's relative `/control-room/` redirect lands back on the browser frontend.
 
