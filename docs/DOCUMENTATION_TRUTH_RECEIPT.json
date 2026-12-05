@@ -17,7 +17,10 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state."
+        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state.",
+        "FCR Pages edge must treat both /products/founder-proof-audit and /products/founder-proof-audit/ as exact Pages-owned static routes, preserving the API proxy boundary for private routes; this source contract does not prove deployed Pages or Shopify theme routing.",
+        "`public/_worker.js` must serve both slash variants of `/products/founder-proof-audit` from Pages ASSETS before the authenticated API fallback. Anonymous storefront routing must preserve unrelated API ownership and cannot imply a verified payment or deployed checkout.",
+        "`public/_worker.js` The Pages-owned information routes `/about`, `/services`, `/faq`, `/support`, and `/delivery` stay in the static asset layer after Cloudflare normalizes their `.html` links. Redirect-following source tests exercise the edge dispatch; live deployed navigation still requires separate browser/provider proof."
       ]
     },
     {
@@ -1638,6 +1641,18 @@
       "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
       "claims": [
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must enumerate the registered public portfolio MCP bridge paths, require explicit Pages-edge allowlisting aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`, and forbid wildcard `/mcp/portfolio/*` forwarding; source alignment is not live Cloudflare routing or authentication proof."
+      ]
+    },
+    {
+      "path": "public/products/founder-proof-audit/index.html",
+      "claims": [
+        "Founder Proof Audit source page must present FCR's Shopify-observed $99 USD offer, SKU FCR-PROOF-AUDIT-99, with an inquiry-before-payment boundary, explicit no-secret handling, and no unverified direct checkout; live publication, payment, or delivery outcomes remain UNKNOWN."
+      ]
+    },
+    {
+      "path": "src/http/__tests__/founderProofAuditPublicProduct.test.ts",
+      "claims": [
+        "A focused source test must verify the Shopify-declared FCR Founder Proof Audit path and its trailing-slash Pages classification, branded SKU/price, and the absence of a JBH or unverified Shopify checkout CTA; static checks and CI are distinct from runtime/browser proof."
       ]
     }
   ]
