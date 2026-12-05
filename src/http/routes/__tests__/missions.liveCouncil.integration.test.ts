@@ -194,7 +194,7 @@ describe('POST /missions/:missionId/council/run', () => {
   it('rejects a forged voice approval before provider dispatch', async () => {
     supabaseMock.from.mockImplementation((table: string) => {
       if (table === 'founder_users') {
-        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }) }) }) };
+        return { ...boundFounderRow(FOUNDER_EMAIL, 'u1') };
       }
       if (table === 'missions') {
         return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: MISSION_ID, project_id: 'project-1' }, error: null }) }) }) };
