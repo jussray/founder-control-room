@@ -14,6 +14,7 @@ import { McpHub } from "../mcp/hub.js";
 import type { McpToolDefinition } from "../mcp/types.js";
 import {
   extractExternalUseCandidates,
+  externalUseCandidateDetailScore,
   normalizeExternalUse,
   renderExternalUseDigest,
 } from "./normalize.js";
@@ -293,9 +294,9 @@ async function scanExaMcp(
 function mergeCandidates(candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
   const merged = new Map<string, ExternalUseCandidate>();
   for (const candidate of candidates) {
-    const key = `${candidate.evidenceUrl.toLowerCase()}|${candidate.externalRepository?.toLowerCase() ?? ""}`;
+    const key = candidate.evidenceUrl.toLowerCase() + "|" + (candidate.externalRepository?.toLowerCase() ?? "");
     const previous = merged.get(key);
-    if (!previous || candidate.evidenceSummary.length > previous.evidenceSummary.length) {
+    if (!previous || externalUseCandidateDetailScore(candidate) > externalUseCandidateDetailScore(previous)) {
       merged.set(key, candidate);
     }
   }
