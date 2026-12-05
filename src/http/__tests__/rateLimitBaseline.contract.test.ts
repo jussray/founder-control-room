@@ -43,6 +43,7 @@ describe('HTTP rate-limit baseline contract', () => {
     expect(shouldApplyGeneralRateLimit({ method: 'POST', path: '/control-room/' })).toBe(true);
     expect(shouldApplyGeneralRateLimit({ method: 'GET', path: '/projects' })).toBe(true);
     expect(shouldApplyGeneralRateLimit({ method: 'GET', path: '/health' })).toBe(true);
+    expect(shouldApplyGeneralRateLimit({ method: 'GET', path: '/control-room/not-a-static-route' })).toBe(true);
   });
 
 });
