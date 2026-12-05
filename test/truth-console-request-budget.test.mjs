@@ -39,3 +39,14 @@ test('out-of-order responses cannot replenish the same request window', async ()
   await budget.beforeBurst();
   assert.deepEqual(waits, [30_250]);
 });
+
+test('full navigation reserves enough headroom for a complete shell reload', async () => {
+  const { budget, waits, headers } = fixture();
+  budget.observe(headers(80));
+  await budget.beforeNavigation();
+  assert.deepEqual(waits, []);
+
+  budget.observe(headers(79));
+  await budget.beforeNavigation();
+  assert.deepEqual(waits, [30_250]);
+});
