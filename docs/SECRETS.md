@@ -455,6 +455,8 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 | `CLOUDFLARE_ACCESS_CLIENT_SECRET` | `chief-proofmode-runtime-witness.yml` | Backward-compatible protected alias used only if the Chief-specific client-secret name is absent. Never expose the value; alias presence alone is not runtime proof. |
 | `ANTHROPIC_API_KEY` | `ai-failure-repair.yml` | Required for the workflow's serialized Claude repair pass (`anthropics/claude-code-action`), which runs after Codex's candidate patch and is scoped by the workflow's own STRICT AUTHORITY block to source/product code only — it cannot touch `.github/`, docs, tests, migrations, env files, dependency manifests, provider/deploy authority, secrets, billing, DNS, or auth credentials. |
 
+| `JUSS_AND_CO_SYNC_TOKEN` | `juss-and-co-status-sync.yml` | Optional delivery credential for the bounded Juss & Co status-sync lane. When absent, the workflow is receipt-only and must perform no target-repository write. When configured, scope it only to the intended status target repository with the minimum contents + pull-request write permissions; never log or expose the value. Documentation proves the name/boundary only, not credential presence or delivery authority. |
+
 ### `MODEL_API_KEY`
 
 - Required by the canonical Founder Control Room Cloudflare Worker for the bounded Muse provider adapter.
