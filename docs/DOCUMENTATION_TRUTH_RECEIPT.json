@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization. This receipt also records the Facebook Page text-only publication boundary and its remaining live-activation requirements. It also records the Launch72 signed-evidence boundary: signature validity authenticates an exact scoped envelope but never independently verifies provider evidence or grants promotion authority.",
+  "purpose": "Record the bounded Launch72 signed-receipt intake contract: signature validity authenticates only an exact scoped envelope; provider evidence remains independently unverified and promotion remains unauthorized. This source receipt does not prove provider state, merge authority, deployment, or runtime identity.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
