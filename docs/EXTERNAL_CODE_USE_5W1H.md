@@ -5,8 +5,8 @@
 Founder Control Room discovers and lists public evidence that an outside repository,
 package, website, deployment, document, or product may be using founder-owned GitHub
 repository code. Every discovery is normalized into Who, What, Where, When, Why, and
-How, stored in the Control Room's own Supabase project, and included in an hourly
-Resend digest to `sekretbip@gmail.com`.
+How, stored in the Control Room's own Supabase project and evaluated for email delivery
+on every hourly scan.
 
 This system detects public evidence. It does not prove private copying, legal
 infringement, ownership transfer, or damages.
@@ -85,9 +85,11 @@ Each claimed cycle:
 2. deduplicates by project plus evidence hash;
 3. inserts new evidence or refreshes `last_seen_at`;
 4. renders the complete current list and marks how many entries are new this hour;
-5. sends one Resend email to `sekretbip@gmail.com`;
-6. records the Resend email ID, counts, warnings, and final status;
-7. marks listed discoveries with `last_digest_at`.
+5. sends through the existing founder-scoped Cloudflare email binding or the configured Resend fallback, unless the ledger is empty and a prior acknowledged empty digest with identical warnings was completed less than 24 hours ago;
+6. records the provider message ID, counts, warnings, and final status; an intentionally suppressed run records `suppressed` with no provider message ID and retains its hourly scan receipt;
+7. marks listed discoveries with `last_digest_at` only when an email was sent.
+
+New or changed warnings (including recovery), nonempty reports, first observations, and daily heartbeats remain eligible for delivery. Missing or malformed prior delivery evidence does not suppress a report. This is a conservative noise-reduction policy, not proof of complete discovery coverage. The database status migration must be verified before deploying the scheduler. An ambiguous provider-send outcome still requires manual reconciliation.
 
 A missing search provider does not erase evidence. A missing Resend key or verified
 sender fails the digest visibly and stores a hashed error code without exposing the
@@ -143,7 +145,8 @@ After migration and deployment, runtime proof requires:
 - configured MCP endpoints and Resend secret/sender bindings;
 - one claimed digest hour;
 - a stored discovery or an explicit zero-results digest;
-- a real Resend email ID and delivery evidence;
+- a real provider email ID and delivery evidence for a sent run;
+- a subsequent identical empty scan recorded as `suppressed` without another send, with changed warnings or the daily heartbeat still producing a notification;
 - the founder-only list endpoints returning the same stored ledger.
 
 ## Rollback
