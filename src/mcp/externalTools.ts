@@ -160,7 +160,9 @@ const READ_ONLY_ROUTE_ACTIONS = new Set<FcrSkillRouterAction>([
 ]);
 const RELAY_OPERATORS = new Set<RelayOperatorId>(OPERATOR_RELAY_PEERS);
 const RELAY_SOURCES = new Set<RelaySourceId>(OPERATOR_RELAY_SOURCES);
-const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'review', 'implement']);
+// External MCP must not advertise or dispatch paused semantic peer review.
+const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'implement']);
+const AUDIT_RECEIPT_ID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$';
 const RELAY_SENSITIVITIES = new Set<RelaySensitivity>(['public', 'internal']);
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const HASH = /^[0-9a-f]{64}$/i;
@@ -204,6 +206,13 @@ function text(value: unknown, field: string, maxLength = 200): string {
     throw new Error(`${field} must contain 1-${maxLength} characters`);
   }
   return normalized;
+}
+
+function auditText(value: unknown, field: string, maxLength: number): string {
+  if (typeof value !== 'string' || value.length > maxLength || !value.trim()) {
+    throw new Error(`${field} must contain 1-${maxLength} characters and at least one non-whitespace character`);
+  }
+  return value.trim();
 }
 
 function optionalText(value: unknown, field: string, maxLength = 200): string | undefined {
@@ -261,7 +270,7 @@ function relaySourceOperator(value: unknown, field: string): RelaySourceId {
 function relayCapability(value: unknown): RelayCapability {
   const capability = text(value, 'capability', 40) as RelayCapability;
   if (!RELAY_CAPABILITIES.has(capability)) {
-    throw new Error('capability must be research, propose, review, or implement');
+    throw new Error('capability must be research, propose, or implement; semantic peer review is paused');
   }
   return capability;
 }
@@ -846,14 +855,14 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
         additionalProperties: false,
         required: ['owner', 'repo'],
         properties: {
-          owner: { type: 'string', minLength: 1, maxLength: 120 },
-          repo: { type: 'string', minLength: 1, maxLength: 120 },
-          ref: { type: 'string', minLength: 1, maxLength: 200 },
+          owner: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+          repo: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+          ref: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
           acknowledges: {
             type: 'array',
             maxItems: 50,
             uniqueItems: true,
-            items: { type: 'string', format: 'uuid' },
+            items: { type: 'string', pattern: AUDIT_RECEIPT_ID_PATTERN },
           },
         },
       },
@@ -1012,14 +1021,14 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
       name: 'fcr_relay_operator',
       title: 'Relay a bounded task to a peer AI operator',
       description:
-        'Send a bounded research, proposal, review, or implementation-work task to exactly one named canonical peer operator and return its provider-bound response. Requires OAuth client identity, carries zero mutation authority, never targets DeepSeek Instructor, and never substitutes another provider when the requested operator is unavailable.',
+        'Send a bounded research, proposal, or implementation-work task to exactly one named canonical peer operator and return its provider-bound response. Requires OAuth client identity, carries zero mutation authority, never targets DeepSeek Instructor, and never substitutes another provider when the requested operator is unavailable. Semantic peer review is paused.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
         required: ['targetOperator', 'capability', 'goal', 'contextSummary'],
         properties: {
           targetOperator: { type: 'string', enum: [...OPERATOR_RELAY_PEERS] },
-          capability: { type: 'string', enum: ['research', 'propose', 'review', 'implement'] },
+          capability: { type: 'string', enum: [...RELAY_CAPABILITIES] },
           goal: { type: 'string', minLength: 1, maxLength: 4000 },
           contextSummary: { type: 'string', minLength: 1, maxLength: 12000 },
           sourceRef: { type: 'string', minLength: 1, maxLength: 500 },
@@ -1076,16 +1085,17 @@ export function createExternalMcpToolExecutor(
     if (input.name === 'chief_audit_repository') {
       allowedProject('chief-ai-machine', input.allowedProjects);
       noUnexpectedKeys(input.arguments, ['owner', 'repo', 'ref', 'acknowledges'], input.name);
-      const owner = text(input.arguments.owner, 'owner', 120);
-      const repo = text(input.arguments.repo, 'repo', 120);
-      const ref = optionalText(input.arguments.ref, 'ref', 200);
+      const owner = auditText(input.arguments.owner, 'owner', 120);
+      const repo = auditText(input.arguments.repo, 'repo', 120);
+      const ref = input.arguments.ref === undefined ? undefined : auditText(input.arguments.ref, 'ref', 200);
       const acknowledges = input.arguments.acknowledges;
       if (acknowledges !== undefined && (
         !Array.isArray(acknowledges)
         || acknowledges.length > 50
-        || !acknowledges.every((value) => typeof value === 'string')
+        || !acknowledges.every((value) => typeof value === 'string' && new RegExp(AUDIT_RECEIPT_ID_PATTERN).test(value))
+        || new Set(acknowledges.map((value) => value.toLowerCase())).size !== acknowledges.length
       )) {
-        throw new Error('acknowledges must be an array of at most 50 receipt IDs');
+        throw new Error('acknowledges must be an array of at most 50 distinct UUIDv4 receipt IDs');
       }
       receiptProject = 'chief-ai-machine';
       result = await invokeReadTool({
