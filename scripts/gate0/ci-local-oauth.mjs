@@ -39,7 +39,7 @@ async function main() {
   stage = 'synthetic founder provisioning';
   const email = 'gate0-' + randomUUID() + '@example.invalid';
   const password = randomBytes(32).toString('base64url');
-  mask(password);
+  // The synthetic password stays in this process; never emit it to runner output.
   const { user: created } = requireOk(await admin.auth.admin.createUser({ email, password, email_confirm: true }), 'create test user');
   assert.ok(created?.id);
   const bound = await admin.from('founder_users').insert({ email, user_id: created.id });
