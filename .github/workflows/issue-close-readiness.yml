@@ -1,0 +1,50 @@
+name: Issue closure readiness (read only)
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - '.github/actions/issue-close-gate/**'
+      - '.github/workflows/issue-close-readiness.yml'
+permissions:
+  contents: read
+jobs:
+  contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify read-only issue readiness contract
+        run: node --test .github/actions/issue-close-gate/open-issue-readiness.node-test.mjs
+  review:
+    needs: contract
+    permissions:
+      contents: read
+      issues: read
+    if: github.event_name == 'workflow_dispatch' && github.repository == 'jussray/founder-control-room' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Inspect open issue evidence without write permissions
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .github/actions/issue-close-gate/open-issue-readiness.mjs "$RUNNER_TEMP/issue-close-readiness.json"
+      - name: Upload minimized readiness report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: issue-close-readiness-${{ github.sha }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/issue-close-readiness.json
+          if-no-files-found: error
+          retention-days: 14
