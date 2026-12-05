@@ -154,3 +154,15 @@ describe('portfolio $1 paid introductory month', () => {
     ]));
   });
 });
+
+it.each([
+  { repositoryFullName: 'jussray/Sweats' },
+  { productKey: 'sweats' },
+  { brandName: 'S W E A T S' },
+])('keeps SWEATS out of the company intro offer even with other valid evidence: %j', (identity) => {
+  const result = assessIntroductoryPaidMonth(eligible(identity));
+  expect(result.blockers).toContain('sweats_store_excluded');
+  expect(result.readyForSandboxVerification).toBe(false);
+  expect(result.allowLiveCheckout).toBe(false);
+  expect(result.couponAmountOffCents).toBeNull();
+});

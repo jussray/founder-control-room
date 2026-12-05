@@ -130,6 +130,11 @@ export function assessIntroductoryPaidMonth(
 
   // Deny hair store first, even if the caller spoofs another product key.
   if (isHairStoreIdentity(input)) blockers.push('hair_store_permanently_excluded');
+  const repoName = actualRepo.split('/').at(-1) ?? '';
+  const compact = (value: string) => normalize(value).replace(/[^a-z0-9]/g, '');
+  if ([productKey, repoName, input.brandName].some(value => ['sweats', 'sweat'].includes(compact(value)))) {
+    blockers.push('sweats_store_excluded');
+  }
   if (isFamilyProductIdentity(input)) blockers.push('separate_family_merchant_required');
   if (!registeredRepo) blockers.push('product_not_registered');
   else if (actualRepo !== normalize(registeredRepo)) blockers.push('product_repository_mismatch');
