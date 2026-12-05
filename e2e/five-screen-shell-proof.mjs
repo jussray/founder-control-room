@@ -248,6 +248,33 @@ async function proveDesktop(browser) {
   await page.close();
 }
 
+async function proveMissedMutationSelfHeal(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.addInitScript(() => {
+    const original = Element.prototype.insertAdjacentElement;
+    let removedOnce = false;
+    Element.prototype.insertAdjacentElement = function patchedInsertAdjacentElement(position, element) {
+      const result = original.call(this, position, element);
+      if (!removedOnce && element?.classList?.contains('founder-screen-nav')) {
+        removedOnce = true;
+        element.remove();
+      }
+      return result;
+    };
+  });
+  await installRoutes(page);
+
+  await page.goto('https://fcr.test/control-room/?tab=truth-legal-research', { waitUntil: 'networkidle' });
+  await page.locator('[data-truth-screen="truth-legal-research"]').waitFor();
+  await page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ }).waitFor({ timeout: 6000 });
+  assert.equal(
+    await page.locator('.founder-screen-nav button[aria-current="page"]').innerText(),
+    'Proof',
+    'five-screen shell must self-heal if its first nav insertion is lost while reconciliation is disconnected',
+  );
+  await page.close();
+}
+
 async function proveLegacyRouteAndMobile(browser) {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   const pageErrors = [];
@@ -318,6 +345,7 @@ const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '
 try {
   await proveDesktop(browser);
   await proveCrossProjectIsolation(browser);
+  await proveMissedMutationSelfHeal(browser);
   await proveLegacyRouteAndMobile(browser);
 } finally {
   await browser.close();
