@@ -4,7 +4,8 @@ import { rateLimit } from 'express-rate-limit';
 import { createSupabaseAuthClient, supabaseAuth } from '../../lib/supabaseAuthClient.js';
 import { supabase } from '../../lib/supabaseClient.js';
 import { clearMemberSession, readMemberSession, revokeMemberSession, writeMemberSession } from '../../auth/memberSession.js';
-import { clearFounderSession, revokeFounderSession } from '../../auth/founderSession.js';
+import { clearFounderSession, revokeFounderSession, rotateFounderSession } from '../../auth/founderSession.js';
+import { authenticatedIdentity, founderAllowlisted } from '../middleware/requireFounder.js';
 import { respondError, respondSuccess } from '../apiResponse.js';
 import { FOUNDER_API_URL, rateLimitMagicLink } from '../middleware/security.js';
 import { onboardingContentSecurityPolicy } from '../middleware/onboardingSecurity.js';
@@ -190,11 +191,38 @@ memberAuthRouter.post(base + '/finish', memberOAuthThrottle, async (req, res) =>
         !Array.isArray(user.identities) || !user.identities.some((item: unknown) => brokerRecord(item)?.provider === MEMBER_PROVIDERS[provider])) {
       return respondError(res, 401, 'UNAUTHENTICATED', 'Sign-in could not be verified.');
     }
-    if (await isFounder(identity.email)) return respondError(res, 403, 'FORBIDDEN', 'Use founder sign-in for this account.');
+    if (await isFounder(identity.email)) {
+      // Reserved founder addresses cannot self-enroll or become public member accounts.
+      // A verified provider identity must match the existing server-owned email AND user ID.
+      const owner = authenticatedIdentity(user);
+      if (!owner) return respondError(res, 403, 'FORBIDDEN', 'Founder identity is not verified.');
+      const allowed = await founderAllowlisted(owner);
+      if (allowed === 'error') return respondError(res, 503, 'AUTHORIZATION_UNAVAILABLE', 'Founder authorization unavailable.');
+      if (allowed !== 'allowed') return respondError(res, 403, 'FORBIDDEN', 'Use the existing bound founder account.');
+      const refresh = exchanged?.refresh_token;
+      if (typeof refresh !== 'string' || !refresh || refresh.length > 16384) return respondError(res, 401, 'UNAUTHENTICATED', 'Founder session could not be verified.');
+      const { data, error } = await createSupabaseAuthClient().auth.setSession({ access_token: token, refresh_token: refresh });
+      const verified = authenticatedIdentity(data.user);
+      if (error || !data.session || !data.user || !verified || verified.userId !== owner.userId || verified.email !== owner.email) {
+        return respondError(res, 401, 'UNAUTHENTICATED', 'Founder session could not be verified.');
+      }
+      const fresh = await founderAllowlisted(verified);
+      if (fresh === 'error') return respondError(res, 503, 'AUTHORIZATION_UNAVAILABLE', 'Founder authorization unavailable.');
+      if (fresh !== 'allowed') return respondError(res, 403, 'FORBIDDEN', 'Founder authorization changed.');
+      if (!(await revokeMemberSession(req))) return respondError(res, 503, 'SESSION_UNAVAILABLE', 'Previous member session could not be revoked.');
+      await rotateFounderSession(req, res, { ...data.session, user: data.user });
+      clearMemberSession(res);
+      // Founder rotation replaces the Set-Cookie header; restore the pending-cookie deletion.
+      writeChatGPTPending(res, '', 0);
+      return respondSuccess(res, { founder: { email: verified.email } }, 201);
+    }
     await establishMemberSession(req, res, identity);
+    // Member session establishment clears founder cookies, replacing the pending deletion.
+    writeChatGPTPending(res, '', 0);
     return respondSuccess(res, { member: identity }, 201);
   } catch {
-    return respondError(res, 503, 'SESSION_UNAVAILABLE', 'Member session unavailable.');
+    writeChatGPTPending(res, '', 0);
+    return respondError(res, 503, 'SESSION_UNAVAILABLE', 'Account session unavailable.');
   }
 });
 }
