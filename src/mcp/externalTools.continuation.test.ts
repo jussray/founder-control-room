@@ -7,6 +7,8 @@ vi.mock('../lib/supabaseClient.js', () => ({
 import {
   createExternalMcpToolExecutor,
   externalMcpToolDefinitions,
+  isExternalMcpToolName,
+  parseTruthWeaverEvidenceReference,
   type ExternalMcpReceipt,
 } from './externalTools.js';
 
@@ -33,6 +35,63 @@ const input = (name: 'fcr_list_task_checkpoints' | 'fcr_get_task_checkpoint',
   args: Record<string, unknown>, granted = ['founder-control-room']) => ({
   name, arguments: args, allowedProjects: new Set(granted),
   identity, requestId: 'synthetic-request',
+});
+
+describe('Truth Compass project-scoped MCP boundary', () => {
+  it('advertises only the four approved read-only tools for its dedicated project grant', () => {
+    const tools = externalMcpToolDefinitions(new Set(['truth-compass']));
+    expect(tools.map(tool => tool.name).sort()).toEqual([
+      'fcr_audit_change_genealogy',
+      'fcr_get_current_truth',
+      'fcr_get_task_checkpoint',
+      'fcr_list_task_checkpoints',
+    ]);
+    expect(isExternalMcpToolName('fcr_save_task_checkpoint', new Set(['truth-compass']))).toBe(false);
+    expect(isExternalMcpToolName('fcr_relay_operator', new Set(['truth-compass']))).toBe(false);
+    expect(isExternalMcpToolName('fcr_get_current_truth', new Set(['truth-compass']))).toBe(true);
+    expect(externalMcpToolDefinitions()).toHaveLength(11);
+  });
+
+  it('gives SolContinuity only the current-truth read tool', () => {
+    const tools = externalMcpToolDefinitions(new Set(['solcontinuity']));
+    expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
+    expect(isExternalMcpToolName('fcr_get_current_truth', new Set(['solcontinuity']))).toBe(true);
+    expect(isExternalMcpToolName('fcr_save_task_checkpoint', new Set(['solcontinuity']))).toBe(false);
+    expect(isExternalMcpToolName('fcr_relay_operator', new Set(['solcontinuity']))).toBe(false);
+  });
+
+  it('reconstructs only the minimized non-authorizing receipt metadata from its URI', () => {
+    const observedAt = '2026-12-04T00:00:00.000Z';
+    const reference = 'truthweaver://sha256/' + 'a'.repeat(64) +
+      '?status=PARTIAL&freshness=FRESH&observedAt=' + encodeURIComponent(observedAt) + '&claimRevision=3';
+    expect(parseTruthWeaverEvidenceReference(reference, 'truth-compass')).toEqual({
+      receipt: {
+        schema: 'juss/legal-evidence-receipt@v1',
+        project: 'truth-compass',
+        source: 'truth-weaver',
+        researchStatus: 'PARTIAL',
+        fingerprint: 'a'.repeat(64),
+        freshness: 'FRESH',
+        observedAt,
+        authorizing: false,
+        complianceVerified: false,
+      },
+      claimRevision: 3,
+    });
+  });
+
+  it('rejects malformed, extra-field and future references while binding the database project identity', () => {
+    const observedAt = '2026-12-04T00:00:00.000Z';
+    const base = 'truthweaver://sha256/' + 'b'.repeat(64);
+    expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
+      encodeURIComponent(observedAt) + '&claimRevision=3&question=private', 'truth-compass')).toBeNull();
+    expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=not-a-date&claimRevision=3',
+      'truth-compass')).toBeNull();
+    expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
+      encodeURIComponent('2099-01-01T00:00:00.000Z') + '&claimRevision=3', 'truth-compass')).toBeNull();
+    expect(parseTruthWeaverEvidenceReference(base + '?status=PARTIAL&freshness=FRESH&observedAt=' +
+      encodeURIComponent(observedAt) + '&claimRevision=3', 'chief-ai-machine')).toMatchObject({ receipt: { project: 'chief-ai-machine' }, claimRevision: 3 });
+  });
 });
 
 describe('founder-only shared-task MCP discovery', () => {

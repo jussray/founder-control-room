@@ -6,16 +6,16 @@ describe('strategic security posture', () => {
     const snapshot = buildSecurityPostureSnapshot(new Date('2026-09-11T00:00:00.000Z'));
 
     expect(snapshot.summary).toEqual({
-      totalProjects: 9,
-      v8Targets: 2,
+      totalProjects: 10,
+      v8Targets: 3,
       v9Targets: 4,
       v10Targets: 3,
       playwrightRequiredProjects: 4,
-      totalStageObligations: 82,
+      totalStageObligations: 90,
       uniqueControlCount: 62,
       frameworkSignalCount: expect.any(Number),
       cryptographicInventoryEntries: 7,
-      cryptographicReviewRequiredProjects: 4,
+      cryptographicReviewRequiredProjects: 5,
       publicKeyMigrationEntries: 4,
       providerPqcEvidenceEntries: 10,
       providerPqcCurrentEntries: 2,
@@ -24,7 +24,7 @@ describe('strategic security posture', () => {
       providerPqcUnknownEntries: 2,
       provenProjects: 0,
     });
-    expect(snapshot.projects).toHaveLength(9);
+    expect(snapshot.projects).toHaveLength(10);
     expect(snapshot.projects.every((project) => project.assessmentState === 'target_only')).toBe(true);
     expect(snapshot.projects.every((project) => project.provenVersion === null)).toBe(true);
   });
@@ -47,10 +47,10 @@ describe('strategic security posture', () => {
     const snapshot = buildSecurityPostureSnapshot(new Date('2026-09-11T00:00:00.000Z'));
 
     expect(snapshot.cryptography.coverage).toEqual({
-      activeProjectCount: 9,
-      representedProjectCount: 9,
+      activeProjectCount: 10,
+      representedProjectCount: 10,
       inventoryEntryCount: 7,
-      reviewRequiredProjectCount: 4,
+      reviewRequiredProjectCount: 5,
       publicKeyMigrationEntryCount: 4,
       missingProjectSlugs: [],
       overlappingProjectSlugs: [],
@@ -74,6 +74,7 @@ describe('strategic security posture', () => {
       'juss-beautiful-hair',
       'promptos',
       'sync-party',
+      'truth-weaver',
     ]);
   });
 

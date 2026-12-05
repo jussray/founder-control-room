@@ -83,6 +83,13 @@ export const PORTFOLIO_PROJECTS: readonly PortfolioProject[] = [
     status: "active",
     capabilities: ["prompt-registry", "ooda", "redteam", "l99", "lindymode"],
   },
+  {
+    slug: "truth-weaver",
+    name: "Truth Weaver Counsel",
+    repository: "jussray/truth-weaver",
+    status: "active",
+    capabilities: ["legal-knowledge", "notice-analysis", "decision-support", "evidence", "continuity"],
+  },
 ] as const;
 
 /**
@@ -125,13 +132,6 @@ export const EXTERNAL_PROJECTS: readonly PortfolioProject[] = [
     repository: "jussray/truth-compass",
     status: "external",
     capabilities: ["truth-analysis", "evidence", "continuity"],
-  },
-  {
-    slug: "truth-weaver",
-    name: "Truth Weaver Counsel",
-    repository: "jussray/truth-weaver",
-    status: "external",
-    capabilities: ["legal-knowledge", "decision-support", "evidence", "continuity"],
   },
   {
     slug: "alexa-commerce-engine",
@@ -180,6 +180,27 @@ export const CONTINUITY_ONLY_PROJECTS: readonly PortfolioProject[] = [
     repository: "jussray/Ayure-",
     status: "continuity-only",
     capabilities: ["property-network", "intent-matching", "cloudflare-d1", "playwright", "continuity"],
+  },
+  {
+    slug: "chat-sync",
+    name: "Chat SYNC",
+    repository: "jussray/Chat-Sync",
+    status: "continuity-only",
+    capabilities: ["sync-family", "chat-edition", "continuity"],
+  },
+  {
+    slug: "sync-playtest",
+    name: "LOVABLE SYNC Source",
+    repository: "jussray/sync-playtest",
+    status: "continuity-only",
+    capabilities: ["sync-family", "lovable-source", "playtest", "continuity"],
+  },
+  {
+    slug: "lovable-sync",
+    name: "LOVABLE SYNC Mirror",
+    repository: "jussray/Loveable-Sync",
+    status: "continuity-only",
+    capabilities: ["sync-family", "lovable-mirror", "continuity"],
   },
 ] as const;
 
