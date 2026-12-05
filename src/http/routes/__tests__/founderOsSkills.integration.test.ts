@@ -396,6 +396,7 @@ describe('GET /founder-os/distribution/skills', () => {
 
   beforeEach(() => {
     vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', '');
+    vi.stubEnv('FCR_DISTRIBUTION_EXPECTED_SHA', PIN);
   });
   afterEach(() => {
     vi.unstubAllEnvs();
@@ -422,6 +423,40 @@ describe('GET /founder-os/distribution/skills', () => {
     expect(response.headers['cache-control']).toBe('no-store');
     expect(response.body.reason).toBe('distribution_client_not_configured');
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'main', 'a'.repeat(39), 'A'.repeat(40)])('blocks an invalid or missing deployment-owned pin before upstream access (%s)', async (pin) => {
+    founderSession();
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    vi.stubEnv('FCR_DISTRIBUTION_EXPECTED_SHA', pin);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(response.status).toBe(503);
+    expect(response.body.reason).toBe('distribution_release_pin_not_configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts a newly configured exact release without accepting caller or upstream-selected pins', async () => {
+    founderSession();
+    const next = 'e'.repeat(40);
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    vi.stubEnv('FCR_DISTRIBUTION_EXPECTED_SHA', next);
+    const nextPayload = { ...upstreamBody, repo_sha: next,
+      skills: upstreamBody.skills.map(item => ({ ...item, repo_sha: next })) };
+    const fetchMock = vi.fn().mockResolvedValueOnce(upstreamResponse(nextPayload))
+      .mockResolvedValueOnce(upstreamResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    const valid = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(valid.status).toBe(200);
+    expect(valid.body.repo_sha).toBe(next);
+    expect(valid.body.executionAllowed).toBe(false);
+    const invalid = await request(buildApp()).get('/founder-os/distribution/skills?repo_sha=' + PIN)
+      .set('Authorization', BEARER).set('X-Expected-Repo-SHA', PIN);
+    expect(invalid.status).toBe(502);
+    expect(invalid.body.reason).toBe('distribution_unverified');
   });
 
   it('fetches the fixed upstream with a server token and returns only an exact-SHA receipt', async () => {
@@ -544,5 +579,40 @@ describe('GET /founder-os/security-skills/catalog', () => {
     founderSession();
     const response = await request(buildApp()).post(url).set('Authorization', BEARER).send({ execution_enabled: true });
     expect(response.status).toBe(404);
+  });
+});
+
+describe('POST /founder-os/compete/compare', () => {
+  const run = (costMicros = 10) => ({
+    workloadHash: 'a'.repeat(64),
+    cases: [{ id: 'one', passed: true, durationMs: 100, costMicros }],
+  });
+  it('requires the existing founder authentication boundary', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'missing' } });
+    const result = await request(buildApp()).post('/founder-os/compete/compare')
+      .send({ baseline: run(), candidate: run(5) });
+    expect(result.status).toBe(401);
+  });
+  it('compares supplied measurements without claiming verified evidence or execution authority', async () => {
+    founderSession();
+    const result = await request(buildApp()).post('/founder-os/compete/compare')
+      .set('Authorization', BEARER).send({ baseline: run(), candidate: run(5) });
+    expect(result.status).toBe(200);
+    expect(result.headers['cache-control']).toContain('no-store');
+    expect(result.body).toMatchObject({ costReduction: 0.5, evidenceStatus: 'supplied-unverified', executionAllowed: false });
+  });
+  it('rejects extra fields, duplicate cases, mismatched workloads and invalid metrics', async () => {
+    founderSession();
+    for (const body of [
+      { baseline: run(), candidate: run(), execute: true },
+      { baseline: run(), candidate: { ...run(), evidenceStatus: 'verified' } },
+      { baseline: run(), candidate: { ...run(), cases: [...run().cases, ...run().cases] } },
+      { baseline: run(), candidate: { ...run(), workloadHash: 'b'.repeat(64) } },
+      { baseline: run(), candidate: run(-1) },
+    ]) {
+      const result = await request(buildApp()).post('/founder-os/compete/compare')
+        .set('Authorization', BEARER).send(body);
+      expect(result.status).toBe(400);
+    }
   });
 });
