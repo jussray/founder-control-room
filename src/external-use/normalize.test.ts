@@ -59,6 +59,55 @@ describe("external code-use normalization", () => {
     expect(normalized.fiveWOneH.how).toContain("private source code was not sent");
   });
 
+  it("captures public code path, commit, contributor, package version, and source time", () => {
+    const candidates = extractExternalUseCandidates({
+      project,
+      source: "github_mcp",
+      sourceTool: "search_code",
+      discoveryQuery: "public code references",
+      observedAt: "2026-12-05T12:00:00.000Z",
+      result: {
+        items: [{
+          html_url: "https://github.com/outside-owner/sekret-bip-copy/blob/abcdef1234567890/src/index.ts",
+          path: "src/index.ts",
+          full_name: "outside-owner/sekret-bip-copy",
+          commit: {
+            sha: "abcdef1234567890abcdef1234567890abcdef12",
+            html_url: "https://github.com/outside-owner/sekret-bip-copy/commit/abcdef1234567890abcdef1234567890abcdef12",
+            author: { name: "Avery Contributor", date: "2026-12-04T10:30:00.000Z" },
+          },
+          package: { name: "sekret-bip-copy", version: "2.4.1" },
+          description: "Public code reference to jussray/Sekret-Bip.",
+        }],
+      },
+    });
+
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]).toMatchObject({
+      externalOwner: "outside-owner",
+      externalRepository: "outside-owner/sekret-bip-copy",
+      externalActor: "Avery Contributor",
+      externalCodePath: "src/index.ts",
+      externalCommitSha: "abcdef1234567890abcdef1234567890abcdef12",
+      externalCommitUrl: "https://github.com/outside-owner/sekret-bip-copy/commit/abcdef1234567890abcdef1234567890abcdef12",
+      externalPackageName: "sekret-bip-copy",
+      externalPackageVersion: "2.4.1",
+      sourceEventAt: "2026-12-04T10:30:00.000Z",
+    });
+
+    const normalized = normalizeExternalUse(project, candidates[0]!);
+    expect(normalized.fiveWOneH.who).toContain("Avery Contributor");
+    expect(normalized.fiveWOneH.what).toContain("src/index.ts");
+    expect(normalized.fiveWOneH.what).toContain("abcdef1234567890abcdef1234567890abcdef12");
+    expect(normalized.fiveWOneH.when).toContain("2026-12-04T10:30:00.000Z");
+    expect(normalized.fiveWOneH.how).toContain("search_code");
+  });
+
+  it("marks individual attribution unknown when public evidence does not identify an author", () => {
+    const normalized = normalizeExternalUse(project, outsideEvidence);
+    expect(normalized.fiveWOneH.who).toContain("individual code author/contributor: UNKNOWN");
+  });
+
   it("deduplicates the same evidence across discovery providers", () => {
     const github = normalizeExternalUse(project, outsideEvidence);
     const exa = normalizeExternalUse(project, {
@@ -121,6 +170,9 @@ describe("external code-use normalization", () => {
     });
     expect(digest.subject).toContain("1 new / 1 tracked [COVERAGE INCOMPLETE]");
     expect(digest.text).toContain("sekret-bip-copy");
+    expect(digest.text).toContain("First seen by FCR: 2026-07-24T04:00:00.000Z");
+    expect(digest.text).toContain("Last seen by FCR: 2026-07-24T04:00:00.000Z");
+    expect(digest.text).toContain("individual code author/contributor: UNKNOWN");
     expect(digest.html).toContain("sekret-bip-copy");
     expect(digest.html).toContain("Coverage incomplete:");
   });
