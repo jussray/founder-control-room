@@ -207,6 +207,20 @@ describe('FCR Whop commerce webhook', () => {
     expect(JSON.stringify(first)).not.toContain(receipt.eventId);
   });
 
+  it('rejects whitespace-wrapped signing secrets instead of normalizing them', async () => {
+    process.env.FCR_WHOP_WEBHOOK_SECRET = ` ${SECRET} `;
+    const store = vi.fn<FcrWhopReceiptStore>();
+    const raw = JSON.stringify(payload());
+    const response = await request(app(store))
+      .post('/webhooks/whop/fcr/payments-succeeded')
+      .set(headers(raw))
+      .send(raw);
+
+    expect(response.status).toBe(503);
+    expect(response.body.error).toBe('FCR Whop commerce ingest is not configured');
+    expect(store).not.toHaveBeenCalled();
+  });
+
   it('fails closed when bindings are absent', async () => {
     delete process.env.FCR_WHOP_WEBHOOK_SECRET;
     const store = vi.fn<FcrWhopReceiptStore>();
