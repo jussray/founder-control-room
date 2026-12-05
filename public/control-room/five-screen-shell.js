@@ -582,6 +582,23 @@ function shellParts() {
     : null;
 }
 
+function shellNeedsSelfHeal() {
+  const parts = shellParts();
+  if (!parts) return false;
+  const nav = parts.shell.querySelector('.founder-screen-nav');
+  if (!(nav instanceof HTMLElement)) return true;
+  const expectedLabel = SCREENS.find(([id]) => id === locationState.screen)?.[1] || null;
+  const activeLabel = nav.querySelector('button[aria-current="page"]')?.textContent?.trim() || null;
+  return activeLabel !== expectedLabel;
+}
+
+function scheduleShellSelfHeal() {
+  queueMicrotask(() => {
+    if (applying || !shellNeedsSelfHeal()) return;
+    applyShell();
+  });
+}
+
 function applyShell() {
   if (applying || !root) return;
   const initial = shellParts();
@@ -617,6 +634,7 @@ function applyShell() {
   } finally {
     applying = false;
     if (root && shellObserver) shellObserver.observe(root, { childList: true, subtree: true });
+    scheduleShellSelfHeal();
   }
 }
 
