@@ -27,9 +27,14 @@ The external tool catalog is intentionally small and deterministic:
 3. `chief_preview_capability_plan`
 4. `fcr_list_projects`
 5. `fcr_get_current_truth`
-6. `fcr_audit_change_genealogy`
-7. `fcr_preview_skill_route`
-8. `fcr_relay_operator`
+6. `fcr_list_task_checkpoints`
+7. `fcr_get_task_checkpoint`
+8. `fcr_save_task_checkpoint`
+9. `fcr_audit_change_genealogy`
+10. `fcr_preview_skill_route`
+11. `fcr_relay_operator`
+
+The full catalog is narrowed by the server-held grant. External relay supports research, propose and implement only; semantic peer review is paused and rejected before provider invocation. The checkpoint writer and peer relay are not read-only tools.
 
 `fcr_audit_change_genealogy` is read-only and project-grant bound. The caller selects a granted `projectId`; the server resolves that project's registered GitHub repository rather than trusting an arbitrary caller-supplied repository. It defaults to ten recent PRs with bounded comments/reviews and file-level diff evidence, indexes every commit identity in each PR, scans recent default-branch commits, asks GitHub for commit-to-PR associations, preserves squash/merge boundaries, and returns separate failure receipts. Raw patch bodies are not returned. The window can be narrowed or expanded only within the bounded 1–20 range. See `docs/AI_CHANGE_GENEALOGY_CONTRACT.md`.
 
@@ -82,7 +87,7 @@ Founder Control Room also serves `POST https://api.foundercontrolroom.org/mcp/re
 - Exact unauthenticated `POST /mcp/read` may reach only its bounded compatibility handler, which redirects to `/mcp` so an OAuth-capable client discovers the canonical protected-resource challenge at the matching resource URL. The CSRF exemption does not extend to `/mcp/read/*` or neighboring mutation routes.
 - The complete active-portfolio compatibility read scope is documented as `FCR_REMOTE_MCP_READ_PROJECTS=sekret-bip,juss-beautiful-hair,juss-beautiful-hair-private,l99,chief-ai-machine,untold-stories,sync-party,founder-control-room,promptos,truth-weaver`. This is a maximum server-owned scope, not a client entitlement; founder validation and project grants still narrow each call.
 - Production project scope remains server-held. The route cannot widen beyond `PORTFOLIO_PROJECTS`; optional token project claims may only narrow the scope.
-- The compatibility alias advertises the same bounded eight-tool catalog as canonical `/mcp`; it does not expose a generic nested provider invocation surface.
+- The compatibility alias advertises the same grant-narrowed catalog (eleven tools before grant filtering) as canonical `/mcp`; it does not expose a generic nested provider invocation surface.
 - Provider tools still have to pass the configured server allowlist/denylist. Create/update/delete/merge/write authority remains blocked by underlying FCR policy unless a separate governed execution path explicitly permits it.
 - Mission IDs, approval IDs, bearer tokens, and other authority-bearing fields are not accepted as tool arguments. Nested secret-bearing arguments are rejected before the provider boundary.
 - If server-held project scope is absent, the endpoint fails closed. If the static token is absent, the legacy static branch is unavailable but OAuth/DCR remains independently governed.
