@@ -384,6 +384,7 @@ export function renderExternalUseDigest(options: {
   const textItems = options.items.length
     ? options.items.map((item, index) => [
       (index + 1) + ". " + item.projectName + ": " + item.title,
+      "Source project: " + item.projectRepository,
       "Classification: " + item.classification + " (" + Math.round(item.confidence * 100) + "%)",
       "Who: " + item.fiveWOneH.who,
       "What: " + item.fiveWOneH.what,
@@ -400,6 +401,7 @@ export function renderExternalUseDigest(options: {
     ? options.items.map((item) => (
       '<article style="border:1px solid #d8d8e8;border-radius:12px;padding:16px;margin:0 0 14px">' +
       '<h2 style="font-size:17px;margin:0 0 8px">' + escapeHtml(item.projectName) + ": " + escapeHtml(item.title) + "</h2>" +
+      "<p><strong>Source project:</strong> " + escapeHtml(item.projectRepository) + "</p>" +
       '<p style="margin:0 0 10px"><strong>' + escapeHtml(item.classification) + "</strong> · " + Math.round(item.confidence * 100) + "% confidence</p>" +
       "<p><strong>Who:</strong> " + escapeHtml(item.fiveWOneH.who) + "</p>" +
       "<p><strong>What:</strong> " + escapeHtml(item.fiveWOneH.what) + "</p>" +
