@@ -8,6 +8,9 @@ on:
       - package.json
       - package-lock.json
       - wrangler.worker.toml
+      - 'workers/juss-welcome-aliases/**'
+      - scripts/verify-worker-build-root.sh
+      - scripts/test-worker-build-root.sh
       - public/**
       - src/**
       - e2e/**
@@ -57,6 +60,12 @@ jobs:
 
       - name: Install locked dependencies
         run: npm ci
+
+      - name: Verify build source root and alias Worker
+        run: |
+          bash scripts/test-worker-build-root.sh
+          bash scripts/verify-worker-build-root.sh "$EXPECTED_HEAD_SHA" /workers/juss-welcome-aliases wrangler.jsonc worker.mjs alias.node-test.mjs
+          node --test workers/juss-welcome-aliases/alias.node-test.mjs
 
       - name: Build Cloudflare Pages output
         run: npm run build:pages
