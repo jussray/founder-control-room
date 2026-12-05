@@ -19,6 +19,8 @@ on:
       - 'src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts'
       - 'src/http/routes/scheduledFailureReceipts.ts'
       - 'src/lib/scheduledFailureReceiptStore.ts'
+      - 'src/worker/cf-entry.ts'
+      - 'src/lib/__tests__/scheduledFailureReceiptStore.test.ts'
       - 'src/security/__tests__/githubActionsOidc.test.ts'
       - 'src/security/githubActionsOidc.ts'
       - '.github/workflows/scheduled-failure-classification.yml'
@@ -72,6 +74,7 @@ jobs:
         run: >-
           npx vitest run
           src/security/__tests__/githubActionsOidc.test.ts
+          src/lib/__tests__/scheduledFailureReceiptStore.test.ts
           src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts
       - name: Type check replay-protection source
         if: github.event_name != 'workflow_run'
