@@ -1,4 +1,6 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { boundFounderRow } from './founderAuthFixture.js';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockGetUser, supabaseMock } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
@@ -36,17 +38,13 @@ function buildApp() {
 
 function founderUsersRow() {
   return {
-    select: () => ({
-      eq: () => ({
-        maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }),
-      }),
-    }),
+    ...boundFounderRow(FOUNDER_EMAIL, 'founder-user-1'),
   };
 }
 
 function founderSession() {
   mockGetUser.mockResolvedValue({
-    data: { user: { id: 'founder-user-1', email: FOUNDER_EMAIL } },
+    data: { user: { id: 'founder-user-1', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } },
     error: null,
   });
 }
@@ -374,5 +372,247 @@ describe('POST /founder-os/preview', () => {
     });
     expect(response.body.plan.truth.blocked.join(' ')).toContain('Founder-approved capability registry snapshot');
     expect(supabaseMock.from).toHaveBeenCalledTimes(1);
+  });
+});
+
+
+describe('GET /founder-os/distribution/skills', () => {
+  const PIN = 'de476e73754ca9616cb7ed178e1ff9c2f84416ba';
+  const READ_TOKEN = 'test-fcr-distribution-read-token-at-least-24-chars';
+  const upstreamBody = {
+    repo: 'jussray/ULTRATHINK-',
+    repo_sha: PIN,
+    kernel_status: 'draft',
+    skills: [
+      { name: 'juss-os', version: '3.1.1', repo_sha: PIN },
+      { name: 'truthmode', version: '1', repo_sha: PIN },
+    ],
+  };
+  const upstreamResponse = (payload: unknown = upstreamBody, state = 'current', status = 200) =>
+    new Response(JSON.stringify(payload), {
+      status,
+      headers: { 'Content-Type': 'application/json', 'X-Distribution-State': state },
+    });
+
+  beforeEach(() => {
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', '');
+    vi.stubEnv('FCR_DISTRIBUTION_EXPECTED_SHA', PIN);
+  });
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.unstubAllGlobals();
+  });
+
+  it('requires the existing founder session before reading any distribution data', async () => {
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'missing' } });
+    const response = await request(buildApp()).get('/founder-os/distribution/skills');
+    expect(response.status).toBe(401);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('fails closed without a scoped server-held token', async () => {
+    founderSession();
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(response.status).toBe(503);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body.reason).toBe('distribution_client_not_configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it.each(['', 'main', 'a'.repeat(39), 'A'.repeat(40)])('blocks an invalid or missing deployment-owned pin before upstream access (%s)', async (pin) => {
+    founderSession();
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    vi.stubEnv('FCR_DISTRIBUTION_EXPECTED_SHA', pin);
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    const response = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(response.status).toBe(503);
+    expect(response.body.reason).toBe('distribution_release_pin_not_configured');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('accepts a newly configured exact release without accepting caller or upstream-selected pins', async () => {
+    founderSession();
+    const next = 'e'.repeat(40);
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    vi.stubEnv('FCR_DISTRIBUTION_EXPECTED_SHA', next);
+    const nextPayload = { ...upstreamBody, repo_sha: next,
+      skills: upstreamBody.skills.map(item => ({ ...item, repo_sha: next })) };
+    const fetchMock = vi.fn().mockResolvedValueOnce(upstreamResponse(nextPayload))
+      .mockResolvedValueOnce(upstreamResponse());
+    vi.stubGlobal('fetch', fetchMock);
+    const valid = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(valid.status).toBe(200);
+    expect(valid.body.repo_sha).toBe(next);
+    expect(valid.body.executionAllowed).toBe(false);
+    const invalid = await request(buildApp()).get('/founder-os/distribution/skills?repo_sha=' + PIN)
+      .set('Authorization', BEARER).set('X-Expected-Repo-SHA', PIN);
+    expect(invalid.status).toBe(502);
+    expect(invalid.body.reason).toBe('distribution_unverified');
+  });
+
+  it('fetches the fixed upstream with a server token and returns only an exact-SHA receipt', async () => {
+    founderSession();
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    const fetchMock = vi.fn().mockResolvedValue(upstreamResponse());
+    vi.stubGlobal('fetch', fetchMock);
+
+    const response = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('no-store');
+    expect(response.body).toEqual({
+      contract: 'juss/fcr-distribution-read@v1',
+      status: 'source_observed',
+      executionAllowed: false,
+      canonicalizationGranted: false,
+      repo: 'jussray/ULTRATHINK-',
+      repo_sha: PIN,
+      kernel_status: 'draft',
+      skill_names: ['juss-os', 'truthmode'],
+    });
+    expect(JSON.stringify(response.body)).not.toContain(READ_TOKEN);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    const [url, options] = fetchMock.mock.calls[0];
+    expect(url).toBe('https://juss-distribution.mcgill-raylene.workers.dev/api/v1/skills');
+    expect(options).toMatchObject({
+      method: 'GET', headers: { Authorization: `Bearer ${READ_TOKEN}`, Accept: 'application/json' },
+      redirect: 'error', cache: 'no-store',
+    });
+  });
+
+  it.each([
+    ['stale cache', () => upstreamResponse(upstreamBody, 'stale')],
+    ['wrong repository', () => upstreamResponse({ ...upstreamBody, repo: 'somebody/else' })],
+    ['moved repository SHA', () => upstreamResponse({ ...upstreamBody, repo_sha: 'f'.repeat(40) })],
+    ['mismatched skill source', () => upstreamResponse({ ...upstreamBody, skills: [{ name: 'juss-os', version: '3.1.1', repo_sha: 'f'.repeat(40) }] })],
+    ['upstream unauthorized', () => upstreamResponse({ error: 'unauthorized' }, 'current', 401)],
+    ['missing kernel', () => upstreamResponse({ ...upstreamBody, skills: [{ name: 'truthmode', version: '1', repo_sha: PIN }] })],
+  ])('blocks %s instead of fabricating a successful council receipt', async (_name, fixture) => {
+    founderSession();
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(fixture()));
+    const response = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(response.status).toBe(502);
+    expect(response.body).toEqual({ status: 'blocked', reason: 'distribution_unverified' });
+  });
+
+  it('does not expose downstream network errors or token values', async () => {
+    founderSession();
+    vi.stubEnv('FCR_DISTRIBUTION_READ_TOKEN', READ_TOKEN);
+    vi.stubGlobal('fetch', vi.fn().mockRejectedValue(new Error('sensitive downstream detail')));
+    const response = await request(buildApp()).get('/founder-os/distribution/skills')
+      .set('Authorization', BEARER);
+    expect(response.status).toBe(502);
+    expect(JSON.stringify(response.body)).not.toContain('sensitive');
+    expect(JSON.stringify(response.body)).not.toContain(READ_TOKEN);
+  });
+});
+
+describe('GET /founder-os/external-skills', () => {
+  it('requires founder authentication', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'missing' } });
+    const response = await request(buildApp()).get('/founder-os/external-skills');
+    expect(response.status).toBe(401);
+  });
+  it('lists fifteen quarantined candidates with no execution authority', async () => {
+    founderSession();
+    const response = await request(buildApp()).get('/founder-os/external-skills').set('Authorization', BEARER);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.body.executionAllowed).toBe(false);
+    expect(response.body.skills).toHaveLength(15);
+    expect(response.body.skills.every((row: { executionAllowed: boolean }) => row.executionAllowed === false)).toBe(true);
+  });
+  it('filters by destination and rejects unknown or repeated destinations', async () => {
+    founderSession();
+    const filtered = await request(buildApp()).get('/founder-os/external-skills?destination=medusa').set('Authorization', BEARER);
+    expect(filtered.status).toBe(200);
+    expect(filtered.body.skills.map((row: { id: string }) => row.id)).toEqual(['skillspector']);
+    for (const query of ['destination=unknown', 'destination=chief&destination=fcr']) {
+      const invalid = await request(buildApp()).get('/founder-os/external-skills?' + query).set('Authorization', BEARER);
+      expect(invalid.status).toBe(400);
+    }
+  });
+});
+
+
+describe('GET /founder-os/security-skills/catalog', () => {
+  const url = '/founder-os/security-skills/catalog';
+  it('denies unauthenticated access', async () => {
+    const response = await request(buildApp()).get(url);
+    expect(response.status).toBe(401);
+    expect(response.body.records).toBeUndefined();
+  });
+  it('denies an authenticated identity not bound to the founder row', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: { id: 'other-user', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } }, error: null });
+    const response = await request(buildApp()).get(url).set('Authorization', BEARER);
+    expect(response.status).toBe(403);
+    expect(response.body.records).toBeUndefined();
+  });
+  it('returns only the pinned metadata snapshot to the founder without fetching external content', async () => {
+    founderSession();
+    const fetchSpy = vi.spyOn(globalThis, 'fetch');
+    try {
+      const response = await request(buildApp()).get(url).set('Authorization', BEARER);
+      expect(response.status).toBe(200);
+      expect(response.headers['cache-control']).toBe('no-store');
+      expect(response.body).toEqual(JSON.parse(readFileSync('docs/security-skill-catalog.v1.json', 'utf8')));
+      expect(response.body.execution_enabled).toBe(false);
+      expect(fetchSpy).not.toHaveBeenCalled();
+      expect(supabaseMock.from).toHaveBeenCalledTimes(1);
+      expect(supabaseMock.from).toHaveBeenCalledWith('founder_users');
+    } finally {
+      fetchSpy.mockRestore();
+    }
+  });
+  it('does not expose a write method', async () => {
+    founderSession();
+    const response = await request(buildApp()).post(url).set('Authorization', BEARER).send({ execution_enabled: true });
+    expect(response.status).toBe(404);
+  });
+});
+
+describe('POST /founder-os/compete/compare', () => {
+  const run = (costMicros = 10) => ({
+    workloadHash: 'a'.repeat(64),
+    cases: [{ id: 'one', passed: true, durationMs: 100, costMicros }],
+  });
+  it('requires the existing founder authentication boundary', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'missing' } });
+    const result = await request(buildApp()).post('/founder-os/compete/compare')
+      .send({ baseline: run(), candidate: run(5) });
+    expect(result.status).toBe(401);
+  });
+  it('compares supplied measurements without claiming verified evidence or execution authority', async () => {
+    founderSession();
+    const result = await request(buildApp()).post('/founder-os/compete/compare')
+      .set('Authorization', BEARER).send({ baseline: run(), candidate: run(5) });
+    expect(result.status).toBe(200);
+    expect(result.headers['cache-control']).toContain('no-store');
+    expect(result.body).toMatchObject({ costReduction: 0.5, evidenceStatus: 'supplied-unverified', executionAllowed: false });
+  });
+  it('rejects extra fields, duplicate cases, mismatched workloads and invalid metrics', async () => {
+    founderSession();
+    for (const body of [
+      { baseline: run(), candidate: run(), execute: true },
+      { baseline: run(), candidate: { ...run(), evidenceStatus: 'verified' } },
+      { baseline: run(), candidate: { ...run(), cases: [...run().cases, ...run().cases] } },
+      { baseline: run(), candidate: { ...run(), workloadHash: 'b'.repeat(64) } },
+      { baseline: run(), candidate: run(-1) },
+    ]) {
+      const result = await request(buildApp()).post('/founder-os/compete/compare')
+        .set('Authorization', BEARER).send(body);
+      expect(result.status).toBe(400);
+    }
   });
 });

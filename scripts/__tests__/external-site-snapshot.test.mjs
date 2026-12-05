@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateTargetUrl, snapshotDirName } from '../external-site-snapshot.mjs';
+import { readFileSync } from 'node:fs';
+import { validateTargetUrl, snapshotDirName, sanitizeUrlForReport, sanitizeSnapshotFacts } from '../external-site-snapshot.mjs';
 
 test('accepts a public https URL', () => {
   const r = validateTargetUrl('https://juss-and-co.p9s5nbwqyt.chatgpt.site');
@@ -230,4 +231,56 @@ test('a redirect without a fragment keeps the original fragment; an explicit one
   const walk = await walkRedirects('https://example.com/#/checkout', { fetchFn, lookupFn: publicLookup });
   assert.equal(walk.ok, true);
   assert.equal(walk.finalUrl, 'https://www.example.com/#/checkout');
+});
+
+test('snapshot report strips query strings, fragments, and all page copy', () => {
+  assert.equal(
+    sanitizeUrlForReport('https://example.com/cart?session=secret#private-fragment'),
+    'https://example.com/cart',
+  );
+  assert.equal(
+    sanitizeUrlForReport('/account?token=secret#profile', 'https://example.com/start'),
+    'https://example.com/account',
+  );
+
+  const safe = sanitizeSnapshotFacts({
+    titlePresent: true,
+    h1Count: 1,
+    h2Count: 2,
+    navLinks: ['/account?email=person@example.com', 'https://outside.example/path?token=secret'],
+    externalLinks: ['https://outside.example/offer?session=secret#details'],
+    overflowX: 12,
+    brokenImages: ['https://cdn.example/image.png?signature=secret'],
+    bodyTextHead: 'PRIVATE PAGE CONTENT MUST NOT BE COPIED',
+    title: 'PRIVATE TITLE',
+  }, 'https://example.com/');
+
+  assert.deepEqual(safe, {
+    titlePresent: true,
+    h1Count: 1,
+    h2Count: 2,
+    navLinkCount: 2,
+    navLinkPaths: ['https://example.com/account', 'https://outside.example/path'],
+    externalLinkCount: 1,
+    externalLinkPaths: ['https://outside.example/offer'],
+    overflowX: 12,
+    brokenImageCount: 1,
+    brokenImagePaths: ['https://cdn.example/image.png'],
+  });
+  const serialized = JSON.stringify(safe);
+  assert.equal(serialized.includes('PRIVATE PAGE CONTENT'), false);
+  assert.equal(serialized.includes('person@example.com'), false);
+  assert.equal(serialized.includes('secret'), false);
+});
+
+test('snapshot dispatches preserve failed report evidence without loosening publication consent', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/external-site-snapshot.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  assert.match(workflow, /publish_public_artifacts:[\s\S]+?default: false/);
+  assert.match(workflow, /needs: authorize-public-artifacts\s+if: \$\{\{ inputs\.publish_public_artifacts == true \}\}/);
+  assert.match(workflow, /name: Capture snapshot\s+id: capture/);
+  assert.match(workflow, /!cancelled\(\) && \(steps\.capture\.outcome == 'success' \|\| steps\.capture\.outcome == 'failure'\)/);
+  assert.doesNotMatch(workflow, /^\s*continue-on-error:/m);
+  assert.ok(workflow.indexOf('No snapshot report to publish.') < workflow.indexOf('git push'));
+  assert.match(workflow, /HEAD:refs\/tags\/snapshots\/\$\{GITHUB_RUN_ID\}/);
 });
