@@ -60,6 +60,7 @@ async function waitForBridge() {
 async function openTruthTab(page, tab) {
   const budget = await ensureRateLimitHeadroom(`${BASE_URL}/health`, { minimumRemaining: 70 });
   if (budget.waited) console.log(`  rate-limit reset before ${tab} browser proof: ${budget.waitedMs}ms`);
+  await page.waitForSelector('.founder-screen-nav button', { state: 'visible' });
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
@@ -122,7 +123,6 @@ try {
   const jsErrors = [];
   page.on('response', (response) => {
     if (new URL(response.url()).origin !== BASE_URL) return;
-    requestBudget.observe(response.headers());
     if (response.status() === 429) rateLimitResponses += 1;
   });
   page.on('pageerror', (error) => jsErrors.push(String(error)));
@@ -245,7 +245,8 @@ try {
 
 
   console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
-  await requestBudget.beforeBurst();
+  const deepLinkBudget = await ensureRateLimitHeadroom(`${BASE_URL}/health`, { minimumRemaining: 40 });
+  if (deepLinkBudget.waited) console.log(`  rate-limit reset before legacy deep link: ${deepLinkBudget.waitedMs}ms`);
   await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());
