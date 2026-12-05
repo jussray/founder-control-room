@@ -20,6 +20,15 @@ describe('portfolio authority tier membrane', () => {
     expect(missing).toEqual([]);
   });
 
+  it('recognizes TruthWeaver without registering any effectful actions', () => {
+    expect(portfolioRepositoryAuthorityClass('jussray/truth-weaver')).toBe('active');
+    expect(portfolioGovernanceProfile('jussray/truth-weaver')?.id).toBe('truth-weaver');
+    expect(portfolioHardConstraintViolations('jussray/truth-weaver', 'deploy', 'R2', 'consequential'))
+      .toContain('project profile explicitly blocks action: deploy');
+    expect(portfolioHardConstraintViolations('jussray/truth-weaver', 'other-write', 'R2', 'reversible'))
+      .toContain('effectful action must be explicitly registered in project profile: other-write');
+  });
+
   it('binds Sync Party to the active governance registry and production-proof floor', () => {
     const profile = portfolioGovernanceProfile('jussray/sync-party-game');
 

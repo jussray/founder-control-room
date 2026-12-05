@@ -134,6 +134,13 @@ export const PORTFOLIO_GOVERNANCE_PROFILES: readonly PortfolioGovernanceProfile[
     actionRiskFloors: { canonize: 'consequential' },
   },
   {
+    id: 'truth-weaver', repositories: ['jussray/truth-weaver'], implementationState: 'bounded',
+    humanAuthority: 'founder for repository operations; app-scoped consent for legal research',
+    objectiveTruthSources: ['provider_evidence', 'system_observation'], minimumRecoveryLevel: 'R2',
+    hardConstraints: ['legal research findings are non-authorizing', 'registry coverage does not prove a deployed specialist or grant FCR mutation authority'],
+    blockedActions: ['merge', 'deploy', 'provider-write'], requiredClaims: {}, actionRiskFloors: {},
+  },
+  {
     id: 'sync-party', repositories: ['jussray/sync-party-game'], implementationState: 'active',
     humanAuthority: 'founder for portfolio operations; game runtime retains project-local player and gameplay authority', objectiveTruthSources: ['provider_evidence', 'system_observation'], minimumRecoveryLevel: 'R2',
     hardConstraints: ['gameplay or player state cannot self-promote into repository, provider, merge, or deployment authority', 'continuity and Council observations remain advisory until independently proven', 'production claims require exact deployed identity plus multiplayer runtime evidence'],
