@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { prove, requireLocalDatabase } from './gate0-checkpoint-persistence.mjs';
@@ -52,10 +53,15 @@ test('conflicting list entries for the same task fail closed', async () => {
 test('MCP receipt is bound to exact tool, project, and non-authorizing boundary', async () => {
   const { validateToolReceipt } = await import('./gate0-checkpoint-persistence.mjs');
   const name='fcr_save_task_checkpoint', projectId='fcr-test';
-  const result={data:{taskId:'gate0-test'},receipt:{contract:'founder-control-room/external-mcp-receipt@v1',id:'r1',projectSlug:projectId,toolName:name,requestHash:'a'.repeat(64),resultHash:'b'.repeat(64)},governanceBoundary:{executionAllowed:false,mutationAuthority:false,founderApprovalGranted:false}};
-  assert.equal(validateToolReceipt(result,name,projectId).taskId,'gate0-test');
-  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,projectSlug:'other'}},name,projectId));
-  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,toolName:'fcr_list_task_checkpoints'}},name,projectId));
-  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,resultHash:''}},name,projectId));
-  assert.throws(()=>validateToolReceipt({...result,governanceBoundary:{...result.governanceBoundary,executionAllowed:true}},name,projectId));
+  const args={projectId};
+  const digest=value=>createHash('sha256').update(JSON.stringify(value)).digest('hex');
+  const result={data:{taskId:'gate0-test'},receipt:{contract:'founder-control-room/external-mcp-receipt@v1',id:'r1',projectSlug:projectId,toolName:name,requestHash:digest(args),resultHash:digest({taskId:'gate0-test'})},governanceBoundary:{executionAllowed:false,mutationAuthority:false,founderApprovalGranted:false}};
+  assert.equal(validateToolReceipt(result,name,projectId,args).taskId,'gate0-test');
+  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,projectSlug:'other'}},name,projectId,args));
+  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,toolName:'fcr_list_task_checkpoints'}},name,projectId,args));
+  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,resultHash:''}},name,projectId,args));
+  assert.throws(()=>validateToolReceipt({...result,receipt:{...result.receipt,resultHash:'b'.repeat(64)}},name,projectId,args),/result hash mismatch/);
+  assert.throws(()=>validateToolReceipt(result,name,projectId,{projectId,limit:20}),/request hash mismatch/);
+  assert.throws(()=>validateToolReceipt({...result,data:{taskId:'wrong-task'}},name,projectId,args),/result hash mismatch/);
+  assert.throws(()=>validateToolReceipt({...result,governanceBoundary:{...result.governanceBoundary,executionAllowed:true}},name,projectId,args));
 });
