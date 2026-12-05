@@ -3,13 +3,13 @@ import { buildCheckRemediationProposal, deriveCheckRemediationSignal } from '../
 
 const head = 'a'.repeat(40);
 const event = { action: 'completed', repository: { full_name: 'jussray/example' },
-  check_run: { status: 'completed', conclusion: 'failure', head_sha: head, remediation_pr_number: 7 } };
+  check_run: { name: 'schema', status: 'completed', conclusion: 'failure', head_sha: head, remediation_pr_number: 7 } };
 const evidence = { sourceEventId: 'event-1', evidenceId: 'evidence-1' };
 
 describe('check remediation intake', () => {
   it('creates a minimized approval-required proposal tied to persisted evidence', () => {
     const signal = deriveCheckRemediationSignal(event);
-    expect(signal).toEqual({ repository: 'jussray/example', pr: 7, head, kind: 'ci_failed' });
+    expect(signal).toEqual({ repository: 'jussray/example', pr: 7, head, kind: 'ci_failed', checkFingerprint: expect.stringMatching(/^[a-f0-9]{64}$/) });
     const proposal = buildCheckRemediationProposal(event, evidence);
     expect(proposal).toMatchObject({
       actionType: 'remediation_review', resourceType: 'pull_request', resourceId: '7',
@@ -17,7 +17,7 @@ describe('check remediation intake', () => {
     });
     expect(proposal?.idempotencyKey).toMatch(/^[a-f0-9]{64}$/);
     expect(Object.keys(proposal?.payload ?? {}).sort()).toEqual([
-      'evidenceId', 'head', 'kind', 'pr', 'repository', 'sourceEventId', 'target',
+      'checkFingerprint', 'evidenceId', 'head', 'kind', 'pr', 'repository', 'sourceEventId', 'target',
     ]);
   });
   it('deduplicates the same subject and distinguishes successor heads', () => {
@@ -26,6 +26,21 @@ describe('check remediation intake', () => {
       .toBe(first?.idempotencyKey);
     expect(buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, head_sha: 'b'.repeat(40) } }, evidence)?.idempotencyKey)
       .not.toBe(first?.idempotencyKey);
+  });
+  it('separates unrelated failed checks on the same head and retains a stable lane fingerprint across heads', () => {
+    const first = buildCheckRemediationProposal(event, evidence);
+    const second = buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, name: 'PRIVATE_MARKER' } }, evidence);
+    const successor = buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, head_sha: 'b'.repeat(40) } }, evidence);
+    expect(first?.idempotencyKey).not.toBe(second?.idempotencyKey);
+    expect(first?.payload.checkFingerprint).toBe(successor?.payload.checkFingerprint);
+    expect(first?.idempotencyKey).not.toBe(successor?.idempotencyKey);
+    expect(second?.requiresApproval).toBe(true);
+    expect(JSON.stringify(second)).not.toContain('PRIVATE_MARKER');
+  });
+  it('rejects missing and malformed check identities', () => {
+    for (const name of [undefined, '', '   ', 'a'.repeat(256), 'line\nbreak']) {
+      expect(buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, name } }, evidence)).toBeNull();
+    }
   });
   it('does not propose work without valid failed-check metadata and persisted evidence references', () => {
     for (const candidate of [

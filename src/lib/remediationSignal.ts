@@ -8,6 +8,7 @@ export type CheckRemediationSignal = {
   pr: number;
   head: string;
   kind: 'ci_failed';
+  checkFingerprint: string;
 };
 
 function record(value: unknown): JsonRecord | undefined {
@@ -23,12 +24,18 @@ export function deriveCheckRemediationSignal(payload: unknown): CheckRemediation
   const repository = record(event?.repository)?.full_name;
   const pr = check?.remediation_pr_number;
   const head = check?.head_sha;
+  const name = check?.name;
   if (event?.action !== 'completed' || check?.status !== 'completed' ||
       check.conclusion !== 'failure' ||
       typeof repository !== 'string' || !/^jussray\/[a-z0-9_.-]{1,100}$/i.test(repository) ||
       typeof pr !== 'number' || !Number.isSafeInteger(pr) || pr < 1 ||
-      typeof head !== 'string' || !/^[a-f0-9]{40}$/i.test(head)) return null;
-  return { repository, pr, head: head.toLowerCase(), kind: 'ci_failed' };
+      typeof head !== 'string' || !/^[a-f0-9]{40}$/i.test(head) ||
+      typeof name !== 'string' || !name.trim() || name.length > 255 || /[\x00-\x1f\x7f]/.test(name)) return null;
+  // Stable lane identity across heads, not a diagnosis or root-cause claim.
+  const checkFingerprint = createHash('sha256').update(JSON.stringify([
+    'github-check-lane-v1', repository.toLowerCase(), name.trim(),
+  ])).digest('hex');
+  return { repository, pr, head: head.toLowerCase(), kind: 'ci_failed', checkFingerprint };
 }
 
 /** A proposal is stored locally; it does not authorize relay, mutation, or spending. */
@@ -39,7 +46,7 @@ export function buildCheckRemediationProposal(
   const signal = deriveCheckRemediationSignal(payload);
   if (!signal || !evidence.sourceEventId.trim() || !evidence.evidenceId.trim()) return null;
   const key = createHash('sha256').update(JSON.stringify([
-    signal.repository.toLowerCase(), signal.pr, signal.head, signal.kind,
+    signal.repository.toLowerCase(), signal.pr, signal.head, signal.kind, signal.checkFingerprint,
   ])).digest('hex');
   return {
     actionType: 'remediation_review',
