@@ -209,7 +209,7 @@ function extractCandidateDetails(
   const externalPackageVersion = firstText(object, ["package_version", "version", "tag_name"], 120)
     ?? firstText(packageInfo ?? {}, ["version"], 120)
     ?? firstText(release ?? {}, ["tag_name", "version"], 120);
-  const externalUseAt = firstTimestamp(object.external_use_at, object.used_at, object.usage_at, object.event_at);
+  const externalUseAt = firstTimestamp(object.external_use_at, object.used_at, object.usage_at);
   const sourceEventAt = firstTimestamp(
     commit && asRecord(commit.author)?.date,
     commit && asRecord(commit.committer)?.date,
