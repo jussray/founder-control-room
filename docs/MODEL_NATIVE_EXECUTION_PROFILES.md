@@ -12,7 +12,9 @@ Model agreement is never proof. A truth-state upgrade requires independent evide
 
 ## Runtime discovery
 
-`chatgpt-sol` and `claude-code` are execution-profile identities, not permanent claims about a provider's current model build or enabled tools. Every run must observe the actual provider identity, runtime model identity, and currently available capabilities before relying on them. Missing tools are not simulated, and profile selection cannot substitute for observed provider evidence.
+`chatgpt-sol` and `claude-code` are execution-profile identities, not permanent claims about a provider's current model build or enabled tools. `chatgpt-sol` does not refer to, route to, or replace the standalone SOL continuity product. Provider hints are descriptive defaults, not authoritative identity or connector bindings. These profiles are advisory metadata only: loading one does not dispatch a model, schedule work, enable a tool, or grant permission.
+
+A consumer must observe the actual provider identity, runtime model identity, and currently available capabilities before relying on them. Missing tools are not simulated, and profile selection cannot substitute for observed provider evidence.
 
 ### ChatGPT Sol profile
 
@@ -37,8 +39,9 @@ Every consequential model handoff should preserve:
 - continuity fingerprint;
 - result evidence.
 
-Chief may compile a model-native work plan. PromptOS may compile provider-specific prompts/protocols. Founder Control Room remains the shared truth, authority, evidence, and outcome plane. Recipients independently verify evidence before promoting a claim.
+Chief may compile a model-native work plan in its own runtime. PromptOS may compile provider-specific prompts/protocols in its own runtime. Founder Control Room remains the shared truth, authority, evidence, and outcome plane. Recipients independently verify evidence before promoting a claim.
 
 ## Failure rule
 
 If two models disagree, do not average, vote, or treat consensus as authority. Reacquire the evidence that governs the disputed claim. Preserve the losing claim as historical reasoning if useful, but never let model confidence overwrite observed reality.
+

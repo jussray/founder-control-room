@@ -29,10 +29,11 @@ export type ModelExecutionProfileId = 'chatgpt-sol' | 'claude-code';
 export interface ModelExecutionProfile {
   id: ModelExecutionProfileId;
   operatorId: 'codex' | 'claude-code';
-  providerId: 'openai-platform' | 'anthropic-platform';
+  providerHint: 'openai-platform' | 'anthropic-platform';
   runtimeIdentitySource: 'observe-per-run';
   providerIdentitySource: 'observe-per-run';
   toolAvailabilitySource: 'observe-per-run';
+  disposition: 'advisory-only';
   truthSource: 'shared-evidence-spine';
   executionBias: readonly string[];
   mayAdapt: readonly string[];
@@ -42,9 +43,9 @@ export interface ModelExecutionProfile {
   handoffFields: readonly string[];
 }
 
+const MODEL_NATIVE_EXECUTION = 'docs/MODEL_NATIVE_EXECUTION_PROFILES.md';
 const FCR_V14 = 'docs/FOUNDER_CONTROL_ROOM_AND_CHIEF_AI_MASTER_BUILD_SPEC_V1_4_ADDENDUM.md';
 const MULTI_AGENT = 'docs/FCR_MULTI_AGENT_ENABLEMENT_CONTRACT.md';
-const MODEL_NATIVE_EXECUTION = 'docs/MODEL_NATIVE_EXECUTION_PROFILES.md';
 const DEEPSEEK_INSTRUCTOR = 'docs/DEEPSEEK_INSTRUCTOR_CONTRACT.md';
 const MUSE_CONTROL = '.control-room/MUSE.md';
 const COUNCIL_CONTROL = '.control-room/COUNCIL.md';
@@ -85,6 +86,18 @@ export const AGENT_REGISTRY: readonly AgentDescriptor[] = [
       firstSliceRuntimeModel: false,
       externalWritesRequireBoundAuthority: true,
       instructionContracts: ['AGENTS.md', 'GLOBAL_AI.md', 'CHATGPT.md', 'CODEX.md', MODEL_NATIVE_EXECUTION, FCR_V14, MULTI_AGENT, CHANGE_GENEALOGY],
+    },
+  },
+  {
+    id: 'cursor',
+    label: 'Cursor',
+    role: 'Bounded repository coding operator for focused implementation, review, and Playwright-backed verification; access and proof must be independently established.',
+    operator: {
+      enabled: true,
+      capabilities: ['research', 'propose', 'review', 'implement'],
+      firstSliceRuntimeModel: false,
+      externalWritesRequireBoundAuthority: true,
+      instructionContracts: ['AGENTS.md', 'GLOBAL_AI.md', FCR_V14, MULTI_AGENT, CHANGE_GENEALOGY],
     },
   },
   {
@@ -196,10 +209,11 @@ export const MODEL_EXECUTION_PROFILES: readonly ModelExecutionProfile[] = [
   {
     id: 'chatgpt-sol',
     operatorId: 'codex',
-    providerId: 'openai-platform',
+    providerHint: 'openai-platform',
     runtimeIdentitySource: 'observe-per-run',
     providerIdentitySource: 'observe-per-run',
     toolAvailabilitySource: 'observe-per-run',
+    disposition: 'advisory-only',
     truthSource: 'shared-evidence-spine',
     executionBias: ['cross-system-reconciliation', 'tool-and-connector-orchestration', 'multimodal-product-analysis', 'founder-readable-decision-synthesis'],
     mayAdapt: SHARED_MAY_ADAPT,
@@ -211,10 +225,11 @@ export const MODEL_EXECUTION_PROFILES: readonly ModelExecutionProfile[] = [
   {
     id: 'claude-code',
     operatorId: 'claude-code',
-    providerId: 'anthropic-platform',
+    providerHint: 'anthropic-platform',
     runtimeIdentitySource: 'observe-per-run',
     providerIdentitySource: 'observe-per-run',
     toolAvailabilitySource: 'observe-per-run',
+    disposition: 'advisory-only',
     truthSource: 'shared-evidence-spine',
     executionBias: ['long-context-repository-analysis', 'focused-implementation', 'careful-refactor-planning', 'structured-documentation'],
     mayAdapt: SHARED_MAY_ADAPT,
@@ -226,13 +241,16 @@ export const MODEL_EXECUTION_PROFILES: readonly ModelExecutionProfile[] = [
 ];
 
 export const AGENT_IDS: ReadonlySet<string> = new Set(AGENT_REGISTRY.map((agent) => agent.id));
+
 export function agentOperatorPolicy(agentId: string): AgentOperatorPolicy | null {
   return AGENT_REGISTRY.find((agent) => agent.id === agentId)?.operator ?? null;
 }
+
 export function agentCanOperate(agentId: string, capability: AgentOperatorCapability): boolean {
   const policy = agentOperatorPolicy(agentId);
   return Boolean(policy?.enabled && policy.capabilities.includes(capability));
 }
+
 export function modelExecutionProfile(profileId: ModelExecutionProfileId): ModelExecutionProfile {
   const profile = MODEL_EXECUTION_PROFILES.find((candidate) => candidate.id === profileId);
   if (!profile) throw new Error(`Unknown model execution profile: ${profileId}`);
