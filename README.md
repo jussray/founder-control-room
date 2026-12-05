@@ -1112,3 +1112,6 @@ Launch72 receipts are review inputs only. FCR accepts one only when its Ed25519 
 
 The load-bearing Python CI lane installs the separately pinned Launch72 verifier dependency and executes `scripts/test_launch72_receipt_import.py` on the exact candidate. Promotion still requires the existing effective GitHub policy/check evidence, provider/runtime readback, independent review where required, and founder/repository authority.
 
+## Documentation Truth receipt diagnostics
+
+Documentation Truth keeps receipt purposes fail-closed: the purpose is required, must contain meaningful narrative, and is limited to 600 characters. The verifier reports missing, oversized, and non-meaningful purposes as separate failures so repairs address the actual defect instead of weakening the gate. These diagnostics are source-validation evidence only; they do not grant merge, deployment, provider, publication, or runtime authority.
