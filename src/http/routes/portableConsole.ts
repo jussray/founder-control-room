@@ -1,16 +1,17 @@
 // src/http/routes/portableConsole.ts
 //
 // Portable Founder Console: provider-agnostic approval + repo-cycle surface.
-// Mount in src/http/server.ts with:  app.use('/v1', portableConsoleRouter)
+// If mounted by a host application, this router enforces founder auth itself.
 //
 // This is NOT a new Worker. api.foundercontrolroom.org already runs this same
 // app; a separate gateway Worker + service binding would duplicate it and
 // reintroduce the relay pattern wrangler.toml's own comments say was excluded.
 //
-// Reuses whatever founder-gating auth middleware server.ts already applies
-// upstream of this mount point — this file implements no auth of its own.
+// Never rely on the host application's mount order for authorization.
+// Keep the founder boundary on this router so future mounts fail closed.
 
 import { Router } from "express";
+import { requireFounder } from "../middleware/requireFounder.js";
 import { Octokit } from "@octokit/rest";
 import {
   parseDecisionPackage,
@@ -46,6 +47,7 @@ function octokit(env: GhEnv): Octokit {
 }
 
 export const portableConsoleRouter = Router();
+portableConsoleRouter.use(requireFounder);
 
 // ---------------------------------------------------------------------------
 // repo_* tools — trigger and poll the real repo-cycle.yml workflow. This is
