@@ -7,8 +7,10 @@
  * the exact Cloudflare runtime identity into the durable provider inbox,
  * enqueues due repository verification, runs reconciliation, lets the
  * idempotent external-use scheduler claim at most one hourly search-and-email
- * digest, and runs the bounded Juss & Co public-coverage watch when its cadence
- * is due. HTTP routes include signed provider webhooks and repository
+ * digest, runs the bounded Juss & Co public-coverage watch when its cadence
+ * is due, runs the hourly AI-provider change watch and opt-in GitHub inbox watch, and sends one founder
+ * portfolio orientation on the eligible Monday cron tick. HTTP routes include
+ * signed provider webhooks and repository
  * verification pings. The Bip proof ingress stays at the Worker edge because
  * it needs the private Chief service binding as well as GitHub OIDC verification.
  */
@@ -36,8 +38,10 @@ validateWorkerEnv(env);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
+// Pass the optional service binding explicitly; do not rely on process.env population.
+app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
-app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI, aiBinding: env.AI }));
+app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI }));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
 
@@ -49,15 +53,27 @@ const composed = composeWorkerHandler(
       { enqueueDuePortfolioVerification },
       { runExternalUseHourlyCycle },
       { runPublicCoverageWatchCycle },
+      { runMondayPortfolioOrientationCycle },
       { publishCloudflareRuntimeSignal },
       { runAiProviderChangeWatchCycle },
+      { runConfiguredGithubInboxWatch },
+      { runFounderNotificationDeliveryCycle },
+      { runFirecrawlMonitorCycle },
+      { firecrawlEventStore },
+      { supabase },
     ] = await Promise.all([
       import('./reconciler.js'),
       import('../services/portfolioVerificationScheduler.js'),
       import('../external-use/service.js'),
       import('../external-use/publicCoverageService.js'),
+      import('../services/mondayPortfolioOrientation.js'),
       import('./cloudflareRuntimeSignal.js'),
       import('../external-use/aiProviderChangeWatchService.js'),
+      import('../lib/githubInboxWatch.js'),
+      import('../services/founderNotificationDelivery.js'),
+      import('../capabilities/firecrawlObservationRun.js'),
+      import('../capabilities/firecrawlEventStore.js'),
+      import('../lib/supabaseClient.js'),
     ]);
 
     return {
@@ -67,21 +83,39 @@ const composed = composeWorkerHandler(
           reconcilerResult,
           externalUseResult,
           publicCoverageResult,
+          mondayOrientationResult,
           cloudflareRuntimeSignalResult,
           aiProviderChangeWatchResult,
+          firecrawlMonitorResult,
+          githubInboxWatchResult,
+          founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
           runPublicCoverageWatchCycle(),
+          runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           publishCloudflareRuntimeSignal(),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
+          runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
+          runConfiguredGithubInboxWatch().then((result) => {
+            // Worker runtime observation: only the sanitized watch summary is logged.
+            // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
+            if (result.status !== 'skipped') console.log(JSON.stringify({ task: 'github-inbox-watch', ...result }));
+            if (result.status === 'blocked') throw new Error('github_inbox_watch_blocked:' + result.reason);
+            return result;
+          }),
+          runFounderNotificationDeliveryCycle(),
         ]);
         assertScheduledTaskResults([
           { name: 'reconciler', result: reconcilerResult },
           { name: 'external-use', result: externalUseResult },
           { name: 'public-coverage', result: publicCoverageResult },
+          { name: 'monday-portfolio-orientation', result: mondayOrientationResult },
           { name: 'cloudflare-runtime-signal', result: cloudflareRuntimeSignalResult },
           { name: 'ai-provider-change-watch', result: aiProviderChangeWatchResult },
+          { name: 'github-inbox-watch', result: githubInboxWatchResult },
+          { name: 'founder-notification-delivery', result: founderNotificationResult },
+          { name: 'firecrawl-monitor', result: firecrawlMonitorResult },
         ]);
       },
     };

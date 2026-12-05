@@ -1,3 +1,4 @@
+import { boundFounderRow } from './founderAuthFixture.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockGetUser, supabaseMock, runCouncilRoundMock } = vi.hoisted(() => ({
@@ -29,7 +30,7 @@ function app() {
 
 beforeEach(() => {
   vi.clearAllMocks();
-  mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', email: FOUNDER_EMAIL } }, error: null });
+  mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } }, error: null });
   runCouncilRoundMock.mockImplementation(async (input: any) => {
     const row = {
       mission_id: input.missionId,
@@ -74,7 +75,7 @@ describe('POST /missions/:missionId/council/run', () => {
     let inserted: Record<string, any> | null = null;
     supabaseMock.from.mockImplementation((table: string) => {
       if (table === 'founder_users') {
-        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }) }) }) };
+        return { ...boundFounderRow(FOUNDER_EMAIL, 'u1') };
       }
       if (table === 'missions') {
         return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: MISSION_ID, project_id: 'project-1' }, error: null }) }) }) };
@@ -120,7 +121,7 @@ describe('POST /missions/:missionId/council/run', () => {
     let inserted: Record<string, any> | null = null;
     supabaseMock.from.mockImplementation((table: string) => {
       if (table === 'founder_users') {
-        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }) }) }) };
+        return { ...boundFounderRow(FOUNDER_EMAIL, 'u1') };
       }
       if (table === 'missions') {
         return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: MISSION_ID, project_id: 'project-1' }, error: null }) }) }) };
@@ -188,5 +189,60 @@ describe('POST /missions/:missionId/council/run', () => {
     expect(response.body.relay.transcript.state).toBe('interrupted');
     expect((inserted as unknown as { transcript: { state: string } }).transcript.state).toBe('interrupted');
     expect(runCouncilRoundMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('rejects a forged voice approval before provider dispatch', async () => {
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') {
+        return boundFounderRow(FOUNDER_EMAIL, 'u1');
+      }
+      if (table === 'missions') {
+        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: MISSION_ID, project_id: 'project-1' }, error: null }) }) }) };
+      }
+      return {};
+    });
+    const response = await request(app())
+      .post(`/missions/${MISSION_ID}/council/run`)
+      .set('Authorization', 'Bearer test-token')
+      .send({
+        voiceIntent: {
+          contract: 'fcr.voice-council-intent.v1',
+          requestId: 'v1', actorId: 'founder', workspaceId: 'fcr',
+          transcriptDigest: 'a'.repeat(64), sourceKind: 'voice',
+          observedAt: '2026-10-11T08:00:00Z',
+          goal: 'Review', repository: 'jussray/founder-control-room',
+          branch: 'main', expectedHeadSha: 'b'.repeat(40),
+          requestedOperations: ['repo.read', 'council.propose'],
+          evidenceRefs: [], riskClass: 'low',
+          approvalState: 'approved', councilQuestion: 'Review this change',
+        },
+      });
+    expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      error: 'invalid voice council intent',
+      details: expect.arrayContaining(['voice intent cannot approve actions']),
+    });
+    expect(supabaseMock.from).toHaveBeenCalledTimes(1);
+    expect(supabaseMock.from).toHaveBeenCalledWith('founder_users');
+    expect(runCouncilRoundMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a confirmed email bound to a different account before provider dispatch', async () => {
+    supabaseMock.from.mockImplementation((table: string) =>
+      table === 'founder_users' ? boundFounderRow(FOUNDER_EMAIL, 'different-user') : {});
+    const response = await request(app())
+      .post(`/missions/${MISSION_ID}/council/run`)
+      .set('Authorization', 'Bearer test-token')
+      .send({
+        goal: 'Return one Council recommendation.',
+        seed: 'Founder input',
+        participants: ['codex'],
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Not on the founder allowlist');
+    expect(supabaseMock.from).toHaveBeenCalledTimes(1);
+    expect(supabaseMock.from).toHaveBeenCalledWith('founder_users');
+    expect(runCouncilRoundMock).not.toHaveBeenCalled();
   });
 });

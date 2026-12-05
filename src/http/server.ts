@@ -3,21 +3,25 @@ import { rateLimit } from 'express-rate-limit';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
-import { canonBootstrapRouter } from './routes/canonBootstrap.js';
+import { memberAuthRouter } from './routes/memberAuth.js';
 import { onboardingRouter } from './routes/onboarding.js';
 import { founderOnboardingRouter } from './routes/founderOnboarding.js';
+import { paFundingReviewsRouter } from './routes/paFundingReviews.js';
 import { projectsRouter } from './routes/projects.js';
 import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
+import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
+import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
 import { l99Router } from './routes/l99.js';
 import { productBuildRouter } from './routes/productBuild.js';
 import { handleProductBuildReceiptIngest } from './routes/productBuildReceipts.js';
 import { terminalRouter } from './routes/terminal.js';
 import { dashboardRouter } from './routes/dashboard.js';
 import { missionsRouter } from './routes/missions.js';
+import { operatorContinuationRouter } from './routes/operatorContinuation.js';
 import { promptosRouter } from './routes/promptos.js';
 import { createPromptOSCommandIntakeRouter } from './routes/promptOsCommandIntake.js';
 import { builderPromptWorkflowRouter } from './routes/builderPromptWorkflow.js';
@@ -31,13 +35,16 @@ import { cloudflareReasoningRouter } from './routes/cloudflareReasoning.js';
 import { mcpRouter } from './routes/mcp.js';
 import { handleRemoteMcpProtectedResourceMetadata } from './routes/remoteReadMcp.js';
 import { publicMcpRouter } from './routes/publicMcp.js';
+import { commandCenterSiteRouter } from './routes/commandCenterSite.js';
 import { externalUseRouter } from './routes/externalUse.js';
 import { futureYouRouter } from './routes/futureYou.js';
 import { goalfixRouter } from './routes/goalfix.js';
 import { founderOsSkillsRouter } from './routes/founderOsSkills.js';
 import { mirrorRouter } from './routes/mirror.js';
+import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
+import { browserOperatorRouter } from './routes/browserOperator.js';
 import { switchboardRouter } from './routes/switchboard.js';
 import { securityPostureRouter } from './routes/securityPosture.js';
 import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js';
@@ -45,7 +52,11 @@ import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
+import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
+import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
+import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
+import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
 import {
   handleProofOfShipCommitLookup,
@@ -63,7 +74,6 @@ import { johnstownAiPilotRouter } from './routes/johnstownAiPilot.js';
 import { handleGitHubWebhook } from './webhooks/github.js';
 import { handleStripeQuickScanWebhook } from './webhooks/stripeQuickScan.js';
 import { debugRouter } from './routes/debug.js';
-import { createOwnerInsightsRouter, type AiGatewayBinding } from './routes/ownerInsights.js';
 import { publicGuardrailSnapshot, renderGuardrailStatusPage } from '../guardrails.js';
 import { V10_CAPABILITY_PLAN_CONTRACT } from '../founder-os-lab/capabilityKernel.js';
 import { FOUNDER_CONVEYOR_CONTRACT } from '../lib/founderConveyorReceipt.js';
@@ -99,6 +109,14 @@ const rateLimitJiraWorkAutomationIngress = rateLimit({
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded.' },
 });
+const rateLimitWebchatMessages = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 20,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { ok: false, error: 'Rate limit exceeded.' },
+});
+const webchatHandoffStore = createSupabaseWebchatHandoffStore(webchatSupabase);
 const FCR_REVIEW_PROJECT = {
   repo_provider: 'github',
   slug: 'founder-control-room',
@@ -159,8 +177,6 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
-  /** Optional Cloudflare Workers AI binding, routed through AI Gateway. */
-  aiBinding?: AiGatewayBinding;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
@@ -207,6 +223,12 @@ export function createServer(options: CreateServerOptions = {}) {
     handleBuildEventReceiptIngest,
   );
   app.post(
+    '/ingest/jusspay-receipts',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '8kb' }),
+    handleJussPayReceiptIngest,
+  );
+  app.post(
     '/ingest/hair-commerce-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '32kb' }),
@@ -246,6 +268,14 @@ export function createServer(options: CreateServerOptions = {}) {
     express.raw({ type: 'application/json', limit: '16kb' }),
     handleJiraWorkAutomationIngress,
   );
+  // Public, cross-origin webchat ingress. Disabled (404) unless the project is
+  // listed in FCR_WEBCHAT_HUMAN_HANDOFF_PROJECTS; never generates or sends replies.
+  app.post(
+    '/webchat/messages',
+    rateLimitWebchatMessages,
+    express.json({ type: 'application/json', limit: '4kb' }),
+    createWebchatMessageHandler(webchatHandoffStore),
+  );
   app.post(
     '/ingest/product-build-receipts/storyengine',
     rateLimitGeneral,
@@ -260,6 +290,13 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/mcp/founder-signal-engine',
+    rateLimit({
+      windowMs: 60 * 1_000,
+      limit: 60,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: 'Rate limit exceeded.' },
+    }),
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '64kb' }),
     requireFounderSignalEngineMcpToken,
@@ -286,6 +323,8 @@ export function createServer(options: CreateServerOptions = {}) {
   // existing founder-cookie/browser-CSRF routes remain unchanged.
   app.use('/mcp/public', express.json({ type: 'application/json', limit: '64kb' }));
   app.use(publicMcpRouter);
+  // Resource-bound, read-only Site bootstrap; never share founder browser cookies.
+  app.use(commandCenterSiteRouter);
 
   app.use(requireSameOriginBrowserMutation);
   app.use(express.json({ limit: BODY_LIMIT }));
@@ -325,7 +364,6 @@ export function createServer(options: CreateServerOptions = {}) {
   });
 
   app.use(rateLimitGeneral);
-  app.use('/api/canon', canonBootstrapRouter);
 
   app.post(
     '/review/deterministic-witness/:pullRequestNumber',
@@ -390,7 +428,9 @@ export function createServer(options: CreateServerOptions = {}) {
 
   app.use('/', onboardingRouter);
   app.use('/auth', authRouter);
+  app.use('/auth/member', memberAuthRouter);
   app.use('/onboarding', founderOnboardingRouter);
+  app.use('/pa-funding', paFundingReviewsRouter);
   app.use('/portfolio', portfolioVerificationRouter);
   app.use('/integration-cockpit', exactHeadCockpitRouter);
   app.use('/switchboard', switchboardRouter);
@@ -412,16 +452,19 @@ export function createServer(options: CreateServerOptions = {}) {
     requireV10DecisionFounderBinding,
   );
   app.use('/approvals', approvalsRouter);
+  app.use('/editorial-grants', founderEditorialGrantsRouter);
   app.use('/l99', l99Router);
   app.use('/l99/product-build', productBuildRouter);
   app.use('/terminal', terminalRouter);
   app.use('/dashboard', dashboardRouter);
+  app.use('/founder-notifications', founderNotificationsRouter);
   app.use('/futureyou', futureYouRouter);
   app.use('/goalfix', goalfixRouter);
-  app.use('/owner-insights', createOwnerInsightsRouter({ aiBinding: options.aiBinding }));
   app.use('/founder-os', founderOsSkillsRouter);
   app.use('/mirror', mirrorRouter);
+  app.use('/friend-intake', friendIntakeRouter);
   app.use('/missions', missionsRouter);
+  app.use('/operator/continuity', operatorContinuationRouter);
   app.use('/promptos', createPromptOSCommandIntakeRouter(options.chiefAiBinding));
   app.use('/promptos', promptosRouter);
   app.use('/prompt-workflows', builderPromptWorkflowRouter);
@@ -432,12 +475,14 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/command-bridge', commandBridgeRouter);
   app.use('/automation/conveyor', n8nConveyorRouter);
   app.use('/quickscan', quickScanRouter);
+  app.use('/browser-operator', browserOperatorRouter);
   app.use('/design-os', designOsRouter);
   app.use('/cloudflare', cloudflareReasoningRouter);
   app.use('/mcp', mcpRouter);
   app.use('/external-use', externalUseRouter);
   app.use('/economic-intelligence', economicIntelligenceRouter);
   app.use('/johnstown-ai-pilot', johnstownAiPilotRouter);
+  app.use('/webchat', createWebchatHandoffRouter(webchatHandoffStore));
 
   // Debug routes — CI and founder inspection only (no secrets exposed).
   app.use('/_debug', debugRouter);

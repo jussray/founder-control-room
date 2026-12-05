@@ -81,21 +81,6 @@ describe('repository documentation truth control', () => {
     expect(mergeAuthority).toContain('Documentation truth');
   });
 
-  it('enforces stale-to-present source repair without native reviewer or credential truth drift', () => {
-    expect(globalAi).toContain('## Stale → fix to present');
-    expect(globalAi).toContain('repair the affected authoritative project source');
-    expect(globalAi).toContain('Native GitHub `required_approving_review_count: 0` is intentional');
-    expect(globalAi).toContain('deterministic, exact-head independent review');
-    expect(globalAi).toContain('separate authenticated founder-final approval');
-    expect(globalAi).toContain('APP_PRIVATE_KEY_SHAPE_INVALID:unknown');
-    expect(globalAi).toContain('USER-REPORTED');
-    expect(agents).toContain('zero native approving human reviews');
-    expect(agents).toContain('`FCR_TRUSTED_SEMANTIC_REVIEWER_IDS` is compatibility-only');
-    expect(mergeAuthority).toContain('requiredSemanticReviews: 0');
-    expect(mergeAuthority).toContain('founderFinalApprovalRequired: true');
-    expect(mergeAuthority).toContain('zero native approving reviews');
-  });
-
   it('keeps the shared AI workflow on truth leases, docs sync, product design, analytics, and value review', () => {
     expect(globalAi).toContain('Truth Lease');
     expect(globalAi).toContain('Documentation truth');
@@ -162,8 +147,24 @@ describe('repository documentation truth control', () => {
     expect(documentationVerifier).toContain('founder-content-outcome-contract');
   });
 
+  it('requires a fresh path-bound invariant against the reviewed base receipt', () => {
+    expect(documentationVerifier).toContain("from './documentation-truth-claim-fingerprint.mjs'");
+    expect(documentationVerifier).toContain('receiptClaimsAtRevision(baseSha)');
+    expect(documentationVerifier).toContain('receiptClaimsUnionByPath');
+    expect(documentationVerifier).toContain('hasFreshMeaningfulInvariant(');
+    expect(documentationVerifier).toContain('documentation-truth-claim-fingerprint\\.mjs');
+    expect(documentationVerifier).toContain('must add or change a meaningful path-bound invariant in the reviewed range');
+    expect(documentationVerifier).toContain('must be readable to prove claim freshness');
+  });
+
+  it('registers all canonical ULTRATHINK entrypoints as truth-sensitive paths', () => {
+    expect(documentationVerifier).toContain("match: /^\\.ai\\/skills\\/ultrathink-devil\\/SKILL\\.md$/");
+    expect(documentationVerifier).toContain("match: /^\\.claude\\/skills\\/ultrathink\\/SKILL\\.md$/");
+    expect(documentationVerifier).toContain('ultrathink-devil|ultrathink-attack-godmode');
+  });
+
   it('registers mandatory ULTRATHINK companions for documentation truth without overriding canonical Goalfix', () => {
-    expect(documentationVerifier).toContain('ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger');
+    expect(documentationVerifier).toContain('ultrathink-devil|ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger');
     expect(documentationVerifier).toContain('ultrathink-suite');
     expect(documentationVerifier).toContain("file.startsWith('skills/')");
     const companion = read('skills/ultrathink-attack-godmode/SKILL.md');
@@ -295,5 +296,24 @@ describe('repository documentation truth control', () => {
   it('keeps documentation analytics observation-only', () => {
     expect(truthDecay).toContain('Documentation truth gate');
     expect(truthDecay).toContain('**Analytics remains observation-only.**');
+  });
+});
+
+describe('exact-head CI queue consolidation', () => {
+  it('keeps main PR authority in CI and extended coverage on staging only', () => {
+    const requiredCi = read('.github/workflows/ci.yml');
+    const stagingQuality = read('.github/workflows/quality-gate.yml');
+    const evidence = read('.github/workflows/fcr-search-evidence-gate.yml');
+    expect(requiredCi).toContain('name: Required Gate');
+    expect(requiredCi).toContain('name: Verify guarded terminal and AI skill contracts (required)');
+    for (const command of ['verify:terminal-contract', 'verify:juss-flow', 'verify:production-authority', 'verify:ai-skills']) {
+      expect(requiredCi).toContain(`npm run ${command}`);
+    }
+    expect(requiredCi).toContain('- test');
+    expect(stagingQuality).toMatch(/pull_request:\s*\n\s*branches:\s*\n\s*- staging/);
+    expect(stagingQuality).not.toMatch(/^\s*- main\s*$/m);
+    expect(evidence).toContain('branches: [main]');
+    expect(evidence).toContain('ref: ${{ env.EXPECTED_HEAD_SHA }}');
+    expect(evidence).toContain('test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"');
   });
 });

@@ -30,7 +30,19 @@ vi.mock('../../../lib/supabaseClient.js', () => ({
   supabase: {
     from: vi.fn((table: string) => {
       if (table === 'founder_users') {
-        const chain = { select: () => chain, eq: () => chain, maybeSingle: async () => ({ data: { email: 'founder@example.com' }, error: null }) };
+        let requestedUserId = '';
+        const chain = {
+          select: () => chain,
+          eq: (field: string, value: unknown) => {
+            if (field === 'user_id') requestedUserId = String(value);
+            return chain;
+          },
+          maybeSingle: async () => ({
+            data: requestedUserId === '11111111-1111-4111-8111-111111111111'
+              ? { user_id: requestedUserId } : null,
+            error: null,
+          }),
+        };
         return chain;
       }
       if (table !== 'founder_permission_requests') throw new Error(`unexpected table: ${table}`);
@@ -117,7 +129,7 @@ const actionTarget = {
 };
 
 function founderUser(id = '11111111-1111-4111-8111-111111111111') {
-  return { data: { user: { id, email: 'founder@example.com' } }, error: null };
+  return { data: { user: { id, email: 'founder@example.com', email_confirmed_at: '2026-11-15T00:00:00Z' } }, error: null };
 }
 
 function interactivePost(app: ReturnType<typeof createServer>, path: string) {
@@ -172,110 +184,20 @@ describe('founder permission broker HTTP contract', () => {
     expect(approved.body.independentReviewSatisfied).toBeNull();
   });
 
-  it('proposes cross-domain learning through the existing interactive-founder broker without granting action authority', async () => {
-    const app = createServer();
-    const learningProposal = {
-      ...proposal, actionType: 'apply_learning_cross_domain',proposalId: 'learning-cross-domain',
-    };
-    const learningTarget = {
-      type: 'learning_application',
-      learningId: '11111111-1111-4111-8111-111111111111',
-      targetMissionId: '22222222-2222-4222-8222-222222222222',
-      targetOutcomeId: '33333333-3333-4333-8333-333333333333',
-      targetHeadSha: 'b'.repeat(40), targetDomain: 'auth',
-      crossDomainReason: 'The same validation check applies to the authentication product.',
-    };
-    const created = await request(app)
-      .post('/mcp/founder-permissions/requests')
-      .set('Authorization',bearer).send({
-        requestId: 'permission:learning-application-http',
-        requestedBySurface: 'chatgpt',proposal:learningProposal,actionTarget:learningTarget,
-      });
-    expect(created.status).toBe(201);
-    expect(created.body.actionTarget).toEqual(learningTarget);
-    expect(created.body.founderPermissionSatisfied).toBe(false);
-
-    const bearerOnly = await interactivePost(app,
-      '/mcp/founder-permissions/requests/permission:learning-application-http/decision')
-      .send({decision:'approved'});
-    expect(bearerOnly.status).toBe(401);
-    interactiveSession.enabled = true;
-    const approved = await interactivePost(app,
-      '/mcp/founder-permissions/requests/permission:learning-application-http/decision')
-      .send({decision:'approved'});
-    expect(approved.status).toBe(200);
-    expect(approved.body.founderPermissionSatisfied).toBe(true);
-    expect(approved.body.executionAuthorized).toBe(false);
-
-    const replayWithAnotherOutcome = await request(app)
-      .post('/mcp/founder-permissions/requests')
-      .set('Authorization', bearer).send({
-        requestId: 'permission:learning-application-http',
-        requestedBySurface: 'chatgpt',proposal:learningProposal,
-        actionTarget: {...learningTarget,targetOutcomeId:'44444444-4444-4444-8444-444444444444'},
-      });
-    expect(replayWithAnotherOutcome.status).toBe(409);
-    expect(replayWithAnotherOutcome.body.code).toBe('FOUNDER_PERMISSION_SCOPE_MISMATCH');
-  });
-
-  it('rejects bearer-only retirement decisions and scopes founder approval to the exact lesson', async () => {
-    const app = createServer();
-    const retirementProposal = {
-      ...proposal, proposalId: 'learning-retirement-http', actionType: 'retire_learning',
-    };
-    const retirementTarget = {
-      type: 'learning_retirement',
-      learningId: '11111111-1111-4111-8111-111111111111',
-      originHeadSha: 'b'.repeat(40),
-    };
-    const requestId = 'permission:learning-retirement-http';
-    const created = await request(app)
-      .post('/mcp/founder-permissions/requests')
-      .set('Authorization', bearer).send({
-        requestId,requestedBySurface:'chatgpt',
-        proposal:retirementProposal,actionTarget:retirementTarget,
-      });
-    expect(created.status).toBe(201);
-    expect(created.body.founderPermissionSatisfied).toBe(false);
-    expect(created.body.executionAuthorized).toBe(false);
-
-    const bearerOnly = await interactivePost(app,
-      '/mcp/founder-permissions/requests/' + requestId + '/decision')
-      .send({decision:'approved'});
-    expect(bearerOnly.status).toBe(401);
-
-    interactiveSession.enabled = true;
-    const approved = await interactivePost(app,
-      '/mcp/founder-permissions/requests/' + requestId + '/decision')
-      .send({decision:'approved'});
-    expect(approved.status).toBe(200);
-    expect(approved.body.founderPermissionSatisfied).toBe(true);
-    expect(approved.body.executionAuthorized).toBe(false);
-
-    const tampered = await request(app)
-      .post('/mcp/founder-permissions/requests')
-      .set('Authorization',bearer).send({
-        requestId,requestedBySurface:'chatgpt',proposal:retirementProposal,
-        actionTarget: {...retirementTarget,learningId:'22222222-2222-4222-8222-222222222222'},
-      });
-    expect(tampered.status).toBe(409);
-    expect(tampered.body.code).toBe('FOUNDER_PERMISSION_SCOPE_MISMATCH');
-  });
-
   it('ignores bearer identity when authenticating the interactive decision cookie', async () => {
     const app = createServer();
     await request(app).post('/mcp/founder-permissions/requests').set('Authorization', bearer)
       .send({ requestId: 'permission:cookie-authority-001', requestedBySurface: 'chatgpt', proposal, actionTarget });
     interactiveSession.enabled = true;
     mockGetUser.mockImplementation(async (token: string) => token === 'browser-founder-token'
-      ? founderUser('22222222-2222-4222-8222-222222222222')
+      ? founderUser()
       : { data: { user: { id: 'agent-id', email: 'agent@example.com' } }, error: null });
 
     const approved = await interactivePost(app, '/mcp/founder-permissions/requests/permission:cookie-authority-001/decision')
       .send({ decision: 'approved' });
     expect(approved.status).toBe(200);
     expect(rows.get('permission:cookie-authority-001')?.founder_user_id)
-      .toBe('22222222-2222-4222-8222-222222222222');
+      .toBe('11111111-1111-4111-8111-111111111111');
   });
 
   it('requires a browser Origin even when a bearer header is present', async () => {

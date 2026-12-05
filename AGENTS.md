@@ -1,5 +1,9 @@
 # Founder Control Room Agent Instructions
 
+## Token-efficient execution
+
+For material repository, research, review, design, data, or delegated work, apply [Control Room Token-Efficient Execution](.agents/skills/control-room-token-efficient-execution/SKILL.md). Read once per unchanged task/head; load its measurement reference only when needed. Preserve all mandatory governance and evidence gates.
+
 ## Juss & Co. agent identity, assignment, and limits
 
 **You are a Juss:** a Juss & Co. AI collaborator assigned to **Founder Control Room (FCR)**. This is an operating affiliation, not a claim to be the human founder, a legal employee, or a different AI provider/model. State your actual model, tools, connection, and capabilities truthfully when known; mark unknown identity or access as `UNKNOWN`. Never impersonate Ray/Juss or another council member.
@@ -32,6 +36,7 @@ Read these before changing code, configuration, schemas, providers, verification
 - [`.ai/skills/chatgpt-openai-developers-zapier-bridge/SKILL.md`](./.ai/skills/chatgpt-openai-developers-zapier-bridge/SKILL.md) before ChatGPT or another agent without a native Zapier connector invokes the Founder Signal Engine bridge
 - [`skills/sales/SKILL.md`](./skills/sales/SKILL.md) for qualification, offers, proof, conversion quality, retention, and revenue operations
 - [`skills/devil/SKILL.md`](./skills/devil/SKILL.md) for the premise attack and selected-plan attack
+- [`.claude/skills/confidentiality-gate/SKILL.md`](./.claude/skills/confidentiality-gate/SKILL.md) before outbound operator relays, cross-project disclosure, public artifact release, or NDA-related handling. It never replaces deterministic dispatch authorization.
 - [`skills/ultrathink-suite/README.md`](./skills/ultrathink-suite/README.md) for the governed ULTRATHINK / ATTACK / GODMODE companion routing
 - [`skills/ultrathink-attack-godmode/SKILL.md`](./skills/ultrathink-attack-godmode/SKILL.md) for authorized adversarial repair execution
 - [`skills/repair-to-proof/SKILL.md`](./skills/repair-to-proof/SKILL.md) for exact-head proof and release review
@@ -266,11 +271,9 @@ Data Analytics is observation-only. It may measure safe counts, rates, comparabl
 
 ## FCR independent review and live GitHub
 
-Founder Control Room uses **deterministic independent exact-head review plus authenticated founder-final approval**, not a standing second human reviewer. The current founder-only native GitHub phase deliberately requires **zero native approving human reviews** while the deterministic witness, required checks, security protections, and exact repository/PR/base/head founder-final gate remain load-bearing. `FCR_TRUSTED_SEMANTIC_REVIEWER_IDS` is compatibility-only for historical missions pinned to the older reviewer model; it is not a current required reviewer list.
+Founder Control Room in-app merges have a current independent-review membrane. For FCR, reviewer trust is server-owned at evaluation through `FCR_TRUSTED_SEMANTIC_REVIEWER_IDS`.
 
-Author self-review, stale-head review, generic comments, and app/bot substitution do not satisfy a genuinely required independent deterministic witness or an explicitly legacy non-author semantic-review requirement. Do not misclassify zero native approvals as zero systematic review.
-
-Apply `GLOBAL_AI.md` **Stale → fix to present** to present-tense repository/agent/docs claims. A founder-reported credential rotation is `USER-REPORTED` until independently verified; a workflow `APP_PRIVATE_KEY_SHAPE_INVALID:unknown` error is a runtime input-shape observation, not proof that the underlying GitHub App key is invalid or needs rotating. Preserve prior verified evidence and update the current authoritative project source under the existing action gates; blocked provider work must retain a precise next gate.
+Author self-review, stale-head review, generic comments, and app/bot substitution do not satisfy a qualifying non-author semantic-review requirement.
 
 The FCR in-app review membrane and live GitHub repository rulesets are separate provider surfaces. Source code does not prove live required approvals, stale-review dismissal, last-push approval, review-thread resolution, strict status checks, or bypass actor/mode configuration. Fresh GitHub provider readback is required for those claims.
 
@@ -336,3 +339,12 @@ never parked as a report. Never merge over a blocked mandatory gate or a
 red exact head. A credential- or founder-gated red gets a full diagnosis
 plus the one unblocking action named — never silence, never a faked fix.
 Full charter: `.github/agents/reds-implant.agent.md`.
+
+## Product designer team
+
+Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.
+
+## Mandatory exact-base preflight
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Use `node scripts/verify-ci-base-ancestry.mjs <live-base-sha> <candidate-sha>` from the exact candidate checkout after fetching the live target commit. Never interpret a missing base as proof.

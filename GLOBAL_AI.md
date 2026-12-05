@@ -1,5 +1,13 @@
 # Founder Control Room Global AI Contract
 
+## Merge-group exact-candidate proof boundary
+
+For a GitHub `merge_group` `checks_requested` run, the canonical `.github/workflows/ci.yml` must check out and verify `github.event.merge_group.head_sha`, not reuse the ordinary pull-request head as queue proof. Its Documentation Truth, Test Discovery, and Migration Lint jobs must use `github.event.merge_group.base_sha` for the reviewed range and keep their SHA/ancestry fail-closed checks; ordinary PR events continue to resolve the live target and push events continue to use push-before. Agents must require live provider evidence that Required Gate and Playwright ran on the combined queue candidate with the correct required-check identities before claiming merge readiness. Workflow source, an auto-merge selection, or a green predecessor cannot authorize merge, deployment, or production status.
+
+## Simulator editing boundary
+
+A Founder OS stage can describe a bounded edit, but must never carry founder session credentials, a raw GitHub token, inherited approval, or authority to merge and deploy. The existing FCR founder-authenticated mission patch route must reread current repository and mission state, branch SHA, original provider files, staged SHA-256 hashes and the idempotency ledger before a write. Local test results and an exported request are not provider commit or production proof.
+
 For pull-request Documentation Truth and test-discovery proof, resolve and fetch the live target branch before comparing it with the exact candidate; reject missing, invalid, unavailable, or non-ancestor bases. Keep the event's historical base identity separate from current scope. Default-branch push proof uses the exact push-before SHA. This repairs proof inputs without transferring merge, deployment, or provider authority.
 
 ## Parent operating contract
@@ -103,13 +111,6 @@ Implementation rules:
 - Do not expose or hardcode secrets.
 - Report behavior changed, tests actually run, failures/skips, security/provider impact, rollback, unresolved risk, truth age, documentation state, and next approval gate.
 
-
-## Stale → fix to present (bounded source reconciliation)
-
-**Stale = fix to present, not merely label stale.** For an authorized project task, when current reliable evidence disproves a present-tense claim in an agent instruction, canonical doc, issue, status ledger, test, or implementation, preserve its attributed historical observation and **repair the affected authoritative project source in the same bounded work pass**. Re-read the exact current subject first; reconcile only the verified difference, add a regression guard where behavior could drift, verify changed paths at the correct scope, and record the new commit/fingerprint, UTC observation, and remaining gates. Do not only leave a diagnosis in chat, an issue, a draft description, or a local workspace when authorized source repair is possible.
-
-A stale claim is **not** automatically a false claim: last-known verified evidence stays verified for its original scope until a newer independent observation supersedes it. Preserve the predecessor receipt, date, identity, and history; never silently delete evidence, relabel a user report as independently verified, invent a successor state, or turn a source edit into production proof. Separate `AUTHORED`, `USER-REPORTED`, `OBSERVED`, `VERIFIED`, `BLOCKED`, and `UNKNOWN`. If a repair needs missing read permission, secret access, an unapproved PR/branch, founder-final merge approval, a provider mutation, or deployment, finish the narrow authorized source correction and report the **specific blocked action and exact next authority gate**. Do not bypass safety or branch checks to make truth look current. No new PRs or drafts while the founder's standing no-new-PR restriction applies.
-
 ## Truth order
 
 1. Repository, branch, deployed configuration, provider state, and runtime actually inspected now.
@@ -198,14 +199,16 @@ Investor email remains separate. Never auto-send without both the applicable sta
 
 The founder may use GitHub's **Enable auto-merge** UI for an individual PR. The PR is queued, not immediately merged, until GitHub enforces every configured required check/test/review and branch protection or merge-queue rule. Every genuinely load-bearing step must feed a configured required check; a non-required advisory check does not block native Auto-merge. PR Continuity observes the live queue setting on `auto_merge_enabled`/`auto_merge_disabled` events but cannot authorize or dispatch a merge. Native queue intent is not a replacement for the canonical exact-repo/PR/base/head founder-final approval receipt; stale heads, conflicts, missing approval, or provider uncertainty remain blocked. No extra manual merge click is needed after GitHub independently clears its enforced gates, and queueing confers no deploy/provider-write authority. Verify live rulesets before claiming enforcement.
 
+### FOUNDER_NATIVE_AUTO_MERGE_V1 (founder decision; regression guarded)
+
+The authenticated `jussray` GitHub account is the founder authority for selecting native **Enable auto-merge** on an individual PR. This is the founder's **one conditional merge selection** for the selected PR, not an instruction to an agent to merge. Once all actual GitHub-enforced required reviews, exact-head checks, security protections, required deployments, and merge eligibility are satisfied, **no second manual merge click** is required: only GitHub performs the eventual merge. Agents must not substitute an immediate merge API call, auto-enable a PR without a specific founder selection, bypass a gate, or fabricate a successful check.
+
+The selection is subject to GitHub's actual queue rules, including cancellation or invalidation on changed identity/eligibility and any newly required evidence. The PR Continuity receipt may report queue state but remains non-authorizing. An in-app FCR founder-final authority receipt and an independent review witness are **separate** from GitHub's native queue state: the queue must not be presented as those receipts, and any safeguards meant to block native GitHub merges must be represented by actual live provider rules or required status checks. Trust-root/constitutional changes still require their separate authorized path. Whenever the provider reports a blocked PR, report the exact unsatisfied rule instead of asking for a duplicate merge click or silently relaxing a protection.
+
+This contract is guarded by `src/lib/__tests__/founderNativeAutoMerge.contract.test.ts`, which runs with the ordinary unit suite. That regression guard preserves source intent, not the GitHub setting itself. It requires **live GitHub ruleset readback** to verify that `allow_auto_merge` remains enabled and the required merge checks and deployment gates are enforced. It is **not a permanent guarantee against an administrator changing settings**; any such drift must be diagnosed and separately corrected with founder-authorized provider administration. No code-only declaration may claim provider configuration or a completed merge.
+
 ## FCR merge review boundary
 
-**Canonical founder-only policy:** Native GitHub `required_approving_review_count: 0` is intentional, **not a failed review requirement**. This means zero *native human reviewer* approvals, not zero independent checking or automatic merge permission. FCR instead requires a deterministic, exact-head independent review and trusted provider-backed witness, exact-head required machine/status gates, and a **separate authenticated founder-final approval** for the exact repository, PR, base SHA, and head SHA. Re-read mutable refs immediately before any merge. A witness, CI green, a general “approved,” and an Auto-merge queue setting cannot substitute for that exact-candidate founder decision. The older `FCR_TRUSTED_SEMANTIC_REVIEWER_IDS` policy remains compatibility-only for missions explicitly bound to its historical model; do not reinstate a second human reviewer or raise the native GitHub review count without a fresh founder policy change. For details, follow `docs/FOUNDER_MERGE_AUTHORITY.md` and `docs/PROVIDERS.md`.
-
-**GitHub App credential truth:** Founder **USER-REPORTED** that the GitHub App key was rotated approximately two to three months before 2026-11-02; exact rotation timestamp, stored effective secret, and current issuer were not inspected by this documentation change. The 2026-11-02 scheduled portfolio evidence sync emitted `APP_PRIVATE_KEY_SHAPE_INVALID:unknown`: that is an **OBSERVED workflow-input transport/parser failure**, not proof that the underlying GitHub App key is invalid, revoked, expired, or unrotated. Verify the intended Actions environment/repository secret source and scoped App installation/issuer through authorized, secret-safe evidence before changing credential configuration. A repair must **not** invent a rotation, substitute a personal access token/default `GITHUB_TOKEN`, reveal key material, or weaken fail-closed checks.
-
-
-The canonical in-app FCR merge path uses **deterministic independent review followed by authenticated founder-final approval**. It requires exact provider PR identity, exact-head machine proof, canonical diff/policy hashes, a passed deterministic exact-head review witness, P2 blocking, an authenticated founder-final receipt pinned to the exact PR/base/head, and a final mutable-head re-read before provider integration.
 The canonical in-app FCR merge path uses **deterministic independent review followed by authenticated founder-final approval**. It requires exact provider PR identity, exact-head machine proof, canonical diff/policy hashes, a passed deterministic exact-head review witness, P2 blocking, an authenticated founder-final receipt pinned to the exact PR/base/head, and a final mutable-head re-read plus a live-base re-resolution that must equal the pinned reviewed base before provider integration; a moved base fails closed and requires re-review.
 
 The deterministic review receipt remains proposal-only and cannot authorize the merge. Founder final approval is the separate human authority layer and must never be described as independent review. New founder-final approvals use a server-owned policy with zero required semantic humans and cannot be weakened by caller-supplied policy.
@@ -303,3 +306,39 @@ For public crawler and work-directory behavior, `.github/workflows/ci.yml` must 
 ## CI lockfile determinism — current exact-head source contract
 
 Agents must ensure `.github/workflows/ci.yml` uses `npm ci --no-audit --no-fund` for its four load-bearing Type check, Lint, Unit Tests, and Playwright e2e jobs, rather than installing unconstrained dependencies at verification time. Validate the exact checked-out SHA, required test execution, and lockfile compliance through source checks and GitHub CI. A reproducible install cannot grant merge authorization: retain systematic independent exact-head review and separately authenticated founder-final approval. Do not describe a source-only CI edit as a deployed or production-verified fix.
+
+## Juss-authored skills export — evidence gate (review-only)
+
+FCR must treat `skills/juss-authored/` as an inert, versioned proposal until a separately reviewed runtime adapter deliberately selects an exact skill version. Do not shadow the active FCR skill router, import the export as an auto-executing agent, or inherit authority from the separate Chief AI system.
+
+The `.github/workflows/ci.yml` `Python tests` lane must run the exported receipt and SHA-256 inventory validators and remain required by `Required Gate`. The proof scope is locally observable code and file consistency, not production integration. Current documentation-truth receipts, external action receipts, and exact-candidate founder-final review remain independently required before merge or release.
+
+## CI queue economy without authority reduction
+
+For `main` pull requests, `.github/workflows/ci.yml` remains the load-bearing owner of typecheck, lint, tests, RLS, documentation truth, test discovery and Playwright, with terminal and AI-skill contracts also executed by its required `Test` job before `Required Gate`. The optional extended `.github/workflows/quality-gate.yml` now runs for `staging` pull requests only, retaining its build, coverage, Qodo and SonarQube lanes there. `.github/workflows/fcr-search-evidence-gate.yml` runs on the exact PR head and on `main` pushes, not on every feature-branch push. This saves duplicate runner allocations; it does not relax CodeQL, the required test-ledger check, independent review, founder-final approval or runtime deployment evidence. Success and queue reduction require new-head provider readback, not this source declaration.
+
+## November 15, 2026 — Worker `[vars]`/secret collision gate
+
+Production Deploy and canonical Worker Reconcile authority gates must keep `scripts/verify-worker-var-secret-collisions.mjs` after the name-only `wrangler secret list` readback and before any mutation job. A collision is a founder decision (remove the secret or the var), never something an agent resolves by deleting or rewriting provider secrets. Passing the gate is name-disjointness evidence only, not deploy, credential or runtime proof.
+
+**Documentation Truth preflight:** retain the attempted-head BLOCKED receipt when a failed standalone gate cannot produce its normal report; do not reinterpret stale ancestry or missing verification as permission to merge or deploy.
+
+For user-facing implementation and release review, use Product Design and Font Pairing when available and relevant. Preserve each product's existing approved brand, assets and typography; preview alternatives without replacing the canonical identity. Review actual desktop/mobile screenshots, text hierarchy, contrast, zoom, wrapping, keyboard and error states before visual signoff. A font specimen or source inspection alone is not accessibility or browser proof. Do not block backend-only repairs on visual exploration.
+
+**FCR is a builder first.** For an authorized build or repair, identify the existing implementation, route to the relevant installed skills and connected plugins (including GitHub for repository changes, Product Design and Font Pairing for user-facing work, and Game Development Studio for game asset/rendering work), implement the smallest complete reversible change, run exact-candidate tests, preserve evidence, and advance through the established review and release gates. Research and audits are inputs to implementation, not substitutes for it. Use independent parallel lanes for disjoint work; serialize shared branch or production mutations, and reread the live base and head before each write. Use only relevant tools, not every plugin indiscriminately. For games, implement original or license-verified assets, physically plausible lighting, materials, characters and environments in the actual game renderer, not a static backdrop; verify playable captures and performance separately. Never copy proprietary game assets without permission or interpret a workflow preference as authority to spend, publish, delete, activate payments, bypass protections or deploy unverified code.
+
+
+### Public vs private FCR front door (#1002)
+
+FCR's public homepage, legitimate customer signup and public product discovery must remain available without a founder session. Founder Control Room, privileged bridge/API and admin operations must remain behind both Cloudflare Access policy and application identity checks. A public Site resource token is not interchangeable with founder authentication. Deployment and Access provider state require independent exact-live checks.
+
+### Shared agent stale-base recovery
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementation agent under its own capability and authority limits. No provider installation or runtime enforcement outside this repository is implied.
+
+## Exact-head required-test execution truth
+
+The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
+
+The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.

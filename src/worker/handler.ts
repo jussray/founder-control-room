@@ -1,5 +1,4 @@
 import type { ExportedHandler } from '@cloudflare/workers-types';
-import type { AiGatewayBinding } from '../http/routes/ownerInsights.js';
 import { V10_CAPABILITY_PLAN_CONTRACT } from '../founder-os-lab/capabilityKernel.js';
 import { FOUNDER_CONVEYOR_CONTRACT } from '../lib/founderConveyorReceipt.js';
 import {
@@ -16,8 +15,6 @@ export interface ChiefAiEvidenceServiceBinding {
 }
 
 export interface ControlRoomWorkerEnv {
-  /** Optional until a founder-authorized read/proposal-only release is proven. */
-  AI?: AiGatewayBinding;
   SUPABASE_URL: string;
   SUPABASE_PROJECT_REF: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
@@ -35,6 +32,8 @@ export interface ControlRoomWorkerEnv {
   FCR_EMAIL_FROM: string;
   /** Private same-account RPC binding to Chief AI's evidence-only entrypoint. */
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
+  /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
+  TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
   FCR_V10_CAPABILITY_PLAN_CONTRACT: string;
   FCR_V10_CONVEYOR_CONTRACT: string;
   FCR_V10_MAX_RUNTIME_AUTHORITY: string;
