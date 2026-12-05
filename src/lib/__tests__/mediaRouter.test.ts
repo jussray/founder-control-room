@@ -203,7 +203,7 @@ describe('media attack-flow gate', () => {
         ),
       },
     };
-    expect(validateMediaAttackFlowBundle(drifted)).toContain('founder skill ultrathink-devil must use version 1.0.0');
+    expect(validateMediaAttackFlowBundle(drifted)).toContain('founder skill ultrathink-devil must use version 1.1.0');
   });
 
   it('blocks execution when any attack flow blocks', () => {

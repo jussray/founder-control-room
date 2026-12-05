@@ -16,6 +16,11 @@ export function createBrowserRequestBudget({ now = Date.now, sleep = defaultSlee
       if (!observed || resetMs > observed.resetMs) observed = { remaining, resetMs };
       else if (resetMs === observed.resetMs) observed.remaining = Math.min(observed.remaining, remaining);
     },
+    async beforeFullNavigation() {
+      if (!observed) throw new Error('No valid global request-budget headers observed before full navigation');
+      const remainingMs = observed.resetMs - now();
+      if (remainingMs > 0) await sleep(remainingMs + 250);
+    },
     async beforeBurst(reserve = 40) {
       const current = observed;
       if (current && current.remaining < reserve && current.resetMs > now()) {
