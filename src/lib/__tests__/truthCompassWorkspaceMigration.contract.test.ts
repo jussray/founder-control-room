@@ -42,21 +42,7 @@ describe('post-tenancy legacy project registration compatibility', () => {
       /new\.slug\s+in\s*\(\s*'truth-compass'\s*,\s*'truth-weaver'\s*\)/i,
     );
     expect(workspaceFoundation).toContain("'juss-founder-workspace'");
-    expect(workspaceFoundation).toContain('as $legacy_workspace
-    expect(workspaceFoundation).not.toMatch(
-      /alter\s+column\s+workspace_id\s+set\s+default/i,
-    );
-  });
-
-  it('removes the compatibility bridge after historical registrations replay', () => {
-    expect(bridgeRemoval).toMatch(
-      /drop\s+trigger\s+if\s+exists\s+projects_known_legacy_workspace_bridge\s+on\s+public\.projects/i,
-    );
-    expect(bridgeRemoval).toMatch(
-      /drop\s+function\s+if\s+exists\s+public\.assign_known_legacy_project_workspace\(\)/i,
-    );
-  });
-}););
+    expect(workspaceFoundation).toContain('as $legacy_workspace$');
     expect(workspaceFoundation).toContain('$legacy_workspace$;');
     expect(workspaceFoundation).not.toMatch(
       /alter\s+column\s+workspace_id\s+set\s+default/i,
