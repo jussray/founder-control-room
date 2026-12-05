@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-const BASE = 'ef55dc441551de8956f33110e7231fc05c3272f9';
+const BASE = '8a811fdca48eddaac2a2a7ac3fba17ca702b9f11';
 const PROTOCOL = '2026-07-28';
 const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs', 'src/lib/supabaseProjectIdentity.ts', 'src/lib/supabaseClient.ts', 'src/lib/__tests__/supabaseProjectIdentity.test.ts', 'scripts/gate0/preflight.sh', '.env.gate0.example', 'scripts/gate0/ci-local-oauth.mjs', '.github/workflows/gate0-isolated-witness.yml'];
 const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a,b) => a.localeCompare(b)).map(k => [k, canonical(v[k])])) : v;

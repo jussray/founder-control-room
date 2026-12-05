@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = ef55dc441551de8956f33110e7231fc05c3272f9
+          test "$(git ls-remote --exit-code origin refs/heads/main | cut -f1)" = 8a811fdca48eddaac2a2a7ac3fba17ca702b9f11
           printf 'candidate=%s\n' "$GITHUB_SHA"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

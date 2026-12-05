@@ -1675,6 +1675,18 @@
       "claims": [
         "`src/lib/__tests__/mediaRouter.test.ts` must assert that media founder-skill evidence accepts the canonical ULTRATHINK/DEVIL version `1.1.0` and rejects version drift."
       ]
+    },
+    {
+      "path": "src/config/portfolio.ts",
+      "claims": [
+        "Apple and Google mobile distribution intent is separate from repository status, signed build proof, and store publication authority."
+      ]
+    },
+    {
+      "path": "src/config/providerAuthorities.ts",
+      "claims": [
+        "The Supabase registry records identity and visibility only; every binding has mutationAuthority=false."
+      ]
     }
   ]
 }
