@@ -20,7 +20,7 @@ This adapter integrates founder-intent orchestration into Founder Control Room w
 The stricter FCR rule always wins. V10 is an optional orchestrator, not a new approval, publishing, mutation, merge, or deployment grant.
 
 ## Portable source
-Upstream proposed skill: `jussray/ULTRATHINK-` branch `skill/futureyou-me-v10`, `.claude/skills/futureyou-me-v10/SKILL.md`. Do not treat an unmerged branch as canonical or live.
+Upstream reference: [FutureYou/Me v10.2.0](https://github.com/jussray/ULTRATHINK-/blob/f7ce3bf595e7515d2c1d1da05a580f0019bf9397/.claude/skills/futureyou-me-v10/SKILL.md). This immutable source reference does not install upstream commands in FCR or expand this local v10.0.0 adapter’s authority.
 
 ## Operation
 When an authorized agent invokes `/godmode`, `/ultrathink`, `/devil`, `/redteam`, `/lindymode`, `/ooda`, `/l99`, `/goalfix` or `/loop`:
