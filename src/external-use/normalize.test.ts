@@ -110,6 +110,36 @@ describe("external code-use normalization", () => {
     expect(normalized.fiveWOneH.how).toContain("search_code");
   });
 
+  it("captures remix and fork lineage so the digest identifies where derivatives came from", () => {
+    const candidates = extractExternalUseCandidates({
+      project,
+      source: "github_mcp",
+      sourceTool: "search_repositories",
+      discoveryQuery: "public remixes and derivatives",
+      observedAt: "2026-12-05T13:00:00.000Z",
+      result: {
+        items: [{
+          full_name: "downstream/remixed-bip",
+          html_url: "https://github.com/downstream/remixed-bip",
+          description: "Adapted from the original project.",
+          remix_type: "adaptation",
+          remix_of: "jussray/Sekret-Bip",
+          source: { full_name: "jussray/Sekret-Bip" },
+          path: "apps/mobile/src/App.tsx",
+          author: { login: "downstream-author" },
+        }],
+      },
+    });
+
+    expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.externalLineageRepositories).toContain("jussray/Sekret-Bip");
+    expect(candidates[0]?.externalRemixType).toBe("adaptation");
+    const normalized = normalizeExternalUse(project, candidates[0]!);
+    expect(normalized.fiveWOneH.what).toContain("Remix/derivative type: adaptation");
+    expect(normalized.fiveWOneH.what).toContain("jussray/Sekret-Bip");
+    expect(normalized.fiveWOneH.what).toContain("apps/mobile/src/App.tsx");
+  });
+
   it("does not mistake a generic event timestamp for a proven external-use time", () => {
     const normalized = normalizeExternalUse(project, {
       ...outsideEvidence,
