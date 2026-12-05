@@ -7,6 +7,7 @@ import {
   sendExternalUseDigest,
 } from "./digestDelivery.js";
 export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
+import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -638,6 +639,47 @@ export async function runExternalUseHourlyCycle(
     const warnings = [...discovery.warnings];
     if (items.length === MAX_DIGEST_ITEMS) {
       warnings.push(`digest_capped_at_${MAX_DIGEST_ITEMS}`);
+    }
+    // Keep hourly scans and durable receipts. Only repeated empty, unchanged
+    // reports with recent acknowledged delivery may skip the email side effect.
+    if (items.length === 0 && newItemCount === 0) {
+      const { data: previous, error: previousError } = await supabase
+        .from("external_code_use_digest_runs")
+        .select("item_count,new_item_count,warnings,completed_at,resend_email_id")
+        .eq("status", "sent")
+        .lt("digest_hour", reservation.digestHour)
+        .order("digest_hour", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (previousError) {
+        warnings.push("digest_previous_receipt_unavailable");
+      } else if (shouldSuppressEmptyDigest(
+        { itemCount: items.length, newItemCount, warnings },
+        previous,
+        now,
+      )) {
+        const { data: suppressed, error: suppressionError } = await supabase
+          .from("external_code_use_digest_runs")
+          .update({
+            status: "suppressed",
+            item_count: 0,
+            new_item_count: 0,
+            source_counts: discovery.sourceCounts,
+            warnings,
+            resend_email_id: null,
+            error_code: null,
+            completed_at: new Date().toISOString(),
+          })
+          .eq("id", reservation.id)
+          .eq("status", "running")
+          .select("id")
+          .maybeSingle();
+        if (suppressionError) {
+          throw new Error(`external_use_digest_suppression_failed:${suppressionError.message}`);
+        }
+        if (!suppressed) throw new Error("external_use_digest_suppression_missing_reservation");
+        return { status: "skipped", itemCount: 0, newItemCount: 0 };
+      }
     }
     const rendered = renderExternalUseDigest({
       generatedAt: now.toISOString(),

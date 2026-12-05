@@ -55,9 +55,27 @@ const secretsDoc = read("docs/SECRETS.md");
 /* ---------- externalTools.ts: the tool catalog invoked by /mcp and /mcp/read ---------- */
 
 const toolDefsMatch = externalTools.match(
-  /export function externalMcpToolDefinitions\(\)[\s\S]*?\n}\n/,
+  /export function externalMcpToolDefinitions\([^)]*\)[\s\S]*?\n}\n/,
 );
 assert(toolDefsMatch, "externalMcpToolDefinitions is missing");
+
+assert(
+  (externalTools.match(/^export function externalMcpToolDefinitions\(/gm) ?? []).length === 1,
+  "external MCP source must contain exactly one catalog definition",
+);
+const receiptPattern = externalTools.match(/^const AUDIT_RECEIPT_ID_PATTERN = '([^'\n]+)';$/m);
+assert(receiptPattern, "external MCP receipt UUID pattern must be a complete string literal");
+const receiptRegex = new RegExp(receiptPattern[1]);
+const validReceipt = "abcdefab-1111-4111-8111-111111111111";
+assert(
+  receiptRegex.test(validReceipt) &&
+  receiptRegex.test(validReceipt.toUpperCase()) &&
+  ["not-a-uuid", validReceipt + "x", "x" + validReceipt,
+    "abcdefab-1111-3111-8111-111111111111",
+    "abcdefab-1111-4111-7111-111111111111"].every(value => !receiptRegex.test(value)),
+  "external MCP receipt pattern must enforce anchored UUIDv4 and variant bounds",
+);
+
 const toolDefsBody = toolDefsMatch[0];
 assert(
   /const readAnnotations = \{[\s\S]{0,160}?readOnlyHint:\s*true/.test(toolDefsBody),
@@ -119,8 +137,8 @@ assert(
   "modern server/discover must describe nine read/preview tools plus the bounded peer relay",
 );
 assert(
-  remoteReadMcp.includes('Nine read/preview tools, one reference-only checkpoint write, plus one bounded peer-operator relay'),
-  "legacy initialize must describe nine read/preview tools plus the bounded peer relay",
+  remoteReadMcp.includes('The advertised tool catalog is narrowed to the server-held project grant; only tools returned by tools/list are callable.'),
+  "legacy initialize must describe its grant-narrowed catalog and callable tool boundary",
 );
 assert(
   !remoteReadMcp.includes('six read/preview-only tools') &&
@@ -138,14 +156,60 @@ assert(
   !runtimeProof.includes('FCR_OPERATOR_RELAY_OAUTH_TOKEN: ${{ secrets.FCR_PLAYWRIGHT_FOUNDER_BEARER }}'),
   "operator relay runtime proof must not relabel the founder browser bearer as MCP OAuth authority",
 );
+const runtimeProofLines = runtimeProof.split("\n");
+const runtimeProofJobStart = runtimeProofLines.indexOf("  playwright-runtime-proof:");
+const runtimeProofJobEnd = runtimeProofLines.findIndex((line, index) =>
+  index > runtimeProofJobStart && /^  [a-z0-9-]+:$/.test(line),
+);
+const runtimeProofJob = runtimeProofJobStart >= 0
+  ? runtimeProofLines.slice(runtimeProofJobStart, runtimeProofJobEnd >= 0 ? runtimeProofJobEnd : undefined)
+  : [];
+assert(runtimeProofJob.length > 0, "operator relay runtime proof job must exist");
+assert(
+  runtimeProofJob.includes("    if: github.ref == 'refs/heads/main'") &&
+    runtimeProofJob.includes("    environment: production"),
+  "live OAuth proof must be restricted to trusted main and the protected production environment",
+);
+const runtimeProofJobEnvStart = runtimeProofJob.indexOf("    env:");
+const runtimeProofJobStepsStart = runtimeProofJob.indexOf("    steps:");
+const runtimeProofJobEnv = runtimeProofJob.slice(runtimeProofJobEnvStart, runtimeProofJobStepsStart);
+assert(runtimeProofJobEnvStart >= 0 && runtimeProofJobStepsStart > runtimeProofJobEnvStart && !runtimeProofJobEnv.join("\n").includes("secrets."),
+  "production credentials must not be exposed at job scope");
+assert(
+  runtimeProofLines.join("\n").includes([
+    "      - name: Prove deployed prompt workflow router",
+    "        env:",
+    "          FCR_PLAYWRIGHT_FOUNDER_BEARER: ${{ secrets.FCR_PLAYWRIGHT_FOUNDER_BEARER }}",
+  ].join("\n")) &&
+    runtimeProofLines.join("\n").includes([
+      "      - name: Prove exact deployed operator relay and provider receipt",
+      "        env:",
+      "          FCR_OPERATOR_RELAY_OAUTH_TOKEN: ${{ secrets.FCR_OPERATOR_RELAY_OAUTH_TOKEN }}",
+    ].join("\n")),
+  "founder and OAuth credentials must be scoped only to their respective Playwright steps",
+);
+assert(
+  runtimeProof.includes("Validate trusted FCR production targets before exposing credentials") &&
+    runtimeProofLines.some((line) => line.trim() === 'if (runtime.origin !== "https://api.foundercontrolroom.org" || runtime.pathname !== "/" || runtime.search || runtime.hash) {') &&
+    runtimeProofLines.some((line) => line.trim() === 'if (publicSite.origin !== "https://foundercontrolroom.org" || publicSite.pathname !== "/" || publicSite.search || publicSite.hash) {') &&
+    runtimeProof.includes("FCR production witness targets validated."),
+  "live proof must validate fixed FCR production origins before loading credentials",
+);
 assert(
   secretsDoc.includes('| `FCR_OPERATOR_RELAY_OAUTH_TOKEN` | `prompt-workflow-router-runtime-proof.yml` |'),
   "docs/SECRETS.md must document the dedicated operator-relay OAuth proof token",
 );
 assert(
-  remoteReadMcp.includes('research/propose/review') &&
+  remoteReadMcp.includes('research/propose/implement (semantic peer review is paused)') &&
     remoteReadMcp.includes('carries no mutation authority'),
   "served MCP must state the peer relay capability and authority ceiling truthfully",
+);
+
+assert(
+  externalTools.includes("const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'implement'])") &&
+  toolDefsBody.includes("enum: [...RELAY_CAPABILITIES]") &&
+  externalTools.includes("if (!RELAY_CAPABILITIES.has(capability))"),
+  "paused peer review must remain excluded by both the advertised schema and executor",
 );
 
 /* ---------- safety.ts: the shared secret-argument guard both MCP lanes call ---------- */
