@@ -3,6 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { createClient } from '@supabase/supabase-js';
+import { mkdtempSync, readdirSync, readFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 const ORIGIN = 'http://127.0.0.1:54321';
 const callback = 'http://127.0.0.1:3000/gate0/callback';
@@ -94,9 +97,10 @@ async function main() {
   const verifiedUser = requireOk(await user.auth.getUser(tokens.access_token),'verify issued token');
   assert.equal(verifiedUser.user?.id,created.id);
   stage = 'real MCP persistence witness';
+  const receiptRoot = mkdtempSync(join(tmpdir(),'fcr-gate0-ci-'));
   // Explicit allowlist, not inherited account secrets. No provider credentials.
   const env = {
-    PATH:process.env.PATH, HOME:process.env.HOME, CI:'true',
+    PATH:process.env.PATH, HOME:process.env.HOME, TMPDIR:receiptRoot, CI:'true',
     NODE_ENV:'test', FCR_GATE0_MODE:'C1',FCR_GATE0_CONFIRM_ISOLATED:'true',
     SUPABASE_ALLOW_LOCAL:'true', SUPABASE_URL:ORIGIN,
     SUPABASE_SERVICE_ROLE_KEY:service,SUPABASE_PUBLISHABLE_KEY:anon,SUPABASE_ANON_KEY:anon,
@@ -106,6 +110,14 @@ async function main() {
     FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP:JSON.stringify({[client.client_id]:'chatgpt'}),
   };
   const child=spawnSync(process.execPath,['--import','tsx','e2e/gate0-checkpoint-persistence.mjs'],{env,stdio:'inherit',timeout:180000});
+  // Publish only hashes and step names from the synthetic witness, never raw tokens or rows.
+  for (const dir of readdirSync(receiptRoot,{withFileTypes:true}).filter(x=>x.isDirectory())) {
+    for (const file of readdirSync(join(receiptRoot,dir.name)).sort()) {
+      if (!/^[a-z0-9-]+\.json$/.test(file)) continue;
+      const bytes=readFileSync(join(receiptRoot,dir.name,file));
+      console.log('GATE0_RECEIPT '+JSON.stringify({name:file,sha256:createHash('sha256').update(bytes).digest('hex')}));
+    }
+  }
   assert.equal(child.status,0,'persistence witness failed');
   console.log('Gate 0 CI witness completed: real local Auth + DB, synthetic founder only; no production claim.');
 }
