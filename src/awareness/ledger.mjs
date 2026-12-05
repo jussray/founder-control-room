@@ -9,8 +9,18 @@ function sequence(value){
   if(typeof value!=='string'||!/^(0|[1-9][0-9]{0,18})$/.test(value)||BigInt(value)>MAX)throw Error('invalid sequence');
   return BigInt(value);
 }
+function exactSnapshot(value,fields,message){
+  if(!value||Object.getPrototypeOf(value)!==Object.prototype||Reflect.ownKeys(value).length!==fields.length)throw Error(message);
+  const result={};
+  for(const field of fields){
+    const d=Object.getOwnPropertyDescriptor(value,field);
+    if(!d||!d.enumerable||!Object.hasOwn(d,'value'))throw Error(message);
+    result[field]=d.value;
+  }
+  return Object.freeze(result);
+}
 function scopeArgs(scope){
-  if(!scope||!ID.test(scope.project)||!REPO.test(scope.repository)||!ID.test(scope.environment))throw Error('invalid scope');
+  if(!scope||typeof scope.project!=='string'||typeof scope.repository!=='string'||typeof scope.environment!=='string'||!ID.test(scope.project)||!REPO.test(scope.repository)||!ID.test(scope.environment))throw Error('invalid scope');
   return {p_project:scope.project,p_repository:scope.repository,p_environment:scope.environment};
 }
 function validateHead(head){
@@ -37,9 +47,10 @@ export function createAwarenessLedger({rpc,ledgerKeyId,ledgerPrivateKey,ledgerPu
     return result.data;
   }
   async function append(signed){
-    const canonical=canonicalIntent(signed?.intent);
-    const i=JSON.parse(JSON.stringify(signed.intent));
-    const packet={intent:i,signature:signed.signature};
+    const input=exactSnapshot(signed,['intent','signature'],'invalid signed packet');
+    const i=exactSnapshot(input.intent,['contract','agent','keyId','project','repository','environment','deliveryId','eventType','payloadHash','sourceObservedAt','issuedAt'],'invalid signed intent');
+    const canonical=canonicalIntent(i);
+    const packet={intent:i,signature:input.signature};
     const args=scopeArgs(i);
     for(let attempt=0;attempt<3;attempt++){
       const key=await read('fcr_awareness_key_v1',{...args,p_key_id:i.keyId});
@@ -66,7 +77,11 @@ export function createAwarenessLedger({rpc,ledgerKeyId,ledgerPrivateKey,ledgerPu
     }
     throw Error('chain contention; retry only after fresh readback');
   }
-  async function delta({scope,anchor,through}){
+  async function delta(request){
+    const input=exactSnapshot(request,['scope','anchor','through'],'invalid delta request');
+    const scope=exactSnapshot(input.scope,['project','repository','environment'],'invalid scope');
+    const anchor=exactSnapshot(input.anchor,['sequence','hash'],'invalid anchor');
+    const through=input.through;
     const args=scopeArgs(scope), start=validateHead(anchor), finish=sequence(through);
     if(finish<start||finish-start>1000n)throw Error('window out of bounds');
     const entries=await read('fcr_awareness_delta_v1',{...args,p_since:anchor.sequence,p_through:through});
