@@ -143,3 +143,29 @@ describe('validateControlRoomSupabaseUrl', () => {
     );
   });
 });
+
+describe('explicit Gate 0 isolated cloud project', () => {
+  const testRef = 'abcdefghijklmnopqrst';
+  const testUrl = 'https://' + testRef + '.supabase.co';
+  const opts = { nodeEnv: 'test', gate0TestProjectRef: testRef };
+  it('accepts only the explicitly selected non-production project in test', () => {
+    expect(validateControlRoomSupabaseUrl(testUrl, opts).origin).toBe(testUrl);
+    expect(() => validateControlRoomSupabaseUrl(CONTROL_ROOM_URL, opts)).toThrow();
+    expect(() => validateControlRoomSupabaseUrl('https://zyxwvutsrqponmlkjihg.supabase.co', opts)).toThrow();
+    expect(() => validateControlRoomSupabaseUrl('http://127.0.0.1:54321', { ...opts, allowLocal: true })).toThrow();
+  });
+  it('never permits an override outside test or with an invalid or production ref', () => {
+    for (const nodeEnv of ['production', 'staging', 'development', undefined]) {
+      expect(() => validateControlRoomSupabaseUrl(testUrl, { ...opts, nodeEnv })).toThrow();
+      expect(() => validateControlRoomSupabaseUrl(CONTROL_ROOM_URL, { ...opts, nodeEnv })).toThrow();
+    }
+    for (const gate0TestProjectRef of ['', CONTROL_ROOM_SUPABASE_PROJECT_REF, testRef + ',other', 'bad/ref']) {
+      expect(() => validateControlRoomSupabaseUrl(testUrl, { ...opts, gate0TestProjectRef })).toThrow();
+    }
+  });
+  it('rejects insecure and noncanonical test origins', () => {
+    for (const url of ['http://' + testRef + '.supabase.co', testUrl + ':8443', testUrl + '/rest/v1', testUrl + '?x=1', testUrl + '#x', 'https://' + testRef + '.supabase.co.example.invalid']) {
+      expect(() => validateControlRoomSupabaseUrl(url, opts)).toThrow();
+    }
+  });
+});
