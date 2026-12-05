@@ -22,5 +22,12 @@ export function createBrowserRequestBudget({ now = Date.now, sleep = defaultSlee
         await sleep(Math.max(0, current.resetMs - now()) + 250);
       }
     },
+    async beforeNavigation() {
+      // A full authenticated Control Room reload can fan out into substantially
+      // more requests than an in-page tab switch. Preserve 80 requests so the
+      // shell JS and founder API reads do not cross the real 120/minute limit
+      // mid-navigation and leave a partially loaded proof surface.
+      await this.beforeBurst(80);
+    },
   };
 }
