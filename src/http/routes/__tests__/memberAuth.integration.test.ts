@@ -120,6 +120,22 @@ describe('ChatGPT member entry candidate', () => {
       expect(start.headers['set-cookie']).toBeUndefined();
     } finally { vi.unstubAllEnvs(); }
   });
+  it('fails closed on malformed broker readiness responses', async () => {
+    vi.stubEnv('FCR_MEMBER_CHATGPT_AUTH_ENABLED', 'true');
+    vi.stubEnv('SUPABASE_URL', provider);
+    vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_fixture_only');
+    const mock = vi.fn();
+    vi.stubGlobal('fetch', mock);
+    try {
+      const server = app();
+      for (const payload of [null, [], { external: null }, { external: [] }, { external: { 'custom:chatgpt': 'true' } }]) {
+        mock.mockResolvedValueOnce(Response.json(payload));
+        const status = await request(server).get('/auth/member/chatgpt/status');
+        expect(status.status).toBe(200);
+        expect(status.body.data.available).toBe(false);
+      }
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
   it('rejects cross-origin start and completion', async () => {
     const server = app();
     for (const action of ['start', 'finish']) {
