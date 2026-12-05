@@ -7,7 +7,7 @@ export type CheckRemediationSignal = {
   repository: string;
   pr: number;
   head: string;
-  kind: 'ci_failed';
+  kind: 'ci_failed' | 'ci_cancelled';
   checkFingerprint: string;
 };
 
@@ -26,7 +26,7 @@ export function deriveCheckRemediationSignal(payload: unknown): CheckRemediation
   const head = check?.head_sha;
   const name = check?.name;
   if (event?.action !== 'completed' || check?.status !== 'completed' ||
-      check.conclusion !== 'failure' ||
+      (check.conclusion !== 'failure' && check.conclusion !== 'cancelled') ||
       typeof repository !== 'string' || !/^jussray\/[a-z0-9_.-]{1,100}$/i.test(repository) ||
       typeof pr !== 'number' || !Number.isSafeInteger(pr) || pr < 1 ||
       typeof head !== 'string' || !/^[a-f0-9]{40}$/i.test(head) ||
@@ -35,7 +35,7 @@ export function deriveCheckRemediationSignal(payload: unknown): CheckRemediation
   const checkFingerprint = createHash('sha256').update(JSON.stringify([
     'github-check-lane-v1', repository.toLowerCase(), name.trim(),
   ])).digest('hex');
-  return { repository, pr, head: head.toLowerCase(), kind: 'ci_failed', checkFingerprint };
+  return { repository, pr, head: head.toLowerCase(), kind: check.conclusion === 'cancelled' ? 'ci_cancelled' : 'ci_failed', checkFingerprint };
 }
 
 /** A proposal is stored locally; it does not authorize relay, mutation, or spending. */

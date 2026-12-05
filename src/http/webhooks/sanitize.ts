@@ -121,7 +121,7 @@ function sanitizePullRequest(value: unknown): JsonRecord | undefined {
 // GitHub check-run associations are hints, never current PR truth. Retain
 // only the single same-repository PR number when the raw head matches exactly.
 function remediationPrNumber(checkRun: JsonRecord, repository: unknown, action: unknown): number | undefined {
-  if (action !== 'completed' || checkRun.status !== 'completed' || checkRun.conclusion !== 'failure') return undefined;
+  if (action !== 'completed' || checkRun.status !== 'completed' || (checkRun.conclusion !== 'failure' && checkRun.conclusion !== 'cancelled')) return undefined;
   const repoId = positiveInteger(asRecord(repository)?.id);
   const headSha = checkRun.head_sha;
   const prs = checkRun.pull_requests;

@@ -33,7 +33,7 @@ describe('CheckRunController persisted identity', () => {
     expect(enqueueReconcile).not.toHaveBeenCalled();
   });
 
-  it('accepts matching evidence while keeping any review proposal approval-gated', async () => {
+  it.each(['failure', 'cancelled'])('accepts matching %s evidence while keeping any review proposal approval-gated', async (conclusion) => {
     from.mockReset();
     enqueueReconcile.mockReset();
     const insert = vi.fn(() => ({ select: () => ({
@@ -49,7 +49,7 @@ describe('CheckRunController persisted identity', () => {
       return { select: () => ({ eq: () => ({ single: async () => ({
         data: { project_id: req.projectId, provider: 'github', event_type: 'check_run',
           payload: { action: 'completed', repository: { full_name: 'jussray/example' },
-            check_run: { id: 42, name: 'CI', status: 'completed', conclusion: 'failure',
+            check_run: { id: 42, name: 'CI', status: 'completed', conclusion,
               head_sha: 'a'.repeat(40), remediation_pr_number: 7 } } },
       }) }) }) };
     });
@@ -57,7 +57,8 @@ describe('CheckRunController persisted identity', () => {
     expect(insert).toHaveBeenCalledOnce();
     expect(result).toMatchObject({
       status: 'converged', evidenceIds: ['evidence-1'], requiresApproval: true,
-      proposedActions: [{ actionType: 'remediation_review', requiresApproval: true }],
+      proposedActions: [{ actionType: 'remediation_review', requiresApproval: true,
+        payload: { kind: conclusion === 'cancelled' ? 'ci_cancelled' : 'ci_failed' } }],
     });
     expect(enqueueReconcile).not.toHaveBeenCalled();
   });

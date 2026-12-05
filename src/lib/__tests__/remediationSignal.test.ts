@@ -39,6 +39,19 @@ describe('check remediation intake', () => {
     expect(second?.requiresApproval).toBe(true);
     expect(JSON.stringify(second)).not.toContain('PRIVATE_MARKER');
   });
+  it('retains cancellation as a distinct approval-required review on the same exact check lane', () => {
+    const cancelled = { ...event, check_run: { ...event.check_run, conclusion: 'cancelled' } };
+    const failed = buildCheckRemediationProposal(event, evidence);
+    const proposal = buildCheckRemediationProposal(cancelled, evidence);
+    expect(proposal).toMatchObject({
+      requiresApproval: true,
+      payload: { kind: 'ci_cancelled', head, checkFingerprint: failed?.payload?.checkFingerprint },
+    });
+    expect(proposal?.idempotencyKey).not.toBe(failed?.idempotencyKey);
+    expect(buildCheckRemediationProposal(cancelled, { ...evidence, evidenceId: 'other' })?.idempotencyKey)
+      .toBe(proposal?.idempotencyKey);
+    expect(buildCheckRemediationProposal(cancelled, { ...evidence, evidenceId: '' })).toBeNull();
+  });
   it('rejects missing and malformed check identities', () => {
     for (const name of [undefined, '', '   ', 'a'.repeat(256), 'line\nbreak']) {
       expect(buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, name } }, evidence)).toBeNull();
@@ -48,7 +61,8 @@ describe('check remediation intake', () => {
     for (const candidate of [
       null, [], { ...event, action: 'created' },
       { ...event, repository: { full_name: 'other/example' } },
-      { ...event, check_run: { ...event.check_run, conclusion: 'cancelled' } },
+      { ...event, check_run: { ...event.check_run, conclusion: 'success' } },
+      { ...event, check_run: { ...event.check_run, conclusion: 'skipped' } },
       { ...event, check_run: { ...event.check_run, remediation_pr_number: 0 } },
       { ...event, check_run: { ...event.check_run, head_sha: 'abc' } },
       { ...event, check_run: { ...event.check_run, remediation_pr_number: '7' } },
