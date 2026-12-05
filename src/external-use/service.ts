@@ -271,7 +271,7 @@ async function scanExaMcp(
 
     const query = [
       "Find public repositories, packages, websites, deployments, documentation, or products",
-      `that explicitly reference, fork, copy, or derive from https://github.com/${project.repository}.`,
+      `that explicitly reference, fork, copy, remix, adapt, or derive from https://github.com/${project.repository}; include original/source/parent repository lineage, downstream repository URLs, file paths, commits, authors, and timestamps when public.`,
       "Exclude the canonical repository and every jussray-owned result.",
       "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
     ].join(" ");
