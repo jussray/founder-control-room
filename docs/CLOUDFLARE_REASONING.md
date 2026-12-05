@@ -1,5 +1,12 @@
 # Cloudflare Reasoning Contract
 
+## December 4, 2026 — dedicated project-read secrets are source desired state
+
+The production Worker registry now names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as optional secrets for dedicated read-only MCP bridges. This separation prevents a project bridge from inheriting the broader `FCR_REMOTE_MCP_READ_TOKEN` authority. A name in `wrangler.worker.toml` proves only reviewed source desired state; it does not establish Cloudflare secret presence, provider acceptance, live bridge reachability, or production runtime use.
+
+The Access policy diagnostic remains outside the Worker binding set. `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is held as a GitHub Actions secret and may be used only for bounded read-only Cloudflare Access provider inspection on the protected main workflow. Never expose its value, and never convert a successful read into deployment or mutation authority.
+
+
 ## External discovery verification
 
 The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
@@ -192,6 +199,8 @@ Those remain separate founder approval gates. Approval never carries forward.
 The same classification covers the public work page: the Pages asset layer canonicalizes `/work.html` to `/work` with a 308, and `public/_worker.js` must serve the bare `/work` and `/work/` paths by requesting the canonical `/work` URL through `env.ASSETS` — requesting the `/work.html` filename returns that 308 to the browser and loops `/work` onto itself. Falling through to the `FCR_API` proxy answers that public page without the service identity header and yields a degraded 503, so the canonical static request is the only correct route for it. The public welcome page has the same shape with a different symptom: no rule classified the extensionless `/welcome` path at all, so it fell through to the `FCR_API` proxy and returned a degraded 503 (`API_SERVICE_IDENTITY_MISMATCH`) while the asset layer canonicalized `/welcome.html` to `/welcome` with a 308; `public/_worker.js` now serves the bare `/welcome` and `/welcome/` paths by requesting the canonical `/welcome` URL through `env.ASSETS`.
 
 Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the mounted `/mcp/portfolio/<slug>` bridges through `env.FCR_API`; every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
+
+The candidate Truth Compass addition is a single literal Pages path, not a wildcard or a new client endpoint. The API still enforces the dedicated Truth Compass credential and one-project read-only tool catalog; SolContinuity keeps its distinct credential. A forwarded wrong-project token must fail at the API, and unknown project paths still fail at the edge. Both exact-head hosted verification and post-release provider proof remain separate.
 
 That routing distinction is source truth only. A repository diff or green unit test cannot prove the deployed Pages artifact currently serves the exact file, so the applicable Pages deployment and browser/runtime witness remain separate evidence gates.
 

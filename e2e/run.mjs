@@ -28,26 +28,33 @@
 
 import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { createFakeGitHubServer } from './fakeGitHubServer.mjs';
 import { ensureRateLimitHeadroom } from './rate-limit-headroom.mjs';
 
-const PORT = 8802;
-const BASE_URL = `http://127.0.0.1:${PORT}`;
 const FOUNDER_EMAIL = 'founder@example.com';
-const BRIDGE_FILE = new URL('./.auth-bridge.json', import.meta.url).pathname;
 const GITHUB_OWNER = 'jussray';
 const GITHUB_REPO = 'demo-project';
 const GITHUB_WEBHOOK_SECRET = 'e2e-webhook-secret';
 const E2E_SCENARIO = process.env.FCR_E2E_SCENARIO ?? 'full';
 
-if (!['full', 'capability-workbench', 'guarded-terminal', 'auth-lifecycle'].includes(E2E_SCENARIO)) {
-  throw new Error(`Unsupported FCR_E2E_SCENARIO: ${E2E_SCENARIO}`);
-}
+// One independent app/limiter per scenario. The auth bridge is private to
+// this child; two scenarios can never read each other's simulated session.
+const scenarioPorts = new Map([
+  ['full', 8802], ['capability-workbench', 8803],
+  ['guarded-terminal', 8804], ['auth-lifecycle', 8805],
+]);
+const PORT = scenarioPorts.get(E2E_SCENARIO);
+if (!PORT) throw new Error(`Unsupported FCR_E2E_SCENARIO: ${E2E_SCENARIO}`);
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+const bridgeDirectory = mkdtempSync(join(tmpdir(), 'fcr-e2e-bridge-'));
+const BRIDGE_FILE = join(bridgeDirectory, 'auth.json');
+process.once('exit', () => rmSync(bridgeDirectory, { recursive: true, force: true }));
 
 // The guarded terminal's command registry (src/terminal/registry.ts) hard-codes
 // project slug "founder-control-room" with relativeCwd "founder-control-room"
@@ -58,8 +65,6 @@ if (!['full', 'capability-workbench', 'guarded-terminal', 'auth-lifecycle'].incl
 const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const REPO_WORKSPACE_ROOT = dirname(REPO_ROOT);
 const REAL_REPO_HEAD_SHA = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim().toLowerCase();
-
-if (existsSync(BRIDGE_FILE)) unlinkSync(BRIDGE_FILE);
 
 let failures = 0;
 function assert(condition, message) {

@@ -123,6 +123,17 @@ jobs:
           test "$ACTUAL_HEAD_SHA" = "$EXPECTED_HEAD_SHA"
           test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"
 
+      - name: Run optional Launch72 exact-head preflight
+        if: ${{ vars.LAUNCH72_PREFLIGHT_ENABLED == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.LAUNCH72_POLICY_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "jussray/founder-control-room"
+          test "$GITHUB_REF" = "refs/heads/main"
+          python3 scripts/launch72/launch72.py --preflight founder-control-room --expected-sha "$EXPECTED_HEAD_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Validate Worker-only production configuration
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
