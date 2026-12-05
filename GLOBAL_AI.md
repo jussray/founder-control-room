@@ -336,3 +336,9 @@ FCR's public homepage, legitimate customer signup and public product discovery m
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementation agent under its own capability and authority limits. No provider installation or runtime enforcement outside this repository is implied.
+
+## Exact-head required-test execution truth
+
+The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
+
+The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
