@@ -468,3 +468,7 @@ Run independent checks in parallel only after the exact candidate/base pair is v
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+### Last-known canon in the launch loop
+
+Run the required exact-head canon test step (`node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs`) inside `.github/workflows/ci.yml` alongside the other load-bearing Test checks. Preserve failures and historical receipts; after base or head movement renew exact-head CI and current runtime evidence. Historical canon cannot grant permission to synchronize private notes, merge, deploy or invoke a provider.

@@ -252,3 +252,7 @@ The Required Gate must fail when base preflight or any load-bearing downstream j
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+### Canon history test versus current authority
+
+The required `Test` job executes `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` against the exact candidate. Required Gate must retain the Test dependency and cannot use a historical or separately run reducer pass to replace the exact-head result. Canon receipts preserve last-known evidence only; current live provider evidence and founder-final authorization remain separate gates.

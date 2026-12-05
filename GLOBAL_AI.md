@@ -342,3 +342,7 @@ This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementa
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+### Required last-known canon regression
+
+Agents must preserve the `Verify last-known canon reducer on exact head` step in the load-bearing `Test` job of `.github/workflows/ci.yml`. Execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` on the exact candidate; failure blocks Required Gate. Keep historical last-known evidence separate from fresh live evidence. Never use the historical reducer or a predecessor pass to authorize a current merge, deployment, payment or provider action.
