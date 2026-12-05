@@ -138,3 +138,7 @@ Do not:
 - mix design exploration, production deployment, database mutation, and merge approval into one gate;
 - use real private user data in captures or prototypes;
 - merge a design-driven PR without release-gate evidence.
+
+## Product designer team
+
+Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.

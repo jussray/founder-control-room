@@ -387,25 +387,25 @@ describe('urlfix FCR URL binding', () => {
     const trust: UrlFixTrustContext = {
       ...FULL_TRUST,
       verifiedUrlBindings: [{
-        origin: 'https://truth.example.com',
-        projectSlug: 'truth-weaver',
-        repository: 'jussray/truth-weaver',
-        evidenceRef: 'fcr:ownership:truth-weaver',
+        origin: 'https://continuity.example.com',
+        projectSlug: 'solcontinuity',
+        repository: 'jussray/solcontinuity',
+        evidenceRef: 'fcr:ownership:solcontinuity',
       }],
       verifiedRepairAuthorities: [{
-        receiptRef: 'fcr:repair:urlfix:truth-weaver:001',
-        projectSlug: 'truth-weaver',
-        repository: 'jussray/truth-weaver',
+        receiptRef: 'fcr:repair:urlfix:solcontinuity:001',
+        projectSlug: 'solcontinuity',
+        repository: 'jussray/solcontinuity',
       }],
     };
     const result = evaluateUrlFixUrlBinding({
-      originalUrl: 'https://truth.example.com',
-      finalUrl: 'https://truth.example.com',
-      projectSlug: 'truth-weaver',
-      repository: 'jussray/truth-weaver',
+      originalUrl: 'https://continuity.example.com',
+      finalUrl: 'https://continuity.example.com',
+      projectSlug: 'solcontinuity',
+      repository: 'jussray/solcontinuity',
       ownership: 'OWNED_CONFIRMED',
-      ownershipEvidenceRefs: ['fcr:ownership:truth-weaver'],
-      repairAuthorityReceiptRef: 'fcr:repair:urlfix:truth-weaver:001',
+      ownershipEvidenceRefs: ['fcr:ownership:solcontinuity'],
+      repairAuthorityReceiptRef: 'fcr:repair:urlfix:solcontinuity:001',
       runtimeIdentity: 'runtime-1',
     }, trust);
     expect(result.sourceMutationAllowed).toBe(false);

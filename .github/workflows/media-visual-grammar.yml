@@ -10,11 +10,6 @@ on:
       - '.github/workflows/media-visual-grammar.yml'
   pull_request:
     branches: [main]
-    paths:
-      - 'src/lib/mediaVisualGrammar.ts'
-      - 'src/lib/__tests__/mediaVisualGrammar.test.ts'
-      - 'docs/MEDIA_VISUAL_GRAMMAR_V1.md'
-      - '.github/workflows/media-visual-grammar.yml'
 
 permissions:
   contents: read
