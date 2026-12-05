@@ -408,3 +408,9 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+## Whop commerce webhook secret boundary
+
+The FCR Whop money path follows the same Cloudflare authority rule as other provider-held runtime credentials: `FCR_WHOP_WEBHOOK_SECRET` is named as a feature-gated secret in `wrangler.worker.toml [secrets].optional`, but its value must remain only in the surviving Founder Control Room Worker secret store. It must be installed before Whop activation, and moving it into `[secrets].required` (so canonical deploy fails closed on its absence) belongs to the separate activation change; repository source, CI, PR text, and documentation must never contain the `ws_...` value.
+
+The source-mounted endpoint is `POST /webhooks/whop/fcr/payments-succeeded`. Its presence in source proves only that the Worker candidate can accept and verify Whop Standard Webhooks when correctly configured. It does not prove provider webhook registration, secret installation, production migration, signed delivery, checkout completion, or collected revenue. A missing or unobserved provider binding leaves activation BLOCKED/UNKNOWN rather than authorizing a fallback or secret copy through GitHub Actions.

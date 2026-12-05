@@ -368,3 +368,9 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](../OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+### Whop commerce ingress
+
+The canonical `founder-control-room` API Worker is the only intended runtime target for the Whop commerce witness route `POST /webhooks/whop/fcr/payments-succeeded`. The provider signing value is held as the Worker secret `FCR_WHOP_WEBHOOK_SECRET`; it is not a Pages variable, browser secret, GitHub Actions substitute, or product-wide credential.
+
+Repository declaration, route mounting, and exact-head CI are source/configuration evidence only. Production activation additionally requires provider-side Whop webhook registration, observed Worker secret-name presence, the additive external-commerce migration, at least one valid signed delivery/readback, and separate browser/runtime evidence for any checkout-return claim. No Whop provider state may be inferred from source configuration alone.
