@@ -241,3 +241,8 @@ The CI synthetic scalability smoke uses 96 loopback requests at concurrency eigh
 ### Public Site bridge and protected founder authority (#1002)
 
 The `Command Center` route is a separate server-to-server read-only capability, not delegated founder approval. Public signup and discovery must remain reachable, while owner/admin/privileged functions use separate identity and authorization gates. A passing test or matching bearer does not authorize a PR merge, production deployment, database migration or provider-policy change.
+
+### Exact-base preflight (#1006)
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.
