@@ -194,7 +194,7 @@ describe('POST /missions/:missionId/council/run', () => {
   it('rejects a forged voice approval before provider dispatch', async () => {
     supabaseMock.from.mockImplementation((table: string) => {
       if (table === 'founder_users') {
-        return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }) }) }) };
+        return boundFounderRow(FOUNDER_EMAIL, 'u1');
       }
       if (table === 'missions') {
         return { select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { id: MISSION_ID, project_id: 'project-1' }, error: null }) }) }) };
@@ -218,6 +218,31 @@ describe('POST /missions/:missionId/council/run', () => {
         },
       });
     expect(response.status).toBe(400);
+    expect(response.body).toMatchObject({
+      error: 'invalid voice council intent',
+      details: expect.arrayContaining(['voice intent cannot approve actions']),
+    });
+    expect(supabaseMock.from).toHaveBeenCalledTimes(1);
+    expect(supabaseMock.from).toHaveBeenCalledWith('founder_users');
+    expect(runCouncilRoundMock).not.toHaveBeenCalled();
+  });
+
+  it('rejects a confirmed email bound to a different account before provider dispatch', async () => {
+    supabaseMock.from.mockImplementation((table: string) =>
+      table === 'founder_users' ? boundFounderRow(FOUNDER_EMAIL, 'different-user') : {});
+    const response = await request(app())
+      .post(`/missions/${MISSION_ID}/council/run`)
+      .set('Authorization', 'Bearer test-token')
+      .send({
+        goal: 'Return one Council recommendation.',
+        seed: 'Founder input',
+        participants: ['codex'],
+      });
+
+    expect(response.status).toBe(403);
+    expect(response.body.error).toBe('Not on the founder allowlist');
+    expect(supabaseMock.from).toHaveBeenCalledTimes(1);
+    expect(supabaseMock.from).toHaveBeenCalledWith('founder_users');
     expect(runCouncilRoundMock).not.toHaveBeenCalled();
   });
 });
