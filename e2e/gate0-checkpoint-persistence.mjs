@@ -10,7 +10,7 @@ import { pathToFileURL } from 'node:url';
 const BASE = '13faa6a6472ec3ff03936b15160ccce3c400d69c';
 const PROTOCOL = '2026-07-28';
 const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs'];
-const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort().map(k => [k, canonical(v[k])])) : v;
+const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a,b) => a.localeCompare(b)).map(k => [k, canonical(v[k])])) : v;
 const hash = (v) => createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
 
 export function requireLocalDatabase(url, env, allow) {
@@ -20,7 +20,7 @@ export function requireLocalDatabase(url, env, allow) {
   return 'http://127.0.0.1:54321';
 }
 
-export function validateToolReceipt(result, name, projectId) {
+export function validateToolReceipt(result, name, projectId, args) {
   assert.equal(result?.governanceBoundary?.executionAllowed,false);
   assert.equal(result?.governanceBoundary?.mutationAuthority,false);
   assert.equal(result?.governanceBoundary?.founderApprovalGranted,false);
@@ -32,6 +32,8 @@ export function validateToolReceipt(result, name, projectId) {
   assert.match(receipt.requestHash,/^[a-f0-9]{64}$/);
   assert.match(receipt.resultHash,/^[a-f0-9]{64}$/);
   assert.ok(result.data && typeof result.data==='object',name+' missing data');
+  assert.equal(receipt.requestHash,hash(args),'request hash mismatch');
+  assert.equal(receipt.resultHash,hash(result.data),'result hash mismatch');
   return result.data;
 }
 
@@ -131,7 +133,7 @@ async function main() {
     assert.equal(r.status,200,name+' HTTP status');
     const rpc=await r.json(); assert.equal(rpc.id,requestId); assert.ok(!rpc.error && !rpc.result?.isError,name+' MCP failure');
     const result=rpc.result?.structuredContent;
-    const data=validateToolReceipt(result,name,projectId);
+    const data=validateToolReceipt(result,name,projectId,args);
     emit('rpc-'+requestId,{name,localRequestHash:hash(args),localDataHash:hash(data),receipt:result.receipt,governanceBoundary:result.governanceBoundary});
     return data;
   };
