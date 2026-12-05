@@ -225,13 +225,28 @@ export function snapshotDirName(host, now = new Date()) {
 
 export function classifyCaptureStatus(viewports, expectedCount = 3) {
   const entries = Object.values(viewports || {});
-  const captured = entries.filter((value) => !value?.navigationFailed);
+  const captured = entries.filter((value) =>
+    !value?.navigationFailed && Number.isInteger(value?.status) && value.status >= 200 && value.status <= 599
+  );
   if (captured.length === 0) return 'FAILED';
   const healthy = captured.filter((value) =>
-    Number.isInteger(value?.status) && value.status >= 200 && value.status < 400
+    value.status < 400
   );
   if (captured.length === expectedCount && healthy.length === expectedCount) return 'OBSERVED';
   return 'PARTIAL';
+}
+
+export function bindCaptureProof(report) {
+  const captureStatus = classifyCaptureStatus(report.viewports);
+  return {
+    ...report,
+    captureStatus,
+    proofBoundary: {
+      ...report.proofBoundary,
+      runtimeReadback: captureStatus === 'FAILED' ? 'UNKNOWN' : captureStatus,
+      repositoryToRuntimeEquivalence: 'UNKNOWN',
+    },
+  };
 }
 
 function exactId(value) {
@@ -324,7 +339,7 @@ async function run() {
   mkdirSync(dir, { recursive: true });
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
-  const report = buildSnapshotReport({ targetUrl: target.url, host: target.host });
+  let report = buildSnapshotReport({ targetUrl: target.url, host: target.host });
   const blockedDestinations = [];
   for (const vp of VIEWPORTS) {
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile });
@@ -398,14 +413,12 @@ async function run() {
     await context.close();
   }
   await browser.close();
-  report.captureStatus = classifyCaptureStatus(report.viewports);
-  report.proofBoundary.runtimeReadback = report.captureStatus === 'FAILED' ? 'UNKNOWN' : 'OBSERVED';
-  report.proofBoundary.repositoryToRuntimeEquivalence = 'UNKNOWN';
+  report = bindCaptureProof(report);
   report.blockedDestinations = [...new Set(blockedDestinations)];
   report.redirectHops = walk.hops.map((url) => sanitizeUrlForReport(url)).filter(Boolean);
   writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2));
   const captured = Object.values(report.viewports).filter((v) => !v.navigationFailed).length;
-  if (captured === 0) {
+  if (report.captureStatus === 'FAILED') {
     console.error(`::error title=No viewport captured::all ${VIEWPORTS.length} viewports failed; see ${dir}/report.json`);
     process.exit(3);
   }

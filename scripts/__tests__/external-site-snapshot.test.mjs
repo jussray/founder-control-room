@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { validateTargetUrl, snapshotDirName, sanitizeUrlForReport, sanitizeSnapshotFacts, classifyCaptureStatus, buildSnapshotReport } from '../external-site-snapshot.mjs';
+import { validateTargetUrl, snapshotDirName, sanitizeUrlForReport, sanitizeSnapshotFacts, classifyCaptureStatus, buildSnapshotReport, bindCaptureProof } from '../external-site-snapshot.mjs';
 
 test('accepts a public https URL', () => {
   const r = validateTargetUrl('https://juss-and-co.p9s5nbwqyt.chatgpt.site');
@@ -326,6 +326,31 @@ test('workflow publishes reruns under unique run-attempt tags and validates guar
   const workflow = readFileSync(new URL('../../.github/workflows/external-site-snapshot.yml', import.meta.url), 'utf8');
   assert.match(workflow, /Validate snapshot guardrails/);
   assert.match(workflow, /node --test scripts\/__tests__\/external-site-snapshot\.test\.mjs/);
-  assert.match(workflow, /snapshots\/\$\{GITHUB_RUN_ID\}-\$\{GITHUB_RUN_ATTEMPT\}/);
+  assert.match(workflow, /tag="snapshots\/\$\{GITHUB_RUN_ID\}"/);
+  assert.match(workflow, /-attempt-\$\{GITHUB_RUN_ATTEMPT\}/);
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  assert.match(workflow, /!cancelled\(\).*steps\.capture\.outcome == 'failure'/);
+  assert.match(workflow, /Successful capture did not produce report\.json/);
   assert.match(workflow, /run \$\{GITHUB_RUN_ID\}, attempt \$\{GITHUB_RUN_ATTEMPT\}/);
+});
+
+test('missing browser responses cannot promote runtime readback', () => {
+  const report = buildSnapshotReport({ targetUrl: 'https://example.com/', host: 'example.com' });
+  report.viewports = { desktop: null, tablet: { status: null }, mobile: { status: 999 } };
+  assert.equal(classifyCaptureStatus(report.viewports), 'FAILED');
+  assert.equal(bindCaptureProof(report).proofBoundary.runtimeReadback, 'UNKNOWN');
+});
+
+test('partial HTTP capture stays partial; complete capture still does not prove deployment', () => {
+  const report = buildSnapshotReport({ targetUrl: 'https://example.com/', host: 'example.com' });
+  report.viewports = { desktop: { status: 200 }, tablet: { status: 500 }, mobile: { status: null } };
+  let result = bindCaptureProof(report);
+  assert.equal(result.captureStatus, 'PARTIAL');
+  assert.equal(result.proofBoundary.runtimeReadback, 'PARTIAL');
+  assert.equal(result.proofBoundary.repositoryToRuntimeEquivalence, 'UNKNOWN');
+  report.viewports = { desktop: { status: 200 }, tablet: { status: 200 }, mobile: { status: 200 } };
+  result = bindCaptureProof(report);
+  assert.equal(result.captureStatus, 'OBSERVED');
+  assert.equal(result.proofBoundary.runtimeReadback, 'OBSERVED');
+  assert.equal(result.proofBoundary.repositoryToRuntimeEquivalence, 'UNKNOWN');
 });

@@ -20,9 +20,7 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: external-site-snapshot
-  cancel-in-progress: false
+# Independent dispatches use distinct evidence tags; do not replace pending runs.
 
 jobs:
   authorize-public-artifacts:
@@ -72,24 +70,47 @@ jobs:
       - name: Install Playwright Chromium
         run: npm i --no-save --no-audit --no-fund playwright@1.61.1 && npx playwright install chromium --with-deps
       - name: Capture snapshot
+        id: capture
         env:
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
         run: node scripts/external-site-snapshot.mjs
       - name: Publish snapshot as an orphan tag
+        # A failed capture may have a report. It must stay failed.
+        if: ${{ !cancelled() && (steps.capture.outcome == 'success' || steps.capture.outcome == 'failure') }}
         env:
+          CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
           GH_TOKEN: ${{ github.token }}
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          reports=("$SNAPSHOT_OUT_DIR"/*/report.json)
+          if (( ${#reports[@]} == 0 )); then
+            if [[ "$CAPTURE_OUTCOME" == failure ]]; then
+              echo 'No report produced by failed capture; the capture failure remains.'
+              exit 0
+            fi
+            echo '::error::Successful capture did not produce report.json'
+            exit 1
+          fi
           work="$RUNNER_TEMP/snaptag"
           rm -rf "$work" && mkdir -p "$work/snapshots"
-          cp -R "$SNAPSHOT_OUT_DIR"/. "$work/snapshots/"
+          if [[ "$CAPTURE_OUTCOME" == failure ]]; then
+            for report in "${reports[@]}"; do
+              relative=${report#"$SNAPSHOT_OUT_DIR"/}
+              mkdir -p "$work/snapshots/${relative%/*}"
+              cp -- "$report" "$work/snapshots/$relative"
+            done
+          else
+            cp -R "$SNAPSHOT_OUT_DIR"/. "$work/snapshots/"
+          fi
           cd "$work"
           git init -q
           git config user.name "external-site-snapshot[bot]"
           git config user.email "external-site-snapshot@users.noreply.github.com"
           git add snapshots
           git commit -q -m "snapshot: public-site (run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT})"
-          tag="snapshots/${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          tag="snapshots/${GITHUB_RUN_ID}"
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then tag+="-attempt-${GITHUB_RUN_ATTEMPT}"; fi
           git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/tags/${tag}"
           echo "published: refs/tags/${tag} -> $(ls snapshots | tail -1)"
