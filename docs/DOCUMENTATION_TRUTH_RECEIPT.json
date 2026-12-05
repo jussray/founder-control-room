@@ -454,7 +454,9 @@
         "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
         "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority.",
         "Source-only review: src/founder-os-lab/projectAdapters.ts must bind Bip 1a8d56b485f31ff7ce8b94c1ba77b5a569032951 to app/index.tsx fcc11cd3e7921020904c4d5cf208befc012e33df, after confirming only the founder-lookup exception log changed to a fixed identifier and routing control flow is unchanged; retain six unchanged blob pins, Chief pins, preview-only execution denial, founder review and fail-closed drift. No runtime or merge authority.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority."
+        "`src/founder-os-lab/projectAdapters.ts` previously bound Se’kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority.",
+        "Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3.",
+        "Source-only authority boundary: The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows."
       ]
     },
     {
@@ -659,7 +661,8 @@
     {
       "path": "src/providers/githubAppAuth.ts",
       "claims": [
-        "src/providers/githubAppAuth.ts must recognize only bounded, transport-equivalent private-key wrappers, preserve RSA-only cryptographic parsing, reject ambiguous or malformed values without logging secret material, and never turn parsing or source tests into current provider or release proof."
+        "src/providers/githubAppAuth.ts must recognize only bounded, transport-equivalent private-key wrappers, preserve RSA-only cryptographic parsing, reject ambiguous or malformed values without logging secret material, and never turn parsing or source tests into current provider or release proof.",
+        "`src/providers/githubAppAuth.ts` must accept base64 DER and headerless private-key bodies only after Node parses their PKCS8 or PKCS1 structure, rewrap collapsed PEM before the existing RSA validation, and reject malformed transport without returning key bytes. Parser parity is local credential-shape evidence, never App issuer authentication or authorization to replace secrets."
       ]
     },
     {
@@ -671,7 +674,8 @@
     {
       "path": ".github/workflows/github-app-secret-shape-diagnostic.yml",
       "claims": [
-        ".github/workflows/github-app-secret-shape-diagnostic.yml must recognize only bounded, transport-equivalent private-key wrappers, preserve RSA-only cryptographic parsing, reject ambiguous or malformed values without logging secret material, and never turn parsing or source tests into current provider or release proof."
+        ".github/workflows/github-app-secret-shape-diagnostic.yml must recognize only bounded, transport-equivalent private-key wrappers, preserve RSA-only cryptographic parsing, reject ambiguous or malformed values without logging secret material, and never turn parsing or source tests into current provider or release proof.",
+        ".github/workflows/github-app-secret-shape-diagnostic.yml must classify the existing production environment APP_PRIVATE_KEY input in a founder-gated exact-main read-only job, retaining only bounded shape booleans and never exposing key material or substituting local RSA parsing for the App issuer and installation proof."
       ]
     },
     {
@@ -955,7 +959,9 @@
     {
       "path": ".github/workflows/deterministic-review-core-advisory.yml",
       "claims": [
-        "`.github/workflows/deterministic-review-core-advisory.yml` must require complete trusted governance observation before any provider mutation and must condition non-owner reviewer availability on `FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS > 0`, so founder-only native Auto-merge is never blocked by an invented second reviewer. It must keep exact-current-main founder command authorization, post-write provider topology readback, and separate in-app founder-final authority."
+        "`.github/workflows/deterministic-review-core-advisory.yml` must require complete trusted governance observation before any provider mutation and must condition non-owner reviewer availability on `FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS > 0`, so founder-only native Auto-merge is never blocked by an invented second reviewer. It must keep exact-current-main founder command authorization, post-write provider topology readback, and separate in-app founder-final authority.",
+        ".github/workflows/deterministic-review-core-advisory.yml must bind its trusted witness publisher's GitHub App private key to the existing production environment secret APP_PRIVATE_KEY while preserving APP_ID issuer identity, protected environment approval, exact current-main verification, fail-closed RSA parsing, independent provider readback, and separately authorized merge and deployment gates.",
+        ".github/workflows/deterministic-review-core-advisory.yml must retain fail-closed RSA parsing while labeling secrets.APP_PRIVATE_KEY as the effective runtime input with unverified origin/scope, never claiming the original key is defective or demanding replacement based solely on a failed local parse; the failed preflight itself must not attempt GitHub App authentication, governance mutation, merge, or deployment, and grants no authority to those separate paths."
       ]
     },
     {
@@ -1124,7 +1130,8 @@
       "claims": [
         "`src/http/routes/founderSignalEngineMcp.ts` retains `invoke_founder_signal_engine` under the exact standing write-policy boundary while adding `plan_founder_signal_campaign` as an authenticated read-only local editorial tool. A submitted campaign package is USER_SUPPLIED_UNVERIFIED and grants no Buffer, HubSpot, Zapier, publication, schedule, media or model side effect.",
         "The MCP route now also exposes authenticated `review_founder_signal_draft_handoff` as an isolated read-only tool while retaining the original invoke and campaign-plan tools; it must not use Zapier, HubSpot, provider writes or local persistence.",
-        "`src/http/routes/founderSignalEngineMcp.ts` now also exposes authenticated read-only `verify_founder_signal_public_source` without Zapier, Buffer, HubSpot, model, media or database writes; a GitHub public commit source readback never grants publishing authority."
+        "`src/http/routes/founderSignalEngineMcp.ts` now also exposes authenticated read-only `verify_founder_signal_public_source` without Zapier, Buffer, HubSpot, model, media or database writes; a GitHub public commit source readback never grants publishing authority.",
+        "`plan_jpromptos_distribution` is an authenticated read-only candidate planner that accepts bounded caller-supplied semantic evidence, emits unsigned non-authorizing review receipts, and cannot grant publication or contact authority."
       ]
     },
     {
@@ -1139,7 +1146,8 @@
       "path": "src/lib/founderSignalCampaignPlanner.ts",
       "claims": [
         "`src/lib/founderSignalCampaignPlanner.ts` uses existing platform/capability registry to create distinct proposed copy, relevant hashtags, media directions, 5W1H, documented founder style, and non-authorizing continuity markers. Media remains NOT_RENDERED, recent posting style requires provenance-linked provider history, and outcome/performance claims require independent live proof; reputational heuristics do not certify safety.",
-        "`src/lib/founderSignalCampaignPlanner.ts` must reject campaign proposals without a pinned public GitHub source and must withhold distribution permission when the proposed copy depends on unverified outcomes or account claims."
+        "`src/lib/founderSignalCampaignPlanner.ts` must reject campaign proposals without a pinned public GitHub source and must withhold distribution permission when the proposed copy depends on unverified outcomes or account claims.",
+        "`src/lib/founderSignalCampaignPlanner.ts` must hold exact and lexical near-duplicates for review; token overlap is a heuristic, not verified semantic equivalence, and unobserved history is never proof of novelty."
       ]
     },
     {
@@ -1307,7 +1315,8 @@
       "path": "src/http/server.ts",
       "claims": [
         "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler.",
-        "`src/http/server.ts` must mount the separate read-only Command Center Site routes without weakening existing founder protection, customer signup or public front-door routes."
+        "`src/http/server.ts` must mount the separate read-only Command Center Site routes without weakening existing founder protection, customer signup or public front-door routes.",
+        "`src/http/server.ts` must register browser plan preview behind current founder authentication without creating a public privileged execution endpoint."
       ]
     },
     {
@@ -1513,6 +1522,122 @@
       "claims": [
         "`src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.",
         "`src/buildEvents/founderNotificationIntent.ts` must reject closed but unmerged pull requests and derive workflow evidence URLs from the validated repository name and positive run and attempt identifiers rather than accepting arbitrary event payload links."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubChangeGenealogyReader.ts",
+      "claims": [
+        "`src/providers/GitHubChangeGenealogyReader.ts` must redact the complete opaque GitHub installation token, including JWT-format ghs_ values with dot-delimited segments and URL-safe final characters, before comment/review excerpts are truncated or returned; redaction source tests do not establish live credential validity, provider identity, production deployment, or merge authority."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `ca77bf15c80104c98f54a519fa2a5cfa9ca7d921`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `2f1cbeaeca77e67569216ffc01314d25399ce43a` — and must fail closed when any observed blob differs."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/contracts.ts",
+      "claims": [
+        "`src/founder-os-lab/contracts.ts` must keep FounderOsLabProjectAdapterId limited to sekret-bip, chief-ai-machine, and truth-weaver; an unlisted project identifier must fail closed as an unknown Founder OS project adapter and can never acquire preview routing by declaration alone.",
+        "`src/founder-os-lab/contracts.ts` must keep FounderOsLabAdapterId project previews limited to sekret-bip-project-preview, chief-ai-machine-project-preview, and truth-weaver-project-preview; a project adapter descriptor naming any other adapter identifier must fail type validation."
+      ]
+    },
+    {
+      "path": "src/lib/browserOperatorPlan.ts",
+      "claims": [
+        "`src/lib/browserOperatorPlan.ts` must return only a founder-reviewed, non-executing exact-origin browser plan, reject ambiguous or privileged intents, and never grant browser execution, merge, deployment or provider mutation authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/browserOperator.ts",
+      "claims": [
+        "`src/http/routes/browserOperator.ts` must require confirmed and allowlisted founder identity and return no browser credentials, execution grants or provider write authority when exposing a preview."
+      ]
+    },
+    {
+      "path": "scripts/fcr-browser-journey.mjs",
+      "claims": [
+        "`scripts/fcr-browser-journey.mjs` must require an explicit reviewed synthetic journey and exact permitted origin; it may not import user sessions, harvest credentials, place payments or perform unapproved public social actions."
+      ]
+    },
+    {
+      "path": ".github/workflows/fcr-browser-operator.yml",
+      "claims": [
+        "`.github/workflows/fcr-browser-operator.yml` must remain manually triggered for live synthetic browser journeys and enforce owned origin and exact-source review, without a recurring schedule or unattended live side effects."
+      ]
+    },
+    {
+      "path": "public/control-room/five-screen-shell.js",
+      "claims": [
+        "`public/control-room/five-screen-shell.js` must preserve project-specific mission context and never treat programmatic navigation restoration as fresh founder selection or show project A evidence under project B."
+      ]
+    },
+    {
+      "path": "config/browser-journeys/sync-party.json",
+      "claims": [
+        "`config/browser-journeys/sync-party.json` must confine test actors to synthetic accounts, explicitly owned permitted Sync Party origins and non-destructive gameplay journeys."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must verify the exact checked-out head and fetched live target base ancestry before expensive CI jobs, require the preflight and every downstream required job to succeed, and retain the late Documentation Truth ancestry check; a missing or divergent base fails closed, and a documentation report upload is required only if its verifier actually ran."
+      ]
+    },
+    {
+      "path": ".github/workflows/pr-continuity.yml",
+      "claims": [
+        "The trusted main rollover workflow binds EXPECTED_ROLLOVER_ROOT_SHA to github.sha and the continuity script checks the live root before graph traversal, each candidate and update-branch, then after traversal. A superseded generation cannot claim graph clearance; expected-head CAS and live-base proof remain mandatory."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-deploy-authority.mjs",
+      "claims": [
+        "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
+      ]
+    },
+    {
+      "path": "src/external-use/service.ts",
+      "claims": [
+        "The hourly external code-use scheduler may suppress only an empty digest matching the warnings of a recently acknowledged empty sent receipt; it records a distinct terminal suppressed receipt and does not send or fabricate a provider message ID. New evidence, changed warnings, and the 24-hour heartbeat remain eligible for email delivery. Source tests do not prove deployed cadence."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261204013800_external_code_use_digest_suppression.sql",
+      "claims": [
+        "The forward migration adds the suppressed terminal status without changing grants, RLS, existing receipts or recipient constraints. Migration application and runtime delivery remain separately verified release gates."
+      ]
+    },
+    {
+      "path": "public/_worker.js",
+      "claims": [
+        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml [secrets].optional` must keep `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as separate provider-held, project-scoped read credentials; neither may become a public `[vars]` value, a shared portfolio token, or deployment proof, and source declaration does not establish that either credential is installed or live."
+      ]
+    },
+    {
+      "path": "docs/SECRETS.md",
+      "claims": [
+        "`docs/SECRETS.md` must document `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` as an Actions-side, least-privilege, non-mutating Cloudflare Access verification credential distinct from Worker runtime and deployment credentials; documenting its name does not prove presence, validity, scope, or provider acceptance."
+      ]
+    },
+    {
+      "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
+      "claims": [
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must enumerate the registered public portfolio MCP bridge paths, require explicit Pages-edge allowlisting aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`, and forbid wildcard `/mcp/portfolio/*` forwarding; source alignment is not live Cloudflare routing or authentication proof."
       ]
     }
   ]

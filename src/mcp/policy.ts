@@ -3,6 +3,7 @@ import type {
   McpPolicyResult,
   McpRisk,
   McpServerDefinition,
+  McpToolDefinition,
 } from "./types.js";
 
 function escapeRegExp(value: string): string {
@@ -69,15 +70,27 @@ export function inferToolRisk(toolName: string, fallback: McpRisk): McpRisk {
   return fallback;
 }
 
+export function inferAdvertisedToolRisk(
+  tool: McpToolDefinition | undefined,
+  fallback: McpRisk,
+): McpRisk {
+  // Provider hints can raise risk, never confer local authorization.
+  if (!tool?.annotations || tool.annotations.readOnlyHint === true) return fallback;
+  if (tool.annotations.destructiveHint === true) return "destructive";
+  if (tool.annotations.readOnlyHint === false && fallback === "read") return "write";
+  return fallback;
+}
+
 export function evaluateMcpPolicy(options: {
   server: McpServerDefinition;
   projectId: string;
   toolName: string;
+  tool?: McpToolDefinition;
   env?: NodeJS.ProcessEnv;
 }): McpPolicyResult {
-  const { server, projectId, toolName } = options;
+  const { server, projectId, toolName, tool } = options;
   const env = options.env ?? process.env;
-  const risk = inferToolRisk(toolName, server.defaultRisk);
+  const risk = inferAdvertisedToolRisk(tool, inferToolRisk(toolName, server.defaultRisk));
 
   if (!ACTIVE_PROJECT_SLUGS.has(projectId)) {
     return {

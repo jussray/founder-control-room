@@ -55,8 +55,11 @@ function unique(values: string[]): boolean {
 }
 
 function safeRepositoryPath(value: string): boolean {
-  return !value.startsWith("/")
+  return value.length > 0
+    && !value.startsWith("/")
+    && !/^[A-Za-z]:/.test(value)
     && !value.includes("\\")
+    && !/[\u0000-\u001f\u007f\u2028\u2029]/.test(value)
     && !value.split("/").includes("..");
 }
 
