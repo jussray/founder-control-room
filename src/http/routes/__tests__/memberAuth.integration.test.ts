@@ -170,6 +170,36 @@ describe('ChatGPT member entry candidate', () => {
   });
 });
 
+describe('Member provider parity', () => {
+  const origin = 'https://foundercontrolroom.org';
+  it('keeps Google and Apple independent, and rejects a callback on the wrong provider', async () => {
+    vi.stubEnv('FCR_MEMBER_CHATGPT_AUTH_ENABLED', 'false');
+    vi.stubEnv('FCR_MEMBER_GOOGLE_AUTH_ENABLED', 'true');
+    vi.stubEnv('FCR_MEMBER_APPLE_AUTH_ENABLED', 'false');
+    vi.stubEnv('SUPABASE_URL', 'https://fixture.supabase.co');
+    vi.stubEnv('SUPABASE_PUBLISHABLE_KEY', 'sb_publishable_fixture_only');
+    const broker = vi.fn(async (input: string | URL | Request) => {
+      const url = new URL(String(input));
+      if (url.pathname === '/auth/v1/settings') return Response.json({ external: { google: true, apple: true } });
+      throw Error('wrong-provider callback must not exchange a token');
+    });
+    vi.stubGlobal('fetch', broker);
+    try {
+      const server = app();
+      expect((await request(server).get('/auth/member/google/status')).body.data.available).toBe(true);
+      expect((await request(server).get('/auth/member/apple/status')).body.data.available).toBe(false);
+      const start = await request(server).post('/auth/member/google/start').set('Origin', origin).send({ consent: true });
+      expect(start.status).toBe(200);
+      expect(new URL(start.body.data.url).searchParams.get('provider')).toBe('google');
+      const pending = (start.headers['set-cookie'] as unknown as string[]).find(value => value.startsWith('__Host-fcr_member_oauth='))!.split(';')[0];
+      const wrong = await request(server).post('/auth/member/apple/finish').set('Origin', origin).set('Cookie', pending).send({ code: 'fixture-code' });
+      expect(wrong.status).toBe(401);
+      expect(state.sessions.size).toBe(0);
+      expect(broker.mock.calls.every(([input]) => new URL(String(input)).pathname === '/auth/v1/settings')).toBe(true);
+    } finally { vi.unstubAllGlobals(); vi.unstubAllEnvs(); }
+  });
+});
+
 describe('isolated member access', () => {
   it('bounds repeated requests to the test-only founder guard before authorization', async () => {
     const probe = app();
