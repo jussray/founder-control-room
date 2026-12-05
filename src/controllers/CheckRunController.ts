@@ -95,9 +95,15 @@ export class CheckRunController extends BaseController {
       return this.done('blocked', 'Check event identity does not match its reconciliation scope');
     }
 
-    const payload = event.payload as Record<string, unknown>;
-    const checkRun = payload['check_run'] as Record<string, unknown>;
-    if (!checkRun) return this.done('converged', 'No check_run in payload');
+    const payload = event.payload as Record<string, unknown> | null;
+    const checkRun = payload?.['check_run'] as Record<string, unknown> | undefined;
+    const checkId = checkRun?.['id'];
+    // Bind the saved provider observation to the identity of the queued check.
+    // Historical rows without a retained check ID are not exact-check proof.
+    if (!checkRun || typeof checkId !== 'number' || !Number.isSafeInteger(checkId) ||
+        checkId < 1 || String(checkId) !== resourceId) {
+      return this.done('blocked', 'Persisted check identity is absent or does not match the queued check');
+    }
 
     const checkName = (checkRun['name'] as string) ?? 'unknown';
     const conclusion = (checkRun['conclusion'] as string | null) ?? null;

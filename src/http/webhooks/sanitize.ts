@@ -141,6 +141,7 @@ function sanitizeCheckRun(value: unknown, repository: unknown, action: unknown):
   if (!checkRun) return undefined;
 
   const sanitized: JsonRecord = {};
+  setIfDefined(sanitized, 'id', positiveInteger(checkRun['id']));
   setIfDefined(sanitized, 'name', boundedString(checkRun['name'], 255));
   setIfDefined(sanitized, 'status', boundedString(checkRun['status'], 64));
   setIfDefined(sanitized, 'conclusion', boundedString(checkRun['conclusion'], 64));

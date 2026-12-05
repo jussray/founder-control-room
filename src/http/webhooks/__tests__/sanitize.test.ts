@@ -135,13 +135,13 @@ describe('sanitizeWebhookPayload', () => {
       action: 'completed',
       repository: { id: 42, full_name: 'jussray/example' },
       check_run: {
-        name: 'CI', status: 'completed', conclusion: 'failure', head_sha: SHA,
+        id: 42, name: 'CI', status: 'completed', conclusion: 'failure', head_sha: SHA,
         pull_requests: [{ number: 7, head: { sha: SHA, repo: { id: 42, secret: 'PRIVATE_MARKER' } }, base: { repo: { id: 42 } } }],
         output: { text: 'PRIVATE_MARKER' },
       },
     });
     expect(result.check_run).toEqual({
-      name: 'CI', status: 'completed', conclusion: 'failure', head_sha: SHA, remediation_pr_number: 7,
+      id: 42, name: 'CI', status: 'completed', conclusion: 'failure', head_sha: SHA, remediation_pr_number: 7,
     });
     expect(JSON.stringify(result)).not.toContain('PRIVATE_MARKER');
     expect(result.repository).toEqual({ full_name: 'jussray/example' });
