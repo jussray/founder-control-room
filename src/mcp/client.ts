@@ -15,6 +15,14 @@ function endpointFor(
 ): URL {
   const raw = env[server.endpointEnv]?.trim();
   if (!raw) throw new Error(`MCP endpoint ${server.endpointEnv} is not configured`);
+  if (
+    server.id === "obsidian-approved-knowledge" &&
+    (env.NODE_ENV !== "development" ||
+      raw !== "http://127.0.0.1:8789/mcp" ||
+      (env.JUSS_BRAIN_READ_TOKEN?.trim().length ?? 0) < 32)
+  ) {
+    throw new Error("Obsidian knowledge MCP requires exact local development endpoint and reader credential");
+  }
   const url = new URL(raw);
   if (!["https:", "http:"].includes(url.protocol)) {
     throw new Error(`MCP endpoint for ${server.id} must use http or https`);
@@ -116,6 +124,7 @@ export class McpHttpClient {
     try {
       const response = await fetch(endpointFor(this.server, this.env), {
         method: "POST",
+        ...(this.server.id === "obsidian-approved-knowledge" ? { redirect: "error" as const } : {}),
         headers: this.headers(),
         body: JSON.stringify(body),
         signal: controller.signal,
