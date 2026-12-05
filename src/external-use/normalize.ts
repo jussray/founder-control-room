@@ -315,10 +315,7 @@ function classify(
   return { classification: "possible", confidence: 0.4 };
 }
 
-function fiveWOneH(
-  project: ExternalUseProject,
-  candidate: ExternalUseCandidate,
-): ExternalUseFiveWOneH {
+function fiveWOneH(candidate: ExternalUseCandidate): ExternalUseFiveWOneH {
   const owner = candidate.externalOwner ?? UNKNOWN;
   const repository = candidate.externalRepository ? " (" + candidate.externalRepository + ")" : "";
   const actor = candidate.externalActor ?? UNKNOWN;
@@ -358,7 +355,7 @@ export function normalizeExternalUse(
     ...candidate,
     evidenceHash: hashEvidence(project, candidate),
     ...classification,
-    fiveWOneH: fiveWOneH(project, candidate),
+    fiveWOneH: fiveWOneH(candidate),
   };
 }
 
