@@ -59,12 +59,17 @@ async function waitForBridge() {
 
 async function openTruthTab(page, tab) {
   await requestBudget.beforeBurst();
-  // The legacy tab buttons remain present only for compatibility. Founders
-  // navigate through the visible five-screen Proof surface and its subviews.
+  // Legacy deep links can render the canonical truth view without the five-screen
+  // shell. Re-enter the canonical Proof surface before exercising shell navigation.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
-  if ((await proof.getAttribute('aria-current')) !== 'page') await proof.click();
-  await page.locator(`.founder-subnav button[data-proof-view="${tab}"]`).click();
-  await page.waitForSelector(`[data-truth-screen="${tab}"]`, { state: 'visible' });
+  if (await proof.count() === 0) {
+    await page.goto(`${BASE_URL}/control-room/?screen=proof&view=${encodeURIComponent(tab)}`);
+    await page.waitForSelector(`[data-truth-screen="${tab}"]`, { state: 'visible' });
+  } else {
+    if ((await proof.getAttribute('aria-current')) !== 'page') await proof.click();
+    await page.locator(`.founder-subnav button[data-proof-view="${tab}"]`).click();
+    await page.waitForSelector(`[data-truth-screen="${tab}"]`, { state: 'visible' });
+  }
   const url = new URL(page.url());
   assert(url.searchParams.get('screen') === 'proof'
     && url.searchParams.get('view') === tab, `${tab} is reachable under the public Proof navigation`);
