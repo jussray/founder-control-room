@@ -4,7 +4,8 @@
 -- This row gives the Control Room database the same active identity the
 -- code registry carries; it does not publish, deploy, or grant provider
 -- credentials.
-insert into projects (
+insert into public.projects (
+  workspace_id,
   slug,
   name,
   repo_provider,
@@ -14,6 +15,7 @@ insert into projects (
   risk_level
 )
 values (
+  (select id from public.workspaces where slug = 'juss-founder-workspace'),
   'truth-weaver',
   'Truth Weaver Counsel',
   'github',
