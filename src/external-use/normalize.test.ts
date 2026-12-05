@@ -80,11 +80,14 @@ describe("external code-use normalization", () => {
           package: { name: "sekret-bip-copy", version: "2.4.1" },
           used_at: "2026-12-04T11:00:00.000Z",
           description: "Public code reference to jussray/Sekret-Bip.",
+          text: "RAW_CODE_SNIPPET_MUST_NOT_ENTER_THE_LEDGER",
         }],
       },
     });
 
     expect(candidates).toHaveLength(1);
+    expect(candidates[0]?.evidenceSummary).toBe("Public code reference to jussray/Sekret-Bip.");
+    expect(candidates[0]?.evidenceSummary).not.toContain("RAW_CODE_SNIPPET");
     expect(candidates[0]).toMatchObject({
       externalOwner: "outside-owner",
       externalRepository: "outside-owner/sekret-bip-copy",
