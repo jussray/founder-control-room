@@ -83,3 +83,23 @@ describe('production Playwright exact-SHA witness contract', () => {
     expect(manualWitnessWorkflow).not.toContain('POSTIZ');
   });
 });
+
+describe('manual witness live-main freshness', () => {
+  it('rechecks the provider main ref immediately before and after browser proof', () => {
+    const step = manualWitnessWorkflow.slice(
+      manualWitnessWorkflow.indexOf('- name: Prove Worker, public proxy, and browser share current-main SHA'),
+      manualWitnessWorkflow.indexOf('- name: Upload production release witness evidence'),
+    );
+    const probe = `gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha'`;
+    expect(step).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(step).toContain(probe);
+    const before = step.indexOf('assert_live_main before-browser');
+    const browser = step.indexOf('npx playwright test e2e/production-release-sha.spec.ts --reporter=list');
+    const after = step.indexOf('assert_live_main after-browser');
+    expect(before).toBeGreaterThan(-1);
+    expect(browser).toBeGreaterThan(before);
+    expect(after).toBeGreaterThan(browser);
+    expect(step).toContain('test "$live_main" = "$EXPECTED_RELEASE_SHA"');
+    expect(step).toContain('set -euo pipefail');
+  });
+});
