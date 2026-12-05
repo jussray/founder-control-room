@@ -155,6 +155,7 @@ function candidateDetailScore(candidate: ExternalUseCandidate): number {
     candidate.externalCommitUrl,
     candidate.externalPackageName,
     candidate.externalPackageVersion,
+    candidate.externalUseAt,
     candidate.sourceEventAt,
   ].filter(Boolean).length;
   return details * 10_000 + Math.min(candidate.evidenceSummary.length, MAX_SUMMARY_CHARS);
@@ -185,7 +186,7 @@ function extractCandidateDetails(
   evidenceSummary: string,
 ): Pick<ExternalUseCandidate,
   "externalActor" | "externalCodePath" | "externalCommitSha" | "externalCommitUrl" |
-  "externalPackageName" | "externalPackageVersion" | "sourceEventAt" | "relationship"> {
+  "externalPackageName" | "externalPackageVersion" | "externalUseAt" | "sourceEventAt" | "relationship"> {
   const commit = asRecord(object.commit) ?? asRecord(object.latest_commit) ?? asRecord(object.head_commit);
   const author = asRecord(object.author) ?? asRecord(commit?.author);
   const packageInfo = asRecord(object.package);
@@ -207,6 +208,7 @@ function extractCandidateDetails(
   const externalPackageVersion = firstText(object, ["package_version", "version", "tag_name"], 120)
     ?? firstText(packageInfo ?? {}, ["version"], 120)
     ?? firstText(release ?? {}, ["tag_name", "version"], 120);
+  const externalUseAt = firstTimestamp(object.external_use_at, object.used_at, object.usage_at, object.event_at);
   const sourceEventAt = firstTimestamp(
     commit && asRecord(commit.author)?.date,
     commit && asRecord(commit.committer)?.date,
@@ -222,6 +224,7 @@ function extractCandidateDetails(
     externalCommitUrl,
     externalPackageName,
     externalPackageVersion,
+    externalUseAt,
     sourceEventAt,
     relationship: relationshipFor(object, sourceTool, evidenceSummary),
   };
@@ -327,6 +330,7 @@ function fiveWOneH(
   const packageName = candidate.externalPackageName ?? UNKNOWN;
   const packageVersion = candidate.externalPackageVersion ?? UNKNOWN;
   const relationship = candidate.relationship ?? "possible reference or derivation (not confirmed)";
+  const useTime = candidate.externalUseAt ?? UNKNOWN;
   const sourceTime = candidate.sourceEventAt ?? UNKNOWN;
 
   return {
@@ -336,8 +340,8 @@ function fiveWOneH(
       ". Package: " + packageName + "; version: " + packageVersion +
       ". Exact copied or executed lines are not asserted unless the linked public evidence exposes them.",
     where: candidate.evidenceUrl,
-    when: "Public source event time: " + sourceTime + ". First observed by FCR: " + candidate.observedAt +
-      ". Latest observation in this scan: " + candidate.observedAt + ".",
+    when: "External-use event time: " + useTime + ". Public source/commit timestamp: " + sourceTime +
+      ". First observed by FCR: " + candidate.observedAt + ". Latest observation in this scan: " + candidate.observedAt + ".",
     why: candidate.evidenceSummary === "Public evidence was discovered, but its purpose was not described."
       ? "The outside party's purpose is not verified from the available public evidence."
       : candidate.evidenceSummary,
