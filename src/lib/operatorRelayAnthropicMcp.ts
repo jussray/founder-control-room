@@ -2,9 +2,6 @@ type JsonRecord = Record<string, unknown>;
 
 export const ANTHROPIC_MCP_BETA = 'mcp-client-2025-11-20' as const;
 export const ANTHROPIC_PLAYWRIGHT_MCP_SERVER = 'playwright' as const;
-export const ANTHROPIC_RELAY_RUNTIME = 'anthropic-messages-api' as const;
-export const ANTHROPIC_PLAYWRIGHT_CONFIG_EVIDENCE_REF =
-  'runtime:anthropic-messages-api:mcp:playwright:configured-readonly-v1' as const;
 
 export const ANTHROPIC_PLAYWRIGHT_READ_TOOL_ALLOWLIST = [
   'browser_navigate',
@@ -18,21 +15,17 @@ export const ANTHROPIC_PLAYWRIGHT_READ_TOOL_ALLOWLIST = [
   'browser_wait_for',
 ] as const;
 
+export type AnthropicPlaywrightBridgeReadiness =
+  | { state: 'not_configured'; runtimeReachable: false; reason: 'missing_remote_mcp_url' }
+  | { state: 'configured_unverified'; runtimeReachable: false; url: string; reason: 'awaiting_browser_tabs_receipt' }
+  | { state: 'runtime_verified'; runtimeReachable: true; url: string; receiptRef: string };
+
 export interface AnthropicMcpAttachment {
   headers: Record<string, string>;
   body: {
     mcp_servers: JsonRecord[];
     tools: JsonRecord[];
   };
-}
-
-const SAFE_MCP_TOOL_USE_ID = /^[A-Za-z0-9._:-]{1,200}$/;
-const PLAYWRIGHT_READ_TOOLS = new Set<string>(ANTHROPIC_PLAYWRIGHT_READ_TOOL_ALLOWLIST);
-
-function record(value: unknown): JsonRecord | null {
-  return value && typeof value === 'object' && !Array.isArray(value)
-    ? value as JsonRecord
-    : null;
 }
 
 function canonicalHttpsUrl(value: string): string | null {
@@ -46,9 +39,7 @@ function canonicalHttpsUrl(value: string): string | null {
   return url.toString();
 }
 
-export function anthropicPlaywrightMcpAttachment(
-  env: NodeJS.ProcessEnv = process.env,
-): AnthropicMcpAttachment | null {
+function configuredPlaywrightMcpUrl(env: NodeJS.ProcessEnv): string | null {
   const configuredUrl = env.FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL?.trim();
   if (!configuredUrl) return null;
 
@@ -56,6 +47,31 @@ export function anthropicPlaywrightMcpAttachment(
   if (!url) {
     throw new Error('FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL must be a canonical https URL without embedded credentials or a fragment');
   }
+  return url;
+}
+
+export function anthropicPlaywrightBridgeReadiness(
+  env: NodeJS.ProcessEnv = process.env,
+  browserTabsReceiptRef?: string | null,
+): AnthropicPlaywrightBridgeReadiness {
+  const url = configuredPlaywrightMcpUrl(env);
+  if (!url) {
+    return { state: 'not_configured', runtimeReachable: false, reason: 'missing_remote_mcp_url' };
+  }
+
+  const receiptRef = browserTabsReceiptRef?.trim();
+  if (!receiptRef) {
+    return { state: 'configured_unverified', runtimeReachable: false, url, reason: 'awaiting_browser_tabs_receipt' };
+  }
+
+  return { state: 'runtime_verified', runtimeReachable: true, url, receiptRef };
+}
+
+export function anthropicPlaywrightMcpAttachment(
+  env: NodeJS.ProcessEnv = process.env,
+): AnthropicMcpAttachment | null {
+  const url = configuredPlaywrightMcpUrl(env);
+  if (!url) return null;
 
   const authorizationToken = env.FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_TOKEN?.trim();
   const configs = Object.fromEntries(
@@ -81,42 +97,40 @@ export function anthropicPlaywrightMcpAttachment(
   };
 }
 
-/**
- * Extract immutable evidence that Anthropic actually invoked the configured
- * Playwright MCP server. Configuration alone is deliberately not treated as
- * tool-use proof.
- */
+const MCP_TOOL_ID = /^mcptoolu_[a-zA-Z0-9_]{1,100}$/;
+const READ_TOOLS = new Set<string>(ANTHROPIC_PLAYWRIGHT_READ_TOOL_ALLOWLIST);
+
+function asRecord(value: unknown): JsonRecord | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as JsonRecord : null;
+}
+
+/** Provider-reported metadata only. Never include inputs, output, or endorsement. */
 export function anthropicPlaywrightMcpToolEvidenceRefs(body: unknown): string[] {
-  const message = record(body);
-  const content = Array.isArray(message?.content) ? message.content : [];
-  const toolUses = new Map<string, string>();
+  const message = asRecord(body);
+  if (!Array.isArray(message?.content)) return [];
+  const uses = new Map<string, JsonRecord | null>();
+  const results = new Map<string, JsonRecord | null>();
+  for (const entry of message.content) {
+    const block = asRecord(entry);
+    if (!block) continue;
+    const isUse = block.type === 'mcp_tool_use';
+    if (!isUse && block.type !== 'mcp_tool_result') continue;
+    const id = isUse ? block.id : block.tool_use_id;
+    if (typeof id !== 'string' || !MCP_TOOL_ID.test(id)) continue;
+    const index = isUse ? uses : results;
+    index.set(id, index.has(id) ? null : block);
+  }
+
   const refs: string[] = [];
-
-  for (const entry of content) {
-    const block = record(entry);
-    if (block?.type !== 'mcp_tool_use') continue;
-    if (block.server_name !== ANTHROPIC_PLAYWRIGHT_MCP_SERVER) continue;
-
-    const id = typeof block.id === 'string' ? block.id.trim() : '';
-    const name = typeof block.name === 'string' ? block.name.trim() : '';
-    if (!SAFE_MCP_TOOL_USE_ID.test(id) || !PLAYWRIGHT_READ_TOOLS.has(name)) continue;
-
-    toolUses.set(id, name);
-    refs.push(`mcp-tool-use:${ANTHROPIC_PLAYWRIGHT_MCP_SERVER}:${name}:${id}`);
+  for (const [id, use] of uses) {
+    if (use?.server_name !== ANTHROPIC_PLAYWRIGHT_MCP_SERVER ||
+        typeof use.name !== 'string' || !READ_TOOLS.has(use.name)) continue;
+    const key = `${ANTHROPIC_PLAYWRIGHT_MCP_SERVER}:${use.name}:${id}`;
+    refs.push(`mcp-tool-use:${key}`);
+    const result = results.get(id);
+    if (result && typeof result.is_error === 'boolean' && Array.isArray(result.content)) {
+      refs.push(`mcp-tool-result:${key}:${result.is_error ? 'error' : 'success'}`);
+    }
   }
-
-  for (const entry of content) {
-    const block = record(entry);
-    if (block?.type !== 'mcp_tool_result') continue;
-
-    const toolUseId = typeof block.tool_use_id === 'string' ? block.tool_use_id.trim() : '';
-    const name = toolUses.get(toolUseId);
-    if (!name) continue;
-
-    refs.push(
-      `mcp-tool-result:${ANTHROPIC_PLAYWRIGHT_MCP_SERVER}:${name}:${toolUseId}:${block.is_error === true ? 'error' : 'success'}`,
-    );
-  }
-
   return refs;
 }

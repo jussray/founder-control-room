@@ -1,6 +1,18 @@
 name: AI Failure Repair
 
 on:
+  push:
+    branches: [fix/current-main-failure-classifier-20261204]
+    paths:
+      - '.github/workflows/ai-failure-repair.yml'
+      - 'scripts/scheduled-failure-classification*.mjs'
+      - 'scripts/verify-ai-repair-payment-route*.mjs'
+  pull_request:
+    paths:
+      - '.github/workflows/ai-failure-repair.yml'
+      - 'scripts/verify-ai-repair-payment-route.mjs'
+      - 'scripts/verify-ai-repair-payment-route.test.mjs'
+      - 'scripts/scheduled-failure-classification*.mjs'
   workflow_run:
     workflows: ["CI"]
     types: [completed]
@@ -10,7 +22,7 @@ permissions:
   actions: read
 
 concurrency:
-  group: ai-failure-repair-${{ github.event.workflow_run.id }}
+  group: ai-failure-repair-${{ github.event_name }}-${{ github.event.workflow_run.id || github.event.pull_request.number }}
   cancel-in-progress: false
 
 env:
@@ -21,9 +33,34 @@ env:
   FAILED_BRANCH: ${{ github.event.workflow_run.head_branch }}
 
 jobs:
+  verify-review-route:
+    name: Verify payment repair route
+    if: github.event_name == 'pull_request' || github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out exact candidate without credentials
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Set up Node 24
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify routing without provider secrets
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          node --test scripts/verify-ai-repair-payment-route.test.mjs scripts/scheduled-failure-classification*.test.mjs
+
   prepare:
     name: Bind exact failed CI receipt
     if: >-
+      github.event_name == 'workflow_run' &&
       github.event.workflow_run.conclusion == 'failure' &&
       github.event.workflow_run.event == 'push' &&
       github.event.workflow_run.head_branch == 'main' &&
@@ -31,7 +68,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
-      allowed: ${{ steps.gate.outputs.allowed }}
+      allowed: ${{ steps.classification.outputs.allowed }}
       repair_attempt: ${{ steps.gate.outputs.repair_attempt }}
       fingerprint: ${{ steps.receipt.outputs.fingerprint }}
     steps:
@@ -84,9 +121,51 @@ jobs:
           echo 'allowed=true' >> "$GITHUB_OUTPUT"
           echo "repair_attempt=$attempt" >> "$GITHUB_OUTPUT"
 
+      - name: Bind sanitized exact-attempt proposal decision
+        id: classification
+        if: steps.gate.outputs.allowed == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          mkdir -p .repair
+          printf '.repair/\n' >> .git/info/exclude
+          node --input-type=module -e '
+            import {readFileSync,writeFileSync,appendFileSync} from "node:fs";
+            import {readCompletedAttempt} from "./scripts/scheduled-failure-classification-outcomes.mjs";
+            const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,"utf8"));
+            const read=async path=>{
+              const response=await fetch("https://api.github.com"+path,{
+                headers:{authorization:"Bearer "+process.env.GH_TOKEN,accept:"application/vnd.github+json"},
+                redirect:"error",signal:AbortSignal.timeout(15000)
+              });
+              if(!response.ok)throw Error("GITHUB_READ_FAILED");
+              return response.json();
+            };
+            const receipt=await readCompletedAttempt({eventRun:event.workflow_run,read});
+            const allowed=receipt.handoff?.proposalEligible===true &&
+              receipt.repository===process.env.GITHUB_REPOSITORY &&
+              receipt.headSha===process.env.FAILED_SHA &&
+              receipt.runId===Number(process.env.FAILED_RUN_ID) &&
+              receipt.runAttempt===Number(process.env.FAILED_RUN_ATTEMPT);
+            writeFileSync(".repair/classification.json",JSON.stringify(receipt)+"\n");
+            appendFileSync(process.env.GITHUB_OUTPUT,"allowed="+allowed+"\n");
+            console.log(JSON.stringify(receipt));
+          '
+
+      - name: Preserve classification receipt even when repair is held
+        if: steps.classification.outcome == 'success'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ai-repair-classification-${{ github.event.workflow_run.id }}-${{ github.event.workflow_run.run_attempt }}-${{ github.run_attempt }}
+          path: .repair/classification.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
       - name: Capture failed-job evidence and fingerprint
         id: receipt
-        if: steps.gate.outputs.allowed == 'true'
+        if: steps.classification.outputs.allowed == 'true'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -101,9 +180,9 @@ jobs:
           mkdir -p .repair
           printf '.repair/\n' >> .git/info/exclude
 
-          if ! gh run view "$FAILED_RUN_ID" --repo "$REPOSITORY" --log-failed > .repair/failure.log 2>.repair/log-read-error.txt; then
-            printf '%s\n' 'Failed-job log retrieval was unavailable; the repair agents must reproduce the failure locally.' > .repair/failure.log
-          fi
+          # Do not forward raw CI logs or arbitrary provider strings to repair models.
+          jq '{headSha,runId,runAttempt,handoff:{state:.handoff.state,failedChecks:.handoff.failedChecks}}' .repair/classification.json > .repair/failure.log
+          printf '%s\n' 'Reproduce the named source check locally. Classification is not proof of root cause. Stop if reproduction is unavailable.' >> .repair/failure.log
 
           normalized="$(printf '%s|%s|%s|%s|%s' "$REPOSITORY" "$FAILED_SHA" "$FAILED_RUN_ID" "$FAILED_RUN_ATTEMPT" "$WORKFLOW_NAME")"
           fingerprint="sha256:$(printf '%s' "$normalized" | sha256sum | awk '{print $1}')"
@@ -135,11 +214,12 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload immutable failure receipt
-        if: steps.gate.outputs.allowed == 'true'
+        if: steps.classification.outputs.allowed == 'true'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: ai-failure-receipt-${{ github.event.workflow_run.id }}
           path: .repair/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
 
@@ -184,13 +264,15 @@ jobs:
             Read AGENTS.md, .ai/skills/goalfix/SKILL.md, and .agents/skills/control-room-incident-triage/SKILL.md first.
             Then read .repair/failure-receipt.json and .repair/failure.log.
 
+            Apply .agents/skills/control-room-token-efficient-execution/SKILL.md once per unchanged head. Read exact errors and source ranges; rank at most three causes, reuse receipts, stop on unchanged blockers, and keep the final response to 120 words without raw logs. Do not cut verification.
             Goal: repair the earliest causal code defect that made this exact CI head fail.
             Use /goalfix discipline: one cause before symptoms, smallest reversible patch, no unrelated refactor.
-            Reproduce the failing command when practical and run the cheapest focused verification after the patch.
+            Reproduce the exact named failing source check before any patch. If reproduction is unavailable, return BLOCKED with no diff. Run the focused verification after the patch.
 
             STRICT AUTHORITY:
             - Modify source/product code only.
-            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, billing, DNS, or auth credentials.
+            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, live billing settings, DNS, or auth credentials.
+            - A focused repair in payment-related source may be proposed for ordinary PR review only. No provider calls, spend, charges, activation, new permissions, or production configuration changes. Use only local non-provider fixtures. Separate merchant, product/price/tax, end-to-end checkout and fulfillment evidence from CI proof.
             - Never delete/suppress tests, weaken assertions, swallow errors, fake provider/runtime evidence, or make a failing signal green by hiding it.
             - Do not commit or push. Leave only the focused working-tree diff.
             - No public/network research is needed. Use repository evidence and the captured failure only.
@@ -225,6 +307,7 @@ jobs:
         with:
           name: ai-repair-codex-${{ github.event.workflow_run.id }}
           path: .repair/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
 
@@ -281,12 +364,14 @@ jobs:
             You are the second, serialized repair pass. Codex has already had one chance.
             Read AGENTS.md, .ai/skills/goalfix/SKILL.md, .agents/skills/control-room-incident-triage/SKILL.md, .repair/failure-receipt.json, and .repair/failure.log.
             Inspect the current working-tree diff as Codex's candidate.
+            Apply .agents/skills/control-room-token-efficient-execution/SKILL.md; reuse the bound receipt and Codex diff rather than rediscovering unchanged facts. Limit context to causal uncertainty and required proof. Stop on an unchanged blocker; no verbose duplicate report.
 
-            Red-team the candidate against the original failure. Keep it unchanged if it is the smallest correct fix; otherwise repair only what is necessary to make the causal fix correct.
+            Independently reproduce the named source check and red-team the candidate against the original failure. If reproduction is unavailable, return BLOCKED without proposing further changes. Keep it unchanged if it is the smallest correct fix; otherwise repair only what is necessary to make the causal fix correct.
 
             STRICT AUTHORITY:
             - Modify source/product code only.
-            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, billing, DNS, or auth credentials.
+            - Do not modify .github/, AGENTS.md, GLOBAL_AI.md, .ai/, .agents/, .claude/, docs/, e2e/, test/spec files, verifier scripts, migrations, env files, dependency manifests/lockfiles, wrangler/deploy/provider authority, secrets, live billing settings, DNS, or auth credentials.
+            - A focused repair in payment-related source may be proposed for ordinary PR review only. No provider calls, spend, charges, activation, new permissions, or production configuration changes. Use only local non-provider fixtures. Separate merchant, product/price/tax, end-to-end checkout and fulfillment evidence from CI proof.
             - Never delete/suppress tests, weaken assertions, hide failures, or invent runtime/provider proof.
             - Do not commit, push, create a PR, or widen scope.
             - If the real cause is outside this authority, leave the candidate unchanged and report BLOCKED.
@@ -316,11 +401,12 @@ jobs:
         with:
           name: ai-repair-final-${{ github.event.workflow_run.id }}
           path: .repair/
+          include-hidden-files: true
           if-no-files-found: error
           retention-days: 30
 
   verify-and-push:
-    name: Verify, receipt, and push focused repair
+    name: Verify and stage focused repair for review
     needs: [prepare, codex, claude]
     if: always() && needs.prepare.result == 'success' && needs.prepare.outputs.allowed == 'true'
     runs-on: ubuntu-latest
@@ -406,6 +492,8 @@ jobs:
           done
           git diff --check
           git diff --stat | tee .repair/verified-diff-stat.txt
+          git diff --no-renames --no-ext-diff --no-textconv --binary --full-index HEAD -- > .repair/pre-test.patch
+          test -s .repair/pre-test.patch
 
       - name: Set up Node 24
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
@@ -430,6 +518,7 @@ jobs:
           npm run verify:rls-contract
           npm run verify:test-discovery
           node scripts/verify-documentation-truth.mjs
+          node --test scripts/verify-ai-repair-payment-route.test.mjs
           node --check scripts/provider-credential-contract.mjs
           node --check scripts/reconcile-cloudflare-access-public-zone.mjs
           node --check scripts/verify-fcr-front-door-playwright.mjs
@@ -444,7 +533,7 @@ jobs:
           sudo chown -R "$USER:$USER" /opt/pw-browsers
           PLAYWRIGHT_BROWSERS_PATH=/opt/pw-browsers npx playwright install --with-deps chromium
 
-      - name: Run Playwright proof before mutation
+      - name: Run Playwright proof before candidate staging
         env:
           NODE_ENV: test
           PLAYWRIGHT_BROWSERS_PATH: /opt/pw-browsers
@@ -453,76 +542,109 @@ jobs:
           npm run test:e2e
           npx playwright test -c playwright.config.ts e2e/pages-api-recovery.spec.ts e2e/public-work-directory.spec.ts
 
-      - name: Mint repository-scoped GitHub App write token
-        id: app-token
-        uses: actions/create-github-app-token@bcd2ba49218906704ab6c1aa796996da409d3eb1
-        with:
-          app-id: ${{ secrets.APP_ID }}
-          private-key: ${{ secrets.APP_PRIVATE_KEY }}
-          permission-contents: write
-
-      - name: Commit and push only the verified repair
+      - name: Classify payment-sensitive repairs before review handoff
+        id: repair-route
+        shell: bash
         env:
-          APP_TOKEN: ${{ steps.app-token.outputs.token }}
+          FAILURE_FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FAILED_SHA"
+          git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
+          test "$(git rev-parse refs/remotes/origin/main)" = "$FAILED_SHA"
+
+          # Trust the failed-main copy, never a model's working-tree version.
+          git add -N -- .
+          git show "$FAILED_SHA:scripts/verify-ai-repair-payment-route.mjs" > .repair/trusted-payment-route.mjs
+          disposition="$(node .repair/trusted-payment-route.mjs)"
+          case "$disposition" in
+            ordinary-code|review-required) ;;
+            *) exit 1 ;;
+          esac
+          echo "disposition=$disposition" >> "$GITHUB_OUTPUT"
+          if [[ "$disposition" == 'review-required' ]]; then
+            git diff --no-renames --no-ext-diff --no-textconv --binary HEAD -- > .repair/payment-review.patch
+            patch_hash="$(sha256sum .repair/payment-review.patch | awk '{print $1}')"
+            jq -n --arg head "$FAILED_SHA" --arg fingerprint "$FAILURE_FINGERPRINT" --arg patchHash "$patch_hash" \
+              '{schemaVersion:1,state:"PAYMENT_REVIEW_REQUIRED",failedSha:$head,failureFingerprint:$fingerprint,patchSha256:$patchHash,livePaymentVerified:false,mainWritten:false}' \
+              > .repair/payment-review-receipt.json
+            {
+              echo '## Payment-sensitive repair: ordinary PR review required'
+              echo 'A local CI candidate was preserved. No GitHub write token was minted.'
+              echo '- Open a scoped PR from the verified patch; require exact-head checks, independent review, and normal founder approval.'
+              echo '- Before any live launch, independently verify merchant, product/price/tax, checkout, and fulfillment.'
+              echo '- No automatic deployment or payment authorization.'
+            } >> "$GITHUB_STEP_SUMMARY"
+          fi
+
+      - name: Upload payment repair review handoff
+        if: steps.repair-route.outputs.disposition == 'review-required'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: ai-repair-payment-review-${{ github.event.workflow_run.id }}-${{ github.run_attempt }}
+          path: |
+            .repair/payment-review.patch
+            .repair/payment-review-receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
+          retention-days: 30
+
+      - name: Commit verified candidate locally for independent review
+        env:
           REPAIR_ATTEMPT: ${{ needs.prepare.outputs.repair_attempt }}
           FAILURE_FINGERPRINT: ${{ needs.prepare.outputs.fingerprint }}
           CODEX_OUTCOME: ${{ needs.codex.outputs.outcome }}
           CLAUDE_OUTCOME: ${{ needs.claude.outputs.outcome }}
+          DISPOSITION: ${{ steps.repair-route.outputs.disposition }}
         shell: bash
         run: |
           set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$FAILED_SHA"
           git fetch --no-tags --depth=1 origin refs/heads/main:refs/remotes/origin/main
           test "$(git rev-parse refs/remotes/origin/main)" = "$FAILED_SHA"
-
-          git add -A
-          git reset -- .repair >/dev/null 2>&1 || true
-          git diff --cached --quiet && {
-            echo '::error title=No staged repair::Nothing remains after authority filtering.'
-            exit 1
-          }
-
+          git add -A -- .
+          git diff --cached --no-renames --no-ext-diff --no-textconv --binary --full-index HEAD -- > .repair/staged.patch
+          cmp .repair/pre-test.patch .repair/staged.patch
+          test -s .repair/staged.patch
           git config user.name 'FCR Repair Loop'
           git config user.email '286642846+jussray@users.noreply.github.com'
-          git commit -m "fix(ai-repair): repair failed CI [ai-repair ${REPAIR_ATTEMPT}/2]" \
+          git -c core.hooksPath=/dev/null commit -m "fix(ai-repair): repair failed CI [ai-repair ${REPAIR_ATTEMPT}/2]" \
             -m "Failure-Fingerprint: ${FAILURE_FINGERPRINT}" \
-            -m "Failed-Run: ${FAILED_RUN_ID}" \
-            -m "Codex-Outcome: ${CODEX_OUTCOME}" \
-            -m "Claude-Outcome: ${CLAUDE_OUTCOME}"
-
-          repaired_sha="$(git rev-parse HEAD)"
-          remote="https://x-access-token:${APP_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-          git push "$remote" HEAD:main
-
+            -m "Failed-Run: ${FAILED_RUN_ID}"
+          candidate_sha="$(git rev-parse HEAD)"
+          test "$(git rev-parse HEAD^)" = "$FAILED_SHA"
+          git format-patch --binary --full-index --stdout -1 HEAD > .repair/review-candidate.patch
+          patch_hash="$(sha256sum .repair/review-candidate.patch | awk '{print $1}')"
           jq -n \
-            --arg state 'REPAIR_PUSHED_AWAITING_FRESH_CI' \
-            --arg failureFingerprint "$FAILURE_FINGERPRINT" \
-            --arg failedSha "$FAILED_SHA" \
-            --arg repairedSha "$repaired_sha" \
-            --arg repairAttempt "$REPAIR_ATTEMPT" \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg fingerprint "$FAILURE_FINGERPRINT" \
+            --arg baseSha "$FAILED_SHA" \
+            --arg candidateSha "$candidate_sha" \
+            --arg patchSha256 "$patch_hash" \
+            --arg disposition "$DISPOSITION" \
+            --arg failedRun "$FAILED_RUN_ID" \
+            --arg verificationRun "$GITHUB_RUN_ID" \
+            --arg verificationAttempt "$GITHUB_RUN_ATTEMPT" \
             --arg codex "$CODEX_OUTCOME" \
             --arg claude "$CLAUDE_OUTCOME" \
-            '{schemaVersion:1,state:$state,failureFingerprint:$failureFingerprint,failedSha:$failedSha,repairedSha:$repairedSha,repairAttempt:($repairAttempt|tonumber),codexOutcome:$codex,claudeOutcome:$claude,verification:{typecheck:true,lint:true,tests:true,rlsContract:true,testDiscovery:true,documentationTruth:true,cloudflareAuthority:true,playwright:true},freshCiRequired:true}' \
+            '{schemaVersion:1,state:"LOCAL_REPAIR_AWAITING_REVIEW",repository:$repository,failureFingerprint:$fingerprint,baseSha:$baseSha,localCandidateSha:$candidateSha,patchSha256:$patchSha256,disposition:$disposition,failedRun:$failedRun,verificationRun:$verificationRun,verificationAttempt:$verificationAttempt,codexOutcome:$codex,claudeOutcome:$claude,runnerVerificationPassed:true,remoteCommitVerified:false,mainWritten:false,independentReviewVerified:false,councilApproved:false,executiveApproved:false,authorizesMerge:false,authorizesDeploy:false,freshExactHeadCiRequired:true,productionVerified:false}' \
             > .repair/final-repair-receipt.json
-
           {
-            echo '## AI repair pushed'
-            echo
-            echo "- Failure fingerprint: \`$FAILURE_FINGERPRINT\`"
-            echo "- Failed head: \`$FAILED_SHA\`"
-            echo "- Repaired head: \`$repaired_sha\`"
-            echo "- Repair attempt: \`${REPAIR_ATTEMPT}/2\`"
-            echo "- Codex: \`$CODEX_OUTCOME\`"
-            echo "- Claude: \`$CLAUDE_OUTCOME\`"
-            echo '- Local runner verification: `GREEN` including Playwright'
-            echo '- Final state: `REPAIR_PUSHED_AWAITING_FRESH_CI`'
-            echo '- The GitHub App push is expected to trigger a fresh CI run; that new exact-head run is the final authority.'
+            echo '## Verified local repair candidate — review required'
+            echo "- Failed base: $FAILED_SHA"
+            echo "- Local candidate: $candidate_sha"
+            echo "- Patch SHA-256: $patch_hash"
+            echo '- No remote branch or main write. FCR receipt ingestion and independent review are required.'
+            echo '- Import only on an authorized branch; re-observe the remote exact head and run fresh CI before Council and executive approval.'
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Upload final repair receipt
-        if: always()
+      - name: Upload final repair review handoff
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: ai-repair-receipt-${{ github.event.workflow_run.id }}
-          path: .repair/final-repair-receipt.json
-          if-no-files-found: ignore
+          name: ai-repair-receipt-${{ github.event.workflow_run.id }}-${{ github.run_attempt }}
+          path: |
+            .repair/review-candidate.patch
+            .repair/final-repair-receipt.json
+          include-hidden-files: true
+          if-no-files-found: error
           retention-days: 30

@@ -7,11 +7,9 @@ import {
 } from '../operatorRelay.js';
 import {
   ANTHROPIC_MCP_BETA,
-  ANTHROPIC_PLAYWRIGHT_CONFIG_EVIDENCE_REF,
   ANTHROPIC_PLAYWRIGHT_READ_TOOL_ALLOWLIST,
-  ANTHROPIC_RELAY_RUNTIME,
+  anthropicPlaywrightBridgeReadiness,
   anthropicPlaywrightMcpAttachment,
-  anthropicPlaywrightMcpToolEvidenceRefs,
 } from '../operatorRelayAnthropicMcp.js';
 import { createServerOperatorRelayAdapters } from '../operatorRelayModelProviders.js';
 
@@ -31,18 +29,40 @@ function relay(): OperatorRelayRequestV1 {
     authority: { externalWrite: false, merge: false, deploy: false, publish: false, providerMutation: false },
     sensitivity: 'internal',
     createdAt: '2026-09-24T19:30:00.000Z',
-    expiresAt: '2099-09-24T19:40:00.000Z',
+    expiresAt: '2026-09-24T19:40:00.000Z',
   };
   return { ...base, requestHash: operatorRelayRequestHash(base) };
 }
 
 describe('anthropicPlaywrightMcpAttachment', () => {
-  it('keeps the claude-code operator identity separate from its current runtime truth', () => {
-    expect(ANTHROPIC_RELAY_RUNTIME).toBe('anthropic-messages-api');
-  });
-
   it('is opt-in and leaves the existing Claude relay unchanged when not configured', () => {
     expect(anthropicPlaywrightMcpAttachment({})).toBeNull();
+  });
+
+  it('does not confuse source configuration with runtime browser proof', () => {
+    expect(anthropicPlaywrightBridgeReadiness({})).toEqual({
+      state: 'not_configured',
+      runtimeReachable: false,
+      reason: 'missing_remote_mcp_url',
+    });
+
+    expect(anthropicPlaywrightBridgeReadiness({
+      FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: 'https://browser.example.com/mcp',
+    })).toEqual({
+      state: 'configured_unverified',
+      runtimeReachable: false,
+      url: 'https://browser.example.com/mcp',
+      reason: 'awaiting_browser_tabs_receipt',
+    });
+
+    expect(anthropicPlaywrightBridgeReadiness({
+      FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: 'https://browser.example.com/mcp',
+    }, 'receipt:browser-tabs:abc123')).toEqual({
+      state: 'runtime_verified',
+      runtimeReachable: true,
+      url: 'https://browser.example.com/mcp',
+      receiptRef: 'receipt:browser-tabs:abc123',
+    });
   });
 
   it.each([
@@ -52,6 +72,9 @@ describe('anthropicPlaywrightMcpAttachment', () => {
     'not-a-url',
   ])('fails closed for an unsafe MCP URL: %s', (url) => {
     expect(() => anthropicPlaywrightMcpAttachment({
+      FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: url,
+    })).toThrow('must be a canonical https URL');
+    expect(() => anthropicPlaywrightBridgeReadiness({
       FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: url,
     })).toThrow('must be a canonical https URL');
   });
@@ -82,51 +105,6 @@ describe('anthropicPlaywrightMcpAttachment', () => {
     expect(toolset.configs).not.toHaveProperty('browser_fill_form');
     expect(toolset.configs).not.toHaveProperty('browser_file_upload');
     expect(toolset.configs).not.toHaveProperty('browser_run_code_unsafe');
-  });
-
-  it('does not mistake configuration for actual MCP tool use', () => {
-    expect(anthropicPlaywrightMcpToolEvidenceRefs({
-      content: [{ type: 'text', text: 'No browser tool was needed.' }],
-    })).toEqual([]);
-  });
-
-  it('emits correlated receipts only for allowlisted Playwright MCP tool use', () => {
-    const refs = anthropicPlaywrightMcpToolEvidenceRefs({
-      content: [
-        {
-          type: 'mcp_tool_use',
-          id: 'mcptoolu_safe_1',
-          name: 'browser_snapshot',
-          server_name: 'playwright',
-          input: {},
-        },
-        {
-          type: 'mcp_tool_result',
-          tool_use_id: 'mcptoolu_safe_1',
-          is_error: false,
-          content: [{ type: 'text', text: 'snapshot' }],
-        },
-        {
-          type: 'mcp_tool_use',
-          id: 'mcptoolu_write_1',
-          name: 'browser_click',
-          server_name: 'playwright',
-          input: {},
-        },
-        {
-          type: 'mcp_tool_use',
-          id: 'mcptoolu_other_1',
-          name: 'browser_snapshot',
-          server_name: 'other-server',
-          input: {},
-        },
-      ],
-    });
-
-    expect(refs).toEqual([
-      'mcp-tool-use:playwright:browser_snapshot:mcptoolu_safe_1',
-      'mcp-tool-result:playwright:browser_snapshot:mcptoolu_safe_1:success',
-    ]);
   });
 
   it('wires the MCP attachment only into the Anthropic request and never serializes the API key into the body', async () => {
@@ -177,50 +155,44 @@ describe('anthropicPlaywrightMcpAttachment', () => {
       fromOperator: 'claude-code',
       toOperator: 'codex',
       answer: 'Read-only browser inspection complete.',
-      evidenceRefs: [
-        'provider:anthropic:msg_browser_safe_1',
-        ANTHROPIC_PLAYWRIGHT_CONFIG_EVIDENCE_REF,
-      ],
+      evidenceRefs: ['provider:anthropic:msg_browser_safe_1'],
       authorityRequested: 'none',
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+});
 
-  it('promotes actual Anthropic MCP tool use into separate evidence receipts', async () => {
-    const fetchMock = vi.fn(async () => new Response(JSON.stringify({
-      id: 'msg_browser_used_1',
-      type: 'message',
-      role: 'assistant',
-      content: [
-        {
-          type: 'mcp_tool_use',
-          id: 'mcptoolu_runtime_1',
-          name: 'browser_snapshot',
-          server_name: 'playwright',
-          input: {},
-        },
-        {
-          type: 'mcp_tool_result',
-          tool_use_id: 'mcptoolu_runtime_1',
-          is_error: false,
-          content: [{ type: 'text', text: 'snapshot' }],
-        },
-        { type: 'text', text: 'I inspected the page.' },
-      ],
-    }), { status: 200, headers: { 'Content-Type': 'application/json' } })) as typeof fetch;
+describe('Anthropic relay tool observations', () => {
+  const use = { type: 'mcp_tool_use', id: 'mcptoolu_tabs', name: 'browser_tabs', server_name: 'playwright', input: { private: 'do-not-retain' } };
+  const result = { type: 'mcp_tool_result', tool_use_id: use.id, is_error: false, content: [{ type: 'text', text: 'do-not-retain' }] };
+  const refs = ['provider:anthropic:msg_observation'];
+  const observed = `mcp-tool-use:playwright:browser_tabs:${use.id}`;
 
+  it.each([
+    ['observed', true, [use, result], [observed, `mcp-tool-result:playwright:browser_tabs:${use.id}:success`]],
+    ['error', true, [use, { ...result, is_error: true }], [observed, `mcp-tool-result:playwright:browser_tabs:${use.id}:error`]],
+    ['missing error flag', true, [use, { ...result, is_error: undefined }], [observed]],
+    ['duplicate result', true, [use, result, { ...result, is_error: true }], [observed]],
+    ['ambiguous invocation', true, [use, { ...use, server_name: 'other' }, result], []],
+    ['unconfigured', false, [use, result], []],
+    ['orphan result', true, [result], []],
+    ['outside allowlist', true, [{ ...use, name: 'browser_click' }, result], []],
+  ] as const)('preserves only unambiguous metadata: %s', async (_name, configured, blocks, expected) => {
+    const mockFetch = vi.fn(async () => Response.json({
+      id: 'msg_observation',
+      type: 'message', role: 'assistant',
+      content: [{ type: 'text', text: 'Inspection response.' }, ...blocks],
+      usage: { input_tokens: 17, output_tokens: 4 },
+    })) as typeof fetch;
     const adapters = createServerOperatorRelayAdapters({
       ANTHROPIC_API_KEY: FIXTURE,
       FCR_RELAY_ANTHROPIC_MODEL: 'claude-test-model',
-      FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: 'https://browser.example.com/mcp',
-    }, fetchMock);
-
+      ...(configured ? { FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: 'https://browser.example.com/mcp' } : {}),
+    }, mockFetch);
     const response = await adapters['claude-code']?.(relay());
-    expect(response?.evidenceRefs).toEqual([
-      'provider:anthropic:msg_browser_used_1',
-      ANTHROPIC_PLAYWRIGHT_CONFIG_EVIDENCE_REF,
-      'mcp-tool-use:playwright:browser_snapshot:mcptoolu_runtime_1',
-      'mcp-tool-result:playwright:browser_snapshot:mcptoolu_runtime_1:success',
-    ]);
+    expect(response?.evidenceRefs).toEqual(expect.arrayContaining([...refs, ...expected]));
+    expect(response?.evidenceRefs).toHaveLength(refs.length + expected.length);
+    expect(response?.authorityRequested).toBe('none');
+    expect(JSON.stringify(response)).not.toContain('do-not-retain');
   });
 });
