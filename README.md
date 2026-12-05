@@ -1097,3 +1097,7 @@ The authenticated `plan_jpromptos_distribution` tool prepares free-preview outre
 ### Truth Compass Pages bridge (candidate)
 
 The candidate adds only the exact Truth Compass protocol path to the Pages allowlist; the registered client endpoint remains on the API origin. Forwarding is not authorization: the API still requires the separate, project-bound read credential and does not expose writer tools. This candidate is not evidence of production routing or activation.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
