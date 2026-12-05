@@ -26,6 +26,7 @@ export async function prove({ projectId, destinationOperator, input, call, readR
   const payloadHash = hash(payload);
   const noAuthority = (data) => assert.equal(data.currentEvidenceVerified, false);
   assert.equal((await readRows()).length, 0, 'test task must not preexist');
+  emit('save-prepared', { taskId, projectId, payloadHash, status: 'ATTEMPT_PENDING' });
   const first = await call('fcr_save_task_checkpoint', payload);
   noAuthority(first);
   assert.equal(first.executionAuthorityFromHandoff, false);
@@ -49,7 +50,9 @@ export async function prove({ projectId, destinationOperator, input, call, readR
   const listed = await call('fcr_list_task_checkpoints', { projectId, limit: 20 });
   noAuthority(listed);
   assert.equal(listed.authorizesExecution, false);
-  assert.equal(listed.items.filter(x => x.taskId === taskId && x.fingerprint === row.proof_cookie).length, 1);
+  const matching = listed.items.filter(x => x.taskId === taskId);
+  assert.equal(matching.length, 1);
+  assert.equal(matching[0].fingerprint, row.proof_cookie);
   emit('list', { taskId, fingerprint: row.proof_cookie, matched: true });
   const got = await call('fcr_get_task_checkpoint', { projectId, taskId });
   noAuthority(got);
@@ -60,6 +63,7 @@ export async function prove({ projectId, destinationOperator, input, call, readR
   assert.deepEqual(canonical(got.continuation.record), canonical(row.execution_state));
   emit('get', { recordId: row.id, recordHash: hash(got.continuation.record) });
   assert.equal(hash(payload), payloadHash, 'resave payload changed');
+  emit('resave-prepared', { taskId, projectId, payloadHash, recordId: row.id, status: 'ATTEMPT_PENDING' });
   const second = await call('fcr_save_task_checkpoint', payload);
   noAuthority(second);
   assert.equal(second.executionAuthorityFromHandoff, false);
@@ -119,7 +123,9 @@ async function main() {
     return result.data;
   };
   try { await prove({projectId,destinationOperator,input,call,readRows,emit}); emit('summary',{status:'PASS',scope:'local C1 checkpoint persistence only',productionVerified:false}); console.log('Gate 0 C1 PASS; receipts: '+dir); }
-  catch { console.error('Gate 0 FAILED; preserve partial receipts at '+dir+'; do not blindly retry'); process.exitCode=1; }
+  catch { process.exitCode=1;
+    try { emit('failure',{status:'FAILED_OR_AMBIGUOUS',requiresReadback:true,productionVerified:false}); } catch { /* preserve existing receipts */ }
+    console.error('Gate 0 FAILED; preserve partial receipts at '+dir+'; do not blindly retry'); }
   finally { server.closeAllConnections(); await new Promise(resolve=>server.close(resolve)); }
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) main().catch(()=>{console.error('Gate 0 BLOCKED: preflight, configuration or isolation failure; no verified persistence');process.exitCode=1;});
