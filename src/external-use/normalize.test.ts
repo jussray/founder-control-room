@@ -170,6 +170,7 @@ describe("external code-use normalization", () => {
     });
     expect(digest.subject).toContain("1 new / 1 tracked [COVERAGE INCOMPLETE]");
     expect(digest.text).toContain("sekret-bip-copy");
+    expect(digest.text).toContain("Source project: jussray/Sekret-Bip");
     expect(digest.text).toContain("First seen by FCR: 2026-07-24T04:00:00.000Z");
     expect(digest.text).toContain("Last seen by FCR: 2026-07-24T04:00:00.000Z");
     expect(digest.text).toContain("individual code author/contributor: UNKNOWN");
