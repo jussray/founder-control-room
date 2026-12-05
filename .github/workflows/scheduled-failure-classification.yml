@@ -38,7 +38,6 @@ jobs:
     permissions:
       contents: read
       actions: read
-      id-token: write
     if: >-
       github.event_name == 'pull_request' || github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.repository == 'jussray/founder-control-room' &&
@@ -46,6 +45,8 @@ jobs:
       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'success' &&
       (github.event.workflow_run.event == 'schedule' ||
       (github.event.workflow_run.name == 'CI' && github.event.workflow_run.event == 'push')))
+    outputs:
+      receipt_b64: ${{ steps.classify-attempt.outputs.receipt_b64 }}
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
@@ -76,13 +77,13 @@ jobs:
         if: github.event_name != 'workflow_run'
         run: npm run typecheck
       - name: Read exact completed attempt and classify without mutation
+        id: classify-attempt
         if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
-          CLASSIFICATION_RECEIPT_PATH: ${{ runner.temp }}/scheduled-failure-classification.json
         run: |
           node --input-type=module -e '
-            import {readFileSync,writeFileSync} from "node:fs";
+            import {appendFileSync,readFileSync} from "node:fs";
             import {readCompletedAttempt} from "./scripts/scheduled-failure-classification-outcomes.mjs";
             const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
             const read = async path => {
@@ -94,13 +95,46 @@ jobs:
               return result.json();
             };
             const receipt = await readCompletedAttempt({eventRun:event.workflow_run,read});
-            writeFileSync(process.env.CLASSIFICATION_RECEIPT_PATH, JSON.stringify(receipt), {mode:0o600});
+            const encoded = Buffer.from(JSON.stringify(receipt), "utf8").toString("base64");
+            appendFileSync(process.env.GITHUB_OUTPUT, "receipt_b64=" + encoded + "\n", {encoding:"utf8"});
             console.log(JSON.stringify(receipt));
             if (["evidence-missing","current-head-unknown","current-head-moved","attempt-identity-mismatch","provider-readback-unavailable","unsupported-subject"].includes(receipt.disposition)) process.exitCode = 1;
           '
 
-      - name: Persist classified receipt through OIDC-authenticated FCR ingress
-        if: github.event_name == 'workflow_run' && success()
+
+  persist-receipt:
+    name: Persist classified receipt
+    needs: classify
+    if: github.event_name == 'workflow_run' && needs.classify.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out trusted exact classifier source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted classifier source
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Restore classified receipt
+        env:
+          CLASSIFICATION_RECEIPT_B64: ${{ needs.classify.outputs.receipt_b64 }}
+          CLASSIFICATION_RECEIPT_PATH: ${{ runner.temp }}/scheduled-failure-classification.json
+        run: |
+          node --input-type=module -e '
+            import {writeFileSync} from "node:fs";
+            const encoded = process.env.CLASSIFICATION_RECEIPT_B64 || "";
+            if (!encoded) throw Error("CLASSIFICATION_RECEIPT_OUTPUT_MISSING");
+            const body = Buffer.from(encoded, "base64").toString("utf8");
+            JSON.parse(body);
+            writeFileSync(process.env.CLASSIFICATION_RECEIPT_PATH, body, {mode:0o600});
+          '
+      - name: Persist through OIDC-authenticated FCR ingress
         env:
           CLASSIFICATION_RECEIPT_PATH: ${{ runner.temp }}/scheduled-failure-classification.json
         run: node scripts/scheduled-failure-receipt-publish.mjs
