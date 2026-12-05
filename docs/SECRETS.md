@@ -1,5 +1,12 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## December 4, 2026 — isolated MCP reads and Cloudflare Access diagnostic
+
+`FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` are **optional, server-held Worker secrets** for the dedicated read-only Truth Compass and SolContinuity bridges declared in `wrangler.worker.toml`. Each token is project-scoped and must not reuse the portfolio-wide `FCR_REMOTE_MCP_READ_TOKEN`. Declaring either secret name in source is desired state only; it does not prove the secret is provisioned, valid, accepted by the upstream service, or exercised by production.
+
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is a **GitHub Actions secret name**, not a Worker variable or browser credential. The main-only Cloudflare Access policy-readback workflow uses it with the configured Cloudflare account id for bounded read-only provider inspection. Keep the value out of source, logs, receipts, artifacts, client bundles, and chat. Secret presence alone does not prove provider validity or a successful Access readback.
+
+
 ## November 2, 2026: prior verification is not revoked by a new input-shape failure
 
 **Founder-reported history:** The GitHub App credential was verified approximately 2–3 months before November 2, 2026. This is preserved as a historical report, not independently reproduced App authentication on the present workflow. An exact dated provider issuer receipt for that prior verification has **not** been recovered in this scoped audit; do not fabricate one.
@@ -97,6 +104,10 @@ The token check runs `eas whoami` without initiating a native build. An optional
 `APP_ID` and `APP_PRIVATE_KEY` must identify the same installed App. The read-only `github-app-secret-shape-diagnostic.yml` proves only local credential transport/PEM/RSA shape and explicitly performs no provider authentication or issuer readback. For workflows that claim provider proof, success must separately establish that both mapped runtime values were usable and that provider readback reports the expected App issuer; secret-name presence or a green shape diagnostic alone is not provider proof.
 
 
+#### November 4, 2026: parser parity is not credential proof
+
+Trusted GitHub App workflows refer to `secrets.APP_PRIVATE_KEY` in jobs declaring `environment: production`. That source reference does not independently prove whether an environment-level or repository-level value was supplied at execution time; GitHub environment secrets take precedence over same-named repository secrets. PR #1061 adds bounded DER, headerless-PEM and collapsed-PEM parsing without changing the secret's name, value or scope. The read-only diagnostic reported `transport_class=unknown`, `pem_boundary=false`, and `rsa_parse=false` for one effective runtime value. This proves local parsing failed for that invocation, **not** that the originally configured GitHub App key was never installed, became defective, or needs rotation. Verify source/scope provenance and App issuer separately before proposing any credential mutation. Never expose key material in logs, source, issues, artifacts or chat.
+
 #### Secret scope precedence
 
 Set these secrets in the scope the consuming job actually reads. `portfolio-evidence-sync.yml`
@@ -129,7 +140,7 @@ What that does and does not establish:
   base64/base64url PEM, base64 DER (PKCS#1 and PKCS#8), and space-collapsed PEM. The failure is
   therefore **not** evidence that support for those shapes is missing.
 - `b64charset=true` describes a character set only. It is not proof the stored value is a
-  complete key, or valid DER.
+  complete key, or valid DER. `derEnvelope` answers that second question directly: see below.
 - The founder reports prior replacements of `APP_PRIVATE_KEY`. A failing run does not prove a
   replacement never happened. Stored secret values are deliberately unreadable, and neither this
   repository nor the workflow log establishes the provider-held `updated_at` or which scope was
@@ -145,6 +156,34 @@ lower-scope replacement that never reached it.
 
 A corrected secret shape is only the first gate. An installation-token mint, the cross-repository
 evidence sync, and the deployed browser proof each still require their own successful receipt.
+
+#### The `derEnvelope` shape fact
+
+A rejected secret used to report only that its characters looked like base64. That cannot
+separate a key that is merely misencoded from a value that is not a key at all, which is what
+left this incident classified UNKNOWN.
+
+`derEnvelope` supplies that one structural bit. The value is base64-decoded and the decoded bytes
+are checked for a well-formed ASN.1 SEQUENCE header whose declared length equals the payload's
+own size. Every DER-encoded private key satisfies this; a token, a client secret, random bytes,
+and a truncated payload do not.
+
+Read it with `b64charset`:
+
+| `b64charset` | `derEnvelope` | Reading |
+|---|---|---|
+| `true` | `true` | Decodes to a DER structure. The value is key-shaped; a remaining failure is about the key itself, not the paste. |
+| `true` | `false` | Base64-looking but not DER. Consistent with a token, a client secret, or a truncated paste — **not** a private key. |
+| `false` | `false` | Not base64 at all. Check for a PEM that lost its header lines, or a wrong value entirely. |
+
+The check is derived and discarded. It emits one boolean and never the decoded bytes, their size,
+or any hash, so it stays inside the `reconstructableSecretMetadataLogged: false` contract.
+
+`scripts/mint-portfolio-github-app-token.mjs` and the inline classifier in
+`github-app-secret-shape-diagnostic.yml` each implement it. They are deliberately separate copies,
+because that workflow holds the production App key and must never execute repository-checked-out
+code; `src/lib/__tests__/appPrivateKeyTransport.test.ts` executes the workflow's copy in a sandbox
+and asserts both agree on every vector, including this fact.
 
 #### Accepted `APP_PRIVATE_KEY` transport shapes
 
@@ -195,13 +234,19 @@ be issued.
 
 ## Cloudflare deployment and read credentials
 
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is a **GitHub Actions secret name**, not a Worker variable or browser credential. The main-only Cloudflare Access policy-readback workflow uses it with the configured Cloudflare account id for bounded read-only provider inspection. Keep the value out of source, logs, receipts, artifacts, client bundles, and chat. Secret presence alone does not prove provider validity or a successful Access readback.
+
+
 | Secret | Required by | Description |
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | canonical `founder-control-room` deploy and reconcile workflows | Canonical Worker mutation credential with only the permissions required for the `founder-control-room` Worker. Do not reuse it for the review-email Worker, MCP read proof, or read-only Builds inspection. Both workflows read it from the `production` environment, where a same-name environment secret overrides the repository secret; store it at the level that wins. Both verify it with Cloudflare (`scripts/verify-cloudflare-token.sh`) and fail closed before any Wrangler call. To see which value each scope resolves, run the read-only `Cloudflare Credential Resolution Diagnostic` workflow: it prints presence, length, a 12-hex SHA-256 fingerprint (compare with `printf %s "$TOKEN" \| sha256sum \| cut -c1-12`) and Cloudflare's verify verdicts for the repository scope and the production environment, never the token. Every Deploy/Reconcile run and diagnostic records the resolved value's `sha256_12` fingerprint; observations are appended to `docs/CLOUDFLARE_CREDENTIAL_FINGERPRINT_LEDGER.md`. |
 | `CLOUDFLARE_REVIEW_EMAIL_DEPLOY_TOKEN` | `review-email-worker-reconcile.yml` | Dedicated mutation credential for `founder-control-room-review-email`. Keep separate from the canonical Worker deploy token. |
 | `FCR_CLOUDFLARE_BUILDS_USER_TOKEN` | `cloudflare-build-diagnostic.yml` | Dedicated user-scoped read credential for FCR Workers Builds/provider-authority diagnostics. Keep separate from deploy tokens. The current workflow maps this exact GitHub secret to `CF_API_TOKEN`. |
 | `FCR_CLOUDFLARE_MCP_READ_TOKEN` | `cloudflare-mcp-read-diagnostic.yml` | Dedicated least-privilege API token for the official Cloudflare API MCP bearer-auth proof. The standing probe performs only a fixed `GET /accounts/{account_id}` request. Do not grant Edit/Write permissions and do not reuse the deploy token. |
-| `FCR_REMOTE_MCP_READ_TOKEN` | temporary `/mcp/read` compatibility lane | Dedicated static bearer used only while existing clients migrate to the canonical Supabase OAuth `/mcp` lane. It grants only the server-held project allowlist and six narrow read/preview tools. Do not reuse a deploy token, provider credential, Supabase service-role key, or founder browser session. Remove this secret after all clients use OAuth. |
+| `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` | Cloudflare Access read-only verification workflows | Dedicated least-privilege workflow credential for non-mutating Cloudflare Access policy/application readback. This is an Actions-side verification credential, not a Worker runtime binding or deploy token; documenting the name does not prove the secret is configured, valid, or authorized. |
+| `FCR_REMOTE_MCP_READ_TOKEN` | temporary `/mcp/read` compatibility lane | Dedicated static bearer used only while existing clients migrate to the canonical Supabase OAuth `/mcp` lane. It grants only the server-held project allowlist and the bounded compatibility catalog. Do not reuse a deploy token, provider credential, Supabase service-role key, or founder browser session. Remove this secret after all clients use OAuth. |
+| `FCR_TRUTH_COMPASS_READ_TOKEN` | `/mcp/portfolio/truth-compass` | Separate optional static bearer shared only between the FCR Worker and Truth Compass server runtime. It is fixed to the `truth-compass` project and four read-only tools; it never falls back to the portfolio-wide compatibility token. Do not reuse the general remote-read token or any write credential. |
+| `FCR_SOLCONTINUITY_READ_TOKEN` | `/mcp/portfolio/solcontinuity` | Separate optional static bearer shared only between the FCR Worker and SolContinuity server runtime. It is fixed to the `solcontinuity` project and the single `fcr_get_current_truth` read tool. It never falls back to the portfolio-wide compatibility token. |
 | `CLOUDFLARE_ACCOUNT_ID` | deploy and diagnostic workflows | Cloudflare account ID. |
 | `CF_SESSIONS_KV_NAMESPACE_ID` | Worker deployment where enabled | KV namespace identifier for sessions. |
 | `CF_FEATURE_FLAGS_KV_NAMESPACE_ID` | Worker deployment where enabled | KV namespace identifier for feature flags. |
@@ -410,8 +455,45 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 | `CLOUDFLARE_ACCESS_CLIENT_SECRET` | `chief-proofmode-runtime-witness.yml` | Backward-compatible protected alias used only if the Chief-specific client-secret name is absent. Never expose the value; alias presence alone is not runtime proof. |
 | `ANTHROPIC_API_KEY` | `ai-failure-repair.yml` | Required for the workflow's serialized Claude repair pass (`anthropics/claude-code-action`), which runs after Codex's candidate patch and is scoped by the workflow's own STRICT AUTHORITY block to source/product code only — it cannot touch `.github/`, docs, tests, migrations, env files, dependency manifests, provider/deploy authority, secrets, billing, DNS, or auth credentials. |
 
+| `JUSS_AND_CO_SYNC_TOKEN` | `juss-and-co-status-sync.yml` | Optional delivery credential for the bounded Juss & Co status-sync lane. When absent, the workflow is receipt-only and must perform no target-repository write. When configured, scope it only to the intended status target repository with the minimum contents + pull-request write permissions; never log or expose the value. Documentation proves the name/boundary only, not credential presence or delivery authority. |
+
 ### `MODEL_API_KEY`
 
 - Required by the canonical Founder Control Room Cloudflare Worker for the bounded Muse provider adapter.
 - Store the value only as a provider-held Cloudflare Worker secret; never commit, print, echo, attach, or include it in proof artifacts.
 - Source declaration or documentation proves the required secret name only. Live presence requires a successful provider-side secret-name readback, and successful Council/Muse operation requires a separate authenticated runtime receipt.
+
+## Founder-only operations dashboard (candidate)
+
+All names below are optional provider-held Worker bindings, not evidence of installed credentials. Configure only after explicit scope approval; no values in Git or browser assets. Use separate read-only identities; do not reuse publishing, deploy, or ChatGPT connection credentials. See [Operations integration acceptance](OPERATIONS_INTEGRATION.md) for scopes, bounds and required runtime evidence.
+
+- `FCR_OPERATIONS_CALENDAR_ID`
+- `FCR_OPERATIONS_CALENDAR_OAUTH_JSON`
+- `FCR_OPERATIONS_CF_LOGS_DATASET`
+- `FCR_OPERATIONS_CF_LOGS_TOKEN`
+- `FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID`
+- `FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN`
+- `FCR_OPERATIONS_CLOUDFLARE_TOKEN`
+- `FCR_OPERATIONS_CLOUDFLARE_WORKERS`
+- `FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION`
+- `FCR_OPERATIONS_FACEBOOK_PAGE_ID`
+- `FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN`
+- `FCR_OPERATIONS_GA4_OAUTH_JSON`
+- `FCR_OPERATIONS_GA4_PROPERTY_ID`
+- `FCR_OPERATIONS_GITHUB_READ_TOKEN`
+- `FCR_OPERATIONS_GRANOLA_ENABLED`
+- `FCR_OPERATIONS_LINEAR_KEY`
+- `FCR_OPERATIONS_LINEAR_PROJECT_ID`
+- `FCR_OPERATIONS_LINEAR_USER_ID`
+- `FCR_OPERATIONS_MEETINGS_CALENDAR_ID`
+- `FCR_OPERATIONS_MEETINGS_ENABLED`
+- `FCR_OPERATIONS_MEETINGS_OAUTH_JSON`
+- `FCR_OPERATIONS_STRIPE_WITNESS_ENABLED`
+- `FCR_OPERATIONS_VERCEL_PROJECT_ID`
+- `FCR_OPERATIONS_VERCEL_TEAM_ID`
+- `FCR_OPERATIONS_VERCEL_TOKEN`
+- `FCR_OPERATIONS_YOUTUBE_CHANNEL_ID`
+- `FCR_OPERATIONS_YOUTUBE_OAUTH_JSON`
+- `GRANOLA_ALLOWED_FOLDER_ID`
+- `GRANOLA_API_KEY`
+- `GRANOLA_READ_ENABLED`

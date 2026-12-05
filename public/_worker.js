@@ -29,6 +29,7 @@ const PUBLIC_MCP_PROTOCOL_PATHS = new Set([
   '/mcp/founder-signal-x-engagement',
   '/mcp/registry/v0.1/servers',
   '/mcp/portfolio/founder-control-room',
+  '/mcp/portfolio/truth-compass',
   '/mcp/portfolio/solcontinuity',
   '/mcp/portfolio/promptos',
 ]);

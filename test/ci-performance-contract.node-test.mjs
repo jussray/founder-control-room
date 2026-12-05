@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import '../e2e/run-browser-proofs.test.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -46,9 +47,8 @@ test('Quality Gate preserves coverage and release contracts with deterministic i
 });
 
 test('separate Playwright workflow builds once then runs the identical complete harness', () => {
-  const expected = 'npm run verify:direct-browser && node e2e/pages-auth-callback-proof.mjs && node e2e/direct-browser-run.mjs && node e2e/truth-console-proof.mjs && node e2e/member-entry-proof.mjs';
-  assert.equal(pkg.scripts['test:e2e:prepared'], expected);
-  assert.equal(pkg.scripts['test:e2e'], 'npm run build && ' + expected);
+  assert.equal(pkg.scripts['test:e2e:prepared'], 'npm run verify:direct-browser && node e2e/run-browser-proofs.mjs');
+  assert.equal(pkg.scripts['test:e2e'], 'npm run build && npm run test:e2e:prepared');
   assert.match(playwright, /run: npm ci --no-audit --no-fund/);
   assert.match(playwright, /cache: 'npm'/);
   assert.match(playwright, /npm run build/);
