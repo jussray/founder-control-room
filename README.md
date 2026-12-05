@@ -1105,3 +1105,10 @@ The portfolio registry records planned Apple App Store and Google Play distribut
 ## Required executed-test proof — #950 narrowed reconciliation
 
 The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.
+
+## SYNC Control Room current-telemetry truth
+
+The Founder Control Room SYNC bridge treats telemetry as current evidence only when the relay snapshot is structurally complete. `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` must be non-negative safe integers. A runtime marked `VERIFIED` must also carry a full 40-character Git SHA and a non-empty build identity. Missing, malformed, stale, or failed readback is `UNKNOWN`/blocked evidence rather than zero.
+
+A measured zero is still evidence and must render as `0`; it must not be conflated with unavailable telemetry. When refresh fails, the browser clears previously rendered counts, runtime identity, continuity markers, and event evidence instead of retaining stale state. These are source/runtime-boundary requirements only: repository code and CI do not prove the live SYNC provider, current runtime, or deployment identity.
+
