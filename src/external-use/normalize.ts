@@ -14,7 +14,7 @@ const UNKNOWN = "UNKNOWN (not supplied by public evidence)";
 
 function cleanText(value: unknown, maxLength = MAX_SUMMARY_CHARS): string | undefined {
   if (typeof value !== "string") return undefined;
-  const cleaned = value.replace(/\\s+/g, " ").trim();
+  const cleaned = value.replace(/\s+/g, " ").trim();
   if (!cleaned) return undefined;
   return cleaned.slice(0, maxLength);
 }
@@ -71,7 +71,7 @@ function collectObjects(value: unknown): Record<string, unknown>[] {
           // Keep processing the text as unstructured public evidence.
         }
       }
-      const urls = text.match(/https?:\\/\\/[^\\s<>\\"']+/gi) ?? [];
+      const urls = text.match(/https?:\/\/[^\s<>\"']+/gi) ?? [];
       for (const url of urls.slice(0, 25)) {
         objects.push({ url, text: text.slice(0, 5_000) });
         if (objects.length >= MAX_OBJECTS) break;
@@ -102,15 +102,15 @@ function parseGitHubRepository(url: string): { owner: string; repository: string
     if (parsed.hostname.toLowerCase() !== "github.com") return undefined;
     const [owner, repository] = parsed.pathname.split("/").filter(Boolean);
     if (!owner || !repository) return undefined;
-    return { owner, repository: owner + "/" + repository.replace(/\\.git$/i, "") };
+    return { owner, repository: owner + "/" + repository.replace(/\.git$/i, "") };
   } catch {
     return undefined;
   }
 }
 
 function normalizeHttpUrl(value: string): string | undefined {
-  const cleaned = value.replace(/[),.;\\]}>]+$/g, "");
-  if (!/^https?:\\/\\//i.test(cleaned)) return undefined;
+  const cleaned = value.replace(/[),.;\]}>]+$/g, "");
+  if (!/^https?:\/\//i.test(cleaned)) return undefined;
   try {
     return new URL(cleaned).toString();
   } catch {
@@ -132,7 +132,7 @@ function objectUrl(object: Record<string, unknown>): string | undefined {
   if (normalized) return normalized;
 
   const fullName = firstText(object, ["full_name", "repository_full_name", "repo"], 300);
-  if (fullName && /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(fullName)) {
+  if (fullName && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName)) {
     return "https://github.com/" + fullName;
   }
   return undefined;
@@ -140,7 +140,7 @@ function objectUrl(object: Record<string, unknown>): string | undefined {
 
 function objectRepository(object: Record<string, unknown>, url: string) {
   const fullName = firstText(object, ["full_name", "repository_full_name", "repo"], 300);
-  if (fullName && /^[A-Za-z0-9_.-]+\\/[A-Za-z0-9_.-]+$/.test(fullName)) {
+  if (fullName && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(fullName)) {
     const [owner] = fullName.split("/");
     return { owner, repository: fullName };
   }
@@ -172,10 +172,10 @@ function relationshipFor(
   const explicit = firstText(object, ["relationship", "relation", "usage_type", "match_type"], 160);
   if (explicit) return explicit;
   if (/fork/i.test(sourceTool)) return "fork";
-  if (/\\bfork\\b/i.test(evidenceSummary)) return "fork (reported by public evidence)";
-  if (/\\b(package|dependency|library)\\b/i.test(evidenceSummary)) return "package or dependency reference (not independently verified)";
-  if (/\\b(deploy|deployment|hosted)\\b/i.test(evidenceSummary)) return "deployment reference (not independently verified)";
-  if (/\\b(reference|referenced|import|uses|using)\\b/i.test(evidenceSummary)) return "code reference (not independently verified)";
+  if (/\bfork\b/i.test(evidenceSummary)) return "fork (reported by public evidence)";
+  if (/\b(package|dependency|library)\b/i.test(evidenceSummary)) return "package or dependency reference (not independently verified)";
+  if (/\b(deploy|deployment|hosted)\b/i.test(evidenceSummary)) return "deployment reference (not independently verified)";
+  if (/\b(reference|referenced|import|uses|using)\b/i.test(evidenceSummary)) return "code reference (not independently verified)";
   return "possible reference or derivation (not confirmed)";
 }
 
@@ -379,7 +379,7 @@ export function renderExternalUseDigest(options: {
   const subject = "[Founder Control Room] External code-use ledger: " + options.newItemCount +
     " new / " + options.items.length + " tracked" + (incomplete ? " [COVERAGE INCOMPLETE]" : "");
   const warningText = options.warnings?.length
-    ? "\\nCoverage warnings: " + options.warnings.join(", ")
+    ? "\nCoverage warnings: " + options.warnings.join(", ")
     : "";
   const textItems = options.items.length
     ? options.items.map((item, index) => [
@@ -393,7 +393,7 @@ export function renderExternalUseDigest(options: {
       "Last seen by FCR: " + item.lastSeenAt,
       "Why / evidence summary: " + item.fiveWOneH.why,
       "How discovered: " + item.fiveWOneH.how,
-    ].join("\\n")).join("\\n\\n")
+    ].join("\n")).join("\n\n")
     : "No public external-use evidence is currently tracked.";
 
   const htmlItems = options.items.length
@@ -420,9 +420,9 @@ export function renderExternalUseDigest(options: {
 
   return {
     subject,
-    text: "Founder Control Room external code-use ledger\\nGenerated: " + options.generatedAt +
-      "\\nNew: " + options.newItemCount + "\\nTracked: " + options.items.length +
-      warningText + (incomplete ? "\\n" + coverageNotice : "") + "\\n\\n" + textItems,
+    text: "Founder Control Room external code-use ledger\nGenerated: " + options.generatedAt +
+      "\nNew: " + options.newItemCount + "\nTracked: " + options.items.length +
+      warningText + (incomplete ? "\n" + coverageNotice : "") + "\n\n" + textItems,
     html: '<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.45;color:#202033;max-width:760px;margin:auto;padding:20px">' +
       '<h1 style="font-size:22px">External code-use ledger</h1>' +
       "<p>Generated " + escapeHtml(options.generatedAt) + " · " + options.newItemCount +
