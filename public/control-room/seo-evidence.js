@@ -161,3 +161,143 @@ export async function renderEvidenceIntelligence(root){
    }finally{submit.disabled=false;}
  });
 }
+
+export async function renderTruthWeaverResearch(root){
+ const view=panel(root,'TruthWeaver · Legal Research',
+   'Founder-only, consented research. The minimized source fingerprint is stored as pending context evidence on the selected claim; raw research is not saved or treated as verified.');
+ view.dataset.truthScreen='truth-legal-research';
+ const form=node('form','','stack');
+ form.id='truthweaver-research';
+ const projectLabel=node('label','Project');
+ const project=node('select');project.name='project';project.required=true;
+ project.setAttribute('aria-label','Project scope');
+ projectLabel.append(project);
+ const claimLabel=node('label','Claim to attach the receipt to');
+ const claim=node('select');claim.name='claimId';claim.required=true;claim.disabled=true;
+ claim.setAttribute('aria-label','Claim to attach the legal research receipt to');
+ claimLabel.append(claim);
+ const questionLabel=node('label','Research question');
+ const question=node('textarea');question.name='question';question.required=true;
+ question.maxLength=1200;question.placeholder='What current legal or regulatory requirements apply?';
+ question.setAttribute('aria-label','Research question');
+ questionLabel.append(question);
+ const placeLabel=node('label','Jurisdiction or place');
+ const place=node('input');place.name='place';place.required=true;place.maxLength=220;
+ place.placeholder='Pennsylvania, United States';place.setAttribute('aria-label','Jurisdiction or place');
+ placeLabel.append(place);
+ const eventLabel=node('label','Relevant event date (optional)');
+ const eventDate=node('input');eventDate.type='date';eventDate.name='eventDate';
+ eventDate.setAttribute('aria-label','Relevant event date');
+ eventLabel.append(eventDate);
+ const asOfLabel=node('label','Research as-of date (optional)');
+ const asOfDate=node('input');asOfDate.type='date';asOfDate.name='asOfDate';
+ asOfDate.setAttribute('aria-label','Research as-of date');
+ asOfLabel.append(asOfDate);
+ const consentLabel=node('label','I explicitly consent to sending this project scope, question, jurisdiction and any dates I entered to TruthWeaver. I have excluded secrets and unrelated personal information.');
+ const consent=node('input');consent.type='checkbox';consent.name='shareWithModel';consent.required=true;
+ consent.setAttribute('aria-label','Authorize sending this research request to TruthWeaver');
+ consentLabel.prepend(consent);
+ const submit=node('button','Run legal research');submit.type='submit';submit.disabled=true;
+ const status=node('p','Loading registered projects and claims…','muted');
+ status.id='truthweaver-research-status';status.setAttribute('role','status');status.setAttribute('aria-live','polite');
+ const results=node('section');
+ form.append(projectLabel,claimLabel,questionLabel,placeLabel,eventLabel,asOfLabel,consentLabel,submit);
+ view.append(form,status,results);
+ let projects=[];
+ let claims=[];
+ const populateClaims=()=>{
+   const selected=projects.find(item=>item.slug===project.value);
+   const available=claims.filter(item=>item.project_id===selected?.id);
+   claim.replaceChildren();
+   const placeholder=node('option','Select a claim');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;
+   claim.append(placeholder);
+   for(const item of available){
+     const option=node('option',String(item.statement??'').slice(0,120)+' · revision '+String(item.revision??'unknown'));
+     option.value=item.id;claim.append(option);
+   }
+   claim.disabled=available.length===0;
+   submit.disabled=available.length===0;
+   status.textContent=available.length
+     ?'Choose a claim, enter the research question and jurisdiction, then explicitly consent before sending.'
+     :'No claim exists for this project. Create a Truth Console claim before requesting research.';
+ };
+ project.addEventListener('change',populateClaims);
+ try{
+   const [projectData,claimData]=await Promise.all([
+     request('/dashboard/truth/projects'),
+     request('/dashboard/truth/claims')
+   ]);
+   projects=Array.isArray(projectData.projects)?projectData.projects:[];
+   claims=Array.isArray(claimData.claims)?claimData.claims:[];
+   project.replaceChildren();
+   const placeholder=node('option','Select a project');placeholder.value='';placeholder.disabled=true;placeholder.selected=true;
+   project.append(placeholder);
+   for(const item of projects){
+     const option=node('option',String(item.name??item.slug));
+     option.value=item.slug;project.append(option);
+   }
+   project.disabled=projects.length===0;
+   if(projects.length){
+     project.value=projects[0].slug;
+     populateClaims();
+   }else{
+     status.textContent='No registered projects are available for legal research.';
+     submit.disabled=true;
+   }
+ }catch(error){
+   status.textContent='Project and claim scope unavailable: '+String(error.message??'truth_scope_unavailable');
+   submit.disabled=true;
+ }
+ form.addEventListener('submit',async ev=>{
+   ev.preventDefault();
+   if(!consent.checked||!claim.value)return;
+   submit.disabled=true;results.replaceChildren();
+   status.textContent='Requesting source-bound research…';
+   const payload={
+     project:project.value,
+     claimId:claim.value,
+     question:question.value.trim(),
+     place:place.value.trim(),
+     ...(eventDate.value?{eventDate:eventDate.value}:{}),
+     ...(asOfDate.value?{asOfDate:asOfDate.value}:{}),
+     shareWithModel:true
+   };
+   try{
+     const data=await request(BASE+'/legal-research',payload);
+     const receipt=data.evidenceReceipt;
+     const persistence=data.persistenceReceipt;
+     if(!receipt||receipt.schema!=='juss/legal-evidence-receipt@v1'||
+       receipt.authorizing!==false||receipt.complianceVerified!==false||
+       !persistence||persistence.schema!=='fcr/legal-research-persistence@v1')
+       throw Error('invalid_legal_evidence_receipt');
+     const persisted=persistence.state==='persisted';
+     const invalidatedCount=Number(persistence.invalidatedContinuityCount??0);
+     status.textContent=persisted
+       ?'Research returned · minimized receipt persisted as pending context evidence · '+invalidatedCount+' prior continuity marker(s) invalidated.'
+       :'Research returned, but FCR could not persist the receipt. Findings remain advisory and are not evidence yet.';
+     results.append(
+       row('Project',receipt.project),
+       row('Research status',receipt.researchStatus),
+       row('Source freshness',receipt.freshness),
+       row('Observed at',receipt.observedAt),
+       row('Continuity fingerprint',receipt.fingerprint),
+       row('Persistence state',persistence.state),
+       row('Claim',persistence.claimId??'Unknown'),
+       row('Evidence record',persistence.evidenceId??persistence.error??'Unknown'),
+       row('Evidence status',persistence.evidenceStatus??'not persisted'),
+       row('Claim revision',persistence.claimRevision??'Unknown'),
+       row('Prior continuity invalidated',persistence.invalidatedContinuityCount??'Unknown'),
+       row('Action authority',persistence.authorityEffect??'none')
+     );
+     const details=node('details');
+     details.append(node('summary','Returned research · untrusted specialist output'));
+     details.append(node('pre',String(JSON.stringify(data.research??{},null,2))));
+     results.append(details,node('p',
+       'The stored record contains only the source fingerprint and pending context metadata. It does not verify the claim, establish compliance, or authorize an action.',
+       'muted'));
+   }catch(error){
+     status.textContent='Research unavailable: '+String(error.message??'truthweaver_unavailable')+
+       '. No research result or evidence receipt was invented.';
+   }finally{submit.disabled=!claim.value;}
+ });
+}

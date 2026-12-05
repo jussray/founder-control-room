@@ -1,4 +1,4 @@
-import {renderSeoIntelligence,renderEvidenceIntelligence} from './seo-evidence.js';
+import {renderSeoIntelligence,renderEvidenceIntelligence,renderTruthWeaverResearch} from './seo-evidence.js';
 const API = '/dashboard/truth';
 
 const TRUTH_TABS = [
@@ -11,6 +11,7 @@ const TRUTH_TABS = [
   ['truth-continuity', 'Continuity'],
   ['truth-seo', 'Search Console'],
   ['truth-ai-review', 'AI Evidence Review'],
+  ['truth-legal-research', 'Legal Research'],
 ];
 
 const operationReceipts = new Map();
@@ -507,6 +508,7 @@ async function renderTruthTab(tab) {
   if (tab === 'truth-continuity') return renderContinuity(root);
   if (tab === 'truth-seo') return renderSeoIntelligence(root);
   if (tab === 'truth-ai-review') return renderEvidenceIntelligence(root);
+  if (tab === 'truth-legal-research') return renderTruthWeaverResearch(root);
 }
 
 function ensureStylesheet() {

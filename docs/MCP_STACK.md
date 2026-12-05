@@ -27,9 +27,14 @@ The external tool catalog is intentionally small and deterministic:
 3. `chief_preview_capability_plan`
 4. `fcr_list_projects`
 5. `fcr_get_current_truth`
-6. `fcr_audit_change_genealogy`
-7. `fcr_preview_skill_route`
-8. `fcr_relay_operator`
+6. `fcr_list_task_checkpoints`
+7. `fcr_get_task_checkpoint`
+8. `fcr_save_task_checkpoint`
+9. `fcr_audit_change_genealogy`
+10. `fcr_preview_skill_route`
+11. `fcr_relay_operator`
+
+The full catalog is narrowed by the server-held grant. External relay supports research, propose and implement only; semantic peer review is paused and rejected before provider invocation. The checkpoint writer and peer relay are not read-only tools.
 
 `fcr_audit_change_genealogy` is read-only and project-grant bound. The caller selects a granted `projectId`; the server resolves that project's registered GitHub repository rather than trusting an arbitrary caller-supplied repository. It defaults to ten recent PRs with bounded comments/reviews and file-level diff evidence, indexes every commit identity in each PR, scans recent default-branch commits, asks GitHub for commit-to-PR associations, preserves squash/merge boundaries, and returns separate failure receipts. Raw patch bodies are not returned. The window can be narrowed or expanded only within the bounded 1–20 range. See `docs/AI_CHANGE_GENEALOGY_CONTRACT.md`.
 
@@ -82,13 +87,23 @@ Founder Control Room also serves `POST https://api.foundercontrolroom.org/mcp/re
 - Exact unauthenticated `POST /mcp/read` may reach only its bounded compatibility handler, which redirects to `/mcp` so an OAuth-capable client discovers the canonical protected-resource challenge at the matching resource URL. The CSRF exemption does not extend to `/mcp/read/*` or neighboring mutation routes.
 - The complete active-portfolio compatibility read scope is documented as `FCR_REMOTE_MCP_READ_PROJECTS=sekret-bip,juss-beautiful-hair,juss-beautiful-hair-private,l99,chief-ai-machine,untold-stories,sync-party,founder-control-room,promptos,truth-weaver`. This is a maximum server-owned scope, not a client entitlement; founder validation and project grants still narrow each call.
 - Production project scope remains server-held. The route cannot widen beyond `PORTFOLIO_PROJECTS`; optional token project claims may only narrow the scope.
-- The compatibility alias advertises the same bounded eight-tool catalog as canonical `/mcp`; it does not expose a generic nested provider invocation surface.
+- The compatibility alias advertises the same grant-narrowed catalog (eleven tools before grant filtering) as canonical `/mcp`; it does not expose a generic nested provider invocation surface.
 - Provider tools still have to pass the configured server allowlist/denylist. Create/update/delete/merge/write authority remains blocked by underlying FCR policy unless a separate governed execution path explicitly permits it.
 - Mission IDs, approval IDs, bearer tokens, and other authority-bearing fields are not accepted as tool arguments. Nested secret-bearing arguments are rejected before the provider boundary.
 - If server-held project scope is absent, the endpoint fails closed. If the static token is absent, the legacy static branch is unavailable but OAuth/DCR remains independently governed.
 - The static secret value belongs in the surviving `founder-control-room` Worker secret store only. Do not commit it to `.env`, Wrangler config, MCP client config, issues, screenshots, logs, or proof artifacts.
 
 The operator posture is deliberately asymmetric: external consoles may read/inspect only their bounded active portfolio grant, while mutations still require the separate Ask-Founder / Founder Permission / execution-receipt path. A static read token, OAuth client registration, optional project claim, messenger link, fingerprint, proof cookie, genealogy receipt, or model vote grants no merge, deploy, provider, database, publication, billing, deletion, or arbitrary command authority.
+
+## Truth Compass project-scoped bridge
+
+`POST /mcp/portfolio/truth-compass` is a dedicated read-only project bridge. It is not the portfolio-wide `/mcp/read` compatibility token. The route requires the separate optional `FCR_TRUTH_COMPASS_READ_TOKEN`, provisioned with the same value in the FCR Worker and Truth Compass server runtime. It is hard-scoped to project slug `truth-compass` and advertises only `fcr_get_current_truth`, `fcr_list_task_checkpoints`, `fcr_get_task_checkpoint`, and `fcr_audit_change_genealogy`. Checkpoint writers, peer relays, and other project tools are not advertised or callable through this bridge.
+
+The current-truth response includes only minimized TruthWeaver receipt metadata reconstructed from pending `legal_research_receipt` evidence links: project-bound claim ID/revision, evidence ID/status, source fingerprint, research status, freshness, observation time, and explicit non-authorizing/compliance-false flags. Raw legal findings, questions, and provider payloads are not stored or returned by this read bridge. The Truth Compass classifier must still validate project identity and freshness and must preserve world-evidence-only authority. An absent dedicated token returns unavailable; it never falls back to the broader `FCR_REMOTE_MCP_READ_TOKEN`.
+
+## SolContinuity project-scoped bridge
+
+`POST /mcp/portfolio/solcontinuity` uses the separate optional `FCR_SOLCONTINUITY_READ_TOKEN`, provisioned with the same value in the FCR Worker and SolContinuity server runtime. It is hard-scoped to project slug `solcontinuity` and exposes only `fcr_get_current_truth`. The response carries minimized pending TruthWeaver receipts from the FCR evidence ledger, including attach-time claim revision, evidence ID, source fingerprint, research status, freshness and observation time. SolContinuity compares receipt history per claim; it does not receive raw research or any mutation/approval capability. An absent dedicated token returns unavailable and never falls back to the portfolio-wide compatibility token.
 
 ## In-app Control Room MCP Hub boundary
 
