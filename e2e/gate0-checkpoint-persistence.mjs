@@ -9,7 +9,7 @@ import { pathToFileURL } from 'node:url';
 
 const BASE = '13faa6a6472ec3ff03936b15160ccce3c400d69c';
 const PROTOCOL = '2026-07-28';
-const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs'];
+const paths = ['e2e/gate0-checkpoint-persistence.mjs', 'e2e/gate0-checkpoint-persistence.test.mjs', 'src/lib/supabaseProjectIdentity.ts', 'src/lib/supabaseClient.ts', 'src/lib/__tests__/supabaseProjectIdentity.test.ts', 'scripts/gate0/preflight.sh', '.env.gate0.example'];
 const canonical = (v) => Array.isArray(v) ? v.map(canonical) : v && typeof v === 'object' ? Object.fromEntries(Object.keys(v).sort((a,b) => a.localeCompare(b)).map(k => [k, canonical(v[k])])) : v;
 const hash = (v) => createHash('sha256').update(JSON.stringify(canonical(v))).digest('hex');
 
@@ -18,6 +18,22 @@ export function requireLocalDatabase(url, env, allow) {
   assert.equal(allow, 'true', 'Gate 0 requires explicit local Supabase opt-in');
   assert.ok(url === 'http://127.0.0.1:54321' || url === 'http://127.0.0.1:54321/', 'Only the local C1 Supabase API is permitted');
   return 'http://127.0.0.1:54321';
+}
+
+export function selectGate0Database(env) {
+  if (env.FCR_GATE0_MODE === 'C3') {
+    assert.equal(env.NODE_ENV, 'test');
+    const ref = env.FCR_GATE0_TEST_PROJECT_REF;
+    assert.match(ref ?? '', /^[a-z0-9]{20}$/);
+    assert.notEqual(ref, 'oojzfmmywbvficgybaxd', 'C3 requires a separate database; production remains authorized for normal runtime');
+    const origin = 'https://' + ref + '.supabase.co';
+    assert.ok(env.SUPABASE_URL === origin || env.SUPABASE_URL === origin + '/', 'C3 must use the exact selected test project');
+    assert.notEqual(env.SUPABASE_ALLOW_LOCAL, 'true', 'C3 and C1 options cannot be mixed');
+    return { origin, mode: 'C3' };
+  }
+  assert.ok(env.FCR_GATE0_MODE === undefined || env.FCR_GATE0_MODE === 'C1', 'Unknown Gate 0 mode');
+  assert.equal(env.FCR_GATE0_TEST_PROJECT_REF, undefined, 'C1 cannot use a cloud test ref');
+  return { origin: requireLocalDatabase(env.SUPABASE_URL, env.NODE_ENV, env.SUPABASE_ALLOW_LOCAL), mode: 'C1' };
 }
 
 export function validateToolReceipt(result, name, projectId, args) {
@@ -94,9 +110,9 @@ export async function prove({ projectId, destinationOperator, input, call, readR
 
 async function main() {
   const e = process.env;
-  const db = requireLocalDatabase(e.SUPABASE_URL, e.NODE_ENV, e.SUPABASE_ALLOW_LOCAL);
+  const { origin: db, mode } = selectGate0Database(e);
   assert.equal(e.FCR_GATE0_CONFIRM_ISOLATED, 'true', 'Explicit isolation confirmation required');
-  assert.ok(e.SUPABASE_SERVICE_ROLE_KEY && e.SUPABASE_PUBLISHABLE_KEY && e.FCR_GATE0_OAUTH_TOKEN, 'Local DB credentials and founder-bound OAuth required');
+  assert.ok(e.SUPABASE_SERVICE_ROLE_KEY && e.SUPABASE_PUBLISHABLE_KEY && e.FCR_GATE0_OAUTH_TOKEN, 'Selected test DB credentials and founder-bound OAuth required');
   const git = (...args) => execFileSync('git', args, { encoding: 'utf8', stdio: ['ignore','pipe','pipe'] }).trim();
   assert.match(git('remote','get-url','origin'), /^(https:\/\/github\.com\/jussray\/founder-control-room(?:\.git)?|git@github\.com:jussray\/founder-control-room\.git)$/);
   assert.equal(git('ls-remote','--exit-code','origin','refs/heads/main').split(/\s+/)[0], BASE, 'main changed; re-verify');
@@ -104,8 +120,12 @@ async function main() {
   assert.equal(git('status','--porcelain','--untracked-files=no'), '', 'tracked checkout is dirty');
   assert.equal(git('merge-base',BASE,head), BASE);
   assert.ok(git('diff','--name-only',BASE,head).split('\n').every(p => !p || paths.includes(p)), 'non-test changes since baseline');
-  execFileSync('docker',['ps'], {stdio:'ignore'});
-  execFileSync('supabase',['--version'], {stdio:'ignore'});
+  if (mode === 'C1') {
+    execFileSync('docker',['ps'], {stdio:'ignore'});
+    execFileSync('supabase',['--version'], {stdio:'ignore'});
+  }
+  assert.equal(e.FCR_REMOTE_MCP_OAUTH_ISSUER, db + '/auth/v1', 'OAuth issuer must match selected database');
+  assert.ok(e.FCR_REMOTE_MCP_OAUTH_CLIENT_IDS && e.FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP, 'Explicit approved OAuth client and operator mapping required');
   const projectId = e.FCR_GATE0_PROJECT_SLUG || 'founder-control-room';
   const destinationOperator = e.FCR_GATE0_DESTINATION || 'codex';
   const taskId = 'gate0-' + randomUUID();
@@ -113,7 +133,7 @@ async function main() {
     const u = new URL('/rest/v1/'+table,db);
     for(const [k,v] of Object.entries(params)) u.searchParams.set(k,v);
     const r = await fetch(u,{redirect:'error',headers:{apikey:e.SUPABASE_SERVICE_ROLE_KEY,Authorization:'Bearer '+e.SUPABASE_SERVICE_ROLE_KEY,Accept:'application/json'},signal:AbortSignal.timeout(15000)});
-    assert.ok(r.ok, 'local DB read failed: '+r.status);
+    assert.ok(r.ok, 'Selected test DB read failed: '+r.status);
     const result = await r.json(); assert.ok(Array.isArray(result)); return result;
   };
   const projects = await rest('projects',{select:'id,repo_identifier',slug:'eq.'+projectId});
@@ -122,7 +142,7 @@ async function main() {
   const now = Date.now();
   const input = { sourceMode:'chat',taskId,intentRef:'fcr:intents/gate0-persistence',contextRefs:['github:commit-readback'],completedSteps:[],remainingStepIds:['verify'],nextActionRef:'fcr:actions/verify',pendingDecisionRefs:[],observation:{source:'chatgpt',projectSlug:projectId,repositoryFullName:'jussray/founder-control-room',targetBranch:'main',targetSha:BASE,prNumber:null,baseSha:null,headSha:null,scopeFingerprint:null,proofFingerprint:null,reviewFingerprint:null,providerFingerprint:null,runtimeFingerprint:null,authorityFingerprint:null,evidenceRefs:['github:commit-readback'],observedAt:new Date(now).toISOString(),expiresAt:new Date(now+3600000).toISOString(),predecessorFingerprint:null} };
   const dir = mkdtempSync(join(tmpdir(),'fcr-gate0-'));
-  const emit = (step, proof) => writeFileSync(join(dir,step+'.json'),JSON.stringify({step,taskId,head,baseline:BASE,proof},null,2),{mode:0o600,flag:'wx',flush:true});
+  const emit = (step, proof) => writeFileSync(join(dir,step+'.json'),JSON.stringify({step,taskId,head,baseline:BASE,mode,databaseOrigin:db,proof},null,2),{mode:0o600,flag:'wx',flush:true});
   const { createServer } = await import('../src/http/server.ts');
   const app = createServer();
   const server = await new Promise((resolve,reject)=>{const s=app.listen(0,'127.0.0.1',()=>resolve(s));s.once('error',reject);});
@@ -137,7 +157,7 @@ async function main() {
     emit('rpc-'+requestId,{name,localRequestHash:hash(args),localDataHash:hash(data),receipt:result.receipt,governanceBoundary:result.governanceBoundary});
     return data;
   };
-  try { await prove({projectId,destinationOperator,input,call,readRows,emit}); emit('summary',{status:'PASS',scope:'local C1 checkpoint persistence only',productionVerified:false}); console.log('Gate 0 C1 PASS; receipts: '+dir); }
+  try { await prove({projectId,destinationOperator,input,call,readRows,emit}); emit('summary',{status:'PASS',scope:mode+' isolated checkpoint persistence only',productionVerified:false}); console.log('Gate 0 '+mode+' PASS; receipts: '+dir); }
   catch { process.exitCode=1;
     try { emit('failure',{status:'FAILED_OR_AMBIGUOUS',requiresReadback:true,productionVerified:false}); } catch { /* preserve existing receipts */ }
     console.error('Gate 0 FAILED; preserve partial receipts at '+dir+'; do not blindly retry'); }
