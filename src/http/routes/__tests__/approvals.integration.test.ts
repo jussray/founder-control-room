@@ -1127,3 +1127,29 @@ describe('POST /:missionId/patch — founder read/write/edit on a sandbox branch
     expect(res.body.warning).toMatch(/could not be re-pinned/);
   });
 });
+
+describe('Codex proposal-only approval boundary', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authSuccess();
+    supabaseMock.from.mockImplementation((table:string) => {
+      if (table === 'founder_users') return founderUsersRow();
+      if (table === 'missions') return {select:()=>({eq:()=>({single:()=>Promise.resolve({data:{id:MISSION_ID,project_id:PROJECT_ID,status:'in_review',branch_ref:'mission/test',policy_snapshot:{source:'codex_pr_review', authority:'proposal_only', mutation_authorized:false}},error:null})})})};
+      throw new Error('unexpected post-hold table '+table);
+    });
+  });
+  it.each([
+    ['run-proof-gate',{gateId:'merge',evidence:validEvidence}],
+    ['execute',{actionType:'create_branch',idempotencyKey:'proposal-branch'}],
+    ['execute',{actionType:'merge',idempotencyKey:'proposal-merge'}],
+    ['patch',{message:'patch',changes:[{path:'src/example.ts',content:'example'}],idempotencyKey:'proposal-patch'}],
+  ] as const)('holds %s before proof or repository mutation', async (suffix,body) => {
+    const response=await request(buildApp()).post(`/approvals/${MISSION_ID}/${suffix}`).set('Authorization',BEARER).send(body);
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('CODEX_PROPOSAL_EVIDENCE_REQUIRED');
+    expect(mockControllerRun).not.toHaveBeenCalled();
+    expect(mockCreateBranch).not.toHaveBeenCalled();
+    expect(mockCommitPatch).not.toHaveBeenCalled();
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+});

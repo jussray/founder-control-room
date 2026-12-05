@@ -151,3 +151,9 @@ describe('FCR standing command and OS registry', () => {
     expect(decision.standingCommandIds).toContain('plan');
   });
 });
+
+  it('registers a composable non-authorizing economy command', () => {
+    const result = routeFcrStandingCommands('/brokefounder/ultrathink/devil/godmode', 'write');
+    expect(result.explicitCommandIds).toEqual(expect.arrayContaining(['brokefounder','ultrathink','devil','godmode']));
+    expect(FCR_STANDING_COMMAND_REGISTRY.find(entry => entry.id === 'brokefounder')).toMatchObject({kind:'control', mayExecute:false});
+  });
