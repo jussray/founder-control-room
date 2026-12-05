@@ -117,7 +117,7 @@ returns trigger
 language plpgsql
 security invoker
 set search_path = public
-as $
+as $legacy_workspace$
 begin
   if new.workspace_id is null
      and new.slug in ('truth-compass', 'truth-weaver') then
@@ -134,7 +134,7 @@ begin
 
   return new;
 end;
-$;
+$legacy_workspace$;
 
 drop trigger if exists projects_known_legacy_workspace_bridge on public.projects;
 create trigger projects_known_legacy_workspace_bridge
