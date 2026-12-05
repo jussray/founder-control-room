@@ -31,17 +31,29 @@ import {
   type ControlRoomWorkerEnv,
 } from './handler.js';
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
+import { makeSupabaseClient } from '../lib/supabaseClient.js';
+import { createScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 
 export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
 validateWorkerEnv(env);
+
+const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(
+  makeSupabaseClient({
+    SUPABASE_URL: env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+  }),
+);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
 // Pass the optional service binding explicitly; do not rely on process.env population.
 app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
-app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI }));
+app.use(createExpressApp({
+  chiefAiBinding: env.CHIEF_AI,
+  scheduledFailureReceiptStore,
+}));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
 
