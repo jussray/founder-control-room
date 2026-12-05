@@ -68,60 +68,14 @@ jobs:
           s = p.read_text()
           def set_section(section, values):
               global s
-              pattern = r'(?m)^\[' + re.escape(section) + r'\]\s*
-        shell: bash
-        run: |
-          set -euo pipefail
-          test -f supabase/config.toml
-          if ! supabase start > "$RUNNER_TEMP/awareness-start.log" 2>&1; then
-            echo 'BLOCKED: local startup or canonical migration replay failed'
-            grep -E '^Applying migration [A-Za-z0-9_.-]+\.sql' "$RUNNER_TEMP/awareness-start.log" | tail -8 || true
-            exit 1
-          fi
-          echo 'Isolated stack started'
-      - name: Apply candidate only to disposable database and run real witness
-        run: node scripts/awareness/phase1-local-witness.mjs
-      - name: Lint local schema
-        run: supabase db lint --local --fail-on error
-      - name: Stop disposable stack
-        if: always()
-        shell: bash
-        run: |
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ -f supabase/config.toml ]; then
-            supabase stop >/dev/null 2>&1 || true
-          fi
-
+              pattern = r'(?m)^\[' + re.escape(section) + r'\]\s*$'
               match = re.search(pattern, s)
               if match:
                   tail = re.search(r'(?m)^\[', s[match.end():])
                   end = match.end() + tail.start() if tail else len(s)
                   body = s[match.end():end]
                   for key, value in values.items():
-                      body = re.sub(r'(?m)^\s*' + re.escape(key) + r'\s*=.*
-        shell: bash
-        run: |
-          set -euo pipefail
-          if [ ! -f supabase/config.toml ]; then
-            supabase init
-          fi
-          if ! supabase start > "$RUNNER_TEMP/awareness-start.log" 2>&1; then
-            echo 'BLOCKED: local startup or canonical migration replay failed'
-            grep -E '^Applying migration [A-Za-z0-9_.-]+\.sql' "$RUNNER_TEMP/awareness-start.log" | tail -8 || true
-            exit 1
-          fi
-          echo 'Isolated stack started'
-      - name: Apply candidate only to disposable database and run real witness
-        run: node scripts/awareness/phase1-local-witness.mjs
-      - name: Lint local schema
-        run: supabase db lint --local --fail-on error
-      - name: Stop disposable stack
-        if: always()
-        shell: bash
-        run: |
-          if [ "$RUNNER_ENVIRONMENT" = github-hosted ] && [ -f supabase/config.toml ]; then
-            supabase stop >/dev/null 2>&1 || true
-          fi
-, '', body)
+                      body = re.sub(r'(?m)^\s*' + re.escape(key) + r'\s*=.*$', '', body)
                   s = s[:match.end()] + '\n' + '\n'.join(f'{k} = {v}' for k, v in values.items()) + '\n' + body + '\n' + s[end:]
               else:
                   s += '\n[' + section + ']\n' + '\n'.join(f'{k} = {v}' for k, v in values.items()) + '\n'
@@ -139,9 +93,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          if [ ! -f supabase/config.toml ]; then
-            supabase init
-          fi
+          test -f supabase/config.toml
           if ! supabase start > "$RUNNER_TEMP/awareness-start.log" 2>&1; then
             echo 'BLOCKED: local startup or canonical migration replay failed'
             grep -E '^Applying migration [A-Za-z0-9_.-]+\.sql' "$RUNNER_TEMP/awareness-start.log" | tail -8 || true
