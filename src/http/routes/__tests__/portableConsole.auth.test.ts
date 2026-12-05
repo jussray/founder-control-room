@@ -1,7 +1,21 @@
 import express from "express";
 import request from "supertest";
-import { describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const { mockGetUser } = vi.hoisted(() => ({ mockGetUser: vi.fn() }));
+
+vi.mock("../../../lib/supabaseAuthClient.js", () => ({
+  supabaseAuth: { auth: { getUser: mockGetUser } },
+}));
+vi.mock("../../../lib/supabaseClient.js", () => ({
+  supabase: { from: vi.fn(), rpc: vi.fn() },
+}));
+
 import { portableConsoleRouter } from "../portableConsole.js";
+
+beforeEach(() => {
+  vi.clearAllMocks();
+});
 
 describe("portable console router authorization", () => {
   it("fails closed when mounted without a host-level founder middleware", async () => {
@@ -15,5 +29,6 @@ describe("portable console router authorization", () => {
 
     expect(response.status).toBe(401);
     expect(response.body).toEqual({ error: "Founder session required" });
+    expect(mockGetUser).not.toHaveBeenCalled();
   });
 });
