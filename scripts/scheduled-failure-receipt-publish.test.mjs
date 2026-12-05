@@ -34,3 +34,14 @@ test('blocked disposition does not request OIDC or call FCR',async()=>{
   assert.deepEqual(result,{persisted:false,reason:'non_persistable_disposition'});
   assert.equal(calls,0);
 });
+test('Worker persistence uses explicit Supabase bindings instead of ambient Node env',()=>{
+  const worker=readFileSync(new URL('../src/worker/cf-entry.ts',import.meta.url),'utf8');
+  const server=readFileSync(new URL('../src/http/server.ts',import.meta.url),'utf8');
+  const store=readFileSync(new URL('../src/lib/scheduledFailureReceiptStore.ts',import.meta.url),'utf8');
+  assert.match(worker,/createScheduledFailureReceiptStore/);
+  assert.match(worker,/makeSupabaseClient\(\{[\s\S]*SUPABASE_URL:\s*env\.SUPABASE_URL[\s\S]*SUPABASE_SERVICE_ROLE_KEY:\s*env\.SUPABASE_SERVICE_ROLE_KEY/);
+  assert.match(worker,/scheduledFailureReceiptStore,/);
+  assert.match(server,/scheduledFailureReceiptStore\?: ScheduledFailureReceiptStore/);
+  assert.match(server,/createScheduledFailureReceiptIngestHandler\(\{[\s\S]*store:\s*options\.scheduledFailureReceiptStore/);
+  assert.match(store,/export function createScheduledFailureReceiptStore/);
+});
