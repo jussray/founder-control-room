@@ -18,6 +18,14 @@ export interface ExternalUseCandidate {
   evidenceUrl: string;
   externalOwner?: string;
   externalRepository?: string;
+  externalActor?: string;
+  externalCodePath?: string;
+  externalCommitSha?: string;
+  externalCommitUrl?: string;
+  externalPackageName?: string;
+  externalPackageVersion?: string;
+  sourceEventAt?: string;
+  relationship?: string;
   title: string;
   evidenceSummary: string;
   discoveryQuery: string;
