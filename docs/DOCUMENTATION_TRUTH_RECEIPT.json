@@ -307,7 +307,8 @@
         "`README.md` must describe Chief ruleset handling as trusted read-only observation plus fingerprint-bound reconciliation planning, including candidate ProofMode producer binding, zero desired bypass actors, strict freshness, pre-merge deployment removal, post-merge production-proof obligations, and the explicit non-authorizing provider-mutation boundary.",
         "`README.md` must state that the StoryEngine peer `1730f316b74bdb9b638312c57987dc2897953948` transition changes runtime code and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
         "`README.md` must state that the StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287` transition is receipt-only and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
-        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed."
+        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed.",
+        "Cloudflare external-state claims require independent read-only provider evidence and do not authorize deployment or Access mutation."
       ]
     },
     {
@@ -336,7 +337,8 @@
       "claims": [
         "`docs/CLOUDFLARE_REASONING.md` must require FCR provider-held Worker binding names to pass the canonical Deploy membrane without treating source, binding-name presence, CI, or Playwright as proof of downstream provider activation or business outcomes.",
         "`docs/CLOUDFLARE_REASONING.md` must keep review-email Worker/managed-route deployment, provider route readback, zone subaddressing state, and runtime email invocation as distinct evidence planes; Wrangler 4.113+ may reconcile the literal `review@foundercontrolroom.org` Worker route without making provider readback or runtime proof implicit.",
-        "`docs/CLOUDFLARE_REASONING.md` must require structured Wrangler deploy telemetry to preserve completed Worker mutation truth when a later Email Routing reconciliation step exits nonzero; post-deploy failure must never be collapsed into provider_deploy_succeeded=false."
+        "`docs/CLOUDFLARE_REASONING.md` must require structured Wrangler deploy telemetry to preserve completed Worker mutation truth when a later Email Routing reconciliation step exits nonzero; post-deploy failure must never be collapsed into provider_deploy_succeeded=false.",
+        "Cloudflare reasoning must keep provider readback secret-value-free, observational only, and fail closed on UNKNOWN or drift."
       ]
     },
     {
@@ -728,7 +730,8 @@
     {
       "path": ".github/workflows/control-room-test-ledger.yml",
       "claims": [
-        "`.github/workflows/control-room-test-ledger.yml` must protect non-PR evidence from supersession and only cancel obsolete PR runs, retain all existing source and runtime checks, and must never treat a canceled predecessor as passing current exact-head proof."
+        "`.github/workflows/control-room-test-ledger.yml` must protect non-PR evidence from supersession and only cancel obsolete PR runs, retain all existing source and runtime checks, and must never treat a canceled predecessor as passing current exact-head proof.",
+        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, and never turn missing provider evidence into passing proof."
       ]
     },
     {
@@ -764,7 +767,8 @@
     {
       "path": "scripts/control-room-test-ledger.mjs",
       "claims": [
-        "`scripts/control-room-test-ledger.mjs` must select the newest exact-SHA check attempt by check-run identity instead of completion timestamp and fail closed on incomplete or duplicated GitHub check-run enumeration; its observational ledger cannot authorize merge."
+        "`scripts/control-room-test-ledger.mjs` must select the newest exact-SHA check attempt by check-run identity instead of completion timestamp and fail closed on incomplete or duplicated GitHub check-run enumeration; its observational ledger cannot authorize merge.",
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false."
       ]
     },
     {
@@ -1641,6 +1645,24 @@
       ]
     },
     {
+      "path": "scripts/observe-cloudflare-runtime-state.mjs",
+      "claims": [
+        "Cloudflare runtime observation must query the exact Worker, binding types, required secret names and cron using read-only provider calls without reading or logging secret values or inferring state from local config."
+      ]
+    },
+    {
+      "path": "scripts/required-gate-evidence.mjs",
+      "claims": [
+        "Required-gate evidence must read provider ruleset and exact-head check state and classify missing or skipped evidence as unknown/blocked, never implicit success."
+      ]
+    },
+    {
+      "path": "scripts/control-room-runtime-state.mjs",
+      "claims": [
+        "Runtime-state evidence must distinguish repository configuration from independently observed Cloudflare state and refuse external revalidation when provider readback is absent, stale or drifted."
+        ]
+      },
+      {
       "path": "scripts/verify-documentation-truth.mjs",
       "claims": [
         "`scripts/verify-documentation-truth.mjs` must classify `.ai/skills/ultrathink-devil/SKILL.md`, `skills/ultrathink-devil/SKILL.md`, and `.claude/skills/ultrathink/SKILL.md` as truth-governance-sensitive so changes to any canonical ULTRATHINK entrypoint require same-range README, truth-decay audit, and fresh path-bound receipt invariants."

@@ -408,3 +408,7 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+### Provider-only exact state observability (#985)
+
+Cloudflare binding names, secret presence, scheduled handler, version/Worker identity and provider readback are compared without leaking credential values. UNKNOWN, drift or omitted observations block a truthful clean-state claim. Explicit external-state events may invoke the read-only proof; a separate recurring cron remains held for explicit authorization and cost review. Neither source tests nor a readback receipt authorize a Worker deployment or protected Access policy mutation.
