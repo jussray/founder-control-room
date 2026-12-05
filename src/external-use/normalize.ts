@@ -378,7 +378,7 @@ export function renderExternalUseDigest(options: {
   warnings?: string[];
 }): { subject: string; html: string; text: string } {
   const incomplete = Boolean(options.warnings?.length);
-  const coverageNotice = "Coverage incomplete: results reflect available evidence only; zero tracked results do not establish absence of external use.";
+  const coverageNotice = "Coverage incomplete: one or more public evidence providers did not return a complete result.";\n  const scopeNotice = "Scope: public evidence only. Private or unindexed use is not observable; zero tracked results do not establish absence of external use.";
   const subject = "[Founder Control Room] External code-use ledger: " + options.newItemCount +
     " new / " + options.items.length + " tracked" + (incomplete ? " [COVERAGE INCOMPLETE]" : "");
   const warningText = options.warnings?.length
@@ -433,7 +433,7 @@ export function renderExternalUseDigest(options: {
       "<p>Generated " + escapeHtml(options.generatedAt) + " · " + options.newItemCount +
       " new · " + options.items.length + " tracked</p>" +
       warnings +
-      (incomplete ? "<p><strong>" + escapeHtml(coverageNotice) + "</strong></p>" : "") +
+      "<p>" + escapeHtml(scopeNotice) + "</p>" +\n      (incomplete ? "<p><strong>" + escapeHtml(coverageNotice) + "</strong></p>" : "") +
       htmlItems + "</body></html>",
   };
 }
