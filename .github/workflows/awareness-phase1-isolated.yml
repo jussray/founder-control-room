@@ -28,8 +28,19 @@ jobs:
           set -euo pipefail
           test "$RUNNER_ENVIRONMENT" = github-hosted
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
-          git merge-base --is-ancestor 481815792404fccd70790c63c97f5528f05522aa "$GITHUB_SHA"
-          printf 'candidate=%s\n' "$GITHUB_SHA"
+          refs="$(git ls-remote --exit-code origin refs/heads/main "$GITHUB_REF")"
+          live_main="$(awk '$2 == "refs/heads/main" {print $1}' <<< "$refs")"
+          live_candidate="$(awk -v ref="$GITHUB_REF" '$2 == ref {print $1}' <<< "$refs")"
+          if [[ "$live_candidate" != "$GITHUB_SHA" ]]; then
+            echo 'BLOCKED: witness branch moved before verification'
+            exit 1
+          fi
+          if ! [[ "$live_main" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$live_main" "$GITHUB_SHA"; then
+            echo 'BLOCKED: candidate does not contain current main'
+            exit 1
+          fi
+          printf 'FCR_AWARENESS_EXPECTED_MAIN_SHA=%s\n' "$live_main" >> "$GITHUB_ENV"
+          printf 'candidate=%s\nlive_main=%s\n' "$GITHUB_SHA" "$live_main"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
@@ -39,7 +50,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Verify authenticated MCP scope and build packaging
         run: |
-          npx --no-install vitest run src/mcp/externalTools.awareness.test.ts src/mcp/externalTools.continuation.test.ts src/http/routes/__tests__/remoteReadMcp.test.ts
+          npx --no-install vitest run src/mcp/externalTools.awareness.test.ts src/mcp/externalTools.continuation.test.ts src/http/routes/__tests__/remoteReadMcp.test.ts src/events/__tests__/inbox.test.ts
           npm run build
           node --input-type=module -e "await import('./dist/awareness/read-window.mjs')"
       - name: Use existing Supabase CLI pin
