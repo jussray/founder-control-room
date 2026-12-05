@@ -100,11 +100,13 @@ export function verifyRemediation(row, history, index) {
   if (!row.candidate) return 'UNVERIFIED_REMEDIATION no candidate SHA';
   const successorIndex = history.findIndex((h, i) => i > index && h.sha === row.candidate);
   if (successorIndex < 0) return `UNVERIFIED_REMEDIATION candidate ${row.candidate.slice(0, 12)} is not a later PR commit`;
-  const green = history[successorIndex].runs.some(r => r.name === row.name && r.conclusion === 'success');
+  const green = history[successorIndex].runs.some(r => r.head_sha === row.candidate && r.name === row.name && r.conclusion === 'success');
   return green ? null : `UNVERIFIED_REMEDIATION no successful ${row.name} run on ${row.candidate.slice(0, 12)}`;
 }
 
 export function auditAllCommits(rows, history) {
+  // Never allow a run supplied under the wrong commit identity to affect evidence.
+  history = history.map(({ sha, runs }) => ({ sha, runs: runs.filter(run => run.head_sha === sha) }));
   const errors = [];
   const report = [];
   const seenShas = new Set();
@@ -193,9 +195,9 @@ async function main() {
   let report = [];
   let summary = { currentHeadSha: null, currentHeadObservation: 'UNKNOWN_NOT_OBSERVED', requiredCheckReadinessProven: false, productionReadinessProven: false };
   let errors = [...rowErrors];
-  if (inScope) {
+  {
     const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token);
-    errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
+    if (inScope) errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
     const commits = await allPages(`/repos/${repo}/pulls/${pr}/commits`, token);
     if (!commits.length) throw new Error('PR commit list empty; fail closed');
     const history = [];
@@ -205,20 +207,22 @@ async function main() {
       const runs = await allPages(`/repos/${repo}/actions/runs?head_sha=${sha}`, token);
       history.push({ sha, runs: runs.filter(r => r.head_sha === sha) });
     }
-    const observed = auditAllCommits(rows, history);
+    // Other PRs receive live observations, never a borrowed historical ledger.
+    if (history.at(-1)?.sha !== pull.head?.sha) throw new Error('PR head moved during historical observation');
+    const observed = auditAllCommits(inScope ? rows : [], history);
     report = observed.report;
     summary = observed.summary;
     errors.push(...observed.errors);
   }
   const classification = classifyHistoricalCoverage(errors);
-  const state = !inScope && !classification.integrityErrors.length
-    ? 'NOT_APPLICABLE' : classification.state;
+  const state = !inScope && classification.state === 'RECONCILED_SNAPSHOT'
+    ? 'OBSERVATION_ONLY' : classification.state;
   const receipt = {
     contract: 'fcr/historical-ci-observation@v1',
     repository: repo,
     pullRequest: Number(pr),
     ledgerPullRequest: ledgerPr,
-    auditScope: inScope ? 'LEDGER_OWNER' : 'OTHER_PR',
+    auditScope: inScope ? 'LEDGER_OWNER' : 'CURRENT_PR_OBSERVATION',
     recordedAt: new Date().toISOString(),
     status: state,
     evidenceComplete: inScope && classification.complete,
@@ -246,7 +250,7 @@ async function main() {
     appendFileSync(process.env.GITHUB_STEP_SUMMARY,
       '### Historical CI evidence: ' + state + '\n'
       + '- Ledger owner: PR #' + ledgerPr + '; checked PR: #' + pr + '\n'
-      + '- Scope: ' + (inScope ? 'owning PR; live audit' : 'other PR; recorded-row structure only') + '\n'
+      + '- Scope: ' + (inScope ? 'owning PR; live audit' : 'current PR; live observations without borrowing the legacy ledger') + '\n'
       + '- Unrecorded failures/cancellations: ' + classification.unrecorded.length + '\n'
       + '- Invalid/contradicted ledger claims: ' + classification.integrityErrors.length + '\n'
       + '- Full immutable run observation: ci-historical-accountability artifact\n'

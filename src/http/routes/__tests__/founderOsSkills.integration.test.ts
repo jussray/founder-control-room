@@ -581,3 +581,38 @@ describe('GET /founder-os/security-skills/catalog', () => {
     expect(response.status).toBe(404);
   });
 });
+
+describe('POST /founder-os/compete/compare', () => {
+  const run = (costMicros = 10) => ({
+    workloadHash: 'a'.repeat(64),
+    cases: [{ id: 'one', passed: true, durationMs: 100, costMicros }],
+  });
+  it('requires the existing founder authentication boundary', async () => {
+    mockGetUser.mockResolvedValue({ data: { user: null }, error: { message: 'missing' } });
+    const result = await request(buildApp()).post('/founder-os/compete/compare')
+      .send({ baseline: run(), candidate: run(5) });
+    expect(result.status).toBe(401);
+  });
+  it('compares supplied measurements without claiming verified evidence or execution authority', async () => {
+    founderSession();
+    const result = await request(buildApp()).post('/founder-os/compete/compare')
+      .set('Authorization', BEARER).send({ baseline: run(), candidate: run(5) });
+    expect(result.status).toBe(200);
+    expect(result.headers['cache-control']).toContain('no-store');
+    expect(result.body).toMatchObject({ costReduction: 0.5, evidenceStatus: 'supplied-unverified', executionAllowed: false });
+  });
+  it('rejects extra fields, duplicate cases, mismatched workloads and invalid metrics', async () => {
+    founderSession();
+    for (const body of [
+      { baseline: run(), candidate: run(), execute: true },
+      { baseline: run(), candidate: { ...run(), evidenceStatus: 'verified' } },
+      { baseline: run(), candidate: { ...run(), cases: [...run().cases, ...run().cases] } },
+      { baseline: run(), candidate: { ...run(), workloadHash: 'b'.repeat(64) } },
+      { baseline: run(), candidate: run(-1) },
+    ]) {
+      const result = await request(buildApp()).post('/founder-os/compete/compare')
+        .set('Authorization', BEARER).send(body);
+      expect(result.status).toBe(400);
+    }
+  });
+});
