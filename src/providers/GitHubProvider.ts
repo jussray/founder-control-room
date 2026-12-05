@@ -9,6 +9,7 @@ import type {
   RepositoryRef,
   VerificationSignal,
   VerificationSignalStatus,
+  WorkflowAttemptObservation,
   ReviewSignal,
   ReviewSignalState,
   PullRequestReviewContext,
@@ -217,6 +218,67 @@ export class GitHubProvider implements RepositoryProvider {
       this.octokit.actions.listWorkflowRunArtifacts({owner,repo,run_id:runId,per_page:100}),
     ]);
     return verifyCodexRepairArtifact(finding,runId,run.data,jobs.data,artifacts.data);
+  }
+
+  async readWorkflowAttempt(
+    projectId: string,
+    runId: string,
+    runAttempt: number,
+  ): Promise<WorkflowAttemptObservation> {
+    const { owner, repo } = this.locate(projectId);
+    if (!/^[1-9]\d*$/.test(runId)) {
+      throw new Error('GitHubProvider: workflow run id must be a positive integer');
+    }
+    if (!Number.isSafeInteger(runAttempt) || runAttempt <= 0) {
+      throw new Error('GitHubProvider: workflow run attempt must be a positive integer');
+    }
+    const numericRunId = Number(runId);
+    if (!Number.isSafeInteger(numericRunId)) {
+      throw new Error('GitHubProvider: workflow run id exceeds the safe integer range');
+    }
+
+    const [{ data: run }, { data: jobsPage }] = await Promise.all([
+      this.octokit.actions.getWorkflowRunAttempt({
+        owner,
+        repo,
+        run_id: numericRunId,
+        attempt_number: runAttempt,
+      }),
+      this.octokit.actions.listJobsForWorkflowRunAttempt({
+        owner,
+        repo,
+        run_id: numericRunId,
+        attempt_number: runAttempt,
+        per_page: 100,
+        filter: 'all',
+      }),
+    ]);
+
+    const jobs = jobsPage.jobs.map((job) => ({
+      id: String(job.id),
+      name: String(job.name ?? '').slice(0, 255),
+      status: String(job.status ?? 'unknown').slice(0, 64),
+      conclusion: job.conclusion == null ? null : String(job.conclusion).slice(0, 64),
+      steps: (job.steps ?? []).map((step) => ({
+        number: Number(step.number),
+        name: String(step.name ?? '').slice(0, 255),
+        status: String(step.status ?? 'unknown').slice(0, 64),
+        conclusion: step.conclusion == null ? null : String(step.conclusion).slice(0, 64),
+      })),
+    }));
+
+    return {
+      runId: String(run.id),
+      runAttempt: Number(run.run_attempt ?? runAttempt),
+      name: String(run.name ?? '').slice(0, 255),
+      event: String(run.event ?? '').slice(0, 64),
+      status: String(run.status ?? 'unknown').slice(0, 64),
+      conclusion: run.conclusion == null ? null : String(run.conclusion).slice(0, 64),
+      headSha: String(run.head_sha ?? '').toLowerCase(),
+      headBranch: run.head_branch == null ? null : String(run.head_branch).slice(0, 255),
+      jobEvidenceComplete: Number(jobsPage.total_count ?? jobs.length) === jobs.length,
+      jobs,
+    };
   }
 
   async listReviewSignals(
