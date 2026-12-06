@@ -340,3 +340,18 @@ test('historical main release audit uses full commit history and cannot replace 
   assert.match(workflow, /node scripts\/verify-main-release-ratification-extension\.mjs/);
   assert.match(workflow, /node --test scripts\/verify-main-release-provenance\.node-test\.mjs/);
 });
+
+test('provenance defers associated PR reads until supersession and retains a non-authorizing failure receipt', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
+  const supersession = workflow.indexOf('- name: Classify superseded push run');
+  const lookup = workflow.indexOf('commits/${TARGET_SHA}/pulls');
+  const receipt = workflow.indexOf('- name: Retain incomplete provenance receipt');
+  const upload = workflow.indexOf('- name: Upload provenance receipt');
+  assert.ok(supersession >= 0 && lookup > supersession);
+  assert.ok(receipt >= 0 && upload > receipt);
+  const fallback = workflow.slice(receipt, upload);
+  assert.match(fallback, /ok: false/);
+  assert.match(fallback, /enforced: false/);
+  assert.match(fallback, /exit 1/);
+  assert.ok(workflow.includes('[[ "$current_main_sha" =~ ^[0-9a-f]{40}$ ]]'));
+});
