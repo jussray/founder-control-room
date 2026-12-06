@@ -257,14 +257,17 @@ function configuredRepositoryProvider(
 }
 
 function readStoryEnginePeerPin(workflowSource: string): { sha: string; ref: string } {
-  const shaMatch = workflowSource.match(/^\s*STORYENGINE_PEER_SHA:\s*([0-9a-f]{40})\s*$/im);
-  const refMatch = workflowSource.match(/^\s*STORYENGINE_PEER_REF:\s*(\S+)\s*$/im);
+  const shaDeclarations = [...workflowSource.matchAll(/^[ \t]*STORYENGINE_PEER_SHA[ \t]*:/gim)];
+  const refDeclarations = [...workflowSource.matchAll(/^[ \t]*STORYENGINE_PEER_REF[ \t]*:/gim)];
+  const shaMatch = workflowSource.match(/^[ \t]*STORYENGINE_PEER_SHA:[ \t]*([0-9a-f]{40})[ \t]*\r?$/im);
+  const refMatch = workflowSource.match(/^[ \t]*STORYENGINE_PEER_REF:[ \t]*(\S+)[ \t]*\r?$/im);
   const sha = lower(shaMatch?.[1]);
   const ref = text(refMatch?.[1]);
 
-  if (!FULL_SHA.test(sha) || ref !== STORYENGINE_CANONICAL_REF) {
+  if (shaDeclarations.length !== 1 || refDeclarations.length !== 1 ||
+      !FULL_SHA.test(sha) || /^0+$/.test(sha) || ref !== STORYENGINE_CANONICAL_REF) {
     throw new Error(
-      'StoryEngine peer freshness gate blocked: exact candidate requires valid SHA and refs/heads/main; arbitrary peer refs are not trusted.',
+      'StoryEngine peer freshness gate blocked: exact candidate requires one valid nonzero SHA and one refs/heads/main declaration; ambiguous pins and arbitrary peer refs are not trusted.',
     );
   }
   return { sha, ref };
