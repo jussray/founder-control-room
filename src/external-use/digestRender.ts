@@ -44,7 +44,8 @@ export function toUseFinding(item: ExternalUseDigestItem): UseFinding {
   const method: DetectMethod = /^(list_forks|get_forks)$/.test(tool) ? "fork-graph" : tool === "search_code" ? "code-search" : /^(search_repositories|search_repos)$/.test(tool) ? "repository-search" : /^(deep_search_exa|web_search_advanced_exa|web_search_exa)$/.test(tool) ? "web-search" : "unknown";
   return { yourRepo: item.projectRepository, kind: method === "fork-graph" && item.classification === "confirmed" ? "fork" : "unknown", method, actor: item.fiveWOneH.who, locationUrl: item.evidenceUrl, firstSeen: item.firstSeenAt, lastSeen: item.lastSeenAt, classification: item.classification, confidenceScore: Number.isFinite(item.confidence) ? item.confidence : undefined, why: item.fiveWOneH.why, evidenceSummary: item.evidenceSummary, sourceTool: item.sourceTool };
 }
-const esc = (s: string): string => s.replace(/[&<>"\x27]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\x27": "&#39;" }[c] ?? c));
+const htmlEscapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\x27": "&#39;" };
+const esc = (s: string): string => s.replace(/[&<>"\x27]/g, c => htmlEscapes[c] ?? c);
 function link(value: string, label = value): string {
   try { const url = new URL(value); if (url.protocol === "https:" || url.protocol === "http:") return `<a href="${esc(url.toString())}">${esc(label)}</a>`; } catch { /* Keep invalid links as text. */ }
   return esc(label);
