@@ -15,8 +15,8 @@ import type { McpToolDefinition } from "../mcp/types.js";
 import {
   extractExternalUseCandidates,
   normalizeExternalUse,
-  renderExternalUseDigest,
 } from "./normalize.js";
+import { renderSubject, renderText, renderHtml, toUseFinding, type DigestInput } from "./digestRender.js";
 import type {
   ExternalUseCandidate,
   ExternalUseClassification,
@@ -51,6 +51,7 @@ interface ExistingDiscoveryRow {
 }
 
 interface DigestDiscoveryRow {
+  source_tool: unknown;
   id: unknown;
   project_id: unknown;
   title: unknown;
@@ -405,6 +406,8 @@ export async function runExternalUseDiscoveryCycle(
 ): Promise<ExternalUseDiscoverySummary> {
   const summary: ExternalUseDiscoverySummary = {
     scannedProjects: 0,
+    completedProjects: 0,
+    failedProjects: [],
     discoveredCandidates: 0,
     inserted: 0,
     refreshed: 0,
@@ -432,6 +435,12 @@ export async function runExternalUseDiscoveryCycle(
     summary.inserted += persisted.inserted;
     summary.refreshed += persisted.refreshed;
     summary.warnings.push(...github.warnings, ...exa.warnings);
+    if (github.warnings.length || exa.warnings.length) {
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(`project_incomplete:${project.slug}`);
+    } else {
+      summary.completedProjects += 1;
+    }
     for (const [source, count] of Object.entries({
       ...github.sourceCounts,
       ...exa.sourceCounts,
@@ -440,6 +449,7 @@ export async function runExternalUseDiscoveryCycle(
     }
   }
 
+  if (summary.scannedProjects === 0) summary.warnings.push("no_active_projects");
   summary.warnings = [...new Set(summary.warnings)].sort();
   return summary;
 }
@@ -514,16 +524,19 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
   };
 }
 
-async function digestItems(): Promise<ExternalUseDigestItem[]> {
-  const { data: rows, error } = await supabase
+async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLedgerCount: number }> {
+  const { data: rows, error, count } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,project_id,title,evidence_url,evidence_summary,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at")
+    .select("id,project_id,source_tool,title,evidence_url,evidence_summary,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
     .neq("classification", "dismissed")
     .order("last_seen_at", { ascending: false })
     .limit(MAX_DIGEST_ITEMS);
   if (error) throw new Error(`external_use_digest_read_failed:${error.message}`);
 
   const digestRows = (rows ?? []) as DigestDiscoveryRow[];
+  if (count === null || !Number.isSafeInteger(count) || count < digestRows.length) {
+    throw new Error("external_use_digest_total_count_unavailable");
+  }
   const projectIds = [...new Set(digestRows.map((row) => String(row.project_id)))];
   const projectById = new Map<string, { name: string; repository: string }>();
   if (projectIds.length) {
@@ -542,13 +555,14 @@ async function digestItems(): Promise<ExternalUseDigestItem[]> {
     }
   }
 
-  return digestRows.map((row) => {
+  const items = digestRows.map((row) => {
     const project = projectById.get(String(row.project_id)) ?? {
       name: "Unknown project",
       repository: "unknown",
     };
     return {
       id: String(row.id),
+      sourceTool: typeof row.source_tool === "string" ? row.source_tool : undefined,
       projectName: project.name,
       projectRepository: project.repository,
       title: String(row.title),
@@ -568,6 +582,7 @@ async function digestItems(): Promise<ExternalUseDigestItem[]> {
       },
     };
   });
+  return { items, totalLedgerCount: count };
 }
 
 async function sendWithResend(options: {
@@ -632,17 +647,17 @@ export async function runExternalUseHourlyCycle(
   let sendAttemptedWithCloudflare = false;
   try {
     const discovery = await runExternalUseDiscoveryCycle();
-    const items = await digestItems();
+    const { items, totalLedgerCount } = await digestItems();
     const newItemCount = items.filter(
       (item) => item.firstSeenAt >= reservation.digestHour,
     ).length;
     const warnings = [...discovery.warnings];
-    if (items.length === MAX_DIGEST_ITEMS) {
+    if (totalLedgerCount > items.length) {
       warnings.push(`digest_capped_at_${MAX_DIGEST_ITEMS}`);
     }
     // Keep hourly scans and durable receipts. Only repeated empty, unchanged
     // reports with recent acknowledged delivery may skip the email side effect.
-    if (items.length === 0 && newItemCount === 0) {
+    if (totalLedgerCount === 0 && newItemCount === 0) {
       const { data: previous, error: previousError } = await supabase
         .from("external_code_use_digest_runs")
         .select("item_count,new_item_count,warnings,completed_at,resend_email_id")
@@ -681,12 +696,26 @@ export async function runExternalUseHourlyCycle(
         return { status: "skipped", itemCount: 0, newItemCount: 0 };
       }
     }
-    const rendered = renderExternalUseDigest({
-      generatedAt: now.toISOString(),
-      items,
+    const generatedAt = new Date().toISOString();
+    const report: DigestInput = {
+      generatedAt,
+      windowStart: reservation.digestHour,
+      windowEnd: generatedAt,
+      reservationId: reservation.id,
+      activeProjectsAttempted: discovery.scannedProjects,
+      activeProjectsCompleted: discovery.completedProjects,
+      failedProjects: discovery.failedProjects,
+      findings: items.map(toUseFinding),
+      totalLedgerCount,
+      listLimit: MAX_DIGEST_ITEMS,
       newItemCount,
       warnings,
-    });
+    };
+    const rendered = {
+      subject: renderSubject(report),
+      html: renderHtml(report),
+      text: renderText(report),
+    };
     // Persist a no-automatic-retry marker BEFORE the Cloudflare email call.
     // A provider acceptance may be unknowable after a timeout or crash.
     if (emailBinding) {
