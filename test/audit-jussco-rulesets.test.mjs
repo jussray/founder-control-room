@@ -53,7 +53,7 @@ test('rejects unknown, excluded, missing or duplicated protected refs',()=>{
 });
 test('rejects stale PR identity and flags redundant native human review',()=>{
   const stale=input();stale.prBaseSha='c'.repeat(40);
-  assert.throws(()=>planJusscoRulesetPreflight(stale),/not open against the live main/);
+  assert.throws(()=>planJusscoRulesetPreflight(stale),/not open and ready against the live main/);
   const invalid=input();
   assert.ok(planJusscoRulesetPreflight(invalid).issues.includes('GOVERNANCE_REDUNDANT_NATIVE_APPROVAL_POLICY'));
 });
