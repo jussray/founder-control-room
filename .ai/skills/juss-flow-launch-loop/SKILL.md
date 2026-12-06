@@ -468,3 +468,9 @@ Run independent checks in parallel only after the exact candidate/base pair is v
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+## Launch72 evidence input
+
+When a Launch72 receipt is supplied to the launch loop, first run the repository-local verifier against the approved repository, exact candidate SHA, receipt kind, freshness window, and separately provisioned trusted public key. A valid signature only authenticates the envelope. It must remain non-authorizing and cannot replace GitHub effective-policy checks, exact-head CI, independent review, provider/runtime proof, or founder merge/release authority. Never expose the private receipt, signing material, or internal evidence inventory to a public plugin surface.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
