@@ -30,3 +30,25 @@ test('confirmed conflict survives missing CI evidence without calling the audit 
 test('pending GitHub mergeability is unknown, not a conflict',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:null,mergeable_state:'unknown'}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.mergeConflicts,0);assert.equal(x.mergeabilityUnknown,1);});
 test('base movement invalidates conflict evidence',async()=>{const x=await scanPullRequests(repo,reader({after:{...pr,base:{...pr.base,sha:'c'.repeat(40)},mergeable:false,mergeable_state:'dirty'}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.mergeConflicts,0);assert.equal(x.mergeabilityUnknown,1);assert.equal(x.runnerlessFailures,0);});
 test('policy-blocked mergeability is not misclassified as a content conflict',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:false,mergeable_state:'blocked'}}));assert.equal(x.mergeConflicts,0);assert.equal(x.mergeabilityUnknown,1);});
+test('inconsistent or unsupported provider mergeability stays unresolved even with green CI',async()=>{
+ for (const mergeable_state of ['unknown', undefined, 'unexpected-provider-state']) {
+  const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:true,mergeable_state}}));
+  assert.equal(x.state,'INCOMPLETE');
+  assert.equal(x.mergeabilityUnknown,1);
+  assert.equal(x.mergeConflicts,0);
+  assert.equal(x.mergeAuthorized,false);
+ }
+});
+test('a matching but empty target ref cannot establish a conflict',async()=>{
+ const bad={...pr,base:{...pr.base,ref:' '}};
+ const x=await scanPullRequests(repo,reader({pulls:[bad],after:{...bad,mergeable:false,mergeable_state:'dirty'}}));
+ assert.equal(x.state,'INCOMPLETE');
+ assert.equal(x.mergeConflicts,0);
+ assert.equal(x.mergeabilityUnknown,1);
+});
+test('computed blocked state is not a content conflict or an authorization',async()=>{
+ const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:true,mergeable_state:'blocked'}}));
+ assert.equal(x.mergeConflicts,0);
+ assert.equal(x.mergeabilityUnknown,0);
+ assert.equal(x.mergeAuthorized,false);
+});
