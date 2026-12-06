@@ -213,31 +213,45 @@ function writeReceipt(value) {
   fs.writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-async function github(pathname, { method = 'GET', body, allow = [] } = {}) {
+export async function github(pathname, {
+  method = 'GET', body, allow = [],
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
   const token = env('GITHUB_TOKEN');
   if (!token) throw new Error('GITHUB_TOKEN_REQUIRED');
-  const response = await fetch(`https://api.github.com${pathname}`, {
-    method,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'juss-pr-continuity-v1',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await response.text();
-  let payload;
-  try {
-    payload = text ? JSON.parse(text) : null;
-  } catch {
-    payload = { message: text };
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(`https://api.github.com${pathname}`, {
+      method,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'juss-pr-continuity-v1',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    // Only explicit transient read failures are safe to retry automatically.
+    // A failed write response may hide an already-applied mutation.
+    if (method === 'GET' && [502, 503, 504].includes(response.status)
+        && !allow.includes(response.status) && attempt < 2) {
+      const delay = 250 * 2 ** attempt;
+      console.warn(`GITHUB_API_${response.status}: transient read; retry ${attempt + 1}/2 in ${delay}ms`);
+      await wait(delay);
+      continue;
+    }
+    let payload;
+    try {
+      payload = text ? JSON.parse(text) : null;
+    } catch {
+      payload = { message: text };
+    }
+    if (!response.ok && !allow.includes(response.status)) {
+      throw new Error(`GITHUB_API_${response.status}: ${payload?.message || pathname}`);
+    }
+    return { status: response.status, payload };
   }
-  if (!response.ok && !allow.includes(response.status)) {
-    throw new Error(`GITHUB_API_${response.status}: ${payload?.message || pathname}`);
-  }
-  return { status: response.status, payload };
 }
 
 const getPull = async (repository, number) =>
@@ -452,25 +466,31 @@ export async function rolloverMode() {
 
   const generation = env('EXPECTED_ROLLOVER_ROOT_SHA');
   const assertGeneration = async () => assertRolloverGeneration(generation, await branchSha(repository, rootRef));
-  await assertGeneration();
-  const pulls = await listOpenPulls(repository);
-  const order = collectRolloverOrder(pulls, rootRef);
-  const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
+  let order = [];
+  let activePull = null;
   const results = [];
   try {
+    await assertGeneration();
+    const pulls = await listOpenPulls(repository);
+    order = collectRolloverOrder(pulls, rootRef);
+    const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
     for (const number of order) {
+      activePull = number;
       await assertGeneration();
       const deferral = rolloverDeferral(byNumber.get(number));
       results.push(deferral
         ? await deferOnePull(repository, byNumber.get(number), rootRef, deferral)
         : await updateOnePull(repository, number, rootRef, assertGeneration));
     }
+    activePull = null;
     await assertGeneration();
   } catch (error) {
     writeReceipt({ schema: SCHEMA, mode: 'rollover', repository, rootBaseRef: rootRef,
       rootBaseSha: generation, order, results, rolloverState: 'INCOMPLETE',
       reason: /^ROLLOVER_GENERATION_(MOVED|UNVERIFIED)$/.test(error?.message ?? '')
         ? error.message : 'ROLLOVER_OPERATION_UNVERIFIED',
+      failedPullRequest: activePull,
+      providerFailureCode: /^GITHUB_API_\d{3}(?=:)/.exec(error?.message ?? '')?.[0] ?? null,
       prMergeContinuityClear: false, ...nonAuthorizingMergeState });
     throw error;
   }
