@@ -23,7 +23,7 @@ export async function enrichHistoricalFailures({receipt,repository,pr,read,obser
   const rows=runMap.get(id);
   try{
    const runPath=prefix+"/actions/runs/"+id;
-   const scopedRead=path=>{if(path!==runPath&&!path.startsWith(runPath+"/attempts/"))throw Error("OUT_OF_SCOPE");return bounded(path);};
+   const scopedRead=path=>{if(typeof path!=="string"||(path!==runPath&&(!path.startsWith(runPath+"/attempts/")||!/^(?:[1-9]|1[0-9]|20)(?:\/jobs\?per_page=100(?:&page=[2-5])?)?$/.test(path.slice((runPath+"/attempts/").length)))))throw Error("OUT_OF_SCOPE");return bounded(path);};
    const r=await observe({repository,runId:id,read:scopedRead});
    if(r?.repository?.toLowerCase()!==repository.toLowerCase()||r.runId!==id||r.latest?.headSha!==rows[0].sha||r.latest?.name!==rows[0].name||!Array.isArray(r.attempts)||!rows.every(row=>r.attempts.some(a=>a.attempt===row.attempt&&a.conclusion===row.conclusion)))throw Error("IDENTITY");
    out.observations.push(r);
