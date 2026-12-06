@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeChecks, mergeEvidence, gh, isMissingRef } from '../juss-and-co-status-sync.mjs';
+import { summarizeChecks, mergeEvidence, gh, isMissingRef, assertCatalogDelivery } from '../juss-and-co-status-sync.mjs';
 
 test('summarizeChecks classifies runs', () => {
   assert.equal(summarizeChecks([]), 'no checks');
@@ -87,4 +87,12 @@ test('branch creation is allowed only after a confirmed 404', () => {
   for (const status of [401, 403, 429, 502, 503, 504, undefined]) {
     assert.equal(isMissingRef({ status }), false);
   }
+});
+
+test('status delivery rejects main catalog movement and branch metadata drift', () => {
+  const original = {generatedAt:'old', worlds:[{name:'Bip', repo:'x/bip', label:'Preview', evidence:{ci:'red'}}]};
+  const sha = 'a'.repeat(40);
+  assert.doesNotThrow(()=>assertCatalogDelivery(sha,sha,original,{...original,generatedAt:'new',worlds:[{...original.worlds[0],evidence:{ci:'green'}}]}));
+  assert.throws(()=>assertCatalogDelivery(sha,'b'.repeat(40),original,original),/STATUS_SYNC_MAIN_CATALOG_MOVED/);
+  for(const branch of [{...original,worlds:[]},{...original,worlds:[{...original.worlds[0],label:'Live'}]},{...original,other:'changed'}]) assert.throws(()=>assertCatalogDelivery(sha,sha,original,branch),/STATUS_SYNC_BRANCH_CATALOG_DRIFT/);
 });
