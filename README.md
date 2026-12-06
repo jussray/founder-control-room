@@ -758,6 +758,8 @@ An exact StoryEngine ref/pin match renews only the peer-identity prerequisite; a
 
 The AI Failure Repair workflow stores its bounded evidence under `.repair/`, a hidden directory. Every `actions/upload-artifact` step that uploads that evidence must explicitly include hidden files; otherwise the upload can fail even when evidence capture succeeded. Artifact transport is part of repair evidence integrity and does not grant merge, deploy, publication, provider, or production authority.
 
+The exact-attempt classifier identifies the current CI Test execution and executed-test evidence checks separately. If either fails, the receipt records the observed steps and holds for review: a reporting failure does not prove a source defect, and recognition does not enable a model pass or authorize a write.
+
 Verified AI Failure Repair drafts that touch payment-related paths or changes, or contain opaque diffs, take a separate review-only route. The failed-main revision's classifier checks the final candidate after the verification suite. The lane saves a SHA-bound review patch and receipt without minting a write token or pushing to main. Normal PR review and founder approval are still required. Neither the patch nor green CI verifies live merchant, product/price/tax, checkout, or fulfillment; those remain separate release evidence. Ordinary non-payment repairs retain their pre-existing route.
 
 

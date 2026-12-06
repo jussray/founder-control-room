@@ -592,3 +592,37 @@ test('a rerun starting during evidence collection invalidates the handoff',async
  assert.equal(receipt.disposition,'superseded-attempt');
  assert.notEqual(receipt.handoff?.proposalEligible,true);
 });
+
+const executedTestStep = 'Run tests and capture executed-test JSON';
+const coverageGateStep = 'Fail if any discovered Vitest test was skipped, pending, or todo';
+const testReportJob = steps => ({id:1,run_id:run.id,run_attempt:run.run_attempt,
+ head_sha:run.head_sha,status:'completed',conclusion:'failure',name:'Test',
+ steps:steps.map(([name,conclusion],i)=>({number:i+1,name,conclusion}))});
+const reportHandoff = (...jobs) => {
+ const page={total_count:jobs.length,jobs};
+ return deriveRepairHandoff(run,page,classifyCompletedAttempt(run,page));
+};
+
+test('current test and reporting failures are attributed separately without authorizing an AI repair',()=>{
+ const result=reportHandoff(testReportJob([[executedTestStep,'failure'],[coverageGateStep,'failure']]));
+ assert.equal(result.state,'HOLD');
+ assert.equal(result.reason,'executed_test_failure_requires_source_review');
+ assert.deepEqual(result.failedChecks,[{job:'Test',step:executedTestStep},{job:'Test',step:coverageGateStep}]);
+ for(const k of ['proposalEligible','mutationAuthorized','retryAuthorized','mergeAuthorized','deployAuthorized']) assert.equal(result[k],false);
+});
+
+test('reporting-only failures do not impersonate failed source tests',()=>{
+ const result=reportHandoff(testReportJob([[executedTestStep,'success'],[coverageGateStep,'failure']]));
+ assert.equal(result.reason,'test_execution_evidence_requires_review');
+ assert.deepEqual(result.failedChecks,[{job:'Test',step:coverageGateStep}]);
+ assert.equal(result.proposalEligible,false);
+});
+
+test('unknown and duplicated steps never receive test-specific attribution',()=>{
+ for(const steps of [
+   [[executedTestStep,'failure'],['Unknown test gate','failure']],
+   [[executedTestStep,'failure'],[executedTestStep,'failure'],[coverageGateStep,'failure']],
+   [[coverageGateStep,'failure']],
+   [[coverageGateStep,'failure'],[executedTestStep,'failure']],
+ ]) assert.equal(reportHandoff(testReportJob(steps)).reason,'unrecognized_failure_step');
+});

@@ -6,6 +6,8 @@ import {
   markBlockedObservation,
 } from '../scripts/pr-continuity-rollover-observation.mjs';
 
+import { readBranchSha } from '../scripts/pr-continuity.mjs';
+
 const strictSource = readFileSync(new URL('../scripts/pr-continuity.mjs', import.meta.url), 'utf8');
 
 test('recorded PR debt is distinguished from operational failure', () => {
@@ -48,4 +50,40 @@ test('missing or clear receipts cannot masquerade as recorded blocked debt', () 
 
 test('strict rollover CLI still fails closed on blocked PR debt', () => {
   assert.match(strictSource, /throw new Error\(`ROLLOVER_BLOCKED:/);
+});
+
+test('branch read retries a GitHub 502, then returns only the fresh SHA', async () => {
+  const sha = 'c'.repeat(40);
+  const waits = [];
+  const requests = [];
+  const actual = await readBranchSha('jussray/example', 'fix/branch', {
+    read: async (path, options) => {
+      requests.push([path, options]);
+      return requests.length === 1 ? {status:502} : {status:200,payload:{commit:{sha}}};
+    },
+    pause: async (ms) => waits.push(ms),
+  });
+  assert.equal(actual, sha);
+  assert.deepEqual(waits, [250]);
+  assert.deepEqual(requests, Array(2).fill(['/repos/jussray/example/branches/fix%2Fbranch', {allow:[502,503,504]}]));
+});
+
+test('persistent branch read errors stop after three attempts', async () => {
+  const waits = [];
+  let calls = 0;
+  await assert.rejects(readBranchSha('jussray/example', 'main', {
+    read: async () => { calls += 1; return {status:502}; },
+    pause: async (ms) => waits.push(ms),
+  }), /GITHUB_API_502: branch read unavailable after 3 attempts/);
+  assert.deepEqual(waits, [250, 1000]);
+  assert.equal(calls, 3);
+});
+
+test('branch access denial fails immediately, without weakening write gates', async () => {
+  let calls = 0;
+  await assert.rejects(readBranchSha('jussray/example', 'main', {
+    read: async () => { calls += 1; throw new Error('GITHUB_API_403: forbidden'); },
+    pause: async () => assert.fail('unexpected retry'),
+  }), /GITHUB_API_403/);
+  assert.equal(calls, 1);
 });

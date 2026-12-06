@@ -29,7 +29,7 @@ export function classifyCompletedAttempt(run,jobsPage){
 }
 // A recommendation is not approval. Only known source-check failures can enter the existing bounded proposal lane.
 export function deriveRepairHandoff(run,jobsPage,classification){
- const hold=reason=>({state:'HOLD',reason,proposalEligible:false,failedChecks:[],mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deployAuthorized:false});
+ const hold=(reason,failedChecks=[])=>({state:'HOLD',reason,proposalEligible:false,failedChecks,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deployAuthorized:false});
  if(classification?.disposition!=='executed-failure-review'||run?.name!=='CI'||run.event!=='push'||run.conclusion!=='failure'||run.run_attempt!==1)return hold('non_proposal_classification');
  const observed=classifyCompletedAttempt(run,jobsPage);
  if(observed.disposition!==classification.disposition)return hold('classification_mismatch');
@@ -37,12 +37,27 @@ export function deriveRepairHandoff(run,jobsPage,classification){
  const known=new Map([['Test','Run tests'],['Lint','Lint'],['Type check','Type check']]);
  if(jobs.some(j=>!['success','failure'].includes(j.conclusion)))return hold('mixed_or_conditional_job_outcome');
  const failedChecks=[];
+ const executedTestStep='Run tests and capture executed-test JSON';
+ const coverageGateStep='Fail if any discovered Vitest test was skipped, pending, or todo';
+ let testEvidenceReason;
  for(const j of jobs.filter(x=>x.conclusion==='failure')){
   const failures=j.steps.filter(s=>s.conclusion==='failure');
   if(j.name==='Required Gate'&&failures.length===1&&failures[0].name==='Enforce load-bearing CI results')continue;
+  if(j.name==='Test'&&j.steps.some(s=>s.name===executedTestStep||s.name===coverageGateStep)){
+   const executed=j.steps.filter(s=>s.name===executedTestStep);
+   const gate=j.steps.filter(s=>s.name===coverageGateStep);
+   if(testEvidenceReason||executed.length!==1||gate.length!==1||executed[0].number>=gate[0].number||
+      ![executed[0],gate[0]].every(s=>['success','failure'].includes(s.conclusion))||
+      !failures.length||failures.some(s=>s!==executed[0]&&s!==gate[0]))return hold('unrecognized_failure_step');
+   testEvidenceReason=executed[0].conclusion==='failure'
+    ?'executed_test_failure_requires_source_review':'test_execution_evidence_requires_review';
+   failedChecks.push(...failures.map(s=>({job:'Test',step:s.name})));
+   continue;
+  }
   if(!known.has(j.name)||failures.length!==1||failures[0].name!==known.get(j.name))return hold('unrecognized_failure_step');
   failedChecks.push({job:j.name,step:failures[0].name});
  }
+ if(testEvidenceReason)return hold(testEvidenceReason,failedChecks);
  if(!failedChecks.length)return hold('no_known_causal_check');
  return {state:'LOCAL_PROPOSAL_ELIGIBLE',reason:'known_failed_source_check',proposalEligible:true,failedChecks,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deployAuthorized:false};
 }

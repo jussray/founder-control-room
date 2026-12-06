@@ -242,8 +242,22 @@ async function github(pathname, { method = 'GET', body, allow = [] } = {}) {
 
 const getPull = async (repository, number) =>
   (await github(`/repos/${repository}/pulls/${number}`)).payload;
-const branchSha = async (repository, ref) =>
-  (await github(`/repos/${repository}/branches/${encodeURIComponent(ref)}`)).payload.commit.sha;
+// Retry only explicit transient upstream errors from the read-only branch lookup.
+export async function readBranchSha(repository, ref, {
+  read = github,
+  pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+} = {}) {
+  const endpoint = `/repos/${repository}/branches/${encodeURIComponent(ref)}`;
+  const delays = [250, 1000];
+  const transient = [502, 503, 504];
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await read(endpoint, { allow: transient });
+    if (!transient.includes(response.status)) return response.payload.commit.sha;
+    if (attempt >= delays.length) throw new Error(`GITHUB_API_${response.status}: branch read unavailable after ${attempt + 1} attempts`);
+    await pause(delays[attempt]);
+  }
+}
+const branchSha = readBranchSha;
 const compare = async (repository, base, head) =>
   (await github(`/repos/${repository}/compare/${base}...${head}`)).payload.status;
 const liveBaseSha = async (repository, pr) => branchSha(repository, pr.base.ref);
