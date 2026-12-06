@@ -32,6 +32,16 @@ export function mergeEvidence(current, evidenceByName, now = new Date()) {
 
 export const isMissingRef = error => error?.status === 404;
 
+export function assertCatalogDelivery(observedSha, liveSha, current, branchCatalog) {
+  if (!/^[0-9a-f]{40}$/.test(observedSha || '') || observedSha !== liveSha) throw new Error('STATUS_SYNC_MAIN_CATALOG_MOVED');
+  const metadata = catalog => {
+    const { generatedAt, worlds, ...rest } = catalog;
+    return JSON.stringify({ ...rest, worlds: worlds.map(({ evidence, ...world }) => world) });
+  };
+  if (metadata(current) !== metadata(branchCatalog)) throw new Error('STATUS_SYNC_BRANCH_CATALOG_DRIFT');
+}
+
+
 export async function gh(path, token, init = {}, {
   fetchImpl = fetch,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
@@ -91,8 +101,12 @@ async function run() {
   let branchSha = null;
   try { branchSha = (await gh(`/repos/${TARGET}/git/ref/heads/${branch}`, syncToken)).object.sha; }
   catch (error) { if (!isMissingRef(error)) throw error; await gh(`/repos/${TARGET}/git/refs`, syncToken, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseRef.object.sha }) }); branchSha = baseRef.object.sha; }
-  const existingSha = (await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${branch}`, syncToken)).sha;
+  const branchFile = await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${branchSha}`, syncToken);
+  const existingSha = branchFile.sha;
   if (!/^[0-9a-f]{40}$/.test(existingSha || '')) throw new Error('STATUS_SYNC_TARGET_BLOB_UNVERIFIED');
+  const liveFile = await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${encodeURIComponent(base)}`, syncToken);
+  const branchCatalog = JSON.parse(Buffer.from(branchFile.content, 'base64').toString('utf8'));
+  assertCatalogDelivery(file.sha, liveFile.sha, current, branchCatalog);
   await gh(`/repos/${TARGET}/contents/site/data/worlds.json`, syncToken, { method: 'PUT', body: JSON.stringify({ message: `chore(status): sync world evidence from Founder Control Room (${new Date().toISOString().slice(0, 16)}Z)`, content: Buffer.from(body).toString('base64'), branch, sha: existingSha }) });
   const open = await gh(`/repos/${TARGET}/pulls?state=open&head=${TARGET.split('/')[0]}:${branch}`, syncToken);
   if (!open.length) {
