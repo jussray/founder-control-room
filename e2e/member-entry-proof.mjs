@@ -95,6 +95,11 @@ try {
     await publicPage.getByRole('dialog').waitFor();
     await publicPage.keyboard.press('Escape');
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).objectFit) !== 'contain') throw Error('Public scenery must not crop');
+    if (!await publicPage.locator('.hero-art img').evaluate(el => {
+      const style = getComputedStyle(el);
+      return style.objectPosition === '50% 50%' &&
+        el.getAnimations().every(animation => animation.effect.getKeyframes().every(frame => !frame.transform || frame.transform === 'none'));
+    })) throw Error('Scenery must remain centered and uncropped during motion');
     await publicPage.emulateMedia({ reducedMotion: 'reduce' });
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
     await publicPage.getByRole('tab', { name: 'Founder View' }).click();
@@ -111,6 +116,12 @@ try {
     await signedOut.getByRole('heading', { name: 'Your personal workspace' }).waitFor();
     await signedOut.locator('body[data-fcr-entry="welcome"]').waitFor();
     await signedOut.waitForFunction(() => getComputedStyle(document.body).backgroundImage.includes('hero-peak.jpg'));
+    if (!await signedOut.evaluate(() => {
+      const style = getComputedStyle(document.body);
+      return style.backgroundSize.split(',').map(v => v.trim()).includes('contain') &&
+        style.backgroundRepeat.split(',').map(v => v.trim()).includes('no-repeat') &&
+        !style.backgroundSize.split(',').map(v => v.trim()).includes('cover');
+    })) throw Error('Welcome scenery must fit without crop or tiling');
     await signedOut.getByRole('link', { name: 'Explore Founder Control Room' }).waitFor();
     if (await signedOut.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) throw Error('Welcome horizontal overflow: ' + label);
     await signedOut.emulateMedia({ reducedMotion: 'reduce' });
