@@ -3,10 +3,10 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildCodexProposal } from '../../../review/codexRepairProposal.js';
 
-const { from, providerForProject, readFinding, readArtifact, insert, insertEvent, readEvent } = vi.hoisted(() => ({
-  from: vi.fn(), providerForProject: vi.fn(), readFinding: vi.fn(), readArtifact: vi.fn(), insert: vi.fn(), insertEvent: vi.fn(), readEvent: vi.fn(),
+const { from, providerForProject, readFinding, readArtifact, reserve, insert, insertEvent, readEvent } = vi.hoisted(() => ({
+  from: vi.fn(), providerForProject: vi.fn(), readFinding: vi.fn(), readArtifact: vi.fn(), reserve: vi.fn(), insert: vi.fn(), insertEvent: vi.fn(), readEvent: vi.fn(),
 }));
-vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: { from } }));
+vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: { from, rpc: reserve } }));
 vi.mock('../../../providers/providerFactory.js', () => ({ providerForProject }));
 vi.mock('../../../services/repositoryEvidenceStore.js', () => ({
   persistActiveInspection: vi.fn(), persistRepositoryPacket: vi.fn(),
@@ -37,6 +37,7 @@ function configure(slug: string, repository: string) {
     if (key !== slug) throw new Error('unmapped provider project');
     return finding;
   });
+  reserve.mockResolvedValue({ data: { mission_id: proposal.id, created: true }, error: null });
   insert.mockResolvedValue({ error: null });
   insertEvent.mockResolvedValue({error:null});
   readEvent.mockImplementation(async ()=>({data:{id:'receipt-1',...insertEvent.mock.calls[0]?.[0]},error:null}));
@@ -76,21 +77,34 @@ describe('Codex project routing and proposal persistence', () => {
     const response = await request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
     expect(response.status).toBe(201);
     expect(readFinding).toHaveBeenCalledWith('story-fixture', subject);
-    expect(insert).toHaveBeenCalledWith(proposal);
+    expect(reserve).toHaveBeenCalledWith('reserve_codex_review_proposal', { p_proposal: proposal, p_requested_by_user_id: 'fixture-founder' });
+    expect(insert).not.toHaveBeenCalled();
     expect(response.body).toMatchObject({ missionId: proposal.id, authority: 'proposal_only', mutationAuthorized: false });
   });
   it('preserves the project UUID and exact proposal identity on an identical replay', async () => {
     const { proposal } = configure('story-fixture', 'fixture/story');
-    insert.mockResolvedValue({ error: { code: '23505' } });
+    reserve.mockResolvedValue({ data: { mission_id: proposal.id, created: false }, error: null });
     const response = await request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({ missionId: proposal.id, created: false, mutationAuthorized: false });
+  });
+  it('fails closed without the atomic reservation or receipt and does not fall back to inserts', async () => {
+    configure('story-fixture', 'fixture/story');
+    const submit = () => request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
+    reserve.mockResolvedValueOnce({ data: null, error: { code: 'PGRST202' } });
+    expect((await submit()).status).toBe(503);
+    reserve.mockResolvedValueOnce({ data: null, error: { code: '40001' } });
+    expect((await submit()).status).toBe(409);
+    reserve.mockResolvedValueOnce({ data: { mission_id: 'incorrect', created: true }, error: null });
+    expect((await submit()).status).toBe(503);
+    expect(insert).not.toHaveBeenCalled();
   });
   it('refuses an observation from a different repository before mission insertion', async () => {
     const { finding } = configure('story-fixture', 'fixture/story');
     readFinding.mockResolvedValue({ ...finding, repository: 'fixture/other' });
     const response = await request(app()).post('/projects/story-fixture/verification/codex-propose-mission').send(subject);
     expect(response.status).toBe(409);
+    expect(reserve).not.toHaveBeenCalled();
     expect(insert).not.toHaveBeenCalled();
   });
   it('uses the registered FCR slug for every Council read and does not execute Council', async () => {

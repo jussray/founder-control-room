@@ -1823,7 +1823,8 @@
     {
       "path": "src/http/routes/repositoryVerification.ts",
       "claims": [
-        "`src/http/routes/repositoryVerification.ts` must use the registered project slug for Codex provider lookup while retaining the database UUID for mission identity and persistence; it must reject mismatched repository observations."
+        "`src/http/routes/repositoryVerification.ts` must use the registered project slug for Codex provider lookup while retaining the database UUID for mission identity and persistence; it must reject mismatched repository observations.",
+        "`src/http/routes/repositoryVerification.ts` must use a service-only atomic reservation for Codex proposals and the authenticated founder creation event, without falling back to separate writes or granting execution authority."
       ]
     },
     {

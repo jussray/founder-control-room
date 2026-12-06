@@ -137,3 +137,5 @@ Codex proposal and Council preparation endpoints apply a shared pre-authenticati
 Codex finding and artifact observations use the registered project slug as the provider-map key. Mission proposal identity, insert, readback and recurrence queries continue to use the registered database UUID. Both endpoints reject repository-identity mismatches before proceeding. This mapping correction does not install provider credentials or establish live persistence.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+Codex review proposal intake reserves the mission and its founder-attributed creation event in a single service-role transaction. An identical retry reuses the receipt without changing the requester; a missing or inconsistent receipt fails closed. This transaction grants no repair, merge, or deployment authority.

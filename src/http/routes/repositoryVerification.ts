@@ -255,9 +255,14 @@ repositoryVerificationRouter.post(
       const finding=await provider.readCodexReviewFinding(project.slug,subject);
       if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
       const proposal=buildCodexProposal(project.id,finding);
-      // Primary-key insert is claim-once. A replay cannot overwrite mission state.
-      const {error:insertError}=await supabase.from('missions').insert(proposal);
-      if(insertError&&insertError.code!=='23505')return res.status(503).json({error:'codex_proposal_reservation_unavailable'});
+      // The database owns the mission and founder-attributed creation event in one transaction.
+      const { data: reservation, error: reservationError } = await supabase.rpc('reserve_codex_review_proposal', {
+        p_proposal: proposal, p_requested_by_user_id: req.founder.userId,
+      });
+      if (reservationError?.code === '40001') return res.status(409).json({error:'codex_proposal_readback_conflict'});
+      if (reservationError || reservation?.mission_id !== proposal.id || typeof reservation.created !== 'boolean') {
+        return res.status(503).json({error:'codex_proposal_reservation_unavailable'});
+      }
       const {data:mission,error:readError}=await supabase.from('missions')
         .select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
       const saved=mission?.policy_snapshot;
@@ -266,8 +271,8 @@ repositoryVerificationRouter.post(
       const {data:prior,error:historyError}=await supabase.from('missions').select('id')
         .eq('project_id',project.id).contains('policy_snapshot',{source:'codex_pr_review',recurrence_fingerprint:finding.recurrenceFingerprint})
         .neq('id',proposal.id).limit(1);
-      return res.status(insertError?200:201).json({
-        missionId:mission.id,missionStatus:mission.status,created:!insertError,
+      return res.status(reservation.created ? 201 : 200).json({
+        missionId:mission.id,missionStatus:mission.status,created:reservation.created,
         recurrenceFingerprint:finding.recurrenceFingerprint,priorOccurrenceObserved:historyError?null:!!prior?.length,
         authority:'proposal_only',mutationAuthorized:false,repairVerified:false,councilApproved:false,executiveApproved:false,
         nextGate:'INDEPENDENT_ISOLATED_RUNNER_REQUIRED',
