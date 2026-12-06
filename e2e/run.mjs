@@ -544,7 +544,7 @@ async function main() {
   });
 
   // Express hosts the real local auth API; Cloudflare Pages normally serves
-  // these two source-controlled static assets. Adapt only asset delivery here.
+  // these source-controlled files. Adapt only asset delivery here.
   await page.route(`${BASE_URL}/welcome`, (route) => route.fulfill({
     status: 200,
     contentType: 'text/html',
@@ -554,6 +554,12 @@ async function main() {
     status: 200,
     contentType: 'text/javascript',
     body: readFileSync(join(REPO_ROOT, 'public/assets/welcome-door.js'), 'utf8'),
+  }));
+
+  await page.route(`${BASE_URL}/assets/member-chatgpt-entry.js`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: readFileSync(join(REPO_ROOT, 'public/assets/member-chatgpt-entry.js'), 'utf8'),
   }));
 
   // The welcome page now uses the same public stylesheet and landscape as the root.
@@ -575,7 +581,13 @@ async function main() {
   assert(await page.locator('.sign-in-card h2').innerText() === 'Founder Control Room', 'sign-in card is shown');
 
   console.log('\n[2] Existing welcome screen requests a magic link through the real auth API');
+  const entryScriptReady = page.waitForResponse(
+    (response) => response.url() === `${BASE_URL}/assets/member-chatgpt-entry.js`,
+  );
   await page.goto(`${BASE_URL}/welcome`);
+  const entryScript = await entryScriptReady;
+  assert(entryScript.ok() && /(?:text|application)\/javascript\b/i.test(entryScript.headers()['content-type'] ?? ''),
+    'welcome loads the member entry asset as JavaScript');
   await page.waitForFunction(() => document.getElementById('door')?.dataset.state === 'signed_out');
   assert(await page.locator('#magic').isVisible(), 'welcome renders anonymous sign-in state');
   await page.fill('#email', FOUNDER_EMAIL);
