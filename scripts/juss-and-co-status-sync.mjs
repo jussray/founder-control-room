@@ -86,8 +86,12 @@ async function run() {
   const evidence = {};
   for (const w of current.worlds) {
     if (!w.repo) continue;
-    try { evidence[w.name] = await observeRepo(w.repo, readToken); console.log(`observed ${w.repo}: ${evidence[w.name].mainSha.slice(0, 7)} ${evidence[w.name].ci}`); }
-    catch (error) { console.log(`::warning::${w.repo}: ${String(error).slice(0, 200)}`); }
+    try { evidence[w.name] = { ...await observeRepo(w.repo, readToken), observationStatus: 'observed' }; console.log(`observed ${w.repo}: ${evidence[w.name].mainSha.slice(0, 7)} ${evidence[w.name].ci}`); }
+    catch (error) {
+      // Retain last successful source identity, but never present its CI as current.
+      evidence[w.name] = { ci: 'unverified', observationStatus: 'failed' };
+      console.log(`::warning::${w.repo}: repository observation failed${Number.isInteger(error?.status) ? ` (HTTP ${error.status})` : ''}`);
+    }
   }
   const { next, changed } = mergeEvidence(current, evidence);
   const body = JSON.stringify(next, null, 2) + '\n';

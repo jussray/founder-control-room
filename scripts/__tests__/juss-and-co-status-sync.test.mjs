@@ -96,3 +96,25 @@ test('status delivery rejects main catalog movement and branch metadata drift', 
   assert.throws(()=>assertCatalogDelivery(sha,'b'.repeat(40),original,original),/STATUS_SYNC_MAIN_CATALOG_MOVED/);
   for(const branch of [{...original,worlds:[]},{...original,worlds:[{...original.worlds[0],label:'Live'}]},{...original,other:'changed'}]) assert.throws(()=>assertCatalogDelivery(sha,sha,original,branch),/STATUS_SYNC_BRANCH_CATALOG_DRIFT/);
 });
+
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('failed read invalidates stale green in receipt-only CLI', () => {
+  const fixture = "globalThis.fetch = async url => {" +
+    "if (url.endsWith('/contents/site/data/worlds.json')) return new Response(JSON.stringify({content:Buffer.from(JSON.stringify({worlds:[{name:'Bip',repo:'test/bip',label:'Preview',evidence:{mainSha:'old',ci:'green',observedAt:'old'}}]})).toString('base64')}));" +
+    "return new Response('private fixture', {status:403});};";
+  const out = spawnSync(process.execPath, ['--import', 'data:text/javascript,' + encodeURIComponent(fixture), fileURLToPath(new URL('../juss-and-co-status-sync.mjs', import.meta.url))], {
+    encoding: 'utf8',
+    env: {...process.env, GITHUB_TOKEN:'fixture', JUSS_AND_CO_SYNC_TOKEN:'', SYNC_OUT:'', SYNC_TARGET_REPO:'test/site'},
+  });
+  assert.equal(out.status, 0, out.stderr);
+  const start = out.stdout.indexOf('{\n');
+  assert.notEqual(start, -1, out.stdout);
+  const receipt = JSON.parse(out.stdout.slice(start));
+  assert.equal(receipt.worlds[0].evidence.ci, 'unverified');
+  assert.equal(receipt.worlds[0].evidence.observationStatus, 'failed');
+  assert.equal(receipt.worlds[0].evidence.mainSha, 'old');
+  assert.equal(receipt.worlds[0].label, 'Preview');
+  assert.ok(!out.stdout.includes('private fixture'));
+});
