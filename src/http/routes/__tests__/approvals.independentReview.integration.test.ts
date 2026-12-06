@@ -602,6 +602,35 @@ describe('FCR independent review merge membrane', () => {
     expect(mockIntegrate).not.toHaveBeenCalled();
   });
 
+
+  it.each([
+    ['duplicate SHA', `env:\n  STORYENGINE_PEER_SHA: ${STORYENGINE_SHA}\n  STORYENGINE_PEER_REF: refs/heads/main\n  STORYENGINE_PEER_SHA: ${STORYENGINE_DRIFT_SHA}\n`],
+    ['duplicate ref', `env:\n  STORYENGINE_PEER_SHA: ${STORYENGINE_SHA}\n  STORYENGINE_PEER_REF: refs/heads/main\n  STORYENGINE_PEER_REF: refs/heads/main\n`],
+    ['zero SHA', `env:\n  STORYENGINE_PEER_SHA: ${'0'.repeat(40)}\n  STORYENGINE_PEER_REF: refs/heads/main\n`],
+  ])('rejects ambiguous or invalid peer pin: %s', async (name, workflow) => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    mockReadFile.mockResolvedValue(workflow);
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({
+        actionType: 'merge',
+        idempotencyKey: 'invalid-peer-pin-' + name,
+        payload: {
+          head: 'mission/review-gate',
+          base: 'main',
+          expectedHeadSha: HEAD_SHA,
+          independentReviews: [{ reviewHash: REVIEW_HASH }],
+          founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+        },
+      });
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/peer freshness gate blocked/i);
+    expect(mockStoryEngineResolveRef).not.toHaveBeenCalled();
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+
   it('rejects a candidate head that moves during the external peer read', async () => {
     executeStack({ founderFinal: true });
     clearReviewGate();
