@@ -132,4 +132,14 @@ The current source module accepts an already authenticated, sanitized provider s
 
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
 
+## Codex review evidence observation
+
+The optional repository-provider methods `readCodexReviewFinding` and `readCodexRepairArtifact` are read-only and fail closed on unsupported implementations. GitHub verifies bot and inline finding identity against live branch references and binds repair artifact metadata to the successful founder-dispatched workflow. An archive-proof job verifies bytes in its own runner; FCR's provider metadata read is not server-side archive content verification or independent regression execution. The existing FCR-owned ruleset migration intentionally removes legacy pre-merge required_deployments; the new read methods do not alter provider mutation authority.
+
+Codex proposal and Council preparation endpoints apply a shared pre-authentication request limit of 20 per minute per client in the process-local store. Current dispatch is intake-only; provider readback cannot be treated as proof of an executed repair or completed Council round.
+
+Codex finding and artifact observations use the registered project slug as the provider-map key. Mission proposal identity, insert, readback and recurrence queries continue to use the registered database UUID. Both endpoints reject repository-identity mismatches before proceeding. This mapping correction does not install provider credentials or establish live persistence.
+
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+Codex review proposal intake reserves the mission and its founder-attributed creation event in a single service-role transaction. An identical retry reuses the receipt without changing the requester; a missing or inconsistent receipt fails closed. This transaction grants no repair, merge, or deployment authority.
