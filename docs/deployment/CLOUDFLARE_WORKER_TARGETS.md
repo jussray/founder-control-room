@@ -9,6 +9,8 @@ For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optio
 
 ## External discovery verification
 
+The `founder-control-room` Worker target declares `MCP_GITHUB_TOKEN` under `wrangler.worker.toml [secrets].optional`, not `[secrets].required` or `[vars]`. Keep the reader credential restricted to its approved scope. Declaration is not provisioning, and production recovery requires authorized binding-name/type readback, exact deployed source identity and successful scheduled discovery evidence.
+
 Treat the read-only GitHub endpoint as non-secret Worker configuration. Provision its scoped credential separately, keep the normal production approval gate, and verify a new scheduled receipt after rollout. Zero matches with provider warnings is degraded coverage, not successful discovery.
 
 ## November 20, 2026 — public Pages front door and founder callback release boundary (candidate)
