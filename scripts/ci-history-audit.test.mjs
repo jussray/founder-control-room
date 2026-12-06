@@ -247,3 +247,37 @@ test('a foreign-head success cannot supersede a cancellation or make a candidate
   assert.ok(result.errors.some(e => e.includes('run 700 (cancelled)')));
   assert.equal(result.summary.currentHeadObservation, 'UNKNOWN_NO_RUNS');
 });
+
+import { githubGet } from './ci-history-audit.mjs';
+
+test('temporary 502 recovers', async () => {
+  let calls=0;
+  const original=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(calls++===0?'fixture':'{"workflow_runs":[]}',{status:calls===1?502:200});
+  try { assert.deepEqual(await githubGet('/repos/test/repo/actions/runs','fixture'),{workflow_runs:[]}); assert.equal(calls,2); }
+  finally {globalThis.fetch=original;}
+});
+
+test('explicit transient reads have bounded backoff and shared budget', async () => {
+  const statuses=[502,503,200,504];
+  const waits=[];
+  const budget={remaining:2};
+  const options={budget,sleep:async ms=>waits.push(ms),fetchImpl:async()=>new Response('{}',{status:statuses.shift()})};
+  assert.deepEqual(await githubGet('/repos/test/repo','fixture',options),{});
+  await assert.rejects(githubGet('/repos/test/repo','fixture',options), /GitHub API 504/);
+  assert.deepEqual(waits,[250,500]);
+  assert.equal(budget.remaining,0);
+  assert.equal(statuses.length,0);
+});
+test('per-read cap and non-transient failures remain blocking', async () => {
+  for(const [status,expected] of [[502,3],[401,1],[403,1],[429,1],[500,1]]) {
+    let calls=0;
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status});}}),new RegExp(`GitHub API ${status}`));
+    assert.equal(calls,expected);
+  }
+});
+test('ambiguous network failure is not retried', async () => {
+  let calls=0;
+  await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;throw Error('network');}}),/network/);
+  assert.equal(calls,1);
+});

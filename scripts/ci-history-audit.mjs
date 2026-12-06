@@ -73,19 +73,31 @@ export function auditLedger(rows, runs, expectedSha) {
   return errors;
 }
 
-async function githubGet(path, token) {
-  const response = await fetch(`https://api.github.com${path}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
-  });
-  if (!response.ok) throw new Error(`GitHub API ${response.status} for ${path}`);
-  return response.json();
+export async function githubGet(path, token, {
+  fetchImpl = globalThis.fetch,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  budget = { remaining: 12 },
+} = {}) {
+  for (let attempt = 0; ; attempt++) {
+    const response = await fetchImpl(`https://api.github.com${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+    });
+    if (response.ok) return response.json();
+    if (response.body) await response.body.cancel();
+    if (![502, 503, 504].includes(response.status) || attempt >= 2 || budget.remaining <= 0)
+      throw new Error(`GitHub API ${response.status} for ${path}`);
+    budget.remaining--;
+    await sleep(250 * 2 ** attempt);
+  }
 }
 
-async function allPages(path, token) {
+async function allPages(path, token, readOptions) {
   const results = [];
   for (let page = 1; page <= 30; page++) {
     const separator = path.includes('?') ? '&' : '?';
-    const response = await githubGet(`${path}${separator}per_page=100&page=${page}`, token);
+    const response = await githubGet(`${path}${separator}per_page=100&page=${page}`, token, readOptions);
     const batch = Array.isArray(response) ? response : response.workflow_runs;
     if (!Array.isArray(batch)) throw new Error('Expected GitHub array response');
     results.push(...batch);
@@ -195,16 +207,17 @@ async function main() {
   let report = [];
   let summary = { currentHeadSha: null, currentHeadObservation: 'UNKNOWN_NOT_OBSERVED', requiredCheckReadinessProven: false, productionReadinessProven: false };
   let errors = [...rowErrors];
+  const readOptions = { budget: { remaining: 12 } };
   {
-    const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token);
+    const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token, readOptions);
     if (inScope) errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
-    const commits = await allPages(`/repos/${repo}/pulls/${pr}/commits`, token);
+    const commits = await allPages(`/repos/${repo}/pulls/${pr}/commits`, token, readOptions);
     if (!commits.length) throw new Error('PR commit list empty; fail closed');
     const history = [];
     for (const commit of commits) {
       const sha = commit.sha;
       if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Malformed PR commit SHA');
-      const runs = await allPages(`/repos/${repo}/actions/runs?head_sha=${sha}`, token);
+      const runs = await allPages(`/repos/${repo}/actions/runs?head_sha=${sha}`, token, readOptions);
       history.push({ sha, runs: runs.filter(r => r.head_sha === sha) });
     }
     // Other PRs receive live observations, never a borrowed historical ledger.
