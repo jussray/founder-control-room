@@ -29,7 +29,7 @@ export function deriveCheckRemediationSignal(payload: unknown): CheckRemediation
       (check.conclusion !== 'failure' && check.conclusion !== 'cancelled') ||
       typeof repository !== 'string' || !/^jussray\/[a-z0-9_.-]{1,100}$/i.test(repository) ||
       typeof pr !== 'number' || !Number.isSafeInteger(pr) || pr < 1 ||
-      typeof head !== 'string' || !/^[a-f0-9]{40}$/i.test(head) ||
+      typeof head !== 'string' || !/^[a-f0-9]{40}$/i.test(head) || /^0+$/.test(head) ||
       typeof name !== 'string' || !name.trim() || name.length > 255 || /[\x00-\x1f\x7f]/.test(name)) return null;
   // Stable lane identity across heads, not a diagnosis or root-cause claim.
   const checkFingerprint = createHash('sha256').update(JSON.stringify([

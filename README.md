@@ -1,5 +1,16 @@
 # Founder Control Room
 
+## Public attribution, licensing and billing
+
+**Public founder attribution:** Juss Rayy · Juss & Co. See the [company website](https://jussco.company) for public business information and licensing inquiries. Do not publish private founder or customer information, credentials, account verification documents, payment details or internal access material.
+
+**Licensing:** First-party source and assets are governed by the proprietary [LICENSE](LICENSE); third-party components and existing applicable permissions retain their own terms. FCR does not own or relicense the independent peer products.
+
+**Payments and access:** Eligible new app subscriptions follow the JussPay approved $1 introductory policy and product-specific renewal terms. A customer subscription grants only its verified customer entitlements, never founder, administrator, repository, spending, merge or deployment authority. Do not infer payment readiness from source, CI or a public front door.
+
+**Presentation:** The front-door and welcome scenery candidate uses full-frame containment, without cropping or stretching original art. Browser and production release evidence remain required.
+
+
 ## Juss & Co native review preflight (candidate source)
 
 The read-only Juss & Co audit accepts an explicit PR number (`node scripts/audit-jussco-rulesets.mjs --read-only --pr <number>`) rather than a historic fixed candidate. It binds the founder's GitHub UI auto-merge selection to the exact open, ready PR head using current queue state and timeline evidence; missing, withdrawn, stale or app-originated signals do not count. The typed provider preflight reports disabled enforcement, redundant native approvals and required-check drift against the founder-only native policy. Neither advisory grants in-app FCR merge authority, changes provider settings, or proves deployment. All required checks and independently enforced protections remain mandatory.
@@ -1135,3 +1146,5 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### `/compete` command routing
 
 The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
+
+GoalFix distinguishes cancelled exact-head verification from confirmed failure. Cancellation is unresolved evidence requiring reacquisition, not evidence authorizing a source repair. A real failed check remains actionable, and existing write and release approval controls remain unchanged.

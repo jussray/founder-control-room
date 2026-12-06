@@ -190,13 +190,14 @@ async function invokeSearch(options: {
 async function scanGitHubMcp(
   hub: McpHub,
   project: ExternalUseProject,
+  retryBudget: Set<"github" | "exa">,
 ): Promise<ScanResult> {
   const candidates: ExternalUseCandidate[] = [];
   const warnings: string[] = [];
   const sourceCounts: Record<string, number> = {};
 
   const capabilities = await runCoverageOperation("github", "discover", warnings,
-    () => hub.discoverCapabilities("github", project.slug));
+    () => hub.discoverCapabilities("github", project.slug), retryBudget);
   if (!capabilities) return { candidates, sourceCounts, warnings };
   const forksTool = findTool(capabilities.tools, ["list_forks", "get_forks"]);
   const codeTool = findTool(capabilities.tools, ["search_code"]);
@@ -228,11 +229,12 @@ async function scanGitHubMcp(
 async function scanExaMcp(
   hub: McpHub,
   project: ExternalUseProject,
+  retryBudget: Set<"github" | "exa">,
 ): Promise<ScanResult> {
   const warnings: string[] = [];
   const sourceCounts: Record<string, number> = {};
   const capabilities = await runCoverageOperation("exa", "discover", warnings,
-    () => hub.discoverCapabilities("exa", project.slug));
+    () => hub.discoverCapabilities("exa", project.slug), retryBudget);
   if (!capabilities) return { candidates: [], sourceCounts, warnings };
   const tool = findTool(capabilities.tools, [
     "deep_search_exa",
@@ -369,6 +371,7 @@ async function persistCandidates(
 export async function runExternalUseDiscoveryCycle(
   hub = new McpHub(),
 ): Promise<ExternalUseDiscoverySummary> {
+  const retryBudget = new Set<"github" | "exa">();
   const summary: ExternalUseDiscoverySummary = {
     scannedProjects: 0,
     completedProjects: 0,
@@ -390,8 +393,8 @@ export async function runExternalUseDiscoveryCycle(
     summary.scannedProjects += 1;
 
     const [github, exa] = await Promise.all([
-      scanGitHubMcp(hub, target),
-      scanExaMcp(hub, target),
+      scanGitHubMcp(hub, target, retryBudget),
+      scanExaMcp(hub, target, retryBudget),
     ]);
     const candidates = mergeCandidates([...github.candidates, ...exa.candidates]);
     const persisted = await persistCandidates(target, candidates);
