@@ -683,6 +683,7 @@ export async function runExternalUseHourlyCycle(
     }
     const rendered = renderExternalUseDigest({
       generatedAt: now.toISOString(),
+      runId: reservation.id,
       items,
       newItemCount,
       warnings,
