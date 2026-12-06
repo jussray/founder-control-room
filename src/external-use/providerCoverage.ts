@@ -11,7 +11,8 @@ export function inspectSearchCoverage(result: unknown): Coverage {
   while (pending.length && inspected++ < 100) {
     const entry = pending.shift()!;
     const { value, depth } = entry;
-    if (depth > 6 || !value || typeof value !== "object" || Array.isArray(value)) continue;
+    if (depth > 6) { coverage.partial = true; continue; }
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
     const obj = value as Record<string, unknown>;
     if (obj.isError === true) coverage.error = true;
     if (obj.incomplete_results === true || obj.incompleteResults === true ||
@@ -24,10 +25,12 @@ export function inspectSearchCoverage(result: unknown): Coverage {
       if (obj[key] && typeof obj[key] === "object") pending.push({ value: obj[key], depth: depth + 1 });
     }
     if (Array.isArray(obj.content)) {
+      if (obj.content.length > 100) coverage.partial = true;
       for (const item of obj.content.slice(0, 100)) {
         if (!item || typeof item !== "object" || item.type !== "text" || typeof item.text !== "string") continue;
         const text = item.text.trim();
-        if (!text.startsWith("{") || text.length > 1_000_000) continue;
+        if (!text.startsWith("{")) continue;
+        if (text.length > 1_000_000) { coverage.partial = true; continue; }
         try { pending.push({ value: JSON.parse(text), depth: depth + 1 }); } catch { /* Plain source text is not protocol metadata. */ }
       }
     }
@@ -53,14 +56,30 @@ export async function runCoverageOperation<T>(
   operation: string,
   warnings: string[],
   action: () => Promise<T>,
+  retryBudget?: Set<Provider>,
 ): Promise<T | undefined> {
-  try {
-    return await action();
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    const reference = createHash("sha256").update(message).digest("hex").slice(0, 16);
-    warnings.push(`${provider}_mcp_unavailable:${reference}`);
-    warnings.push(`${provider}_mcp_operation_${errorCategory(message)}:${operation}`);
-    return undefined;
+  let retried = false;
+  for (;;) {
+    try {
+      const result = await action();
+      if (retried) warnings.push(`${provider}_mcp_retry_recovered:${operation}`);
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const category = errorCategory(message);
+      const reference = createHash("sha256").update(message).digest("hex").slice(0, 16);
+      warnings.push(`${provider}_mcp_unavailable:${reference}`);
+      warnings.push(`${provider}_mcp_operation_${category}:${operation}`);
+      // Only retry capability discovery on explicit gateway/service failure. Never retry
+      // provider searches, ambiguous timeouts, auth failures or rate limits here.
+      if (!retried && operation === "discover" && retryBudget && !retryBudget.has(provider)
+          && /^(502|503|504)$/.test(category)) {
+        retryBudget.add(provider);
+        retried = true;
+        continue;
+      }
+      if (retried) warnings.push(`${provider}_mcp_retry_exhausted:${operation}`);
+      return undefined;
+    }
   }
 }
