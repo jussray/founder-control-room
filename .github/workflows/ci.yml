@@ -131,6 +131,8 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify historical workflow attempt observation contract
+        run: node --test scripts/observe-workflow-attempts.node-test.mjs
       - name: Run tests and capture executed-test JSON
         id: executed-tests
         run: npm test -- --reporter=json --reporter=default --outputFile=vitest-results.json
