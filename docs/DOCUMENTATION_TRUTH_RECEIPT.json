@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Record the bounded SYNC telemetry contract: incomplete snapshots fail closed, stale evidence clears, measured zero remains zero, and VERIFIED runtime requires an exact SHA and build. Preserve verified-source binding for authenticated repair sandboxes. This receipt does not prove live deployment.",
+  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -447,7 +447,8 @@
     {
       "path": "src/providers/SecurityPreservingGitHubProvider.ts",
       "claims": [
-        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority."
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write."
       ]
     },
     {
