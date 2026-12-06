@@ -26,3 +26,18 @@ Preserve original provider payloads in the approved receipt. If current provider
 ## Required local test trigger repair — 2026-11-29
 
 The AI Skills README paths, Media Visual Grammar exact-head proof, and Exact-head Design OS proof workflows now propose running their unchanged read-only test jobs for every pull request targeting main. Existing push filters stay intact. This corrects three missing-check causes without creating placeholder checks, weakening assertions, or invoking protected operations. Every successor candidate must earn its own check results. The other operation-specific check requirements and required deployment environments still need independent protected ruleset reconciliation using the existing digest-bound plan workflow; this candidate grants no ruleset mutation or deployment approval.
+
+## FCR-only check identity repair
+
+For the verified check-name/source drift on FCR ruleset 20819094, select
+`check_identities_only=true` and `apply=false` first. This narrower plan
+modifies only the existing identities for Required Gate, Verify test-ledger
+contract and PR Continuity Exact-Head Gate, after reading successful current-head
+checks from GitHub Actions. It binds the plan digest to the check-run IDs.
+It does not remove deployments, change review/bypass settings, or alter
+other check entries or the second ruleset. A newer unsuccessful attempt,
+unknown original binding, wrong app, or moved head blocks the plan. Prior
+attempts remain in GitHub history. Other missing gates may still block merge.
+
+Use the same protected approval and provider readback process for any apply;
+do not use the broader reconciliation to work around these three bindings.

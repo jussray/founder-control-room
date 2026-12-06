@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Record the bounded SYNC Control Room telemetry contract: incomplete snapshots fail closed, stale rendered evidence clears, measured zero remains zero, and VERIFIED runtime identity requires an exact SHA plus build. This source receipt does not prove live provider/runtime parity, credential state, publication, merge, or deployment.",
+  "purpose": "Record the bounded SYNC telemetry contract: incomplete snapshots fail closed, stale evidence clears, measured zero remains zero, and VERIFIED runtime requires an exact SHA and build. Preserve verified-source binding for authenticated repair sandboxes. This receipt does not prove live deployment.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -52,7 +52,8 @@
         "`.github/workflows/ci.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its load-bearing Test job before Required Gate. An unverified ChatGPT Site URL must remain UNKNOWN; no missing Site identity or browser ownership proof may be fabricated.",
         "`.github/workflows/ci.yml` must execute the exported Juss-authored receipt-chain tests and complete SHA-256 inventory under the load-bearing `Python tests` job, and `Required Gate` must require that job to succeed; this proves only source/test consistency, never installed FCR behavior, provider execution, or founder-final merge authority.",
         "The required CI test job must bind to the exact candidate, preserve the default test output, emit machine-readable Vitest JSON, verify that every reported assertion executed and passed with no skip/pending/todo state, and upload the exact-head report even when the test step fails. This evidence does not grant merge or deploy authority.",
-        "`.github/workflows/ci.yml` must bind the load-bearing Test job to the exact candidate SHA, retain the approved Vitest discovery set, emit a machine-readable execution report, and fail closed when any discovered Vitest assertion is failed, skipped, pending, todo, missing, non-passing, or inconsistent; conditional skipped provider jobs never become passing test proof."
+        "`.github/workflows/ci.yml` must bind the load-bearing Test job to the exact candidate SHA, retain the approved Vitest discovery set, emit a machine-readable execution report, and fail closed when any discovered Vitest assertion is failed, skipped, pending, todo, missing, non-passing, or inconsistent; conditional skipped provider jobs never become passing test proof.",
+        "`.github/workflows/ci.yml` must install the separately pinned Launch72 receipt-verifier dependency and execute `scripts/test_launch72_receipt_import.py` in the exact-head Python test job. A valid Launch72 signature authenticates only the scoped envelope after repository, SHA, kind, freshness and `release_authorized:false` validation; it must not set provider evidence to independently verified or grant merge, deploy, publication, payment, or release authority."
       ]
     },
     {
@@ -210,7 +211,8 @@
       "claims": [
         "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
         "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
-        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority."
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must bind repository-verification repair sandbox creation to the recorded source branch and source_commit, reject stale or substituted source before reservation, and recheck current source before executing the existing founder-authorized branch mutation."
       ]
     },
     {
@@ -472,7 +474,8 @@
         "`scripts/verify-documentation-truth.mjs` must cross-check the FCR GitHubProvider required-deployment ownership boundary against the structured documentation receipt when `src/providers/GitHubProvider.ts` is part of the truth-sensitive diff, using an executable semantic guard that rejects preservation or negated-removal claims for `required_deployments`; unrelated docs-only or test-only changes remain free of a receipt requirement.",
         "scripts/verify-documentation-truth.mjs must register the Jira live-probe client, authenticated ingress, CLI, and manual workflow as evidence-authority paths so changes cannot pass without substantive README, truth-decay, and path-bound receipt updates.",
         "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
-        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized."
+        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
+        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority."
       ]
     },
     {
@@ -591,7 +594,8 @@
         "`src/providers/GitHubProvider.ts` must retain the live CodeQL `alerts_threshold: all` severity setting rather than downgrade it to `errors` while reconciling required-signatures and strict freshness; both source and independent governance preflight must enforce this, and successful source checks do not prove a live provider mutation.",
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
-        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates."
+        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
       ]
     },
     {

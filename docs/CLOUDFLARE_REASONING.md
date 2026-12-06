@@ -414,4 +414,3 @@ The founder-only operations dashboard reads explicitly scoped provider data on d
 The Pages Worker relay for SYNC must fail closed on incomplete aggregate telemetry. The four aggregate counters must be present as non-negative safe integers, and a `VERIFIED` runtime must include an exact 40-hex Git SHA plus a non-empty build identifier. Incomplete snapshots return a no-store upstream failure instead of being normalized into apparently healthy zeros.
 
 The Control Room browser applies the same envelope checks independently. A failed or incomplete refresh clears stale runtime SHA/build, continuity fingerprint/cookie, counts, and event display; measured zero remains `0`, while unavailable data renders as unknown. This candidate contract does not establish live SYNC runtime truth, Cloudflare binding identity, or deployment success; those require separate provider/runtime readback.
-
