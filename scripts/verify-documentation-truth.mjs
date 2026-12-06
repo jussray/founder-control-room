@@ -10,6 +10,7 @@ const DOCUMENTATION_RECEIPT_PATH = 'docs/DOCUMENTATION_TRUTH_RECEIPT.json';
 const DOCUMENTATION_RECEIPT_CONTRACT = 'fcr/documentation-truth-receipt@v1';
 const MINIMUM_MEANINGFUL_DOC_TEXT_LENGTH = 32;
 const MINIMUM_MEANINGFUL_INVARIANT_LENGTH = 48;
+const MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH = 600;
 
 function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -118,7 +119,7 @@ if (domains.has('cloudflare-authority')) {
 
 const failures = [];
 
-function nonEmptyString(value, maximumLength = 600) {
+function nonEmptyString(value, maximumLength = MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH) {
   return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maximumLength;
 }
 
@@ -223,8 +224,12 @@ function documentationReceipt() {
   if (parsed.contract !== DOCUMENTATION_RECEIPT_CONTRACT) {
     failures.push('documentation truth receipt contract is invalid');
   }
-  if (!nonEmptyString(parsed.purpose) || !meaningfulNarrative(parsed.purpose, MINIMUM_MEANINGFUL_INVARIANT_LENGTH)) {
-    failures.push('documentation truth receipt must state a bounded purpose');
+  if (typeof parsed.purpose !== 'string' || !parsed.purpose.trim()) {
+    failures.push('documentation truth receipt purpose is required');
+  } else if (parsed.purpose.trim().length > MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH) {
+    failures.push('documentation truth receipt purpose exceeds 600 characters');
+  } else if (!meaningfulNarrative(parsed.purpose, MINIMUM_MEANINGFUL_INVARIANT_LENGTH)) {
+    failures.push('documentation truth receipt purpose must contain meaningful narrative');
   }
   if (!Array.isArray(parsed.domains)
     || parsed.domains.some((value) => !nonEmptyString(value, 120) || !/^[a-z][a-z0-9-]{2,119}$/.test(value))
