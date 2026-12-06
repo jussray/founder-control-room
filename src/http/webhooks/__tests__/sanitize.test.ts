@@ -147,6 +147,18 @@ describe('sanitizeWebhookPayload', () => {
     expect(result.repository).toEqual({ full_name: 'jussray/example' });
   });
 
+  it.each(['failure', 'cancelled'])('never associates a null Git SHA with a remediation PR for %s', (conclusion) => {
+    const zero = '0'.repeat(40);
+    const result = sanitizeWebhookPayload('check_run', {
+      action: 'completed', repository: { id: 42, full_name: 'jussray/example' },
+      check_run: {
+        name: 'CI', status: 'completed', conclusion, head_sha: zero,
+        pull_requests: [{ number: 7, head: { sha: zero, repo: { id: 42 } }, base: { repo: { id: 42 } } }],
+      },
+    });
+    expect(result.check_run).not.toHaveProperty('remediation_pr_number');
+  });
+
   it('never invents a remediation candidate from stale, ambiguous, fork or nonactionable checks', () => {
     const pr = { number: 7, head: { sha: SHA, repo: { id: 42 } }, base: { repo: { id: 42 } } };
     const check = { name: 'CI', status: 'completed', conclusion: 'failure', head_sha: SHA, pull_requests: [pr] };
