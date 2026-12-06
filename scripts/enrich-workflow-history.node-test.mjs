@@ -19,5 +19,9 @@ async function regressionCases(enrich,test,eq){
  await test("bounded run budget",async()=>{const x=f("limit"),r=await enrich(x.args);eq(r.coverage,"INCOMPLETE");eq(x.observed(),1);});
  await test("base incomplete cannot become complete",async()=>{const r=await enrich(f("baseIncomplete").args);eq(r.coverage,"INCOMPLETE");});
  for(const mode of ["baseIncomplete","partial","limit"])await test("incomplete "+mode+" preserves history but withholds recovery candidates",async()=>{const r=await enrich(f(mode).args);eq(r.coverage,"INCOMPLETE");eq(r.observations.length,1);eq(r.observations[0].attempts.length,1);eq(r.observations[0].recoveries.length,0);});
+ for(const row of [null,{conclusion:"invented"},{conclusion:"neutral"}])await test("malformed non-success row holds evidence "+JSON.stringify(row),async()=>{const x=f("none");x.args.receipt.historicalNonSuccess=[row];const r=await enrich(x.args);eq(r.coverage,"INCOMPLETE");eq(r.observations.length,0);});
+ await test("valid neutral and skipped rows do not require failure queries",async()=>{const x=f("none");x.args.receipt.historicalNonSuccess=["neutral","skipped"].map((conclusion,i)=>({sha:head,id:7+i,attempt:1,name:"CI",status:"completed",conclusion}));const r=await enrich(x.args);eq(r.coverage,"NOT_NEEDED");eq(x.observed(),0);});
+ await test("null commit row is held rather than thrown",async()=>{const x=f();x.args.receipt.commits.push(null);const r=await enrich(x.args);eq(r.coverage,"INCOMPLETE");eq(r.held.includes("INVALID_COMMIT_SCOPE"),true);});
+ await test("conflicting neutral and failed conclusions cannot yield a recovery candidate",async()=>{const x=f();x.args.receipt.historicalNonSuccess.push({...x.args.receipt.historicalNonSuccess[0],conclusion:"neutral"});const r=await enrich(x.args);eq(r.coverage,"INCOMPLETE");eq(r.observations.length,0);});
 }
 await regressionCases(enrichHistoricalFailures,test,assert.equal);
