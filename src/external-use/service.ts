@@ -8,6 +8,7 @@ import {
 } from "./digestDelivery.js";
 export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
 import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
+import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -165,6 +166,7 @@ async function invokeSearch(options: {
   tool: McpToolDefinition;
   query: string;
   args?: Record<string, unknown>;
+  warnings: string[];
 }): Promise<ExternalUseCandidate[]> {
   const invocation = await options.hub.invoke({
     serverId: options.serverId,
@@ -173,6 +175,9 @@ async function invokeSearch(options: {
     arguments: options.args ?? searchArguments(options.tool, options.query),
   });
 
+  const coverage = inspectSearchCoverage(invocation.result);
+  if (coverage.error) throw new Error("MCP tool reported error");
+  if (coverage.partial) options.warnings.push(`${options.serverId}_mcp_incomplete_results:${options.tool.name}`);
   return extractExternalUseCandidates({
     result: invocation.result,
     project: options.project,
@@ -190,60 +195,32 @@ async function scanGitHubMcp(
   const warnings: string[] = [];
   const sourceCounts: Record<string, number> = {};
 
-  try {
-    const capabilities = await hub.discoverCapabilities("github", project.slug);
-    const forksTool = findTool(capabilities.tools, ["list_forks", "get_forks"]);
-    const codeTool = findTool(capabilities.tools, ["search_code"]);
-    const repoTool = findTool(capabilities.tools, ["search_repositories", "search_repos"]);
-
-    if (forksTool) {
-      const found = await invokeSearch({
-        hub,
-        serverId: "github",
-        project,
-        source: "github_mcp",
-        tool: forksTool,
-        query: `forks of ${project.repository}`,
-        args: forkArguments(forksTool, project.repository),
-      });
-      candidates.push(...found);
-      sourceCounts[forksTool.name] = found.length;
-    }
-
-    const canonicalReference = `"github.com/${project.repository}" -user:jussray`;
-    if (codeTool) {
-      const found = await invokeSearch({
-        hub,
-        serverId: "github",
-        project,
-        source: "github_mcp",
-        tool: codeTool,
-        query: canonicalReference,
-      });
-      candidates.push(...found);
-      sourceCounts[codeTool.name] = found.length;
-    }
-
-    if (repoTool) {
-      const repoName = project.repository.split("/")[1] ?? project.repository;
-      const found = await invokeSearch({
-        hub,
-        serverId: "github",
-        project,
-        source: "github_mcp",
-        tool: repoTool,
-        query: `"${repoName}" -user:jussray`,
-      });
-      candidates.push(...found);
-      sourceCounts[repoTool.name] = found.length;
-    }
-
-    if (!forksTool && !codeTool && !repoTool) {
-      warnings.push("github_mcp_no_supported_search_tool");
-    }
-  } catch (error) {
-    warnings.push(`github_mcp_unavailable:${errorCode(error)}`);
+  const capabilities = await runCoverageOperation("github", "discover", warnings,
+    () => hub.discoverCapabilities("github", project.slug));
+  if (!capabilities) return { candidates, sourceCounts, warnings };
+  const forksTool = findTool(capabilities.tools, ["list_forks", "get_forks"]);
+  const codeTool = findTool(capabilities.tools, ["search_code"]);
+  const repoTool = findTool(capabilities.tools, ["search_repositories", "search_repos"]);
+  if (!forksTool && !codeTool && !repoTool) {
+    warnings.push("github_mcp_no_supported_search_tool");
+  } else {
+    if (!forksTool) warnings.push("github_mcp_missing_capability:forks");
+    if (!codeTool) warnings.push("github_mcp_missing_capability:code");
+    if (!repoTool) warnings.push("github_mcp_missing_capability:repositories");
   }
+  const search = async (operation: string, tool: McpToolDefinition | undefined, query: string, args?: Record<string, unknown>) => {
+    if (!tool) return;
+    const found = await runCoverageOperation("github", operation, warnings, () => invokeSearch({
+      hub, serverId: "github", project, source: "github_mcp", tool, query, args, warnings,
+    }));
+    if (found === undefined) return;
+    candidates.push(...found);
+    sourceCounts[tool.name] = found.length;
+  };
+  if (forksTool) await search("forks", forksTool, `forks of ${project.repository}`, forkArguments(forksTool, project.repository));
+  await search("code", codeTool, `"github.com/${project.repository}" -user:jussray`);
+  const repoName = project.repository.split("/")[1] ?? project.repository;
+  await search("repositories", repoTool, `"${repoName}" -user:jussray`);
 
   return { candidates, sourceCounts, warnings };
 }
@@ -254,41 +231,29 @@ async function scanExaMcp(
 ): Promise<ScanResult> {
   const warnings: string[] = [];
   const sourceCounts: Record<string, number> = {};
-  try {
-    const capabilities = await hub.discoverCapabilities("exa", project.slug);
-    const tool = findTool(capabilities.tools, [
-      "deep_search_exa",
-      "web_search_advanced_exa",
-      "web_search_exa",
-    ]);
-    if (!tool) {
-      return {
-        candidates: [],
-        sourceCounts,
-        warnings: ["exa_mcp_no_supported_search_tool"],
-      };
-    }
-
-    const query = [
-      "Find public repositories, packages, websites, deployments, documentation, or products",
-      `that explicitly reference, fork, copy, or derive from https://github.com/${project.repository}.`,
-      "Exclude the canonical repository and every jussray-owned result.",
-      "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
-    ].join(" ");
-    const candidates = await invokeSearch({
-      hub,
-      serverId: "exa",
-      project,
-      source: "exa_mcp",
-      tool,
-      query,
-    });
-    sourceCounts[tool.name] = candidates.length;
-    return { candidates, sourceCounts, warnings };
-  } catch (error) {
-    warnings.push(`exa_mcp_unavailable:${errorCode(error)}`);
+  const capabilities = await runCoverageOperation("exa", "discover", warnings,
+    () => hub.discoverCapabilities("exa", project.slug));
+  if (!capabilities) return { candidates: [], sourceCounts, warnings };
+  const tool = findTool(capabilities.tools, [
+    "deep_search_exa",
+    "web_search_advanced_exa",
+    "web_search_exa",
+  ]);
+  if (!tool) {
+    warnings.push("exa_mcp_no_supported_search_tool");
     return { candidates: [], sourceCounts, warnings };
   }
+  const query = [
+    "Find public repositories, packages, websites, deployments, documentation, or products",
+    `that explicitly reference, fork, copy, or derive from https://github.com/${project.repository}.`,
+    "Exclude the canonical repository and every jussray-owned result.",
+    "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
+  ].join(" ");
+  const candidates = await runCoverageOperation("exa", "search", warnings, () => invokeSearch({
+    hub, serverId: "exa", project, source: "exa_mcp", tool, query, warnings,
+  }));
+  if (candidates !== undefined) sourceCounts[tool.name] = candidates.length;
+  return { candidates: candidates ?? [], sourceCounts, warnings };
 }
 
 function mergeCandidates(candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
