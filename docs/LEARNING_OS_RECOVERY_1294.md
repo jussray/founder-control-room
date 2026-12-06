@@ -11,3 +11,7 @@ The SQL candidate lives outside the migration directory and is not connected to 
 ## Controller binding recovery
 
 The isolated PostgreSQL proof on predecessor 462589881628b8173fb2caeb2475ee677a147435 passed job 145880397122. The detached applicationBinding adapter now binds the requested target mission, execution and outcome to the replacement RPC and rejects unrelated approval inputs and mismatched receipts. The four local Node fixture tests passed; hosted successor checks remain required. No controller route, live database or retirement approval broker is activated. Full historical migration replay and server-owned transport integration remain open.
+
+## Post-merge regression continuity
+
+Recovery PR #1296 is merged. The isolated proof now runs for changes to the reducer, outcome-observation dependency, controller adapter, SQL candidate, fixtures or workflow on PRs and main pushes. The standalone historical reducer suite runs before the controller fixture and disposable PostgreSQL proof. Exact checkout is checked before all proof execution. These results remain local/synthetic source evidence and do not certify the historical migration chain, production permissions, a live controller or retirement broker. Do not close issue #1294 on merge alone.
