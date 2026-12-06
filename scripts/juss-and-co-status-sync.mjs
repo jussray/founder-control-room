@@ -30,10 +30,25 @@ export function mergeEvidence(current, evidenceByName, now = new Date()) {
   return { next, changed };
 }
 
-async function gh(path, token, init = {}) {
-  const res = await fetch(API + path, { ...init, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(init.headers || {}) } });
-  if (!res.ok) throw new Error(`${init.method || 'GET'} ${path} → ${res.status} ${await res.text()}`);
-  return res.status === 204 ? null : res.json();
+export const isMissingRef = error => error?.status === 404;
+
+export async function gh(path, token, init = {}, {
+  fetchImpl = fetch,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
+  const method = (init.method || 'GET').toUpperCase();
+  for (let attempt = 0; ; attempt++) {
+    const res = await fetchImpl(API + path, { ...init, headers: { Accept: 'application/vnd.github+json', Authorization: `Bearer ${token}`, 'X-GitHub-Api-Version': '2022-11-28', ...(init.headers || {}) } });
+    if (res.ok) return res.status === 204 ? null : res.json();
+    if (res.body) await res.body.cancel();
+    if (method === 'GET' && [502, 503, 504].includes(res.status) && attempt < 2) {
+      await sleep(250 * 2 ** attempt);
+      continue;
+    }
+    const error = new Error(`${method} ${path} → ${res.status}`);
+    error.status = res.status;
+    throw error;
+  }
 }
 
 export async function observeRepo(fullName, token) {
@@ -75,8 +90,9 @@ async function run() {
   const branch = 'fcr/status-sync';
   let branchSha = null;
   try { branchSha = (await gh(`/repos/${TARGET}/git/ref/heads/${branch}`, syncToken)).object.sha; }
-  catch { await gh(`/repos/${TARGET}/git/refs`, syncToken, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseRef.object.sha }) }); branchSha = baseRef.object.sha; }
-  let existingSha; try { existingSha = (await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${branch}`, syncToken)).sha; } catch { existingSha = undefined; }
+  catch (error) { if (!isMissingRef(error)) throw error; await gh(`/repos/${TARGET}/git/refs`, syncToken, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseRef.object.sha }) }); branchSha = baseRef.object.sha; }
+  const existingSha = (await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${branch}`, syncToken)).sha;
+  if (!/^[0-9a-f]{40}$/.test(existingSha || '')) throw new Error('STATUS_SYNC_TARGET_BLOB_UNVERIFIED');
   await gh(`/repos/${TARGET}/contents/site/data/worlds.json`, syncToken, { method: 'PUT', body: JSON.stringify({ message: `chore(status): sync world evidence from Founder Control Room (${new Date().toISOString().slice(0, 16)}Z)`, content: Buffer.from(body).toString('base64'), branch, sha: existingSha }) });
   const open = await gh(`/repos/${TARGET}/pulls?state=open&head=${TARGET.split('/')[0]}:${branch}`, syncToken);
   if (!open.length) {
