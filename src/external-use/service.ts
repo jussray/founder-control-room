@@ -684,6 +684,7 @@ export async function runExternalUseHourlyCycle(
     const rendered = renderExternalUseDigest({
       generatedAt: now.toISOString(),
       runId: reservation.id,
+      scannedProjects: discovery.scannedProjects,
       items,
       newItemCount,
       warnings,
