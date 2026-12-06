@@ -34,3 +34,52 @@ describe("external-use provider coverage", () => {
     expect(warnings.join(" ")).not.toContain("private token example");
   });
 });
+
+describe("bounded discovery recovery", () => {
+  it("retries one transient discovery failure per provider per cycle and retains the warning", async () => {
+    const budget = new Set<"github" | "exa">();
+    const warnings: string[] = [];
+    let calls = 0;
+    const result = await runCoverageOperation("github", "discover", warnings, async () => {
+      if (++calls === 1) throw new Error("MCP github returned HTTP 503");
+      return ["tool"];
+    }, budget);
+    expect(result).toEqual(["tool"]);
+    expect(calls).toBe(2);
+    expect(warnings).toContain("github_mcp_operation_503:discover");
+    expect(warnings).toContain("github_mcp_retry_recovered:discover");
+    expect(await runCoverageOperation("github", "discover", warnings, async () => {
+      calls++; throw new Error("MCP github returned HTTP 503");
+    }, budget)).toBeUndefined();
+    expect(calls).toBe(3);
+  });
+  it("keeps provider budgets independent and records exhaustion", async () => {
+    const budget = new Set<"github" | "exa">();
+    const warnings: string[] = [];
+    let calls = 0;
+    expect(await runCoverageOperation("exa", "discover", warnings, async () => {
+      calls++; throw new Error("MCP exa returned HTTP 502");
+    }, budget)).toBeUndefined();
+    expect(calls).toBe(2);
+    expect(budget.has("exa")).toBe(true);
+    expect(budget.has("github")).toBe(false);
+    expect(warnings).toContain("exa_mcp_retry_exhausted:discover");
+  });
+  it("does not retry authorization failures, quota limits, searches or ambiguous timeouts", async () => {
+    for (const [operation, message] of [["discover", "MCP exa returned HTTP 403"], ["discover", "MCP exa returned HTTP 429"], ["search", "MCP exa returned HTTP 503"], ["discover", "MCP exa request timed out"]]) {
+      let calls = 0;
+      const budget = new Set<"github" | "exa">();
+      await runCoverageOperation("exa", operation, [], async () => {
+        calls++; throw new Error(message);
+      }, budget);
+      expect(calls).toBe(1);
+      expect(budget.size).toBe(0);
+    }
+  });
+  it("discloses bounded envelope inspection truncation", () => {
+    let deep: unknown = { incomplete_results: true };
+    for (let i = 0; i < 8; i++) deep = { result: deep };
+    expect(inspectSearchCoverage(deep).partial).toBe(true);
+    expect(inspectSearchCoverage({ content: Array.from({ length: 101 }, () => ({ type: "text", text: "plain text" })) }).partial).toBe(true);
+  });
+});
