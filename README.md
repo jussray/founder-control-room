@@ -1089,7 +1089,7 @@ The source adds a private enrollment and evidence feed, with delivery disabled b
 
 ## November 21, 2026 — Git CI security baseline (candidate)
 
-FCR's main CI and Playwright workflows now propose a pre-checkout bootstrap that builds upstream Git 2.56.1 from the official kernel.org source tarball, verifies its pinned SHA-256, and fails unless the active Git executable reports exactly 2.56.1. This covers only the two named workflows in PR #1161; it is not evidence that every FCR workflow, another repository, a local device, a self-hosted runner, a container, or a bundled Git copy is patched. The change remains unmerged until exact-head CI and Playwright proof pass.
+FCR's main CI and Playwright workflows now propose a pre-checkout bootstrap that builds upstream Git 2.56.1 from the official kernel.org source tarball, verifies its pinned SHA-256, and fails unless the active Git executable reports exactly 2.56.1. The exact-base preflight runner installs the verified Git before its history checkout and subsequent base-ref fetch. This covers only the two named workflows in PR #1161; it is not evidence that every FCR workflow, another repository, a local device, a self-hosted runner, a container, or a bundled Git copy is patched. The change remains unmerged until exact-head CI and Playwright proof pass.
 
 ## PR #1029 adapter refresh disposition
 

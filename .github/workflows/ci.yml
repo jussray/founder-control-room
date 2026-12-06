@@ -23,8 +23,11 @@ jobs:
   base-preflight:
     name: Exact base preflight
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    # Budget includes the existing fail-closed Git source bootstrap.
+    timeout-minutes: 15
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact candidate with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:

@@ -141,3 +141,19 @@ test('canonical CI and Codex repair proof retain independent main, PR, queue and
   }
   assert.match(jobBody(ci, 'required-gate'), /at least one load-bearing CI job is not successful/);
 });
+
+test('every checkout-bearing main CI and Playwright job installs pinned Git before checkout', () => {
+  for (const [name, workflow] of [['CI', ci], ['Playwright', playwright]]) {
+    const jobs = workflow.slice(workflow.indexOf('\njobs:\n'));
+    for (const [, job] of jobs.matchAll(/^  ([\w-]+):[ \t]*$/gm)) {
+      const body = jobBody(jobs, job);
+      const checkout = body.search(/^\s+uses: actions\/checkout@/m);
+      if (checkout < 0) continue;
+      assert.match(
+        body.slice(0, checkout),
+        /^      - name: Install upstream Git security release before checkout\n        uses: jussray\/founder-control-room\/\.github\/actions\/refresh-git-security@[0-9a-f]{40}\n(?=      - )/m,
+        name + '/' + job + ' must install patched Git first without a conditional or ignored failure',
+      );
+    }
+  }
+});

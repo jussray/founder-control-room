@@ -1412,7 +1412,7 @@
     {
       "path": ".github/workflows/ci.yml",
       "claims": [
-        "`.github/workflows/ci.yml` must invoke the immutable-SHA-pinned Git security action before each of its ten checkout steps, verify the upstream Git 2.56.1 source checksum and require the installed executable version. Source coverage is not hosted-run proof."
+        "`.github/workflows/ci.yml` must invoke the immutable-SHA-pinned Git security action before the first checkout on each of its eleven checkout-bearing jobs, including the independent exact-base preflight runner before it resolves or fetches refs. Preserve the pinned source checksum and executable identity and fail closed on bootstrap failure. Source coverage is not hosted-run proof."
       ]
     },
     {
