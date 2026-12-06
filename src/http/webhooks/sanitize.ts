@@ -125,7 +125,7 @@ function remediationPrNumber(checkRun: JsonRecord, repository: unknown, action: 
   const repoId = positiveInteger(asRecord(repository)?.id);
   const headSha = checkRun.head_sha;
   const prs = checkRun.pull_requests;
-  if (!repoId || typeof headSha !== 'string' || !/^[a-f0-9]{40}$/i.test(headSha) ||
+  if (!repoId || typeof headSha !== 'string' || !/^[a-f0-9]{40}$/i.test(headSha) || /^0+$/.test(headSha) ||
       !Array.isArray(prs) || prs.length !== 1) return undefined;
   const pr = asRecord(prs[0]);
   const head = asRecord(pr?.head);
