@@ -354,3 +354,12 @@ test('partial HTTP capture stays partial; complete capture still does not prove 
   assert.equal(result.proofBoundary.runtimeReadback, 'OBSERVED');
   assert.equal(result.proofBoundary.repositoryToRuntimeEquivalence, 'UNKNOWN');
 });
+
+test('every snapshot browser context blocks service workers before public destination routing', () => {
+  const source = readFileSync(new URL('../external-site-snapshot.mjs', import.meta.url), 'utf8');
+  const contexts = [...source.matchAll(/await browser\.newContext\(\{([^\n]*)\}\)/g)];
+  assert.ok(contexts.length > 0, 'no browser context found');
+  for (const [, options] of contexts) {
+    assert.match(options, /serviceWorkers:\s*'block'/, 'service workers can bypass request routing');
+  }
+});
