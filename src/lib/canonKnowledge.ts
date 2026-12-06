@@ -162,16 +162,19 @@ export function appendVerifiedCanon({
   verifyEvidence: CanonWriteGate;
   authorizeWrite: CanonWriteGate;
 }): CanonEvent[] {
-  const current = readCanonKnowledge(history, subject);
+  if (!Array.isArray(history)) throw new Error('CANON_INVALID: history must be an array');
+  // Isolate verified history from mutable caller state and gate callbacks.
+  const snapshot = Object.freeze(history.map(event => Object.freeze({ ...event })));
+  const current = readCanonKnowledge(snapshot, subject);
   const normalized = normalEvidence(evidence);
   if (normalized.project !== subject.project || normalized.key !== subject.key) {
     throw new Error('CANON_INVALID: subject mismatch');
   }
-  const previous = history.at(-1) ?? null;
+  const previous = snapshot.at(-1) ?? null;
   if (previous && Date.parse(normalized.observedAt) <= Date.parse(previous.observedAt)) {
     throw new Error('CANON_INVALID: evidence must be newer than last verified event');
   }
-  if (history.some(event => event.receiptId === normalized.receiptId)) {
+  if (snapshot.some(event => event.receiptId === normalized.receiptId)) {
     throw new Error('CANON_INVALID: evidence receipt replay');
   }
   const action: CanonAction = current.status === 'unknown' ? 'established'
@@ -184,9 +187,9 @@ export function appendVerifiedCanon({
     throw new Error('CANON_DENIED: scoped write denied (authorizeWrite required)');
   }
   const identity = eventIdentity({
-    contract: CANON_KNOWLEDGE_CONTRACT, sequence: history.length + 1,
+    contract: CANON_KNOWLEDGE_CONTRACT, sequence: snapshot.length + 1,
     ...normalized, action, supersedes: previous?.eventHash ?? null,
   });
   const event: CanonEvent = Object.freeze({ ...identity, eventHash: hashIdentity(identity) });
-  return Object.freeze([...history, event]) as unknown as CanonEvent[];
+  return Object.freeze([...snapshot, event]) as unknown as CanonEvent[];
 }
