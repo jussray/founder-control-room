@@ -9,6 +9,8 @@ The Access policy diagnostic remains outside the Worker binding set. `FCR_CLOUDF
 
 ## External discovery verification
 
+The GitHub external discovery reader consumes `MCP_GITHUB_TOKEN` as an optional provider-held Worker secret declared in `wrangler.worker.toml`; no credential value belongs in source, logs, or public variables. Missing or rejected credentials degrade the affected discovery coverage without making this optional feature a Worker boot requirement. Validate the deployed binding by authorized name/type readback and establish actual provider success with a fresh scheduled receipt.
+
 The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
 
 ## November 20, 2026 — Pages public root does not become the post-login founder destination
@@ -408,3 +410,9 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+## SYNC relay current-evidence boundary — 2026-12-05 candidate
+
+The Pages Worker relay for SYNC must fail closed on incomplete aggregate telemetry. The four aggregate counters must be present as non-negative safe integers, and a `VERIFIED` runtime must include an exact 40-hex Git SHA plus a non-empty build identifier. Incomplete snapshots return a no-store upstream failure instead of being normalized into apparently healthy zeros.
+
+The Control Room browser applies the same envelope checks independently. A failed or incomplete refresh clears stale runtime SHA/build, continuity fingerprint/cookie, counts, and event display; measured zero remains `0`, while unavailable data renders as unknown. This candidate contract does not establish live SYNC runtime truth, Cloudflare binding identity, or deployment success; those require separate provider/runtime readback.
