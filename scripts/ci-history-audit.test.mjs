@@ -272,12 +272,33 @@ test('explicit transient reads have bounded backoff and shared budget', async ()
 test('per-read cap and non-transient failures remain blocking', async () => {
   for(const [status,expected] of [[502,3],[401,1],[403,1],[429,1],[500,1]]) {
     let calls=0;
-    await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status});}}),new RegExp(`GitHub API ${status}`));
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status});}}),status === 429 ? {code:'BLOCKED_PROVIDER_RATE_LIMIT'} : new RegExp(`GitHub API ${status}`));
     assert.equal(calls,expected);
   }
 });
 test('ambiguous network failure is not retried', async () => {
   let calls=0;
   await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;throw Error('network');}}),/network/);
+  assert.equal(calls,1);
+});
+
+test('zero remaining quota prevents subsequent requests', async()=>{
+  let calls=0;
+  const options={rateState:{},fetchImpl:async()=>{calls++;return new Response('{}',{headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'1800000000'}});}};
+  assert.deepEqual(await githubGet('/repos/test/repo','fixture',options),{});
+  await assert.rejects(githubGet('/repos/test/repo','fixture',options),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
+  assert.equal(calls,1);
+});
+test('429 and documented 403 throttling stop without retry, unlike generic 403', async()=>{
+  for(const [status,headers,limited] of [[429,{},true],[403,{'retry-after':'30'},true],[403,{'x-ratelimit-remaining':'0'},true],[403,{},false]]){
+    let calls=0;const rateState={};
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,fetchImpl:async()=>{calls++;return new Response('fixture',{status,headers});}}),e=>limited?e.code==='BLOCKED_PROVIDER_RATE_LIMIT':e.message.includes('GitHub API 403')&&!e.code);
+    assert.equal(calls,1);
+    assert.equal(!!rateState.exhausted,limited);
+  }
+});
+test('a transient error with exhausted quota is not retried',async()=>{
+  let calls=0;const rateState={};
+  await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status:502,headers:{'x-ratelimit-remaining':'0'}});}}),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
   assert.equal(calls,1);
 });

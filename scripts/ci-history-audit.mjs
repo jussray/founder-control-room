@@ -77,15 +77,21 @@ export async function githubGet(path, token, {
   fetchImpl = globalThis.fetch,
   sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
   budget = { remaining: 12 },
+  rateState = {},
 } = {}) {
+  const blocked = () => Object.assign(new Error('GitHub read blocked by provider rate limit'), { code: 'BLOCKED_PROVIDER_RATE_LIMIT' });
   for (let attempt = 0; ; attempt++) {
+    if (rateState.exhausted) throw blocked();
     const response = await fetchImpl(`https://api.github.com${path}`, {
       headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
       redirect: 'error',
       signal: AbortSignal.timeout(30000),
     });
+    const quotaExhausted = response.headers.get('x-ratelimit-remaining') === '0';
+    if (quotaExhausted || response.status === 429 || (response.status === 403 && response.headers.has('retry-after'))) rateState.exhausted = true;
     if (response.ok) return response.json();
     if (response.body) await response.body.cancel();
+    if (rateState.exhausted) throw blocked();
     if (![502, 503, 504].includes(response.status) || attempt >= 2 || budget.remaining <= 0)
       throw new Error(`GitHub API ${response.status} for ${path}`);
     budget.remaining--;
@@ -207,7 +213,7 @@ async function main() {
   let report = [];
   let summary = { currentHeadSha: null, currentHeadObservation: 'UNKNOWN_NOT_OBSERVED', requiredCheckReadinessProven: false, productionReadinessProven: false };
   let errors = [...rowErrors];
-  const readOptions = { budget: { remaining: 12 } };
+  const readOptions = { budget: { remaining: 12 }, rateState: {} };
   {
     const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token, readOptions);
     if (inScope) errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
