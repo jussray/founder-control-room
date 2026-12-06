@@ -9,6 +9,7 @@
 import { supabase } from '../lib/supabaseClient.js';
 import { BaseController } from './base.js';
 import { enqueueReconcile } from '../events/outbox.js';
+import { buildCheckRemediationProposal } from '../lib/remediationSignal.js';
 import type {
   ReconcileRequest,
   ReconcileResult,
@@ -78,9 +79,11 @@ export class CheckRunController extends BaseController {
       return this.done('converged', 'No resourceId – nothing to reconcile');
     }
 
+    if (!sourceEventId) return this.done('blocked', 'Missing source check event identity');
+
     const { data: event } = await supabase
       .from('provider_events')
-      .select('payload, project_id')
+      .select('payload, project_id, provider, event_type')
       .eq('id', sourceEventId)
       .single();
 
@@ -88,9 +91,19 @@ export class CheckRunController extends BaseController {
       return this.done('retry', `Event ${sourceEventId} not found`);
     }
 
-    const payload = event.payload as Record<string, unknown>;
-    const checkRun = payload['check_run'] as Record<string, unknown>;
-    if (!checkRun) return this.done('converged', 'No check_run in payload');
+    if (event.project_id !== projectId || event.provider !== 'github' || event.event_type !== 'check_run') {
+      return this.done('blocked', 'Check event identity does not match its reconciliation scope');
+    }
+
+    const payload = event.payload as Record<string, unknown> | null;
+    const checkRun = payload?.['check_run'] as Record<string, unknown> | undefined;
+    const checkId = checkRun?.['id'];
+    // Bind the saved provider observation to the identity of the queued check.
+    // Historical rows without a retained check ID are not exact-check proof.
+    if (!checkRun || typeof checkId !== 'number' || !Number.isSafeInteger(checkId) ||
+        checkId < 1 || String(checkId) !== resourceId) {
+      return this.done('blocked', 'Persisted check identity is absent or does not match the queued check');
+    }
 
     const checkName = (checkRun['name'] as string) ?? 'unknown';
     const conclusion = (checkRun['conclusion'] as string | null) ?? null;
@@ -139,9 +152,10 @@ export class CheckRunController extends BaseController {
       .select('id')
       .single();
 
-    if (error) {
-      this.log('error', 'Failed to persist evidence', { error: error.message });
-      return this.done('retry', error.message);
+    if (error || !inserted?.id) {
+      const message = error?.message ?? 'Evidence write returned no persisted identity';
+      this.log('error', 'Failed to persist evidence', { error: message });
+      return this.done('retry', message);
     }
 
     this.log('info', 'Evidence persisted', {
@@ -165,6 +179,8 @@ export class CheckRunController extends BaseController {
       );
     }
 
+    // Local review candidate only: no external dispatch, paid review or authority grant.
+    const proposal = buildCheckRemediationProposal(payload, { sourceEventId, evidenceId: inserted.id });
     return {
       status: 'converged',
       observedChanges: [{
@@ -174,9 +190,9 @@ export class CheckRunController extends BaseController {
         previousValue: null,
         newValue: conclusion,
       }],
-      proposedActions: [],
-      evidenceIds: [inserted!.id],
-      requiresApproval: false,
+      proposedActions: proposal ? [proposal] : [],
+      evidenceIds: [inserted.id],
+      requiresApproval: Boolean(proposal),
     };
   }
 

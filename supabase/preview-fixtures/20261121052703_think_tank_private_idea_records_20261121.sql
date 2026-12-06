@@ -1,5 +1,5 @@
--- Ephemeral Neon preview ONLY; not a production migration or auth implementation.
--- Minimal Supabase-compatible dependencies for executing the unchanged vault SQL.
+-- Neon PR preview only. Never execute against production Supabase.
+-- Supply the minimum Supabase auth compatibility surface for unchanged historical SQL.
 CREATE SCHEMA IF NOT EXISTS auth;
 CREATE TABLE IF NOT EXISTS auth.users (id uuid PRIMARY KEY);
 DO $$
@@ -11,14 +11,10 @@ BEGIN
     END IF;
   END LOOP;
   IF to_regprocedure('auth.uid()') IS NULL THEN
-    EXECUTE $sql$CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE
-      AS 'SELECT NULLIF(current_setting(''request.jwt.claim.sub'', true), '''')::uuid'$sql$;
+    EXECUTE $fn$ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE SECURITY INVOKER AS 'SELECT nullif(current_setting(''request.jwt.claim.sub'', true), '''')::uuid' $fn$;
   END IF;
   IF to_regprocedure('auth.jwt()') IS NULL THEN
-    EXECUTE $sql$CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE
-      AS 'SELECT COALESCE(NULLIF(current_setting(''request.jwt.claims'', true), ''''), ''{}'')::jsonb'$sql$;
+    EXECUTE $fn$ CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER AS 'SELECT coalesce(nullif(current_setting(''request.jwt.claims'', true), '''')::jsonb, ''{}''::jsonb)' $fn$;
   END IF;
 END;
 $$;
-GRANT USAGE ON SCHEMA auth TO authenticated;
-GRANT EXECUTE ON FUNCTION auth.uid(), auth.jwt() TO authenticated;
