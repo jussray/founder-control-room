@@ -1,6 +1,7 @@
 import { Router, type Request, type Response, type NextFunction } from 'express';
 import { rateLimit } from 'express-rate-limit';
 import { readMemberSession, type MemberIdentity } from '../../auth/memberSession.js';
+import { memberPaidAccess } from '../../auth/memberPaidEntitlement.js';
 import { supabase } from '../../lib/supabaseClient.js';
 import { respondError, respondSuccess } from '../apiResponse.js';
 import { requireSameOriginBrowserMutation } from '../middleware/csrf.js';
@@ -33,6 +34,9 @@ memberProjectsRouter.use(async (req: Request, res: Response, next: NextFunction)
     const { data, error } = await supabase.from('founder_users').select('email').eq('email', member.email).maybeSingle();
     if (error) { respondError(res, 503, 'AUTHORIZATION_UNAVAILABLE', 'Member identity check unavailable.'); return; }
     if (data) { respondError(res, 403, 'FORBIDDEN', 'Use the founder workspace.'); return; }
+    const paid = await memberPaidAccess(member);
+    if (paid === 'unavailable') { respondError(res, 503, 'BILLING_UNAVAILABLE', 'Subscription verification unavailable.'); return; }
+    if (paid !== 'active') { respondError(res, 402, 'SUBSCRIPTION_REQUIRED', 'An active Founder Control Room subscription is required.'); return; }
     identities.set(req, member);
     next();
   } catch { respondError(res, 503, 'SESSION_UNAVAILABLE', 'Member session unavailable.'); }
