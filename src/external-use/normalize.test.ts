@@ -170,4 +170,22 @@ describe("external code-use normalization", () => {
     expect(digest.text).toContain("Time unavailable");
   });
 
+  it("discloses attempted active-project scope and distinguishes report caps from total evidence", () => {
+    const digest = renderExternalUseDigest({
+      generatedAt: "2026-12-06T07:00:00Z",
+      items: [],
+      newItemCount: 0,
+      scannedProjects: 10,
+      warnings: ["digest_capped_at_250", "digest_previous_receipt_unavailable"],
+    });
+    for (const body of [digest.text, digest.html]) {
+      expect(body).toContain("Active projects attempted: 10");
+      expect(body).toContain("Not a scan of every GitHub repository");
+      expect(body).toContain("Findings listed in this report:");
+      expect(body).not.toContain("Total tracked findings:");
+      expect(body).toContain("Report limit: 250");
+      expect(body).toContain("Previous delivery receipt could not be checked");
+    }
+  });
+
 });
