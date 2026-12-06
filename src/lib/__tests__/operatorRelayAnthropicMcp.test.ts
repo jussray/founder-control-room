@@ -161,3 +161,38 @@ describe('anthropicPlaywrightMcpAttachment', () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });
+
+describe('Anthropic relay tool observations', () => {
+  const use = { type: 'mcp_tool_use', id: 'mcptoolu_tabs', name: 'browser_tabs', server_name: 'playwright', input: { private: 'do-not-retain' } };
+  const result = { type: 'mcp_tool_result', tool_use_id: use.id, is_error: false, content: [{ type: 'text', text: 'do-not-retain' }] };
+  const refs = ['provider:anthropic:msg_observation'];
+  const observed = `mcp-tool-use:playwright:browser_tabs:${use.id}`;
+
+  it.each([
+    ['observed', true, [use, result], [observed, `mcp-tool-result:playwright:browser_tabs:${use.id}:success`]],
+    ['error', true, [use, { ...result, is_error: true }], [observed, `mcp-tool-result:playwright:browser_tabs:${use.id}:error`]],
+    ['missing error flag', true, [use, { ...result, is_error: undefined }], [observed]],
+    ['duplicate result', true, [use, result, { ...result, is_error: true }], [observed]],
+    ['ambiguous invocation', true, [use, { ...use, server_name: 'other' }, result], []],
+    ['unconfigured', false, [use, result], []],
+    ['orphan result', true, [result], []],
+    ['outside allowlist', true, [{ ...use, name: 'browser_click' }, result], []],
+  ] as const)('preserves only unambiguous metadata: %s', async (_name, configured, blocks, expected) => {
+    const mockFetch = vi.fn(async () => Response.json({
+      id: 'msg_observation',
+      type: 'message', role: 'assistant',
+      content: [{ type: 'text', text: 'Inspection response.' }, ...blocks],
+      usage: { input_tokens: 17, output_tokens: 4 },
+    })) as typeof fetch;
+    const adapters = createServerOperatorRelayAdapters({
+      ANTHROPIC_API_KEY: FIXTURE,
+      FCR_RELAY_ANTHROPIC_MODEL: 'claude-test-model',
+      ...(configured ? { FCR_RELAY_ANTHROPIC_PLAYWRIGHT_MCP_URL: 'https://browser.example.com/mcp' } : {}),
+    }, mockFetch);
+    const response = await adapters['claude-code']?.(relay());
+    expect(response?.evidenceRefs).toEqual(expect.arrayContaining([...refs, ...expected]));
+    expect(response?.evidenceRefs).toHaveLength(refs.length + expected.length);
+    expect(response?.authorityRequested).toBe('none');
+    expect(JSON.stringify(response)).not.toContain('do-not-retain');
+  });
+});
