@@ -9,6 +9,8 @@ The Access policy diagnostic remains outside the Worker binding set. `FCR_CLOUDF
 
 ## External discovery verification
 
+The GitHub external discovery reader consumes `MCP_GITHUB_TOKEN` as an optional provider-held Worker secret declared in `wrangler.worker.toml`; no credential value belongs in source, logs, or public variables. Missing or rejected credentials degrade the affected discovery coverage without making this optional feature a Worker boot requirement. Validate the deployed binding by authorized name/type readback and establish actual provider success with a fresh scheduled receipt.
+
 The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
 
 ## November 20, 2026 — Pages public root does not become the post-login founder destination
