@@ -16,6 +16,7 @@
  */
 
 import { Router, type Response } from 'express';
+import { isCodexProposalHeld, CODEX_PROPOSAL_HOLD } from '../../review/codexRepairProposal.js';
 import { randomUUID } from 'node:crypto';
 import { requireFounder, type FounderRequest } from '../middleware/requireFounder.js';
 import { supabase } from '../../lib/supabaseClient.js';
@@ -387,6 +388,9 @@ approvalsRouter.post(
     if (missionError || !mission) {
       return res.status(404).json({ error: 'Mission not found' });
     }
+    if (isCodexProposalHeld(mission.policy_snapshot)) {
+      return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
+    }
 
     const controller = new ProofGateController();
     const result = await controller.run({
@@ -609,6 +613,9 @@ approvalsRouter.post(
 
     if (missionError || !mission) {
       return res.status(404).json({ error: 'Mission not found' });
+    }
+    if (isCodexProposalHeld(mission.policy_snapshot)) {
+      return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
     }
 
     const projectId = mission.project_id as string;
@@ -1138,6 +1145,9 @@ approvalsRouter.post(
 
     if (missionError || !mission) {
       return res.status(404).json({ error: 'Mission not found' });
+    }
+    if (isCodexProposalHeld(mission.policy_snapshot)) {
+      return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
     }
 
     if (!PATCHABLE_MISSION_STATUSES.has(mission.status)) {

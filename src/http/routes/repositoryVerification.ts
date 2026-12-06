@@ -1,5 +1,8 @@
+import { prepareCodexCouncilInput } from '../../review/codexRepairArtifact.js';
+import { buildCodexProposal, parseCodexFindingSubject } from '../../review/codexRepairProposal.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { supabase } from "../../lib/supabaseClient.js";
 import { providerForProject } from "../../providers/providerFactory.js";
 import {
@@ -17,6 +20,8 @@ import {
 import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
 
 export const repositoryVerificationRouter = Router();
+// A shared process-local budget runs before founder authorization or provider reads.
+const codexReviewRateLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'codex_review_rate_limited' } });
 
 async function loadProject(slug: string): Promise<RegisteredProjectRow | null> {
   const { data, error } = await supabase
@@ -230,6 +235,99 @@ repositoryVerificationRouter.post(
         detail: error instanceof Error ? error.message : String(error),
       });
     }
+  },
+);
+
+// Separate PR proposal intake: never reuse default-branch signed-scan authority.
+repositoryVerificationRouter.post(
+  '/:slug/verification/codex-propose-mission',
+  codexReviewRateLimit,
+  requireFounder,
+  async (req: FounderRequest, res) => {
+    if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
+    let subject;
+    try{subject=parseCodexFindingSubject(req.body);}catch{return res.status(400).json({error:'invalid_codex_subject'});}
+    try{
+      const project=await loadProject(req.params.slug);
+      if(!project||project.repo_provider!=='github')return res.status(404).json({error:'github_project_not_registered'});
+      const provider=providerForProject(project);
+      if(!provider.readCodexReviewFinding)return res.status(503).json({error:'codex_provider_readback_unavailable'});
+      const finding=await provider.readCodexReviewFinding(project.slug,subject);
+      if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
+      const proposal=buildCodexProposal(project.id,finding);
+      // Primary-key insert is claim-once. A replay cannot overwrite mission state.
+      const {error:insertError}=await supabase.from('missions').insert(proposal);
+      if(insertError&&insertError.code!=='23505')return res.status(503).json({error:'codex_proposal_reservation_unavailable'});
+      const {data:mission,error:readError}=await supabase.from('missions')
+        .select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
+      const saved=mission?.policy_snapshot;
+      if(readError||!mission||!saved||Object.entries(proposal.policy_snapshot).some(([key,value])=>saved[key]!==value))
+        return res.status(409).json({error:'codex_proposal_readback_conflict'});
+      const {data:prior,error:historyError}=await supabase.from('missions').select('id')
+        .eq('project_id',project.id).contains('policy_snapshot',{source:'codex_pr_review',recurrence_fingerprint:finding.recurrenceFingerprint})
+        .neq('id',proposal.id).limit(1);
+      return res.status(insertError?200:201).json({
+        missionId:mission.id,missionStatus:mission.status,created:!insertError,
+        recurrenceFingerprint:finding.recurrenceFingerprint,priorOccurrenceObserved:historyError?null:!!prior?.length,
+        authority:'proposal_only',mutationAuthorized:false,repairVerified:false,councilApproved:false,executiveApproved:false,
+        nextGate:'INDEPENDENT_ISOLATED_RUNNER_REQUIRED',
+      });
+    }catch{return res.status(503).json({error:'codex_finding_or_proposal_unverified'});}
+  },
+);
+
+// Founder-only Council preparation: no external model invocation or approval.
+repositoryVerificationRouter.post(
+  '/:slug/verification/codex-prepare-council',
+  codexReviewRateLimit,
+  requireFounder,
+  async(req:FounderRequest,res)=>{
+    if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
+    const raw:unknown=req.body;
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))return res.status(400).json({error:'invalid_codex_handoff'});
+    const {runId,...fields}=raw as Record<string,unknown>;
+    if(typeof runId!=='number'||!Number.isSafeInteger(runId)||runId<=0)return res.status(400).json({error:'invalid_codex_run_id'});
+    let subject;
+    try{subject=parseCodexFindingSubject(fields);}catch{return res.status(400).json({error:'invalid_codex_subject'});}
+    try{
+      const project=await loadProject(req.params.slug);
+      if(!project||project.repo_provider!=='github'||project.repo_identifier!=='jussray/founder-control-room')return res.status(404).json({error:'codex_repair_pilot_not_registered'});
+      const provider=providerForProject(project);
+      if(!provider.readCodexReviewFinding||!provider.readCodexRepairArtifact)return res.status(503).json({error:'codex_provider_readback_unavailable'});
+      const finding=await provider.readCodexReviewFinding(project.slug,subject);
+      if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
+      const proposal=buildCodexProposal(project.id,finding);
+      const {data:mission,error}=await supabase.from('missions').select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
+      if(error||!mission||!['proposed','sandboxed','in_review'].includes(mission.status)||!mission.policy_snapshot||
+        Object.entries(proposal.policy_snapshot).some(([key,value])=>mission.policy_snapshot[key]!==value))
+        return res.status(409).json({error:'codex_mission_not_current'});
+      const witness=await provider.readCodexRepairArtifact(project.slug,finding,runId);
+      const fresh=await provider.readCodexReviewFinding(project.slug,subject);
+      if(fresh.repository!==project.repo_identifier||fresh.recurrenceFingerprint!==finding.recurrenceFingerprint||fresh.headRef!==finding.headRef)throw Error('codex_finding_moved');
+      if(witness.runId!==runId)throw Error('codex_run_identity_mismatch');
+      const handoff=prepareCodexCouncilInput(mission.id,fresh,witness);
+      // This receipt records preparation only; it cannot promote the mission or grant execution.
+      const sourceEventId='codex-council-prepared:'+mission.id+':'+runId;
+      const metadata={
+        missionId:mission.id,repository:fresh.repository,pullRequest:fresh.pullRequest,
+        reviewId:fresh.reviewId,commentId:fresh.commentId,baseSha:fresh.baseSha,headSha:fresh.headSha,
+        recurrenceFingerprint:fresh.recurrenceFingerprint,runId,artifactId:witness.artifactId,
+        artifactDigest:witness.artifactDigest,executionState:handoff.executionState,
+        artifactBytesVerified:false,councilApproved:false,executiveApproved:false,
+        authorizesMerge:false,authorizesDeploy:false,nextGate:handoff.nextGate,
+      };
+      const receipt={project_id:project.id,source_event_id:sourceEventId,event_type:'codex_council_prepared',
+        severity:'info',decision:'HOLD',metadata};
+      const {error:writeError}=await supabase.from('project_events').insert(receipt);
+      if(writeError&&writeError.code!=='23505')return res.status(503).json({error:'codex_council_receipt_unavailable'});
+      const {data:stored,error:receiptError}=await supabase.from('project_events')
+        .select('id,event_type,decision,metadata').eq('project_id',project.id).eq('source_event_id',sourceEventId).maybeSingle();
+      if(receiptError||!stored||typeof stored.id!=='string'||stored.event_type!==receipt.event_type
+        ||stored.decision!==receipt.decision||!stored.metadata||Object.keys(stored.metadata).length!==Object.keys(metadata).length
+        ||Object.entries(metadata).some(([key,value])=>stored.metadata[key]!==value))
+        return res.status(409).json({error:'codex_council_receipt_readback_conflict'});
+      return res.set('Cache-Control','no-store').json({...handoff,receiptId:stored.id,receiptPersisted:true,receiptCreated:!writeError});
+    }catch{return res.status(503).json({error:'codex_council_evidence_unverified'});}
   },
 );
 

@@ -443,3 +443,11 @@ describe('product designer team scope', () => {
     }).productDesignerRoleIds).toEqual([]);
   });
 });
+
+  it('returns a deterministic economy budget without suppressing required proof or authorizing execution', () => {
+    const goal = '/brokefounder/ultrathink/devil/godmode repair the repository';
+    const result = route(goal, 'write', ['ultrathink-attack-godmode','devil'], {repository:{projectId:'founder-control-room',provider:'github'}});
+    expect(result.executionBudget).toMatchObject({mode:'economy',depth:'deep',recommendedNewModelPasses:0,preserveRequiredVerification:true,executionAuthorized:false});
+    expect(result.requiredProof.join(' ')).toContain('Usage audit:');
+    expect(result.executionAllowed).toBe(false);
+  });

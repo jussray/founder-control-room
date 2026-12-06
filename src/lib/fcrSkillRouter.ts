@@ -17,6 +17,8 @@ import {
   routeFcrStandingCommands,
 } from './fcrStandingCommandRegistry.js';
 
+import { planFounderExecutionBudget, type FounderExecutionBudget } from './founderExecutionBudget.js';
+
 export const FCR_SKILL_ROUTER_CONTRACT = 'juss/fcr-skill-router@v1' as const;
 
 /**
@@ -80,6 +82,7 @@ export interface FcrSkillRoutingDecision {
   standingCommandIds: string[];
   operatingSystemIds: string[];
   attackIntensity: number | null;
+  executionBudget: FounderExecutionBudget;
   contentFoundry: ContentFoundryCouncilDecision;
   requiredTools: string[];
   /** Advisory discovery only; never evidence that a plugin is connected or executable. */
@@ -199,6 +202,9 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   if (/\bgodmode\b/.test(withoutUrls(goal))) pushUnique(policyRequiredCapabilityIds, 'ultrathink-attack-godmode');
   const designCommandIds = explicitDesignCommandsFromGoal(goal);
   const standingCommands = routeFcrStandingCommands(input.goal, input.action);
+  const executionBudget = planFounderExecutionBudget(standingCommands.explicitCommandIds, input.action);
+  pushUnique(requiredProof, 'Usage audit: record provider-reported counters, distinguish missing telemetry from zero, and include retries in scope when observable.');
+  if (executionBudget.mode === 'economy') pushUnique(requiredProof, 'BROKEFOUNDER: deterministic-first execution, no recommended new paid model passes without a separate budget decision; retain all mandatory verification and independent review.');
   const rememberGoal = isExplicitRememberGoal(input.goal);
   if (rememberGoal) {
     pushUnique(policyRequiredCapabilityIds, 'continuity-proof-ledger');
@@ -364,6 +370,7 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     standingCommandIds: standingCommands.standingCommandIds,
     operatingSystemIds: standingCommands.operatingSystemIds,
     attackIntensity: standingCommands.attackIntensity,
+    executionBudget,
     contentFoundry,
     requiredTools,
     suggestedToolIds,
