@@ -93,3 +93,30 @@ test('impossible calendar dates are rejected and valid offsets are normalized', 
   const events = create([], proof(digestA, '2026-10-31T07:00:00-05:00', 'offset-run'));
   assert.equal(readCanonKnowledge(events, subject).lastVerifiedAt, '2026-10-31T12:00:00.000Z');
 });
+
+test('a gate cannot mutate a persisted predecessor through its context', () => {
+  const history = JSON.parse(JSON.stringify(create([], proof(digestA, '2026-10-31T12:00:00Z', 'one'))));
+  const next = create(history, proof(digestB, '2026-10-31T12:01:00Z', 'two'), {
+    ...trusted,
+    verifyEvidence: ctx => {
+      assert.equal(Reflect.set(ctx.previous, 'digest', 'c'.repeat(64)), false);
+      return true;
+    },
+  });
+  assert.equal(readCanonKnowledge(next, subject).digest, digestB);
+  assert.equal(history[0].digest, digestA);
+});
+test('callback mutations of the caller history cannot corrupt the validated snapshot', () => {
+  const history = JSON.parse(JSON.stringify(create([], proof(digestA, '2026-10-31T12:00:00Z', 'one'))));
+  const next = create(history, proof(digestB, '2026-10-31T12:01:00Z', 'two'), {
+    ...trusted,
+    authorizeWrite: () => {
+      history[0].digest = 'c'.repeat(64);
+      history.push({});
+      return true;
+    },
+  });
+  assert.equal(next.length, 2);
+  assert.equal(next[0].digest, digestA);
+  assert.equal(readCanonKnowledge(next, subject).digest, digestB);
+});
