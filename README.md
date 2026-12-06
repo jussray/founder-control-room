@@ -1,5 +1,9 @@
 # Founder Control Room
 
+## Juss & Co native review preflight (candidate source)
+
+The read-only Juss & Co audit accepts an explicit PR number (`node scripts/audit-jussco-rulesets.mjs --read-only --pr <number>`) rather than a historic fixed candidate. It binds the founder's GitHub UI auto-merge selection to the exact open, ready PR head using current queue state and timeline evidence; missing, withdrawn, stale or app-originated signals do not count. The typed provider preflight reports disabled enforcement, redundant native approvals and required-check drift against the founder-only native policy. Neither advisory grants in-app FCR merge authority, changes provider settings, or proves deployment. All required checks and independently enforced protections remain mandatory.
+
 ## December 4, 2026 — isolated MCP read credentials and Access readback boundary
 
 `wrangler.worker.toml` now declares separate optional server-held read credentials for the Truth Compass (`FCR_TRUTH_COMPASS_READ_TOKEN`) and SolContinuity (`FCR_SOLCONTINUITY_READ_TOKEN`) MCP bridges. They are intentionally isolated from the portfolio-wide MCP read token and grant read-only project scope; the source declaration is **not** evidence that either secret is provisioned, valid, deployed, or accepted by a live peer.
@@ -12,6 +16,8 @@ The Cloudflare Access diagnostic uses a different credential boundary: `FCR_CLOU
 Founder-only provider reads include issue/deployment inventory, repository checks, invocation metrics and aggregate telemetry, sanitized reconciliation witness, web and social analytics, work-calendar counts and approved note-folder counts. Provider bindings are optional, disabled or absent until explicitly authorized. See [configuration and completion gates](docs/OPERATIONS_INTEGRATION.md). Source changes and passing candidate checks do not establish a live connection, production deployment or full integration.
 
 ## External discovery verification
+
+The candidate declares `MCP_GITHUB_TOKEN` in `wrangler.worker.toml [secrets].optional` for external code-use discovery only. It is not a public variable or boot-required credential. If absent or rejected, discovery coverage remains incomplete; unrelated Worker startup remains independent. A successful exact-head configuration test does not prove the deployed binding or a completed provider scan.
 
 The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
 
@@ -1125,3 +1131,7 @@ The load-bearing Python CI lane installs the separately pinned Launch72 verifier
 Documentation Truth keeps receipt purposes fail-closed: the purpose is required, must contain meaningful narrative, and is limited to 600 characters. The verifier reports missing, oversized, and non-meaningful purposes as separate failures so repairs address the actual defect instead of weakening the gate. These diagnostics are source-validation evidence only; they do not grant merge, deployment, provider, publication, or runtime authority.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### `/compete` command routing
+
+The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
