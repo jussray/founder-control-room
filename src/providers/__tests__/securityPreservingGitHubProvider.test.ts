@@ -18,7 +18,7 @@ vi.mock("@octokit/rest", () => ({
   },
 }));
 
-const { SecurityPreservingGitHubProvider } = await import("../SecurityPreservingGitHubProvider.js");
+const { SecurityPreservingGitHubProvider, assessRepositoryBaseHealth } = await import("../SecurityPreservingGitHubProvider.js");
 const PROJECT_ID = "chief-ai";
 const provider = () => new SecurityPreservingGitHubProvider({
   token: "test-token",
@@ -230,6 +230,40 @@ describe("SecurityPreservingGitHubProvider exact-head write handoff", () => {
         authorName: "founder-control-room",
         changes: [{ path: "src/example.ts", content: "export const value = true;" }],
       })).rejects.toThrow(/expected head/i);
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
+
+
+describe("cancelled exact-head evidence recovery", () => {
+  const HEAD = "a".repeat(40);
+  const cancelled = { id: "cancel", name: "Browser", status: "cancelled" as const, commitSha: HEAD, provider: "github" };
+  const passed = { id: "pass", name: "Unit", status: "passed" as const, commitSha: HEAD, provider: "github" };
+
+  it("keeps cancellation unverified even when another check passed", () => {
+    expect(assessRepositoryBaseHealth(HEAD, [passed, cancelled])).toMatchObject({ status: "UNVERIFIED", evidenceIds: ["github:cancel"] });
+    expect(assessRepositoryBaseHealth(HEAD, [cancelled])).toMatchObject({ status: "UNVERIFIED" });
+  });
+
+  it("preserves a genuine failed check alongside a cancellation", () => {
+    expect(assessRepositoryBaseHealth(HEAD, [{ ...passed, status: "failed" }, cancelled])).toMatchObject({ status: "KNOWN_BAD", evidenceIds: ["github:pass"] });
+  });
+
+  it("does not let a cancellation authorize a repair patch", async () => {
+    const instance = provider();
+    const { GitHubProvider } = await import("../GitHubProvider.js");
+    const write = vi.spyOn(GitHubProvider.prototype, "commitPatch");
+    try {
+      vi.spyOn(instance, "resolveRef").mockResolvedValue(HEAD);
+      vi.spyOn(instance, "listVerificationSignals").mockResolvedValue([cancelled]);
+      await expect(instance.commitPatch(PROJECT_ID, "mission/test", {
+        message: `repair-base:${HEAD} recover check`,
+        authorName: "founder-control-room",
+        changes: [{ path: "src/example.ts", content: "export const value = true;" }],
+      })).rejects.toThrow(/UNVERIFIED/);
       expect(write).not.toHaveBeenCalled();
     } finally {
       write.mockRestore();
