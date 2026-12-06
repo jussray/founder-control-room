@@ -252,18 +252,44 @@ function escapeHtml(value: string): string {
     .replaceAll("'", "&#039;");
 }
 
+
+function formatDigestTime(value: string): string {
+  const date = new Date(value);
+  if (!Number.isFinite(date.getTime())) return "Time unavailable";
+  const timeZone = "America/New_York";
+  const day = new Intl.DateTimeFormat("en-US", {
+    timeZone, month: "long", day: "numeric", year: "numeric",
+  }).format(date);
+  const time = new Intl.DateTimeFormat("en-US", {
+    timeZone, hour: "numeric", minute: "2-digit", timeZoneName: "short",
+  }).format(date).replace(/\s+/g, " ");
+  return `${day} at ${time}`;
+}
+
+function explainCoverageWarning(warning: string): string {
+  if (warning.startsWith("github_mcp_unavailable:")) return "GitHub search was unavailable; check the read-only GitHub connection.";
+  if (warning === "github_mcp_no_supported_search_tool") return "GitHub has no supported search tool; check the configured MCP capabilities.";
+  if (warning.startsWith("exa_mcp_unavailable:")) return "Exa web search was unavailable; check the free search connection and limits.";
+  if (warning === "exa_mcp_no_supported_search_tool") return "Exa has no supported search tool; check the configured MCP capabilities.";
+  return `Unclassified scan warning: ${warning}`;
+}
+
 export function renderExternalUseDigest(options: {
   generatedAt: string;
   items: ExternalUseDigestItem[];
   newItemCount: number;
   warnings?: string[];
+  runId?: string;
 }): { subject: string; html: string; text: string } {
   const incomplete = Boolean(options.warnings?.length);
-  const coverageNotice = "Coverage incomplete: results reflect available evidence only; zero tracked results do not establish absence of external use.";
-  const subject = `[Founder Control Room] External code-use ledger: ${options.newItemCount} new / ${options.items.length} tracked${incomplete ? " [COVERAGE INCOMPLETE]" : ""}`;
-  const warningText = options.warnings?.length
-    ? `\nCoverage warnings: ${options.warnings.join(", ")}`
-    : "";
+  const coverageNotice = "Coverage incomplete: some configured searches could not be completed; zero tracked results do not establish absence of external use.";
+  const caution = "This report describes public evidence only; it does not prove nobody is using your code or establish infringement.";
+  const generatedAt = formatDigestTime(options.generatedAt);
+  const coverage = incomplete ? coverageNotice : "No warnings reported by this scan; public monitoring is not exhaustive.";
+  const subject = `[Founder Control Room] Code-use monitoring: ${options.newItemCount} new / ${options.items.length} tracked${incomplete ? " [COVERAGE INCOMPLETE]" : ""}`;
+  const warnings = [...new Set(options.warnings ?? [])].map(explainCoverageWarning);
+  const action = incomplete ? "Action: review the coverage warnings and check the affected search connections." : options.newItemCount > 0 ? "Action: review the new evidence before drawing conclusions." : "Action: no immediate evidence review required; monitoring continues.";
+  const receipt = options.runId ? `Receipt: ${options.runId}` : "Receipt: not supplied";
   const textItems = options.items.length
     ? options.items.map((item, index) => [
       `${index + 1}. ${item.projectName}: ${item.title}`,
@@ -271,7 +297,7 @@ export function renderExternalUseDigest(options: {
       `Who: ${item.fiveWOneH.who}`,
       `What: ${item.fiveWOneH.what}`,
       `Where: ${item.fiveWOneH.where}`,
-      `When: ${item.fiveWOneH.when}`,
+      `When: ${formatDigestTime(item.fiveWOneH.when)}`,
       `Why: ${item.fiveWOneH.why}`,
       `How: ${item.fiveWOneH.how}`,
     ].join("\n")).join("\n\n")
@@ -285,25 +311,42 @@ export function renderExternalUseDigest(options: {
         <p><strong>Who:</strong> ${escapeHtml(item.fiveWOneH.who)}</p>
         <p><strong>What:</strong> ${escapeHtml(item.fiveWOneH.what)}</p>
         <p><strong>Where:</strong> <a href="${escapeHtml(item.evidenceUrl)}">${escapeHtml(item.evidenceUrl)}</a></p>
-        <p><strong>When:</strong> ${escapeHtml(item.fiveWOneH.when)}</p>
+        <p><strong>When:</strong> ${escapeHtml(formatDigestTime(item.fiveWOneH.when))}</p>
         <p><strong>Why:</strong> ${escapeHtml(item.fiveWOneH.why)}</p>
         <p><strong>How:</strong> ${escapeHtml(item.fiveWOneH.how)}</p>
       </article>`).join("")
     : "<p>No public external-use evidence is currently tracked.</p>";
 
-  const warnings = options.warnings?.length
-    ? `<p style="padding:10px;background:#fff7dd;border-radius:8px"><strong>Coverage warnings:</strong> ${escapeHtml(options.warnings.join(", "))}</p>`
-    : "";
+  const warningText = warnings.length ? "\nCoverage warnings:\n" + warnings.map((warning) => "- " + warning).join("\n") : "";
+  const warningHtml = warnings.length ? `<div style="border:1px solid #b7791f;padding:12px;border-radius:8px"><strong>Coverage warnings</strong><ul style="padding-left:20px">${warnings.map((warning) => `<li>${escapeHtml(warning)}</li>`).join("")}</ul></div>` : "";
 
   return {
     subject,
-    text: `Founder Control Room external code-use ledger\nGenerated: ${options.generatedAt}\nNew: ${options.newItemCount}\nTracked: ${options.items.length}${warningText}${incomplete ? `\n${coverageNotice}` : ""}\n\n${textItems}`,
-    html: `<!doctype html><html><body style="font-family:Arial,sans-serif;line-height:1.45;color:#202033;max-width:760px;margin:auto;padding:20px">
-      <h1 style="font-size:22px">External code-use ledger</h1>
-      <p>Generated ${escapeHtml(options.generatedAt)} · ${options.newItemCount} new · ${options.items.length} tracked</p>
-      ${warnings}
-      ${incomplete ? `<p><strong>${escapeHtml(coverageNotice)}</strong></p>` : ""}
+    text: [
+      "Founder Control Room | External Code-Use Monitoring",
+      `Report time: ${generatedAt}`,
+      coverage,
+      `New findings: ${options.newItemCount}`,
+      `Total tracked findings: ${options.items.length}`,
+      caution,
+      action + warningText,
+      textItems,
+      "Pipeline: Founder Control Room / External Code-Use 5W1H Ledger",
+      receipt,
+    ].join("\n\n"),
+    html: `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="font-family:Arial,sans-serif;line-height:1.5;margin:0;padding:16px">
+      <main style="max-width:600px;margin:0 auto;overflow-wrap:anywhere">
+      <p style="font-size:14px;margin:0 0 6px">Founder Control Room</p>
+      <h1 style="font-size:22px;line-height:1.3;margin:0 0 12px">External Code-Use Monitoring</h1>
+      <p style="font-size:14px;margin:0 0 16px">Report time: ${escapeHtml(generatedAt)}</p>
+      <p style="margin:0 0 12px"><strong>${escapeHtml(coverage)}</strong></p>
+      <p><strong>New findings:</strong> ${options.newItemCount}<br><strong>Total tracked findings:</strong> ${options.items.length}</p>
+      <p>${escapeHtml(caution)}</p>
+      <p><strong>${escapeHtml(action)}</strong></p>
+      ${warningHtml}
       ${htmlItems}
+      <p style="font-size:12px;line-height:1.5">Pipeline: Founder Control Room / External Code-Use 5W1H Ledger<br>${escapeHtml(receipt)}</p>
+      </main>
     </body></html>`,
   };
 }
