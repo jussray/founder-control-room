@@ -1146,3 +1146,5 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### `/compete` command routing
 
 The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
+
+GoalFix distinguishes cancelled exact-head verification from confirmed failure. Cancellation is unresolved evidence requiring reacquisition, not evidence authorizing a source repair. A real failed check remains actionable, and existing write and release approval controls remain unchanged.

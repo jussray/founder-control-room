@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof.",
+  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof. Distinguish cancelled GoalFix checks from confirmed failures.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -449,7 +449,8 @@
       "path": "src/providers/SecurityPreservingGitHubProvider.ts",
       "claims": [
         "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority.",
-        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write."
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must classify a cancelled exact-head check as UNVERIFIED rather than KNOWN_BAD unless a separate current failed check establishes failure; cancellation alone cannot authorize a repair patch."
       ]
     },
     {
