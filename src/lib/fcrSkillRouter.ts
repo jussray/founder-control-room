@@ -137,6 +137,7 @@ const EXPLICIT_SKILL_ALIASES: Readonly<Record<string, string>> = {
   'control-room-skill-router': 'control-room-skill-router',
   sales: 'sales',
   devil: 'devil',
+  compete: 'compete',
   ...DESIGN_COMMAND_ALIASES,
 };
 
@@ -257,6 +258,11 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
       requiredProof,
       `design command scope bound to ${designCommandIds.map((id) => `/${id}`).join(', ')}; only command-owned dimensions may change without another explicit design command`,
     );
+  }
+
+  if (policyRequiredCapabilityIds.includes('compete')) {
+    pushUnique(requiredProof, 'Compare identical workload hashes and case identities, counting failed attempts and incomplete runs; injected or supplied evidence is not independently verified');
+    pushUnique(requiredProof, 'Require separate spending authority, provider identity, actual billing evidence and independently validated receipts before claiming competitive performance');
   }
 
   if (commercialGoal) {
