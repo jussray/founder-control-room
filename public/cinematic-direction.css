@@ -71,7 +71,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   padding: 2.7rem 2rem;
   background:
     linear-gradient(90deg, rgba(5, 8, 29, .96), rgba(6, 11, 37, .7) 50%, rgba(11, 11, 35, .25)),
-    url('/assets/front-door/hero-peak.jpg') center 56% / cover;
+    url('/assets/front-door/hero-peak.jpg') center / contain no-repeat;
 }
 .f-head h2 {
   font-size: clamp(2rem, 4.3vw, 4rem);
@@ -80,7 +80,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
 .sunrise {
   background:
     linear-gradient(90deg, rgba(10, 13, 44, .8), rgba(11, 15, 45, .2)),
-    url('/assets/front-door/hero-peak.jpg') center 65% / cover;
+    url('/assets/front-door/hero-peak.jpg') center / contain no-repeat;
 }
 @media (max-width: 700px) {
   .hero { min-height: 500px; padding: 2rem 1.3rem; }
