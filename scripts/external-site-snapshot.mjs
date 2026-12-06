@@ -342,7 +342,7 @@ async function run() {
   let report = buildSnapshotReport({ targetUrl: target.url, host: target.host });
   const blockedDestinations = [];
   for (const vp of VIEWPORTS) {
-    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile });
+    const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile, serviceWorkers: 'block' });
     // Destination guard: every request, redirect hop and sub-resource must pass the
     // literal + DNS public-address check. Failures abort the request (fail closed).
     await context.route('**/*', async (route) => {
