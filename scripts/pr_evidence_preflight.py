@@ -10,7 +10,7 @@ def missing_sections(body):
     body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
     missing = []
     for label in REQUIRED:
-        pattern = r"(?ims)^###\s+" + re.escape(label) + r"\s*$\n(.*?)(?=^###\s+|\Z)"
+        pattern = r"(?ims)^#{2,3}[ \t]+" + re.escape(label) + r"[ \t]*\r?\n(.*?)(?=^#{2,3}[ \t]+|\Z)"
         match = re.search(pattern, body)
         value = match.group(1).strip() if match else ""
         if len(value) < 12 or value.lower() in {"not applicable", "pending", "tbd", "n/a"}:
