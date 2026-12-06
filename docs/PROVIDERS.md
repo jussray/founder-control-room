@@ -1,5 +1,9 @@
 # Founder Control Room Provider Guide
 
+## Juss & Co read-only ruleset and native review preflight
+
+The registered Juss & Co ruleset observations are fingerprint-bound and advisory only. `src/providers/jusscoRulesetPreflight.ts` reports inactive enforcement, native approval-count drift, review-thread resolution, required systematic check bindings and bypass concerns without writing a ruleset. The native founder policy requires zero additional approving reviews; founder-selected GitHub auto-merge remains separate from the authenticated FCR in-app merge path. `scripts/audit-jussco-rulesets.mjs` requires an explicit PR number, exact current base/head, current queue state and qualifying timeline evidence; it refuses incomplete or moved candidate readback. No advisory supplies a provider mutation, merge, deployment or runtime receipt. Existing protections must not be weakened to resolve drift.
+
 ## GitHub provider: staged branch patches only through FCR
 
 The Founder OS simulator cannot hold a GitHub credential or become an alternate repository writer. An explicitly classified `repository-source` edit emits an in-memory artifact and sanitized hash receipt; the established founder-authenticated mission patch route must independently validate live GitHub branch identity, policy-pinned expected head, original file and edited content hashes, safe paths, bounded size and idempotency. The GitHub provider must reject stale expected heads and preserve non-forced ref updates; a commit receipt does not authorize protected-main integration, human review, payment or production deployment.
