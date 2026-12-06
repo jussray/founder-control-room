@@ -3,6 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import '../e2e/run-browser-proofs.test.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (relative) => fs.readFileSync(path.join(root, relative), 'utf8');
@@ -46,9 +47,8 @@ test('Quality Gate preserves coverage and release contracts with deterministic i
 });
 
 test('separate Playwright workflow builds once then runs the identical complete harness', () => {
-  const expected = 'npm run verify:direct-browser && node e2e/pages-auth-callback-proof.mjs && node e2e/direct-browser-run.mjs && node e2e/truth-console-proof.mjs && node e2e/member-entry-proof.mjs && node e2e/founder-home-dashboard-proof.mjs';
-  assert.equal(pkg.scripts['test:e2e:prepared'], expected);
-  assert.equal(pkg.scripts['test:e2e'], 'npm run build && ' + expected);
+  assert.equal(pkg.scripts['test:e2e:prepared'], 'npm run verify:direct-browser && node e2e/run-browser-proofs.mjs');
+  assert.equal(pkg.scripts['test:e2e'], 'npm run build && npm run test:e2e:prepared');
   assert.match(playwright, /run: npm ci --no-audit --no-fund/);
   assert.match(playwright, /cache: 'npm'/);
   assert.match(playwright, /npm run build/);
@@ -121,4 +121,23 @@ test('Deploy workflow retains the provider secret-name JSON parser inside its ex
   assert.match(workflow, /^          receipt = json\.loads\(receipt_text\[array_start:array_end \+ 1\]\)$/m);
   assert.doesNotMatch(workflow, /^        receipt = json\.loads\(receipt_text\[array_start:array_end \+ 1\]\)$/m);
   assert.match(workflow, /secret list \\\n\s+--config wrangler\.worker\.toml/);
+});
+
+// The pilot now has an open PR. Do not run the same exact-head proof twice.
+test('canonical CI and Codex repair proof retain independent main, PR, queue and founder dispatch boundaries', () => {
+  assert.match(ci, /^  push:\n    branches: \[main\]\n  pull_request:\n    branches: \[main\]\n  merge_group:\n    types: \[checks_requested\]/m);
+  const repair = read('.github/workflows/codex-review-repair.yml');
+  assert.doesNotMatch(repair, /^  push:/m);
+  assert.match(repair, /^  pull_request:/m);
+  assert.match(repair, /^  workflow_dispatch:/m);
+  for (const name of ['contract', 'isolation-proof']) {
+    assert.match(jobBody(repair, name), /if: github.event_name == 'pull_request'\s*$/m);
+  }
+  assert.match(jobBody(repair, 'prepare'), /github.event_name == 'workflow_dispatch'/);
+  assert.match(jobBody(repair, 'prepare'), /github.ref == 'refs\/heads\/main'/);
+  for (const name of ['base-preflight', 'documentation-truth', 'test-discovery', 'migration-lint']) {
+    const body = jobBody(ci, name);
+    assert.match(body, /elif \[ "\$EVENT_NAME" = "push" \] && \[ "\$GITHUB_REF" = "refs\/heads\/fix\/codex-repair-review-handoff-20261203" \]; then\n\s+(?:live_base_sha|base_sha)="\$\(git ls-remote --heads origin "refs\/heads\/main"/, name);
+  }
+  assert.match(jobBody(ci, 'required-gate'), /at least one load-bearing CI job is not successful/);
 });
