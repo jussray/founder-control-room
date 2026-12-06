@@ -44,7 +44,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   overflow: hidden;
 }
 .hero-art img {
-  object-position: 60% 55%;
+  object-position: center;
   filter: saturate(1.14) contrast(1.08);
 }
 .hero-art::after {
@@ -86,7 +86,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   .hero { min-height: 500px; padding: 2rem 1.3rem; }
   .hero-copy { width: 100%; }
   .hero-art { opacity: 1; }
-  .hero-art img { object-position: 60% 50%; }
+  .hero-art img { object-position: center; }
   .hero-art::after {
     background:
       linear-gradient(90deg, rgba(5, 7, 27, .95), rgba(5, 8, 28, .78) 80%),
@@ -99,7 +99,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
 /* Source-image fidelity polish: keep the mountain hero prominent on every viewport. */
 @media (min-width: 981px) {
   .hero { min-height: clamp(560px, 66vh, 720px); }
-  .hero-art img { object-position: 56% 53%; }
+  .hero-art img { object-position: center; }
   .hero-copy { max-width: 620px; }
   .hero h1 { line-height: 1.04; }
 }
@@ -128,7 +128,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   .hero { min-height: 490px; }
   .hero h1 { font-size: clamp(2.55rem, 9.5vw, 4rem); line-height: 1.03; }
   .hero-tag { display: none; }
-  .hero-art img { object-position: 64% 50%; }
+  .hero-art img { object-position: center; }
   .sub { max-width: 25ch; }
   .f-head { min-height: 280px; }
 }
@@ -140,7 +140,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
 body[data-fcr-entry="welcome"] {
   --ink:#f5f8ff; --muted:#cad6f5; --line:rgba(122,164,255,.38);
   min-height:100vh; min-height:100svh; padding:clamp(1rem,4vw,3rem);
-  background:linear-gradient(110deg,rgba(4,8,25,.88),rgba(8,13,35,.61) 55%,rgba(4,8,25,.86)),url('/assets/front-door/hero-peak.jpg') center / cover fixed,#050917;
+  background:linear-gradient(110deg,rgba(4,8,25,.88),rgba(8,13,35,.61) 55%,rgba(4,8,25,.86)),url('/assets/front-door/hero-peak.jpg') center / contain no-repeat fixed,#050917;
   isolation:isolate;
 }
 body[data-fcr-entry="welcome"] .card {
@@ -154,7 +154,7 @@ body[data-fcr-entry="welcome"] .btn.ghost {color:var(--ink);background:rgba(255,
 body[data-fcr-entry="welcome"] .entry-home {color:#a3e7ff;text-decoration:underline;text-underline-offset:.2em}
 body[data-fcr-entry="public"] .entry-actions {display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
 body[data-fcr-entry="public"] .entry-actions .btn {min-height:46px}
-@keyframes fcr-landscape-drift {from {transform:scale(1)} to {transform:scale(1.055)}}
+@keyframes fcr-landscape-drift {from {opacity:.94} to {opacity:1}}
 @media (prefers-reduced-motion:no-preference) {
   body[data-fcr-entry="public"] .hero-art img {animation:fcr-landscape-drift 22s ease-in-out infinite alternate}
 }
