@@ -6,12 +6,13 @@ const TERMINAL = new Set(['success','neutral','skipped','cancelled',...FAIL]);
 const MAX_PRS = 20, MAX_RUNS = 100, MAX_JOBS = 100;
 const id = n => Number.isSafeInteger(n) && n > 0;
 const eligible = (p,repo) => p?.state === 'open' && id(p.number) && SHA.test(p.head?.sha ?? '') && p.head?.repo?.full_name === repo;
+const sameBase = (before, after, repo) => SHA.test(before.base?.sha ?? '') && before.base?.sha === after.base?.sha && typeof before.base?.ref === 'string' && before.base.ref === after.base?.ref && before.base.repo?.full_name === repo && after.base?.repo?.full_name === repo;
 export function createPullScanBudget({repositories=100,pulls=60,jobs=60}={}) {
  if (![repositories,pulls,jobs].every(n=>Number.isSafeInteger(n)&&n>=0)) throw Error('INVALID_BUDGET');
  return {repositories,pulls,jobs};
 }
 export async function scanPullRequests(repo, read, budget=createPullScanBudget()) {
- const out={state:'INCOMPLETE',observedPulls:0,runnerlessIncidents:0,runnerlessFailures:0,unclassifiedFailures:0,incompletePulls:0,authority:'observation_only',mutationAuthorized:false,mergeAuthorized:false,deployAuthorized:false};
+ const out={state:'INCOMPLETE',observedPulls:0,runnerlessIncidents:0,runnerlessFailures:0,unclassifiedFailures:0,mergeConflicts:0,mergeabilityUnknown:0,incompletePulls:0,authority:'observation_only',mutationAuthorized:false,mergeAuthorized:false,deployAuthorized:false};
  if(!REPO.test(repo)||typeof read!=='function'||!Number.isSafeInteger(budget?.repositories)||budget.repositories<1)return out;
  budget.repositories--;
  const root='/repos/'+repo.split('/').map(encodeURIComponent).join('/');
@@ -24,7 +25,7 @@ export async function scanPullRequests(repo, read, budget=createPullScanBudget()
   if(!eligible(p,repo)||seen.has(p.number)||!Number.isSafeInteger(budget.pulls)||budget.pulls<1){incomplete=true;out.incompletePulls++;continue;}
   seen.add(p.number);budget.pulls--;
   const head=p.head.sha;
-  let runnerless=0,unclassified=0,partial=false;
+  let runnerless=0,unclassified=0,partial=false,ciObserved=false;
   try{
    const page=await read(root+'/actions/runs?head_sha='+head+'&per_page='+MAX_RUNS);
    if(!Array.isArray(page?.workflow_runs)||page.workflow_runs.length>MAX_RUNS||page.total_count!==page.workflow_runs.length||!page.workflow_runs.length)throw Error('RUNS_INCOMPLETE');
@@ -50,15 +51,19 @@ export async function scanPullRequests(repo, read, budget=createPullScanBudget()
     if(failed.length&&failed.every(x=>Object.hasOwn(x,'runner_name')&&(x.runner_name===null||x.runner_name==='')&&Array.isArray(x.steps)&&x.steps.length===0))runnerless++;
     else unclassified++;
    }
+   ciObserved=true;
+  }catch{partial=true;}
+  // Mergeability is independent of CI availability. Reuse the existing final PR read.
+  // The base and head must match the original listing; null means GitHub has not computed it yet.
+  try {
    const again=await read(root+'/pulls/'+p.number);
-   if(!eligible(again,repo)||again.number!==p.number||again.head.sha!==head)throw Error('PR_HEAD_CHANGED');
-   out.observedPulls++;
-   out.runnerlessFailures+=runnerless;
-   out.runnerlessIncidents+=runnerless?1:0;
-   out.unclassifiedFailures+=unclassified;
-   if(partial){incomplete=true;out.incompletePulls++;}
-  }catch{incomplete=true;out.incompletePulls++;}
+   if(!eligible(again,repo)||again.number!==p.number||again.head.sha!==head||!sameBase(p,again,repo))throw Error('PR_IDENTITY_CHANGED');
+   if(again.mergeable===false && again.mergeable_state==='dirty')out.mergeConflicts++;
+   else if(again.mergeable!==true || again.mergeable_state==='dirty'){out.mergeabilityUnknown++;partial=true;}
+   if(ciObserved){out.observedPulls++;out.runnerlessFailures+=runnerless;out.runnerlessIncidents+=runnerless?1:0;out.unclassifiedFailures+=unclassified;}
+  }catch{out.mergeabilityUnknown++;partial=true;}
+  if(partial){incomplete=true;out.incompletePulls++;}
  }
- out.state=incomplete?'INCOMPLETE':out.runnerlessFailures||out.unclassifiedFailures?'ATTENTION':'OBSERVED_CHECKS_ONLY';
+ out.state=incomplete?'INCOMPLETE':out.runnerlessFailures||out.unclassifiedFailures||out.mergeConflicts?'ATTENTION':'OBSERVED_CHECKS_ONLY';
  return out;
 }
