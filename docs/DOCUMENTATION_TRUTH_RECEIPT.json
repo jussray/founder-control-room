@@ -1736,6 +1736,23 @@
       "claims": [
         "`src/lib/fcrStandingCommandRegistry.ts` must register `/compete` as an explicit FCR-owned advisory workflow with mayExecute false; ordinary prose or URL paths must not be treated as explicit command activation. Registration cannot authorize provider execution, spending, or live performance claims."
       ]
+    },
+    {
+      "path": ".github/workflows/playwright.yml",
+      "claims": [
+        "Historical peer transition: `.github/workflows/playwright.yml` must pin StoryEngine `1a4a581687481b2ec2025539efae02032bef5287` only as the new exact peer evidence subject after a forward one-commit, zero-behind receipt-only transition from `1730f316b74bdb9b638312c57987dc2897953948`; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
+        "On 2026-12-04 the independently observed StoryEngine main advanced 82 commits, zero behind, to `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22`; the December 4 candidate selected that evidence subject. Five retrieved StoryEngine push workflows passed, but FCR exact-head federation, runtime and browser verification must run anew. This grants no merge or deployment authority.",
+        "`.github/workflows/playwright.yml` the December 4 candidate bound StoryEngine federation proof to exact pin `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on canonical `refs/heads/main`, then require fresh exact-head runtime and browser evidence; peer-pin alignment or predecessor green checks cannot authorize merge or deployment.",
+        "December 6 candidate `.github/workflows/playwright.yml` selects StoryEngine `c811f4140ab2072a09f84d75f36230013f0d9000` on canonical main, 19 commits ahead and zero behind the previous candidate. Eight retrieved push workflows passed and PR Continuity failed. Exact candidate federation and runtime evidence remain required; no proof transfers.",
+        "`.github/workflows/playwright.yml` must check out StoryEngine revision `c811f4140ab2072a09f84d75f36230013f0d9000` and bind the federation runtime identity to that same immutable pin before running the browser receipt journey."
+      ]
+    },
+    {
+      "path": "src/http/routes/approvals.ts",
+      "claims": [
+        "`src/http/routes/approvals.ts` must validate the exact FCR merge candidate's StoryEngine peer pin against the configured registered provider's canonical refs/heads/main immediately before provider integration, refuse candidate-controlled alternate refs and moved peer SHAs, re-read the mutable FCR branch after the peer lookup, and never treat old CI/deterministic witness or zero native human approvals as founder-final exact-candidate authorization.",
+        "`src/http/routes/approvals.ts` After the external StoryEngine peer roundtrip, the merge route re-reads both the approved FCR base and head immediately before integration. Movement of either ref fails closed without calling the provider integration sink; peer verification cannot extend an earlier approval to a newer base."
+      ]
     }
   ]
 }
