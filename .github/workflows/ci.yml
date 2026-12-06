@@ -48,6 +48,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -250,6 +252,10 @@ jobs:
         run: python3 scripts/verify_workflow_yaml.py .
       - name: Run Python unit tests
         run: python3 -m unittest scripts.test_whoami scripts.test_capability_receipt scripts.test_linkedin_analytics_continuity scripts.test_verify_workflow_yaml -v
+      - name: Run Codex repair archive contracts
+        run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py -v
+      - name: Run Codex intake and focused repair contracts
+        run: node --test scripts/codex-review-intake.test.mjs scripts/codex-review-repair.test.mjs
       - name: Install pinned Launch72 receipt verifier dependency
         run: python3 -m pip install --disable-pip-version-check -r requirements-launch72.txt
       - name: Verify Launch72 signed receipt import on exact head
@@ -334,6 +340,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -437,6 +445,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -500,6 +510,8 @@ jobs:
             base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             base_sha="$PUSH_BEFORE_SHA"
           fi

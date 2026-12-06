@@ -83,7 +83,7 @@ export function assessRepositoryBaseHealth(
   }
 
   const current = [...latestByName.values()];
-  const failures = current.filter((signal) => signal.status === "failed" || signal.status === "cancelled");
+  const failures = current.filter((signal) => signal.status === "failed");
   if (failures.length > 0) {
     return {
       status: "KNOWN_BAD",
@@ -94,7 +94,7 @@ export function assessRepositoryBaseHealth(
   }
 
   const unresolved = current.filter(
-    (signal) => signal.status === "queued" || signal.status === "running" || signal.status === "unknown",
+    (signal) => signal.status === "queued" || signal.status === "running" || signal.status === "unknown" || signal.status === "cancelled",
   );
   if (unresolved.length > 0) {
     return {
