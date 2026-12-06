@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { observeAmbiguousUpdate } from './pr-continuity-ambiguous-update.mjs';
 
 export const START_MARKER = '<!-- pr-continuity:start -->';
 export const END_MARKER = '<!-- pr-continuity:end -->';
@@ -340,11 +341,39 @@ async function updateOnePull(repository, number, rootRef, assertGeneration) {
 
   const before = pr.head.sha;
   await assertGeneration();
-  const update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
-    method: 'PUT',
-    body: { expected_head_sha: before },
-    allow: [202, 403, 422],
-  });
+  let update;
+  try {
+    update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
+      method: 'PUT',
+      body: { expected_head_sha: before },
+      allow: [202, 403, 422],
+    });
+  } catch (error) {
+    const transient = /^GITHUB_API_(502|503|504):/.exec(error?.message ?? '');
+    if (!transient) throw error;
+    const providerStatus = Number(transient[1]);
+    const baseRef = pr.base.ref;
+    const headRef = pr.head.ref;
+    const expectedBaseSha = baseSha;
+    const observed = await observeAmbiguousUpdate({
+      before, providerStatus, assertGeneration,
+      observe: async () => {
+        const current = await getPull(repository, number);
+        if (current.number !== number || current.state !== 'open' || !sameRepositoryPull(current, repository) || current.base.ref !== baseRef || current.head.ref !== headRef) {
+          throw new Error('AMBIGUOUS_UPDATE_IDENTITY_CHANGED');
+        }
+        if (await liveBaseSha(repository, current) !== expectedBaseSha) throw new Error('ROLLOVER_GENERATION_MOVED');
+        const currentStatus = await compare(repository, expectedBaseSha, current.head.sha);
+        if (await branchSha(repository, headRef) !== current.head.sha) return null;
+        if (await liveBaseSha(repository, current) !== expectedBaseSha) throw new Error('ROLLOVER_GENERATION_MOVED');
+        return { headSha: current.head.sha, status: currentStatus, pull: current };
+      },
+    });
+    await assertGeneration();
+    // A changed current head was observed; do not attribute it to our ambiguous PUT.
+    const metadata = await patchBody(repository, observed.pull, blockFor(repository, observed.pull, rootRef, rootSha, expectedBaseSha, 'ROLLED_FORWARD', 'REVERIFY_REQUIRED'));
+    return { number, state: metadata.blocked ? 'BLOCKED_METADATA' : 'ROLLED_FORWARD', headRef, headBefore: before, headSha: observed.headSha, metadata, providerStatus, updateOutcome: 'CURRENT_HEAD_OBSERVED_AFTER_AMBIGUOUS_WRITE' };
+  }
 
   if (update.status === 403 || update.status === 422) {
     pr = await getPull(repository, number);
