@@ -581,3 +581,18 @@ test('a successful workflow with skipped release verification is not direct-main
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'trusted_verifier_step_unobserved');
 });
+
+test('provenance retains a failed observation receipt and reuses the target lookup', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
+  const preserve = workflow.indexOf('- name: Preserve failed provenance observation receipt');
+  const upload = workflow.indexOf('- name: Upload provenance receipt');
+  assert.ok(preserve >= 0 && upload > preserve);
+  const fallback = workflow.slice(preserve, upload);
+  assert.ok(fallback.includes('if: ${{ failure() }}'));
+  assert.ok(fallback.includes('if [[ ! -f artifacts/main-release-provenance.json ]]'));
+  assert.ok(fallback.includes('ok: false'));
+  assert.ok(fallback.includes("'provider_unavailable'"));
+  assert.ok(fallback.includes('targetSha: process.env.TARGET_SHA'));
+  assert.ok(workflow.includes('if [[ "$sha" == "$TARGET_SHA" ]]; then'));
+  assert.ok(workflow.includes('cp associated-pulls.json successor-pulls.json'));
+});

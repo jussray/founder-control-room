@@ -86,11 +86,15 @@ jobs:
           printf '[]\n' > successor-commits.json
           while read -r sha; do
             test -n "$sha"
-            gh api \
-              -H 'Accept: application/vnd.github+json' \
-              -H 'X-GitHub-Api-Version: 2022-11-28' \
-              "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" \
-              > successor-pulls.json
+            if [[ "$sha" == "$TARGET_SHA" ]]; then
+              cp associated-pulls.json successor-pulls.json
+            else
+              gh api \
+                -H 'Accept: application/vnd.github+json' \
+                -H 'X-GitHub-Api-Version: 2022-11-28' \
+                "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" \
+                > successor-pulls.json
+            fi
             node --input-type=module - "$sha" <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
           import { observeTrustedRunForSha } from './scripts/verify-production-migration-ledger.mjs';
@@ -140,6 +144,7 @@ jobs:
           fi
           echo "superseded=${superseded}" >> "$GITHUB_OUTPUT"
       - name: Verify release provenance against live GitHub state
+        id: verifier
         if: ${{ steps.supersession.outputs.superseded != 'true' }}
         shell: bash
         env:
@@ -156,6 +161,29 @@ jobs:
           export ASSOCIATED_PULLS_JSON="$(cat associated-pulls.json)"
           export SUCCESSOR_COMMITS_JSON="$(cat successor-commits.json)"
           node scripts/verify-main-release-provenance.mjs
+      - name: Preserve failed provenance observation receipt
+        if: ${{ failure() }}
+        shell: bash
+        env:
+          PROVIDER_OUTCOME: ${{ steps.provider.outcome }}
+          VERIFIER_OUTCOME: ${{ steps.verifier.outcome }}
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          if [[ ! -f artifacts/main-release-provenance.json ]]; then
+            node --input-type=module <<'NODE'
+          import { writeFileSync } from 'node:fs';
+          const receipt = {
+            ok: false,
+            reason: process.env.PROVIDER_OUTCOME === 'failure'
+              ? 'provider_unavailable' : 'provenance_observation_incomplete',
+            targetSha: process.env.TARGET_SHA,
+            providerOutcome: process.env.PROVIDER_OUTCOME,
+            verifierOutcome: process.env.VERIFIER_OUTCOME,
+          };
+          writeFileSync('artifacts/main-release-provenance.json', JSON.stringify(receipt, null, 2) + '\n', 'utf8');
+          NODE
+          fi
       - name: Upload provenance receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
