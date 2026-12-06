@@ -1,5 +1,7 @@
 # Build
 
+Lean Build contract version: 2.0 (candidate until approved and verified). Preserve the original v1.0 source and existing registry identity `local_build`.
+
 Scaffolding, setup, and the incremental grind, done with the same discipline as a repair: nothing lands without a plan and evidence. This is the shipping counterpart to goalfix.
 
 ## Spec before code
