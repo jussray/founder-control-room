@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document exact-head binding through governed repository writes and exact verified source binding for authenticated repair sandbox execution; preserve signed-receipt and provider evidence invariants.",
+  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -17,12 +17,14 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state."
+        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state.",
+        "`public/_worker.js` must reject a SYNC control snapshot unless `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` are non-negative safe integers; a `VERIFIED` runtime additionally requires a full 40-character hexadecimal Git SHA and a non-empty build identifier. Incomplete or failed snapshots are no-store blocked/unknown evidence rather than measured zero, while the browser clears stale runtime, continuity, count, and event state on failure. This source contract does not prove a live SYNC deployment or provider/runtime readback."
       ]
     },
     {
       "path": "wrangler.worker.toml",
       "claims": [
+        "`wrangler.worker.toml [secrets].optional` must name `MCP_GITHUB_TOKEN` for the external code-use GitHub reader; it must not appear in [vars] or [secrets].required. Missing or rejected credentials degrade discovery coverage without becoming a Worker boot requirement. Verify deployed binding name/type and a fresh scheduled provider receipt separately from source CI.",
         "`wrangler.worker.toml` must configure GitHub MCP at the read-only HTTPS endpoint, with the scoped GitHub credential supplied separately as a provider-held Worker secret; a source change or successful build does not prove credential presence, available tools, or completed production scans.",
         "`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority.",
         "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization.",
@@ -863,7 +865,8 @@
     {
       "path": "src/providers/jusscoRulesetPreflight.ts",
       "claims": [
-        "`src/providers/jusscoRulesetPreflight.ts` must accept read-only provider observations only for active `jussray/jussray` branch rulesets Governance `26857902` and Production `26428639`, require exactly one native human approval, reject unauthorized targets and stale full-readback fingerprints before any suggested remediation, and never mint merge, deployment, or provider-update authority.",
+        "`src/providers/jusscoRulesetPreflight.ts` must restrict read-only observations to registered Juss & Co branch rulesets, reject unauthorized targets and stale full-readback fingerprints, report disabled enforcement and redundant native approvals as drift, and require all four systematic check contexts with the verified Actions producer in the Governance advisory.",
+        "`src/providers/jusscoRulesetPreflight.ts` must treat founder-selected native auto-merge as requiring no additional native human approving review, without claiming authenticated founder review or live ruleset enforcement from an advisory. It never mints merge, deployment, or provider-update authority.",
         "The JussCo ruleset preflight must preserve observed required check producer identities, deployment counts and bypass counts in its advisory output, never silently replace unrelated protection, and return `BLOCKED_PROVIDER_ATOMIC_PRECONDITION_UNAVAILABLE` for needed provider changes because a fingerprint alone is not an atomic update precondition; source tests do not prove a live GitHub administrative change."
       ]
     },
@@ -1720,6 +1723,18 @@
       "path": "src/config/providerAuthorities.ts",
       "claims": [
         "The Supabase registry records identity and visibility only; every binding has mutationAuthority=false."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must recognize the explicit compete capability, require a Chief plan containing it and request identical workload and case identities, failed-attempt accounting, independent receipts and separate spending authority before any competitive-performance claim. Routing alone never grants execution authority."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must register `/compete` as an explicit FCR-owned advisory workflow with mayExecute false; ordinary prose or URL paths must not be treated as explicit command activation. Registration cannot authorize provider execution, spending, or live performance claims."
       ]
     },
     {
