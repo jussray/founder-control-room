@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document bounded Launch72 signed-receipt intake: signature validation authenticates the exact scoped source envelope only, and provider evidence and release authority remain independent. Preserve main’s Documentation Truth diagnostics for missing, oversized, and non-meaningful receipt purposes.",
+  "purpose": "Document exact-head binding through governed repository writes and exact verified source binding for authenticated repair sandbox execution; preserve signed-receipt and provider evidence invariants.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -210,7 +210,8 @@
       "claims": [
         "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
         "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
-        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority."
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must bind repository-verification repair sandbox creation to the recorded source branch and source_commit, reject stale or substituted source before reservation, and recheck current source before executing the existing founder-authorized branch mutation."
       ]
     },
     {
@@ -445,7 +446,8 @@
     {
       "path": "src/providers/SecurityPreservingGitHubProvider.ts",
       "claims": [
-        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority."
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write."
       ]
     },
     {
@@ -593,7 +595,8 @@
         "`src/providers/GitHubProvider.ts` must retain the live CodeQL `alerts_threshold: all` severity setting rather than downgrade it to `errors` while reconciling required-signatures and strict freshness; both source and independent governance preflight must enforce this, and successful source checks do not prove a live provider mutation.",
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
-        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates."
+        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
       ]
     },
     {

@@ -259,3 +259,4 @@ A `launch72-evidence-v1` envelope is admissible only as non-authorizing review e
 
 Do not substitute a Launch72 receipt for required GitHub status checks, effective branch/ruleset policy, independent review, provider deployment/runtime identity, or founder approval. Those evidence classes remain separate and must be observed on the intended exact candidate.
 
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
