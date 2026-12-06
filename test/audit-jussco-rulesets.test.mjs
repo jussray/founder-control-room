@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectJusscoRulesetPreflight, planJusscoRulesetPreflight, RULESETS, PROTECTED_REFS } from '../scripts/audit-jussco-rulesets.mjs';
+import { collectJusscoRulesetPreflight, planJusscoRulesetPreflight, RULESETS, PROTECTED_REFS, founderNativeReview, REQUIRED_CONTEXTS } from '../scripts/audit-jussco-rulesets.mjs';
 
 const MAIN = 'a'.repeat(40);
 function makeRuleset(id,name) {
@@ -20,7 +20,7 @@ function makeRuleset(id,name) {
 const input=()=>({
   governance:makeRuleset(RULESETS.Governance,'Governance'),
   production:makeRuleset(RULESETS.Production,'Production'),
-  mainSha:MAIN,prHeadSha:'b'.repeat(40),prBaseSha:MAIN,prState:'open',prAuthor:'jussray',reviews:[],
+  mainSha:MAIN,prHeadSha:'b'.repeat(40),prBaseSha:MAIN,prState:'open',prAuthor:'jussray',reviews:[],prNumber:115,draft:false,timeline:[],runs:[],autoMerge:null,
 });
 test('detects real rule drift while providing no mutation capability',()=>{
   const plan=planJusscoRulesetPreflight(input());
@@ -29,7 +29,7 @@ test('detects real rule drift while providing no mutation capability',()=>{
   assert.equal(plan.authority.mergeAuthority,false);
   assert.equal(plan.disposition,'BLOCKED_PROVIDER_ATOMIC_PRECONDITION_UNAVAILABLE');
   assert.ok(plan.issues.includes('PRODUCTION_ALL_BRANCH_CREATION_LOCKOUT_RISK'));
-  assert.ok(plan.issues.includes('GOVERNANCE_REVIEW_GATE_CONTEXT_MISSING'));
+  assert.ok(plan.issues.includes('NON_BYPASSABLE_REQUIRED_CHECK_MISSING:Review Gate Unit Tests'));
   assert.ok(plan.issues.includes('EXACT_HEAD_INDEPENDENT_HUMAN_REVIEW_MISSING'));
   assert.equal(plan.observations.production.deployments,1);
 });
@@ -51,11 +51,11 @@ test('rejects unknown, excluded, missing or duplicated protected refs',()=>{
   const excluded=input();excluded.production.conditions.ref_name.exclude=['refs/heads/main'];
   assert.throws(()=>planJusscoRulesetPreflight(excluded),/unexpected branch selectors/);
 });
-test('rejects stale PR identity and flags absent native human review',()=>{
+test('rejects stale PR identity and flags redundant native human review',()=>{
   const stale=input();stale.prBaseSha='c'.repeat(40);
   assert.throws(()=>planJusscoRulesetPreflight(stale),/not open against the live main/);
-  const invalid=input();invalid.governance.rules[0].parameters.required_approving_review_count=0;
-  assert.ok(planJusscoRulesetPreflight(invalid).issues.includes('ONE_INDEPENDENT_HUMAN_APPROVAL_NOT_ENFORCED'));
+  const invalid=input();
+  assert.ok(planJusscoRulesetPreflight(invalid).issues.includes('GOVERNANCE_REDUNDANT_NATIVE_APPROVAL_POLICY'));
 });
 test('retains check producer identity and rejects duplicate contexts',()=>{
   const r=input();r.governance.rules[1].parameters.required_status_checks=[{context:'Repo Reality / exact-head',integration_id:15368}];
@@ -79,26 +79,54 @@ test('only an independent human review on exact head counts',()=>{
     commit_id:'b'.repeat(40),submitted_at:'2026-11-10T10:05:00Z'});
   assert.ok(planJusscoRulesetPreflight(r).issues.includes('EXACT_HEAD_INDEPENDENT_HUMAN_REVIEW_MISSING'));
 });
-test('uses only five pinned GET operations and never PUTs',async()=>{
+test('uses explicit candidate and pinned GET operations; never PUTs',async()=>{
   const data=input();
-  const readbacks=[data.governance,data.production,{commit:{sha:MAIN}},
-    {state:'open',user:{login:'jussray'},head:{sha:'b'.repeat(40)},base:{sha:MAIN}},[]];
+  const pull={state:'open',draft:false,user:{login:'jussray'},head:{sha:'b'.repeat(40)},base:{sha:MAIN,ref:'main',repo:{full_name:'jussray/jussray'}}};
+  const readbacks=[data.governance,data.production,{commit:{sha:MAIN}},pull,[],[],{total_count:0,workflow_runs:[]},pull,{commit:{sha:MAIN}}];
   const requests=[];
-  const report=await collectJusscoRulesetPreflight({token:'test-only',request:async(url,options)=>{
+  const report=await collectJusscoRulesetPreflight({token:'test-only',prNumber:115,request:async(url,options)=>{
     const index=requests.length;requests.push({url,method:options.method});
     return {ok:true,status:200,json:async()=>readbacks[index]};
   }});
   assert.equal(report.repository,'jussray/jussray');
-  assert.deepEqual(requests.map(x=>x.method),['GET','GET','GET','GET','GET']);
+  assert.equal(requests.length,9); assert.ok(requests.every(x=>x.method==='GET'));
   assert.deepEqual(requests.map(x=>new URL(x.url).pathname),[
     '/repos/jussray/jussray/rulesets/26857902','/repos/jussray/jussray/rulesets/26428639',
-    '/repos/jussray/jussray/branches/main','/repos/jussray/jussray/pulls/74',
-    '/repos/jussray/jussray/pulls/74/reviews',
+    '/repos/jussray/jussray/branches/main','/repos/jussray/jussray/pulls/115',
+    '/repos/jussray/jussray/pulls/115/reviews','/repos/jussray/jussray/issues/115/timeline',
+    '/repos/jussray/jussray/actions/runs','/repos/jussray/jussray/pulls/115','/repos/jussray/jussray/branches/main',
   ]);
 });
 test('fails closed when trusted GitHub provider readback is absent',async()=>{
   const verbs=[];const request=async(_url,options)=>{verbs.push(options.method);return {ok:false,status:403};};
-  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'test',request}),/HTTP 403/);
-  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'',request}),/credential unavailable/);
+  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'test',prNumber:115,request}),/HTTP 403/);
+  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'',prNumber:115,request}),/credential unavailable/);
   assert.ok(verbs.every(x=>x==='GET'));
+});
+
+test('founder UI auto-squash counts on exact head, never authorizes FCR mutation',()=>{
+  const r=input();
+  r.runs=[{head_sha:r.prHeadSha,event:'pull_request',created_at:'2026-12-06T05:16:00Z'}];
+  r.timeline=[{event:'auto_squash_enabled',actor:{login:'jussray'},performed_via_github_app:null,created_at:'2026-12-06T05:20:39Z'}];
+  r.autoMerge={enabled_by:{login:'jussray'}};
+  const plan=planJusscoRulesetPreflight(r);
+  assert.equal(plan.candidate.founderNativeReview.ok,true);
+  assert.equal(plan.authority.mergeAuthority,false);
+  assert.ok(!plan.issues.includes('EXACT_HEAD_INDEPENDENT_HUMAN_REVIEW_MISSING'));
+  for (const bad of [
+    {...r.timeline[0],performed_via_github_app:{slug:'app'}},
+    {...r.timeline[0],performed_via_github_app:undefined},
+    {...r.timeline[0],created_at:'2026-12-06T05:00:00Z'},
+  ]) assert.equal(founderNativeReview({head:r.prHeadSha,timeline:[bad],runs:r.runs,autoMerge:r.autoMerge}).ok,false);
+  assert.equal(founderNativeReview({head:r.prHeadSha,timeline:[...r.timeline,{event:'auto_merge_disabled',created_at:'2026-12-06T05:22:00Z'}],runs:r.runs,autoMerge:r.autoMerge}).ok,false);
+  assert.equal(founderNativeReview({head:r.prHeadSha,timeline:r.timeline,runs:[],autoMerge:r.autoMerge}).ok,false);
+  assert.equal(founderNativeReview({head:r.prHeadSha,timeline:r.timeline,runs:r.runs,autoMerge:null}).ok,false);
+});
+test('disabled governance and bypassable checks never satisfy native protection',()=>{
+  const r=input(); r.governance.enforcement='disabled';
+  r.production.rules[1].parameters.required_status_checks=REQUIRED_CONTEXTS.map(context=>({context,integration_id:15368}));
+  const plan=planJusscoRulesetPreflight(r);
+  assert.ok(plan.issues.includes('GOVERNANCE_ENFORCEMENT_NOT_ACTIVE'));
+  assert.ok(plan.issues.includes('NON_BYPASSABLE_REQUIRED_CHECK_MISSING:Independent Review Evidence'));
+  assert.equal(plan.mutation,null);
 });
