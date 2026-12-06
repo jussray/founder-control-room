@@ -224,12 +224,13 @@ const GITHUB_TRANSIENT_ATTEMPTS = 4;
 const GITHUB_TRANSIENT_BASE_DELAY_MS = 2_000;
 
 function isTransientGithubStatus(status) {
-  return status === 429 || (status >= 500 && status <= 599);
+  return status >= 500 && status <= 599;
 }
 
 // One check-run read inside a ~20-minute observation window. A transient
-// provider fault (5xx, 429, network error) is retried with backoff instead of
-// killing the whole window; any 4xx or final failure still throws, so a
+// provider fault (5xx or network error) is retried with backoff instead of
+// killing the whole window. A quota response stops this observer rather than
+// amplifying installation-wide pressure; any 4xx or final failure throws, so a
 // partial or failed read is never treated as an observation.
 export async function githubJson(url, token, {
   fetchImpl = fetch,
@@ -256,6 +257,13 @@ export async function githubJson(url, token, {
     }
     if (response.ok) return response.json();
     const body = await response.text();
+    const quotaExhausted = response.status === 429 || (response.status === 403 &&
+      (response.headers?.get?.('x-ratelimit-remaining') === '0' ||
+       response.headers?.get?.('retry-after') != null ||
+       /rate limit exceeded|secondary rate limit/i.test(body)));
+    if (quotaExhausted) {
+      throw new Error(`GitHub check lookup failed (${response.status}): GITHUB_RATE_LIMITED; reacquire after provider quota reset`);
+    }
     lastError = new Error(`GitHub check lookup failed (${response.status}): ${body.slice(0, 500)}`);
     if (!isTransientGithubStatus(response.status)) throw lastError;
     if (attempt < attempts) await sleepImpl(baseDelayMs * 2 ** (attempt - 1));
@@ -348,7 +356,9 @@ export async function observeExactHeadChecks(env = process.env, {
     if (!/^sha256:[0-9a-f]{64}$/u.test(clean(runtimeState?.trackedConfig?.sha256))) throw new Error('Runtime-state receipt is missing a valid tracked-config fingerprint.');
   }
   const timeoutMs = Number(env.CONTROL_ROOM_LEDGER_TIMEOUT_MS || 20 * 60 * 1000);
-  const pollMs = Number(env.CONTROL_ROOM_LEDGER_POLL_MS || 10_000);
+  // The exact-head ledger is an observer, not an unrestricted polling loop.
+  // Keep the explicit override for deterministic tests and approved environments.
+  const pollMs = Number(env.CONTROL_ROOM_LEDGER_POLL_MS || 30_000);
   const minimumObservationMs = Number(env.CONTROL_ROOM_LEDGER_MINIMUM_MS || 30_000);
 
   if (!repository || !sha || !token) {

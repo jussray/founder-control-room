@@ -234,6 +234,36 @@ test('fails closed after the transient retry budget and never retries a 4xx', as
   assert.equal(calls, 1);
 });
 
+test('quota responses stop immediately and expose only a sanitized quota classification', async () => {
+  for (const [status, headers, message] of [
+    [429, {}, 'provider details must not leak'],
+    [403, {'x-ratelimit-remaining': '0'}, 'provider details must not leak'],
+    [403, {'retry-after': '60'}, 'provider details must not leak'],
+    [403, {}, 'API rate limit exceeded for installation: provider details must not leak'],
+  ]) {
+    let calls = 0;
+    const sleeps = [];
+    await assert.rejects(githubJson('https://api.github.com/x', 'token', {
+      fetchImpl: async () => {
+        calls += 1;
+        return {...fakeResponse(status, {message}), headers: {get: key => headers[key] ?? null}};
+      },
+      sleepImpl: async ms => sleeps.push(ms),
+    }), error => /GITHUB_RATE_LIMITED/.test(error.message) && !error.message.includes('provider details'));
+    assert.equal(calls, 1);
+    assert.deepEqual(sleeps, []);
+  }
+});
+
+test('ordinary forbidden response is not reclassified as rate exhaustion', async () => {
+  let calls = 0;
+  await assert.rejects(githubJson('https://api.github.com/x', 'token', {
+    fetchImpl: async () => { calls += 1; return fakeResponse(403, {message: 'Resource not accessible'}); },
+    sleepImpl: async () => assert.fail('Permission failure must not retry'),
+  }), error => /Resource not accessible/.test(error.message) && !error.message.includes('GITHUB_RATE_LIMITED'));
+  assert.equal(calls, 1);
+});
+
 test('observer recovers from exhausted moving-page retries without reusing stale green', async () => {
   let clock = 0;
   let reads = 0;
