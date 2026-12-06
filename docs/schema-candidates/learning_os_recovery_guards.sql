@@ -62,7 +62,7 @@ begin
     or o.observed_at is null or o.observed_at<e.executed_at or o.observed_at>clock_timestamp()
     or nullif(btrim(o.verification_method),'') is null
     or o.classification is null or o.classification not in ('achieved','partial','failed')
-    or case when jsonb_typeof(o.evidence)='array' then jsonb_array_length(o.evidence)=0 else true end
+    or (case when jsonb_typeof(o.evidence)='array' then jsonb_array_length(o.evidence)=0 else true end)
   then raise exception using errcode='23514', message='LEARNING_REVIEW_SCOPE_OR_TIME_INVALID'; end if;
   if new.demonstrated_improvement is true and (
     new.outcome is distinct from 'held' or new.metric_before is null or new.metric_after is null
