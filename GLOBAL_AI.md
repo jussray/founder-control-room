@@ -331,6 +331,9 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public vs private FCR front door (#1002)
 
 FCR's public homepage, legitimate customer signup and public product discovery must remain available without a founder session. Founder Control Room, privileged bridge/API and admin operations must remain behind both Cloudflare Access policy and application identity checks. A public Site resource token is not interchangeable with founder authentication. Deployment and Access provider state require independent exact-live checks.
+## Git security baseline
+
+When changing GitHub Actions workflows, inventory the Git client used before the first checkout. For the six November 2026 Git CVEs, use a verified upstream fixed release or vendor package with explicit advisory evidence; a routine package upgrade is not sufficient proof. FCR PR #1161 proposes checksum-verified upstream Git 2.56.1 for its main CI and Playwright workflows only. Treat all other workflows, repositories, self-hosted runners, containers, local devices, and bundled Git copies as unknown until separately verified.
 
 ### Shared agent stale-base recovery
 

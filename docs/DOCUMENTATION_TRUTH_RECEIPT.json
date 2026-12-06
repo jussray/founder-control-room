@@ -1406,6 +1406,24 @@
       ]
     },
     {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must invoke the immutable-SHA-pinned Git security action before each of its ten checkout steps, verify the upstream Git 2.56.1 source checksum and require the installed executable version. Source coverage is not hosted-run proof."
+      ]
+    },
+    {
+      "path": ".github/workflows/playwright.yml",
+      "claims": [
+        "`.github/workflows/playwright.yml` must invoke the immutable-SHA-pinned Git security action before the first checkout in both the Playwright and production witness jobs; later checkouts inherit the verified path. Source coverage does not establish browser or production proof."
+      ]
+    },
+    {
+      "path": ".github/actions/refresh-git-security/action.yml",
+      "claims": [
+        "`.github/actions/refresh-git-security/action.yml` must normalize regional Ubuntu mirror URLs including apt-mirrors.txt, preserve repository trust configuration, bound acquisition retries and timeouts, verify the pinned source checksum and reject a mismatched Git executable or version."
+      ]
+    },
+    {
       "path": "README.md",
       "claims": [
         "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed."
