@@ -603,7 +603,7 @@ approvalsRouter.post(
 
     const { data: mission, error: missionError } = await supabase
       .from('missions')
-      .select('id, project_id, status, branch_ref, required_checks, policy_snapshot')
+      .select('id, project_id, status, branch_ref, base_ref, required_checks, policy_snapshot')
       .eq('id', missionId)
       .single();
 
@@ -685,7 +685,7 @@ approvalsRouter.post(
     const provider = configured.provider;
 
     let createBranchAuthority: IssuedCreateBranchAuthority | null = null;
-    let createBranchArgs: { branchName: string; baseRef: string } | null = null;
+    let createBranchArgs: { branchName: string; baseRef: string; repairSourceBranch?: string } | null = null;
     if (actionType === 'create_branch') {
       if (mission.status !== 'proposed') {
         return res.status(409).json({
@@ -695,8 +695,28 @@ approvalsRouter.post(
         });
       }
       const branchName = text(payload['branchName']) || `mission/${missionId.slice(0, 8)}`;
-      const baseRef = text(payload['baseRef']) || 'main';
-      createBranchArgs = { branchName, baseRef };
+      let baseRef = text(payload['baseRef']) || 'main';
+      let repairSourceBranch: string | undefined;
+      if (mission.policy_snapshot?.source === 'repository_verification') {
+        const sourceCommit = text(mission.policy_snapshot.source_commit).toLowerCase();
+        repairSourceBranch = text(mission.base_ref);
+        const requestedBase = text(payload['baseRef']) || repairSourceBranch;
+        if (!repairSourceBranch || requestedBase !== repairSourceBranch || !FULL_SHA.test(sourceCommit) || /^0{40}$/.test(sourceCommit)) {
+          return res.status(409).json({ ok: false, code: 'REPAIR_SOURCE_STALE', error: 'Repair requires its recorded source branch and exact commit.' });
+        }
+        if (project.repo_provider !== 'github') {
+          return res.status(409).json({ ok: false, code: 'REPAIR_PROVIDER_UNSUPPORTED', error: 'Exact repair sandbox execution currently supports GitHub repositories.' });
+        }
+        try {
+          if (lower(await provider.resolveRef(project.slug, repairSourceBranch)) !== sourceCommit) {
+            return res.status(409).json({ ok: false, code: 'REPAIR_SOURCE_STALE', error: 'Repair source advanced; refresh verification before execution.' });
+          }
+        } catch {
+          return res.status(409).json({ ok: false, code: 'REPAIR_SOURCE_STALE', error: 'Repair source could not be verified.' });
+        }
+        baseRef = sourceCommit;
+      }
+      createBranchArgs = { branchName, baseRef, ...(repairSourceBranch ? { repairSourceBranch } : {}) };
       try {
         createBranchAuthority = issueCreateBranchAuthority({
           missionId,
@@ -786,11 +806,18 @@ approvalsRouter.post(
 
         const { data: freshMission, error: freshMissionError } = await supabase
           .from('missions')
-          .select('status, policy_snapshot')
+          .select('status, base_ref, policy_snapshot')
           .eq('id', missionId)
           .single();
         if (freshMissionError || !freshMission) {
           throw new Error('Create-branch authority could not reacquire current mission state.');
+        }
+
+        if (createBranchArgs.repairSourceBranch) {
+          if (freshMission.base_ref !== createBranchArgs.repairSourceBranch
+            || lower(await provider.resolveRef(project.slug, createBranchArgs.repairSourceBranch)) !== createBranchArgs.baseRef) {
+            throw new Error('Repair source moved before sandbox execution. Refresh verification.');
+          }
         }
 
         const freshContext = createBranchAuthorityContext({

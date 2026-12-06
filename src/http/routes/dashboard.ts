@@ -88,7 +88,7 @@ function readProofSignal(metadata: unknown): ProofSignal | null {
   const label = metadata.label;
   const evidence = metadata.evidence;
 
-  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal'].includes(String(provider))) return null;
+  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal', 'atlassian'].includes(String(provider))) return null;
   if (!['verified', 'warning', 'blocked', 'unknown'].includes(String(status))) return null;
   if (typeof label !== 'string' || !label.trim()) return null;
 
@@ -173,7 +173,7 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
   for (const event of events ?? []) {
     const signal = readProofSignal(event.metadata);
     if (!signal) continue;
-    const key = `${signal.provider}:${signal.label}`;
+    const key = project.slug === 'sekret-bip' ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
     if (!newest.has(key)) {
       // An event's ingestion timestamp is not a verifier readback timestamp.
       // Preserve missing verification time so the proof engine fails closed.
