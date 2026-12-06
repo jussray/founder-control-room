@@ -89,6 +89,8 @@ The signed GitHub webhook surface uses `GITHUB_WEBHOOK_SECRET` to verify `X-Hub-
 
 `src/providers/SecurityPreservingGitHubProvider.ts` now makes exact-head health a prerequisite for repository patching. Current verification signals are reduced to one latest signal per name for the exact 40-character head SHA and classified as `VERIFIED_CLEAN`, `KNOWN_BAD`, or `UNVERIFIED`. An exact-head failure/cancellation is `KNOWN_BAD`; queued/running/unknown evidence or no passing exact-head signal is `UNVERIFIED`.
 
+The security-preserving provider carries the inspected exact branch SHA into the actual `commitPatch` write as `expectedHeadSha` for both clean-base builds and explicit known-bad repairs. A caller's stale or malformed expected head is rejected rather than silently replaced. The underlying GitHub provider rechecks the bound head before creating Git objects and uses a non-force ref update. This does not grant new approval, merge, or deployment authority.
+
 Ordinary forward patches must be rejected unless the exact head is `VERIFIED_CLEAN`. A `KNOWN_BAD` head may accept only a repair whose message begins `repair-base:<exact-head-sha>`, binding the corrective write to the failed state being repaired. Stale repair markers and repair markers on clean/unverified heads must be rejected. The marker is repair intent only: it does not grant merge, deploy, publication, provider-policy, or founder authority, and normal work must remain blocked until the repair successor receives fresh exact-head clean verification.
 
 ## Supabase
@@ -133,3 +135,5 @@ The optional repository-provider methods `readCodexReviewFinding` and `readCodex
 Codex proposal and Council preparation endpoints apply a shared pre-authentication request limit of 20 per minute per client in the process-local store. Current dispatch is intake-only; provider readback cannot be treated as proof of an executed repair or completed Council round.
 
 Codex finding and artifact observations use the registered project slug as the provider-map key. Mission proposal identity, insert, readback and recurrence queries continue to use the registered database UUID. Both endpoints reject repository-identity mismatches before proceeding. This mapping correction does not install provider credentials or establish live persistence.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.

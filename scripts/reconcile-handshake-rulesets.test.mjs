@@ -254,3 +254,70 @@ describe('governed Handshake ruleset reconciliation', () => {
     assert.equal(verifyApproval(plan,{planDigest:plan.digest,headSha:plan.expectedHeadSha}),true);
   });
 });
+
+describe('FCR check-identity-only repair', () => {
+  const expression = "github.event_name == 'pull_request' && 'PR Continuity Exact-Head Gate' || 'PR Continuity Exact-Head Gate (pull_request_target copy, not gating)'";
+  function identityFixture() {
+    const f = fixture('jussray/founder-control-room');
+    f.pullRequest.base.ref = 'main';
+    f.checkRuns = f.checkRuns.map((r, i) => ({ ...r, id: i + 101, head_sha: f.expectedHeadSha }));
+    const s = f.rulesets[0].rules.find(r => r.type === 'required_status_checks');
+    s.parameters.required_status_checks.push(
+      { context: expression, integration_id: 15368 },
+      { context: 'Verify test-ledger contract', integration_id: 85455 });
+    s.parameters.required_status_checks[1].integration_id = 34548;
+    return f;
+  }
+  it('changes only three check entries in the named exact-head rule and keeps deployments and all other protections', () => {
+    const f = identityFixture(), expected = structuredClone(f.rulesets[0]);
+    const entries = expected.rules.find(r => r.type === 'required_status_checks').parameters.required_status_checks;
+    entries[1].integration_id = 15368;
+    entries[2].context = 'PR Continuity Exact-Head Gate';
+    entries[3].integration_id = 15368;
+    const plan = buildRulesetPlan(f, { checkIdentitiesOnly: true });
+    assert.equal(plan.updates.length, 1);
+    assert.equal(plan.updates[0].id, 20819094);
+    assert.deepEqual(plan.updates[0].after, expected);
+    assert.equal(plan.applied, false);
+    assert.equal(plan.checkEvidence.length, 3);
+  });
+  it('does not use a predecessor success over a newer failure', () => {
+    const f = identityFixture();
+    const check = f.checkRuns.find(r => r.name === 'Required Gate');
+    f.checkRuns.push({ ...check, id: 999, conclusion: 'failure' });
+    assert.throws(() => buildRulesetPlan(f, { checkIdentitiesOnly: true }), /latest exact-head check/i);
+  });
+  it('refuses different SHA, spoofed source and a colliding continuity name', () => {
+    for (const mutate of [
+      (f) => { f.checkRuns.find(r => r.name === 'Required Gate').head_sha = 'c'.repeat(40); },
+      (f) => { f.checkRuns.find(r => r.name === 'Required Gate').app = { id: 1, slug: 'github-actions' }; },
+      (f) => { f.rulesets[0].rules.find(r => r.type === 'required_status_checks').parameters.required_status_checks.push({ context: 'PR Continuity Exact-Head Gate', integration_id: 15368 }); },
+    ]) {
+      const f = identityFixture();
+      mutate(f);
+      assert.throws(() => buildRulesetPlan(f, { checkIdentitiesOnly: true }), /GOVERNANCE_BLOCKED/);
+    }
+  });
+  it('uses a newer successful attempt without deleting historical cancellation evidence', () => {
+    const f = identityFixture();
+    const check = f.checkRuns.find(r => r.name === 'PR Continuity Exact-Head Gate');
+    f.checkRuns.push({ ...check, id: 1, conclusion: 'cancelled' });
+    const plan = buildRulesetPlan(f, { checkIdentitiesOnly: true });
+    assert.equal(f.checkRuns.find(r => r.id === 1).conclusion, 'cancelled');
+    assert.equal(plan.checkEvidence.find(x => x.context === check.name).checkRunId, check.id);
+  });
+  it('requires exact approval and only writes the target ruleset', async () => {
+    const f = identityFixture();
+    const fake = transportFor(f);
+    const common = { repository: f.repository, prNumber: 1303, checkIdentitiesOnly: true,
+      expectedMainSha: f.expectedMainSha, expectedHeadSha: f.expectedHeadSha,
+      token: 'synthetic-scoped-token', transport: fake.request, backupWriter: () => {} };
+    const preview = await reconcileProvider(common);
+    assert.equal(fake.getWrites(), 0);
+    await assert.rejects(reconcileProvider({ ...common, apply: true }), /approval/i);
+    assert.equal(fake.getWrites(), 0);
+    const out = await reconcileProvider({ ...common, apply: true, approvedPlanDigest: preview.digest, approvedHeadSha: f.expectedHeadSha });
+    assert.deepEqual(out.updatedRulesetIds, [20819094]);
+    assert.equal(fake.getWrites(), 1);
+  });
+});

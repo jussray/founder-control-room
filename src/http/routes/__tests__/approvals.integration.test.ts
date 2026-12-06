@@ -150,6 +150,7 @@ interface ExecuteOptions {
   evidenceRows?: Array<{ kind: string; status: string; commit_sha: string; provider?: string; created_at: string }>;
   requiredChecks?: string[];
   currentHead?: string;
+  repairSource?: { branch: string; sha: string };
   integrateError?: Error | null;
 }
 
@@ -166,10 +167,12 @@ function executeStack(options: ExecuteOptions = {}) {
     project_id: PROJECT_ID,
     status: missionStatus,
     branch_ref: 'codex/test',
+    base_ref: options.repairSource?.branch ?? 'main',
     required_checks: options.requiredChecks ?? ['typecheck', 'browser_test'],
     policy_snapshot: {
       expectedHeadSha: EXPECTED_SHA,
       rollbackPath: 'Revert merge commit.',
+      ...(options.repairSource ? { source: 'repository_verification', source_commit: options.repairSource.sha } : {}),
     },
   };
 
@@ -709,6 +712,27 @@ describe('reservation-first exact-head execution', () => {
     expect(response.status).toBe(409);
     expect(response.body.error).toMatch(/merge conflict/);
     expect(auditUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
+  });
+
+  it.each([
+    { requestedBase: 'main', observed: EXPECTED_SHA, status: 200 },
+    { requestedBase: 'main', observed: 'b'.repeat(40), status: 409 },
+    { requestedBase: 'other', observed: EXPECTED_SHA, status: 409 },
+  ])('binds repair branch execution to its verified source ($requestedBase/$status)', async ({ requestedBase, observed, status }) => {
+    const { reservationInsert } = executeStack({ missionStatus: 'proposed', repairSource: { branch: 'main', sha: EXPECTED_SHA }, currentHead: observed });
+    const response = await request(buildApp()).post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER).send({
+        actionType: 'create_branch', idempotencyKey: 'repair-source-binding',
+        payload: { branchName: 'mission/test', baseRef: requestedBase },
+      });
+    expect(response.status).toBe(status);
+    if (status === 200) {
+      expect(mockCreateBranch).toHaveBeenCalledWith('test-project', EXPECTED_SHA, 'mission/test');
+    } else {
+      expect(response.body.code).toBe('REPAIR_SOURCE_STALE');
+      expect(reservationInsert).not.toHaveBeenCalled();
+      expect(mockCreateBranch).not.toHaveBeenCalled();
+    }
   });
 
   it('creates a branch only after reserving a proposed mission action', async () => {

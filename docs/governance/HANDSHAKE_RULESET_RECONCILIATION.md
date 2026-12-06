@@ -30,3 +30,18 @@ The AI Skills README paths, Media Visual Grammar exact-head proof, and Exact-hea
 ## Exact-head evidence hardening
 
 The reconciliation planner must reject mixed or missing check-run head SHAs, duplicate record IDs, incomplete provider counts, unknown conclusions and ambiguous required check names. Required checks must each have one completed successful record for the exact candidate. Nonrequired skipped or neutral lanes are not release evidence. The planner remains non-authorizing; an exact-head and plan-digest approval is required before the protected provider apply job. These source changes do not establish current ruleset or production state.
+
+## FCR-only check identity repair
+
+For the verified check-name/source drift on FCR ruleset 20819094, select
+`check_identities_only=true` and `apply=false` first. This narrower plan
+modifies only the existing identities for Required Gate, Verify test-ledger
+contract and PR Continuity Exact-Head Gate, after reading successful current-head
+checks from GitHub Actions. It binds the plan digest to the check-run IDs.
+It does not remove deployments, change review/bypass settings, or alter
+other check entries or the second ruleset. A newer unsuccessful attempt,
+unknown original binding, wrong app, or moved head blocks the plan. Prior
+attempts remain in GitHub history. Other missing gates may still block merge.
+
+Use the same protected approval and provider readback process for any apply;
+do not use the broader reconciliation to work around these three bindings.

@@ -133,6 +133,8 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify historical workflow attempt observation contract
+        run: node --test scripts/observe-workflow-attempts.node-test.mjs
       - name: Run tests and capture executed-test JSON
         id: executed-tests
         run: npm test -- --reporter=json --reporter=default --outputFile=vitest-results.json
@@ -244,6 +246,10 @@ jobs:
         run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py -v
       - name: Run Codex intake and focused repair contracts
         run: node --test scripts/codex-review-intake.test.mjs scripts/codex-review-repair.test.mjs
+      - name: Install pinned Launch72 receipt verifier dependency
+        run: python3 -m pip install --disable-pip-version-check -r requirements-launch72.txt
+      - name: Verify Launch72 signed receipt import on exact head
+        run: python3 -m unittest discover -s scripts -p test_launch72_receipt_import.py -v
       - name: Run runtime-kernel receipt checker tests
         run: python3 -m unittest discover -s systems/skills/local-runtime-kernel/scripts -p 'test_check_receipt.py' -v
       - name: Run Juss OS export conformance
