@@ -1,0 +1,70 @@
+name: JPromptOS cross-room source proof
+on:
+  pull_request:
+    paths:
+      - 'src/lib/jpromptosDistributionCampaign.ts'
+      - 'src/lib/jpromptosSemanticFreshness.ts'
+      - 'src/lib/founderSignalCampaignPlanner.ts'
+      - 'scripts/jpromptos-cross-room-proof.mjs'
+      - '.github/workflows/jpromptos-cross-room-proof.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pinned-peer-proof:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Check out exact FCR candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Check out pinned Chief candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: jussray/chief-ai-machine
+          ref: 330ef8b98d242af7801123c5d7666535c7113f17
+          path: .proof-peers/chief
+          persist-credentials: false
+          sparse-checkout: discovery/jpromptos-distribution-review.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check out pinned PromptOS candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: jussray/promptos
+          ref: 6068e2a579e8edcfabbf7b1a6554818cc47f409c
+          path: .proof-peers/promptos
+          persist-credentials: false
+          sparse-checkout: workflows/continuity/jpromptos-distribution-review.mjs
+          sparse-checkout-cone-mode: false
+      - name: Check out pinned SOL candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: jussray/solcontinuity
+          ref: 45cf521205d44191ff105f847db3e01b5da39c78
+          path: .proof-peers/sol
+          persist-credentials: false
+          sparse-checkout: scripts/jpromptos-distribution-review.mjs
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - run: npm ci
+      - name: Verify exact FCR head and cross-room receipt contract
+        env:
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+          mkdir -p artifacts
+          npx --no-install tsx scripts/jpromptos-cross-room-proof.mjs | tee artifacts/jpromptos-cross-room-proof.json
+      - name: Retain source-only proof receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: jpromptos-cross-room-source-proof
+          path: artifacts/jpromptos-cross-room-proof.json
+          if-no-files-found: error
+          retention-days: 14
