@@ -124,4 +124,50 @@ describe("external code-use normalization", () => {
     expect(digest.html).toContain("sekret-bip-copy");
     expect(digest.html).toContain("Coverage incomplete:");
   });
+  it("puts a readable coverage warning and Eastern timestamp before counts", () => {
+    const digest = renderExternalUseDigest({
+      generatedAt: "2026-12-06T07:00:50.202Z",
+      items: [],
+      newItemCount: 0,
+      warnings: ["github_mcp_unavailable:test", "exa_mcp_no_supported_search_tool"],
+    });
+    for (const body of [digest.text, digest.html]) {
+      expect(body).toContain("December 6, 2026");
+      expect(body).toContain("2:00 AM EST");
+      expect(body).toContain("GitHub search was unavailable");
+      expect(body).toContain("Exa has no supported search tool");
+      expect(body).toContain("External Code-Use Monitoring");
+      expect(body.indexOf("Coverage incomplete:")).toBeLessThan(body.indexOf("New findings:"));
+      expect(body).not.toContain("2026-12-06T07:00:50.202Z");
+      expect(body).toContain("Founder Control Room");
+    }
+  });
+
+  it("explains that warning-free empty results do not establish absence", () => {
+    const digest = renderExternalUseDigest({
+      generatedAt: "2026-07-24T04:00:00.000Z",
+      items: [],
+      newItemCount: 0,
+    });
+    expect(digest.text).toContain("12:00 AM EDT");
+    expect(digest.text).toContain("No warnings reported");
+    expect(digest.text).toContain("does not prove nobody is using your code");
+    expect(digest.html).toContain("does not prove nobody is using your code");
+  });
+
+  it("shows the receipt reference and escapes unknown warnings in HTML", () => {
+    const digest = renderExternalUseDigest({
+      generatedAt: "invalid timestamp",
+      items: [],
+      newItemCount: 0,
+      warnings: ["<script>"],
+      runId: "receipt-123",
+    });
+    expect(digest.text).toContain("Receipt: receipt-123");
+    expect(digest.html).toContain("receipt-123");
+    expect(digest.html).toContain("&lt;script&gt;");
+    expect(digest.html).not.toContain("<script>");
+    expect(digest.text).toContain("Time unavailable");
+  });
+
 });
