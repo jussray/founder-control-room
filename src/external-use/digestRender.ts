@@ -28,6 +28,25 @@ export function translateWarning(w: string): string {
   if (w === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked."; 
   if (w === "no_active_projects") return "No active projects were available to scan."; 
   if (w.startsWith("project_incomplete:")) return `Project scan incomplete: ${w.slice("project_incomplete:".length)}.`;
+  const missing = /^(github|exa)_mcp_missing_capability:([a-z_]+)$/.exec(w);
+  if (missing) return `${provider} is missing the configured ${missing[2]} capability.`;
+  const operation = /^(github|exa)_mcp_operation_([a-z0-9_]+):([a-z_]+)$/.exec(w);
+  if (operation) {
+    const [, , category, name] = operation;
+    const reason = category === "401" || category === "403" ? "denied access"
+      : category === "429" ? "reported a request limit"
+      : category === "timeout" ? "timed out"
+      : category === "configuration" ? "has incomplete connection configuration"
+      : category === "policy" ? "was blocked by policy"
+      : category === "404" ? "could not find the requested resource"
+      : category === "402" ? "requires payment or quota review"
+      : category === "evidence" ? "could not persist or resolve evidence"
+      : category === "capability" ? "has an unavailable tool"
+      : category === "tool_error" ? "reported a tool error"
+      : /^5\d\d$/.test(category) ? "reported a server error"
+      : "failed for an unclassified reason";
+    return `${provider} ${reason} during ${name}; coverage is incomplete.`;
+  }
   if (w.includes("_no_supported_search_tool")) return `${provider} has no supported search tool; check its MCP configuration.`;
   if (w.includes("_unavailable:")) return `${provider} search was unavailable; check the read-only connection and provider status. Error reference: ${w.split(":").at(-1)}.`;
   if (/incomplete_results/i.test(w)) return `${provider} reported partial results; matches may be missing.`;
