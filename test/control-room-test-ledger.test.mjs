@@ -285,6 +285,51 @@ test('observer expires closed when the latest snapshot remains incomplete', asyn
   assert.equal(receipts.at(-1).checks.length, 0);
 });
 
+test('same-state replacement attempts reset the exact-head stability window', async () => {
+  let clock = 0;
+  let reads = 0;
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock,
+    sleepImpl: async ms => { clock += ms; },
+    writeLedgerImpl: () => {},
+    fetchRuns: async () => [check({id: ++reads === 1 ? 1 : 2})],
+  });
+  assert.equal(reads, 3);
+  assert.equal(result.checks[0].id, '2');
+  assert.equal(result.remediation.observation, 'stable-exact-head');
+});
+
+test('receipt routes each outstanding conclusion without inventing cause or authority', () => {
+  const checks = selectLatestChecks([
+    check({id: 1, name: 'A', conclusion: 'failure'}),
+    check({id: 2, name: 'B', conclusion: 'cancelled'}),
+    check({id: 3, name: 'C', conclusion: 'skipped'}),
+    check({id: 4, name: 'D', conclusion: null}),
+    check({id: 5, name: 'E', status: 'queued', conclusion: null}),
+    check({id: 6, name: 'F'}),
+    check({id: 7, name: 'G', conclusion: 'startup_failure'}),
+    check({id: 8, name: 'H', conclusion: 'timed_out'}),
+  ], SHA);
+  const ledger = buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'stable'});
+  assert.deepEqual(ledger.remediation.lanes.map(lane => lane.disposition), [
+    'retrieve-failure-evidence-and-reproduce', 'inspect-cancellation-and-current-attempt',
+    'inspect-skip-condition-and-requiredness', 'reconcile-provider-evidence', 'await-current-attempt',
+    'inspect-workflow-startup-and-job-existence', 'inspect-timeout-and-execution-evidence',
+  ]);
+  assert.ok(ledger.remediation.lanes.every(lane => lane.headSha === SHA && lane.rootCause === 'unverified'
+    && lane.requiredness === 'unverified' && lane.automaticRetryAuthorized === false));
+  assert.equal(ledger.remediation.mergeAuthorized, false);
+  assert.equal(ledger.remediation.deployAuthorized, false);
+  assert.equal(ledger.remediation.mutationAuthorized, false);
+  assert.equal(buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'window-expired'}).remediation.observation, 'incomplete-or-unstable');
+  assert.equal(buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'stable', snapshotComplete:false}).remediation.observation, 'incomplete-or-unstable');
+  assert.equal(ledger.runner.authoritativeForMerge, false);
+});
+
 test('retains failed, successful and skipped provider attempts after a successful retry', () => {
   const input = [
     check({ id: 201, name: 'Cloudflare Worker', conclusion: 'failure', app: {slug: 'cloudflare'}, started_at: '2026-08-04T20:00:00Z' }),

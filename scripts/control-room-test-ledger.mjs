@@ -141,6 +141,37 @@ export function aggregateTestLedger(checks) {
   return {state, counts};
 }
 
+export function checkAttemptFingerprint(checks) {
+  return JSON.stringify(checks.map(check => [check.app, check.name, check.id, check.state, check.status, check.conclusion, check.startedAt, check.completedAt]));
+}
+
+export function buildRemediationPlan(checks, observerState, snapshotComplete) {
+  const lanes = checks.filter(check => check.state !== 'passed').map(check => ({
+    app: check.app,
+    name: check.name,
+    checkId: check.id,
+    headSha: check.headSha,
+    conclusion: check.conclusion,
+    disposition: check.state === 'skipped' ? 'inspect-skip-condition-and-requiredness'
+      : ['queued', 'running'].includes(check.state) ? 'await-current-attempt'
+      : check.conclusion === 'cancelled' ? 'inspect-cancellation-and-current-attempt'
+      : check.conclusion === 'startup_failure' ? 'inspect-workflow-startup-and-job-existence'
+      : check.conclusion === 'timed_out' ? 'inspect-timeout-and-execution-evidence'
+      : check.state === 'failed' ? 'retrieve-failure-evidence-and-reproduce'
+      : 'reconcile-provider-evidence',
+    rootCause: 'unverified',
+    requiredness: 'unverified',
+    automaticRetryAuthorized: false,
+  }));
+  return {
+    observation: snapshotComplete && observerState === 'stable' ? 'stable-exact-head' : 'incomplete-or-unstable',
+    lanes,
+    mutationAuthorized: false,
+    mergeAuthorized: false,
+    deployAuthorized: false,
+  };
+}
+
 export function buildTestLedger({runtimeState = null,
   requiredRule = null,
   repository,
@@ -178,6 +209,7 @@ export function buildTestLedger({runtimeState = null,
       authoritativeForMerge: false,
     },
     aggregate,
+    remediation: buildRemediationPlan(checks, observerState, snapshotComplete),
     requiredGate: assessRequiredGate(requiredRule, checks, normalizeSha(sha)),
     skippedEvidence: summarizeSkippedEvidence(checks),
     checkAttemptHistory: {
@@ -373,7 +405,7 @@ export async function observeExactHeadChecks(env = process.env, {
     const ledger = buildTestLedger({runtimeState, requiredRule, repository, sha, branch, runId, checks, checkAttempts});
     writeLedgerImpl(outputPath, ledger);
 
-    const fingerprint = JSON.stringify(checks.map((check) => [check.app, check.name, check.id, check.state]));
+    const fingerprint = checkAttemptFingerprint(checks);
     const terminal = !checks.some((check) => check.state === 'queued' || check.state === 'running');
     const oldEnough = now() - startedAt >= minimumObservationMs;
     stableTerminalPolls = terminal && oldEnough && fingerprint === previousFingerprint

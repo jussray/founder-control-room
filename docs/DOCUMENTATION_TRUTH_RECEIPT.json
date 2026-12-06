@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof.",
+  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof. Distinguish cancelled GoalFix checks from confirmed failures.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -449,7 +449,8 @@
       "path": "src/providers/SecurityPreservingGitHubProvider.ts",
       "claims": [
         "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority.",
-        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write."
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must classify a cancelled exact-head check as UNVERIFIED rather than KNOWN_BAD unless a separate current failed check establishes failure; cancellation alone cannot authorize a repair patch."
       ]
     },
     {
@@ -1618,6 +1619,294 @@
       ]
     },
     {
+      "path": ".github/workflows/ai-failure-repair.yml",
+      "claims": [
+        "Verified ordinary and payment-sensitive repair candidates produce local SHA-bound review artifacts only; no GitHub App write token or main push is permitted, and staged patch bytes must match the pre-test candidate."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-intake.yml",
+      "claims": [
+        "The advisory review intake checks out the base-owned script, independently reads provider review and live PR refs with read-only permissions, and emits a sanitized receipt with no repair, merge or deploy authority."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-intake.mjs",
+      "claims": [
+        "The review intake rejects stale heads, base mismatches, forks, duplicate finding IDs and non-Codex identities; recurrence fingerprints are hints, not verified root causes."
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "claims": [
+        "Codex review remediation requires reproduction, regression protection, fresh exact-head proof, independent review and founder authority; native review and advisory intake grant no source write authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "Founder-only exact-main dispatch binds one inline finding and one bounded model pass to a separate credential-free scope and red/green regression check; output is a non-authorizing patch/receipt, not a remote commit or full CI proof."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-repair.mjs",
+      "claims": [
+        "Reject changes outside one existing ordinary TypeScript source and one new matching regression test; require assertion-level failure before fix and pass after; do not accept protected authority paths or binary changes."
+      ]
+    },
+    {
+      "path": ".github/workflows/ai-failure-repair.yml",
+      "claims": [
+        "Both existing repair model prompts reuse the canonical token-efficient execution skill, bound repeated context and stop unchanged blockers without skipping required proof."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "Codex finding proposals require provider-owned bot, review, comment and exact live PR/base/head linkage. Stable proposal identity and recurrence hashes do not grant execution or review authority."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "Exact Codex finding readback uses project-scoped provider review and comment plus current branch refs, rejecting stale or mismatched findings."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "The optional Codex finding read method is read-only and distinct from integration or independent review approval."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "The lazy provider delegates exact Codex finding readback only through the mapped project and fails closed when unsupported."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "Founder-authenticated Codex PR proposal intake reserves an idempotent proposed mission in the existing store without treating a review as signed default-branch evidence or merge authority."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-repair.mjs",
+      "claims": [
+        "Focused repair must modify the same source path as the provider-bound inline finding; missing or different path digest blocks scope validation before regression tests."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "The isolated repair branch and relevant PR changes may run only the no-model contract tests on exact head; paid model repair still requires separately authorized main dispatch."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "Advisory Council preparation rejects branch-only test runs, stale or unrelated provider workflow runs, skipped repair/verify jobs, and missing or ambiguous artifact identity; metadata does not establish verified archive bytes or release authority."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "Codex repair artifact readback is an optional non-authorizing provider metadata method."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "Codex repair artifact observation uses project-scoped Actions run, jobs and artifacts reads; no archive download or source write."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "Lazy repository provider forwards the bounded artifact observation or fails closed."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "Founder-only Codex Council preparation checks the current mission and independently re-reads provider finding and artifact metadata, emits an advisory two-seat input and does not invoke models or authorize execution."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "The local verified handoff artifact name binds head SHA, PR, review, comment, run and attempt; branch contract tests include artifact witness checks without paid model execution."
+      ]
+    },
+    {
+      "path": "scripts/codex_review_archive.py",
+      "claims": [
+        "Bounded ZIP verification matches provider SHA-256, exact subject and patch hash, validates regression summaries and forbids release authority without extracting or executing the archive."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "An independently checked-out read-only archive-proof runner verifies the uploaded repair archive against provider digest and fresh subject before a successful founder-dispatched run can be used for Council preparation."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "Council artifact metadata witness requires successful archive-proof, repair and verify jobs; server-side byte readback and independent regression rerun remain unverified."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "The isolated Codex remediation pilot branch runs the canonical CI suite before opening a pull request. Exact base preflight, documentation truth, discovery and migration classification compare pilot pushes against the live main ref; ordinary main push and PR behavior is unchanged. The required gate remains fail-closed, and focused Codex intake, repair and archive contract tests are included in canonical CI. This is diagnostic verification, not merge or deploy authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must resolve live main for the isolated Codex repair pilot push in all four base-dependent jobs while preserving push-before semantics for ordinary main pushes and exact live-target resolution for pull requests."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "`src/providers/RepositoryProvider.ts` must expose Codex finding and artifact metadata readback as optional read-only methods so an unsupported provider cannot imply merge or review approval."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "`src/providers/providerFactory.ts` must delegate the two Codex observation methods through the mapped governance project and fail closed when the underlying provider does not support them."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "`src/review/codexRepairProposal.ts` must reject null or stale review commit identifiers and require exact provider-owned inline comment linkage before creating a deterministic proposed mission with mutation authority false."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "`src/review/codexRepairArtifact.ts` must require successful repair and verify and archive-proof jobs bound to the same founder-dispatched run and exact finding while withholding merge and deployment approval."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "`src/providers/GitHubProvider.ts` must independently read the scoped GitHub review and inline comment and live base and head plus Actions job and artifact metadata before emitting a non-authorizing observation.",
+        "`src/providers/GitHubProvider.ts` must remove legacy pre-merge required_deployments as owned migration debt because production deployment is authorized separately only for exact current main after integration."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "`.github/workflows/codex-review-repair.yml` must bind the exact founder-dispatched finding and emit an explicit execution hold without checking out candidate code or using model credentials; the ordinary PR contract tests remain separate."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "`src/http/routes/repositoryVerification.ts` must rate limit both Codex review routes before founder authorization and any database or provider work using a shared bounded process-local request budget."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts` must exercise the shared Codex request budget and reject further calls before auth or data access."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-intake.yml",
+      "claims": [
+        "`.github/workflows/codex-review-intake.yml` must explicitly hold when the trusted base script is absent and skip provider readback and request publication; it must never fall back to the pull request head or infer repair authority from a safe hold."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "`src/http/routes/repositoryVerification.ts` must use the registered project slug for Codex provider lookup while retaining the database UUID for mission identity and persistence; it must reject mismatched repository observations.",
+        "`src/http/routes/repositoryVerification.ts` must use a service-only atomic reservation for Codex proposals and the authenticated founder creation event, without falling back to separate writes or granting execution authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/codexReviewProposal.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/codexReviewProposal.integration.test.ts` must exercise non-FCR slug routing, UUID persistence, exact replay, repository mismatch rejection and non-authorizing FCR Council preparation with provider fixtures."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must route `/brokefounder` as a composable non-authorizing economy control without replacing deep review commands."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must return deterministic-first budget guidance and require honest usage auditing on every route while preserving mandatory verification and executionAllowed false."
+      ]
+    },
+    {
+      "path": "src/lib/founderExecutionBudget.ts",
+      "claims": [
+        "`src/lib/founderExecutionBudget.ts` must distinguish provider-reported known token components from unknown coverage and never claim actual cost or an enforced token ceiling."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must return a current Council transcript usage audit for both completed and interrupted round responses without granting authority."
+      ]
+    },
+    {
+      "path": "src/lib/founderExecutionBudget.ts",
+      "claims": [
+        "`src/lib/founderExecutionBudget.ts` must evaluate the per-request Council seat ceiling from economy mode and server-owned configuration and fail closed on malformed limits; passing a budget never grants execution authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must hold explicit economy or over-budget Council requests before provider adapter creation and round reservation while preserving the current transcript usage audit."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "`src/review/codexRepairProposal.ts` must hold Codex-source mission policy regardless of caller-supplied approval flags until a dedicated evidence-bound transition exists."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must hold Codex-source missions before generic Council persistence or adapter creation and retain the existing per-request model-call ceiling and usage auditing."
+      ]
+    },
+    {
+      "path": "src/http/routes/approvals.ts",
+      "claims": [
+        "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
+        "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must reject Codex-source proposals before generic proof gate execution, action reservation, or repository mutation; no caller-supplied proof or status can replace the absent dedicated evidence-bound authority transition."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "`.github/workflows/codex-review-repair.yml` must bind the exact founder-dispatched finding and emit an explicit execution hold without checking out candidate code or using model credentials; the ordinary PR contract tests remain separate.",
+        "`.github/workflows/codex-review-repair.yml` must run synthetic isolation diagnostics with read-only permission and without model credentials, fail on unsupported isolation, and preserve the intake-only dispatch hold. Candidate-owned diagnostic success never grants repair authority."
+      ]
+    },
+    {
+      "path": "scripts/codex_review_isolation.py",
+      "claims": [
+        "`scripts/codex_review_isolation.py` must test synthetic isolation with a minimal child environment and protected fixture data, fail on missing checks, and always report candidateExecuted, repairAuthorized and productionVerified false."
+        ]
+      },
+      {
       "path": "src/external-use/service.ts",
       "claims": [
         "The hourly external code-use scheduler may suppress only an empty digest matching the warnings of a recently acknowledged empty sent receipt; it records a distinct terminal suppressed receipt and does not send or fabricate a provider message ID. New evidence, changed warnings, and the 24-hour heartbeat remain eligible for email delivery. Source tests do not prove deployed cadence."
