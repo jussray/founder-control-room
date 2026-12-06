@@ -271,6 +271,9 @@ function explainCoverageWarning(warning: string): string {
   if (warning === "github_mcp_no_supported_search_tool") return "GitHub has no supported search tool; check the configured MCP capabilities.";
   if (warning.startsWith("exa_mcp_unavailable:")) return "Exa web search was unavailable; check the free search connection and limits.";
   if (warning === "exa_mcp_no_supported_search_tool") return "Exa has no supported search tool; check the configured MCP capabilities.";
+  const cap = /^digest_capped_at_(\d+)$/.exec(warning);
+  if (cap) return `Report limit: ${cap[1]} findings; the full ledger may contain more.`;
+  if (warning === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked; repeat-email suppression could not be confirmed.";
   return `Unclassified scan warning: ${warning}`;
 }
 
@@ -280,15 +283,19 @@ export function renderExternalUseDigest(options: {
   newItemCount: number;
   warnings?: string[];
   runId?: string;
+  scannedProjects?: number;
 }): { subject: string; html: string; text: string } {
   const incomplete = Boolean(options.warnings?.length);
-  const coverageNotice = "Coverage incomplete: some configured searches could not be completed; zero tracked results do not establish absence of external use.";
+  const coverageNotice = "Coverage incomplete: one or more scan or reporting limitations were recorded; zero tracked results do not establish absence of external use.";
   const caution = "This report describes public evidence only; it does not prove nobody is using your code or establish infringement.";
   const generatedAt = formatDigestTime(options.generatedAt);
   const coverage = incomplete ? coverageNotice : "No warnings reported by this scan; public monitoring is not exhaustive.";
   const subject = `[Founder Control Room] Code-use monitoring: ${options.newItemCount} new / ${options.items.length} tracked${incomplete ? " [COVERAGE INCOMPLETE]" : ""}`;
   const warnings = [...new Set(options.warnings ?? [])].map(explainCoverageWarning);
-  const action = incomplete ? "Action: review the coverage warnings and check the affected search connections." : options.newItemCount > 0 ? "Action: review the new evidence before drawing conclusions." : "Action: no immediate evidence review required; monitoring continues.";
+  const action = incomplete ? "Action: review the coverage warnings and check affected searches or reporting." : options.newItemCount > 0 ? "Action: review the new evidence before drawing conclusions." : "Action: no immediate evidence review required; monitoring continues.";
+  const scanScope = Number.isInteger(options.scannedProjects) && (options.scannedProjects ?? -1) >= 0
+    ? `Active projects attempted: ${options.scannedProjects}. Not a scan of every GitHub repository.`
+    : "Active project count unavailable. Not a scan of every GitHub repository.";
   const receipt = options.runId ? `Receipt: ${options.runId}` : "Receipt: not supplied";
   const textItems = options.items.length
     ? options.items.map((item, index) => [
@@ -327,7 +334,8 @@ export function renderExternalUseDigest(options: {
       `Report time: ${generatedAt}`,
       coverage,
       `New findings: ${options.newItemCount}`,
-      `Total tracked findings: ${options.items.length}`,
+      `Findings listed in this report: ${options.items.length}`,
+      scanScope,
       caution,
       action + warningText,
       textItems,
@@ -340,7 +348,8 @@ export function renderExternalUseDigest(options: {
       <h1 style="font-size:22px;line-height:1.3;margin:0 0 12px">External Code-Use Monitoring</h1>
       <p style="font-size:14px;margin:0 0 16px">Report time: ${escapeHtml(generatedAt)}</p>
       <p style="margin:0 0 12px"><strong>${escapeHtml(coverage)}</strong></p>
-      <p><strong>New findings:</strong> ${options.newItemCount}<br><strong>Total tracked findings:</strong> ${options.items.length}</p>
+      <p><strong>New findings:</strong> ${options.newItemCount}<br><strong>Findings listed in this report:</strong> ${options.items.length}</p>
+      <p>${escapeHtml(scanScope)}</p>
       <p>${escapeHtml(caution)}</p>
       <p><strong>${escapeHtml(action)}</strong></p>
       ${warningHtml}
