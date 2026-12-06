@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeChecks, mergeEvidence } from '../juss-and-co-status-sync.mjs';
+import { summarizeChecks, mergeEvidence, gh, isMissingRef } from '../juss-and-co-status-sync.mjs';
 
 test('summarizeChecks classifies runs', () => {
   assert.equal(summarizeChecks([]), 'no checks');
@@ -45,4 +45,46 @@ test('mergeEvidence preserves display, carriers, and other portfolio metadata', 
   assert.equal(next.worlds[0].founderNote, 'preserve this');
   assert.equal(next.worlds[0].st, 'soon');
   assert.deepEqual(next.worlds[0].evidence, { mainSha: 'abc' });
+});
+
+test('GitHub status sync retries explicit temporary read failures with bounded backoff', async () => {
+  const calls = [], waits = [], statuses = [502, 503, 200];
+  const result = await gh('/repos/test/repo', 'fixture', {}, {
+    fetchImpl: async (url, init) => {
+      calls.push(init.method || 'GET');
+      const status = statuses.shift();
+      return new Response(JSON.stringify({ ok: status === 200 }), { status });
+    },
+    sleep: async ms => { waits.push(ms); },
+  });
+  assert.deepEqual(result, { ok: true });
+  assert.deepEqual(calls, ['GET', 'GET', 'GET']);
+  assert.deepEqual(waits, [250, 500]);
+});
+
+test('GitHub status sync never retries writes, credentials, or exhausted reads', async () => {
+  for (const [method, status, expected] of [['PUT', 502, 1], ['POST', 503, 1], ['GET', 401, 1], ['GET', 403, 1], ['GET', 429, 1], ['GET', 404, 1], ['GET', 504, 3]]) {
+    let count = 0;
+    await assert.rejects(gh('/repos/test/repo', 'fixture', { method }, {
+      fetchImpl: async () => { count++; return new Response('sensitive fixture', { status }); },
+      sleep: async () => {},
+    }), error => error.status === status && !error.message.includes('sensitive fixture'));
+    assert.equal(count, expected, method + ' ' + status);
+  }
+});
+
+test('an ambiguous network failure never replays a write', async () => {
+  let count = 0;
+  await assert.rejects(gh('/repos/test/repo', 'fixture', { method: 'POST' }, {
+    fetchImpl: async () => { count++; throw new Error('network'); },
+    sleep: async () => {},
+  }), /network/);
+  assert.equal(count, 1);
+});
+
+test('branch creation is allowed only after a confirmed 404', () => {
+  assert.equal(isMissingRef({ status: 404 }), true);
+  for (const status of [401, 403, 429, 502, 503, 504, undefined]) {
+    assert.equal(isMissingRef({ status }), false);
+  }
 });
