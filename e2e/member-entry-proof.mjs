@@ -94,6 +94,7 @@ try {
     await publicPage.getByRole('link', { name: 'Get started' }).click();
     await publicPage.getByRole('dialog').waitFor();
     await publicPage.keyboard.press('Escape');
+    if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).objectFit) !== 'contain') throw Error('Public scenery must not crop');
     await publicPage.emulateMedia({ reducedMotion: 'reduce' });
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
     await publicPage.getByRole('tab', { name: 'Founder View' }).click();
