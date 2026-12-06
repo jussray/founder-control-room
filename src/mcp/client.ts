@@ -212,6 +212,13 @@ export class McpHttpClient {
     args: Record<string, unknown>,
   ): Promise<unknown> {
     await this.initialize();
-    return this.rpc("tools/call", { name: toolName, arguments: args });
+    const result = await this.rpc<unknown>("tools/call", { name: toolName, arguments: args });
+    if (result && typeof result === "object" && !Array.isArray(result)
+      && (result as Record<string, unknown>).isError === true) {
+      // A protocol-level tool failure must reach the hub's failed-evidence path.
+      // Do not put potentially sensitive provider content in the exception.
+      throw new Error(`MCP ${this.server.id} tool reported error`);
+    }
+    return result;
   }
 }
