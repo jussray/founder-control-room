@@ -271,9 +271,8 @@ assert(
 // request baseline: /mcp and /mcp/read must not offer separate auth budgets.
 assert(
   mcpRouter.includes('import { rateLimitExternalMcp } from "../middleware/mcpRateLimit.js";') &&
-    mcpRateLimit.includes("export const rateLimitExternalMcp = rateLimit({") &&
-    mcpRateLimit.includes("windowMs: 60 * 1_000,") &&
-    mcpRateLimit.includes("limit: 60,"),
+    /export const externalMcpRateLimitOptions = Object\.freeze\(\{\s*windowMs: 60 \* 1_000,\s*limit: 60,/.test(mcpRateLimit) &&
+    mcpRateLimit.includes("export const rateLimitExternalMcp = rateLimit(externalMcpRateLimitOptions);"),
   "external MCP OAuth and compatibility routes must have a shared 60/minute local rate limiter",
 );
 
