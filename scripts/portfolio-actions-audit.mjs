@@ -586,6 +586,10 @@ async function selfTest() {
     }
   }
   const workflow = readFileSync(new URL('../.github/workflows/portfolio-actions-audit.yml', import.meta.url), 'utf8');
+  const auditSource = readFileSync(new URL(import.meta.url), 'utf8');
+  assert.equal(auditSource.match(/PORTFOLIO_EXPECTED_MIN_REPOSITORIES \|\| '(\d+)'/)?.[1],
+    workflow.match(/PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '(\d+)'/)?.[1],
+    'direct audit and workflow must agree on the minimum repository inventory');
   const observeJob = workflow.slice(workflow.indexOf('\n  observe:'));
   const observeCondition = observeJob.match(/\n    if: >-\n([\s\S]*?)(?=\n    needs:)/)?.[1].replace(/\s+/g, ' ').trim();
   assert.equal(observeCondition, "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')",
@@ -608,7 +612,7 @@ async function selfTest() {
 async function main() {
   if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
-  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '46');
+  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '62');
   const observedAt = new Date().toISOString();
   const privateAliasKey = randomBytes(32);
   const privateName = (name) => 'private-' + createHmac('sha256', privateAliasKey).update(name).digest('hex').slice(0, 12);
