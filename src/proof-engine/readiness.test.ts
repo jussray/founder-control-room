@@ -13,7 +13,7 @@ const signal = (status: ProofSignal['status'], provider: ProofSignal['provider']
 describe('buildProofEngineSnapshot', () => {
   it('marks all verified signals ready', () => {
     const snapshot = buildProofEngineSnapshot(
-      'sekret-bip',
+      'unconfigured-project',
       [signal('verified', 'github'), signal('verified', 'supabase')],
       new Date('2026-08-01T01:00:00.000Z'),
     );
@@ -24,7 +24,7 @@ describe('buildProofEngineSnapshot', () => {
   });
 
   it('keeps warnings conditional instead of pretending green', () => {
-    const snapshot = buildProofEngineSnapshot('sekret-bip', [
+    const snapshot = buildProofEngineSnapshot('unconfigured-project', [
       signal('verified', 'github'),
       signal('warning', 'supabase'),
       signal('unknown', 'cloudflare'),
@@ -35,7 +35,7 @@ describe('buildProofEngineSnapshot', () => {
   });
 
   it('makes any blocked provider block launch readiness', () => {
-    const snapshot = buildProofEngineSnapshot('sekret-bip', [
+    const snapshot = buildProofEngineSnapshot('unconfigured-project', [
       signal('verified', 'github'),
       signal('blocked', 'playwright'),
     ], new Date('2026-08-01T01:00:00.000Z'));
@@ -110,5 +110,42 @@ describe('readiness evidence freshness (fail closed)', () => {
     ], now);
     expect(atBoundary.status).toBe('ready');
     expect(pastBoundary.status).toBe('blocked');
+  });
+});
+
+describe('Bip mandatory exact-head release criteria', () => {
+  const now = new Date('2026-12-05T09:00:00Z');
+  const sha = 'a'.repeat(40);
+  const ids = [
+    'github:main-head', 'github:required-checks', 'cloudflare:deployed-version',
+    'playwright:live-version', 'playwright:critical-journeys', 'supabase:privacy-acceptance',
+    'atlassian:release-acceptance', 'atlassian:no-unresolved-blockers',
+  ];
+  const signals: ProofSignal[] = ids.map(id => ({
+    id, provider: id.split(':')[0] as ProofSignal['provider'], label: id,
+    status: 'verified', evidence: [`commit:${sha}`, `receipt:${id}`],
+    checkedAt: now.toISOString(),
+  }));
+  const run = (input: ProofSignal[]) => buildProofEngineSnapshot('sekret-bip', input, now);
+
+  it('does not promote a partial set of green signals', () => {
+    expect(run([signals[0]]).status).toBe('blocked');
+    expect(run([signals[0]]).score).toBe(13);
+  });
+
+  it('requires all eight mandatory criteria at the same commit', () => {
+    expect(run(signals).status).toBe('ready');
+    expect(run(signals).score).toBe(100);
+    for (let i = 0; i < signals.length; i++) {
+      expect(run(signals.filter((_, j) => i !== j)).status).toBe('blocked');
+    }
+  });
+
+  it('blocks mismatched, ambiguous, stale, unknown and incorrectly sourced proof', () => {
+    expect(run(signals.map((s, i) => i === 1 ? { ...s, evidence: ['commit:' + 'b'.repeat(40)] } : s)).status).toBe('blocked');
+    expect(run(signals.map((s, i) => i === 1 ? { ...s, status: 'unknown' } : s)).status).toBe('blocked');
+    expect(run(signals.map((s, i) => i === 1 ? { ...s, checkedAt: '2026-12-05T06:00:00Z' } : s)).status).toBe('blocked');
+    expect(run([...signals, signals[0]]).status).toBe('blocked');
+    expect(run(signals.map((s, i) => i === 1 ? { ...s, provider: 'cloudflare' } : s)).status).toBe('blocked');
   });
 });

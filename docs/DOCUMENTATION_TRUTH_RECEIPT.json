@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Record the Documentation Truth diagnostic contract: receipt purposes remain required, meaningful, and bounded to 600 characters, while missing, oversized, and non-meaningful purposes now fail with distinct diagnostics. This source receipt changes reporting only and grants no merge, deploy, provider, publication, or runtime authority.",
+  "purpose": "Document bounded Launch72 signed-receipt intake: signature validation authenticates the exact scoped source envelope only, and provider evidence and release authority remain independent. Preserve main’s Documentation Truth diagnostics for missing, oversized, and non-meaningful receipt purposes.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -51,7 +51,8 @@
         "`.github/workflows/ci.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its load-bearing Test job before Required Gate. An unverified ChatGPT Site URL must remain UNKNOWN; no missing Site identity or browser ownership proof may be fabricated.",
         "`.github/workflows/ci.yml` must execute the exported Juss-authored receipt-chain tests and complete SHA-256 inventory under the load-bearing `Python tests` job, and `Required Gate` must require that job to succeed; this proves only source/test consistency, never installed FCR behavior, provider execution, or founder-final merge authority.",
         "The required CI test job must bind to the exact candidate, preserve the default test output, emit machine-readable Vitest JSON, verify that every reported assertion executed and passed with no skip/pending/todo state, and upload the exact-head report even when the test step fails. This evidence does not grant merge or deploy authority.",
-        "`.github/workflows/ci.yml` must bind the load-bearing Test job to the exact candidate SHA, retain the approved Vitest discovery set, emit a machine-readable execution report, and fail closed when any discovered Vitest assertion is failed, skipped, pending, todo, missing, non-passing, or inconsistent; conditional skipped provider jobs never become passing test proof."
+        "`.github/workflows/ci.yml` must bind the load-bearing Test job to the exact candidate SHA, retain the approved Vitest discovery set, emit a machine-readable execution report, and fail closed when any discovered Vitest assertion is failed, skipped, pending, todo, missing, non-passing, or inconsistent; conditional skipped provider jobs never become passing test proof.",
+        "`.github/workflows/ci.yml` must install the separately pinned Launch72 receipt-verifier dependency and execute `scripts/test_launch72_receipt_import.py` in the exact-head Python test job. A valid Launch72 signature authenticates only the scoped envelope after repository, SHA, kind, freshness and `release_authorized:false` validation; it must not set provider evidence to independently verified or grant merge, deploy, publication, payment, or release authority."
       ]
     },
     {
