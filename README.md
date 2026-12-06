@@ -1,5 +1,9 @@
 # Founder Control Room
 
+## Juss & Co native review preflight (candidate source)
+
+The read-only Juss & Co audit accepts an explicit PR number (`node scripts/audit-jussco-rulesets.mjs --read-only --pr <number>`) rather than a historic fixed candidate. It binds the founder's GitHub UI auto-merge selection to the exact open, ready PR head using current queue state and timeline evidence; missing, withdrawn, stale or app-originated signals do not count. The typed provider preflight reports disabled enforcement, redundant native approvals and required-check drift against the founder-only native policy. Neither advisory grants in-app FCR merge authority, changes provider settings, or proves deployment. All required checks and independently enforced protections remain mandatory.
+
 ## December 4, 2026 — isolated MCP read credentials and Access readback boundary
 
 `wrangler.worker.toml` now declares separate optional server-held read credentials for the Truth Compass (`FCR_TRUTH_COMPASS_READ_TOKEN`) and SolContinuity (`FCR_SOLCONTINUITY_READ_TOKEN`) MCP bridges. They are intentionally isolated from the portfolio-wide MCP read token and grant read-only project scope; the source declaration is **not** evidence that either secret is provisioned, valid, deployed, or accepted by a live peer.
@@ -746,6 +750,8 @@ When the pin is advanced because the live peer ref moved (as on the evening of S
 
 `src/providers/SecurityPreservingGitHubProvider.ts` now treats the exact branch head as a build precondition rather than assuming that any current head is safe to extend. It classifies exact-head verification as `VERIFIED_CLEAN`, `KNOWN_BAD`, or `UNVERIFIED` from current verification signals. Forward patching is allowed only from `VERIFIED_CLEAN`.
 
+The security-preserving provider carries the inspected exact branch SHA into the actual `commitPatch` write as `expectedHeadSha` for both clean-base builds and explicit known-bad repairs. A caller's stale or malformed expected head is rejected rather than silently replaced. The underlying GitHub provider rechecks the bound head before creating Git objects and uses a non-force ref update. This does not grant new approval, merge, or deployment authority.
+
 When the exact head is `KNOWN_BAD`, the next repository write must be an explicit repair bound to that exact failed head by the `repair-base:<exact-head-sha>` message prefix. A stale repair marker, a repair marker on an unverified/clean head, or ordinary feature work on a known-bad head must fail closed. This repair escape hatch is narrow: it permits the corrective patch only and grants no merge, deploy, publication, provider, or founder authority. After the repair moves the head, exact-head verification must establish the successor as clean before normal forward building resumes.
 
 ## Current CI repair truth
@@ -1106,6 +1112,12 @@ The portfolio registry records planned Apple App Store and Google Play distribut
 
 The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.
 
+## SYNC Control Room current-telemetry truth
+
+The Founder Control Room SYNC bridge treats telemetry as current evidence only when the relay snapshot is structurally complete. `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` must be non-negative safe integers. A runtime marked `VERIFIED` must also carry a full 40-character Git SHA and a non-empty build identity. Missing, malformed, stale, or failed readback is `UNKNOWN`/blocked evidence rather than zero.
+
+A measured zero is still evidence and must render as `0`; it must not be conflated with unavailable telemetry. When refresh fails, the browser clears previously rendered counts, runtime identity, continuity markers, and event evidence instead of retaining stale state. These are source/runtime-boundary requirements only: repository code and CI do not prove the live SYNC provider, current runtime, or deployment identity.
+
 ## Launch72 signed-evidence boundary
 
 Launch72 receipts are review inputs only. FCR accepts one only when its Ed25519 signature, repository, exact 40-character candidate SHA, receipt kind, freshness window, and explicit `release_authorized:false` contract validate against a separately provisioned trusted public key. A valid signature authenticates the envelope; it does **not** independently verify the provider evidence named inside it and does not grant merge, deployment, publication, payment, or release authority.
@@ -1115,6 +1127,12 @@ The load-bearing Python CI lane installs the separately pinned Launch72 verifier
 ## Documentation Truth receipt diagnostics
 
 Documentation Truth keeps receipt purposes fail-closed: the purpose is required, must contain meaningful narrative, and is limited to 600 characters. The verifier reports missing, oversized, and non-meaningful purposes as separate failures so repairs address the actual defect instead of weakening the gate. These diagnostics are source-validation evidence only; they do not grant merge, deployment, provider, publication, or runtime authority.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### `/compete` command routing
+
+The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
 
 ### Cloudflare provider readback before external state proof (#985)
 
