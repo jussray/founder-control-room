@@ -188,3 +188,51 @@ describe("SecurityPreservingGitHubProvider", () => {
     expect(mockUpdateRepoRuleset).not.toHaveBeenCalled();
   });
 });
+
+describe("SecurityPreservingGitHubProvider exact-head write handoff", () => {
+  const HEAD = "a".repeat(40);
+  const MOVED = "b".repeat(40);
+  const COMMIT = "c".repeat(40);
+
+  it.each(["passed", "failed"] as const)("pins a %s base to the actual write", async (status) => {
+    const instance = provider();
+    const { GitHubProvider } = await import("../GitHubProvider.js");
+    const write = vi.spyOn(GitHubProvider.prototype, "commitPatch").mockResolvedValue(COMMIT);
+    try {
+      vi.spyOn(instance, "resolveRef").mockResolvedValue(HEAD);
+      vi.spyOn(instance, "listVerificationSignals").mockResolvedValue([
+        { id: "1", name: "Unit", status, commitSha: HEAD, provider: "github" },
+      ]);
+      const patch = {
+        message: status === "failed" ? `repair-base:${HEAD} repair unit regression` : "Implement approved change",
+        authorName: "founder-control-room",
+        changes: [{ path: "src/example.ts", content: "export const value = true;" }],
+      };
+      await expect(instance.commitPatch(PROJECT_ID, "mission/test", patch)).resolves.toBe(COMMIT);
+      expect(write).toHaveBeenCalledWith(PROJECT_ID, "mission/test", { ...patch, expectedHeadSha: HEAD });
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("does not replace a caller's stale expected head with the newly observed head", async () => {
+    const instance = provider();
+    const { GitHubProvider } = await import("../GitHubProvider.js");
+    const write = vi.spyOn(GitHubProvider.prototype, "commitPatch").mockResolvedValue(COMMIT);
+    try {
+      vi.spyOn(instance, "resolveRef").mockResolvedValue(HEAD);
+      vi.spyOn(instance, "listVerificationSignals").mockResolvedValue([
+        { id: "1", name: "Unit", status: "passed", commitSha: HEAD, provider: "github" },
+      ]);
+      await expect(instance.commitPatch(PROJECT_ID, "mission/test", {
+        message: "Approved change",
+        expectedHeadSha: MOVED,
+        authorName: "founder-control-room",
+        changes: [{ path: "src/example.ts", content: "export const value = true;" }],
+      })).rejects.toThrow(/expected head/i);
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
