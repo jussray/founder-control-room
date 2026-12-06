@@ -184,6 +184,12 @@ export class SecurityPreservingGitHubProvider extends GitHubProvider {
 
   override async commitPatch(projectId: string, branch: string, patch: Patch): Promise<string> {
     const exactHead = (await this.resolveRef(projectId, branch)).trim().toLowerCase();
+    if (patch.expectedHeadSha !== undefined && (
+      !FULL_SHA.test(patch.expectedHeadSha) || patch.expectedHeadSha.toLowerCase() !== exactHead
+    )) {
+      throw new Error("SecurityPreservingGitHubProvider: expected head changed before health inspection");
+    }
+    const boundPatch: Patch = { ...patch, expectedHeadSha: exactHead };
     const signals = await this.listVerificationSignals(projectId, exactHead);
     const baseHealth = assessRepositoryBaseHealth(exactHead, signals);
     const repairBaseSha = repairBaseShaFromPatch(patch);
@@ -196,7 +202,7 @@ export class SecurityPreservingGitHubProvider extends GitHubProvider {
           + `prefix its message with "repair-base:${exactHead} ".`,
         );
       }
-      return super.commitPatch(projectId, branch, patch);
+      return super.commitPatch(projectId, branch, boundPatch);
     }
 
     if (repairBaseSha !== null) {
@@ -216,7 +222,7 @@ export class SecurityPreservingGitHubProvider extends GitHubProvider {
       );
     }
 
-    return super.commitPatch(projectId, branch, patch);
+    return super.commitPatch(projectId, branch, boundPatch);
   }
 
   override async applyBranchRuleset(projectId: string, config: RulesetConfig): Promise<RulesetResult> {
