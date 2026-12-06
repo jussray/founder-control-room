@@ -9,6 +9,8 @@ import {
   buildTestLedger,
   mapCheckState,
   selectLatestChecks,
+  selectCheckAttemptHistory,
+  aggregateCheckAttemptHistory,
 } from '../scripts/control-room-test-ledger.mjs';
 
 const SHA = '019f405030af7d79cde420cc504a060fdcaea29b';
@@ -245,6 +247,7 @@ test('observer recovers from exhausted moving-page retries without reusing stale
     now: () => clock,
     sleepImpl: async (ms) => { clock += ms; },
     writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    readRequiredRule: async () => null,
     fetchRuns: async () => {
       reads += 1;
       if (reads === 2) throw new CheckSnapshotUnstableError('moving page boundary');
@@ -271,6 +274,7 @@ test('observer expires closed when the latest snapshot remains incomplete', asyn
     now: () => clock,
     sleepImpl: async (ms) => { clock += ms; },
     writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    readRequiredRule: async () => null,
     fetchRuns: async () => {
       if (++reads === 1) return [check({id: 1})];
       throw new CheckSnapshotUnstableError('moving page boundary');
@@ -279,4 +283,88 @@ test('observer expires closed when the latest snapshot remains incomplete', asyn
   assert.equal(receipts.at(-1).aggregate.state, 'unknown');
   assert.equal(receipts.at(-1).source.includesAllDiscoveredChecks, false);
   assert.equal(receipts.at(-1).checks.length, 0);
+});
+
+test('retains failed, successful and skipped provider attempts after a successful retry', () => {
+  const input = [
+    check({ id: 201, name: 'Cloudflare Worker', conclusion: 'failure', app: {slug: 'cloudflare'}, started_at: '2026-08-04T20:00:00Z' }),
+    check({ id: 202, name: 'Cloudflare Worker', conclusion: 'success', app: {slug: 'cloudflare'}, started_at: '2026-08-04T20:03:00Z' }),
+    check({ id: 203, name: 'Delete Neon Branch', conclusion: 'skipped', started_at: '2026-08-04T20:04:00Z' }),
+    check({ id: 204, name: 'Observer', conclusion: 'success' }),
+    check({ id: 205, name: 'Other head', head_sha: 'b'.repeat(40) }),
+  ];
+  const attempts = selectCheckAttemptHistory(input, SHA, 'Observer');
+  assert.deepEqual(attempts.map((item) => item.id), ['201', '202', '203']);
+  assert.deepEqual(aggregateCheckAttemptHistory(attempts), {
+    total: 3, passed: 1, failed: 1, skipped: 1, pending: 0, unknown: 0,
+  });
+  const current = selectLatestChecks(input, SHA, 'Observer');
+  assert.equal(current.find((item) => item.name === 'Cloudflare Worker')?.state, 'passed');
+  const ledger = buildTestLedger({
+    repository: 'jussray/founder-control-room', sha: SHA,
+    branch: 'fix/example', runId: '7', checks: current, checkAttempts: attempts,
+  });
+  assert.equal(ledger.aggregate.counts.failed, 0);
+  assert.equal(ledger.checkAttemptHistory.aggregate.failed, 1);
+  assert.equal(ledger.checkAttemptHistory.attempts.find((item) => item.id === '201')?.state, 'failed');
+  assert.equal(ledger.source.priorCommitHistoryIncluded, false);
+  assert.equal(ledger.runner.authoritativeForMerge, false);
+});
+
+test('does not silently drop duplicate or missing provider identities', () => {
+  const initial = check({id: 300});
+  assert.throws(() => selectCheckAttemptHistory([initial, {...initial}], SHA), /Duplicate check attempt ID/);
+  assert.throws(() => selectCheckAttemptHistory([check({id: null})], SHA), /missing provider ID/);
+  assert.equal(selectCheckAttemptHistory([check({id: 3, head_sha: 'b'.repeat(40)})], SHA).length, 0);
+});
+
+test('nonretryable fetch and identity failures invalidate current checks without erasing historical attempts', async () => {
+  for (const mode of ['fetch-error', 'invalid-shape', 'identity-drift']) {
+    let clock = 0;
+    let reads = 0;
+    const receipts = [];
+    await assert.rejects(observeExactHeadChecks({
+      GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+      GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+      CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+    }, {
+      now: () => clock, sleepImpl: async ms => { clock += ms; },
+      readRequiredRule: async () => null,
+      writeLedgerImpl: (_path, ledger) => receipts.push(ledger),
+      fetchRuns: async () => {
+        if (++reads === 1) return [check({id: 1})];
+        if (mode === 'fetch-error') throw new Error('fixture fetch failed');
+        if (mode === 'invalid-shape') return null;
+        return [check({id: 2, name: 'New lane'}), check({id: 1, name: 'Changed identity'})];
+      },
+    }), /fixture fetch failed|CONTROL_ROOM_CHECK_SNAPSHOT_INVALID|Provider check attempt identity changed/);
+    const latest = receipts.at(-1);
+    assert.equal(latest.aggregate.state, 'unknown');
+    assert.equal(latest.source.includesAllDiscoveredChecks, false);
+    assert.equal(latest.runner.observerState, 'observing');
+    assert.deepEqual(latest.checks, []);
+    assert.deepEqual(latest.checkAttemptHistory.attempts.map(x => x.id), ['1']);
+    assert.equal(latest.checkAttemptHistory.attempts[0].name, check().name);
+    assert.equal(latest.runner.authoritativeForMerge, false);
+  }
+});
+
+test('a successful replacement attempt must obtain a new stable observation', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock, sleepImpl: async ms => { clock += ms; },
+    readRequiredRule: async () => null,
+    writeLedgerImpl: (_path, ledger) => receipts.push(ledger),
+    fetchRuns: async () => [check({id: ++reads === 1 ? 1 : 2})],
+  });
+  assert.equal(reads, 3);
+  assert.equal(result.runner.observerState, 'stable');
+  assert.equal(result.checks[0].id, '2');
+  assert.deepEqual(result.checkAttemptHistory.attempts.map(x => x.id), ['1', '2']);
 });
