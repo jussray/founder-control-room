@@ -338,13 +338,22 @@ export async function observeExactHeadChecks(env = process.env, {
   let snapshotComplete = false;
 
   while (now() - startedAt < timeoutMs) {
-    let runs;
     try {
-      runs = await fetchRuns({repository, sha, token});
+      const runs = await fetchRuns({repository, sha, token});
+      if (!Array.isArray(runs)) throw new Error('CONTROL_ROOM_CHECK_SNAPSHOT_INVALID');
+      const nextChecks = selectLatestChecks(runs, sha, observerCheckName);
+      const attempts = selectCheckAttemptHistory(runs, sha, observerCheckName);
+      // Validate the entire poll before modifying historical attempt evidence.
+      for (const attempt of attempts) {
+        const previous = observedAttempts.get(attempt.id);
+        if (previous && (previous.name !== attempt.name || previous.app !== attempt.app || previous.headSha !== attempt.headSha)) {
+          throw new Error('Provider check attempt identity changed between observations.');
+        }
+      }
+      for (const attempt of attempts) observedAttempts.set(attempt.id, attempt);
+      checks = nextChecks;
     } catch (error) {
-      if (!(error instanceof CheckSnapshotUnstableError)) throw error;
-      // Moving page boundaries are not observations. Discard stale checks and
-      // restart the stable-poll criterion; never publish a prior green as current.
+      // Invalid polls are never current evidence. Retain history separately.
       snapshotComplete = false;
       stableTerminalPolls = 0;
       previousFingerprint = '';
@@ -353,25 +362,18 @@ export async function observeExactHeadChecks(env = process.env, {
         BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
       writeLedgerImpl(outputPath, buildTestLedger({runtimeState, requiredRule, repository, sha, branch, runId, checks,
         checkAttempts, observerState: 'observing', snapshotComplete: false, observedAt: new Date(now())}));
-      console.warn('Check-run snapshot unstable; retrying within the observation window.');
+      if (!(error instanceof CheckSnapshotUnstableError)) throw error;
+      console.warn('CONTROL_ROOM_CHECK_SNAPSHOT_UNSTABLE');
       await sleepImpl(pollMs);
       continue;
     }
     snapshotComplete = true;
-    checks = selectLatestChecks(runs, sha, observerCheckName);
-    for (const attempt of selectCheckAttemptHistory(runs, sha, observerCheckName)) {
-      const old = observedAttempts.get(attempt.id);
-      if (old && (old.name !== attempt.name || old.app !== attempt.app || old.headSha !== attempt.headSha)) {
-        throw new Error('Provider check attempt identity changed between observations.');
-      }
-      observedAttempts.set(attempt.id, attempt);
-    }
     const checkAttempts = [...observedAttempts.values()].sort((a, b) =>
       BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
     const ledger = buildTestLedger({runtimeState, requiredRule, repository, sha, branch, runId, checks, checkAttempts});
     writeLedgerImpl(outputPath, ledger);
 
-    const fingerprint = JSON.stringify(checks.map((check) => [check.app, check.name, check.state]));
+    const fingerprint = JSON.stringify(checks.map((check) => [check.app, check.name, check.id, check.state]));
     const terminal = !checks.some((check) => check.state === 'queued' || check.state === 'running');
     const oldEnough = now() - startedAt >= minimumObservationMs;
     stableTerminalPolls = terminal && oldEnough && fingerprint === previousFingerprint

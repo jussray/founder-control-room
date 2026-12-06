@@ -317,3 +317,54 @@ test('does not silently drop duplicate or missing provider identities', () => {
   assert.throws(() => selectCheckAttemptHistory([check({id: null})], SHA), /missing provider ID/);
   assert.equal(selectCheckAttemptHistory([check({id: 3, head_sha: 'b'.repeat(40)})], SHA).length, 0);
 });
+
+test('nonretryable fetch and identity failures invalidate current checks without erasing historical attempts', async () => {
+  for (const mode of ['fetch-error', 'invalid-shape', 'identity-drift']) {
+    let clock = 0;
+    let reads = 0;
+    const receipts = [];
+    await assert.rejects(observeExactHeadChecks({
+      GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+      GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+      CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+    }, {
+      now: () => clock, sleepImpl: async ms => { clock += ms; },
+      readRequiredRule: async () => null,
+      writeLedgerImpl: (_path, ledger) => receipts.push(ledger),
+      fetchRuns: async () => {
+        if (++reads === 1) return [check({id: 1})];
+        if (mode === 'fetch-error') throw new Error('fixture fetch failed');
+        if (mode === 'invalid-shape') return null;
+        return [check({id: 2, name: 'New lane'}), check({id: 1, name: 'Changed identity'})];
+      },
+    }), /fixture fetch failed|CONTROL_ROOM_CHECK_SNAPSHOT_INVALID|Provider check attempt identity changed/);
+    const latest = receipts.at(-1);
+    assert.equal(latest.aggregate.state, 'unknown');
+    assert.equal(latest.source.includesAllDiscoveredChecks, false);
+    assert.equal(latest.runner.observerState, 'observing');
+    assert.deepEqual(latest.checks, []);
+    assert.deepEqual(latest.checkAttemptHistory.attempts.map(x => x.id), ['1']);
+    assert.equal(latest.checkAttemptHistory.attempts[0].name, check().name);
+    assert.equal(latest.runner.authoritativeForMerge, false);
+  }
+});
+
+test('a successful replacement attempt must obtain a new stable observation', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock, sleepImpl: async ms => { clock += ms; },
+    readRequiredRule: async () => null,
+    writeLedgerImpl: (_path, ledger) => receipts.push(ledger),
+    fetchRuns: async () => [check({id: ++reads === 1 ? 1 : 2})],
+  });
+  assert.equal(reads, 3);
+  assert.equal(result.runner.observerState, 'stable');
+  assert.equal(result.checks[0].id, '2');
+  assert.deepEqual(result.checkAttemptHistory.attempts.map(x => x.id), ['1', '2']);
+});
