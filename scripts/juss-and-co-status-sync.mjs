@@ -7,7 +7,8 @@
 const API = 'https://api.github.com';
 const TARGET = process.env.SYNC_TARGET_REPO || 'jussray/jussray';
 export function summarizeChecks(runs, totalCount = runs?.length ?? 0) {
-  if (!Array.isArray(runs) || !runs.length) return totalCount > 0 ? 'incomplete' : 'no checks';
+  if (!Array.isArray(runs) || !Number.isSafeInteger(totalCount) || totalCount < runs.length) return 'unverified';
+  if (!runs.length) return totalCount > 0 ? 'incomplete' : 'no checks';
   const failing = runs.filter((r) => ['failure', 'timed_out', 'cancelled', 'action_required', 'startup_failure', 'stale'].includes(r?.conclusion)).length;
   if (failing) return `red (${failing} failing)`;
   if (runs.some((r) => ['in_progress', 'queued', 'pending', 'waiting', 'requested'].includes(r?.status))) return 'running';
@@ -65,14 +66,17 @@ export async function observeRepo(fullName, token) {
   const repo = await gh(`/repos/${fullName}`, token);
   const branch = repo.default_branch;
   const head = await gh(`/repos/${fullName}/commits/${branch}`, token);
+  if (!/^[0-9a-f]{40}$/i.test(head?.sha || '')) throw new Error('STATUS_SYNC_SOURCE_HEAD_UNVERIFIED');
   const pulls = await gh(`/repos/${fullName}/pulls?state=closed&sort=updated&direction=desc&per_page=30`, token);
   const merged = pulls.find((p) => p.merged_at);
   const checks = await gh(`/repos/${fullName}/commits/${head.sha}/check-runs?per_page=100`, token);
+  const liveHead = await gh(`/repos/${fullName}/commits/${branch}`, token);
+  if (liveHead?.sha !== head.sha) throw new Error('STATUS_SYNC_SOURCE_HEAD_MOVED');
   return {
     mainSha: head.sha,
     mainDate: head.commit.committer.date,
     latestMergedPr: merged ? { number: merged.number, title: merged.title.slice(0, 90), mergedAt: merged.merged_at } : null,
-    ci: summarizeChecks(checks.check_runs, checks.total_count),
+    ci: summarizeChecks(checks.check_runs, checks.total_count ?? null),
     observedAt: new Date().toISOString(),
   };
 }

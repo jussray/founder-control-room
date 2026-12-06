@@ -118,3 +118,30 @@ test('failed read invalidates stale green in receipt-only CLI', () => {
   assert.equal(receipt.worlds[0].label, 'Preview');
   assert.ok(!out.stdout.includes('private fixture'));
 });
+
+test('attack: malformed provider count cannot certify green', () => {
+  for (const count of [null, -1, '1', 0, NaN]) {
+    assert.notEqual(summarizeChecks([{conclusion:'success'}], count), 'green');
+  }
+});
+
+test('attack: head rollover invalidates observation', async () => {
+  const { observeRepo } = await import('../juss-and-co-status-sync.mjs');
+  const a='a'.repeat(40), b='b'.repeat(40);
+  let reads=0;
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async url => {
+    const path=new URL(url).pathname;
+    let data;
+    if(path==='/repos/test/bip') data={default_branch:'main'};
+    else if(path.endsWith('/commits/main')) data={sha:++reads===1?a:b,commit:{committer:{date:'2026-12-06'}}};
+    else if(path.endsWith('/pulls')) data=[];
+    else if(path.endsWith('/check-runs')) data={check_runs:[{conclusion:'success'}],total_count:1};
+    else throw Error('unexpected fixture path');
+    return new Response(JSON.stringify(data),{status:200});
+  };
+  try {
+    await assert.rejects(observeRepo('test/bip','fixture'), /STATUS_SYNC_SOURCE_HEAD_MOVED/);
+    assert.equal(reads,2);
+  } finally { globalThis.fetch=originalFetch; }
+});
