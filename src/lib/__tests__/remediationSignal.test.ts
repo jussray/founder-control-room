@@ -52,6 +52,13 @@ describe('check remediation intake', () => {
       .toBe(proposal?.idempotencyKey);
     expect(buildCheckRemediationProposal(cancelled, { ...evidence, evidenceId: '' })).toBeNull();
   });
+  it('rejects a null Git SHA for failed and cancelled remediation events', () => {
+    for (const conclusion of ['failure', 'cancelled']) {
+      const candidate = { ...event, check_run: { ...event.check_run, conclusion, head_sha: '0'.repeat(40) } };
+      expect(deriveCheckRemediationSignal(candidate)).toBeNull();
+      expect(buildCheckRemediationProposal(candidate, evidence)).toBeNull();
+    }
+  });
   it('rejects missing and malformed check identities', () => {
     for (const name of [undefined, '', '   ', 'a'.repeat(256), 'line\nbreak']) {
       expect(buildCheckRemediationProposal({ ...event, check_run: { ...event.check_run, name } }, evidence)).toBeNull();
