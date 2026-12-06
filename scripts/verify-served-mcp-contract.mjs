@@ -55,9 +55,27 @@ const secretsDoc = read("docs/SECRETS.md");
 /* ---------- externalTools.ts: the tool catalog invoked by /mcp and /mcp/read ---------- */
 
 const toolDefsMatch = externalTools.match(
-  /export function externalMcpToolDefinitions\(\)[\s\S]*?\n}\n/,
+  /export function externalMcpToolDefinitions\([^)]*\)[\s\S]*?\n}\n/,
 );
 assert(toolDefsMatch, "externalMcpToolDefinitions is missing");
+
+assert(
+  (externalTools.match(/^export function externalMcpToolDefinitions\(/gm) ?? []).length === 1,
+  "external MCP source must contain exactly one catalog definition",
+);
+const receiptPattern = externalTools.match(/^const AUDIT_RECEIPT_ID_PATTERN = '([^'\n]+)';$/m);
+assert(receiptPattern, "external MCP receipt UUID pattern must be a complete string literal");
+const receiptRegex = new RegExp(receiptPattern[1]);
+const validReceipt = "abcdefab-1111-4111-8111-111111111111";
+assert(
+  receiptRegex.test(validReceipt) &&
+  receiptRegex.test(validReceipt.toUpperCase()) &&
+  ["not-a-uuid", validReceipt + "x", "x" + validReceipt,
+    "abcdefab-1111-3111-8111-111111111111",
+    "abcdefab-1111-4111-7111-111111111111"].every(value => !receiptRegex.test(value)),
+  "external MCP receipt pattern must enforce anchored UUIDv4 and variant bounds",
+);
+
 const toolDefsBody = toolDefsMatch[0];
 assert(
   /const readAnnotations = \{[\s\S]{0,160}?readOnlyHint:\s*true/.test(toolDefsBody),
@@ -119,8 +137,8 @@ assert(
   "modern server/discover must describe nine read/preview tools plus the bounded peer relay",
 );
 assert(
-  remoteReadMcp.includes('Nine read/preview tools, one reference-only checkpoint write, plus one bounded peer-operator relay'),
-  "legacy initialize must describe nine read/preview tools plus the bounded peer relay",
+  remoteReadMcp.includes('The advertised tool catalog is narrowed to the server-held project grant; only tools returned by tools/list are callable.'),
+  "legacy initialize must describe its grant-narrowed catalog and callable tool boundary",
 );
 assert(
   !remoteReadMcp.includes('six read/preview-only tools') &&
@@ -182,9 +200,16 @@ assert(
   "docs/SECRETS.md must document the dedicated operator-relay OAuth proof token",
 );
 assert(
-  remoteReadMcp.includes('research/propose/review') &&
+  remoteReadMcp.includes('research/propose/implement (semantic peer review is paused)') &&
     remoteReadMcp.includes('carries no mutation authority'),
   "served MCP must state the peer relay capability and authority ceiling truthfully",
+);
+
+assert(
+  externalTools.includes("const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'implement'])") &&
+  toolDefsBody.includes("enum: [...RELAY_CAPABILITIES]") &&
+  externalTools.includes("if (!RELAY_CAPABILITIES.has(capability))"),
+  "paused peer review must remain excluded by both the advertised schema and executor",
 );
 
 /* ---------- safety.ts: the shared secret-argument guard both MCP lanes call ---------- */

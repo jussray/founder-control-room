@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization. This receipt also records the Facebook Page text-only publication boundary and its remaining live-activation requirements.",
+  "purpose": "Document exact-head binding through governed repository writes and exact verified source binding for authenticated repair sandbox execution; preserve signed-receipt and provider evidence invariants.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -49,7 +49,10 @@
         "The Cloudflare bridge authority contract job in `.github/workflows/ci.yml` must run the collision verifier unit tests and the offline [vars]/[secrets] registry check on the exact head. This proves the checked-in config only, not provider state.",
         "`.github/workflows/ci.yml` must handle `merge_group` `checks_requested`, verify the exact queue candidate via `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` for Documentation Truth, Test Discovery, and Migration Lint on merge-group events. All three must validate SHA shape and ancestry; PRs retain live-target resolution and pushes retain before-SHA scope. Required Gate and Playwright must remain required. Source support alone cannot prove a real queue run or its required check identities.",
         "`.github/workflows/ci.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its load-bearing Test job before Required Gate. An unverified ChatGPT Site URL must remain UNKNOWN; no missing Site identity or browser ownership proof may be fabricated.",
-        "`.github/workflows/ci.yml` must execute the exported Juss-authored receipt-chain tests and complete SHA-256 inventory under the load-bearing `Python tests` job, and `Required Gate` must require that job to succeed; this proves only source/test consistency, never installed FCR behavior, provider execution, or founder-final merge authority."
+        "`.github/workflows/ci.yml` must execute the exported Juss-authored receipt-chain tests and complete SHA-256 inventory under the load-bearing `Python tests` job, and `Required Gate` must require that job to succeed; this proves only source/test consistency, never installed FCR behavior, provider execution, or founder-final merge authority.",
+        "The required CI test job must bind to the exact candidate, preserve the default test output, emit machine-readable Vitest JSON, verify that every reported assertion executed and passed with no skip/pending/todo state, and upload the exact-head report even when the test step fails. This evidence does not grant merge or deploy authority.",
+        "`.github/workflows/ci.yml` must bind the load-bearing Test job to the exact candidate SHA, retain the approved Vitest discovery set, emit a machine-readable execution report, and fail closed when any discovered Vitest assertion is failed, skipped, pending, todo, missing, non-passing, or inconsistent; conditional skipped provider jobs never become passing test proof.",
+        "`.github/workflows/ci.yml` must install the separately pinned Launch72 receipt-verifier dependency and execute `scripts/test_launch72_receipt_import.py` in the exact-head Python test job. A valid Launch72 signature authenticates only the scoped envelope after repository, SHA, kind, freshness and `release_authorized:false` validation; it must not set provider evidence to independently verified or grant merge, deploy, publication, payment, or release authority."
       ]
     },
     {
@@ -207,7 +210,8 @@
       "claims": [
         "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
         "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
-        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority."
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must bind repository-verification repair sandbox creation to the recorded source branch and source_commit, reject stale or substituted source before reservation, and recheck current source before executing the existing founder-authorized branch mutation."
       ]
     },
     {
@@ -307,7 +311,8 @@
         "`README.md` must describe Chief ruleset handling as trusted read-only observation plus fingerprint-bound reconciliation planning, including candidate ProofMode producer binding, zero desired bypass actors, strict freshness, pre-merge deployment removal, post-merge production-proof obligations, and the explicit non-authorizing provider-mutation boundary.",
         "`README.md` must state that the StoryEngine peer `1730f316b74bdb9b638312c57987dc2897953948` transition changes runtime code and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
         "`README.md` must state that the StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287` transition is receipt-only and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
-        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed."
+        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed.",
+        "README must state that executed-test JSON is exact-head evidence only and cannot authorize merge, deploy, provider mutation, or production success."
       ]
     },
     {
@@ -441,7 +446,8 @@
     {
       "path": "src/providers/SecurityPreservingGitHubProvider.ts",
       "claims": [
-        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority."
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write."
       ]
     },
     {
@@ -468,7 +474,8 @@
         "`scripts/verify-documentation-truth.mjs` must cross-check the FCR GitHubProvider required-deployment ownership boundary against the structured documentation receipt when `src/providers/GitHubProvider.ts` is part of the truth-sensitive diff, using an executable semantic guard that rejects preservation or negated-removal claims for `required_deployments`; unrelated docs-only or test-only changes remain free of a receipt requirement.",
         "scripts/verify-documentation-truth.mjs must register the Jira live-probe client, authenticated ingress, CLI, and manual workflow as evidence-authority paths so changes cannot pass without substantive README, truth-decay, and path-bound receipt updates.",
         "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
-        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized."
+        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
+        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority."
       ]
     },
     {
@@ -587,7 +594,8 @@
         "`src/providers/GitHubProvider.ts` must retain the live CodeQL `alerts_threshold: all` severity setting rather than downgrade it to `errors` while reconciling required-signatures and strict freshness; both source and independent governance preflight must enforce this, and successful source checks do not prove a live provider mutation.",
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
-        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates."
+        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
       ]
     },
     {
@@ -967,7 +975,8 @@
     {
       "path": "docs/FOUNDER_MERGE_AUTHORITY.md",
       "claims": [
-        "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges."
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges.",
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must require exact-head executed-test evidence for required Vitest coverage and must keep discovery, queued/skipped provider state, mergeability, and successful source validation separate from passing execution and founder-final merge authority."
       ]
     },
     {
@@ -1334,7 +1343,8 @@
     {
       "path": ".ai/skills/juss-flow-launch-loop/SKILL.md",
       "claims": [
-        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference."
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference.",
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must carry the same exact-head required-test execution boundary into the reusable launch loop: discovery is not execution, skipped/pending/todo is not passing proof, and test evidence never grants merge or deploy authority."
       ]
     },
     {
@@ -1632,6 +1642,102 @@
       "path": "supabase/migrations/20261204013800_external_code_use_digest_suppression.sql",
       "claims": [
         "The forward migration adds the suppressed terminal status without changing grants, RLS, existing receipts or recipient constraints. Migration application and runtime delivery remain separately verified release gates."
+      ]
+    },
+    {
+      "path": "public/_worker.js",
+      "claims": [
+        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml [secrets].optional` must keep `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as separate provider-held, project-scoped read credentials; neither may become a public `[vars]` value, a shared portfolio token, or deployment proof, and source declaration does not establish that either credential is installed or live."
+      ]
+    },
+    {
+      "path": "docs/SECRETS.md",
+      "claims": [
+        "`docs/SECRETS.md` must document `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` as an Actions-side, least-privilege, non-mutating Cloudflare Access verification credential distinct from Worker runtime and deployment credentials; documenting its name does not prove presence, validity, scope, or provider acceptance."
+      ]
+    },
+    {
+      "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
+      "claims": [
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must enumerate the registered public portfolio MCP bridge paths, require explicit Pages-edge allowlisting aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`, and forbid wildcard `/mcp/portfolio/*` forwarding; source alignment is not live Cloudflare routing or authentication proof."
+      ]
+    },
+    {
+      "path": "scripts/verify-vitest-no-skips.mjs",
+      "claims": [
+        "The Vitest execution verifier must fail closed on missing/invalid evidence, zero tests, skipped/pending/todo/failed tests, non-passing suites or assertions, and inconsistent assertion totals."
+      ]
+    },
+    {
+      "path": "test/verify-vitest-no-skips.test.mjs",
+      "claims": [
+        "Focused regression coverage must exercise positive and adversarial Vitest execution reports so a malformed or partially executed suite cannot masquerade as green proof."
+      ]
+    },
+    {
+      "path": "docs/REQUIRED_TEST_EXECUTION.md",
+      "claims": [
+        "Required-test documentation must distinguish test discovery from executed exact-head evidence and must not treat conditional workflow skips as successful test proof."
+      ]
+    },
+    {
+      "path": "GLOBAL_AI.md",
+      "claims": [
+        "`GLOBAL_AI.md` must require implementation agents to preserve the no-silent-skips contract: every discovered load-bearing Vitest must execute and pass on the exact candidate, while missing/invalid execution evidence remains blocking rather than inferred green."
+      ]
+    },
+    {
+      "path": "scripts/verify-documentation-truth.mjs",
+      "claims": [
+        "`scripts/verify-documentation-truth.mjs` must classify `.ai/skills/ultrathink-devil/SKILL.md`, `skills/ultrathink-devil/SKILL.md`, and `.claude/skills/ultrathink/SKILL.md` as truth-governance-sensitive so changes to any canonical ULTRATHINK entrypoint require same-range README, truth-decay audit, and fresh path-bound receipt invariants."
+      ]
+    },
+    {
+      "path": "skills/ultrathink-devil/SKILL.md",
+      "claims": [
+        "`skills/ultrathink-devil/SKILL.md` must preserve runtime evidence only as a redacted or hash-bound envelope, keep raw credentials, private provider payloads, and customer/teen data in their already-authorized source systems, and bind the v1.1 TRUE-first, Runtime First-Class, ATTACK N, decision-lens, and proof contract to source-only limits rather than implying runtime adoption or authority."
+      ]
+    },
+    {
+      "path": ".ai/skills/ultrathink-devil/SKILL.md",
+      "claims": [
+        "`.ai/skills/ultrathink-devil/SKILL.md` must remain byte-identical to the canonical `skills/ultrathink-devil/SKILL.md` and enforce the same redacted/hash-bound runtime evidence boundary, v1.1 reasoning workflow, and non-authorizing source-only limits."
+      ]
+    },
+    {
+      "path": ".claude/skills/ultrathink/SKILL.md",
+      "claims": [
+        "`.claude/skills/ultrathink/SKILL.md` must remain the sole Claude Code `/ultrathink` entrypoint, delegate to the canonical ULTRATHINK/DEVIL skill, and prohibit copying raw credentials, private provider payloads, or customer/teen data into evidence artifacts."
+      ]
+    },
+    {
+      "path": "src/lib/mediaRouter.ts",
+      "claims": [
+        "`src/lib/mediaRouter.ts` must require `ultrathink-devil` version `1.1.0`, matching the canonical skill frontmatter, when validating media founder-skill evidence."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/mediaRouter.test.ts",
+      "claims": [
+        "`src/lib/__tests__/mediaRouter.test.ts` must assert that media founder-skill evidence accepts the canonical ULTRATHINK/DEVIL version `1.1.0` and rejects version drift."
+      ]
+    },
+    {
+      "path": "src/config/portfolio.ts",
+      "claims": [
+        "Apple and Google mobile distribution intent is separate from repository status, signed build proof, and store publication authority."
+      ]
+    },
+    {
+      "path": "src/config/providerAuthorities.ts",
+      "claims": [
+        "The Supabase registry records identity and visibility only; every binding has mutationAuthority=false."
       ]
     }
   ]
