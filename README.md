@@ -1129,3 +1129,7 @@ The load-bearing Python CI lane installs the separately pinned Launch72 verifier
 Documentation Truth keeps receipt purposes fail-closed: the purpose is required, must contain meaningful narrative, and is limited to 600 characters. The verifier reports missing, oversized, and non-meaningful purposes as separate failures so repairs address the actual defect instead of weakening the gate. These diagnostics are source-validation evidence only; they do not grant merge, deployment, provider, publication, or runtime authority.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### `/compete` command routing
+
+The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
