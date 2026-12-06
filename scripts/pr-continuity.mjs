@@ -316,6 +316,43 @@ async function deferOnePull(repository, pr, rootRef, state) {
   };
 }
 
+const ambiguousUpdateStatuses = [502, 503, 504];
+
+export async function observeUncertainBranchUpdate({
+  repository, prior, expectedBaseSha, providerStatus, assertGeneration,
+  readPull = getPull, readBase = liveBaseSha, readCompare = compare,
+}) {
+  const stableSubject = (pr) => pr?.state === 'open' && sameRepositoryPull(pr, repository) &&
+    pr.number === prior.number && pr.base.ref === prior.base.ref && pr.head.ref === prior.head.ref &&
+    /^[a-f0-9]{40}$/.test(pr.head.sha) && pr.head.sha !== prior.head.sha;
+  let observation = 'CURRENT_HEAD_NOT_PROVEN';
+  try {
+    await assertGeneration();
+    const current = await readPull(repository, prior.number);
+    if (stableSubject(current) && await readBase(repository, current) === expectedBaseSha &&
+        isCurrentCompareStatus(await readCompare(repository, expectedBaseSha, current.head.sha))) {
+      const confirmed = await readPull(repository, prior.number);
+      if (stableSubject(confirmed) && confirmed.head.sha === current.head.sha &&
+          await readBase(repository, confirmed) === expectedBaseSha) {
+        await assertGeneration();
+        return {
+          number: current.number, state: 'CURRENT', headRef: current.head.ref, headSha: current.head.sha,
+          providerStatus, updateOutcome: 'CURRENT_HEAD_OBSERVED_WITHOUT_REPLAY',
+          predecessorProofExpiresOnHeadMove: true, metadata: { updated: false, blocked: false },
+        };
+      }
+    }
+  } catch {
+    observation = 'READBACK_UNAVAILABLE';
+  }
+  const error = new Error('ROLLOVER_BRANCH_UPDATE_UNVERIFIED');
+  error.failureReceipt = {
+    pullRequest: prior.number, expectedHeadSha: prior.head.sha, expectedBaseSha, providerStatus, observation,
+    replayed: false, authorizesMerge: false, authorizesDeploy: false,
+  };
+  throw error;
+}
+
 async function updateOnePull(repository, number, rootRef, assertGeneration) {
   await assertGeneration();
   let pr = await getPull(repository, number);
@@ -343,8 +380,13 @@ async function updateOnePull(repository, number, rootRef, assertGeneration) {
   const update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
     method: 'PUT',
     body: { expected_head_sha: before },
-    allow: [202, 403, 422],
+    allow: [202, 403, 422, ...ambiguousUpdateStatuses],
   });
+
+  if (ambiguousUpdateStatuses.includes(update.status)) {
+    return observeUncertainBranchUpdate({repository, prior: pr, expectedBaseSha: baseSha,
+      providerStatus: update.status, assertGeneration});
+  }
 
   if (update.status === 403 || update.status === 422) {
     pr = await getPull(repository, number);
@@ -483,7 +525,8 @@ export async function rolloverMode() {
   } catch (error) {
     writeReceipt({ schema: SCHEMA, mode: 'rollover', repository, rootBaseRef: rootRef,
       rootBaseSha: generation, order, results, rolloverState: 'INCOMPLETE',
-      reason: /^ROLLOVER_GENERATION_(MOVED|UNVERIFIED)$/.test(error?.message ?? '')
+      ...(error?.failureReceipt ? { unverifiedBranchUpdate: error.failureReceipt } : {}),
+      reason: /^ROLLOVER_(?:GENERATION_(?:MOVED|UNVERIFIED)|BRANCH_UPDATE_UNVERIFIED)$/.test(error?.message ?? '')
         ? error.message : 'ROLLOVER_OPERATION_UNVERIFIED',
       prMergeContinuityClear: false, ...nonAuthorizingMergeState });
     throw error;

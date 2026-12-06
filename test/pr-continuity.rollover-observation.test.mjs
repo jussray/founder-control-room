@@ -6,7 +6,7 @@ import {
   markBlockedObservation,
 } from '../scripts/pr-continuity-rollover-observation.mjs';
 
-import { readBranchSha } from '../scripts/pr-continuity.mjs';
+import { observeUncertainBranchUpdate, readBranchSha } from '../scripts/pr-continuity.mjs';
 
 const strictSource = readFileSync(new URL('../scripts/pr-continuity.mjs', import.meta.url), 'utf8');
 
@@ -86,4 +86,52 @@ test('branch access denial fails immediately, without weakening write gates', as
     pause: async () => assert.fail('unexpected retry'),
   }), /GITHUB_API_403/);
   assert.equal(calls, 1);
+});
+
+
+const ambiguousRepo = 'jussray/example';
+const ambiguousBase = 'a'.repeat(40);
+const oldHead = 'b'.repeat(40);
+const newHead = 'c'.repeat(40);
+const oldPull = {number:42,state:'open',head:{ref:'fix/one',sha:oldHead,repo:{full_name:ambiguousRepo}},
+  base:{ref:'main',repo:{full_name:ambiguousRepo}}};
+const newPull = {...oldPull,head:{...oldPull.head,sha:newHead}};
+const writeReadback = overrides => observeUncertainBranchUpdate({
+  repository:ambiguousRepo,prior:oldPull,expectedBaseSha:ambiguousBase,providerStatus:502,
+  assertGeneration:async()=>{},readPull:async()=>newPull,readBase:async()=>ambiguousBase,
+  readCompare:async()=> 'ahead',...overrides,
+});
+
+test('an ambiguous GitHub write is reconciled only by repeated exact-head reads', async () => {
+  let reads=0;
+  const result=await writeReadback({readPull:async()=>{reads+=1;return newPull;}});
+  assert.equal(reads,2);
+  assert.equal(result.headSha,newHead);
+  assert.equal(result.state,'CURRENT');
+  assert.equal(result.updateOutcome,'CURRENT_HEAD_OBSERVED_WITHOUT_REPLAY');
+  assert.equal(result.metadata.updated,false);
+  assert.equal(result.predecessorProofExpiresOnHeadMove,true);
+});
+
+test('unchanged, moved, closed and diverged branches remain unverified after a GitHub 502', async () => {
+  let movingReads=0;
+  const cases=[
+    {readPull:async()=>oldPull},
+    {readPull:async()=>++movingReads===1?newPull:{...newPull,head:{...newPull.head,sha:'d'.repeat(40)}}},
+    {readPull:async()=>({...newPull,state:'closed'})},
+    {readCompare:async()=> 'diverged'},
+    {readBase:async()=> 'e'.repeat(40)},
+    {readPull:async()=>{throw new Error('read rejected');}},
+  ];
+  for(const variant of cases) {
+    await assert.rejects(writeReadback(variant), error => {
+      assert.equal(error.message,'ROLLOVER_BRANCH_UPDATE_UNVERIFIED');
+      assert.equal(error.failureReceipt.pullRequest,42);
+      assert.equal(error.failureReceipt.expectedHeadSha,oldHead);
+      assert.equal(error.failureReceipt.replayed,false);
+      assert.equal(error.failureReceipt.authorizesMerge,false);
+      assert.equal(error.failureReceipt.authorizesDeploy,false);
+      return true;
+    });
+  }
 });

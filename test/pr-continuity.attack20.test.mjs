@@ -156,7 +156,7 @@ test('AT24 unrelated provider 403 is not reclassified as a stack condition', () 
   assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), ['PROVIDER_FORBIDDEN']);
 });
 test('AT25 stacked provider refusal becomes an explicit blocked receipt path', () => {
-  assert.match(continuitySource, /allow: \[202, 403, 422\]/);
+  assert.match(continuitySource, /allow: \[202, 403, 422, \.\.\.ambiguousUpdateStatuses\]/);
   assert.match(continuitySource, /BLOCKED_STACK_REBASE_REQUIRED/);
   assert.match(continuitySource, /failureReceipts/);
   assert.match(continuitySource, /providerMessage: update\.payload\?\.message \|\| null/);

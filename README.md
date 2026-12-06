@@ -1,5 +1,9 @@
 # Founder Control Room
 
+## Juss & Co native review preflight (candidate source)
+
+The read-only Juss & Co audit accepts an explicit PR number (`node scripts/audit-jussco-rulesets.mjs --read-only --pr <number>`) rather than a historic fixed candidate. It binds the founder's GitHub UI auto-merge selection to the exact open, ready PR head using current queue state and timeline evidence; missing, withdrawn, stale or app-originated signals do not count. The typed provider preflight reports disabled enforcement, redundant native approvals and required-check drift against the founder-only native policy. Neither advisory grants in-app FCR merge authority, changes provider settings, or proves deployment. All required checks and independently enforced protections remain mandatory.
+
 ## December 4, 2026 — isolated MCP read credentials and Access readback boundary
 
 `wrangler.worker.toml` now declares separate optional server-held read credentials for the Truth Compass (`FCR_TRUTH_COMPASS_READ_TOKEN`) and SolContinuity (`FCR_SOLCONTINUITY_READ_TOKEN`) MCP bridges. They are intentionally isolated from the portfolio-wide MCP read token and grant read-only project scope; the source declaration is **not** evidence that either secret is provisioned, valid, deployed, or accepted by a live peer.
@@ -757,6 +761,8 @@ A StoryEngine peer-pin refresh is a truth transition, not merely a workflow-line
 An exact StoryEngine ref/pin match renews only the peer-identity prerequisite; a cancelled, skipped, or non-executed exact-head Playwright run leaves successor federation truth `UNKNOWN` until a successful witness completes. A successful successor witness renews browser-federation proof only for the exact FCR/StoryEngine pair recorded by that run; movement of either evidence identity expires it again.
 
 The AI Failure Repair workflow stores its bounded evidence under `.repair/`, a hidden directory. Every `actions/upload-artifact` step that uploads that evidence must explicitly include hidden files; otherwise the upload can fail even when evidence capture succeeded. Artifact transport is part of repair evidence integrity and does not grant merge, deploy, publication, provider, or production authority.
+
+If GitHub returns an ambiguous gateway error during a PR branch update, rollover does not replay the write. It verifies the same PR, fresh head, and current base ancestry by readback. If that evidence cannot be established, it records the unresolved update and stops; neither outcome transfers old CI or grants approval.
 
 The exact-attempt classifier identifies the current CI Test execution and executed-test evidence checks separately. If either fails, the receipt records the observed steps and holds for review: a reporting failure does not prove a source defect, and recognition does not enable a model pass or authorize a write.
 
