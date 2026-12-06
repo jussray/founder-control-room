@@ -462,3 +462,15 @@ Protect public landing, signup and intentionally open routes without gifting pri
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
+
+## Exact-head required-test execution truth
+
+The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
+
+The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+## Launch72 evidence input
+
+When a Launch72 receipt is supplied to the launch loop, first run the repository-local verifier against the approved repository, exact candidate SHA, receipt kind, freshness window, and separately provisioned trusted public key. A valid signature only authenticates the envelope. It must remain non-authorizing and cannot replace GitHub effective-policy checks, exact-head CI, independent review, provider/runtime proof, or founder merge/release authority. Never expose the private receipt, signing material, or internal evidence inventory to a public plugin surface.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.

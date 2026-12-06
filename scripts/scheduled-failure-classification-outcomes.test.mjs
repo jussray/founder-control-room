@@ -16,3 +16,33 @@ test('existing workflow runs the classifier with read-only permissions and exact
  assert.match(workflow,/actions: read/);assert.doesNotMatch(workflow,/contents:\s*write|actions:\s*write/);
  assert.match(workflow,/readCompletedAttempt/);assert.match(workflow,/node --test scripts\/scheduled-failure-classification\*\.test\.mjs/);
 });
+
+
+test('critical main push workflows receive the same non-authorizing classification contract', () => {
+  const critical = ['Playwright E2E','Verification Core','Documentation Truth','PR Continuity','Control Room Test Ledger'];
+  for (const name of critical) {
+    const subject = {...run,name,event:'push',run_attempt:1};
+    const page = {total_count:1,jobs:[{...code,run_attempt:1}]};
+    const receipt = classifyCompletedAttempt(subject,page);
+    assert.equal(receipt.disposition,'executed-failure-review',name);
+    assert.equal(receipt.mutationAuthorized,false);
+    assert.equal(receipt.retryAuthorized,false);
+    assert.equal(receipt.mergeAuthorized,false);
+    assert.equal(receipt.deploymentVerified,false);
+  }
+});
+
+test('critical workflow PR failures remain observation-only outside the main classifier', () => {
+  const subject = {...run,name:'Playwright E2E',event:'pull_request',head_branch:'feature/failure'};
+  assert.equal(classifyCompletedAttempt(subject,{total_count:1,jobs:[code]}).disposition,'unsupported-subject');
+});
+
+test('classifier workflow subscribes to critical main control-room checks and preserves receipts', () => {
+  const workflow=readFileSync(new URL('../.github/workflows/scheduled-failure-classification.yml',import.meta.url),'utf8');
+  for (const name of ['Playwright E2E','Verification Core','Documentation Truth','PR Continuity','Control Room Test Ledger']) {
+    assert.ok(workflow.includes('- '+name), 'missing workflow_run subscription: '+name);
+  }
+  assert.match(workflow,/scheduled-failure-classification-receipt-/);
+  assert.match(workflow,/artifacts\/scheduled-failure-classification\.json/);
+  assert.doesNotMatch(workflow,/contents:\s*write|actions:\s*write/);
+});

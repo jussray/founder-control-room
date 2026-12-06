@@ -1,5 +1,9 @@
 # Founder Control Room Provider Guide
 
+## Juss & Co read-only ruleset and native review preflight
+
+The registered Juss & Co ruleset observations are fingerprint-bound and advisory only. `src/providers/jusscoRulesetPreflight.ts` reports inactive enforcement, native approval-count drift, review-thread resolution, required systematic check bindings and bypass concerns without writing a ruleset. The native founder policy requires zero additional approving reviews; founder-selected GitHub auto-merge remains separate from the authenticated FCR in-app merge path. `scripts/audit-jussco-rulesets.mjs` requires an explicit PR number, exact current base/head, current queue state and qualifying timeline evidence; it refuses incomplete or moved candidate readback. No advisory supplies a provider mutation, merge, deployment or runtime receipt. Existing protections must not be weakened to resolve drift.
+
 ## GitHub provider: staged branch patches only through FCR
 
 The Founder OS simulator cannot hold a GitHub credential or become an alternate repository writer. An explicitly classified `repository-source` edit emits an in-memory artifact and sanitized hash receipt; the established founder-authenticated mission patch route must independently validate live GitHub branch identity, policy-pinned expected head, original file and edited content hashes, safe paths, bounded size and idempotency. The GitHub provider must reject stale expected heads and preserve non-forced ref updates; a commit receipt does not authorize protected-main integration, human review, payment or production deployment.
@@ -89,6 +93,8 @@ The signed GitHub webhook surface uses `GITHUB_WEBHOOK_SECRET` to verify `X-Hub-
 
 `src/providers/SecurityPreservingGitHubProvider.ts` now makes exact-head health a prerequisite for repository patching. Current verification signals are reduced to one latest signal per name for the exact 40-character head SHA and classified as `VERIFIED_CLEAN`, `KNOWN_BAD`, or `UNVERIFIED`. An exact-head failure/cancellation is `KNOWN_BAD`; queued/running/unknown evidence or no passing exact-head signal is `UNVERIFIED`.
 
+The security-preserving provider carries the inspected exact branch SHA into the actual `commitPatch` write as `expectedHeadSha` for both clean-base builds and explicit known-bad repairs. A caller's stale or malformed expected head is rejected rather than silently replaced. The underlying GitHub provider rechecks the bound head before creating Git objects and uses a non-force ref update. This does not grant new approval, merge, or deployment authority.
+
 Ordinary forward patches must be rejected unless the exact head is `VERIFIED_CLEAN`. A `KNOWN_BAD` head may accept only a repair whose message begins `repair-base:<exact-head-sha>`, binding the corrective write to the failed state being repaired. Stale repair markers and repair markers on clean/unverified heads must be rejected. The marker is repair intent only: it does not grant merge, deploy, publication, provider-policy, or founder authority, and normal work must remain blocked until the repair successor receives fresh exact-head clean verification.
 
 ## Supabase
@@ -125,3 +131,5 @@ Child apps are reconciled by provider-account identity, installation identity, a
 The current source module accepts an already authenticated, sanitized provider snapshot. It performs no Shopify network request, persists no provider inventory as current truth, creates no `project_connections` row, exposes no credential, and provides no order, checkout, product, price, refund, app-installation, scope-change, or customer mutation path. A future runtime observer must re-read Shopify at the use boundary, exhaust pagination, keep credentials server-side/provider-held, and fail closed when provider state is unavailable, partial, stale, or identity-mismatched.
 
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.

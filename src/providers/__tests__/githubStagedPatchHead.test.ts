@@ -69,3 +69,21 @@ describe('GitHubProvider staged mission patch head guard', () => {
     expect(updateRef.mock.calls[0][0].force).not.toBe(true);
   });
 });
+
+
+describe('GitHubProvider immutable repair sandbox base', () => {
+  it('creates a ref at the verified immutable repository commit', async () => {
+    const provider = new GitHubProvider({ token: 'test-only', projectMap: { sample: 'example/sample' } });
+    const getCommit = vi.fn().mockResolvedValue({ data: { sha: HEAD } });
+    const createRef = vi.fn().mockResolvedValue({});
+    const octokit = (provider as unknown as { octokit: { repos: { getCommit: typeof getCommit }; git: { createRef: typeof createRef } } }).octokit;
+    octokit.repos.getCommit = getCommit;
+    octokit.git.createRef = createRef;
+    await expect(provider.createBranch('sample', HEAD, 'mission/test')).resolves.toBe('mission/test');
+    expect(getCommit).toHaveBeenCalledWith({ owner: 'example', repo: 'sample', ref: HEAD });
+    expect(createRef).toHaveBeenCalledWith({ owner: 'example', repo: 'sample', ref: 'refs/heads/mission/test', sha: HEAD });
+    getCommit.mockResolvedValue({ data: { sha: MOVED } });
+    await expect(provider.createBranch('sample', HEAD, 'mission/other')).rejects.toThrow(/exact base commit/i);
+    expect(createRef).toHaveBeenCalledTimes(1);
+  });
+});
