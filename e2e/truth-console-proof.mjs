@@ -229,7 +229,7 @@ try {
   await openTruthTab(page, 'truth-world');
   const worldText = await page.locator('[data-truth-screen="truth-world"]').innerText();
   assert(worldText.includes('No persisted world-radar records yet.'), 'world radar renders a truthful empty state instead of fixtures');
- 
+
   console.log('\n[truth-10] Legal research is founder-only, consent-gated, and dark without its optional credential');
   await openTruthTab(page, 'truth-legal-research');
   assert((await page.locator('#truthweaver-research').count()) === 1, 'Legal Research tab exposes the specialist request form');
