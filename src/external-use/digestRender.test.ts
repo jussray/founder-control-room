@@ -21,6 +21,11 @@ describe("external-use digest evidence contract", () => {
     expect(renderHtml(input)).toContain("test-receipt");
     expect(renderText(input)).toContain("2:03 AM EST");
   });
+  it("renders operation-specific coverage warnings without confusing authorization and limits", () => {
+    expect(translateWarning("github_mcp_operation_403:forks")).toMatch(/denied access.*forks/i);
+    expect(translateWarning("exa_mcp_operation_429:search")).toMatch(/request limit.*search/i);
+    expect(translateWarning("github_mcp_missing_capability:code")).toMatch(/missing.*code/i);
+  });
   it("handles invalid timestamps and does not assign a 403 to rate limiting", () => {
     expect(fmtET("invalid")).toBe("Time unavailable");
     expect(translateWarning("github 403")).not.toMatch(/rate limit/i);
