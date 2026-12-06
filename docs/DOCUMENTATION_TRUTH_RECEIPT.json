@@ -860,7 +860,7 @@
     {
       "path": "src/providers/jusscoRulesetPreflight.ts",
       "claims": [
-        "`src/providers/jusscoRulesetPreflight.ts` must accept read-only provider observations only for active `jussray/jussray` branch rulesets Governance `26857902` and Production `26428639`, require exactly one native human approval, reject unauthorized targets and stale full-readback fingerprints before any suggested remediation, and never mint merge, deployment, or provider-update authority.",
+        "`src/providers/jusscoRulesetPreflight.ts` must restrict read-only observations to the registered Juss & Co branch rulesets, reject unauthorized targets and stale full-readback fingerprints, report disabled enforcement and redundant native approving-review requirements as drift, require all four systematic check contexts with the verified Actions producer in the Governance advisory, and never mint merge, deployment, or provider-update authority. Founder-selected exact-head native auto-merge requires no additional human approving review; this advisory does not establish the live rule configuration or authenticated founder review.",
         "The JussCo ruleset preflight must preserve observed required check producer identities, deployment counts and bypass counts in its advisory output, never silently replace unrelated protection, and return `BLOCKED_PROVIDER_ATOMIC_PRECONDITION_UNAVAILABLE` for needed provider changes because a fingerprint alone is not an atomic update precondition; source tests do not prove a live GitHub administrative change."
       ]
     },
