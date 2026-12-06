@@ -26,6 +26,10 @@ describe("external-use digest evidence contract", () => {
     expect(translateWarning("exa_mcp_operation_429:search")).toMatch(/request limit.*search/i);
     expect(translateWarning("github_mcp_missing_capability:code")).toMatch(/missing.*code/i);
   });
+  it("distinguishes a recovered discovery attempt from exhausted retries", () => {
+    expect(translateWarning("github_mcp_retry_recovered:discover")).toMatch(/recovered.*historical/i);
+    expect(translateWarning("exa_mcp_retry_exhausted:discover")).toMatch(/exhausted/i);
+  });
   it("handles invalid timestamps and does not assign a 403 to rate limiting", () => {
     expect(fmtET("invalid")).toBe("Time unavailable");
     expect(translateWarning("github 403")).not.toMatch(/rate limit/i);
