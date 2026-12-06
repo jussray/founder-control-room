@@ -223,6 +223,67 @@ export function snapshotDirName(host, now = new Date()) {
   return `${stamp}-${host.replace(/[^a-z0-9.-]/gi, '_')}`;
 }
 
+export function classifyCaptureStatus(viewports, expectedCount = 3) {
+  const entries = Object.values(viewports || {});
+  const captured = entries.filter((value) =>
+    !value?.navigationFailed && Number.isInteger(value?.status) && value.status >= 200 && value.status <= 599
+  );
+  if (captured.length === 0) return 'FAILED';
+  const healthy = captured.filter((value) =>
+    value.status < 400
+  );
+  if (captured.length === expectedCount && healthy.length === expectedCount) return 'OBSERVED';
+  return 'PARTIAL';
+}
+
+export function bindCaptureProof(report) {
+  const captureStatus = classifyCaptureStatus(report.viewports);
+  return {
+    ...report,
+    captureStatus,
+    proofBoundary: {
+      ...report.proofBoundary,
+      runtimeReadback: captureStatus === 'FAILED' ? 'UNKNOWN' : captureStatus,
+      repositoryToRuntimeEquivalence: 'UNKNOWN',
+    },
+  };
+}
+
+function exactId(value) {
+  const text = String(value ?? '').trim();
+  return /^[1-9][0-9]*$/.test(text) ? text : null;
+}
+
+function exactSha(value) {
+  const text = String(value ?? '').trim().toLowerCase();
+  return /^[a-f0-9]{40}$/.test(text) && !/^0+$/.test(text) ? text : null;
+}
+
+export function buildSnapshotReport({ targetUrl, host, capturedAt = new Date().toISOString(), env = process.env }) {
+  return {
+    schema: 'juss/external-site-snapshot@v3',
+    collector: {
+      repository: typeof env.GITHUB_REPOSITORY === 'string' && env.GITHUB_REPOSITORY ? env.GITHUB_REPOSITORY : null,
+      commitSha: exactSha(env.GITHUB_SHA),
+      ref: typeof env.GITHUB_REF === 'string' && env.GITHUB_REF ? env.GITHUB_REF : null,
+      runId: exactId(env.GITHUB_RUN_ID),
+      runAttempt: exactId(env.GITHUB_RUN_ATTEMPT),
+    },
+    target: {
+      host,
+      publicUrl: sanitizeUrlForReport(targetUrl),
+    },
+    capturedAt,
+    viewports: {},
+    captureStatus: 'UNKNOWN',
+    proofBoundary: {
+      runtimeReadback: 'UNKNOWN',
+      repositoryToRuntimeEquivalence: 'UNKNOWN',
+      note: 'A successful public browser capture proves runtime observation only; it does not prove repository-to-runtime equivalence without independent matching source identity.',
+    },
+  };
+}
+
 // Persist only structural facts. Page copy, link labels, query strings, fragments,
 // console messages and request bodies can contain private or credential-like data.
 export function sanitizeUrlForReport(raw, baseUrl) {
@@ -278,7 +339,7 @@ async function run() {
   mkdirSync(dir, { recursive: true });
   const { chromium } = await import('playwright');
   const browser = await chromium.launch();
-  const report = { target: sanitizeUrlForReport(target.url), capturedAt: new Date().toISOString(), viewports: {} };
+  let report = buildSnapshotReport({ targetUrl: target.url, host: target.host });
   const blockedDestinations = [];
   for (const vp of VIEWPORTS) {
     const context = await browser.newContext({ viewport: { width: vp.width, height: vp.height }, isMobile: vp.mobile, hasTouch: vp.mobile });
@@ -352,15 +413,16 @@ async function run() {
     await context.close();
   }
   await browser.close();
+  report = bindCaptureProof(report);
   report.blockedDestinations = [...new Set(blockedDestinations)];
   report.redirectHops = walk.hops.map((url) => sanitizeUrlForReport(url)).filter(Boolean);
   writeFileSync(join(dir, 'report.json'), JSON.stringify(report, null, 2));
   const captured = Object.values(report.viewports).filter((v) => !v.navigationFailed).length;
-  if (captured === 0) {
+  if (report.captureStatus === 'FAILED') {
     console.error(`::error title=No viewport captured::all ${VIEWPORTS.length} viewports failed; see ${dir}/report.json`);
     process.exit(3);
   }
-  console.log(`snapshot written to ${dir} (${captured}/${VIEWPORTS.length} viewports)`);
+  console.log(`snapshot written to ${dir} (${captured}/${VIEWPORTS.length} viewports, status=${report.captureStatus})`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === resolve(process.argv[1])) {
