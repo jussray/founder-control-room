@@ -68,7 +68,7 @@ const REPAIR_RECIPES = Object.freeze({
   PR_METADATA_REVIEW: ['PR_METADATA', 'Read the exact PR evidence gate and original failure log; supply truthful required sections only.', 'Re-run the evidence gate against the current PR event.'],
   TYPECHECK_REVIEW: ['SOURCE_PATCH', 'Locate the first compiler diagnostic and reproduce with the repository typecheck command.', 'Run typecheck and the affected regression tests.'],
   LINT_REVIEW: ['SOURCE_PATCH', 'Reproduce the exact lint diagnostic and make the smallest rule-compliant change.', 'Run the repository lint command and affected tests.'],
-  TEST_REVIEW: ['SOURCE_PATCH', 'Reproduce the first failing assertion or browser flow; distinguish infrastructure from behavior.', 'Run the failing test, then the required regression suite.'],
+  TEST_REVIEW: ['SOURCE_PATCH', 'Reproduce the first failing assertion or browser flow against the named requirement; distinguish missing or partial implementation from infrastructure and missing evidence. Implement only the verified behavior gap.', 'Run the failing test, then the required regression suite.'],
   DEPENDENCY_SETUP_REVIEW: ['DEPENDENCY_REVIEW', 'Inspect the failing install or setup log and authoritative lockfile and action pins.', 'Run the same clean install and applicable repository checks.'],
   TIMEOUT_REVIEW: ['INFRASTRUCTURE_REVIEW', 'Inspect timeout evidence and distinguish slow code from runner or provider capacity.', 'Reproduce or obtain provider recovery evidence before a bounded retry.'],
   AUTHORITY_REVIEW: ['AUTHORITY_HOLD', 'Identify the missing approval or scoped permission; do not broaden it.', 'Require authorized owner resolution and fresh exact-head evidence.'],
@@ -153,7 +153,7 @@ export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
       ...(subject.failedRun ? { repairPlan: buildRepairPlan(diagnostic) } : {}),
       owner: action === 'RESTORE_AUDIT_READ_ACCESS' ? 'AUTHORIZED_ACCESS_OWNER' : 'REPOSITORY_OPERATOR',
       authority: 'proposal_only', mutationAuthorized: false,
-      requiresCurrentHeadRevalidation: true,
+      executionSkill: 'goalfix', requiresCurrentHeadRevalidation: true,
     });
   }
   if (state === 'BLOCKED') {
@@ -189,8 +189,13 @@ export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
       const counts = { runnerlessIncidents: count(triage.runnerlessIncidents),
         runnerlessFailures: count(triage.runnerlessFailures),
         unclassifiedFailures: count(triage.unclassifiedFailures),
-        incompletePulls: count(triage.incompletePulls) };
+        incompletePulls: count(triage.incompletePulls), mergeConflicts: count(triage.mergeConflicts),
+        mergeabilityUnknown: count(triage.mergeabilityUnknown) };
       const diagnostic = { scope: 'bounded_pr_aggregate', ...counts, rootCauseVerified: false };
+      if (counts.mergeConflicts > 0) propose(prSubject, 'PR_MERGE_CONFLICT_OBSERVED',
+        [1, 'RESOLVE_PR_MERGE_CONFLICT', 'Goalfix: reacquire the existing PR and exact base/head; reproduce the conflict in an isolated worktree, preserve both intended changes, then run focused and exact-head checks. Do not force-push or merge from this receipt.'], diagnostic);
+      if (counts.mergeabilityUnknown > 0) propose(prSubject, 'PR_MERGEABILITY_UNKNOWN',
+        [3, 'REOBSERVE_PR_MERGEABILITY', 'Goalfix: reacquire current PR/base/head and computed mergeability; distinguish content conflicts from review or policy requirements.'], diagnostic);
       if (counts.runnerlessIncidents > 0) propose(prSubject, 'PR_RUNNER_EXECUTION_UNOBSERVED',
         [1, 'REVIEW_RUNNER_EXECUTION_INCIDENT', 'Acquire authorized current PR and job identities; inspect runner or provider execution evidence before any retry or source change.'], diagnostic);
       if (counts.unclassifiedFailures > 0) propose(prSubject, 'PR_FAILURE_UNCLASSIFIED',
@@ -437,6 +442,9 @@ async function selfTest() {
   assert.equal(failed.auditIdentity.sourceSha, identity.PORTFOLIO_AUDIT_SOURCE_SHA);
   assert.equal(failed.auditIdentity.runUrl, 'https://github.com/jussray/founder-control-room/actions/runs/1234/attempts/2');
   assert.equal(failed.auditIdentity.bindingState, 'ENVIRONMENT_DECLARED');
+  const conflict = buildAuditHandoff({ state: 'ATTENTION', items: [{ ...item, state: 'OBSERVED_CHECKS_ONLY', pullTriage: { state: 'INCOMPLETE', mergeConflicts: 1, mergeabilityUnknown: 1 } }] }, identity);
+  assert.ok(conflict.nextTasks.some(t => t.action === 'RESOLVE_PR_MERGE_CONFLICT' && t.executionSkill === 'goalfix' && t.mutationAuthorized === false));
+  assert.ok(conflict.nextTasks.some(t => t.action === 'REOBSERVE_PR_MERGEABILITY'));
   const failedRun = { head_sha: base.head, id: 123, run_attempt: 1, status: 'completed', conclusion: 'failure' };
   const completedRetry = { ...failedRun, run_attempt: 2, conclusion: 'success' };
   assert.equal(assess({ ...base, runs: [failedRun, completedRetry] }), 'OBSERVED_CHECKS_ONLY');
@@ -578,6 +586,10 @@ async function selfTest() {
     }
   }
   const workflow = readFileSync(new URL('../.github/workflows/portfolio-actions-audit.yml', import.meta.url), 'utf8');
+  const auditSource = readFileSync(new URL(import.meta.url), 'utf8');
+  assert.equal(auditSource.match(/PORTFOLIO_EXPECTED_MIN_REPOSITORIES \|\| '(\d+)'/)?.[1],
+    workflow.match(/PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '(\d+)'/)?.[1],
+    'direct audit and workflow must agree on the minimum repository inventory');
   const observeJob = workflow.slice(workflow.indexOf('\n  observe:'));
   const observeCondition = observeJob.match(/\n    if: >-\n([\s\S]*?)(?=\n    needs:)/)?.[1].replace(/\s+/g, ' ').trim();
   assert.equal(observeCondition, "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')",
@@ -600,7 +612,7 @@ async function selfTest() {
 async function main() {
   if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
-  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '46');
+  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '62');
   const observedAt = new Date().toISOString();
   const privateAliasKey = randomBytes(32);
   const privateName = (name) => 'private-' + createHmac('sha256', privateAliasKey).update(name).digest('hex').slice(0, 12);

@@ -6,6 +6,8 @@ from pathlib import Path
 REQUIRED = ("Scope", "Verification", "Evidence", "Limits", "Rollback")
 
 def missing_sections(body):
+    # Hidden machine receipts and template comments are not visible evidence.
+    body = re.sub(r"<!--.*?(?:-->|\Z)", "", body, flags=re.S)
     missing = []
     for label in REQUIRED:
         pattern = r"(?ims)^###\s+" + re.escape(label) + r"\s*$\n(.*?)(?=^###\s+|\Z)"
