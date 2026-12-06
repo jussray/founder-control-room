@@ -28,6 +28,10 @@ export function translateWarning(w: string): string {
   if (w === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked."; 
   if (w === "no_active_projects") return "No active projects were available to scan."; 
   if (w.startsWith("project_incomplete:")) return `Project scan incomplete: ${w.slice("project_incomplete:".length)}.`;
+  const retry = /^(github|exa)_mcp_retry_(recovered|exhausted):discover$/.exec(w);
+  if (retry) return retry[2] === "recovered"
+    ? `${provider} capability discovery recovered on its bounded retry; historical failure remains recorded.`
+    : `${provider} capability discovery exhausted its bounded retry; coverage remains incomplete.`;
   const missing = /^(github|exa)_mcp_missing_capability:([a-z_]+)$/.exec(w);
   if (missing) return `${provider} is missing the configured ${missing[2]} capability.`;
   const operation = /^(github|exa)_mcp_operation_([a-z0-9_]+):([a-z_]+)$/.exec(w);
