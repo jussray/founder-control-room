@@ -335,7 +335,7 @@ test('rollover generation rejects missing and malformed identities', () => {
   for (const value of ['', undefined, 'main', '0'.repeat(40)]) assert.throws(() => assertRolloverGeneration(generationA, value), /ROLLOVER_GENERATION_UNVERIFIED/);
 });
 test('rollover checks the generation immediately before branch mutation and does not mark an incomplete pass clear', () => {
-  assert.match(continuitySource, /await assertGeneration\(\);\n  const update = await github\(/);
+  // PUT remains immediately guarded after refactor to try/catch ambiguous provider writes.\n  assert.match(continuitySource, /const before = pr\.head\.sha;\n  await assertGeneration\(\);\n  let update;\n  try \{\n    update = await github\(/);\n  assert.match(continuitySource, /method: 'PUT',\n      body: \{ expected_head_sha: before \}/);
   assert.match(continuitySource, /rolloverState: 'INCOMPLETE'/);
   assert.match(skipPolicyWorkflow('pr-continuity.yml'), /EXPECTED_ROLLOVER_ROOT_SHA:.*github\.sha/);
 });
