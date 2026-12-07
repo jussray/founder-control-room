@@ -278,3 +278,8 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### Canon history test versus current authority
 
 The required `Test` job executes `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` against the exact candidate. Required Gate must retain the Test dependency and cannot use a historical or separately run reducer pass to replace the exact-head result. Canon receipts preserve last-known evidence only; current live provider evidence and founder-final authorization remain separate gates.
+
+
+## External StoryEngine peer freshness at the merge sink
+
+For FCR merges, `src/http/routes/approvals.ts` must read the exact candidate's `.github/workflows/playwright.yml` and accept only one valid nonzero `STORYENGINE_PEER_SHA` paired with canonical `refs/heads/main`. It must resolve the registered `jussray/StoryEngine` project through the configured provider and require the live full SHA to equal the candidate pin. Missing registration, provider errors, malformed/duplicate declarations, alternate refs, or peer movement fail closed before `provider.integrate(...)`. Because the peer lookup is remote, the route must re-read the reviewed FCR base and head after that lookup and refuse integration if either moved. Deterministic exact-head review and authenticated founder-final confirmation remain separate prerequisites. This source contract does not prove live provider policy, current peer runtime compatibility, or production deployment.

@@ -1206,3 +1206,10 @@ The earlier credential-audit proposal is superseded at source by the existing De
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+## December 7, 2026 — merge-time StoryEngine peer freshness (PR #1043 candidate)
+
+The existing FCR merge execution path is being hardened against an external-peer time-of-check/time-of-use gap. Before integrating an FCR merge, the server reads `.github/workflows/playwright.yml` from the exact reviewed candidate, requires exactly one valid nonzero `STORYENGINE_PEER_SHA` and one canonical `STORYENGINE_PEER_REF: refs/heads/main`, resolves the registered `jussray/StoryEngine` project through its configured repository provider, and fails closed if the peer is missing, unavailable, malformed, or no longer equals the candidate pin. After that remote read, the route re-reads the reviewed FCR base and head before calling the provider integration sink.
+
+This candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as `refs/heads/main` and 18 commits ahead / zero behind the previous recorded pin at the time of comparison. The pin is an identity selector, not federation/runtime proof. The candidate must earn fresh exact-head CI, immutable peer checkout, runtime identity, federation receipts, full Playwright, continuity, and founder-final evidence. No production deployment or provider mutation is implied.
