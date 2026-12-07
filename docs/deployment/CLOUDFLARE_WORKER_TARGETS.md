@@ -376,3 +376,7 @@ The founder-only operations dashboard reads explicitly scoped provider data on d
 `public/_worker.js` is the FCR Pages relay boundary for SYNC telemetry. It must reject snapshots whose aggregate counters are missing, negative, or non-integer, and it must reject `VERIFIED` runtime state without a full Git SHA and build identity. The browser must clear prior telemetry on relay failure rather than preserve stale evidence, while a real measured zero remains a valid zero.
 
 Deploying this source does not prove the SYNC service is current or healthy. Production verification still requires the applicable exact FCR release identity plus a fresh provider/runtime readback of the SYNC relay; a source check, preview, or cached prior snapshot cannot upgrade unknown telemetry to verified.
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
