@@ -106,6 +106,23 @@ export function evaluateMcpPolicy(options: {
       reason: "Server is not enabled for this project.",
     };
   }
+  if (server.id === "remote-desktop-commander") {
+    const endpoint = env.MCP_REMOTE_DESKTOP_COMMANDER_URL?.trim();
+    if (endpoint !== "https://mcp.desktopcommander.app/mcp") {
+      return {
+        decision: "deny",
+        risk,
+        reason: "Remote Desktop Commander must use its exact HTTPS MCP endpoint.",
+      };
+    }
+    if (!env.MCP_REMOTE_DESKTOP_COMMANDER_TOKEN?.trim()) {
+      return {
+        decision: "deny",
+        risk,
+        reason: "Remote Desktop Commander OAuth bearer token is not configured.",
+      };
+    }
+  }
   if (!env[server.endpointEnv]?.trim()) {
     return {
       decision: "deny",
