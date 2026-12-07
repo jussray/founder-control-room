@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
@@ -512,7 +516,7 @@ test('main provenance workflow observes every first-parent successor after histo
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /verify-main-release-ratification-extension\.mjs > historical-ratification\.json/);
   assert.match(workflow, /git rev-list --reverse --first-parent "\$\{terminal_tip\}\.\.\$\{TARGET_SHA\}"/);
-  assert.match(workflow, /SUCCESSOR_COMMITS_JSON/);
+  assert.match(workflow, /SUCCESSOR_COMMITS_PATH: successor-commits\.json/);
   assert.match(workflow, /TERMINAL_RATIFIED_TIP/);
 });
 
@@ -595,4 +599,58 @@ test('provenance retains a failed observation receipt and reuses the target look
   assert.ok(fallback.includes('targetSha: process.env.TARGET_SHA'));
   assert.ok(workflow.includes('if [[ "$sha" == "$TARGET_SHA" ]]; then'));
   assert.ok(workflow.includes('cp associated-pulls.json successor-pulls.json'));
+});
+
+test('large provenance payloads are read from files, not shell environment arguments', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'fcr-provenance-input-'));
+  try {
+    const associatedPullsPath = join(directory, 'associated-pulls.json');
+    const successorCommitsPath = join(directory, 'successor-commits.json');
+    const associatedPulls = Array.from({ length: 2500 }, (_, index) => ({
+      number: index + 1,
+      merged_at: '2026-01-01T00:00:00Z',
+      base: { ref: 'main' },
+      merge_commit_sha: index === 2499 ? SHA : OTHER,
+      description: 'bounded file-backed fixture '.repeat(8),
+    }));
+    writeFileSync(associatedPullsPath, JSON.stringify(associatedPulls));
+    writeFileSync(successorCommitsPath, '[]\n');
+
+    const verifierPath = fileURLToPath(new URL('./verify-main-release-provenance.mjs', import.meta.url));
+    const result = spawnSync(process.execPath, [verifierPath], {
+      cwd: directory,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        TARGET_SHA: SHA,
+        CURRENT_MAIN_SHA: SHA,
+        TERMINAL_RATIFIED_TIP: SHA,
+        ASSOCIATED_PULLS_PATH: associatedPullsPath,
+        SUCCESSOR_COMMITS_PATH: successorCommitsPath,
+        MAIN_RELEASE_EVENT_NAME: 'pull_request',
+        MAIN_RELEASE_REF: 'refs/pull/775/merge',
+        MAIN_RELEASE_ACTOR: 'contributor',
+        MAIN_RELEASE_REPOSITORY_OWNER: 'jussray',
+      },
+    });
+
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    const receipt = JSON.parse(readFileSync(join(directory, 'artifacts/main-release-provenance.json'), 'utf8'));
+    assert.equal(receipt.ok, true);
+    assert.equal(receipt.reason, 'reviewed_pr_merge_provenance');
+    assert.equal(receipt.successorChain.reason, 'ratified_tip_is_current_main');
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('provenance workflow passes JSON file paths and never exports whole JSON payloads', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
+  const verifier = readFileSync(new URL('./verify-main-release-provenance.mjs', import.meta.url), 'utf8');
+
+  assert.match(workflow, /ASSOCIATED_PULLS_PATH: associated-pulls\.json/);
+  assert.match(workflow, /SUCCESSOR_COMMITS_PATH: successor-commits\.json/);
+  assert.doesNotMatch(workflow, /export ASSOCIATED_PULLS_JSON=/);
+  assert.doesNotMatch(workflow, /export SUCCESSOR_COMMITS_JSON=/);
+  assert.match(verifier, /readFileSync\(filePath, 'utf8'\)/);
 });
