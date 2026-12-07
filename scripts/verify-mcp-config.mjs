@@ -287,7 +287,7 @@ const remoteDesktopOptionalSecrets = remoteDesktopWorkerConfig.match(/optional\s
 const remoteDesktopRequiredSecrets = remoteDesktopWorkerConfig.match(/required\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
 
 assert(
-  remoteDesktopEnvExample.split(/\r?\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_TOKEN='),
+  remoteDesktopEnvExample.split(/\r?\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_URL=https://mcp.desktopcommander.app/mcp'),
   '.env.example must declare the exact Remote Desktop Commander endpoint',
 );
 assert(
