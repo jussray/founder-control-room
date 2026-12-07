@@ -516,7 +516,7 @@ test('main provenance workflow observes every first-parent successor after histo
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /verify-main-release-ratification-extension\.mjs > historical-ratification\.json/);
   assert.match(workflow, /git rev-list --reverse --first-parent "\$\{terminal_tip\}\.\.\$\{TARGET_SHA\}"/);
-  assert.match(workflow, /SUCCESSOR_COMMITS_JSON/);
+  assert.match(workflow, /SUCCESSOR_COMMITS_PATH: successor-commits\\.json/);
   assert.match(workflow, /TERMINAL_RATIFIED_TIP/);
 });
 
