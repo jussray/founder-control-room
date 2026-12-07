@@ -61,7 +61,7 @@ const SEKRET_BIP_AUDITED_CONTRACT_BLOBS = {
   'test/dual-front-door-contract.test.mjs': '877c14583f63dcabcc2ca332615c403b6f60cfd8',
 } as const;
 const CHIEF_AI_REPOSITORY = 'jussray/chief-ai-machine';
-const CHIEF_AI_AUDITED_HEAD = 'f3e66f60e12804e616b4b0cd718194792b741725';
+const CHIEF_AI_AUDITED_HEAD = '4813a667e0c6566f52eb27afdaa2e71395ac3c1a';
 const CHIEF_AI_AUDITED_CONTRACT_BLOBS = {
   'src/domain/capability-plan.js': '7b0c2e8d2bbbfce6a0b053134cc79ee3e0a17ec5',
   'src/domain/capability-registry.js': '5b1c6e39a9ec675e03032a480ff00c2967479f22',
