@@ -53,6 +53,12 @@ export function classifyUpdateBranchFailure(status, message = '') {
     if (/waiting for code scanning results/i.test(providerMessage)) {
       failureReceipts.push({ code: 'CODE_SCANNING_PENDING_OR_UNCONFIGURED', providerStatus: status, evidence: 'Waiting for Code Scanning results.' });
     }
+    if (/this branch must not contain merge commits/i.test(providerMessage)) {
+      failureReceipts.push({ code: 'LINEAR_HISTORY_REQUIRED', providerStatus: status, evidence: 'This branch must not contain merge commits.' });
+    }
+    if (/missing successful active production deployment/i.test(providerMessage)) {
+      failureReceipts.push({ code: 'ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED', providerStatus: status, evidence: 'Missing successful active production deployment.' });
+    }
     if (!failureReceipts.length) {
       failureReceipts.push({ code: 'REPOSITORY_RULE_VIOLATION', providerStatus: status, evidence: providerMessage });
     }
