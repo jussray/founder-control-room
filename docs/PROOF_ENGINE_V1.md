@@ -106,3 +106,23 @@ Evidence includes resolved legal entity/contact fields and retained executed agr
 ## Rollback
 
 Revert the focused Proof Engine PR. No provider state or database schema is changed by V1.
+
+## Bip launch proof: mandatory criteria
+
+For `sekret-bip`, readiness requires eight distinct proof IDs:
+`github:main-head`, `github:required-checks`, `cloudflare:deployed-version`,
+`playwright:live-version`, `playwright:critical-journeys`,
+`supabase:privacy-acceptance`, `atlassian:release-acceptance`, and
+`atlassian:no-unresolved-blockers`. Each must be fresh, verified, match
+its provider, include one canonical `commit:<sha>` matching the main-head
+signal, and carry a separate evidence reference. Missing or ambiguous proof
+blocks readiness; the score is mandatory coverage. Other projects retain
+generic scoring.
+
+ProjectController emits the GitHub main-head observation after a stable
+provider read. Existing push/workflow-run paths and Bip check-run paths
+trigger reconciliation. This first integration does not infer required-check
+coverage from available runs, or certify deployments, user journeys, privacy
+or Atlassian acceptance. Independent proof producers, source validation
+and material-change notification delivery remain outstanding. No provider
+writes or authorization are granted by these signals.

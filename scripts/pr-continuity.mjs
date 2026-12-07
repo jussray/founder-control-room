@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { observeAmbiguousUpdate } from './pr-continuity-ambiguous-update.mjs';
 
 export const START_MARKER = '<!-- pr-continuity:start -->';
 export const END_MARKER = '<!-- pr-continuity:end -->';
@@ -51,6 +52,12 @@ export function classifyUpdateBranchFailure(status, message = '') {
     }
     if (/waiting for code scanning results/i.test(providerMessage)) {
       failureReceipts.push({ code: 'CODE_SCANNING_PENDING_OR_UNCONFIGURED', providerStatus: status, evidence: 'Waiting for Code Scanning results.' });
+    }
+    if (/this branch must not contain merge commits/i.test(providerMessage)) {
+      failureReceipts.push({ code: 'LINEAR_HISTORY_REQUIRED', providerStatus: status, evidence: 'This branch must not contain merge commits.' });
+    }
+    if (/missing successful active production deployment/i.test(providerMessage)) {
+      failureReceipts.push({ code: 'ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED', providerStatus: status, evidence: 'Missing successful active production deployment.' });
     }
     if (!failureReceipts.length) {
       failureReceipts.push({ code: 'REPOSITORY_RULE_VIOLATION', providerStatus: status, evidence: providerMessage });
@@ -213,31 +220,45 @@ function writeReceipt(value) {
   fs.writeFileSync(target, `${JSON.stringify(value, null, 2)}\n`);
 }
 
-async function github(pathname, { method = 'GET', body, allow = [] } = {}) {
+export async function github(pathname, {
+  method = 'GET', body, allow = [],
+  wait = ms => new Promise(resolve => setTimeout(resolve, ms)),
+} = {}) {
   const token = env('GITHUB_TOKEN');
   if (!token) throw new Error('GITHUB_TOKEN_REQUIRED');
-  const response = await fetch(`https://api.github.com${pathname}`, {
-    method,
-    headers: {
-      Accept: 'application/vnd.github+json',
-      Authorization: `Bearer ${token}`,
-      'X-GitHub-Api-Version': '2022-11-28',
-      'User-Agent': 'juss-pr-continuity-v1',
-      ...(body ? { 'Content-Type': 'application/json' } : {}),
-    },
-    body: body ? JSON.stringify(body) : undefined,
-  });
-  const text = await response.text();
-  let payload;
-  try {
-    payload = text ? JSON.parse(text) : null;
-  } catch {
-    payload = { message: text };
+  for (let attempt = 0; ; attempt += 1) {
+    const response = await fetch(`https://api.github.com${pathname}`, {
+      method,
+      headers: {
+        Accept: 'application/vnd.github+json',
+        Authorization: `Bearer ${token}`,
+        'X-GitHub-Api-Version': '2022-11-28',
+        'User-Agent': 'juss-pr-continuity-v1',
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const text = await response.text();
+    // Only explicit transient read failures are safe to retry automatically.
+    // A failed write response may hide an already-applied mutation.
+    if (method === 'GET' && [502, 503, 504].includes(response.status)
+        && !allow.includes(response.status) && attempt < 2) {
+      const delay = 250 * 2 ** attempt;
+      console.warn(`GITHUB_API_${response.status}: transient read; retry ${attempt + 1}/2 in ${delay}ms`);
+      await wait(delay);
+      continue;
+    }
+    let payload;
+    try {
+      payload = text ? JSON.parse(text) : null;
+    } catch {
+      payload = { message: text };
+    }
+    if (!response.ok && !allow.includes(response.status)) {
+      throw new Error(`GITHUB_API_${response.status}: ${payload?.message || pathname}`);
+    }
+    return { status: response.status, payload };
   }
-  if (!response.ok && !allow.includes(response.status)) {
-    throw new Error(`GITHUB_API_${response.status}: ${payload?.message || pathname}`);
-  }
-  return { status: response.status, payload };
 }
 
 const getPull = async (repository, number) =>
@@ -326,11 +347,39 @@ async function updateOnePull(repository, number, rootRef, assertGeneration) {
 
   const before = pr.head.sha;
   await assertGeneration();
-  const update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
-    method: 'PUT',
-    body: { expected_head_sha: before },
-    allow: [202, 403, 422],
-  });
+  let update;
+  try {
+    update = await github(`/repos/${repository}/pulls/${number}/update-branch`, {
+      method: 'PUT',
+      body: { expected_head_sha: before },
+      allow: [202, 403, 422],
+    });
+  } catch (error) {
+    const transient = /^GITHUB_API_(502|503|504):/.exec(error?.message ?? '');
+    if (!transient) throw error;
+    const providerStatus = Number(transient[1]);
+    const baseRef = pr.base.ref;
+    const headRef = pr.head.ref;
+    const expectedBaseSha = baseSha;
+    const observed = await observeAmbiguousUpdate({
+      before, providerStatus, assertGeneration,
+      observe: async () => {
+        const current = await getPull(repository, number);
+        if (current.number !== number || current.state !== 'open' || !sameRepositoryPull(current, repository) || current.base.ref !== baseRef || current.head.ref !== headRef) {
+          throw new Error('AMBIGUOUS_UPDATE_IDENTITY_CHANGED');
+        }
+        if (await liveBaseSha(repository, current) !== expectedBaseSha) throw new Error('ROLLOVER_GENERATION_MOVED');
+        const currentStatus = await compare(repository, expectedBaseSha, current.head.sha);
+        if (await branchSha(repository, headRef) !== current.head.sha) return null;
+        if (await liveBaseSha(repository, current) !== expectedBaseSha) throw new Error('ROLLOVER_GENERATION_MOVED');
+        return { headSha: current.head.sha, status: currentStatus, pull: current };
+      },
+    });
+    await assertGeneration();
+    // A changed current head was observed; do not attribute it to our ambiguous PUT.
+    const metadata = await patchBody(repository, observed.pull, blockFor(repository, observed.pull, rootRef, rootSha, expectedBaseSha, 'ROLLED_FORWARD', 'REVERIFY_REQUIRED'));
+    return { number, state: metadata.blocked ? 'BLOCKED_METADATA' : 'ROLLED_FORWARD', headRef, headBefore: before, headSha: observed.headSha, metadata, providerStatus, updateOutcome: 'CURRENT_HEAD_OBSERVED_AFTER_AMBIGUOUS_WRITE' };
+  }
 
   if (update.status === 403 || update.status === 422) {
     pr = await getPull(repository, number);
@@ -452,25 +501,31 @@ export async function rolloverMode() {
 
   const generation = env('EXPECTED_ROLLOVER_ROOT_SHA');
   const assertGeneration = async () => assertRolloverGeneration(generation, await branchSha(repository, rootRef));
-  await assertGeneration();
-  const pulls = await listOpenPulls(repository);
-  const order = collectRolloverOrder(pulls, rootRef);
-  const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
+  let order = [];
+  let activePull = null;
   const results = [];
   try {
+    await assertGeneration();
+    const pulls = await listOpenPulls(repository);
+    order = collectRolloverOrder(pulls, rootRef);
+    const byNumber = new Map(pulls.map((pull) => [pull.number, pull]));
     for (const number of order) {
+      activePull = number;
       await assertGeneration();
       const deferral = rolloverDeferral(byNumber.get(number));
       results.push(deferral
         ? await deferOnePull(repository, byNumber.get(number), rootRef, deferral)
         : await updateOnePull(repository, number, rootRef, assertGeneration));
     }
+    activePull = null;
     await assertGeneration();
   } catch (error) {
     writeReceipt({ schema: SCHEMA, mode: 'rollover', repository, rootBaseRef: rootRef,
       rootBaseSha: generation, order, results, rolloverState: 'INCOMPLETE',
       reason: /^ROLLOVER_GENERATION_(MOVED|UNVERIFIED)$/.test(error?.message ?? '')
         ? error.message : 'ROLLOVER_OPERATION_UNVERIFIED',
+      failedPullRequest: activePull,
+      providerFailureCode: /^GITHUB_API_\d{3}(?=:)/.exec(error?.message ?? '')?.[0] ?? null,
       prMergeContinuityClear: false, ...nonAuthorizingMergeState });
     throw error;
   }

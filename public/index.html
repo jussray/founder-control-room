@@ -115,7 +115,7 @@
       position: relative; margin: 0; min-height: 380px; height: 100%;
       border-radius: 1.2rem; overflow: hidden; border: 1px solid var(--line);
     }
-    .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 62% 40%; }
+    .hero-art img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: center; }
     .hero-art::after {
       content: ""; position: absolute; inset: 0;
       background: linear-gradient(180deg, rgba(7, 8, 24, 0) 45%, rgba(7, 8, 24, .6) 100%);
@@ -138,7 +138,7 @@
       border-radius: 1.1rem; border: 1px solid var(--line); overflow: hidden; background: #0f1430;
     }
     a.card:hover { border-color: var(--line-strong); }
-    .card-photo { position: absolute; inset: 0; background-size: cover; background-position: 50% 100%; }
+    .card-photo { position: absolute; inset: 0; background-size: contain; background-position: center; background-repeat: no-repeat; }
     .card-photo::after {
       content: ""; position: absolute; inset: 0;
       background: linear-gradient(180deg, var(--scrim) 0%, var(--scrim) 40%, rgba(18, 23, 58, 0) 72%);
@@ -545,5 +545,6 @@
 
   <script src="/fcr-public-tabs.js" defer></script>
   <script src="/assets/front-door-auth.js" defer></script>
+  <script src="/assets/member-chatgpt-entry.js" defer></script>
 </body>
 </html>
