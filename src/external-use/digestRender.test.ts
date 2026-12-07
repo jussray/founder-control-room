@@ -51,3 +51,36 @@ describe("external-use digest evidence contract", () => {
     expect(renderText(input)).toContain("Why:");
   });
 });
+
+describe("founder-first external use digest", () => {
+  it("leads with incomplete coverage and tells the founder why zero is inconclusive", () => {
+    const d = { ...base, activeProjectsCompleted: 1, failedProjects: ["project-a", "project-b"], warnings: ["github_mcp_operation_403:code", "exa_mcp_operation_timeout:search"] };
+    expect(renderSubject(d)).toMatch(/^\[FCR\] COVERAGE INCOMPLETE/);
+    expect(renderText(d)).toContain("YOUR NEXT ACTION");
+    expect(renderText(d).indexOf("YOUR NEXT ACTION")).toBeLessThan(renderText(d).indexOf("Digest reservation ID"));
+    expect(renderText(d)).toContain("1 of 3");
+    expect(renderHtml(d)).toContain("Your next action");
+    expect(renderHtml(d)).toContain("Zero here does not mean your code is unused");
+  });
+  it("reports scan activity separately from the capped list and labels classifier counts as displayed only", () => {
+    const d: DigestInput = { ...base, totalLedgerCount: 245, newItemCount: 1, warnings: ["digest_capped_at_200"], scanActivity: { candidates: 12, inserted: 3, refreshed: 9, sourceCounts: { search_code: 5, list_forks: 7 } } };
+    expect(renderSubject(d)).toMatch(/^\[FCR\] NEW FINDINGS/);
+    expect(renderText(d)).toContain("12 candidates · 3 inserted · 9 refreshed");
+    expect(renderText(d)).toContain("New findings listed in this report: 1");
+    expect(renderText(d)).toContain("Classification of displayed findings only");
+    expect(renderHtml(d)).toContain("search_code: 5");
+    expect(renderText(d)).toContain("Report limit");
+  });
+  it("does not label a clean configured scan as proof nobody uses the code", () => {
+    expect(renderSubject(base)).toMatch(/^\[FCR\] NO NEW FINDINGS/);
+    expect(renderText(base)).toContain("does not prove nobody is using your code");
+    expect(renderText(base)).toContain("Not a scan of every GitHub repository");
+  });
+  it("shows both evidence review and provider repair when new findings arrive during an incomplete scan", () => {
+    const d = { ...base, newItemCount: 1, totalLedgerCount: 1, warnings: ["exa_mcp_unavailable:abc"] };
+    expect(renderSubject(d)).toContain("COVERAGE INCOMPLETE");
+    expect(renderSubject(d)).toContain("1 new listed");
+    expect(renderText(d)).toContain("Review the new evidence");
+    expect(renderHtml(d)).toContain("Review the new evidence");
+  });
+});
