@@ -1010,6 +1010,12 @@ The portfolio brand-bound review helper compares a campaign's repository, produc
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
 
+## Main release provenance historical tree witness (PR #775 candidate)
+
+Two read-only historical ratification scripts replay exact Git first-parent ancestry and expected tree/file-set checks for previously recorded direct-main incidents. These read-only verifiers do not convert historical incidents into present approval or grant direct-main, merge, or deploy authority. Separately, the candidate tightens the release classifier to require evidence for first-parent successors. The CI contract checks out full Git history and requires both historical verifiers to succeed before declaring historical provenance proof; the live `main` SHA, required checks, and current founder approval remain separate.
+
+The recovery candidate also requires actual successful release-verifier step readback for direct-main workflow receipts and walks first-parent ancestry for both reviewed and direct-main tips. A superseded or skipped verifier step cannot establish release proof. This does not resolve historical security findings, independent review, rate limits or deployment authority.
+
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
 
 The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior.
