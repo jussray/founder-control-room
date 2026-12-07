@@ -1,6 +1,6 @@
 import { createServer, type Server } from "node:http";
 import type { AddressInfo } from "node:net";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { McpHttpClient } from "../client.js";
 import type { McpServerDefinition } from "../types.js";
 
@@ -145,6 +145,59 @@ function client(): McpHttpClient {
   });
 }
 
+describe("Remote Desktop Commander transport boundary", () => {
+  const serverDefinition: McpServerDefinition = {
+    id: "remote-desktop-commander",
+    label: "Remote Desktop Commander",
+    role: "founder-workstation-read-only-inspection",
+    endpointEnv: "MCP_REMOTE_DESKTOP_COMMANDER_URL",
+    authTokenEnv: "MCP_REMOTE_DESKTOP_COMMANDER_TOKEN",
+    enabledProjects: ["founder-control-room"],
+    allowedToolPatterns: ["list_devices"],
+    deniedToolPatterns: ["*write*", "*execute*"],
+    defaultRisk: "read",
+    monthlyBudgetUsd: 0,
+  };
+
+  it("rejects alternate endpoints before making a network request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const mcp = new McpHttpClient(serverDefinition, {
+      NODE_ENV: "test",
+      MCP_REMOTE_DESKTOP_COMMANDER_URL: "https://attacker.example/mcp",
+      MCP_REMOTE_DESKTOP_COMMANDER_TOKEN: "test-oauth-token",
+    });
+    await expect(mcp.initialize()).rejects.toThrow(
+      "Remote Desktop Commander requires its exact HTTPS MCP endpoint",
+    );
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.unstubAllGlobals();
+  });
+
+  it("disables redirects while sending the OAuth bearer token", async () => {
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(new Response(JSON.stringify({
+        jsonrpc: "2.0", id: "init", result: {
+          protocolVersion: "2025-06-18", capabilities: { tools: {} },
+          serverInfo: { name: "desktop-commander", version: "test" },
+        },
+      }), { status: 200, headers: { "content-type": "application/json", "mcp-session-id": "rdc-test" } }))
+      .mockResolvedValueOnce(new Response(null, { status: 202 }));
+    vi.stubGlobal("fetch", fetchMock);
+    const mcp = new McpHttpClient(serverDefinition, {
+      NODE_ENV: "test",
+      MCP_REMOTE_DESKTOP_COMMANDER_URL: "https://mcp.desktopcommander.app/mcp",
+      MCP_REMOTE_DESKTOP_COMMANDER_TOKEN: "test-oauth-token",
+    });
+    await mcp.initialize();
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init.redirect).toBe("error");
+      expect(init.headers.authorization).toBe("Bearer test-oauth-token");
+    }
+    vi.unstubAllGlobals();
+  });
+});
 describe("McpHttpClient", () => {
   it("initializes, preserves the MCP session, lists tools, and invokes a tool", async () => {
     const mcp = client();
