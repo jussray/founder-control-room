@@ -31,6 +31,9 @@ describe("Remote Desktop Commander read-only boundary", () => {
     expect(remoteDesktopCommander.authTokenEnv).toBe("MCP_REMOTE_DESKTOP_COMMANDER_TOKEN");
     expect(remoteDesktopCommander.allowedToolPatterns).toContain("list_directory");
     expect(remoteDesktopCommander.allowedToolPatterns).toContain("read_file");
+    for (const tool of ["get_config", "stop_search", "list_sessions"]) {
+      expect(remoteDesktopCommander.allowedToolPatterns).not.toContain(tool);
+    }
     for (const tool of ["start_process", "write_file", "edit_block", "set_config_value", "shutdown"]) {
       expect(remoteDesktopCommander.allowedToolPatterns).not.toContain(tool);
     }
@@ -44,7 +47,7 @@ describe("Remote Desktop Commander read-only boundary", () => {
       env,
     })).toMatchObject({ decision: "allow", risk: "read" });
 
-    for (const toolName of ["start_process", "write_file", "edit_block", "set_config_value", "shutdown"]) {
+    for (const toolName of ["get_config", "stop_search", "list_sessions", "start_process", "write_file", "edit_block", "set_config_value", "shutdown"]) {
       expect(evaluateMcpPolicy({
         server: remoteDesktopCommander,
         projectId: "founder-control-room",
