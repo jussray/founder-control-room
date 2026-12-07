@@ -34,6 +34,9 @@ export interface ControlRoomWorkerEnv {
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
   /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
   TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
+  /** Dedicated read-only project bridge credentials; never shared with the portfolio token. */
+  FCR_TRUTH_COMPASS_READ_TOKEN?: string;
+  FCR_SOLCONTINUITY_READ_TOKEN?: string;
   FCR_V10_CAPABILITY_PLAN_CONTRACT: string;
   FCR_V10_CONVEYOR_CONTRACT: string;
   FCR_V10_MAX_RUNTIME_AUTHORITY: string;
