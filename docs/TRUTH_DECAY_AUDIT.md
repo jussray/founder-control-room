@@ -844,6 +844,10 @@ PR #1222 preserves the prior source-only review at Bip `d3123cb3004c002046f67f41
 
 A provider success event is evidence of that reported event, not proof that the entire portfolio is healthy. The notification pipeline must retain that distinction through enrollment, queueing, provider acceptance and device observation. Earlier head evidence expires on candidate movement.
 
+## November 21, 2026: Git security bootstrap is candidate-scoped
+
+PR #1161 proposes checksum-verified upstream Git 2.56.1 before checkout in FCR's main CI and Playwright workflows. The upstream release contains fixes for CVE-2026-111760, CVE-2026-113408, CVE-2026-114466, CVE-2026-114467, CVE-2026-114469, and CVE-2026-105437. Ubuntu's CVE tracker still reports these Git issues as needing evaluation for supported Ubuntu releases, so an apt-get upgrade git result alone is not accepted as remediation evidence. The candidate action verifies the kernel.org tarball checksum and exact executable version; coverage includes the separate exact-base preflight runner before it checks out the candidate or resolves the target branch. This is not yet merge proof: the exact current head must pass CI and Playwright. Every other FCR workflow, portfolio repository, local runner, self-hosted runner, container image, and bundled Git copy remains outside this verified scope until independently inventoried and tested.
+
 ## PR #1029 historical adapter pins
 
 The original October 25 audited sibling pins are superseded by the later reviewed main pins. Conflict repair retains the complete main adapter descriptors and tests instead of rolling dependency subjects backwards. This is a source-history reconciliation, not new provider or runtime proof.
@@ -867,3 +871,7 @@ The canonical `skills/ultrathink-devil/SKILL.md` and mirrored `.ai/skills/ultrat
 ## December 5, 2026 — Documentation Truth purpose diagnostics
 
 Two independent candidates exposed the same repair-cost failure mode: receipt purposes longer than the existing 600-character bound were reported by the generic "bounded purpose" error, making an oversized value indistinguishable from a missing or non-meaningful value. The verifier still enforces the same fail-closed policy—purpose required, meaningful narrative required, maximum 600 characters—but now reports those three causes separately. This improves diagnosis only; it does not relax truth-sensitive path coverage, fresh path-bound invariants, exact-head evidence, merge authority, deployment authority, or runtime proof.
+
+## December 5, 2026 — Bip Parent Side adapter pin refresh
+
+src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
