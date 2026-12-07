@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, mkdtempSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
 import {
@@ -512,7 +516,9 @@ test('main provenance workflow observes every first-parent successor after histo
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /verify-main-release-ratification-extension\.mjs > historical-ratification\.json/);
   assert.match(workflow, /git rev-list --reverse --first-parent "\$\{terminal_tip\}\.\.\$\{TARGET_SHA\}"/);
-  assert.match(workflow, /SUCCESSOR_COMMITS_JSON/);
+  assert.match(workflow, /SUCCESSOR_COMMITS_FILE/);
+  assert.match(workflow, /ASSOCIATED_PULLS_FILE/);
+  assert.doesNotMatch(workflow, /export (?:ASSOCIATED_PULLS|SUCCESSOR_COMMITS)_JSON=/);
   assert.match(workflow, /TERMINAL_RATIFIED_TIP/);
 });
 
@@ -595,4 +601,32 @@ test('provenance retains a failed observation receipt and reuses the target look
   assert.ok(fallback.includes('targetSha: process.env.TARGET_SHA'));
   assert.ok(workflow.includes('if [[ "$sha" == "$TARGET_SHA" ]]; then'));
   assert.ok(workflow.includes('cp associated-pulls.json successor-pulls.json'));
+});
+
+
+test('provenance CLI transports large evidence by file and fails closed on unreadable input', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'provenance-file-'));
+  const script = fileURLToPath(new URL('./verify-main-release-provenance.mjs', import.meta.url));
+  try {
+    const associated = join(dir, 'pulls.json');
+    const successors = join(dir, 'successors.json');
+    const largePull = pr({ body: 'x'.repeat(262144) });
+    writeFileSync(associated, JSON.stringify([largePull]));
+    writeFileSync(successors, JSON.stringify([{ sha: SHA, associatedPulls: [largePull] }]));
+    const env = { ...process.env, TARGET_SHA: SHA, CURRENT_MAIN_SHA: SHA,
+      TERMINAL_RATIFIED_TIP: TERMINAL, ASSOCIATED_PULLS_FILE: associated,
+      SUCCESSOR_COMMITS_FILE: successors, ASSOCIATED_PULLS_JSON: JSON.stringify([pr()]),
+      SUCCESSOR_COMMITS_JSON: JSON.stringify([{ sha: SHA, associatedPulls: [pr()] }]) };
+    const run = (override = {}) => spawnSync(process.execPath, [script], { cwd: dir, env: { ...env, ...override }, encoding: 'utf8' });
+    const ok = run({ ASSOCIATED_PULLS_JSON: 'invalid', SUCCESSOR_COMMITS_JSON: 'invalid' });
+    assert.equal(ok.status, 0, ok.stderr);
+    assert.equal(JSON.parse(ok.stdout).successorChain.successorCount, 1);
+    for (const key of ['ASSOCIATED_PULLS_FILE', 'SUCCESSOR_COMMITS_FILE']) {
+      const blocked = run({ [key]: join(dir, 'missing.json') });
+      assert.equal(blocked.status, 1, blocked.stderr);
+      assert.equal(JSON.parse(blocked.stdout).ok, false);
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
