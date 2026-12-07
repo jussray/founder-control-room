@@ -608,6 +608,13 @@ async function main() {
   await page.goto(`${BASE_URL}/auth/callback?token_hash=${bridge.tokenHash}`);
   const callbackResponse = await callbackResponsePromise;
   await page.waitForSelector('.topbar', { timeout: 5000 });
+  // The shell can render before the asynchronous authenticated identity is populated.
+  // Wait for the exact expected identity, not just a visible shell or arbitrary text.
+  await page.waitForFunction(
+    (expectedEmail) => document.querySelector('.founder-email')?.innerText === expectedEmail,
+    FOUNDER_EMAIL,
+    { timeout: 5000 },
+  );
   assert(await page.locator('.founder-email').innerText() === FOUNDER_EMAIL, 'landed on the app shell signed in as the founder');
 
   console.log('\n[login] Verify the authenticated cookie, identity API and welcome-to-Control-Room handoff');
