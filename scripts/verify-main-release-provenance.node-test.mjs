@@ -603,10 +603,7 @@ test('provenance retains a failed observation receipt and reuses the target look
 test('manual contract-only dispatch runs exact-SHA contract checks without invoking live-main provenance', () => {
   const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
 
-  assert.match(workflow, /contract_only:[\\s\\S]*?default: false[\\s\\S]*?type: boolean/);
-  assert.match(
-    workflow,
-    /if: \\$\\{\\{ github\\.event_name != 'pull_request' && inputs\\.contract_only != true \\}\\}/,
-  );
-  assert.match(workflow, /ref: \\$\\{\\{ env\\.TARGET_SHA \\}\\}/);
+  assert.ok(workflow.includes('contract_only:\n        description: Run exact-SHA contract checks without the live-main provenance job\n        required: false\n        default: false\n        type: boolean'));
+  assert.ok(workflow.includes("if: ${{ github.event_name != 'pull_request' && inputs.contract_only != true }}"));
+  assert.ok(workflow.includes('ref: ${{ env.TARGET_SHA }}'));
 });
