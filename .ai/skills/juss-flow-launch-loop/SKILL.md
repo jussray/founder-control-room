@@ -486,3 +486,7 @@ The execution report is evidence only. It does not grant founder approval, merge
 When a Launch72 receipt is supplied to the launch loop, first run the repository-local verifier against the approved repository, exact candidate SHA, receipt kind, freshness window, and separately provisioned trusted public key. A valid signature only authenticates the envelope. It must remain non-authorizing and cannot replace GitHub effective-policy checks, exact-head CI, independent review, provider/runtime proof, or founder merge/release authority. Never expose the private receipt, signing material, or internal evidence inventory to a public plugin surface.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### Last-known canon in the launch loop
+
+Run the required exact-head canon test step (`node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs`) inside `.github/workflows/ci.yml` alongside the other load-bearing Test checks. Preserve failures and historical receipts; after base or head movement renew exact-head CI and current runtime evidence. Historical canon cannot grant permission to synchronize private notes, merge, deploy or invoke a provider.
