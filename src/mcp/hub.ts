@@ -225,6 +225,7 @@ export class McpHub {
     serverId: string,
     projectId: string,
     force = false,
+    existingClient?: McpHttpClient,
   ): Promise<McpCapabilitySnapshot> {
     const server = this.registry.get(serverId);
     const probe = evaluateMcpPolicy({
@@ -241,7 +242,7 @@ export class McpHub {
       return cached;
     }
 
-    const client = new McpHttpClient(server, this.env);
+    const client = existingClient ?? new McpHttpClient(server, this.env);
     const tools = await client.listTools();
     const discoveredAt = new Date();
     const snapshot: McpCapabilitySnapshot = {
@@ -310,13 +311,12 @@ export class McpHub {
       request.approvalId,
     );
     const server = this.registry.get(request.serverId);
-    const preflightPolicy = evaluateMcpPolicy({
+    let policy = evaluateMcpPolicy({
       server,
       projectId: request.projectId,
       toolName: request.toolName,
       env: this.env,
     });
-    let effectivePolicy = preflightPolicy;
     const hash = requestHash({
       serverId: request.serverId,
       projectId: request.projectId,
@@ -324,30 +324,32 @@ export class McpHub {
       arguments: request.arguments,
     });
 
-    if (preflightPolicy.decision !== "allow") {
+    if (policy.decision !== "allow") {
       const evidenceId = await writeEvidence({
         projectId: request.projectId,
         missionId: request.missionId,
         approvalId: request.approvalId,
         serverId: request.serverId,
         toolName: request.toolName,
-        risk: preflightPolicy.risk,
-        policyDecision: preflightPolicy.decision,
+        risk: policy.risk,
+        policyDecision: policy.decision,
         status: "blocked",
         requestHash: hash,
         requestSummary: summarizeRequest(request),
         estimatedCostUsd: 0,
       }, evidenceProject.id);
-      throw new Error(`MCP invocation blocked (${evidenceId}): ${preflightPolicy.reason}`);
+      throw new Error(`MCP invocation blocked (${evidenceId}): ${policy.reason}`);
     }
 
     const started = Date.now();
     try {
-      // Re-read advertised safety metadata at the effect boundary, bypassing discovery cache.
+      const client = new McpHttpClient(server, this.env);
+      // Do not reuse cached metadata or switch sessions at the effect boundary.
       const capabilities = await this.discoverCapabilities(
         request.serverId,
         request.projectId,
         true,
+        client,
       );
       const tool = capabilities.tools.find(
         (candidate) => candidate.name === request.toolName,
@@ -358,35 +360,33 @@ export class McpHub {
         );
       }
 
-      effectivePolicy = evaluateMcpPolicy({
+      policy = evaluateMcpPolicy({
         server,
         projectId: request.projectId,
         toolName: request.toolName,
         tool,
         env: this.env,
       });
-      if (effectivePolicy.decision !== "allow") {
-        const durationMs = Date.now() - started;
+      if (policy.decision !== "allow") {
         const evidenceId = await writeEvidence({
           projectId: request.projectId,
           missionId: request.missionId,
           approvalId: request.approvalId,
           serverId: request.serverId,
           toolName: request.toolName,
-          risk: effectivePolicy.risk,
-          policyDecision: effectivePolicy.decision,
+          risk: policy.risk,
+          policyDecision: policy.decision,
           status: "blocked",
           requestHash: hash,
           requestSummary: summarizeRequest(request),
-          durationMs,
+          durationMs: Date.now() - started,
           estimatedCostUsd: 0,
         }, evidenceProject.id);
         throw new McpInvocationBlockedError(
-          `MCP invocation blocked (${evidenceId}) after capability discovery: ${effectivePolicy.reason}`,
+          `MCP invocation blocked (${evidenceId}) after capability discovery: ${policy.reason}`,
         );
       }
 
-      const client = new McpHttpClient(server, this.env);
       const result = await client.callTool(request.toolName, request.arguments);
       const federatedReceipt = federatedProofReceiptFromMcpResult(result);
       if (federatedReceipt) {
@@ -408,8 +408,8 @@ export class McpHub {
         approvalId: request.approvalId,
         serverId: request.serverId,
         toolName: request.toolName,
-        risk: effectivePolicy.risk,
-        policyDecision: effectivePolicy.decision,
+        risk: policy.risk,
+        policyDecision: policy.decision,
         status: "passed",
         requestHash: hash,
         requestSummary: summarizeRequest(request),
@@ -422,7 +422,7 @@ export class McpHub {
         serverId: request.serverId,
         projectId: request.projectId,
         toolName: request.toolName,
-        policy: effectivePolicy,
+        policy,
         durationMs,
         result,
         evidenceId,
@@ -437,8 +437,8 @@ export class McpHub {
         approvalId: request.approvalId,
         serverId: request.serverId,
         toolName: request.toolName,
-        risk: effectivePolicy.risk,
-        policyDecision: effectivePolicy.decision,
+        risk: policy.risk,
+        policyDecision: policy.decision,
         status: "failed",
         requestHash: hash,
         requestSummary: summarizeRequest(request),

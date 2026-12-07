@@ -24,8 +24,8 @@ vi.mock("../../lib/supabaseClient.js", () => ({
 
 vi.mock("../client.js", () => ({
   McpHttpClient: class {
-    listTools = io.listTools;
-    callTool = io.callTool;
+    listTools() { return io.listTools.call(this); }
+    callTool(name: string, args: Record<string, unknown>) { return io.callTool.call(this, name, args); }
   },
 }));
 
@@ -55,6 +55,12 @@ describe("MCP capability freshness at invocation", () => {
     expect(io.listTools).toHaveBeenCalledTimes(2);
     expect(io.callTool).not.toHaveBeenCalled();
     expect(io.insert).toHaveBeenCalledWith(expect.objectContaining({ status: "blocked", risk: "write" }));
+  });
+
+  it("uses the same client for fresh discovery and the permitted call", async () => {
+    const hub = new McpHub(undefined, env);
+    await hub.invoke(request);
+    expect(io.listTools.mock.contexts[0]).toBe(io.callTool.mock.contexts[0]);
   });
 
   it("rejects a tool removed since discovery", async () => {

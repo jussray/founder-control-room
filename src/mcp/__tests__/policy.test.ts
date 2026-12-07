@@ -2,7 +2,6 @@ import { describe, expect, it } from "vitest";
 import { DEFAULT_MCP_SERVERS } from "../defaultRegistry.js";
 import {
   evaluateMcpPolicy,
-  inferAdvertisedToolRisk,
   inferToolRisk,
   matchesToolPattern,
 } from "../policy.js";
@@ -26,27 +25,6 @@ describe("MCP Phase 1 policy", () => {
     expect(inferToolRisk("generate_typescript_types", "read")).toBe("read");
   });
 
-  it("uses advertised MCP annotations only to raise risk", () => {
-    expect(
-      inferAdvertisedToolRisk(
-        { name: "lookup", annotations: { readOnlyHint: false } },
-        "read",
-      ),
-    ).toBe("write");
-    expect(
-      inferAdvertisedToolRisk(
-        { name: "lookup", annotations: { destructiveHint: true } },
-        "read",
-      ),
-    ).toBe("destructive");
-    expect(
-      inferAdvertisedToolRisk(
-        { name: "create_issue", annotations: { readOnlyHint: true } },
-        "write",
-      ),
-    ).toBe("write");
-  });
-
   it("allows an allowlisted read tool for an active project", () => {
     expect(
       evaluateMcpPolicy({
@@ -58,34 +36,24 @@ describe("MCP Phase 1 policy", () => {
     ).toMatchObject({ decision: "allow", risk: "read" });
   });
 
-  it("blocks a safe-looking allowlisted tool when provider metadata marks it mutating", () => {
-    expect(
-      evaluateMcpPolicy({
-        server: github,
-        projectId: "sekret-bip",
-        toolName: "search_code",
-        tool: {
-          name: "search_code",
-          annotations: { readOnlyHint: false },
-        },
-        env: configuredEnv,
-      }),
-    ).toMatchObject({ decision: "requires_approval", risk: "write" });
+  it("never grants read access when fresh provider metadata raises risk", () => {
+    for (const [annotations, risk] of [
+      [{ readOnlyHint: false }, "write"],
+      [{ destructiveHint: true }, "destructive"],
+    ] as const) {
+      expect(evaluateMcpPolicy({
+        server: github, projectId: "sekret-bip", toolName: "search_code",
+        tool: { name: "search_code", annotations }, env: configuredEnv,
+      })).toMatchObject({ decision: "requires_approval", risk });
+    }
   });
 
-  it("blocks a safe-looking allowlisted tool when provider metadata marks it destructive", () => {
-    expect(
-      evaluateMcpPolicy({
-        server: github,
-        projectId: "sekret-bip",
-        toolName: "search_code",
-        tool: {
-          name: "search_code",
-          annotations: { destructiveHint: true },
-        },
-        env: configuredEnv,
-      }),
-    ).toMatchObject({ decision: "requires_approval", risk: "destructive" });
+  it("never uses provider metadata to lower named risk", () => {
+    expect(evaluateMcpPolicy({
+      server: github, projectId: "sekret-bip", toolName: "create_pull_request",
+      tool: { name: "create_pull_request", annotations: { readOnlyHint: true } },
+      env: configuredEnv,
+    })).toMatchObject({ decision: "deny", risk: "write" });
   });
 
   it("keeps ProofMode as a second read-only MCP instead of replacing GitHub", () => {
@@ -259,15 +227,4 @@ describe("MCP Phase 1 policy", () => {
       }),
     ).toMatchObject({ decision: "deny" });
   });
-});
-
-describe("annotation precedence never lowers named risk", () => {
-  for (const fallback of ["read", "write", "destructive"] as const) {
-    it(`ignores destructiveHint for readOnlyHint=true while preserving ${fallback}`, () => {
-      expect(inferAdvertisedToolRisk(
-        { name: "lookup", annotations: { readOnlyHint: true, destructiveHint: true } },
-        fallback,
-      )).toBe(fallback);
-    });
-  }
 });

@@ -74,8 +74,8 @@ export function inferAdvertisedToolRisk(
   tool: McpToolDefinition | undefined,
   fallback: McpRisk,
 ): McpRisk {
-  if (!tool?.annotations) return fallback;
-  if (tool.annotations.readOnlyHint === true) return fallback;
+  // Provider hints can raise risk, never confer local authorization.
+  if (!tool?.annotations || tool.annotations.readOnlyHint === true) return fallback;
   if (tool.annotations.destructiveHint === true) return "destructive";
   if (tool.annotations.readOnlyHint === false && fallback === "read") return "write";
   return fallback;
@@ -90,8 +90,7 @@ export function evaluateMcpPolicy(options: {
 }): McpPolicyResult {
   const { server, projectId, toolName, tool } = options;
   const env = options.env ?? process.env;
-  const namedRisk = inferToolRisk(toolName, server.defaultRisk);
-  const risk = inferAdvertisedToolRisk(tool, namedRisk);
+  const risk = inferAdvertisedToolRisk(tool, inferToolRisk(toolName, server.defaultRisk));
 
   if (!ACTIVE_PROJECT_SLUGS.has(projectId)) {
     return {
@@ -119,6 +118,23 @@ export function evaluateMcpPolicy(options: {
       decision: "deny",
       risk,
       reason: "Development-only MCP server is disabled in production.",
+    };
+  }
+  // A configured endpoint alone must not turn the founder's local vault into a
+  // network-accessible MCP source. Exact loopback + development + local secret
+  // are required before even the read-only tools can be used.
+  if (
+    server.id === "obsidian-approved-knowledge" &&
+    (
+      env.NODE_ENV !== "development" ||
+      env.MCP_OBSIDIAN_BRAIN_URL?.trim() !== "http://127.0.0.1:8789/mcp" ||
+      (env.JUSS_BRAIN_READ_TOKEN?.trim().length ?? 0) < 32
+    )
+  ) {
+    return {
+      decision: "deny",
+      risk,
+      reason: "Obsidian knowledge MCP requires the exact local development endpoint and reader credential.",
     };
   }
   if (server.monthlyBudgetUsd > 0) {
@@ -154,9 +170,7 @@ export function evaluateMcpPolicy(options: {
     return {
       decision: "requires_approval",
       risk,
-      reason: tool?.annotations
-        ? "Provider-advertised tool safety metadata does not permit read-only invocation; mutations require a separately approved mission."
-        : "Phase 1 invokes read-only tools; mutations require a separately approved mission.",
+      reason: "Phase 1 invokes read-only tools; mutations require a separately approved mission.",
     };
   }
 
