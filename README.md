@@ -1175,6 +1175,10 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 
 The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
 
+## Last-known canon regression in required CI
+
+The load-bearing `Test` job in `.github/workflows/ci.yml` executes `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` after exact-head checkout. This separately exercises the historical canon reducer, including invalid timestamps, receipt replay, chain integrity and scoped authorization. A reducer pass is not current runtime proof, signed synchronization, database persistence or permission to merge or deploy. Preserve the failed and successor CI receipts independently.
+
 GoalFix distinguishes cancelled exact-head verification from confirmed failure. Cancellation is unresolved evidence requiring reacquisition, not evidence authorizing a source repair. A real failed check remains actionable, and existing write and release approval controls remain unchanged.
 
 ### Cloudflare provider readback before external state proof (#985)

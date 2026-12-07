@@ -9,6 +9,8 @@ on:
       - package-lock.json
       - wrangler.worker.toml
       - 'workers/juss-welcome-aliases/**'
+      - scripts/verify-worker-build-root.sh
+      - scripts/test-worker-build-root.sh
       - public/**
       - src/**
       - e2e/**
@@ -65,6 +67,11 @@ jobs:
         run: |
           npm run verify:cloudflare-build-evidence
           npm --prefix packages/evidence-contract test
+
+      - name: Verify alias Worker build root at the exact checkout
+        run: |
+          bash scripts/test-worker-build-root.sh
+          bash scripts/verify-worker-build-root.sh "$EXPECTED_HEAD_SHA" /workers/juss-welcome-aliases wrangler.jsonc worker.mjs alias.node-test.mjs
 
       - name: Test and bundle the alias Worker without uploading
         env:
