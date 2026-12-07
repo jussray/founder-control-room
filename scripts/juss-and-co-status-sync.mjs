@@ -166,7 +166,18 @@ async function run() {
     }
   }
   const { next } = mergeEvidence(current, evidence);
-  const body = JSON.stringify(next, null, 2) + '\n';
+  // Classify the receipt only; the reviewed site catalog remains unchanged.
+  const body = JSON.stringify({
+    ...next,
+    proof_scope: {
+      source: 'github_observed_checks_only',
+      required_policy_verified: false,
+      deployments_verified: false,
+      runtime_verified: false,
+      merge_authorized: false,
+      deploy_authorized: false,
+    },
+  }, null, 2) + '\n';
   if (process.env.SYNC_OUT) { const { writeFileSync } = await import('node:fs'); writeFileSync(process.env.SYNC_OUT, body); }
   if (!syncToken) { console.log('::notice::receipt-only: JUSS_AND_CO_SYNC_TOKEN not set, evidence computed but NOT delivered'); console.log(body); return; }
   const delivery = mergeEvidence(current, evidence, new Date(), { publish: true });

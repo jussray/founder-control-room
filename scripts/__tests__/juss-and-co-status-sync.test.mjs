@@ -112,6 +112,14 @@ test('failed read invalidates stale green in receipt-only CLI', () => {
   const start = out.stdout.indexOf('{\n');
   assert.notEqual(start, -1, out.stdout);
   const receipt = JSON.parse(out.stdout.slice(start));
+  assert.deepEqual(receipt.proof_scope, {
+    source: 'github_observed_checks_only',
+    required_policy_verified: false,
+    deployments_verified: false,
+    runtime_verified: false,
+    merge_authorized: false,
+    deploy_authorized: false,
+  });
   assert.equal(receipt.worlds[0].evidence.ci, 'unverified');
   assert.equal(receipt.worlds[0].evidence.observationStatus, 'failed');
   assert.equal(receipt.worlds[0].evidence.mainSha, 'old');
