@@ -2,7 +2,7 @@ name: Main Release Provenance
 
 on:
   push:
-    branches: [main, fix/main-release-provenance-json-arg-limit-20261207]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_dispatch:
@@ -55,7 +55,7 @@ jobs:
 
   provenance:
     name: Main release provenance
-    if: ${{ github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
+    if: ${{ github.event_name != 'pull_request' }}
     needs: contract
     runs-on: ubuntu-latest
     steps:
