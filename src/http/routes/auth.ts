@@ -185,7 +185,7 @@ authRouter.get('/callback', rateLimitFounderOAuth, async (req, res) => {
 
   // The opaque HttpOnly founder capability is now the only browser session handoff.
   // Do not duplicate Supabase access/refresh credentials into a URL fragment.
-  return res.redirect(303, '/');
+  return res.redirect(303, '/control-room/');
 });
 
 authRouter.post('/session', rateLimitFounderSession, async (req, res) => {

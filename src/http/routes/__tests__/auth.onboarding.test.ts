@@ -348,7 +348,7 @@ describe('founder browser onboarding', () => {
     const confirmed = await request(app()).get('/auth/callback')
       .query({ token_hash: 'verified-invite', type: 'invite' });
     expect(confirmed.status).toBe(303);
-    expect(confirmed.headers.location).toBe('/');
+    expect(confirmed.headers.location).toBe('/control-room/');
   });
 
   it('verifies fragment credentials and establishes one strict opaque secure HttpOnly session cookie', async () => {
