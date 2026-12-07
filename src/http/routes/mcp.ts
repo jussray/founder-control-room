@@ -181,7 +181,7 @@ function projectBridgeHandler(projectSlug: (typeof PORTFOLIO_MCP_BRIDGE_PROJECTS
 }
 
 for (const projectSlug of PORTFOLIO_MCP_BRIDGE_PROJECTS) {
-  mcpRouter.post(`/portfolio/${projectSlug}`, projectBridgeHandler(projectSlug));
+  mcpRouter.post(`/portfolio/${projectSlug}`, rateLimitExternalMcp, projectBridgeHandler(projectSlug));
 }
 
 // Connection Vault is part of the MCP/connection authority surface. Its
