@@ -2,7 +2,7 @@ name: CI
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/signalloop-fcr-review-inbox-20261207]
   pull_request:
     branches: [main]
   merge_group:
@@ -51,7 +51,7 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
-          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+          elif [ "$EVENT_NAME" = "push" ] && { [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ] || [ "$GITHUB_REF" = "refs/heads/feat/signalloop-fcr-review-inbox-20261207" ]; }; then
             live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"

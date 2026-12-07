@@ -51,6 +51,7 @@ import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js
 import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
+import { handleSignalLoopHandoffIngest } from './routes/signalloopHandoffIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
@@ -255,6 +256,12 @@ export function createServer(options: CreateServerOptions = {}) {
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '32kb' }),
     handleFounderSignalReviewContextIngest,
+  );
+  app.post(
+    '/ingest/signalloop-handoffs',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '16kb' }),
+    handleSignalLoopHandoffIngest,
   );
   app.post(
     '/ingest/founder-review-email',
