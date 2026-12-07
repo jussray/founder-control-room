@@ -60,7 +60,13 @@ describe("Remote Desktop Commander read-only boundary", () => {
       projectId: "founder-control-room",
       toolName: "read_file",
       env: { ...env, MCP_REMOTE_DESKTOP_COMMANDER_TOKEN: "" },
-    })).toMatchObject({ decision: "deny" });
+    })).toMatchObject({ decision: "deny", reason: "Remote Desktop Commander OAuth bearer token is not configured." });
+    expect(evaluateMcpPolicy({
+      server: remoteDesktopCommander,
+      projectId: "founder-control-room",
+      toolName: "read_file",
+      env: { ...env, MCP_REMOTE_DESKTOP_COMMANDER_URL: "https://example.test/mcp" },
+    })).toMatchObject({ decision: "deny", reason: "Remote Desktop Commander must use its exact HTTPS MCP endpoint." });
     expect(evaluateMcpPolicy({
       server: remoteDesktopCommander,
       projectId: "sekret-bip",
