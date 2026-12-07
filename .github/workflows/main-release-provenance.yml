@@ -158,8 +158,6 @@ jobs:
         run: |
           set -euo pipefail
           export CURRENT_MAIN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
-          export ASSOCIATED_PULLS_JSON="$(cat associated-pulls.json)"
-          export SUCCESSOR_COMMITS_JSON="$(cat successor-commits.json)"
           node scripts/verify-main-release-provenance.mjs
       - name: Preserve failed provenance observation receipt
         if: ${{ failure() }}
