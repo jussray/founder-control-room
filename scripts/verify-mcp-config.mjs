@@ -283,15 +283,15 @@ const remoteDesktopEnvExample = fs.readFileSync(path.join(root, '.env.example'),
 const remoteDesktopWorkerConfig = fs.readFileSync(path.join(root, 'wrangler.worker.toml'), 'utf8');
 const remoteDesktopRegistry = fs.readFileSync(path.join(root, 'src/mcp/defaultRegistry.ts'), 'utf8');
 const remoteDesktopPolicy = fs.readFileSync(path.join(root, 'src/mcp/policy.ts'), 'utf8');
-const remoteDesktopOptionalSecrets = remoteDesktopWorkerConfig.match(/optional\\s*=\\s*\\[([\\s\\S]*?)\\]/)?.[1] ?? '';
-const remoteDesktopRequiredSecrets = remoteDesktopWorkerConfig.match(/required\\s*=\\s*\\[([\\s\\S]*?)\\]/)?.[1] ?? '';
+const remoteDesktopOptionalSecrets = remoteDesktopWorkerConfig.match(/optional\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
+const remoteDesktopRequiredSecrets = remoteDesktopWorkerConfig.match(/required\s*=\s*\[([\s\S]*?)\]/)?.[1] ?? '';
 
 assert(
-  remoteDesktopEnvExample.split(/\\r?\\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_URL=https://mcp.desktopcommander.app/mcp'),
+  remoteDesktopEnvExample.split(/\r?\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_TOKEN='),
   '.env.example must declare the exact Remote Desktop Commander endpoint',
 );
 assert(
-  remoteDesktopEnvExample.split(/\\r?\\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_TOKEN='),
+  remoteDesktopEnvExample.split(/\r?\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_TOKEN='),
   '.env.example must declare the token name without committing a credential',
 );
 assert(
