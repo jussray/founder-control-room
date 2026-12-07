@@ -1197,6 +1197,10 @@ Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers,
 
 The earlier credential-audit proposal is superseded at source by the existing Deploy authority-gate upload step, its production Worker secret preflight regression contract, and the current Documentation Truth receipt. Preserve the pinned action, per-run artifact identity, `if: always()`, names-only payload boundary and 90-day retention. This disposition does not assert that a new production run uploaded a receipt, that credentials are valid, or that a release is authorized.
 
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
 ### Source-only introductory paid month eligibility (#977)
 
 The $1 Juss & Co introductory paid-month policy is a sandbox-only classification guard. It does not activate live Stripe, schedule recurring payments, present checkout or place a charge. Juss Beautiful Hair and its separate merchant/payment identity remain excluded. Se’kret Bip, Bip Jr and Parent Bridge are also denied under this company policy, including when guardian consent is present; their separate merchant configuration is not verified by this change. Any real offer requires independent authorized adult account-owner review. The source module and tests provide no production payment proof.
