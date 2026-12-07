@@ -1,5 +1,9 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
@@ -512,7 +516,9 @@ test('main provenance workflow observes every first-parent successor after histo
   assert.match(workflow, /fetch-depth: 0/);
   assert.match(workflow, /verify-main-release-ratification-extension\.mjs > historical-ratification\.json/);
   assert.match(workflow, /git rev-list --reverse --first-parent "\$\{terminal_tip\}\.\.\$\{TARGET_SHA\}"/);
-  assert.match(workflow, /SUCCESSOR_COMMITS_JSON/);
+  assert.match(workflow, /export ASSOCIATED_PULLS_FILE=associated-pulls\.json/);
+  assert.match(workflow, /export SUCCESSOR_COMMITS_FILE=successor-commits\.json/);
+  assert.doesNotMatch(workflow, /export (?:ASSOCIATED_PULLS|SUCCESSOR_COMMITS)_JSON=/);
   assert.match(workflow, /TERMINAL_RATIFIED_TIP/);
 });
 
@@ -595,4 +601,39 @@ test('provenance retains a failed observation receipt and reuses the target look
   assert.ok(fallback.includes('targetSha: process.env.TARGET_SHA'));
   assert.ok(workflow.includes('if [[ "$sha" == "$TARGET_SHA" ]]; then'));
   assert.ok(workflow.includes('cp associated-pulls.json successor-pulls.json'));
+});
+
+test('CLI reads large runner evidence files without exporting their contents', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'release-provenance-'));
+  const cli = fileURLToPath(new URL('./verify-main-release-provenance.mjs', import.meta.url));
+  try {
+    const associated = join(cwd, 'associated-pulls.json');
+    const successors = join(cwd, 'successor-commits.json');
+    const largePr = pr({ ignoredMetadata: 'x'.repeat(256 * 1024) });
+    writeFileSync(associated, JSON.stringify([largePr]));
+    writeFileSync(successors, JSON.stringify([{ sha: SHA, associatedPulls: [largePr] }]));
+    const env = {
+      ...process.env,
+      TARGET_SHA: SHA, CURRENT_MAIN_SHA: SHA, TERMINAL_RATIFIED_TIP: TERMINAL,
+      ASSOCIATED_PULLS_FILE: associated,
+      ASSOCIATED_PULLS_JSON: 'null',
+      SUCCESSOR_COMMITS_FILE: successors,
+      SUCCESSOR_COMMITS_JSON: 'null',
+      MAIN_RELEASE_EVENT_NAME: '', MAIN_RELEASE_REF: '', MAIN_RELEASE_ACTOR: '', MAIN_RELEASE_REPOSITORY_OWNER: '',
+    };
+    const run = () => spawnSync(process.execPath, [cli], { cwd, env, encoding: 'utf8' });
+    const valid = run();
+    assert.equal(valid.status, 0, valid.stderr || valid.stdout);
+    assert.equal(JSON.parse(valid.stdout).ok, true);
+    writeFileSync(successors, '{');
+    assert.equal(run().status, 1);
+    writeFileSync(successors, JSON.stringify([{ sha: SHA, associatedPulls: [largePr] }]));
+    writeFileSync(associated, '{');
+    env.ASSOCIATED_PULLS_JSON = JSON.stringify([pr()]);
+    const invalid = run();
+    assert.equal(invalid.status, 1, invalid.stderr || invalid.stdout);
+    assert.equal(JSON.parse(invalid.stdout).ok, false);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
 });
