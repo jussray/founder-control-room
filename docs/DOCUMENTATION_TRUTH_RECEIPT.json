@@ -2043,6 +2043,48 @@
       "claims": [
         "`src/lib/fcrStandingCommandRegistry.ts` must register `/compete` as an explicit FCR-owned advisory workflow with mayExecute false; ordinary prose or URL paths must not be treated as explicit command activation. Registration cannot authorize provider execution, spending, or live performance claims."
       ]
+    },
+    {
+      "path": "README.md",
+      "claims": [
+        "Cloudflare external-state claims require independent read-only provider evidence and do not authorize deployment or Access mutation."
+      ]
+    },
+    {
+      "path": "docs/CLOUDFLARE_REASONING.md",
+      "claims": [
+        "Cloudflare reasoning must keep provider readback secret-value-free, observational only, and fail closed on UNKNOWN or drift."
+      ]
+    },
+    {
+      "path": ".github/workflows/control-room-test-ledger.yml",
+      "claims": [
+        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, and never turn missing provider evidence into passing proof."
+      ]
+    },
+    {
+      "path": "scripts/control-room-test-ledger.mjs",
+      "claims": [
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false."
+      ]
+    },
+    {
+      "path": "scripts/observe-cloudflare-runtime-state.mjs",
+      "claims": [
+        "Cloudflare runtime observation must query the exact Worker, binding types, required secret names and cron using read-only provider calls without reading or logging secret values or inferring state from local config."
+      ]
+    },
+    {
+      "path": "scripts/required-gate-evidence.mjs",
+      "claims": [
+        "Required-gate evidence must read provider ruleset and exact-head check state and classify missing or skipped evidence as unknown/blocked, never implicit success."
+      ]
+    },
+    {
+      "path": "scripts/control-room-runtime-state.mjs",
+      "claims": [
+        "Runtime-state evidence must distinguish repository configuration from independently observed Cloudflare state and refuse external revalidation when provider readback is absent, stale or drifted."
+      ]
     }
   ]
 }
