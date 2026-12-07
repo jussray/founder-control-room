@@ -134,10 +134,13 @@ describe("external code-use normalization", () => {
     expect(candidates).toHaveLength(1);
     expect(candidates[0]?.externalLineageRepositories).toContain("jussray/Sekret-Bip");
     expect(candidates[0]?.externalRemixType).toBe("adaptation");
+    expect(candidates[0]?.relationship).toContain("remix or derivative");
     const normalized = normalizeExternalUse(project, candidates[0]!);
     expect(normalized.fiveWOneH.what).toContain("Remix/derivative type: adaptation");
     expect(normalized.fiveWOneH.what).toContain("jussray/Sekret-Bip");
     expect(normalized.fiveWOneH.what).toContain("apps/mobile/src/App.tsx");
+    expect(normalized.classification).toBe("probable");
+    expect(normalized.confidence).toBe(0.9);
   });
 
   it("does not mistake a generic event timestamp for a proven external-use time", () => {
