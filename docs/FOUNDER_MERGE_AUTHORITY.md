@@ -247,6 +247,17 @@ The `Command Center` route is a separate server-to-server read-only capability, 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.
 
+## Codex repair pilot boundary
+
+An exact-head Codex finding may reserve a proposal-only mission. Its patch and regression receipt remain advisory until independently reviewed. The pilot branch's full CI compares against live main; that run does not constitute Founder Final or authorize integration. The archive-proof job validates downloaded archive integrity without independently executing its regression. A prepared Council input is not a completed deliberation or approval. Legacy pre-merge required_deployments remain intentionally removed from the FCR-owned review ruleset; production deployment authority remains post-integration and separately gated.
+
+The Codex default-branch dispatch is intake-only until independently verified candidate isolation exists. It must not check out or execute candidate code or invoke a model. The archive and regression contracts remain validation primitives, not live execution evidence. Both Codex founder endpoints enforce a shared process-local pre-authentication request budget.
+
+Codex-source proposal missions are explicitly held at the generic Council log/run, proof gate, execute and patch routes. The source discriminator is read from the stored policy, not caller input or apparent approval flags. No generic route may promote them while a dedicated independently verified evidence and authority transition is absent. Existing non-Codex mission policy and required merge checks remain unchanged; source tests do not establish deployed enforcement.
+
+The separate Codex synthetic isolation proof exercises Linux user, mount, PID and network namespaces, a synthetic chroot, read-only policy bind mount, capability removal, no-new-privileges, and parent/child fixture readback. It runs with read-only repository permissions and no model secrets. The candidate-owned diagnostic is not a trusted execution receipt; it cannot release the default-branch intake hold, execute a repair candidate, authorize Council, merge, or prove production isolation. Unsupported runner capability fails the diagnostic without an insecure fallback.
+
+
 ## Exact-head required-test execution truth
 
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.

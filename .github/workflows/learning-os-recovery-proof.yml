@@ -5,7 +5,18 @@ on:
     paths:
       - 'docs/schema-candidates/learning_os_recovery_guards.sql'
       - 'tools/learning-os-recovery/**'
-      - 'src/learning-os/applicationBinding.ts'
+      - 'src/learning-os/**'
+      - 'src/founder-os-lab/outcomeObservation.ts'
+      - 'tests/learningOs.node.test.mjs'
+      - '.github/workflows/learning-os-recovery-proof.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'docs/schema-candidates/learning_os_recovery_guards.sql'
+      - 'tools/learning-os-recovery/**'
+      - 'src/learning-os/**'
+      - 'src/founder-os-lab/outcomeObservation.ts'
+      - 'tests/learningOs.node.test.mjs'
       - '.github/workflows/learning-os-recovery-proof.yml'
   workflow_dispatch:
 permissions:
@@ -23,6 +34,12 @@ jobs:
       - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020
         with:
           node-version: '24'
+      - name: Verify exact checkout before executing any proof
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Test historical study reducer and event-chain invariants
+        run: node --experimental-strip-types --test tests/learningOs.node.test.mjs
       - name: Test detached controller adapter with synthetic RPC transport
         run: node --experimental-strip-types --test tools/learning-os-recovery/application-binding.node-test.mjs
       - name: Test schema subset on disposable PostgreSQL only

@@ -1,3 +1,5 @@
+import { verifyCodexRepairArtifact, type CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
+import { verifyCodexFinding, type CodexFindingSubject, type CodexFindingObservation } from '../review/codexRepairProposal.js';
 import { Octokit } from "@octokit/rest";
 import type { RestEndpointMethodTypes } from "@octokit/rest";
 import type {
@@ -191,6 +193,31 @@ export class GitHubProvider implements RepositoryProvider {
       completedAt: run.completed_at ?? undefined,
       detailsUrl: run.details_url ?? undefined,
     }));
+  }
+
+  async readCodexReviewFinding(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation> {
+    const {owner,repo}=this.locate(projectId);
+    const [pr,review,comment]=await Promise.all([
+      this.octokit.pulls.get({owner,repo,pull_number:subject.pullRequest}),
+      this.octokit.pulls.getReview({owner,repo,pull_number:subject.pullRequest,review_id:subject.reviewId}),
+      this.octokit.pulls.getReviewComment({owner,repo,comment_id:subject.commentId}),
+    ]);
+    const [liveBase,liveHead]=await Promise.all([
+      this.octokit.repos.getBranch({owner,repo,branch:'main'}),
+      this.octokit.repos.getBranch({owner,repo,branch:pr.data.head.ref}),
+    ]);
+    return verifyCodexFinding(owner+'/'+repo,subject,pr.data,review.data,comment.data,liveBase.data.commit.sha,liveHead.data.commit.sha);
+  }
+
+  async readCodexRepairArtifact(projectId:string,finding:CodexFindingObservation,runId:number):Promise<CodexRepairArtifactWitness>{
+    const {owner,repo}=this.locate(projectId);
+    if(finding.repository!==owner+'/'+repo||!Number.isSafeInteger(runId)||runId<=0)throw Error('codex_artifact_subject_invalid');
+    const [run,jobs,artifacts]=await Promise.all([
+      this.octokit.actions.getWorkflowRun({owner,repo,run_id:runId}),
+      this.octokit.actions.listJobsForWorkflowRun({owner,repo,run_id:runId,per_page:100}),
+      this.octokit.actions.listWorkflowRunArtifacts({owner,repo,run_id:runId,per_page:100}),
+    ]);
+    return verifyCodexRepairArtifact(finding,runId,run.data,jobs.data,artifacts.data);
   }
 
   async readWorkflowAttempt(

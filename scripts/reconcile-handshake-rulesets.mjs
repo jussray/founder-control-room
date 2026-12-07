@@ -103,12 +103,14 @@ function verifiedRequiredChecks(input, target) {
   requireTrue(Array.isArray(input.checkRuns), 'check-run list missing');
   // Do not reconcile a green predecessor and a red/re-running successor as green.
   requireTrue(input.checkRuns.every((run) => run?.status === 'completed' &&
-    !['failure', 'cancelled', 'timed_out', 'action_required', 'stale'].includes(run.conclusion)),
+    run.head_sha === input.expectedHeadSha && Number.isSafeInteger(run.id) && run.id > 0 &&
+    ['success', 'skipped', 'neutral'].includes(run.conclusion)) &&
+    new Set(input.checkRuns.map((run) => run.id)).size === input.checkRuns.length,
   'failing or incomplete current-head check runs exist');
   return target.requiredChecks.map((context) => {
-    const matching = input.checkRuns.filter((run) => run?.name === context &&
-      run?.status === 'completed' && run?.conclusion === 'success');
-    requireTrue(matching.length > 0, 'required check not successful on candidate head: ' + context);
+    const matching = input.checkRuns.filter((run) => run?.name === context);
+    requireTrue(matching.length === 1 && matching[0].conclusion === 'success',
+      'required check not uniquely successful on candidate head: ' + context);
     const appIds = [...new Set(matching.map((run) => run.app?.id))];
     const appSlugs = [...new Set(matching.map((run) => run.app?.slug))];
     requireTrue(appIds.length === 1 && Number.isInteger(appIds[0]) && appIds[0] > 0,
@@ -314,7 +316,9 @@ async function collectProviderInput({ repository, prNumber, expectedMainSha,
       expectedMainSha, token),
     ...target.rulesetIds.map((id) => transport(root + '/rulesets/' + id, token)),
   ]);
-  requireTrue(checks.total_count <= 100 && Array.isArray(checks.check_runs),
+  requireTrue(Number.isSafeInteger(checks.total_count) && checks.total_count >= 0 &&
+    checks.total_count <= 100 && Array.isArray(checks.check_runs) &&
+    checks.total_count === checks.check_runs.length,
     'check-run result paginated or incomplete');
   requireTrue(envs.total_count <= 100 && Array.isArray(envs.environments),
     'environment result paginated or incomplete');
