@@ -330,6 +330,9 @@ function classify(
   if (/fork/i.test(candidate.sourceTool) && candidate.externalRepository) {
     return { classification: "confirmed", confidence: 0.98 };
   }
+  if (candidate.externalLineageRepositories?.some((repository) => repository.toLowerCase() === project.repository.toLowerCase())) {
+    return { classification: "probable", confidence: 0.9 };
+  }
   if (haystack.includes(repository) || haystack.includes("github.com/" + repository)) {
     return { classification: "probable", confidence: 0.82 };
   }
