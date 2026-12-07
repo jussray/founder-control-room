@@ -34,7 +34,7 @@ export type SignalLoopHandoffStoreDisposition = 'stored' | 'duplicate' | 'confli
 type SourceCheck = Awaited<ReturnType<typeof verifyFounderSignalPublicSource>>;
 
 export interface SignalLoopHandoffIngressDependencies {
-  env?: NodeJS.ProcessEnv;
+  token?: string;
   fetchFn?: typeof fetch;
   verifySource?: (input: unknown) => Promise<SourceCheck>;
   store?: (row: SignalLoopHandoffQueueRow) => Promise<SignalLoopHandoffStoreDisposition>;
@@ -154,14 +154,13 @@ function validateHandoff(raw: unknown): {
 export function createSignalLoopHandoffIngressHandler(
   dependencies: SignalLoopHandoffIngressDependencies = {},
 ): RequestHandler {
-  const env = dependencies.env ?? process.env;
   const verifySource = dependencies.verifySource ?? ((input) =>
     verifyFounderSignalPublicSource(input, { fetchFn: dependencies.fetchFn }));
   const store = dependencies.store ?? persistSignalLoopHandoff;
 
   return async function handleSignalLoopHandoffIngress(req: Request, res: Response): Promise<void> {
     setHeaders(res);
-    const expectedToken = env.SIGNAL_LOOP_FCR_INGRESS_TOKEN?.trim() ?? '';
+    const expectedToken = dependencies.token?.trim() ?? '';
     if (expectedToken.length < TOKEN_MIN_LENGTH) {
       res.status(503).json({ error: 'SignalLoop handoff ingress is not configured' });
       return;
@@ -273,4 +272,3 @@ export function createSignalLoopHandoffIngressHandler(
   };
 }
 
-export const handleSignalLoopHandoffIngest = createSignalLoopHandoffIngressHandler();

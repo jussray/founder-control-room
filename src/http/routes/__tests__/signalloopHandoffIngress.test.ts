@@ -50,7 +50,7 @@ function handlerOptions(
   overrides: Partial<SignalLoopHandoffIngressDependencies> = {},
 ): SignalLoopHandoffIngressDependencies {
   return {
-    env: { SIGNAL_LOOP_FCR_INGRESS_TOKEN: TOKEN },
+    token: TOKEN,
     verifySource: vi.fn(async () => verifiedSource),
     store: vi.fn(async (_row: SignalLoopHandoffQueueRow) => 'stored' as const),
     ...overrides,
@@ -59,13 +59,13 @@ function handlerOptions(
 
 describe('SignalLoop FCR review inbox ingress', () => {
   it('fails closed when the dedicated ingress token is missing or incorrect', async () => {
-    const missing = await request(app(createSignalLoopHandoffIngressHandler({ env: {} as NodeJS.ProcessEnv })))
+    const missing = await request(app(createSignalLoopHandoffIngressHandler({ token: '' })))
       .post('/ingest').send(handoff());
     expect(missing.status).toBe(503);
 
     const store = vi.fn(async (_row: SignalLoopHandoffQueueRow) => 'stored' as const);
     const response = await request(app(createSignalLoopHandoffIngressHandler({
-      env: { SIGNAL_LOOP_FCR_INGRESS_TOKEN: TOKEN },
+      token: TOKEN,
       store,
     }))).post('/ingest').set('Authorization', 'Bearer wrong-token').send(handoff());
     expect(response.status).toBe(401);

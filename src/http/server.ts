@@ -51,7 +51,7 @@ import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js
 import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
-import { handleSignalLoopHandoffIngest } from './routes/signalloopHandoffIngress.js';
+import { createSignalLoopHandoffIngressHandler } from './routes/signalloopHandoffIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
@@ -178,6 +178,8 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
+  /** Optional server-held bearer token for SignalLoop's review-only draft intake. */
+  signalLoopHandoffIngressToken?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
@@ -261,7 +263,7 @@ export function createServer(options: CreateServerOptions = {}) {
     '/ingest/signalloop-handoffs',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '16kb' }),
-    handleSignalLoopHandoffIngest,
+    createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
   );
   app.post(
     '/ingest/founder-review-email',

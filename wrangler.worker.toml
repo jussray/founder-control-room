@@ -133,6 +133,8 @@ required = [
 # move the name into [secrets].required in the feature's activation change.
 optional = [
   "JBH_RECEIPT_INGEST_TOKEN",
+  # Review-only SignalLoop intake; never a boot requirement or provider authorization.
+  "SIGNAL_LOOP_FCR_INGRESS_TOKEN",
   # External code-use GitHub read-only discovery; never a boot requirement.
   "MCP_GITHUB_TOKEN",
   "FCR_FIRECRAWL_API_KEY",

@@ -41,7 +41,10 @@ const app = express();
 // Pass the optional service binding explicitly; do not rely on process.env population.
 app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
-app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI }));
+app.use(createExpressApp({
+  chiefAiBinding: env.CHIEF_AI,
+  signalLoopHandoffIngressToken: env.SIGNAL_LOOP_FCR_INGRESS_TOKEN,
+}));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
 
