@@ -29,6 +29,7 @@ const PUBLIC_MCP_PROTOCOL_PATHS = new Set([
   '/mcp/founder-signal-x-engagement',
   '/mcp/registry/v0.1/servers',
   '/mcp/portfolio/founder-control-room',
+  '/mcp/portfolio/truth-compass',
   '/mcp/portfolio/solcontinuity',
   '/mcp/portfolio/promptos',
 ]);
@@ -300,6 +301,12 @@ function validSyncControlSnapshot(value) {
   const cookie = value.control.continuity_cookie;
   if (cookie !== null && cookie !== undefined && !/^sync-control-v1\.[0-9a-f]{16}\.[0-9]+$/.test(cookie)) return false;
   if (!Array.isArray(value.control.recent_events)) return false;
+  if (!['active_rooms', 'connected_players', 'rooms_observed', 'events_recorded'].every(
+    (key) => Number.isSafeInteger(value.control[key]) && value.control[key] >= 0
+  )) return false;
+  if (value.runtime.status === 'VERIFIED' &&
+      (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) ||
+       typeof value.runtime.build !== 'string' || !value.runtime.build.trim())) return false;
   return true;
 }
 
@@ -409,14 +416,11 @@ export default {
       return mcpRouteNotPublicResponse(request);
     }
 
-    // The canonical FCR domain is a private product entrypoint, not a public
-    // marketing surface. Keep the URL stable while serving the single
-    // invitation-only sign-in door; authenticated routing remains owned by
-    // the existing FCR session flow.
-    if (requestUrl.pathname === '/') {
-      const assetUrl = new URL(request.url);
-      assetUrl.pathname = '/welcome';
-      return env.ASSETS.fetch(new Request(assetUrl, request));
+    // Restore the already-published public home at the canonical root.
+    // /welcome remains the sign-in door, and /control-room/ remains
+    // protected by the existing founder-session and Access controls.
+    if (requestUrl.pathname === '/' && STATIC_METHODS.has(request.method)) {
+      return env.ASSETS.fetch(request);
     }
 
     // The Pages asset layer canonicalizes /work.html -> /work with a 308,

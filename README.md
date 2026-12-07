@@ -1087,6 +1087,10 @@ The separately hosted ChatGPT Site may read only explicitly scoped public/custom
 `src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
 The source adds a private enrollment and evidence feed, with delivery disabled by default. Database migration, exact-head CI, independent review, authorized deployment, and witnessed device receipt remain distinct gates. See [activation runbook](docs/FOUNDER_SUCCESS_NOTIFICATIONS.md).
 
+## November 21, 2026 — Git CI security baseline (candidate)
+
+FCR's main CI and Playwright workflows now propose a pre-checkout bootstrap that builds upstream Git 2.56.1 from the official kernel.org source tarball, verifies its pinned SHA-256, and fails unless the active Git executable reports exactly 2.56.1. The exact-base preflight runner installs the verified Git before its history checkout and subsequent base-ref fetch. This covers only the two named workflows in PR #1161; it is not evidence that every FCR workflow, another repository, a local device, a self-hosted runner, a container, or a bundled Git copy is patched. The change remains unmerged until exact-head CI and Playwright proof pass.
+
 ## PR #1029 adapter refresh disposition
 
 The October 25 sibling pin refresh is historical and superseded by the newer reviewed adapter heads and contract blobs on main. Its old pins must not replace those current source subjects. Live sibling freshness and runtime compatibility still require independent readback; this conflict resolution grants no execution, merge, or deployment authority.
