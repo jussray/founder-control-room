@@ -997,7 +997,7 @@ The founder-only Control Room now has source candidates for a Playwright journey
 
 Native Facebook Page text support is implemented in the first-party content path. It remains unactivated until account identity and permissions are verified and a destination-native receipt is observed; source code and tests do not establish a connected Page or live post. Media publishing is not supported.
 
-Source-pin refresh: Se’kret Bip main `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief main `f3e66f60e12804e616b4b0cd718194792b741725` were inspected on 2026-11-25. All seven Bip and five Chief required contract blob SHAs match their existing audited values exactly. This preserves the preview-only contract; any later contract blob drift must fail closed. No runtime, merge, deployment, publication or provider-write authority is established by this source comparison.
+Source-pin refresh: Se’kret Bip main `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief main `4813a667e0c6566f52eb27afdaa2e71395ac3c1a` was inspected on 2026-12-07. All five required Chief contract blobs were fetched from that exact head and match the existing audited blob SHAs exactly: capability plan, capability registry, merge intent, pair contract, and capability-plan Playwright proof. This updates only the source evidence identity; it does not establish a new runtime, deployment, MCP, merge, publication or provider-write proof. The adapter remains preview-only and must fail closed on any later head or contract-blob drift.
 
 
 ### JussPay commerce observations (source candidate)
