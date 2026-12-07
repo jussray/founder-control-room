@@ -336,11 +336,23 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public vs private FCR front door (#1002)
 
 FCR's public homepage, legitimate customer signup and public product discovery must remain available without a founder session. Founder Control Room, privileged bridge/API and admin operations must remain behind both Cloudflare Access policy and application identity checks. A public Site resource token is not interchangeable with founder authentication. Deployment and Access provider state require independent exact-live checks.
+## Git security baseline
+
+When changing GitHub Actions workflows, inventory the Git client used before the first checkout. For the six November 2026 Git CVEs, use a verified upstream fixed release or vendor package with explicit advisory evidence; a routine package upgrade is not sufficient proof. FCR PR #1161 proposes checksum-verified upstream Git 2.56.1 for its main CI and Playwright workflows only. Treat all other workflows, repositories, self-hosted runners, containers, local devices, and bundled Git copies as unknown until separately verified.
 
 ### Shared agent stale-base recovery
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 This applies to ChatGPT, Codex, Claude, Perplexity, and any connected implementation agent under its own capability and authority limits. No provider installation or runtime enforcement outside this repository is implied.
+
+## Codex repair evidence lane
+
+For the isolated FCR repair pilot, distinguish provider-observed finding, proposed mission, local regression result, archive integrity, independent exact-head review, Council outcome and current founder approval. Never promote a prepared Council input or a successful branch test into release authority. Resolve live main for the pilot diagnostic run; retain existing main push and PR comparison rules. Use deterministic evidence checks before additional model calls.
+
+Codex default-branch dispatch now records an explicit execution hold. Candidate execution must use a separately verified isolation boundary before live repair can proceed; never substitute a successful intake receipt for execution evidence.
+
+Codex-source proposal missions are explicitly held at the generic Council log/run, proof gate, execute and patch routes. The source discriminator is read from the stored policy, not caller input or apparent approval flags. No generic route may promote them while a dedicated independently verified evidence and authority transition is absent. Existing non-Codex mission policy and required merge checks remain unchanged; source tests do not establish deployed enforcement.
+
 
 ## Exact-head required-test execution truth
 
@@ -353,3 +365,7 @@ The execution report is evidence only. It does not grant founder approval, merge
 Treat Launch72 signed receipts as authenticated envelopes, never as self-proving provider truth. Accept only the reviewed repository, exact candidate SHA, allowed receipt kind, bounded freshness, and `release_authorized:false` payload under a separately provisioned trusted public key. Preserve `promotionAuthorized:false` and `providerEvidenceIndependentlyVerified:false`; then independently observe the applicable GitHub, provider/runtime, review, and founder-authority gates before any promotion claim or mutation.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### Required last-known canon regression
+
+Agents must preserve the `Verify last-known canon reducer on exact head` step in the load-bearing `Test` job of `.github/workflows/ci.yml`. Execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` on the exact candidate; failure blocks Required Gate. Keep historical last-known evidence separate from fresh live evidence. Never use the historical reducer or a predecessor pass to authorize a current merge, deployment, payment or provider action.

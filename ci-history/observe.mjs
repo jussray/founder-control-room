@@ -2,6 +2,12 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
+const retryableRead = /^(github_transport_unavailable|github_http_50[0234])$/;
+const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch)$/;
+const readFailureCode = error => {
+  const message = error instanceof Error ? error.message : '';
+  return knownReadFailure.test(message) ? message : 'unknown';
+};
 export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
   if (!/^[a-f0-9]{40}$/.test(expectedHead) || !Array.isArray(commits) || commits.at(-1) !== expectedHead || new Set(commits).size !== commits.length || commits.some(s=>!/^[a-f0-9]{40}$/.test(s))) throw new Error('invalid_commit_scope');
   const scope=new Set(commits), unique=new Map(), issues=[...gaps];
@@ -27,7 +33,19 @@ export async function collectHistory({repo,pr,head,get,maxRequests=160,maxCommit
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!Number.isSafeInteger(pr)||pr<1||!/^[a-f0-9]{40}$/.test(head))throw new Error('invalid_observation_scope');
   let calls=0;
   const gaps=[],runs=[],prefix=`/repos/${repo}`;
-  async function read(path){if(++calls>maxRequests)throw new Error('request_budget_exceeded');return get(prefix+path);}
+  async function request(path){
+    if(++calls>maxRequests)throw new Error('request_budget_exceeded');
+    return get(prefix+path);
+  }
+  async function read(path){
+    try{return await request(path);}
+    catch(error){
+      // A single network or server retry; never retry rate limits, denial,
+      // missing evidence or malformed responses. Count both reads.
+      if(calls>=maxRequests||!retryableRead.test(readFailureCode(error)))throw error;
+      return request(path);
+    }
+  }
   const start=await read(`/pulls/${pr}`);
   if(start?.head?.sha!==head)throw new Error('head_mismatch');
   const count=start.commits;
@@ -68,7 +86,10 @@ export async function collectHistory({repo,pr,head,get,maxRequests=160,maxCommit
           break;
         }
       }
-    }catch{gaps.push(`observation_failed:${sha}`);if(calls>maxRequests)break;}
+    }catch(error){
+      gaps.push(`observation_failed:${sha}`,`observation_cause:${readFailureCode(error)}:${sha}`);
+      if(calls>maxRequests)break;
+    }
   }
   // Recheck head independently even when request budget is exhausted.
   const end=await get(`${prefix}/pulls/${pr}`);
@@ -82,9 +103,12 @@ async function main(){
  try{
    if(!GITHUB_TOKEN)throw new Error('missing_read_token');
    receipt=await collectHistory({repo,pr:Number(PR_NUMBER),head,get:async path=>{
-     const response=await globalThis.fetch('https://api.github.com'+path,{headers:{Authorization:'Bearer '+GITHUB_TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:globalThis.AbortSignal.timeout(15000)});
+     let response;
+     try{response=await globalThis.fetch('https://api.github.com'+path,{headers:{Authorization:'Bearer '+GITHUB_TOKEN,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'},redirect:'error',signal:globalThis.AbortSignal.timeout(15000)});}
+     catch{throw new Error('github_transport_unavailable');}
      if(!response.ok)throw new Error('github_http_'+response.status);
-     return response.json();
+     try{return await response.json();}
+     catch{throw new Error('invalid_provider_json');}
    }});
  }catch{
    receipt={contract:'juss/ci-history-observation@v1',head,coverage:'INCOMPLETE',gaps:['collection_failed'],authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};

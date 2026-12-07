@@ -1,5 +1,16 @@
 # Founder Control Room
 
+## Public attribution, licensing and billing
+
+**Public founder attribution:** Juss Rayy · Juss & Co. See the [company website](https://jussco.company) for public business information and licensing inquiries. Do not publish private founder or customer information, credentials, account verification documents, payment details or internal access material.
+
+**Licensing:** First-party source and assets are governed by the proprietary [LICENSE](LICENSE); third-party components and existing applicable permissions retain their own terms. FCR does not own or relicense the independent peer products.
+
+**Payments and access:** Eligible new app subscriptions follow the JussPay approved $1 introductory policy and product-specific renewal terms. A customer subscription grants only its verified customer entitlements, never founder, administrator, repository, spending, merge or deployment authority. Do not infer payment readiness from source, CI or a public front door.
+
+**Presentation:** The front-door and welcome scenery candidate uses full-frame containment, without cropping or stretching original art. Browser and production release evidence remain required.
+
+
 ## Juss & Co native review preflight (candidate source)
 
 The read-only Juss & Co audit accepts an explicit PR number (`node scripts/audit-jussco-rulesets.mjs --read-only --pr <number>`) rather than a historic fixed candidate. It binds the founder's GitHub UI auto-merge selection to the exact open, ready PR head using current queue state and timeline evidence; missing, withdrawn, stale or app-originated signals do not count. The typed provider preflight reports disabled enforcement, redundant native approvals and required-check drift against the founder-only native policy. Neither advisory grants in-app FCR merge authority, changes provider settings, or proves deployment. All required checks and independently enforced protections remain mandatory.
@@ -764,7 +775,7 @@ An exact StoryEngine ref/pin match renews only the peer-identity prerequisite; a
 
 The AI Failure Repair workflow stores its bounded evidence under `.repair/`, a hidden directory. Every `actions/upload-artifact` step that uploads that evidence must explicitly include hidden files; otherwise the upload can fail even when evidence capture succeeded. Artifact transport is part of repair evidence integrity and does not grant merge, deploy, publication, provider, or production authority.
 
-Verified AI Failure Repair drafts that touch payment-related paths or changes, or contain opaque diffs, take a separate review-only route. The failed-main revision's classifier checks the final candidate after the verification suite. The lane saves a SHA-bound review patch and receipt without minting a write token or pushing to main. Normal PR review and founder approval are still required. Neither the patch nor green CI verifies live merchant, product/price/tax, checkout, or fulfillment; those remain separate release evidence. Ordinary non-payment repairs retain their pre-existing route.
+Verified AI Failure Repair drafts that touch payment-related paths or changes, or contain opaque diffs, take a separate review-only route. The failed-main revision's classifier checks the final candidate after the verification suite. The lane saves a SHA-bound review patch and receipt without minting a write token or pushing to main. Normal PR review and founder approval are still required. Neither the patch nor green CI verifies live merchant, product/price/tax, checkout, or fulfillment; those remain separate release evidence. The review-only candidate handoff also applies to ordinary non-payment repairs: the workflow prepares a local commit, patch and SHA-bound receipt without minting a repository write credential or pushing any ref. Import requires an authorized branch, fresh exact-head CI, independent review, Council deliberation and executive approval. The artifact is not proof of remote commit, FCR ingestion, merge or production success.
 
 
 ## Se’kret Bip front-door adapter refresh — October 24, 2026
@@ -1083,6 +1094,10 @@ After the external StoryEngine peer roundtrip, the merge route re-reads both the
 `src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
 The source adds a private enrollment and evidence feed, with delivery disabled by default. Database migration, exact-head CI, independent review, authorized deployment, and witnessed device receipt remain distinct gates. See [activation runbook](docs/FOUNDER_SUCCESS_NOTIFICATIONS.md).
 
+## November 21, 2026 — Git CI security baseline (candidate)
+
+FCR's main CI and Playwright workflows now propose a pre-checkout bootstrap that builds upstream Git 2.56.1 from the official kernel.org source tarball, verifies its pinned SHA-256, and fails unless the active Git executable reports exactly 2.56.1. The exact-base preflight runner installs the verified Git before its history checkout and subsequent base-ref fetch. This covers only the two named workflows in PR #1161; it is not evidence that every FCR workflow, another repository, a local device, a self-hosted runner, a container, or a bundled Git copy is patched. The change remains unmerged until exact-head CI and Playwright proof pass.
+
 ## PR #1029 adapter refresh disposition
 
 The October 25 sibling pin refresh is historical and superseded by the newer reviewed adapter heads and contract blobs on main. Its old pins must not replace those current source subjects. Live sibling freshness and runtime compatibility still require independent readback; this conflict resolution grants no execution, merge, or deployment authority.
@@ -1101,14 +1116,37 @@ CI checks the exact candidate and its current live target base ancestry before s
 
 Rollover generation fence: trusted main binds each graph pass to its event SHA, rechecks that root before each PR and immediately before update-branch, and rechecks after traversal. Root movement or unknown identity stops the pass and cannot be called clear. The partial receipt preserves completed observations. This is not an atomic lock across GitHub writers: provider expected-head CAS and downstream live-base checks remain required, and merge/deploy authority is unchanged.
 
+## Codex review remediation intake (source candidate)
+
+The advisory intake binds submitted Codex inline reviews to the provider-observed bot identity, current same-repository non-draft PR, live main base and exact head. It emits only IDs, SHA-bound request and recurrence fingerprints, and non-authorizing flags. Stale or mismatched reviews are rejected, while a review without inline findings does not request repair. Candidate workflow results are advisory; receipt ingestion, regression reproduction, authorized repair writes, independent review and founder release gates remain separate. This source does not establish a configured or running consumer, replace native Codex review settings, or authorize automatic merges.
+
+The founder-dispatched workflow uses the current main-owned policy to bind one verified inline finding and emits a sanitized execution-hold receipt. Candidate checkout, model execution and candidate regression execution are not permitted on that default-branch workflow until an independently verified isolation boundary is available. The focused patch and regression contracts remain available as offline validation primitives. It grants no remote write, approval, Council decision, merge, or deploy authority. Existing FCR repository verification reservation requires signed default-branch evidence; PR-based intake must not masquerade as that proof. Full exact-head CI and authenticated PR repair proposal ingestion remain separate gates. Token usage is unknown until measured.
+
+The founder-authenticated PR finding proposal route `/projects/:slug/verification/codex-propose-mission` independently reads the exact provider review, inline comment and live refs. It uses the existing mission store for claim-once identity and recurrence hints, never accepts caller-supplied approval, and never writes source or runs Council automatically. The existing mission Council and separate founder approval remain the next gates. No live database write, runtime endpoint, or provider credential adoption is established by this source change.
+
+Focused Codex review repair now requires a provider-bound finding-path digest to match the patched source, rather than accepting any ordinary source file. The isolated repair branch runs the dependency-free intake/scope tests and focused mission proposal tests on relevant pushes; this is not the canonical full CI, independent review or release gate.
+
+Founder-authenticated `/projects/:slug/verification/codex-prepare-council` prepares a two-seat advisory Council input only after re-reading the current FCR mission, exact inline review and the corresponding successful founder-dispatched repair workflow plus unique unexpired SHA-256 artifact metadata. This is a metadata-only witness, not independently verified artifact bytes, a completed Council round, a remote commit, full CI or release authority. Provider invocation remains a separate authorized action through the existing mission Council route.
+
+The archive verifier remains a deterministic Python contract for a future independently isolated repair pipeline. FCR's advisory witness requires successful repair, verify and archive-proof jobs; the current intake-only workflow intentionally cannot satisfy that witness. Synthetic archive tests remain part of the branch contract. Both Codex founder endpoints enforce a shared process-local pre-authentication rate limit; this is not proof of a distributed provider limit.
+
+The isolated Codex repair pilot branch additionally runs the existing canonical CI workflow on push. All four base-dependent gates use live main rather than the previous pilot-branch push to evaluate the full candidate range. Ordinary main and pull-request gates remain unchanged. This branch proof is not independent review, founder approval, a merge or production promotion.
+
+Before initial installation on main, review-event intake checks for the base-owned policy script and records `BLOCKED_BASE_POLICY_NOT_INSTALLED` if absent. The provider read and request-artifact steps are skipped in that case. The successful preflight job indicates a safe hold only; it is not a successful review intake or repair request. Candidate code is never used as a fallback.
+
+## /brokefounder — execution budget and usage audit
+
+The existing standing-command and FCR skill router expose a deterministic-first economy control plus an adaptive budget descriptor on every route. `/brokefounder` recommends no new model passes until a separate budget decision, retains required tests and independent review, and composes with `/ultrathink`, `/devil`, and `/godmode`. It grants no execution or spend authority and does not enforce a provider token cap. The Council run endpoint also returns a non-authorizing usage audit of hash-bound responses in the current transcript, including an interruption when represented. Anthropic uncached input, output and separate cache components are counted once; unavailable, unsupported or invalid counts remain unknown. The audit does not cover prior superseded retries, all providers, account usage, actual cost or measured savings.
+
+The existing founder-only Council run endpoint enforces `/brokefounder` as a zero-new-model-pass hold before constructing any provider adapters. `FCR_COUNCIL_MAX_NEW_MODEL_PASSES` is an optional server-owned integer ceiling for a single request, bounded by supported peer count; malformed values fail closed. A budget hold returns non-success status and does not reserve or execute a Council round. This is a seat-count constraint, not a hard provider token or cost limit, account-wide budget, or permission to execute within-budget requests. Normal authority and evidence gates remain separate.
+
 ## December 3, 2026 — Bip adapter evidence refresh (candidate)
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
 
+Codex-source proposal missions are explicitly held at the generic Council log/run, proof gate, execute and patch routes. The source discriminator is read from the stored policy, not caller input or apparent approval flags. No generic route may promote them while a dedicated independently verified evidence and authority transition is absent. Existing non-Codex mission policy and required merge checks remain unchanged; source tests do not establish deployed enforcement.
 
-### December 4, 2026 — StoryEngine peer reconciliation
-
-The December 4 candidate selected StoryEngine `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on `refs/heads/main`, observed 82 commits ahead and zero behind the previous pin. Five retrieved StoryEngine push workflows passed. Fresh FCR exact-head federation and browser evidence is required; neither pin alignment nor predecessor CI authorizes merge or production deployment.
+The separate Codex synthetic isolation proof exercises Linux user, mount, PID and network namespaces, a synthetic chroot, read-only policy bind mount, capability removal, no-new-privileges, and parent/child fixture readback. It runs with read-only repository permissions and no model secrets. The candidate-owned diagnostic is not a trusted execution receipt; it cannot release the default-branch intake hold, execute a repair candidate, authorize Council, merge, or prove production isolation. Unsupported runner capability fails the diagnostic without an insecure fallback.
 
 ## December 4, 2026 — JPromptOS distribution review (candidate)
 
@@ -1132,6 +1170,10 @@ The Founder Control Room SYNC bridge treats telemetry as current evidence only w
 
 A measured zero is still evidence and must render as `0`; it must not be conflated with unavailable telemetry. When refresh fails, the browser clears previously rendered counts, runtime identity, continuity markers, and event evidence instead of retaining stale state. These are source/runtime-boundary requirements only: repository code and CI do not prove the live SYNC provider, current runtime, or deployment identity.
 
+## December 5, 2026 — Bip Parent Side adapter pin refresh
+
+src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
+
 ## Launch72 signed-evidence boundary
 
 Launch72 receipts are review inputs only. FCR accepts one only when its Ed25519 signature, repository, exact 40-character candidate SHA, receipt kind, freshness window, and explicit `release_authorized:false` contract validate against a separately provisioned trusted public key. A valid signature authenticates the envelope; it does **not** independently verify the provider evidence named inside it and does not grant merge, deployment, publication, payment, or release authority.
@@ -1150,4 +1192,26 @@ The command is explicitly registered in the FCR standing-command registry and re
 
 ### December 6, 2026 — merge-freshness candidate refresh
 
-The candidate now pins StoryEngine `c811f4140ab2072a09f84d75f36230013f0d9000` on canonical main, 19 commits ahead and zero behind the December 4 candidate. Eight retrieved peer push workflows succeeded; PR Continuity failed. This is a source selector, not release proof. Fresh FCR federation, review and browser evidence remain required.
+The December 6 candidate pinned StoryEngine `c811f4140ab2072a09f84d75f36230013f0d9000` on canonical main, 19 commits ahead and zero behind the December 4 candidate. Eight retrieved peer push workflows succeeded; PR Continuity failed. This is a source selector, not release proof. Fresh FCR federation, review and browser evidence remain required.
+
+## Last-known canon regression in required CI
+
+The load-bearing `Test` job in `.github/workflows/ci.yml` executes `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` after exact-head checkout. This separately exercises the historical canon reducer, including invalid timestamps, receipt replay, chain integrity and scoped authorization. A reducer pass is not current runtime proof, signed synchronization, database persistence or permission to merge or deploy. Preserve the failed and successor CI receipts independently.
+
+GoalFix distinguishes cancelled exact-head verification from confirmed failure. Cancellation is unresolved evidence requiring reacquisition, not evidence authorizing a source repair. A real failed check remains actionable, and existing write and release approval controls remain unchanged.
+
+### Cloudflare provider readback before external state proof (#985)
+
+Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers, deployed code identity or required GitHub check contexts require independent read-only provider readback at the exact target revision. A repository file, job attempt, submitted API call or exit status is not itself live-runtime verification. This source change keeps the existing event triggers and does not enable a new recurring schedule. No Cloudflare write or production deploy is authorized.
+
+## PR #959 — credential audit receipt reconciliation
+
+The earlier credential-audit proposal is superseded at source by the existing Deploy authority-gate upload step, its production Worker secret preflight regression contract, and the current Documentation Truth receipt. Preserve the pinned action, per-run artifact identity, `if: always()`, names-only payload boundary and 90-day retention. This disposition does not assert that a new production run uploaded a receipt, that credentials are valid, or that a release is authorized.
+
+### December 4, 2026 — StoryEngine peer reconciliation
+
+The December 4 candidate selected StoryEngine `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on `refs/heads/main`, observed 82 commits ahead and zero behind the previous pin. Five retrieved StoryEngine push workflows passed. Fresh FCR exact-head federation and browser evidence is required; neither pin alignment nor predecessor CI authorizes merge or production deployment.
+
+### December 7, 2026 — merge-freshness reconciliation
+
+The reconciled candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760` on `refs/heads/main`, independently observed 18 commits ahead and zero behind the preceding candidate. Five retrieved push workflows succeeded; PR Continuity failed. Require new exact-head federation, review, and browser proof and repair the peer continuity failure before release. Neither historical green nor this pin authorizes merge or deployment.
