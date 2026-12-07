@@ -60,3 +60,42 @@ test('stable unique pages preserve observed scope',async()=>{
  assert.equal(result.commits[0].runAttempts.length,101);
  assert.equal(result.authorizesMerge,false);
 });
+
+function singleCommitFixture(readRuns) {
+  return collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:1};
+    if(path.includes('/commits?'))return [{sha:head}];
+    return readRuns();
+  }});
+}
+test('one transient provider failure is retried within the observation budget',async()=>{
+  let calls=0;
+  const result=await singleCommitFixture(()=>{
+    if(++calls===1)throw new Error('github_http_503');
+    return {total_count:1,workflow_runs:[row(1)]};
+  });
+  assert.equal(calls,2);
+  assert.equal(result.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(result.authorizesMerge,false);
+});
+test('rate-limit responses are not retried and raw provider messages stay out of receipts',async()=>{
+  let calls=0;
+  const rate=await singleCommitFixture(()=>{calls++;throw new Error('github_http_429');});
+  assert.equal(calls,1);
+  assert.equal(rate.coverage,'INCOMPLETE');
+  assert.ok(rate.gaps.includes(`observation_cause:github_http_429:${head}`));
+  const raw=await singleCommitFixture(()=>{throw new Error('synthetic sensitive provider response');});
+  assert.equal(raw.coverage,'INCOMPLETE');
+  assert.ok(raw.gaps.includes(`observation_cause:unknown:${head}`));
+  assert.doesNotMatch(JSON.stringify(raw),/synthetic sensitive/);
+});
+test('a repeated transport failure stays incomplete and cannot authorize anything',async()=>{
+  let calls=0;
+  const result=await singleCommitFixture(()=>{calls++;throw new Error('github_transport_unavailable');});
+  assert.equal(calls,2);
+  assert.equal(result.coverage,'INCOMPLETE');
+  assert.ok(result.gaps.includes(`observation_cause:github_transport_unavailable:${head}`));
+  assert.equal(result.authorizesMerge,false);
+  assert.equal(result.authorizesDeployment,false);
+  assert.equal(result.productionReadinessProven,false);
+});
