@@ -32,6 +32,9 @@ export interface ControlRoomWorkerEnv {
   FCR_EMAIL_FROM: string;
   /** Private same-account RPC binding to Chief AI's evidence-only entrypoint. */
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
+  /** Optional read-only paired workstation MCP endpoint and bearer credential. */
+  MCP_REMOTE_DESKTOP_COMMANDER_URL?: string;
+  MCP_REMOTE_DESKTOP_COMMANDER_TOKEN?: string;
   /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
   TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
   FCR_V10_CAPABILITY_PLAN_CONTRACT: string;
