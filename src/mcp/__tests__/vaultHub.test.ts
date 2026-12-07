@@ -246,3 +246,139 @@ describe("Connection Vault-backed MCP runtime", () => {
     });
   });
 });
+
+describe("Remote Desktop Commander through the FCR evidence hub", () => {
+  const remoteEnv: NodeJS.ProcessEnv = {
+    NODE_ENV: "test",
+    MCP_REMOTE_DESKTOP_COMMANDER_URL: "https://mcp.desktopcommander.app/mcp",
+    MCP_REMOTE_DESKTOP_COMMANDER_TOKEN: "test-only-remote-token",
+  };
+
+  it("discovers, invokes, and records a successful read-only workstation call", async () => {
+    const methods: string[] = [];
+    const authorizationHeaders: string[] = [];
+    const fetchMock = vi.fn(async (_input: unknown, init?: RequestInit) => {
+      const body = JSON.parse(String(init?.body ?? "{}")) as {
+        id?: string;
+        method?: string;
+      };
+      methods.push(body.method ?? "");
+      const headers = init?.headers as Record<string, string> | undefined;
+      authorizationHeaders.push(headers?.authorization ?? "");
+
+      if (body.method === "notifications/initialized") {
+        return new Response(null, { status: 202 });
+      }
+      if (body.method === "initialize") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            protocolVersion: "2025-06-18",
+            capabilities: { tools: {} },
+            serverInfo: { name: "desktop-commander", version: "test" },
+          },
+        });
+      }
+      if (body.method === "tools/list") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            tools: [{
+              name: "list_directory",
+              description: "Read-only directory listing",
+              inputSchema: { type: "object" },
+            }],
+          },
+        });
+      }
+      if (body.method === "tools/call") {
+        return Response.json({
+          jsonrpc: "2.0",
+          id: body.id,
+          result: {
+            isError: false,
+            content: [{ type: "text", text: "src\\npackage.json" }],
+          },
+        });
+      }
+      return new Response("unexpected MCP method", { status: 500 });
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const hub = await hubForMcpProject(
+        "remote-desktop-commander",
+        "founder-control-room",
+        { env: remoteEnv },
+      );
+      const result = await hub.invoke({
+        serverId: "remote-desktop-commander",
+        projectId: "founder-control-room",
+        toolName: "list_directory",
+        arguments: { path: "/workspace/founder-control-room" },
+      });
+
+      expect(result.policy).toMatchObject({ decision: "allow", risk: "read" });
+      expect(result.result).toMatchObject({ isError: false });
+      expect(methods).toEqual([
+        "initialize",
+        "notifications/initialized",
+        "tools/list",
+        "tools/call",
+      ]);
+      expect(authorizationHeaders).toContain("Bearer test-only-remote-token");
+
+      const evidence = database.mcp_tool_calls.at(-1);
+      expect(evidence).toMatchObject({
+        project_id: PROJECT_ID,
+        server_id: "remote-desktop-commander",
+        tool_name: "list_directory",
+        policy_decision: "allow",
+        status: "passed",
+        request_summary: {
+          argumentKeys: ["path"],
+          hasMission: false,
+          hasApproval: false,
+        },
+      });
+      expect(evidence?.response_summary).toMatchObject({ type: "object" });
+      expect(JSON.stringify(evidence)).not.toContain("src\\npackage.json");
+      expect(JSON.stringify(evidence)).not.toContain("test-only-remote-token");
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it("records and blocks a workstation mutation before any provider request", async () => {
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+
+    try {
+      const hub = await hubForMcpProject(
+        "remote-desktop-commander",
+        "founder-control-room",
+        { env: remoteEnv },
+      );
+
+      await expect(hub.invoke({
+        serverId: "remote-desktop-commander",
+        projectId: "founder-control-room",
+        toolName: "write_file",
+        arguments: { path: "/workspace/README.md", content: "not allowed" },
+      })).rejects.toThrow(/MCP invocation blocked/);
+
+      expect(fetchMock).not.toHaveBeenCalled();
+      expect(database.mcp_tool_calls.at(-1)).toMatchObject({
+        server_id: "remote-desktop-commander",
+        tool_name: "write_file",
+        policy_decision: "deny",
+        status: "blocked",
+      });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
