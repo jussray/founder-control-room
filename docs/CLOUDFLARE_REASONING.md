@@ -424,3 +424,8 @@ Cloudflare binding names, secret presence, scheduled handler, version/Worker ide
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+## SignalLoop ingress secret boundary
+
+`SIGNAL_LOOP_FCR_INGRESS_TOKEN` is an optional server-held secret for the FCR review-only SignalLoop intake. It belongs in the Worker secret registry, never in `[vars]`, and must not be reused as `FOUNDER_SIGNAL_ENGINE_MCP_TOKEN`. The Cloudflare Worker entry point passes this optional binding explicitly into the Express route; it is not read from `process.env`. When absent, the route returns a closed configuration response and the SignalLoop UI does not expose its handoff action. The ingress stores only an unassigned `DRAFT`; it does not grant Buffer, scheduling, publishing, merge, or deployment authority. A source declaration is not proof of a deployed secret or live request/receipt.

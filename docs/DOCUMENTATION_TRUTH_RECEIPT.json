@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof. Distinguish cancelled GoalFix checks from confirmed failures.",
+  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof. Distinguish cancelled GoalFix checks from confirmed failures. SignalLoop review-only intake uses an optional server-held token and remains dark until separately provisioned; it grants no provider authority.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -32,7 +32,8 @@
         "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
         "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
         "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority.",
-        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation."
+        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation.",
+        "`wrangler.worker.toml [secrets].optional` declares `SIGNAL_LOOP_FCR_INGRESS_TOKEN` only as an optional server-held credential for SignalLoop review-only intake; `src/worker/cf-entry.ts` passes it explicitly to the route, absence keeps the route dark without blocking Worker boot, and the token is never a public `[vars]` value, a boot-required secret, or a substitute for FSE MCP authority. The intake stores only an unassigned `DRAFT` and never schedules or publishes. Source configuration is not proof of a provisioned secret or live deployed receipt."
       ]
     },
     {

@@ -1206,3 +1206,8 @@ The earlier credential-audit proposal is superseded at source by the existing De
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+## SignalLoop review-only intake
+
+FCR accepts the SignalLoop `signalloop/fcr-buffer-review-handoff@v1` envelope only through the dedicated `SIGNAL_LOOP_FCR_INGRESS_TOKEN` Worker secret. The token is optional and is never a boot requirement or a replacement for the FSE MCP credential. The ingress independently verifies a founder-owned public GitHub commit, applies FCR's own text/channel checks, and stores an unassigned `DRAFT` in `content_queue`. The row has no provider account or approval. It does not create a Buffer draft, schedule, or publish. Account assignment and a fresh FCR founder approval remain separate gates. Source configuration and passing tests do not prove the optional secret is installed or the deployed Worker route is active.

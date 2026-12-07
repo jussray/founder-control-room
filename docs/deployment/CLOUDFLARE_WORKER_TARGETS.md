@@ -380,3 +380,8 @@ Deploying this source does not prove the SYNC service is current or healthy. Pro
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+## Optional SignalLoop review intake
+
+The `founder-control-room` Worker may carry `SIGNAL_LOOP_FCR_INGRESS_TOKEN` as an optional feature secret. Keep it in `wrangler.worker.toml [secrets].optional`, outside `[vars]` and `[secrets].required`. `src/worker/cf-entry.ts` passes the binding explicitly to the Express server. Missing configuration must keep the endpoint dark without affecting Worker boot. Provision the same random 32+ character value in SignalLoop as `FCR_HANDOFF_TOKEN`; do not reuse the FSE MCP token. The route verifies exact public source evidence and writes only an unassigned FCR `DRAFT`. It never calls Buffer or grants publication authority. Deployment, secret presence, and successful runtime receipt require separate proof.
