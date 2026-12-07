@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const MAIN_REF = 'refs/heads/main';
@@ -220,24 +220,26 @@ export function classifyMainReleaseProvenance({
   return { ok: false, reason: 'direct_or_unproven_main_commit', targetSha: target };
 }
 
+function readJsonInput(fileEnvName, inlineEnvName) {
+  try {
+    const filePath = process.env[fileEnvName]?.trim();
+    const source = filePath
+      ? readFileSync(filePath, 'utf8')
+      : process.env[inlineEnvName] || 'null';
+    return JSON.parse(source);
+  } catch {
+    return null;
+  }
+}
+
 function cli() {
   const targetSha = process.env.TARGET_SHA;
   const currentMainSha = process.env.CURRENT_MAIN_SHA;
   const terminalRatifiedTip = process.env.TERMINAL_RATIFIED_TIP?.trim() || null;
-  let associatedPulls;
-  let successorCommits = null;
-  try {
-    associatedPulls = JSON.parse(process.env.ASSOCIATED_PULLS_JSON || 'null');
-  } catch {
-    associatedPulls = null;
-  }
-  if (terminalRatifiedTip !== null) {
-    try {
-      successorCommits = JSON.parse(process.env.SUCCESSOR_COMMITS_JSON || 'null');
-    } catch {
-      successorCommits = null;
-    }
-  }
+  const associatedPulls = readJsonInput('ASSOCIATED_PULLS_PATH', 'ASSOCIATED_PULLS_JSON');
+  const successorCommits = terminalRatifiedTip !== null
+    ? readJsonInput('SUCCESSOR_COMMITS_PATH', 'SUCCESSOR_COMMITS_JSON')
+    : null;
 
   const result = classifyMainReleaseProvenance({
     targetSha,
