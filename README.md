@@ -1176,3 +1176,11 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
 
 GoalFix distinguishes cancelled exact-head verification from confirmed failure. Cancellation is unresolved evidence requiring reacquisition, not evidence authorizing a source repair. A real failed check remains actionable, and existing write and release approval controls remain unchanged.
+
+### Cloudflare provider readback before external state proof (#985)
+
+Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers, deployed code identity or required GitHub check contexts require independent read-only provider readback at the exact target revision. A repository file, job attempt, submitted API call or exit status is not itself live-runtime verification. This source change keeps the existing event triggers and does not enable a new recurring schedule. No Cloudflare write or production deploy is authorized.
+
+## PR #959 — credential audit receipt reconciliation
+
+The earlier credential-audit proposal is superseded at source by the existing Deploy authority-gate upload step, its production Worker secret preflight regression contract, and the current Documentation Truth receipt. Preserve the pinned action, per-run artifact identity, `if: always()`, names-only payload boundary and 90-day retention. This disposition does not assert that a new production run uploaded a receipt, that credentials are valid, or that a release is authorized.
