@@ -1,4 +1,4 @@
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const MAIN_REF = 'refs/heads/main';
@@ -227,13 +227,17 @@ function cli() {
   let associatedPulls;
   let successorCommits = null;
   try {
-    associatedPulls = JSON.parse(process.env.ASSOCIATED_PULLS_JSON || 'null');
+    associatedPulls = JSON.parse(process.env.ASSOCIATED_PULLS_FILE !== undefined
+      ? readFileSync(process.env.ASSOCIATED_PULLS_FILE, 'utf8')
+      : (process.env.ASSOCIATED_PULLS_JSON || 'null'));
   } catch {
     associatedPulls = null;
   }
   if (terminalRatifiedTip !== null) {
     try {
-      successorCommits = JSON.parse(process.env.SUCCESSOR_COMMITS_JSON || 'null');
+      successorCommits = JSON.parse(process.env.SUCCESSOR_COMMITS_FILE !== undefined
+        ? readFileSync(process.env.SUCCESSOR_COMMITS_FILE, 'utf8')
+        : (process.env.SUCCESSOR_COMMITS_JSON || 'null'));
     } catch {
       successorCommits = null;
     }
