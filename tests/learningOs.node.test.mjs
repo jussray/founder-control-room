@@ -1,8 +1,21 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {
-  LEARNING_OS_CONTRACT, beginLearningStudy, readLearningStudy, advanceLearningStudy,
-} from '../src/learning-os/learningOs.ts';
+import { registerHooks } from 'node:module';
+
+// The production import names emitted JavaScript. This no-build suite loads the
+// exact checked-out TypeScript instead. Limit resolution to this one source edge.
+const learningSource = new URL('../src/learning-os/learningOs.ts', import.meta.url);
+const hook = registerHooks({
+  resolve(specifier, context, nextResolve) {
+    if (context.parentURL === learningSource.href &&
+        specifier === '../founder-os-lab/outcomeObservation.js') {
+      return nextResolve('../founder-os-lab/outcomeObservation.ts', context);
+    }
+    return nextResolve(specifier, context);
+  },
+});
+const { LEARNING_OS_CONTRACT, beginLearningStudy, readLearningStudy, advanceLearningStudy } =
+  await import(learningSource.href).finally(() => hook.deregister());
 
 const RECEIPT_A = 'fcr-conveyor-receipt-v3:' + 'a'.repeat(64);
 const RECEIPT_B = 'fcr-conveyor-receipt-v3:' + 'b'.repeat(64);

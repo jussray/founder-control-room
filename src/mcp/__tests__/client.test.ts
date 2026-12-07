@@ -75,6 +75,20 @@ beforeAll(async () => {
     }
 
     if (body.method === "tools/call") {
+      if (body.params?.name === "search_failure") {
+        res.end(JSON.stringify({
+          jsonrpc: "2.0", id: body.id,
+          result: { isError: true, content: [{ type: "text", text: "private provider detail" }] },
+        }));
+        return;
+      }
+      if (body.params?.name === "search_success") {
+        res.end(JSON.stringify({
+          jsonrpc: "2.0", id: body.id,
+          result: { isError: false, content: [{ type: "text", text: "ok" }] },
+        }));
+        return;
+      }
       if (body.params?.name === "oversized") {
         res.write(`{"jsonrpc":"2.0","id":"${body.id}","result":{"text":"`);
         for (let index = 0; index < 17; index += 1) {
@@ -156,5 +170,16 @@ describe("McpHttpClient", () => {
     await expect(client().callTool("oversized", {})).rejects.toThrow(
       /MCP response exceeded 1000000 bytes/,
     );
+  });
+});
+
+describe("MCP tool-level result status", () => {
+  it("rejects an HTTP-success tool failure without exposing provider content", async () => {
+    await expect(client().callTool("search_failure", {})).rejects.toThrow(/^MCP test tool reported error$/);
+  });
+  it("preserves a successful tool result with an explicit false error flag", async () => {
+    await expect(client().callTool("search_success", {})).resolves.toEqual({
+      isError: false, content: [{ type: "text", text: "ok" }],
+    });
   });
 });
