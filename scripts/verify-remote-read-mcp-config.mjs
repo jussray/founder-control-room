@@ -27,6 +27,8 @@ const workerSecretRegistry = parseWranglerSecretRegistry(wrangler);
 const docs = read('docs/MCP_STACK.md');
 const remoteRoute = read('src/http/routes/remoteReadMcp.ts');
 const mcpRouter = read('src/http/routes/mcp.ts');
+const workerHandler = read('src/worker/handler.ts');
+const workerEntry = read('src/worker/cf-entry.ts');
 const portfolio = read('src/config/portfolio.ts');
 const portfolioMcp = read('src/mcp/portfolioRegistry.ts');
 const activePortfolioSlugs = slugsFromConst(portfolio, 'PORTFOLIO_PROJECTS');
@@ -54,8 +56,11 @@ assert(
 );
 assert(
   workerSecretRegistry.optional.includes('FCR_TRUTH_COMPASS_READ_TOKEN'),
-  workerSecretRegistry.optional.includes('FCR_SOLCONTINUITY_READ_TOKEN'),
   'Truth Compass must use a dedicated optional static read credential',
+);
+assert(
+  workerSecretRegistry.optional.includes('FCR_SOLCONTINUITY_READ_TOKEN'),
+  'SolContinuity must use a dedicated optional static read credential',
 );
 assert(
   !workerSecretRegistry.required.includes('FCR_REMOTE_MCP_READ_TOKEN'),
@@ -104,11 +109,15 @@ for (const requiredMcpRouterFragment of [
   '.join(",")',
   '...process.env',
   'FCR_REMOTE_MCP_READ_PROJECTS: portfolioRemoteReadScope',
-  'projectSlug === "truth-compass"',
-  'process.env.FCR_TRUTH_COMPASS_READ_TOKEN',
-  'projectSlug === "solcontinuity"',
-  'process.env.FCR_SOLCONTINUITY_READ_TOKEN',
-  'FCR_REMOTE_MCP_READ_TOKEN: projectReadToken ?? ""',
+  'function projectBridgeHandler',
+  'req.app?.locals',
+  'fcrTruthCompassReadToken',
+  'fcrSolContinuityReadToken',
+  'FCR_TRUTH_COMPASS_READ_TOKEN',
+  'FCR_SOLCONTINUITY_READ_TOKEN',
+  'hasWorkerBinding',
+  'FCR_REMOTE_MCP_READ_PROJECTS: projectSlug',
+  'FCR_REMOTE_MCP_READ_TOKEN: configuredToken',
   'createRemoteReadMcpHandler({',
   'authMode: "oauth"',
   'authMode: "static"',
@@ -116,7 +125,27 @@ for (const requiredMcpRouterFragment of [
 ]) {
   assert(
     mcpRouter.includes(requiredMcpRouterFragment),
-    `MCP router must derive server scope from PORTFOLIO_PROJECTS: missing ${requiredMcpRouterFragment}`,
+    `MCP router must derive project credentials and scope from Worker bindings: missing ${requiredMcpRouterFragment}`,
+  );
+}
+for (const requiredWorkerBinding of [
+  'FCR_TRUTH_COMPASS_READ_TOKEN?: string',
+  'FCR_SOLCONTINUITY_READ_TOKEN?: string',
+]) {
+  assert(
+    workerHandler.includes(requiredWorkerBinding),
+    `Worker environment must type the optional project credential: missing ${requiredWorkerBinding}`,
+  );
+}
+for (const requiredWorkerInjection of [
+  'env.FCR_TRUTH_COMPASS_READ_TOKEN',
+  'env.FCR_SOLCONTINUITY_READ_TOKEN',
+  'app.locals.fcrTruthCompassReadToken',
+  'app.locals.fcrSolContinuityReadToken',
+]) {
+  assert(
+    workerEntry.includes(requiredWorkerInjection),
+    `Cloudflare entry must inject the project credential into Express locals: missing ${requiredWorkerInjection}`,
   );
 }
 
