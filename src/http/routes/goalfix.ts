@@ -132,7 +132,7 @@ function normalizeSignalName(value?: string): string {
 
 function liveAttemptResult(status: VerificationSignal['status']): GoalfixAttempt['result'] {
   if (status === 'passed') return 'passed';
-  if (status === 'failed' || status === 'cancelled') return 'failed';
+  if (status === 'failed') return 'failed';
   return 'incomplete';
 }
 

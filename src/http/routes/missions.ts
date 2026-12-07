@@ -9,7 +9,11 @@
  */
 
 import { Router } from 'express';
-import { runCouncilRound, type CouncilConversationRow } from '../../lib/councilRound.js';
+import { isCodexProposalHeld, CODEX_PROPOSAL_HOLD } from '../../review/codexRepairProposal.js';
+import { routeFcrStandingCommands } from '../../lib/fcrStandingCommandRegistry.js';
+import { evaluateCouncilCallBudget, planFounderExecutionBudget } from '../../lib/founderExecutionBudget.js';
+import { runCouncilRound, auditCouncilTranscriptUsage, type CouncilConversationRow } from '../../lib/councilRound.js';
+import { validateVoiceCouncilIntent, type VoiceCouncilIntent } from '../../lib/voiceCouncilIntent.js';
 import { OPERATOR_RELAY_PEERS } from '../../lib/operatorRelayConstants.js';
 import { createServerOperatorRelayAdapters } from '../../lib/operatorRelayModelProviders.js';
 import type { RelayCapability, RelayOperatorId, RelaySensitivity } from '../../lib/operatorRelay.js';
@@ -27,11 +31,18 @@ const DEFAULT_COUNCIL_PARTICIPANTS: readonly RelayOperatorId[] = ['codex', 'clau
 interface MissionRow {
   id: string;
   project_id: string;
+  policy_snapshot?: unknown;
 }
 
-async function findMission(missionId: string): Promise<MissionRow | null> {
-  const { data } = await supabase.from('missions').select('id, project_id').eq('id', missionId).maybeSingle();
-  return data ?? null;
+async function findMission(missionId: string, includePolicy = false): Promise<MissionRow | null> {
+  // Keep each PostgREST projection a single literal so the typed select
+  // parser does not receive a union of incompatible column expressions.
+  if (includePolicy) {
+    const { data, error } = await supabase.from('missions').select('id, project_id, policy_snapshot').eq('id', missionId).maybeSingle();
+    return error ? null : data ?? null;
+  }
+  const { data, error } = await supabase.from('missions').select('id, project_id').eq('id', missionId).maybeSingle();
+  return error ? null : data ?? null;
 }
 
 async function missionExists(missionId: string): Promise<boolean> {
@@ -108,7 +119,9 @@ missionsRouter.post('/:missionId/council', async (req: FounderRequest, res) => {
     return res.status(400).json({ error: 'participants must be a non-empty array of strings' });
   }
 
-  if (!(await missionExists(missionId))) return res.status(404).json({ error: 'Mission not found' });
+  const mission = await findMission(missionId, true);
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  if (isCodexProposalHeld(mission.policy_snapshot)) return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
   const round = typeof body['round'] === 'number' ? body['round'] : await nextCouncilRound(missionId);
 
   const { data: conversation, error } = await supabase
@@ -139,8 +152,18 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
   const { missionId } = req.params;
   const body = req.body as Record<string, unknown>;
 
-  const goal = typeof body['goal'] === 'string' ? body['goal'].trim() : '';
-  const seed = typeof body['seed'] === 'string' ? body['seed'].trim() : goal;
+  // Voice is untrusted intent, never an approval or execution grant.
+  const voiceResult = body['voiceIntent'] === undefined ? null : validateVoiceCouncilIntent(body['voiceIntent']);
+  if (voiceResult && !voiceResult.valid) {
+    return res.status(400).json({ error: 'invalid voice council intent', details: voiceResult.errors });
+  }
+  const voiceIntent = voiceResult?.valid ? body['voiceIntent'] as VoiceCouncilIntent : null;
+  if (voiceIntent && (body['seed'] !== undefined || body['goal'] !== undefined && body['goal'] !== voiceIntent.goal ||
+      body['capability'] !== undefined && body['capability'] !== 'propose')) {
+    return res.status(400).json({ error: 'voice intent cannot override its bound goal, seed, or advisory capability' });
+  }
+  const goal = voiceIntent?.goal ?? (typeof body['goal'] === 'string' ? body['goal'].trim() : '');
+  const seed = voiceIntent?.councilQuestion ?? (typeof body['seed'] === 'string' ? body['seed'].trim() : goal);
   if (!goal || goal.length > 4_000) return res.status(400).json({ error: 'goal must be 1..4000 characters' });
   if (!seed || seed.length > 12_000) return res.status(400).json({ error: 'seed must be 1..12000 characters' });
 
@@ -159,7 +182,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
     return res.status(400).json({ error: 'participants cannot contain duplicates' });
   }
 
-  const capability = body['capability'] === undefined ? 'propose' : body['capability'];
+  const capability = voiceIntent ? 'propose' : body['capability'] === undefined ? 'propose' : body['capability'];
   if (typeof capability !== 'string' || !RELAY_CAPABILITIES.has(capability as RelayCapability)) {
     return res.status(400).json({ error: 'capability is unsupported' });
   }
@@ -169,7 +192,20 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
     return res.status(400).json({ error: 'sensitivity must be public or internal for live Council relay' });
   }
 
-  if (!(await missionExists(missionId))) return res.status(404).json({ error: 'Mission not found' });
+  const mission = await findMission(missionId, true);
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  if (isCodexProposalHeld(mission.policy_snapshot)) return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
+
+  // The founder's explicit economy request and the server-owned ceiling are
+  // evaluated before constructing any provider adapters or reserving a round.
+  const commandIds = routeFcrStandingCommands(goal, 'review').explicitCommandIds;
+  const budget = evaluateCouncilCallBudget(planFounderExecutionBudget(commandIds, 'review'), participants.length,
+    process.env.FCR_COUNCIL_MAX_NEW_MODEL_PASSES, OPERATOR_RELAY_PEERS.length);
+  if (budget.state !== 'WITHIN_BUDGET') {
+    return res.status(budget.state === 'INVALID_HOST_BUDGET' ? 503 : 409).set('Cache-Control', 'no-store').json({
+      code: 'council_model_budget_held', executionState: 'not_started', modelAdapterInvocations: 0, budget,
+    });
+  }
 
   const round = await nextCouncilRound(missionId);
   const sourceRef = typeof body['sourceRef'] === 'string' && body['sourceRef'].trim()
@@ -198,6 +234,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
       },
     }, createServerOperatorRelayAdapters(process.env));
 
+    const usageAudit = auditCouncilTranscriptUsage(relay.transcript);
     // A persisted interrupted round is evidence of a failed review, not completion.
     // Preserve its readback receipt while preventing HTTP 2xx false-green status.
     if (relay.transcript.state !== 'complete') {
@@ -206,12 +243,16 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
         executionState: relay.transcript.state,
         conversation,
         relay,
+        usageAudit,
+        budget,
       });
     }
     return res.status(201).set('Cache-Control', 'no-store').json({
       executionState: 'complete',
       conversation,
       relay,
+      usageAudit,
+      budget,
     });
   } catch (error) {
     return res.status(500).set('Cache-Control', 'no-store').json({

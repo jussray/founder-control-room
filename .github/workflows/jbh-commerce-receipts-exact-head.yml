@@ -8,8 +8,8 @@ on:
       - "src/http/routes/__tests__/hairCommerceReceipts.integration.test.ts"
       - "src/http/server.ts"
       - "src/lib/__tests__/productionDeployWorkerSecretPreflight.contract.test.ts"
-      - "supabase/migrations/20260802193000_hair_commerce_receipts.sql"
       - "wrangler.worker.toml"
+      - "supabase/migrations/20260802193000_hair_commerce_receipts.sql"
       - ".github/workflows/jbh-commerce-receipts-exact-head.yml"
   workflow_dispatch:
 
