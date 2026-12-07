@@ -11,6 +11,11 @@ on:
         description: Exact current main SHA to verify
         required: false
         type: string
+      contract_only:
+        description: Run exact-SHA contract checks without the live-main provenance job
+        required: false
+        default: false
+        type: boolean
 
 concurrency:
   group: main-release-provenance-${{ github.event_name }}-${{ github.ref }}
@@ -55,7 +60,7 @@ jobs:
 
   provenance:
     name: Main release provenance
-    if: ${{ github.event_name != 'pull_request' }}
+    if: ${{ github.event_name != 'pull_request' && inputs.contract_only != true }}
     needs: contract
     runs-on: ubuntu-latest
     steps:
