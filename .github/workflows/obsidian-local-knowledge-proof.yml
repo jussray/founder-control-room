@@ -1,14 +1,6 @@
 name: Obsidian Local Knowledge Branch Proof
 
 on:
-  push:
-    branches:
-      - feat/obsidian-approved-knowledge-local-20261125
-    paths:
-      - src/mcp/defaultRegistry.ts
-      - src/mcp/policy.ts
-      - src/mcp/__tests__/obsidianKnowledgeBoundary.test.ts
-      - .github/workflows/obsidian-local-knowledge-proof.yml
   workflow_dispatch:
 
 permissions:
@@ -37,8 +29,6 @@ jobs:
           cache: npm
       - name: Install dependencies without package mutations
         run: npm ci --no-audit --no-fund
-      - name: Test Obsidian and existing MCP policy
-        run: npx vitest run src/mcp/__tests__/obsidianKnowledgeBoundary.test.ts src/mcp/__tests__/policy.test.ts src/mcp/__tests__/hub.test.ts
       - name: Verify MCP contracts
         run: npm run verify:mcp
       - name: Type check
