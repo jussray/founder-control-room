@@ -31,7 +31,8 @@
         "`wrangler.worker.toml [vars]` must declare `FCR_DISTRIBUTION_EXPECTED_SHA` as a reviewed non-secret exact release pin; the route must reject missing or malformed pins and never derive that authority from request or upstream input.",
         "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
         "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
-        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority."
+        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority.",
+        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation."
       ]
     },
     {
@@ -172,7 +173,8 @@
         "`.github/workflows/playwright.yml` must pin StoryEngine `1730f316b74bdb9b638312c57987dc2897953948` only as the new exact peer evidence subject after a forward four-commit, zero-behind transition from `b2397272a37ed5d987f0b71b2a37dc31c9c84cf5` that includes runtime code; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
         "`.github/workflows/playwright.yml` must pin StoryEngine `1a4a581687481b2ec2025539efae02032bef5287` only as the new exact peer evidence subject after a forward one-commit, zero-behind receipt-only transition from `1730f316b74bdb9b638312c57987dc2897953948`; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
         "`.github/workflows/playwright.yml` must require the pinned StoryEngine commit to be equal to or an ancestor of live StoryEngine `main`, fail closed when the pin leaves live history, bind fetched history to the reported live SHA, and keep checkout, runtime and browser/federation proof bound to the exact pinned commit.",
-        "The October 13, 2026 FCR PR #972 peer refresh moved STORYENGINE_PEER_SHA from a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3 to independently observed StoryEngine refs/heads/main 809d30ae2ef57dce6d4fee9a3b6afa24bfa83497 after exact-head Playwright E2E passed locally but failed its live peer-ref check; the new pin remains a source-level selector and cannot inherit browser green, runtime compatibility proof, merge, deploy, or founder approval."
+        "The October 13, 2026 FCR PR #972 peer refresh moved STORYENGINE_PEER_SHA from a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3 to independently observed StoryEngine refs/heads/main 809d30ae2ef57dce6d4fee9a3b6afa24bfa83497 after exact-head Playwright E2E passed locally but failed its live peer-ref check; the new pin remains a source-level selector and cannot inherit browser green, runtime compatibility proof, merge, deploy, or founder approval.",
+        "`.github/workflows/playwright.yml` must pin StoryEngine to the independently observed `refs/heads/main` SHA `2d3e04218657c9c71ec963c5fd7a37db9ffbc760` as a candidate evidence subject only, verify live history and immutable checkout, and require fresh runtime/federation/Playwright proof without transferring predecessor green or authority."
       ]
     },
     {
@@ -214,7 +216,8 @@
         "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
         "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
         "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
-        "`src/http/routes/approvals.ts` must bind repository-verification repair sandbox creation to the recorded source branch and source_commit, reject stale or substituted source before reservation, and recheck current source before executing the existing founder-authorized branch mutation."
+        "`src/http/routes/approvals.ts` must bind repository-verification repair sandbox creation to the recorded source branch and source_commit, reject stale or substituted source before reservation, and recheck current source before executing the existing founder-authorized branch mutation.",
+        "`src/http/routes/approvals.ts` must read the exact reviewed candidate's StoryEngine peer pin, require the registered repository's canonical refs/heads/main full SHA to match, fail closed on missing/ambiguous/moved peer identity, and re-read both reviewed FCR base and head after the remote lookup before provider integration."
       ]
     },
     {
@@ -315,7 +318,9 @@
         "`README.md` must state that the StoryEngine peer `1730f316b74bdb9b638312c57987dc2897953948` transition changes runtime code and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
         "`README.md` must state that the StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287` transition is receipt-only and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
         "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed.",
-        "README must state that executed-test JSON is exact-head evidence only and cannot authorize merge, deploy, provider mutation, or production success."
+        "README must state that executed-test JSON is exact-head evidence only and cannot authorize merge, deploy, provider mutation, or production success.",
+        "`README.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence.",
+        "`README.md` must describe the FCR merge-time StoryEngine peer freshness guard, its canonical main/full-SHA contract, the post-lookup FCR base/head recheck, and the separation between candidate pin identity and current runtime/browser proof."
       ]
     },
     {
@@ -344,7 +349,8 @@
       "claims": [
         "`docs/CLOUDFLARE_REASONING.md` must require FCR provider-held Worker binding names to pass the canonical Deploy membrane without treating source, binding-name presence, CI, or Playwright as proof of downstream provider activation or business outcomes.",
         "`docs/CLOUDFLARE_REASONING.md` must keep review-email Worker/managed-route deployment, provider route readback, zone subaddressing state, and runtime email invocation as distinct evidence planes; Wrangler 4.113+ may reconcile the literal `review@foundercontrolroom.org` Worker route without making provider readback or runtime proof implicit.",
-        "`docs/CLOUDFLARE_REASONING.md` must require structured Wrangler deploy telemetry to preserve completed Worker mutation truth when a later Email Routing reconciliation step exits nonzero; post-deploy failure must never be collapsed into provider_deploy_succeeded=false."
+        "`docs/CLOUDFLARE_REASONING.md` must require structured Wrangler deploy telemetry to preserve completed Worker mutation truth when a later Email Routing reconciliation step exits nonzero; post-deploy failure must never be collapsed into provider_deploy_succeeded=false.",
+        "`docs/CLOUDFLARE_REASONING.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence."
       ]
     },
     {
@@ -364,7 +370,8 @@
         "`docs/TRUTH_DECAY_AUDIT.md` must record that the PR #1044 reconciliation candidate's StoryEngine peer `dc79a23ffa8e6e5b0964efccdaee7c961b9b9e1d` expired when `main` moved to `bffc9f771b673055403f52b29c86b30e5f4dd8c8`, and cannot transfer predecessor federation proof, founder approval, merge or production authority to the successor FCR head.",
         "`docs/TRUTH_DECAY_AUDIT.md` must record the November 11, 2026 StoryEngine peer drift found on FCR PR #1083 as dependency freshness evidence that keeps compatibility unknown until the repin head's own federation/browser witness passes.",
         "`docs/TRUTH_DECAY_AUDIT.md` must record the later November 11, 2026 StoryEngine receipt-only peer drift found on FCR PR #1083 as dependency freshness evidence that keeps compatibility unknown until the repin head's own federation/browser witness passes.",
-        "`docs/TRUTH_DECAY_AUDIT.md` must record the November 12, 2026 move from StoryEngine live-ref equality to ancestry as preserving the pin-disappearance failure mode without widening what the exact-pin witnesses prove."
+        "`docs/TRUTH_DECAY_AUDIT.md` must record the November 12, 2026 move from StoryEngine live-ref equality to ancestry as preserving the pin-disappearance failure mode without widening what the exact-pin witnesses prove.",
+        "`docs/TRUTH_DECAY_AUDIT.md` must record the December 7 PR #1043 StoryEngine peer pin observation as candidate identity evidence only and require fresh exact-head federation, runtime, and Playwright proof with no predecessor proof transfer."
       ]
     },
     {
@@ -374,13 +381,15 @@
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must declare exactly one Wrangler-managed review-email route, `review@foundercontrolroom.org -> founder-control-room-review-email`, while requiring independent provider readback, subaddressing verification for `review+<context-uuid>@...`, and runtime invocation proof before calling ingress live.",
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must state that a missing review-email Worker is bootstrapped without `addresses`, so first creation cannot implicitly reroute `review@` before secrets exist.",
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must state that the Workers Builds main trigger path (`deploy:api:production` -> `cloudflare:build:verify` -> `scripts/cloudflare-build-verification-only.mjs`) emits `worker_version_upload: false`, so a green Workers Build is build-verification evidence only and never deploy or Worker version evidence; the trigger command itself is provider configuration observed read-only on November 15, 2026, not proven by repository source.",
-        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep the November 2, 2026 plaintext `CF_API_TOKEN` sentence as historical with a dated correction and must frame the November 15, 2026 placeholder-stub Worker observation as a dated read-only readback; neither proves current provider state, correct bindings, or that the API Worker runs any main commit."
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep the November 2, 2026 plaintext `CF_API_TOKEN` sentence as historical with a dated correction and must frame the November 15, 2026 placeholder-stub Worker observation as a dated read-only readback; neither proves current provider state, correct bindings, or that the API Worker runs any main commit.",
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence."
       ]
     },
     {
       "path": "docs/SECRETS.md",
       "claims": [
-        "`docs/SECRETS.md` must keep provider-held Worker secrets in the Cloudflare runtime secret plane and never recast secret values as public proof artifacts."
+        "`docs/SECRETS.md` must keep provider-held Worker secrets in the Cloudflare runtime secret plane and never recast secret values as public proof artifacts.",
+        "`docs/SECRETS.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence."
       ]
     },
     {
@@ -982,7 +991,8 @@
       "path": "docs/FOUNDER_MERGE_AUTHORITY.md",
       "claims": [
         "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges.",
-        "`docs/FOUNDER_MERGE_AUTHORITY.md` must require exact-head executed-test evidence for required Vitest coverage and must keep discovery, queued/skipped provider state, mergeability, and successful source validation separate from passing execution and founder-final merge authority."
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must require exact-head executed-test evidence for required Vitest coverage and must keep discovery, queued/skipped provider state, mergeability, and successful source validation separate from passing execution and founder-final merge authority.",
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must document the StoryEngine peer freshness gate at the FCR integration sink, including canonical refs/heads/main, full-SHA equality, fail-closed mismatch behavior, and post-lookup base/head revalidation."
       ]
     },
     {
@@ -1223,6 +1233,36 @@
       ]
     },
     {
+      "path": ".github/workflows/main-release-provenance.yml",
+      "claims": [
+        "The main release provenance contract must check out the exact candidate with full Git history and execute both read-only historical ratification verifiers; neither script may grant direct-main/merge/deploy authorization or skip current exact-head provenance gates."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-historical-ratification.mjs",
+      "claims": [
+        "The historical verifier must validate the recorded direct-main incident commit/tree fingerprints, affected paths and ancestry without rewriting provider history or claiming a prior direct push is a reviewed PR."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-ratification-extension.mjs",
+      "claims": [
+        "The historical extension must validate immutable successor and incident first-parent ancestry against exact commit/tree fingerprints and leave historicalProvenanceRelabeled, mergeAuthorityGranted and deployAuthorityGranted false."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-provenance.node-test.mjs",
+      "claims": [
+        "The main release provenance regression tests must require both historical proof invocations and full history checkout while retaining the current owner/direct-main classifications instead of silently rewriting policy."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-migration-ledger.mjs",
+      "claims": [
+        "Direct-main provenance must verify the actual release-verifier step on the exact provider run attempt and walk the complete observed first-parent chain before re-reading current main; skipped verification and unknown ancestors remain blocked. No deployment or approval authority is created."
+      ]
+    },
+    {
       "path": "skills/continuity-proof-ledger/SKILL.md",
       "claims": [
         "`skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion."
@@ -1350,7 +1390,8 @@
       "path": ".ai/skills/juss-flow-launch-loop/SKILL.md",
       "claims": [
         "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference.",
-        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must carry the same exact-head required-test execution boundary into the reusable launch loop: discovery is not execution, skipped/pending/todo is not passing proof, and test evidence never grants merge or deploy authority."
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must carry the same exact-head required-test execution boundary into the reusable launch loop: discovery is not execution, skipped/pending/todo is not passing proof, and test evidence never grants merge or deploy authority.",
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must require exact candidate StoryEngine peer identity, canonical main ref, provider resolution, and FCR base/head rechecks before integration while preserving separate review and founder-final gates."
       ]
     },
     {
@@ -1983,7 +2024,8 @@
     {
       "path": "GLOBAL_AI.md",
       "claims": [
-        "`GLOBAL_AI.md` must require implementation agents to preserve the no-silent-skips contract: every discovered load-bearing Vitest must execute and pass on the exact candidate, while missing/invalid execution evidence remains blocking rather than inferred green."
+        "`GLOBAL_AI.md` must require implementation agents to preserve the no-silent-skips contract: every discovered load-bearing Vitest must execute and pass on the exact candidate, while missing/invalid execution evidence remains blocking rather than inferred green.",
+        "`GLOBAL_AI.md` must require FCR merge execution to resolve the registered StoryEngine canonical main SHA and re-read the reviewed FCR base/head after the remote lookup before integration, with no authority inferred from pin alignment."
       ]
     },
     {
@@ -2089,21 +2131,9 @@
       ]
     },
     {
-      "path": ".github/workflows/playwright.yml",
+      "path": ".env.example",
       "claims": [
-        "Historical peer transition: `.github/workflows/playwright.yml` must pin StoryEngine `1a4a581687481b2ec2025539efae02032bef5287` only as the new exact peer evidence subject after a forward one-commit, zero-behind receipt-only transition from `1730f316b74bdb9b638312c57987dc2897953948`; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
-        "On 2026-12-04 the independently observed StoryEngine main advanced 82 commits, zero behind, to `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22`; the December 4 candidate selected that evidence subject. Five retrieved StoryEngine push workflows passed, but FCR exact-head federation, runtime and browser verification must run anew. This grants no merge or deployment authority.",
-        "`.github/workflows/playwright.yml` the December 4 candidate bound StoryEngine federation proof to exact pin `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on canonical `refs/heads/main`, then require fresh exact-head runtime and browser evidence; peer-pin alignment or predecessor green checks cannot authorize merge or deployment.",
-        "December 6 candidate `.github/workflows/playwright.yml` selects StoryEngine `c811f4140ab2072a09f84d75f36230013f0d9000` on canonical main, 19 commits ahead and zero behind the previous candidate. Eight retrieved push workflows passed and PR Continuity failed. Exact candidate federation and runtime evidence remain required; no proof transfers.",
-        "`.github/workflows/playwright.yml` previously selected StoryEngine revision `c811f4140ab2072a09f84d75f36230013f0d9000` and bind the federation runtime identity to that same immutable pin before running the browser receipt journey.",
-        "`.github/workflows/playwright.yml` selects the independently observed StoryEngine main `2d3e04218657c9c71ec963c5fd7a37db9ffbc760` as an immutable test subject; the peer PR Continuity failure remains open. Require fresh exact-head federation and browser evidence and no inherited merge or release authority."
-      ]
-    },
-    {
-      "path": "src/http/routes/approvals.ts",
-      "claims": [
-        "`src/http/routes/approvals.ts` must validate the exact FCR merge candidate's StoryEngine peer pin against the configured registered provider's canonical refs/heads/main immediately before provider integration, refuse candidate-controlled alternate refs and moved peer SHAs, re-read the mutable FCR branch after the peer lookup, and never treat old CI/deterministic witness or zero native human approvals as founder-final exact-candidate authorization.",
-        "`src/http/routes/approvals.ts` After the external StoryEngine peer roundtrip, the merge route re-reads both the approved FCR base and head immediately before integration. Movement of either ref fails closed without calling the provider integration sink; peer verification cannot extend an earlier approval to a newer base."
+        "`.env.example` must declare JBH_RECEIPT_INGEST_TOKEN by name only, distinct from the sender-side CONTROL_ROOM_RECEIPT_TOKEN; no credential value belongs in source."
       ]
     }
   ]

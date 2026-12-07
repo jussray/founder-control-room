@@ -864,13 +864,6 @@ Source review of Bip main `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` to `b3e9db2
 
 Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3. The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.
 
-
-## December 4, 2026 — FCR merge-time StoryEngine freshness candidate
-
-PR #1043 changes the exact FCR merge path so the candidate's StoryEngine pin in `.github/workflows/playwright.yml` must still equal the registered `jussray/StoryEngine` `refs/heads/main` SHA immediately before provider integration, and the reviewed FCR base and head are re-read after that external peer lookup. The December 4 candidate pin was `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22`; pin alignment is source evidence only and cannot inherit predecessor browser, provider, merge, or deployment proof.
-
-This reconciliation also carries current-main protocol and edge truth into the stale PR branch: public Pages routing explicitly allowlists `/mcp/portfolio/truth-compass`, modern MCP `tools/list` assertions read `result.tools`, and `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is documented as a dedicated read-only workflow credential. The unrelated shared founder-permission rate limiter is not part of the peer-freshness feature because it caused cross-route 429 interference in exact-head tests. Fresh exact-head CI, browser proof, deterministic independent review, provider-backed PR identity, and authenticated exact-candidate Founder Final remain separate required gates.
-
 ## 2026-12-03 ULTRATHINK / DEVIL v1.1 security and media-version boundary
 
 The canonical `skills/ultrathink-devil/SKILL.md` and mirrored `.ai/skills/ultrathink-devil/SKILL.md` require runtime evidence to use a redacted or hash-bound envelope. Raw credentials, service-role keys, private provider payloads, and customer/teen data remain only in their already-authorized source systems and must not be copied into receipts, logs, prompts, or shared evidence stores. The Claude Code `/ultrathink` entrypoint repeats the same disclosure boundary. The media router registry and focused contract test bind `ultrathink-devil` to version `1.1.0`, matching the canonical skill frontmatter. README and this audit distinguish the source contract from runtime adoption, provider access, deployment, and action authority. Exact-head tests and review remain required; this record itself is not runtime or release proof. The Documentation Truth matcher explicitly classifies `.ai/skills/ultrathink-devil/SKILL.md`, `skills/ultrathink-devil/SKILL.md`, and `.claude/skills/ultrathink/SKILL.md` as truth-governance-sensitive paths; future changes must refresh README, this audit, and the path-bound receipt in the same reviewed range.
@@ -879,14 +872,11 @@ The canonical `skills/ultrathink-devil/SKILL.md` and mirrored `.ai/skills/ultrat
 
 Two independent candidates exposed the same repair-cost failure mode: receipt purposes longer than the existing 600-character bound were reported by the generic "bounded purpose" error, making an oversized value indistinguishable from a missing or non-meaningful value. The verifier still enforces the same fail-closed policy—purpose required, meaningful narrative required, maximum 600 characters—but now reports those three causes separately. This improves diagnosis only; it does not relax truth-sensitive path coverage, fresh path-bound invariants, exact-head evidence, merge authority, deployment authority, or runtime proof.
 
-## December 6, 2026 — peer freshness rollover
-
-StoryEngine main `c811f4140ab2072a09f84d75f36230013f0d9000` is 19 commits ahead and zero behind the preceding candidate pin. Eight retrieved push workflows succeeded and PR Continuity failed. The new pin is a source-level test subject, not a transfer of runtime or authorization evidence.
-
 ## December 5, 2026 — Bip Parent Side adapter pin refresh
 
 src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
 
-## December 7, 2026 — merge-freshness reconciliation
 
-StoryEngine main `2d3e04218657c9c71ec963c5fd7a37db9ffbc760` is 18 commits ahead and zero behind the prior pin. Five retrieved push workflows passed and PR Continuity failed. This pin selects a candidate only. No inherited CI, release, or merge authority; require fresh exact-head federation and peer continuity recovery.
+## December 7, 2026 — PR #1043 merge-time StoryEngine freshness candidate
+
+FCR PR #1043 now carries a merge-sink guard that reads the exact candidate's StoryEngine pin, requires a single nonzero SHA and canonical `refs/heads/main`, resolves the registered peer through its configured provider, and blocks if the live peer differs. It then re-reads the reviewed FCR base and head after the remote peer lookup so either moving FCR ref blocks integration. The candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as current peer main and 18 commits ahead / zero behind the prior pin at comparison time. This is candidate source and identity evidence only. Fresh exact-head CI, immutable peer checkout, runtime identity, federation receipt loop, Playwright, continuity, and founder-final evidence remain required; no predecessor green transfers and no production or merge authority is inferred.

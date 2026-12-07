@@ -197,7 +197,7 @@ The existing PR #986 reconciles bounded private-key wrapper parsing against curr
 
 FCR PR #1056 protects the existing `founder-control-room` Worker by requiring `scripts/verify-worker-binding-types.mjs` in both canonical pre-mutation workflows. The verifier reads provider binding names and types only, rejects plaintext credential bindings, withholds deployment when the provider response is unavailable, and never reports credential values as proof. Cloudflare readback previously classified `CF_API_TOKEN` as `plain_text`, so this candidate does not authorize production promotion or secret re-upload.
 
-Historical federation transition: FCR Playwright selected StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287`, one commit ahead and zero behind the prior pin `1730f316b74bdb9b638312c57987dc2897953948`. The changed peer file is a governance receipt (no runtime code), but only a fresh exact-head live-ref check, immutable checkout, runtime and browser/receipt witness can establish compatibility. Previous skipped steps and green predecessor receipts cannot transfer.
+FCR Playwright selects the newly observed StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287`, one commit ahead and zero behind the prior pin `1730f316b74bdb9b638312c57987dc2897953948`. The changed peer file is a governance receipt (no runtime code), but only a fresh exact-head live-ref check, immutable checkout, runtime and browser/receipt witness can establish compatibility. Previous skipped steps and green predecessor receipts cannot transfer.
 
 The live-peer gate requires the pinned StoryEngine commit to be equal to, or an ancestor of, live StoryEngine `main`, so ordinary forward StoryEngine merges no longer turn FCR CI red. A force-push, rollback or rewrite that drops the pin from StoryEngine history still fails closed, and all federation and browser proof still runs against the exact pinned commit; compatibility with newer StoryEngine commits is not claimed until the pin is moved and re-witnessed.
 
@@ -1010,6 +1010,12 @@ The portfolio brand-bound review helper compares a campaign's repository, produc
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
 
+## Main release provenance historical tree witness (PR #775 candidate)
+
+Two read-only historical ratification scripts replay exact Git first-parent ancestry and expected tree/file-set checks for previously recorded direct-main incidents. These read-only verifiers do not convert historical incidents into present approval or grant direct-main, merge, or deploy authority. Separately, the candidate tightens the release classifier to require evidence for first-parent successors. The CI contract checks out full Git history and requires both historical verifiers to succeed before declaring historical provenance proof; the live `main` SHA, required checks, and current founder approval remain separate.
+
+The recovery candidate also requires actual successful release-verifier step readback for direct-main workflow receipts and walks first-parent ancestry for both reviewed and direct-main tips. A superseded or skipped verifier step cannot establish release proof. This does not resolve historical security findings, independent review, rate limits or deployment authority.
+
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
 
 The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior.
@@ -1082,13 +1088,6 @@ The Pennsylvania funding workspace was already integrated through its separate s
 
 The separately hosted ChatGPT Site may read only explicitly scoped public/customer project summaries through its own server-held resource credential. It cannot access founder browser cookies, alter branch protection, execute Chief or mutate Cloudflare. The tenant database migration and isolated preview are source candidates; no production migration, live customer signup, external Site deploy or Cloudflare Access mutation was performed in this reconciliation.
 
-## November 2, 2026 — merge-time external peer freshness (source candidate)
-
-Source-only merge-freshness rule: when FCR integrates a verified PR, `src/http/routes/approvals.ts` must first obtain exact-candidate `.github/workflows/playwright.yml` evidence, pin StoryEngine strictly to registered `refs/heads/main`, resolve that peer through the trusted provider immediately before integration, block a moved or invalid peer, and re-read the FCR branch after any remote peer lookup. This prevents old peer/branch CI green from silently authorizing a newer merge. Current GitHub/StoryEngine provider ref readback and actual runtime execution are independent verification gates; this documentation cannot establish deployment or external callback success. Founder-only zero native human GitHub approvals remains intentional, but deterministic independent exact-head review and separate authenticated Founder Final bound to the repository, PR, base, and head must not be bypassed.
-
-
-
-After the external StoryEngine peer roundtrip, the merge route re-reads both the approved FCR base and head immediately before integration. Movement of either ref fails closed without calling the provider integration sink; peer verification cannot extend an earlier approval to a newer base.
 ## November 24, 2026 — founder success notifications (candidate only)
 
 `src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
@@ -1190,10 +1189,6 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 
 The command is explicitly registered in the FCR standing-command registry and requires a hash-bound Chief capability plan containing `compete`. It is advisory until the separate runtime and spending-authority gates are satisfied. The existing comparison engine and bounded provider smoke runtime are distinct from command routing; supplied measurements, test fixtures, and queued CI are not independent competitive-performance evidence. Provider billing receipts, cross-OS integration, and live deployment verification remain separate acceptance gates. URL paths and ordinary prose do not activate the explicit command.
 
-### December 6, 2026 — merge-freshness candidate refresh
-
-The December 6 candidate pinned StoryEngine `c811f4140ab2072a09f84d75f36230013f0d9000` on canonical main, 19 commits ahead and zero behind the December 4 candidate. Eight retrieved peer push workflows succeeded; PR Continuity failed. This is a source selector, not release proof. Fresh FCR federation, review and browser evidence remain required.
-
 ## Last-known canon regression in required CI
 
 The load-bearing `Test` job in `.github/workflows/ci.yml` executes `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` after exact-head checkout. This separately exercises the historical canon reducer, including invalid timestamps, receipt replay, chain integrity and scoped authorization. A reducer pass is not current runtime proof, signed synchronization, database persistence or permission to merge or deploy. Preserve the failed and successor CI receipts independently.
@@ -1208,10 +1203,13 @@ Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers,
 
 The earlier credential-audit proposal is superseded at source by the existing Deploy authority-gate upload step, its production Worker secret preflight regression contract, and the current Documentation Truth receipt. Preserve the pinned action, per-run artifact identity, `if: always()`, names-only payload boundary and 90-day retention. This disposition does not assert that a new production run uploaded a receipt, that credentials are valid, or that a release is authorized.
 
-### December 4, 2026 — StoryEngine peer reconciliation
+### JBH receipt receiver credential — current integration boundary
 
-The December 4 candidate selected StoryEngine `0bc4d860e67d497f16c46305c1c6ae7d31e8ff22` on `refs/heads/main`, observed 82 commits ahead and zero behind the previous pin. Five retrieved StoryEngine push workflows passed. Fresh FCR exact-head federation and browser evidence is required; neither pin alignment nor predecessor CI authorizes merge or production deployment.
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
 
-### December 7, 2026 — merge-freshness reconciliation
 
-The reconciled candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760` on `refs/heads/main`, independently observed 18 commits ahead and zero behind the preceding candidate. Five retrieved push workflows succeeded; PR Continuity failed. Require new exact-head federation, review, and browser proof and repair the peer continuity failure before release. Neither historical green nor this pin authorizes merge or deployment.
+## December 7, 2026 — merge-time StoryEngine peer freshness (PR #1043 candidate)
+
+The existing FCR merge execution path is being hardened against an external-peer time-of-check/time-of-use gap. Before integrating an FCR merge, the server reads `.github/workflows/playwright.yml` from the exact reviewed candidate, requires exactly one valid nonzero `STORYENGINE_PEER_SHA` and one canonical `STORYENGINE_PEER_REF: refs/heads/main`, resolves the registered `jussray/StoryEngine` project through its configured repository provider, and fails closed if the peer is missing, unavailable, malformed, or no longer equals the candidate pin. After that remote read, the route re-reads the reviewed FCR base and head before calling the provider integration sink.
+
+This candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as `refs/heads/main` and 18 commits ahead / zero behind the previous recorded pin at the time of comparison. The pin is an identity selector, not federation/runtime proof. The candidate must earn fresh exact-head CI, immutable peer checkout, runtime identity, federation receipts, full Playwright, continuity, and founder-final evidence. No production deployment or provider mutation is implied.

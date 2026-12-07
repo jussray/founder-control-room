@@ -303,11 +303,6 @@ A committed regression test is source evidence only until the exact-head workflo
 For public crawler and work-directory behavior, `.github/workflows/ci.yml` must keep `e2e/pages-api-recovery.spec.ts` and `e2e/public-work-directory.spec.ts` inside the load-bearing `Playwright e2e` job that feeds `Required Gate`. A green advisory Pages workflow is supplementary evidence only; it cannot replace this required exact-head browser proof or create merge authority.
 
 
-## November 2, 2026 — merge-time external peer freshness (source candidate)
-
-For FCR, the `src/http/routes/approvals.ts` merge consumer must treat an external StoryEngine peer transition as a time-of-check/time-of-use invalidation. Read the exact candidate peer pin from `.github/workflows/playwright.yml`, require canonical `refs/heads/main`, independently resolve that registered ref at the last possible point before integration, and fail closed when the pin, full peer SHA, or re-read FCR branch head differs. Candidate-authored alternate refs, old green CI and deterministic review witnesses cannot override this runtime freshness veto. This is compatible with **zero required native human GitHub approvals**, because the load-bearing controls are deterministic independent exact-head review plus separate authenticated, exact-candidate Founder Final. A source edit, static test, or PR description does not itself prove current runtime or authorize merging or deploying.
-
-
 ## CI lockfile determinism — current exact-head source contract
 
 Agents must ensure `.github/workflows/ci.yml` uses `npm ci --no-audit --no-fund` for its four load-bearing Type check, Lint, Unit Tests, and Playwright e2e jobs, rather than installing unconstrained dependencies at verification time. Validate the exact checked-out SHA, required test execution, and lockfile compliance through source checks and GitHub CI. A reproducible install cannot grant merge authorization: retain systematic independent exact-head review and separately authenticated founder-final approval. Do not describe a source-only CI edit as a deployed or production-verified fix.
@@ -369,3 +364,8 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### Required last-known canon regression
 
 Agents must preserve the `Verify last-known canon reducer on exact head` step in the load-bearing `Test` job of `.github/workflows/ci.yml`. Execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` on the exact candidate; failure blocks Required Gate. Keep historical last-known evidence separate from fresh live evidence. Never use the historical reducer or a predecessor pass to authorize a current merge, deployment, payment or provider action.
+
+
+## FCR merge-time external peer freshness
+
+FCR's merge execution consumer must treat a moving external StoryEngine peer as a time-of-check/time-of-use invalidation. Read the exact reviewed FCR candidate's `.github/workflows/playwright.yml`, require one nonzero full SHA and canonical `refs/heads/main`, resolve the registered `jussray/StoryEngine` repository through its configured provider immediately before integration, and fail closed on missing identity, ambiguous pin, alternate ref, failed lookup, or peer mismatch. After the remote peer read, re-read both reviewed FCR base and head before `provider.integrate(...)`. A peer pin selects an evidence subject only; it never carries predecessor browser proof or grants merge, deploy, provider, secret, or production authority.
