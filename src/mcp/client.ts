@@ -15,6 +15,14 @@ function endpointFor(
 ): URL {
   const raw = env[server.endpointEnv]?.trim();
   if (!raw) throw new Error(`MCP endpoint ${server.endpointEnv} is not configured`);
+  if (server.id === "remote-desktop-commander") {
+    if (raw !== "https://mcp.desktopcommander.app/mcp") {
+      throw new Error("Remote Desktop Commander requires its exact HTTPS MCP endpoint");
+    }
+    if (!env.MCP_REMOTE_DESKTOP_COMMANDER_TOKEN?.trim()) {
+      throw new Error("Remote Desktop Commander OAuth bearer token is not configured");
+    }
+  }
   if (
     server.id === "obsidian-approved-knowledge" &&
     (env.NODE_ENV !== "development" ||
@@ -124,7 +132,9 @@ export class McpHttpClient {
     try {
       const response = await fetch(endpointFor(this.server, this.env), {
         method: "POST",
-        ...(this.server.id === "obsidian-approved-knowledge" ? { redirect: "error" as const } : {}),
+        ...(["obsidian-approved-knowledge", "remote-desktop-commander"].includes(this.server.id)
+          ? { redirect: "error" as const }
+          : {}),
         headers: this.headers(),
         body: JSON.stringify(body),
         signal: controller.signal,
