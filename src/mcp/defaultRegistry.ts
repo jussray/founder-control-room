@@ -30,9 +30,10 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
     monthlyBudgetUsd: 0,
   },
   // Remote Desktop Commander is an opt-in, read-only bridge to a paired
-  // founder workstation. OAuth is completed by the MCP client; FCR receives
-  // only the resulting bearer token through its runtime secret environment.
-  // Shell/process execution and all filesystem mutations remain denied.
+  // founder workstation. OAuth authorization/token lifecycle is external to
+  // this client; FCR accepts only a pre-provisioned bearer token from its
+  // runtime secret environment. Shell/process execution and filesystem
+  // mutations remain denied.
   {
     id: "remote-desktop-commander",
     label: "Remote Desktop Commander — Read Only",
@@ -42,7 +43,6 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
     enabledProjects: ["founder-control-room"],
     allowedToolPatterns: [
       "list_devices",
-      "get_config",
       "list_directory",
       "read_file",
       "read_multiple_files",
@@ -50,8 +50,6 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
       "start_search",
       "get_more_search_results",
       "list_searches",
-      "stop_search",
-      "list_sessions",
     ],
     deniedToolPatterns: [
       "*write*", "*edit*", "*create*", "*move*", "*delete*", "*remove*",
