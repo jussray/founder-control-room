@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { summarizeChecks, mergeEvidence, gh, isMissingRef, assertCatalogDelivery } from '../juss-and-co-status-sync.mjs';
+import { summarizeChecks, mergeEvidence, gh, isMissingRef, assertCatalogDelivery, deliverEvidence } from '../juss-and-co-status-sync.mjs';
 
 test('summarizeChecks classifies runs', () => {
   assert.equal(summarizeChecks([]), 'no checks');
@@ -144,4 +144,72 @@ test('attack: head rollover invalidates observation', async () => {
     await assert.rejects(observeRepo('test/bip','fixture'), /STATUS_SYNC_SOURCE_HEAD_MOVED/);
     assert.equal(reads,2);
   } finally { globalThis.fetch=originalFetch; }
+});
+
+
+test('review endpoint failures prevent all destination writes', async () => {
+  for (const status of [403, 410]) {
+    const calls = [];
+    await assert.rejects(deliverEvidence({ target: 'owner/site', syncToken: 'fixture', observationSha: 'a'.repeat(40), current: {worlds: []}, next: {worlds: []}, request: async (path, token, init) => {
+      calls.push([init?.method ?? 'GET', path]);
+      if (path.endsWith('/repos/owner/site')) return { full_name: 'owner/site', default_branch: 'main' };
+      throw Object.assign(new Error('review unavailable'), {status});
+    }}), error => error.status === status);
+    assert.deepEqual(calls, [['GET','/repos/owner/site'],['GET','/repos/owner/site/pulls?state=open&head=owner%3Afcr%2Fstatus-sync']]);
+  }
+});
+
+test('timestamp-only refresh remains in the receipt but does not make a delivery candidate', () => {
+  const before = {generatedAt:'initial', worlds:[{name:'A',evidence:{mainSha:'same',ci:'green',observedAt:'old'}}]};
+  const latest = {A:{mainSha:'same',ci:'green',observedAt:'new'}};
+  assert.equal(mergeEvidence(before,latest).next.worlds[0].evidence.observedAt,'new');
+  assert.deepEqual(mergeEvidence(before,latest,new Date(),{publish:true}),{next:before,changed:false});
+  assert.equal(mergeEvidence(before,{A:{ci:'unverified'}},new Date(),{publish:true}).changed,true);
+});
+
+function deliveryFixture({ exists = true, reviewed = true, alreadyStaged = false, mainMoved = false } = {}) {
+  const calls = [], mainBlob = 'a'.repeat(40), baseSha='b'.repeat(40), branchSha='c'.repeat(40);
+  const repo = 'owner/site', branch = 'fcr/status-sync';
+  const source = {worlds:[{name:'A',label:'Preview',evidence:{ci:'red',observedAt:'old'}}]};
+  const next = {worlds:[{name:'A',label:'Preview',evidence:{ci:'green',observedAt:'new'}}]};
+  const pending = alreadyStaged ? {worlds:[{...next.worlds[0],evidence:{ci:'green',observedAt:'pending'}}]} : source;
+  const file = (source, sha) => ({sha,content:Buffer.from(JSON.stringify(source)).toString('base64')});
+  return {calls, input:{target:repo,syncToken:'fixture',observationSha:mainBlob,current:source,next,request:async (path, token, init) => {
+    const method = init?.method ?? 'GET';
+    calls.push([method,path]);
+    if(method!=='GET')return {};
+    if(path===`/repos/${repo}`)return {full_name:repo,default_branch:'main'};
+    if(path.includes('/pulls?'))return reviewed ? [{head:{ref:branch},base:{ref:'main'}}] : [];
+    if(path.endsWith('/git/ref/heads/main'))return {object:{sha:baseSha}};
+    if(path.endsWith('/git/ref/heads/'+branch)) {
+      if(!exists)throw Object.assign(new Error('missing ref'),{status:404});
+      return {object:{sha:branchSha}};
+    }
+    if(path.endsWith('?ref=main'))return file(source,mainMoved?'d'.repeat(40):mainBlob);
+    return file(pending,exists?'e'.repeat(40):mainBlob);
+  }}};
+}
+
+test('existing review with identical evidence never gets a redundant commit', async () => {
+  const {calls,input}=deliveryFixture({alreadyStaged:true});
+  assert.match(await deliverEvidence(input),/no writes/);
+  assert.ok(calls.every(([method])=>method==='GET'));
+});
+
+test('actual change starts its scoped review only after preflight and case binding', async () => {
+  const {calls,input}=deliveryFixture({exists:false,reviewed:false});
+  assert.equal(await deliverEvidence(input),'opened review PR');
+  const writes=calls.filter(([method])=>method!=='GET');
+  assert.deepEqual(writes,[
+    ['POST','/repos/owner/site/git/refs'],
+    ['PUT','/repos/owner/site/contents/site/data/worlds.json'],
+    ['POST','/repos/owner/site/pulls'],
+  ]);
+  assert.ok(calls.findIndex(([,path])=>path.includes('/pulls?')) < calls.findIndex(([method])=>method!=='GET'));
+});
+
+test('moved main catalog does not leave a newly created branch', async () => {
+  const {calls,input}=deliveryFixture({exists:false,reviewed:false,mainMoved:true});
+  await assert.rejects(deliverEvidence(input),/STATUS_SYNC_MAIN_CATALOG_MOVED/);
+  assert.ok(calls.every(([method])=>method==='GET'));
 });

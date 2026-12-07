@@ -4,6 +4,8 @@
 // Delivery: with JUSS_AND_CO_SYNC_TOKEN → branch fcr/status-sync + PR on the site repo.
 // Without it → receipt-only (JSON printed + written to $SYNC_OUT), nothing delivered.
 
+import { isDeepStrictEqual } from 'node:util';
+
 const API = 'https://api.github.com';
 const TARGET = process.env.SYNC_TARGET_REPO || 'jussray/jussray';
 export function summarizeChecks(runs, totalCount = runs?.length ?? 0) {
@@ -17,15 +19,19 @@ export function summarizeChecks(runs, totalCount = runs?.length ?? 0) {
   return runs.some((r) => r.conclusion === 'success') ? 'green' : 'unverified';
 }
 
-export function mergeEvidence(current, evidenceByName, now = new Date()) {
+const meaningful = ({ observedAt, ...evidence }) => evidence;
+
+export function mergeEvidence(current, evidenceByName, now = new Date(), { publish = false } = {}) {
   const next = JSON.parse(JSON.stringify(current));
   let changed = false;
   for (const w of next.worlds) {
     const e = evidenceByName[w.name];
     if (!e) continue;
-    const before = JSON.stringify(w.evidence || {});
-    w.evidence = { ...(w.evidence || {}), ...e };
-    if (JSON.stringify(w.evidence) !== before) changed = true;
+    const before = w.evidence || {};
+    const candidate = { ...before, ...e };
+    if (isDeepStrictEqual(publish ? meaningful(before) : before, publish ? meaningful(candidate) : candidate)) continue;
+    w.evidence = candidate;
+    changed = true;
   }
   if (changed) next.generatedAt = now.toISOString();
   return { next, changed };
@@ -81,6 +87,68 @@ export async function observeRepo(fullName, token) {
   };
 }
 
+export async function deliverEvidence({ target, syncToken, observationSha, current, next, request = gh }) {
+  if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(target)) throw new Error('STATUS_SYNC_TARGET_INVALID');
+  const endpoint = `/repos/${target}`;
+  const repo = await request(endpoint, syncToken);
+  const base = repo?.default_branch;
+  if (repo?.full_name?.toLowerCase() !== target.toLowerCase() || typeof base !== 'string' || !base) {
+    throw new Error('STATUS_SYNC_TARGET_IDENTITY_UNVERIFIED');
+  }
+  const branch = 'fcr/status-sync';
+  // GET preflight detects disabled/inaccessible PRs before creating a ref or
+  // changing its catalogue. It is not proof that a later POST can succeed.
+  const head = encodeURIComponent(`${target.split('/')[0]}:${branch}`);
+  const open = await request(`${endpoint}/pulls?state=open&head=${head}`, syncToken);
+  if (!Array.isArray(open) || open.length > 1 || (open.length === 1 &&
+      (open[0]?.head?.ref !== branch || open[0]?.base?.ref !== base))) {
+    throw new Error('STATUS_SYNC_REVIEW_TARGET_UNVERIFIED');
+  }
+  const baseRef = await request(`${endpoint}/git/ref/heads/${encodeURIComponent(base)}`, syncToken);
+  const baseCommit = baseRef?.object?.sha;
+  if (!/^[0-9a-f]{40}$/.test(baseCommit || '')) throw new Error('STATUS_SYNC_BASE_HEAD_UNVERIFIED');
+  let branchSha, needsBranch = false;
+  try {
+    branchSha = (await request(`${endpoint}/git/ref/heads/${branch}`, syncToken))?.object?.sha;
+  } catch (error) {
+    if (!isMissingRef(error) || open.length) throw error;
+    needsBranch = true;
+    branchSha = baseCommit;
+  }
+  if (!/^[0-9a-f]{40}$/.test(branchSha || '')) throw new Error('STATUS_SYNC_BRANCH_HEAD_UNVERIFIED');
+  const cataloguePath = `${endpoint}/contents/site/data/worlds.json`;
+  const branchFile = await request(`${cataloguePath}?ref=${branchSha}`, syncToken);
+  const liveFile = await request(`${cataloguePath}?ref=${encodeURIComponent(base)}`, syncToken);
+  const existingSha = branchFile?.sha;
+  if (!/^[0-9a-f]{40}$/.test(existingSha || '')) throw new Error('STATUS_SYNC_TARGET_BLOB_UNVERIFIED');
+  const branchCatalog = JSON.parse(Buffer.from(branchFile.content, 'base64').toString('utf8'));
+  assertCatalogDelivery(observationSha, liveFile?.sha, current, branchCatalog);
+
+  const alreadyStaged = isDeepStrictEqual(
+    branchCatalog.worlds.map(world => meaningful(world.evidence || {})),
+    next.worlds.map(world => meaningful(world.evidence || {})),
+  );
+  if (alreadyStaged && open.length) return 'existing review retains the same evidence; no writes';
+  if (needsBranch) {
+    await request(`${endpoint}/git/refs`, syncToken, {
+      method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseCommit }),
+    });
+  }
+  if (!alreadyStaged) {
+    const body = JSON.stringify(next, null, 2) + '\n';
+    await request(cataloguePath, syncToken, { method: 'PUT', body: JSON.stringify({
+      message: 'chore(status): sync world evidence from Founder Control Room',
+      content: Buffer.from(body).toString('base64'), branch, sha: existingSha,
+    }) });
+  }
+  if (open.length) return 'refreshed existing review PR';
+  await request(`${endpoint}/pulls`, syncToken, { method: 'POST', body: JSON.stringify({
+    title: 'chore(status): sync world evidence from Founder Control Room', head: branch, base,
+    body: 'Evidence fields in site/data/worlds.json updated by FCR. Founder-declared fields are unchanged. Requires review; not a release receipt.',
+  }) });
+  return 'opened review PR';
+}
+
 async function run() {
   const readToken = process.env.GITHUB_TOKEN;
   const syncToken = process.env.JUSS_AND_CO_SYNC_TOKEN || '';
@@ -97,30 +165,15 @@ async function run() {
       console.log(`::warning::${w.repo}: repository observation failed${Number.isInteger(error?.status) ? ` (HTTP ${error.status})` : ''}`);
     }
   }
-  const { next, changed } = mergeEvidence(current, evidence);
+  const { next } = mergeEvidence(current, evidence);
   const body = JSON.stringify(next, null, 2) + '\n';
   if (process.env.SYNC_OUT) { const { writeFileSync } = await import('node:fs'); writeFileSync(process.env.SYNC_OUT, body); }
-  if (!changed) { console.log('no evidence change; nothing to deliver'); return; }
   if (!syncToken) { console.log('::notice::receipt-only: JUSS_AND_CO_SYNC_TOKEN not set, evidence computed but NOT delivered'); console.log(body); return; }
-  const target = await gh(`/repos/${TARGET}`, syncToken);
-  const base = target.default_branch;
-  const baseRef = await gh(`/repos/${TARGET}/git/ref/heads/${base}`, syncToken);
-  const branch = 'fcr/status-sync';
-  let branchSha = null;
-  try { branchSha = (await gh(`/repos/${TARGET}/git/ref/heads/${branch}`, syncToken)).object.sha; }
-  catch (error) { if (!isMissingRef(error)) throw error; await gh(`/repos/${TARGET}/git/refs`, syncToken, { method: 'POST', body: JSON.stringify({ ref: `refs/heads/${branch}`, sha: baseRef.object.sha }) }); branchSha = baseRef.object.sha; }
-  const branchFile = await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${branchSha}`, syncToken);
-  const existingSha = branchFile.sha;
-  if (!/^[0-9a-f]{40}$/.test(existingSha || '')) throw new Error('STATUS_SYNC_TARGET_BLOB_UNVERIFIED');
-  const liveFile = await gh(`/repos/${TARGET}/contents/site/data/worlds.json?ref=${encodeURIComponent(base)}`, syncToken);
-  const branchCatalog = JSON.parse(Buffer.from(branchFile.content, 'base64').toString('utf8'));
-  assertCatalogDelivery(file.sha, liveFile.sha, current, branchCatalog);
-  await gh(`/repos/${TARGET}/contents/site/data/worlds.json`, syncToken, { method: 'PUT', body: JSON.stringify({ message: `chore(status): sync world evidence from Founder Control Room (${new Date().toISOString().slice(0, 16)}Z)`, content: Buffer.from(body).toString('base64'), branch, sha: existingSha }) });
-  const open = await gh(`/repos/${TARGET}/pulls?state=open&head=${TARGET.split('/')[0]}:${branch}`, syncToken);
-  if (!open.length) {
-    const pr = await gh(`/repos/${TARGET}/pulls`, syncToken, { method: 'POST', body: JSON.stringify({ title: 'chore(status): sync world evidence from Founder Control Room', head: branch, base, body: 'Evidence fields in `data/worlds.json` refreshed from live GitHub state (main SHA, latest merged PR, CI on main). Founder-declared fields untouched. Opened by the FCR `juss-and-co-status-sync` workflow; merge only on founder approval.' }) });
-    console.log(`opened PR ${pr.html_url}`);
-  } else console.log(`refreshed open PR ${open[0].html_url}`);
+  const delivery = mergeEvidence(current, evidence, new Date(), { publish: true });
+  if (!delivery.changed) { console.log('no substantive evidence change; receipt retained without delivery'); return; }
+  const result = await deliverEvidence({ target: TARGET, syncToken, observationSha: file.sha, current, next: delivery.next });
+  console.log(result);
+
 }
 
 import { fileURLToPath } from 'node:url'; import { resolve } from 'node:path';
