@@ -30,7 +30,7 @@ describe('Chief AI Founder OS project adapter', () => {
       id: 'chief-ai-machine',
       adapterId: 'chief-ai-machine-project-preview',
       repository: 'jussray/chief-ai-machine',
-      auditedSourceHead: 'f3e66f60e12804e616b4b0cd718194792b741725',
+      auditedSourceHead: '4813a667e0c6566f52eb27afdaa2e71395ac3c1a',
       authorityOwner: 'founder-control-room',
       mode: 'preview',
       executionAllowed: false,
