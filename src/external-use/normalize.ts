@@ -175,7 +175,7 @@ function relationshipFor(
   const explicit = firstText(object, ["relationship", "relation", "usage_type", "match_type"], 160);
   if (explicit) return explicit;
   if (/fork/i.test(sourceTool)) return "fork";
-  if (/\\b(remix|remixed|adaptation|derived|derivative|copied)\\b/i.test(evidenceSummary)) return "remix or derivative (reported by public evidence)";
+  if (/\b(remix|remixed|adapted|adaptation|derived|derivative|copied)\b/i.test(evidenceSummary)) return "remix or derivative (reported by public evidence)";
   if (/\bfork\b/i.test(evidenceSummary)) return "fork (reported by public evidence)";
   if (/\b(package|dependency|library)\b/i.test(evidenceSummary)) return "package or dependency reference (not independently verified)";
   if (/\b(deploy|deployment|hosted)\b/i.test(evidenceSummary)) return "deployment reference (not independently verified)";
