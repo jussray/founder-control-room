@@ -1177,6 +1177,10 @@ The command is explicitly registered in the FCR standing-command registry and re
 
 GoalFix distinguishes cancelled exact-head verification from confirmed failure. Cancellation is unresolved evidence requiring reacquisition, not evidence authorizing a source repair. A real failed check remains actionable, and existing write and release approval controls remain unchanged.
 
+### Cloudflare provider readback before external state proof (#985)
+
+Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers, deployed code identity or required GitHub check contexts require independent read-only provider readback at the exact target revision. A repository file, job attempt, submitted API call or exit status is not itself live-runtime verification. This source change keeps the existing event triggers and does not enable a new recurring schedule. No Cloudflare write or production deploy is authorized.
+
 ## Main release provenance historical tree witness (PR #775 candidate)
 
 Two read-only historical ratification scripts replay exact Git first-parent ancestry and expected tree/file-set checks for previously recorded direct-main incidents. This source-only candidate does **not** convert those historical incidents into current approval, allow new direct-main pushes, modify the current release classifier, or grant merge/deploy authority. The CI contract checks out full Git history and requires both historical verifiers to succeed before declaring historical provenance proof; the live `main` SHA, required checks, and current founder approval remain separate.

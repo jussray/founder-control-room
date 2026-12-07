@@ -1,4 +1,5 @@
 import fs from 'node:fs';
+import { readFcrRequiredRuleset, assessRequiredGate, summarizeSkippedEvidence } from './required-gate-evidence.mjs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 
@@ -71,6 +72,7 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
       id: String(run.id ?? ''),
       name: clean(run.name),
       app: clean(run?.app?.slug) || clean(run?.app?.name) || 'unknown-app',
+      appId: Number.isSafeInteger(run?.app?.id) ? String(run.app.id) : null,
       state: mapCheckState(run),
       status: clean(run.status) || 'unknown',
       conclusion: clean(run.conclusion) || null,
@@ -81,6 +83,41 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
       externalId: clean(run.external_id) || null,
     }))
     .sort((left, right) => left.name.localeCompare(right.name) || left.app.localeCompare(right.app));
+}
+
+/**
+ * Preserve every provider-visible attempt for this exact commit by check-run ID.
+ * A later green retry never erases an earlier red/skipped receipt.
+ */
+export function selectCheckAttemptHistory(checkRuns, expectedSha, observerCheckName = '') {
+  const exactSha = normalizeSha(expectedSha);
+  const attempts = new Map();
+  for (const run of Array.isArray(checkRuns) ? checkRuns : []) {
+    if (!run || normalizeSha(run.head_sha) !== exactSha || !clean(run.name)
+      || (observerCheckName && clean(run.name) === observerCheckName)) continue;
+    const id = String(run.id ?? '');
+    if (!/^\d+$/.test(id)) throw new Error('Check attempt missing provider ID.');
+    if (attempts.has(id)) throw new Error('Duplicate check attempt ID; refusing incomplete evidence.');
+    const normalized = selectLatestChecks([run], exactSha)[0];
+    if (!normalized) throw new Error('Provider check attempt could not be normalized.');
+    attempts.set(id, normalized);
+  }
+  return [...attempts.values()].sort((a, b) => {
+    const diff = timestamp(a.startedAt ?? a.completedAt) - timestamp(b.startedAt ?? b.completedAt);
+    return diff || (BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
+  });
+}
+
+export function aggregateCheckAttemptHistory(attempts) {
+  const list = Array.isArray(attempts) ? attempts : [];
+  return {
+    total: list.length,
+    passed: list.filter((item) => item.state === 'passed').length,
+    failed: list.filter((item) => item.state === 'failed').length,
+    skipped: list.filter((item) => item.state === 'skipped').length,
+    pending: list.filter((item) => item.state === 'queued' || item.state === 'running').length,
+    unknown: list.filter((item) => item.state === 'unknown').length,
+  };
 }
 
 export function aggregateTestLedger(checks) {
@@ -136,11 +173,13 @@ export function buildRemediationPlan(checks, observerState, snapshotComplete) {
 }
 
 export function buildTestLedger({runtimeState = null,
+  requiredRule = null,
   repository,
   sha,
   branch,
   runId,
   checks,
+  checkAttempts = [],
   observerState = 'observing',
   observedAt = new Date(),
   snapshotComplete = true,
@@ -159,6 +198,9 @@ export function buildTestLedger({runtimeState = null,
       dedupe: 'latest-by-app-and-name',
       includesAllDiscoveredChecks: snapshotComplete,
       excludesObserverCheck: true,
+      attemptHistory: 'all-observed-exact-head-provider-check-ids',
+      priorCommitHistoryIncluded: false,
+      providerRetentionMayLimitHistory: true,
     },
     runner: {
       provider: 'github-actions',
@@ -168,6 +210,12 @@ export function buildTestLedger({runtimeState = null,
     },
     aggregate,
     remediation: buildRemediationPlan(checks, observerState, snapshotComplete),
+    requiredGate: assessRequiredGate(requiredRule, checks, normalizeSha(sha)),
+    skippedEvidence: summarizeSkippedEvidence(checks),
+    checkAttemptHistory: {
+      aggregate: aggregateCheckAttemptHistory(checkAttempts),
+      attempts: checkAttempts,
+    },
     checks,
   };
 }
@@ -176,12 +224,13 @@ const GITHUB_TRANSIENT_ATTEMPTS = 4;
 const GITHUB_TRANSIENT_BASE_DELAY_MS = 2_000;
 
 function isTransientGithubStatus(status) {
-  return status === 429 || (status >= 500 && status <= 599);
+  return status >= 500 && status <= 599;
 }
 
 // One check-run read inside a ~20-minute observation window. A transient
-// provider fault (5xx, 429, network error) is retried with backoff instead of
-// killing the whole window; any 4xx or final failure still throws, so a
+// provider fault (5xx or network error) is retried with backoff instead of
+// killing the whole window. A quota response stops this observer rather than
+// amplifying installation-wide pressure; any 4xx or final failure throws, so a
 // partial or failed read is never treated as an observation.
 export async function githubJson(url, token, {
   fetchImpl = fetch,
@@ -208,6 +257,13 @@ export async function githubJson(url, token, {
     }
     if (response.ok) return response.json();
     const body = await response.text();
+    const quotaExhausted = response.status === 429 || (response.status === 403 &&
+      (response.headers?.get?.('x-ratelimit-remaining') === '0' ||
+       response.headers?.get?.('retry-after') != null ||
+       /rate limit exceeded|secondary rate limit/i.test(body)));
+    if (quotaExhausted) {
+      throw new Error(`GitHub check lookup failed (${response.status}): GITHUB_RATE_LIMITED; reacquire after provider quota reset`);
+    }
     lastError = new Error(`GitHub check lookup failed (${response.status}): ${body.slice(0, 500)}`);
     if (!isTransientGithubStatus(response.status)) throw lastError;
     if (attempt < attempts) await sleepImpl(baseDelayMs * 2 ** (attempt - 1));
@@ -281,6 +337,7 @@ function writeLedger(outputPath, ledger) {
 
 export async function observeExactHeadChecks(env = process.env, {
   now = Date.now, sleepImpl = sleep, fetchRuns = fetchAllCheckRuns, writeLedgerImpl = writeLedger,
+  readRequiredRule = readFcrRequiredRuleset,
 } = {}) {
   const repository = clean(env.GITHUB_REPOSITORY);
   const sha = normalizeSha(env.EXPECTED_HEAD_SHA || env.GITHUB_SHA);
@@ -299,41 +356,63 @@ export async function observeExactHeadChecks(env = process.env, {
     if (!/^sha256:[0-9a-f]{64}$/u.test(clean(runtimeState?.trackedConfig?.sha256))) throw new Error('Runtime-state receipt is missing a valid tracked-config fingerprint.');
   }
   const timeoutMs = Number(env.CONTROL_ROOM_LEDGER_TIMEOUT_MS || 20 * 60 * 1000);
-  const pollMs = Number(env.CONTROL_ROOM_LEDGER_POLL_MS || 10_000);
+  // The exact-head ledger is an observer, not an unrestricted polling loop.
+  // Keep the explicit override for deterministic tests and approved environments.
+  const pollMs = Number(env.CONTROL_ROOM_LEDGER_POLL_MS || 30_000);
   const minimumObservationMs = Number(env.CONTROL_ROOM_LEDGER_MINIMUM_MS || 30_000);
 
   if (!repository || !sha || !token) {
     throw new Error('GITHUB_REPOSITORY, EXPECTED_HEAD_SHA/GITHUB_SHA, and GITHUB_TOKEN are required.');
   }
 
+  let requiredRule = null;
+  if (repository === 'jussray/founder-control-room') {
+    try { requiredRule = await readRequiredRule({ repository, token, getJson: githubJson }); }
+    catch { requiredRule = null; }
+  }
+
   const startedAt = now();
   let stableTerminalPolls = 0;
   let previousFingerprint = '';
   let checks = [];
+  const observedAttempts = new Map();
   let reachedStableTerminal = false;
   let snapshotComplete = false;
 
   while (now() - startedAt < timeoutMs) {
-    let runs;
     try {
-      runs = await fetchRuns({repository, sha, token});
+      const runs = await fetchRuns({repository, sha, token});
+      if (!Array.isArray(runs)) throw new Error('CONTROL_ROOM_CHECK_SNAPSHOT_INVALID');
+      const nextChecks = selectLatestChecks(runs, sha, observerCheckName);
+      const attempts = selectCheckAttemptHistory(runs, sha, observerCheckName);
+      // Validate the entire poll before modifying historical attempt evidence.
+      for (const attempt of attempts) {
+        const previous = observedAttempts.get(attempt.id);
+        if (previous && (previous.name !== attempt.name || previous.app !== attempt.app || previous.headSha !== attempt.headSha)) {
+          throw new Error('Provider check attempt identity changed between observations.');
+        }
+      }
+      for (const attempt of attempts) observedAttempts.set(attempt.id, attempt);
+      checks = nextChecks;
     } catch (error) {
-      if (!(error instanceof CheckSnapshotUnstableError)) throw error;
-      // Moving page boundaries are not observations. Discard stale checks and
-      // restart the stable-poll criterion; never publish a prior green as current.
+      // Invalid polls are never current evidence. Retain history separately.
       snapshotComplete = false;
       stableTerminalPolls = 0;
       previousFingerprint = '';
       checks = [];
-      writeLedgerImpl(outputPath, buildTestLedger({runtimeState, repository, sha, branch, runId, checks,
-        observerState: 'observing', snapshotComplete: false, observedAt: new Date(now())}));
-      console.warn('Check-run snapshot unstable; retrying within the observation window.');
+      const checkAttempts = [...observedAttempts.values()].sort((a, b) =>
+        BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
+      writeLedgerImpl(outputPath, buildTestLedger({runtimeState, requiredRule, repository, sha, branch, runId, checks,
+        checkAttempts, observerState: 'observing', snapshotComplete: false, observedAt: new Date(now())}));
+      if (!(error instanceof CheckSnapshotUnstableError)) throw error;
+      console.warn('CONTROL_ROOM_CHECK_SNAPSHOT_UNSTABLE');
       await sleepImpl(pollMs);
       continue;
     }
     snapshotComplete = true;
-    checks = selectLatestChecks(runs, sha, observerCheckName);
-    const ledger = buildTestLedger({runtimeState, repository, sha, branch, runId, checks});
+    const checkAttempts = [...observedAttempts.values()].sort((a, b) =>
+      BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
+    const ledger = buildTestLedger({runtimeState, requiredRule, repository, sha, branch, runId, checks, checkAttempts});
     writeLedgerImpl(outputPath, ledger);
 
     const fingerprint = checkAttemptFingerprint(checks);
@@ -351,12 +430,15 @@ export async function observeExactHeadChecks(env = process.env, {
     await sleepImpl(pollMs);
   }
 
-  const ledger = buildTestLedger({runtimeState, 
+  const finalCheckAttempts = [...observedAttempts.values()].sort((a, b) =>
+    BigInt(a.id) < BigInt(b.id) ? -1 : BigInt(a.id) > BigInt(b.id) ? 1 : 0);
+  const ledger = buildTestLedger({runtimeState, requiredRule,
     repository,
     sha,
     branch,
     runId,
     checks,
+    checkAttempts: finalCheckAttempts,
     observerState: reachedStableTerminal ? 'stable' : 'window-expired',
     snapshotComplete,
   });
