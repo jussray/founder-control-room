@@ -92,6 +92,7 @@ MCP_GITHUB_URL = "https://api.githubcopilot.com/mcp/readonly"
 MCP_EXA_URL = "https://mcp.exa.ai/mcp"
 MCP_RESEND_URL = "https://mcp.resend.com/mcp"
 MCP_CLOUDFLARE_API_URL = "https://mcp.cloudflare.com/mcp"
+MCP_REMOTE_DESKTOP_COMMANDER_URL = "https://mcp.desktopcommander.app/mcp"
 
 # Founder-approved source activation for the governed founder-content n8n lane.
 # Buffer is the only enabled provider, share-now remains forbidden, and runtime
@@ -135,6 +136,7 @@ optional = [
   "JBH_RECEIPT_INGEST_TOKEN",
   # External code-use GitHub read-only discovery; never a boot requirement.
   "MCP_GITHUB_TOKEN",
+  "MCP_REMOTE_DESKTOP_COMMANDER_TOKEN",
   "FCR_FIRECRAWL_API_KEY",
   "GITHUB_PRIVATE_KEY",
   "FCR_REMOTE_MCP_READ_TOKEN",
