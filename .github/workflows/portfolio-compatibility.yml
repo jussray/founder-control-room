@@ -32,11 +32,11 @@ jobs:
     outputs:
       digest: ${{ steps.digest.outputs.value }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Check candidate decision tests
@@ -57,11 +57,11 @@ jobs:
     env:
       EXPECTED_MANIFEST_SHA256: ${{ needs.manifest-preflight.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Fetch all public sources without credentials
@@ -75,7 +75,7 @@ jobs:
         run: python scripts/portfolio_matrix_contract.py --mode federation --sources sources --evidence evidence/federation.json
       - name: Preserve sanitized exact-tuple evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: portfolio-contract-evidence-${{ github.run_id }}
           path: evidence/*.json
@@ -90,14 +90,14 @@ jobs:
     env:
       EXPECTED_MANIFEST_SHA256: ${{ needs.manifest-preflight.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Fetch pinned StoryEngine
@@ -125,7 +125,7 @@ jobs:
         run: python scripts/portfolio_job_receipt.py --repo storyengine --status "$JOB_RESULT" --output evidence/storyengine-suite.json
       - name: Preserve sanitized storyengine suite receipt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: portfolio-suite-storyengine-${{ github.run_id }}
           path: evidence/storyengine-suite.json
@@ -140,14 +140,14 @@ jobs:
     env:
       EXPECTED_MANIFEST_SHA256: ${{ needs.manifest-preflight.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Fetch pinned Chief AI
@@ -178,7 +178,7 @@ jobs:
         run: python scripts/portfolio_job_receipt.py --repo chiefAi --status "$JOB_RESULT" --output evidence/chiefAi-suite.json
       - name: Preserve sanitized chiefAi suite receipt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: portfolio-suite-chiefAi-${{ github.run_id }}
           path: evidence/chiefAi-suite.json
@@ -193,14 +193,14 @@ jobs:
     env:
       EXPECTED_MANIFEST_SHA256: ${{ needs.manifest-preflight.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
         with:
           node-version: '24'
       - name: Fetch pinned Se'kret Bip
@@ -225,7 +225,7 @@ jobs:
         run: python scripts/portfolio_job_receipt.py --repo sekretBip --status "$JOB_RESULT" --output evidence/sekretBip-suite.json
       - name: Preserve sanitized sekretBip suite receipt
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: portfolio-suite-sekretBip-${{ github.run_id }}
           path: evidence/sekretBip-suite.json
@@ -258,20 +258,20 @@ jobs:
               exit 1
             fi
           done
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           ref: ${{ github.event.pull_request.head.sha || github.sha }}
           persist-credentials: false
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
       - name: Download exact-run contract evidence
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           name: portfolio-contract-evidence-${{ github.run_id }}
           path: evidence
       - name: Download exact-run suite receipts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4
         with:
           pattern: portfolio-suite-*-${{ github.run_id }}
           merge-multiple: true
