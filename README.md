@@ -1159,6 +1159,10 @@ The Founder Control Room SYNC bridge treats telemetry as current evidence only w
 
 A measured zero is still evidence and must render as `0`; it must not be conflated with unavailable telemetry. When refresh fails, the browser clears previously rendered counts, runtime identity, continuity markers, and event evidence instead of retaining stale state. These are source/runtime-boundary requirements only: repository code and CI do not prove the live SYNC provider, current runtime, or deployment identity.
 
+## December 5, 2026 — Bip Parent Side adapter pin refresh
+
+src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
+
 ## Launch72 signed-evidence boundary
 
 Launch72 receipts are review inputs only. FCR accepts one only when its Ed25519 signature, repository, exact 40-character candidate SHA, receipt kind, freshness window, and explicit `release_authorized:false` contract validate against a separately provisioned trusted public key. A valid signature authenticates the envelope; it does **not** independently verify the provider evidence named inside it and does not grant merge, deployment, publication, payment, or release authority.
@@ -1180,7 +1184,3 @@ GoalFix distinguishes cancelled exact-head verification from confirmed failure. 
 ### Cloudflare provider readback before external state proof (#985)
 
 Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers, deployed code identity or required GitHub check contexts require independent read-only provider readback at the exact target revision. A repository file, job attempt, submitted API call or exit status is not itself live-runtime verification. This source change keeps the existing event triggers and does not enable a new recurring schedule. No Cloudflare write or production deploy is authorized.
-
-## December 5, 2026 — Bip Parent Side adapter pin refresh
-
-src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
