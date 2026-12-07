@@ -875,3 +875,8 @@ Two independent candidates exposed the same repair-cost failure mode: receipt pu
 ## December 5, 2026 — Bip Parent Side adapter pin refresh
 
 src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
+
+
+## December 7, 2026 — Chief source-pin refresh
+
+The FCR Founder OS Lab Chief adapter now identifies Chief main `4813a667e0c6566f52eb27afdaa2e71395ac3c1a`. The five required contract blobs were independently fetched from that exact head and match the existing audited blob SHAs exactly. The adapter's focused assertion moves with the source pin. This is source identity evidence only: it does not establish a new Chief runtime, served MCP, deployment, merge, publication or provider-write proof. The adapter remains preview-only and fails closed on subsequent source-head or contract-blob drift.
