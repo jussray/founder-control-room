@@ -350,3 +350,13 @@ Return:
 - blockers, residual risk, and untested consequential flows.
 
 No fake green. No authority inflation. No live claim from mock evidence. No merge claim from URLFix evidence alone.
+
+## Independent public rendering observations
+
+For authorized anonymous public homepage checks, an independent browser provider may return a limited rendering observation even when repository CI cannot authenticate to that provider. Record the requested public origin, actual method, UTC capture time when available, sanitized result code, and final origin/status and exact deployed identity only when independently observed. Missing fields stay UNKNOWN. Historical observations without durable artifact provenance are context only, never trusted witness receipts.
+
+Keep public rendering, provider credential authority, exact deployed identity, authenticated customer journey, checkout readiness, payment/fulfillment and commercial release readiness separate. A provider authentication or challenge failure is not a site outage. An expected title or headline observed by the browser does not establish login, enrollment, privacy, checkout, payment, fulfillment, deployment equivalence or release authority. Do not convert a homepage sweep into LIVE_BROWSER_PROVEN. No production mutation or external effect is permitted by an observation.
+
+When a customer-facing commerce endpoint independently reports unavailable mode or no approved inventory, retain that negative observation even if the homepage renders and CI passes. Route the bounded root cause to Goalfix and keep payment and fulfillment unverified until independently evidenced. Do not enable payments, widen access, submit a transaction or treat a test fixture as a live receipt.
+
+FCR owns the evidence policy; Chief, UltraThink and Juss & Co consumers must preserve each dimension and its freshness rather than derive launch readiness from public rendering. This annex is a source-only candidate; runtime ingestion, cross-repository adoption and exact-head verification remain separate.
