@@ -331,6 +331,9 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public vs private FCR front door (#1002)
 
 FCR's public homepage, legitimate customer signup and public product discovery must remain available without a founder session. Founder Control Room, privileged bridge/API and admin operations must remain behind both Cloudflare Access policy and application identity checks. A public Site resource token is not interchangeable with founder authentication. Deployment and Access provider state require independent exact-live checks.
+## Git security baseline
+
+When changing GitHub Actions workflows, inventory the Git client used before the first checkout. For the six November 2026 Git CVEs, use a verified upstream fixed release or vendor package with explicit advisory evidence; a routine package upgrade is not sufficient proof. FCR PR #1161 proposes checksum-verified upstream Git 2.56.1 for its main CI and Playwright workflows only. Treat all other workflows, repositories, self-hosted runners, containers, local devices, and bundled Git copies as unknown until separately verified.
 
 ### Shared agent stale-base recovery
 
@@ -357,3 +360,7 @@ The execution report is evidence only. It does not grant founder approval, merge
 Treat Launch72 signed receipts as authenticated envelopes, never as self-proving provider truth. Accept only the reviewed repository, exact candidate SHA, allowed receipt kind, bounded freshness, and `release_authorized:false` payload under a separately provisioned trusted public key. Preserve `promotionAuthorized:false` and `providerEvidenceIndependentlyVerified:false`; then independently observe the applicable GitHub, provider/runtime, review, and founder-authority gates before any promotion claim or mutation.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### Required last-known canon regression
+
+Agents must preserve the `Verify last-known canon reducer on exact head` step in the load-bearing `Test` job of `.github/workflows/ci.yml`. Execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` on the exact candidate; failure blocks Required Gate. Keep historical last-known evidence separate from fresh live evidence. Never use the historical reducer or a predecessor pass to authorize a current merge, deployment, payment or provider action.
