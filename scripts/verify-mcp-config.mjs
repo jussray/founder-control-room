@@ -278,4 +278,43 @@ for (const [relativePath, parsed] of [
   }
 }
 
+
+const remoteDesktopEnvExample = fs.readFileSync(path.join(root, '.env.example'), 'utf8');
+const remoteDesktopWorkerConfig = fs.readFileSync(path.join(root, 'wrangler.worker.toml'), 'utf8');
+const remoteDesktopRegistry = fs.readFileSync(path.join(root, 'src/mcp/defaultRegistry.ts'), 'utf8');
+const remoteDesktopPolicy = fs.readFileSync(path.join(root, 'src/mcp/policy.ts'), 'utf8');
+const remoteDesktopOptionalSecrets = remoteDesktopWorkerConfig.match(/optional\\s*=\\s*\\[([\\s\\S]*?)\\]/)?.[1] ?? '';
+const remoteDesktopRequiredSecrets = remoteDesktopWorkerConfig.match(/required\\s*=\\s*\\[([\\s\\S]*?)\\]/)?.[1] ?? '';
+
+assert(
+  remoteDesktopEnvExample.split(/\\r?\\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_URL=https://mcp.desktopcommander.app/mcp'),
+  '.env.example must declare the exact Remote Desktop Commander endpoint',
+);
+assert(
+  remoteDesktopEnvExample.split(/\\r?\\n/).includes('MCP_REMOTE_DESKTOP_COMMANDER_TOKEN='),
+  '.env.example must declare the token name without committing a credential',
+);
+assert(
+  remoteDesktopWorkerConfig.includes('MCP_REMOTE_DESKTOP_COMMANDER_URL = "https://mcp.desktopcommander.app/mcp"'),
+  'Worker vars must pin the exact Remote Desktop Commander endpoint',
+);
+assert(
+  remoteDesktopOptionalSecrets.includes('"MCP_REMOTE_DESKTOP_COMMANDER_TOKEN"'),
+  'Remote Desktop Commander bearer token must be an optional Worker secret',
+);
+assert(
+  !remoteDesktopRequiredSecrets.includes('"MCP_REMOTE_DESKTOP_COMMANDER_TOKEN"'),
+  'Remote Desktop Commander must not become a Worker boot requirement',
+);
+assert(
+  remoteDesktopRegistry.includes('id: "remote-desktop-commander"') &&
+    remoteDesktopRegistry.includes('authTokenEnv: "MCP_REMOTE_DESKTOP_COMMANDER_TOKEN"'),
+  'MCP registry must bind Remote Desktop Commander to its dedicated token',
+);
+assert(
+  remoteDesktopPolicy.includes('https://mcp.desktopcommander.app/mcp') &&
+    remoteDesktopPolicy.includes('MCP_REMOTE_DESKTOP_COMMANDER_TOKEN'),
+  'Remote Desktop Commander policy must enforce the exact endpoint and bearer token',
+);
+
 console.log('[verify:mcp] Control Room MCP configuration, Playwright proof authority, and Cloudflare agent-fleet routing are scoped, credential-free, and repository-bound.');
