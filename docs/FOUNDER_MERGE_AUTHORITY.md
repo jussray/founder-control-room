@@ -241,6 +241,9 @@ The CI synthetic scalability smoke uses 96 loopback requests at concurrency eigh
 ### Public Site bridge and protected founder authority (#1002)
 
 The `Command Center` route is a separate server-to-server read-only capability, not delegated founder approval. Public signup and discovery must remain reachable, while owner/admin/privileged functions use separate identity and authorization gates. A passing test or matching bearer does not authorize a PR merge, production deployment, database migration or provider-policy change.
+### Git client security is a pre-checkout gate
+
+For covered FCR Ubuntu CI and Playwright jobs, the proposed Git security bootstrap must run before the first repository checkout. It builds upstream Git 2.56.1 from the official kernel.org tarball, verifies the pinned SHA-256, and checks the active executable version. A package refresh alone is not proof of the six November 2026 Git fixes; do not infer coverage for workflows or environments not explicitly inventoried. PR #1161 remains a candidate until its exact-head CI and browser proof are green.
 
 ### Exact-base preflight (#1006)
 

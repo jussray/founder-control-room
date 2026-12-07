@@ -1010,6 +1010,12 @@ The portfolio brand-bound review helper compares a campaign's repository, produc
 
 **Documentation Truth failure evidence:** when the standalone gate fails before producing its verifier report, it retains a bounded BLOCKED receipt for the attempted head rather than losing evidence to a secondary missing-artifact error. The original failure and exact-base requirement remain binding.
 
+## Main release provenance historical tree witness (PR #775 candidate)
+
+Two read-only historical ratification scripts replay exact Git first-parent ancestry and expected tree/file-set checks for previously recorded direct-main incidents. These read-only verifiers do not convert historical incidents into present approval or grant direct-main, merge, or deploy authority. Separately, the candidate tightens the release classifier to require evidence for first-parent successors. The CI contract checks out full Git history and requires both historical verifiers to succeed before declaring historical provenance proof; the live `main` SHA, required checks, and current founder approval remain separate.
+
+The recovery candidate also requires actual successful release-verifier step readback for direct-main workflow receipts and walks first-parent ancestry for both reviewed and direct-main tips. A superseded or skipped verifier step cannot establish release proof. This does not resolve historical security findings, independent review, rate limits or deployment authority.
+
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
 
 The CI synthetic scalability smoke uses 96 loopback requests at concurrency eight against a single mocked Express server, covering health, denied-origin and unauthorized MCP responses. It records completion, provisional timing budgets, recovery and outbound-call isolation in an artifact; this is not evidence of production capacity, live database performance or multi-instance behavior.
@@ -1087,6 +1093,10 @@ The separately hosted ChatGPT Site may read only explicitly scoped public/custom
 `src/buildEvents/founderNotificationIntent.ts` projects completed workflow successes and supported failures, actual merged closed PRs and provider-reported successful deployments with valid exact nonzero commit SHAs, timezone-qualified event times and evidence links. Workflow recovery requires the same repository, run ID and SHA, an earlier failed attempt and the immediately succeeding attempt. This projection neither sends Web Push nor proves independent runtime verification, founder authorization or phone receipt.
 The source adds a private enrollment and evidence feed, with delivery disabled by default. Database migration, exact-head CI, independent review, authorized deployment, and witnessed device receipt remain distinct gates. See [activation runbook](docs/FOUNDER_SUCCESS_NOTIFICATIONS.md).
 
+## November 21, 2026 — Git CI security baseline (candidate)
+
+FCR's main CI and Playwright workflows now propose a pre-checkout bootstrap that builds upstream Git 2.56.1 from the official kernel.org source tarball, verifies its pinned SHA-256, and fails unless the active Git executable reports exactly 2.56.1. The exact-base preflight runner installs the verified Git before its history checkout and subsequent base-ref fetch. This covers only the two named workflows in PR #1161; it is not evidence that every FCR workflow, another repository, a local device, a self-hosted runner, a container, or a bundled Git copy is patched. The change remains unmerged until exact-head CI and Playwright proof pass.
+
 ## PR #1029 adapter refresh disposition
 
 The October 25 sibling pin refresh is historical and superseded by the newer reviewed adapter heads and contract blobs on main. Its old pins must not replace those current source subjects. Live sibling freshness and runtime compatibility still require independent readback; this conflict resolution grants no execution, merge, or deployment authority.
@@ -1159,6 +1169,10 @@ The Founder Control Room SYNC bridge treats telemetry as current evidence only w
 
 A measured zero is still evidence and must render as `0`; it must not be conflated with unavailable telemetry. When refresh fails, the browser clears previously rendered counts, runtime identity, continuity markers, and event evidence instead of retaining stale state. These are source/runtime-boundary requirements only: repository code and CI do not prove the live SYNC provider, current runtime, or deployment identity.
 
+## December 5, 2026 — Bip Parent Side adapter pin refresh
+
+src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
+
 ## Launch72 signed-evidence boundary
 
 Launch72 receipts are review inputs only. FCR accepts one only when its Ed25519 signature, repository, exact 40-character candidate SHA, receipt kind, freshness window, and explicit `release_authorized:false` contract validate against a separately provisioned trusted public key. A valid signature authenticates the envelope; it does **not** independently verify the provider evidence named inside it and does not grant merge, deployment, publication, payment, or release authority.
@@ -1188,3 +1202,7 @@ Ledger assertions about Cloudflare Worker secrets, bindings, scheduled handlers,
 ## PR #959 — credential audit receipt reconciliation
 
 The earlier credential-audit proposal is superseded at source by the existing Deploy authority-gate upload step, its production Worker secret preflight regression contract, and the current Documentation Truth receipt. Preserve the pinned action, per-run artifact identity, `if: always()`, names-only payload boundary and 90-day retention. This disposition does not assert that a new production run uploaded a receipt, that credentials are valid, or that a release is authorized.
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.

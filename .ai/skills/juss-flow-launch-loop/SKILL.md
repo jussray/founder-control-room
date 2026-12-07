@@ -457,6 +457,9 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public entrance and private site separation (#1002)
 
 Protect public landing, signup and intentionally open routes without gifting private founder access. The Command Center Site bridge is an independently authenticated, read-only resource API. It does not accept owner cookies or authorize provider actions. Exact origin and tenant scope must be verified before any response. Live Cloudflare Access changes require founder approval, identity-aware policies and provider readback; source code alone does not prove live public availability.
+### Git security before checkout
+
+For Git client vulnerabilities, the bootstrap must execute before the first actions/checkout step, not after checkout. Prefer a pinned upstream fixed release with checksum verification when the operating-system tracker has not confirmed a backport. Assert the actual executable and version used by subsequent checkout steps. Scope claims to the workflows and runner classes actually verified; do not extend one CI result to other workflows, repositories, containers, self-hosted runners, or bundled Git copies.
 
 ### Live-base gate before parallel execution
 
