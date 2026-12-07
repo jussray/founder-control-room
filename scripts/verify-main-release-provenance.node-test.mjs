@@ -1,9 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import test from 'node:test';
 
 import {
   classifyMainReleaseProvenance,
+  readProvenanceInput,
   classifyReviewedFirstParentSuccessors,
 } from './verify-main-release-provenance.mjs';
 import {
@@ -595,4 +600,28 @@ test('provenance retains a failed observation receipt and reuses the target look
   assert.ok(fallback.includes('targetSha: process.env.TARGET_SHA'));
   assert.ok(workflow.includes('if [[ "$sha" == "$TARGET_SHA" ]]; then'));
   assert.ok(workflow.includes('cp associated-pulls.json successor-pulls.json'));
+});
+
+test('large provenance files reach the CLI without oversized environment values', () => {
+  const dir = mkdtempSync(join(tmpdir(), 'fcr-provenance-'));
+  try {
+    const pulls = join(dir, 'pulls.json');
+    const successors = join(dir, 'successors.json');
+    const evidence = [pr({ body: 'x'.repeat(256 * 1024) })];
+    writeFileSync(pulls, JSON.stringify(evidence));
+    writeFileSync(successors, JSON.stringify([{ sha: SHA, associatedPulls: evidence }]));
+    const result = spawnSync(process.execPath, [fileURLToPath(new URL('./verify-main-release-provenance.mjs', import.meta.url))], {
+      cwd: dir,
+      env: { ...process.env, TARGET_SHA: SHA, CURRENT_MAIN_SHA: SHA, TERMINAL_RATIFIED_TIP: TERMINAL, ASSOCIATED_PULLS_FILE: pulls, SUCCESSOR_COMMITS_FILE: successors, ASSOCIATED_PULLS_JSON: '', SUCCESSOR_COMMITS_JSON: '' },
+      encoding: 'utf8',
+    });
+    assert.equal(result.status, 0, result.stderr || result.stdout);
+    assert.equal(JSON.parse(result.stdout).ok, true);
+    assert.equal(readProvenanceInput({ ASSOCIATED_PULLS_FILE: join(dir, 'missing'), ASSOCIATED_PULLS_JSON: '[]' }, 'ASSOCIATED_PULLS'), null);
+    writeFileSync(pulls, 'not JSON');
+    assert.equal(readProvenanceInput({ ASSOCIATED_PULLS_FILE: pulls }, 'ASSOCIATED_PULLS'), null);
+    assert.deepEqual(readProvenanceInput({ ASSOCIATED_PULLS_JSON: '[]' }, 'ASSOCIATED_PULLS'), []);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
