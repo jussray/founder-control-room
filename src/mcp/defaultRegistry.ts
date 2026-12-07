@@ -29,6 +29,38 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
     developmentOnly: true,
     monthlyBudgetUsd: 0,
   },
+  // Remote Desktop Commander is an opt-in, read-only bridge to a paired
+  // founder workstation. OAuth is completed by the MCP client; FCR receives
+  // only the resulting bearer token through its runtime secret environment.
+  // Shell/process execution and all filesystem mutations remain denied.
+  {
+    id: "remote-desktop-commander",
+    label: "Remote Desktop Commander — Read Only",
+    role: "founder-workstation-read-only-inspection",
+    endpointEnv: "MCP_REMOTE_DESKTOP_COMMANDER_URL",
+    authTokenEnv: "MCP_REMOTE_DESKTOP_COMMANDER_TOKEN",
+    enabledProjects: ["founder-control-room"],
+    allowedToolPatterns: [
+      "list_devices",
+      "get_config",
+      "list_directory",
+      "read_file",
+      "read_multiple_files",
+      "get_file_info",
+      "start_search",
+      "get_more_search_results",
+      "list_searches",
+      "stop_search",
+      "list_sessions",
+    ],
+    deniedToolPatterns: [
+      "*write*", "*edit*", "*create*", "*move*", "*delete*", "*remove*",
+      "*start_process*", "*interact_with_process*", "*terminate*", "*kill*",
+      "*set_config*", "*shutdown*", "*upload*", "*execute*",
+    ],
+    defaultRisk: "read",
+    monthlyBudgetUsd: 0,
+  },
   {
     id: "github",
     label: "GitHub MCP",
