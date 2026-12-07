@@ -9,10 +9,66 @@ import {
 const github = DEFAULT_MCP_SERVERS.find((server) => server.id === "github");
 if (!github) throw new Error("GitHub MCP definition missing");
 
+const remoteDesktopCommander = DEFAULT_MCP_SERVERS.find(
+  (server) => server.id === "remote-desktop-commander",
+);
+if (!remoteDesktopCommander) throw new Error("Remote Desktop Commander MCP definition missing");
+
 const configuredEnv = {
   NODE_ENV: "development",
   MCP_GITHUB_URL: "https://mcp.example.test/github",
 } as NodeJS.ProcessEnv;
+
+describe("Remote Desktop Commander read-only boundary", () => {
+  const env = {
+    NODE_ENV: "development",
+    MCP_REMOTE_DESKTOP_COMMANDER_URL: "https://mcp.desktopcommander.app/mcp",
+    MCP_REMOTE_DESKTOP_COMMANDER_TOKEN: "oauth-access-token-test-only",
+  } as NodeJS.ProcessEnv;
+
+  it("registers only the FCR project and a bounded inspection allowlist", () => {
+    expect(remoteDesktopCommander.enabledProjects).toEqual(["founder-control-room"]);
+    expect(remoteDesktopCommander.authTokenEnv).toBe("MCP_REMOTE_DESKTOP_COMMANDER_TOKEN");
+    expect(remoteDesktopCommander.allowedToolPatterns).toContain("list_directory");
+    expect(remoteDesktopCommander.allowedToolPatterns).toContain("read_file");
+    for (const tool of ["start_process", "write_file", "edit_block", "set_config_value", "shutdown"]) {
+      expect(remoteDesktopCommander.allowedToolPatterns).not.toContain(tool);
+    }
+  });
+
+  it("allows bounded read-only inspection and denies process execution or mutations", () => {
+    expect(evaluateMcpPolicy({
+      server: remoteDesktopCommander,
+      projectId: "founder-control-room",
+      toolName: "list_directory",
+      env,
+    })).toMatchObject({ decision: "allow", risk: "read" });
+
+    for (const toolName of ["start_process", "write_file", "edit_block", "set_config_value", "shutdown"]) {
+      expect(evaluateMcpPolicy({
+        server: remoteDesktopCommander,
+        projectId: "founder-control-room",
+        toolName,
+        env,
+      })).toMatchObject({ decision: "deny" });
+    }
+  });
+
+  it("fails closed without the OAuth bearer token or on another project", () => {
+    expect(evaluateMcpPolicy({
+      server: remoteDesktopCommander,
+      projectId: "founder-control-room",
+      toolName: "read_file",
+      env: { ...env, MCP_REMOTE_DESKTOP_COMMANDER_TOKEN: "" },
+    })).toMatchObject({ decision: "deny" });
+    expect(evaluateMcpPolicy({
+      server: remoteDesktopCommander,
+      projectId: "sekret-bip",
+      toolName: "read_file",
+      env,
+    })).toMatchObject({ decision: "deny" });
+  });
+});
 
 describe("MCP Phase 1 policy", () => {
   it("matches wildcard tool patterns", () => {
