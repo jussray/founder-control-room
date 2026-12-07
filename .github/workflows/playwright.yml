@@ -2,7 +2,7 @@ name: Playwright E2E
 
 on:
   push:
-    branches: [main, fix/truth-console-e2e-rate-limit-headroom-20261204]
+    branches: [main]
   pull_request:
     branches: [main]
   workflow_run:
