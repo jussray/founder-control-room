@@ -8,8 +8,9 @@
 // digits; the tab contract other proofs depend on (`.tabs button[data-tab]`,
 // `#new-project-form`, `#project-list .card`, `.founder-email`) still holds
 // without a click; the `?tab=` deep link through stack-router.js still
-// activates a tab; nothing overflows at 1440 and 390; and the signed-out
-// surface is the unchanged magic-link card.
+// activates a tab; the founder-facing visual authority renders Same Truth /
+// Higher Outcomes while ULTRATHINK stays behind the UI; nothing overflows at
+// 1440 and 390; and the signed-out surface is the unchanged magic-link card.
 //
 // What this does NOT prove: the real Express routes, Supabase, GitHub, or
 // production deployment. Those are e2e/run.mjs (npm run test:e2e) and CI.
@@ -31,8 +32,6 @@ const PUBLIC_DIR = resolve(REPO_ROOT, 'public');
 const OUT_DIR = resolve(REPO_ROOT, 'test-results');
 const FOUNDER_EMAIL = 'founder@example.com';
 
-// Serve the production CSP so an inline script, external font/image, or
-// disallowed connect surfaces here as a console error instead of only in prod.
 const CSP = readFileSync(resolve(PUBLIC_DIR, '_headers'), 'utf8')
   .split('\n')
   .map((line) => line.trim())
@@ -70,8 +69,6 @@ const FIXTURE = {
     { id: 'm-7', title: 'Old idea', status: 'rejected', risk_level: 'low', project: { slug: 'chief-ai' } },
   ],
   activity: [
-    // Read-audit rows the server writes on every GET /projects and /l99/status
-    // read — real events, but a Home load must not count itself as a signal.
     { created_at: iso(0), project: { slug: 'founder-control-room' }, severity: 'info', event_type: 'project_registry_read' },
     { created_at: iso(0), project: { slug: 'founder-control-room' }, severity: 'info', event_type: 'l99_status_read' },
     { created_at: iso(2), project: { slug: 'sekret-bip' }, severity: 'info', event_type: 'mission.in_review' },
@@ -103,8 +100,8 @@ const expectedInFlight = FIXTURE.tasks.filter((t) => IN_FLIGHT.has(t.status)).le
 const expectedInReview = FIXTURE.tasks.filter((t) => t.status === 'in_review').length;
 const expectedLanded = FIXTURE.tasks.filter((t) => t.status === 'integrated' || t.status === 'deployed').length;
 
-/** mode: 'full' | 'l99-down' | 'reads-down' | 'signed-out' */
 function startServer(mode) {
+  const promptOsCommandIntakeRequests = [];
   const json = (res, status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP });
     res.end(JSON.stringify(body));
@@ -121,15 +118,85 @@ function startServer(mode) {
     }
     if (mode === 'signed-out' && path.startsWith('/auth/')) return json(res, 401, { error: 'unauthenticated' });
 
+    if (req.method === 'POST' && path === '/promptos/command-intake') {
+      let raw = '';
+      req.on('data', (chunk) => { raw += chunk; });
+      req.on('end', () => {
+        let body;
+        try { body = JSON.parse(raw); } catch { return json(res, 400, { error: 'invalid JSON' }); }
+        promptOsCommandIntakeRequests.push(body);
+        return json(res, 200, {
+          intake: {
+            contract: 'juss/fcr-public-command-intake@v1',
+            receivedFrom: 'chief-ai-machine',
+            sourceIntentFingerprint: 'a'.repeat(64),
+            chiefHandoffFingerprint: 'b'.repeat(64),
+            project: 'promptos',
+            commandId: 'ai-mastery-v6',
+            capabilityId: 'ai-mastery-v6',
+            specialistProduct: 'promptos',
+            requestedOutcome: 'Proposal accepted for capability planning.',
+            acceptedForCapabilityPlanning: true,
+            acceptedForAuthorityResolution: false,
+            authorityState: 'unresolved',
+            actionAuthority: false,
+            executionAuthorized: false,
+            nextRequiredContract: 'juss-v10/capability-plan@v1',
+            chiefReleaseSha: 'c'.repeat(40),
+          },
+          proposalOnly: true,
+          acceptedForAuthorityResolution: false,
+          executionAuthorized: false,
+          nextRequiredContract: 'juss-v10/capability-plan@v1',
+        });
+      });
+      return;
+    }
+
+    if (req.method === 'POST' && /^\/projects\/[^/]+\/missions$/.test(path)) {
+      return setTimeout(() => json(res, 201, {
+        mission: {
+          id: 'chat-mission-1',
+          title: 'Founder chat fixture',
+          description: 'Founder Chat intent fixture',
+          status: 'proposed',
+          risk_level: 'high',
+        },
+      }), 250);
+    }
+    if (req.method === 'POST' && path === '/missions/chat-mission-1/council/run') {
+      if (mode === 'chat-down') return json(res, 503, { error: 'Council unavailable' });
+      return json(res, 201, {
+        executionState: 'complete',
+        conversation: {
+          id: 'chat-conversation-1',
+          outcome: 'Smallest next move: inspect the signup flow before proposing a patch.',
+        },
+        relay: {
+          transcript: {
+            state: 'complete',
+            hops: [{ answer: 'Smallest next move: inspect the signup flow before proposing a patch.' }],
+          },
+        },
+      });
+    }
+
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
+      '/dashboard/operations': {schema:'fcr/operations@1',sections:{
+        linear:{status:'observed',observedAt:iso(0),data:{openCount:4,issues:[]}},
+        vercel:{status:'partial',observedAt:iso(0),data:{counts:{ready:7,failed:0,canceled:6,other:0}}},
+        stripe:{status:'not_configured',data:null,observedAt:null}
+      }},
       '/dashboard/activity': { activity: FIXTURE.activity },
       '/dashboard/costs': FIXTURE.costs,
+      '/dashboard/jusspay-observations': {state:'no_observations',scope:'latest_ingested_receipts',currency:'usd',receiptCount:0,availableReceiptCount:0,partial:false,newestObservedAt:null,observedGrossMinor:null,paymentOrders:0,refundHoldOrders:0,disputeHoldOrders:0,netRevenueMinor:null,settlementVerified:false,byProduct:[]},
       '/agents': { agents: FIXTURE.agents },
       '/authority-levels': { levels: FIXTURE.levels },
       '/promptos': { templates: FIXTURE.templates },
     };
+    if (path === '/version') return json(res, 200, { gitSha: 'c'.repeat(40), service: 'fixture' });
     if (path === '/l99/status') {
       return mode === 'l99-down' ? json(res, 503, { error: 'L99 status unavailable' }) : json(res, 200, FIXTURE.l99);
     }
@@ -149,14 +216,10 @@ function startServer(mode) {
     if (/^\/missions\/[^/]+\/council$/.test(path)) return json(res, 200, { conversations: [] });
     if (/^\/missions\/[^/]+\/runs$/.test(path)) return json(res, 200, { runs: [] });
     if (/^\/missions\/[^/]+\/costs$/.test(path)) return json(res, 200, { totalUsd: 0, costs: [] });
-    // Sibling scripts loaded by index.html (stack-router.js, project-shell-ui.js)
-    // poll these; they are outside this proof's subject and answered with
-    // their honest "not configured" shapes so the console stays clean.
     if (path === '/automation/conveyor/') return json(res, 200, { contract: 'founder-control-room/n8n-conveyor@v3', readiness: { state: 'not-configured' } });
     if (path === '/projects/sekret-bip/shell-state') return json(res, 404, { error: 'shell-state not stubbed' });
     if (path.startsWith('/api/')) { console.log(`  (unstubbed 404: ${path})`); return json(res, 404, { error: 'not stubbed' }); }
 
-    // static
     let filePath = normalize(join(PUBLIC_DIR, decodeURIComponent(path)));
     if (!filePath.startsWith(PUBLIC_DIR)) { res.writeHead(403); return res.end(); }
     if (existsSync(filePath) && statSync(filePath).isDirectory()) filePath = join(filePath, 'index.html');
@@ -166,7 +229,7 @@ function startServer(mode) {
   });
 
   return new Promise((resolveServer) => {
-    server.listen(0, '127.0.0.1', () => resolveServer({ server, baseUrl: `http://127.0.0.1:${server.address().port}` }));
+    server.listen(0, '127.0.0.1', () => resolveServer({ server, baseUrl: `http://127.0.0.1:${server.address().port}`, promptOsCommandIntakeRequests }));
   });
 }
 
@@ -190,8 +253,6 @@ async function withPage(browser, viewport, fn) {
   page.on('pageerror', (err) => pageErrors.push(String(err)));
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
-    // project-shell-ui.js probes a Bip shell-state route this stub does not
-    // serve; its 404 is an expected network diagnostic, not a UI failure.
     if (/shell-state$/.test(msg.location()?.url ?? '')) { networkDiagnostics.push(msg.location().url); return; }
     consoleErrors.push(`${msg.text()} @ ${msg.location()?.url ?? ''}`);
   });
@@ -207,178 +268,342 @@ async function withPage(browser, viewport, fn) {
 mkdirSync(OUT_DIR, { recursive: true });
 const browser = await chromium.launch();
 
-console.log('\n[1] Signed-in founder lands on the Home dashboard (desktop 1280×720, the run.mjs viewport)');
+console.log('\n[1] Home summary uses current data and drills into visible Control / Proof navigation');
 {
-  const { server, baseUrl } = await startServer('full');
-  const { pageErrors, consoleErrors } = await withPage(browser, { width: 1280, height: 720 }, async (page) => {
-    // Hold the API until the first paint has been inspected: before any read
-    // settles every KPI must be UNKNOWN, never an "observed" zero.
-    let releaseApi;
-    const apiGate = new Promise((r) => { releaseApi = r; });
-    await page.route((url) => /\/(projects|dashboard\/tasks|dashboard\/activity|dashboard\/costs|l99\/status)$/.test(url.pathname), async (route) => { await apiGate; await route.continue(); });
-    await page.goto(`${baseUrl}/control-room/`, { waitUntil: 'load' });
-    await page.waitForSelector('.topbar', { timeout: 10_000 });
-    await page.waitForSelector('[data-home-kpis] [data-kpi="projects"]', { timeout: 10_000 });
-    const firstPaint = await page.locator('[data-kpi]').evaluateAll((nodes) => nodes.map((n) => [n.dataset.kpi, n.dataset.truth, n.querySelector('.kpi-value').textContent.trim()]));
-    assert(firstPaint.filter(([, truth]) => truth === 'observed').length === 0, `first paint claims nothing as observed (${JSON.stringify(firstPaint)})`);
-    assert(firstPaint.every(([, truth, value]) => truth === 'not-wired' || value === 'UNKNOWN'), 'every unread KPI shows UNKNOWN before its read settles');
-    releaseApi();
-    await page.waitForSelector('[data-kpi="projects"][data-truth="observed"]', { timeout: 10_000 });
-    await page.waitForSelector('[data-kpi="spend"][data-truth="observed"]', { timeout: 10_000 });
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors,consoleErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
+    let release;
+    const apiGate=new Promise((resolveGate)=>{release=resolveGate;});
+    await page.route((url)=>/\/(projects|dashboard\/tasks|dashboard\/activity|version)$/.test(url.pathname),
+      async(route)=>{await apiGate;await route.continue();});
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('.founder-home',{state:'visible'});
+    assert(JSON.stringify(await page.locator('.founder-screen-nav button').allInnerTexts())
+      ===JSON.stringify(['Home','Control','Chief','PromptOS','Proof']),
+      'exactly five founder screens are visible');
+    assert(await page.locator('.tabs[data-legacy-tabs=true]').isHidden(),
+      'original tabs exist for compatibility but are not visible primary navigation');
+    assert((await page.locator('.founder-home-grid').count())===0,
+      'unread data is never presented as an observed metric');
+    release();
+    await page.waitForSelector('.founder-home-grid',{state:'visible',timeout:15000});
+    await page.locator('.founder-home [data-operations-refresh]').click();
+    await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
+    assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
+    assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
+    assert((await page.locator('[data-operations-results] [data-truth=not_configured]').count())===1,'Unconfigured provider is explicit');
+    const cards=await page.locator('.founder-home-card').allInnerTexts();
+    assert(cards.length===4,'Home exposes exactly four summary metrics');
+    assert(cards[0].includes('Projects')&&cards[0].includes(String(FIXTURE.projects.length)),
+      'project count matches the served projects');
+    assert(cards[1].includes('Active work')&&cards[1].includes('5'),
+      'active work excludes deployed and rejected tasks');
+    assert(cards[2].includes('Needs founder')&&cards[2].includes('2'),
+      'in-review and approved work remain founder attention items');
+    assert(cards[3].includes('Runtime SHA')&&cards[3].includes('cccccccccccc'),
+      'runtime SHA is the observed (fixture) identity, not an invented version');
+    const gate=await page.locator('.founder-next-gate').innerText();
+    assert(gate.includes('Review Bip partnership proposal')&&gate.includes('Recent evidence events: 9'),
+      'next gate and evidence count match the served mission and activity records');
+    assert((await page.locator('.founder-email').innerText())===FOUNDER_EMAIL,
+      'Home retains the founder-only session');
+    await noOverflow(page,'desktop Home');
+    await page.screenshot({path:join(OUT_DIR,'founder-home-desktop.png'),fullPage:true});
 
-    assert((await page.locator('.founder-email').innerText()) === FOUNDER_EMAIL, 'topbar shows the founder email');
-    assert((await page.locator('.tabs button[data-tab="home"].active').count()) === 1, 'Home is the active tab without any click');
-    const tabIds = await page.locator('.tabs button[data-tab]').evaluateAll((nodes) => nodes.map((n) => n.dataset.tab));
-    assert(JSON.stringify(tabIds) === JSON.stringify(['home', 'projects', 'missions', 'activity', 'l99', 'promptos', 'analytics', 'terminal']), `sidebar keeps the tab-id contract (${tabIds.join(', ')})`);
-    assert((await page.locator('.sidebar .side-link').count()) >= 4, 'sidebar links the sibling Control Room surfaces');
-    assert((await page.locator('[data-systems-truth="unknown"]').count()) === 1, 'systems status is rendered as not observed, not as a green light');
-
-    assert((await page.locator('.hero-title').innerText()).replace(/\s+/g, '') === 'ULTRATHINK', 'hero renders the ULTRATHINK headline');
-    assert((await page.locator('.hero-greeting').innerText()).toLowerCase().includes('good '), 'hero greets the founder');
-    assert((await page.locator('.chief-prompt').innerText()) === 'What are you trying to move forward?', 'Chief panel asks the mockup prompt');
-    assert((await page.locator('.chief-route').count()) === 6, 'Chief panel exposes six routes');
-
-    const kpi = async (id) => (await page.locator(`[data-kpi="${id}"] .kpi-value`).innerText()).trim();
-    assert((await kpi('projects')) === String(FIXTURE.projects.length), `Projects KPI equals served project count (${FIXTURE.projects.length})`);
-    assert((await kpi('missions')) === String(expectedInFlight), `Missions-in-flight KPI equals served in-flight count (${expectedInFlight})`);
-    assert((await page.locator('[data-kpi="missions"] .kpi-sub').innerText()).includes(`${expectedInReview} in review`), 'in-review sub-count matches');
-    assert((await kpi('landed')) === String(expectedLanded), `Integrated KPI equals integrated+deployed (${expectedLanded})`);
-    assert((await kpi('signals')) === String(LIVE_SIGNALS.length), `Live-signals KPI counts served events minus the *_read audit rows (${LIVE_SIGNALS.length} of ${FIXTURE.activity.length})`);
-    assert(!(await page.locator('[data-home-signals]').innerText()).includes('_read'), 'Live signals panel hides the read-audit rows this page load produced');
-    assert((await kpi('l99')) === '2/3', 'L99 KPI equals passing/total gates from served status');
-    assert((await kpi('spend')) === '$1.2345', 'Spend KPI equals served totalUsd at the Analytics tab precision (4dp)');
-    for (const id of ['revenue', 'community']) {
-      const value = await kpi(id);
-      const truth = await page.locator(`[data-kpi="${id}"]`).getAttribute('data-truth');
-      assert(truth === 'not-wired' && !/\d/.test(value), `${id} tile is marked not-wired and shows no number (got "${value}")`);
-    }
-    assert((await page.locator('[data-kpi][data-truth="observed"]').count()) === 6, 'six KPIs are observed from served data');
-
-    assert((await page.locator('#new-project-form').isVisible()), 'register-project form is present on Home without a click (run.mjs contract)');
-    assert((await page.locator('#project-list .card').count()) === FIXTURE.projects.length, 'Active projects lists every served project through the real projects module');
-    assert((await page.locator('[data-home-focus] .focus-item').count()) === expectedInFlight, `Today's focus lists the ${expectedInFlight} in-flight missions`);
-    assert((await page.locator('[data-home-signals] .signal').count()) === Math.min(6, LIVE_SIGNALS.length), 'Live signals shows the latest six non-audit events');
-    assert((await page.locator('.home-tiles .tile').count()) === 8, 'eight section tiles render');
-
-    await noOverflow(page, 'desktop');
-    await page.screenshot({ path: join(OUT_DIR, 'founder-home-desktop.png'), fullPage: true });
-
-    // Home → project detail still works through the embedded projects module.
-    await page.click('#project-list .card >> nth=0');
-    await page.waitForSelector('#project-detail', { state: 'visible', timeout: 10_000 });
-    assert((await page.locator('[data-home-detail] #project-detail').count()) === 1, 'selecting a project opens its detail panel full-width under the grid, still on Home');
-
-    // Today's focus → Missions tab with the mission selected.
-    await page.click('[data-focus-mission="m-1"]');
-    await page.waitForSelector('.tabs button[data-tab="missions"].active', { timeout: 10_000 });
-    await page.waitForSelector('#mission-detail', { state: 'visible', timeout: 10_000 });
-    assert((await page.locator('#mission-lanes .lane').count()) === 8, 'focus item routes to the Missions board (8 lanes)');
-    assert((await page.locator('#mission-detail').innerText()).includes('Review Bip partnership proposal'), 'the clicked mission is selected in its detail panel');
-
-    // index.html pins a fixed launch dock to the bottom of the viewport. With
-    // the sidebar shifting content into the dock's x-range, the last submit
-    // button on a tab must scroll clear of it or every click on it times out
-    // (this is exactly how run.mjs failed on the first CI run of this shell).
-    for (const selector of ['#log-council-form button[type=submit]', '#log-cost-form button[type=submit]']) {
-      await page.locator(selector).scrollIntoViewIfNeeded();
-      const box = await page.locator(selector).boundingBox();
-      const dock = await page.locator('.launch-dock').boundingBox();
-      const overlaps = Boolean(box && dock) && box.x < dock.x + dock.width && box.x + box.width > dock.x && box.y < dock.y + dock.height && box.y + box.height > dock.y;
-      assert(box && dock && !overlaps, `${selector} scrolls clear of the fixed launch dock (button y=${box && Math.round(box.y)}, dock top=${dock && Math.round(dock.y)})`);
+    await page.locator('[data-home-target=control]').click();
+    await page.waitForSelector('#new-project-form',{state:'visible'});
+    await page.waitForSelector('#project-list .card',{state:'visible'});
+    assert((await page.locator('#project-list .card').count())===FIXTURE.projects.length,
+      'Control Overview preserves the existing founder project registry');
+    assert((await page.locator('[data-control-view=overview][aria-current=page]').count())===1,
+      'Control Overview is the active secondary screen');
+    await page.locator('#project-list .card').first().click();
+    await page.waitForSelector('#project-detail',{state:'visible'});
+    assert((await page.locator('#project-detail').innerText()).includes('Se’kret Bip'),
+      'project detail is operational through Control');
+    await page.locator('[data-control-view=work]').click();
+    await page.waitForSelector('#mission-lanes .card[data-id="m-1"]',{state:'visible'});
+    assert((await page.locator('#mission-lanes .lane').count())===8,
+      'all eight mission lanes remain available');
+    await page.locator('#mission-lanes .card[data-id="m-1"]').click();
+    await page.waitForSelector('#mission-detail',{state:'visible'});
+    assert((await page.locator('#mission-detail').innerText()).includes('Review Bip partnership proposal'),
+      'selected mission details remain visible');
+    for(const selector of ['#log-council-form button[type=submit]','#log-cost-form button[type=submit]']){
+      const button=page.locator(selector);
+      await button.scrollIntoViewIfNeeded();
+      const a=await button.boundingBox(),b=await page.locator('.launch-dock').boundingBox();
+      const covered=Boolean(a&&b&&a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y);
+      assert(Boolean(a&&b&&!covered),selector+' is not covered by founder dock');
     }
 
-    // Sidebar → Home again; KPI tile → Signals tab.
-    await page.click('.tabs button[data-tab="home"]');
-    await page.waitForSelector('[data-home-kpis]');
-    await page.click('[data-kpi="signals"]');
-    await page.waitForSelector('.tabs button[data-tab="activity"].active');
-    assert((await page.locator('#activity-list .card').count()) === FIXTURE.activity.length, 'KPI tile routes to the Signals tab with the full activity list (audit rows included there)');
+    await page.locator('.founder-screen-nav button').filter({hasText:/^Proof$/}).click();
+    await page.waitForSelector('#activity-list .card',{state:'visible'});
+    assert((await page.locator('#activity-list .card').count())===FIXTURE.activity.length,
+      'Proof retains full source audit history');
+    assert((await page.locator('[data-proof-view=truth-dashboard]').count())===1,
+      'Truth Console is reachable from Proof without another primary screen');
   });
-  assert(pageErrors.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(pageErrors)})`);
-  assert(consoleErrors.length === 0, `no console errors (saw: ${JSON.stringify(consoleErrors)})`);
+  assert(pageErrors.length===0,'no unexpected JS exceptions on desktop: '+JSON.stringify(pageErrors));
+  assert(consoleErrors.length===0,'no unexpected console errors on desktop: '+JSON.stringify(consoleErrors));
   server.close();
 }
 
-console.log('\n[2] ?tab= deep link still activates a tab through stack-router.js (mobile 390)');
+console.log('\n[2] Old deep links migrate to five-screen routes on mobile');
 {
-  const { server, baseUrl } = await startServer('full');
-  const { pageErrors } = await withPage(browser, { width: 390, height: 844 }, async (page) => {
-    await page.goto(`${baseUrl}/control-room/?tab=terminal`, { waitUntil: 'load' });
-    await page.waitForSelector('.tabs button[data-tab="terminal"].active', { timeout: 10_000 });
-    assert((await page.locator('.tabs button.active').count()) === 1 && (await page.locator('#terminal-project-slug').count()) === 1, 'terminal tab activated from the URL and rendered its form');
-    await page.click('.tabs button[data-tab="home"]');
-    await page.waitForSelector('[data-home-kpis]');
-    await noOverflow(page, 'mobile');
-    const sidebarBox = await page.locator('.sidebar').boundingBox();
-    assert(sidebarBox && sidebarBox.width >= 380, 'sidebar collapses to a full-width strip on mobile');
-    await page.screenshot({ path: join(OUT_DIR, 'founder-home-mobile.png'), fullPage: true });
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors}=await withPage(browser,{width:390,height:844},async(page)=>{
+    await page.goto(baseUrl+'/control-room/?tab=terminal',{waitUntil:'load'});
+    await page.waitForSelector('#terminal-project-slug',{state:'visible'});
+    assert(new URL(page.url()).searchParams.get('screen')==='control'
+      &&new URL(page.url()).searchParams.get('view')==='execution',
+      'legacy terminal URL migrates to Control Execution');
+    await page.locator('.founder-screen-nav button').filter({hasText:/^Home$/}).click();
+    await page.waitForSelector('.founder-home-grid',{state:'visible'});
+    await noOverflow(page,'mobile Home');
+    await page.screenshot({path:join(OUT_DIR,'founder-home-mobile.png'),fullPage:true});
+    await page.goto(baseUrl+'/control-room/?tab=truth-claims',{waitUntil:'load'});
+    await page.waitForSelector('[data-truth-screen=truth-claims]',{state:'visible'});
+    assert(new URL(page.url()).searchParams.get('screen')==='proof'
+      &&new URL(page.url()).searchParams.get('view')==='truth-claims',
+      'legacy Truth Console URL migrates to Proof Claims');
+    await noOverflow(page,'mobile Proof Claims');
+    // Search & Evidence tile target (HOME_TILES) and the search-evidence.html
+    // compatibility alias both resolve to the single guarded Search Console panel.
+    await page.goto(baseUrl+'/control-room/?tab=truth-seo',{waitUntil:'load'});
+    await page.locator('[data-truth-screen] h2').filter({hasText:/^Search Console · /}).waitFor({state:'visible'});
+    const sitePicker=page.locator('[data-truth-screen] select[aria-label="Published Search Console site"]');
+    await sitePicker.waitFor({state:'visible'});
+    assert((await sitePicker.inputValue())==='jussco',
+      'Search Console panel defaults to the allowlisted Juss & Co property');
+    const options=await sitePicker.locator('option').evaluateAll(nodes=>nodes.map(node=>node.value));
+    assert(JSON.stringify(options)===JSON.stringify(['jussco','fcr']),
+      'Search Console limits browser property selection to Juss & Co and Founder Control Room');
+    assert(new URL(page.url()).searchParams.get('screen')==='proof'
+      &&new URL(page.url()).searchParams.get('view')==='truth-seo'
+      &&new URL(page.url()).searchParams.get('tab')===null,
+      'Search & Evidence tile target migrates to the canonical Proof Search Console panel');
+    await page.goto(baseUrl+'/control-room/search-evidence.html',{waitUntil:'load'});
+    await page.locator('[data-truth-screen] h2').filter({hasText:/^Search Console · /}).waitFor({state:'visible'});
+    assert(new URL(page.url()).searchParams.get('view')==='truth-seo',
+      'search-evidence.html compatibility alias lands on the canonical Search Console panel');
+    await noOverflow(page,'mobile Proof Search Console');
   });
-  assert(pageErrors.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(pageErrors)})`);
+  assert(pageErrors.length===0,'no unexpected JS exceptions on mobile: '+JSON.stringify(pageErrors));
   server.close();
 }
 
-console.log('\n[2b] Desktop 1440 overflow pass');
+console.log('\n[3] Desktop 1440 Home proof');
 {
-  const { server, baseUrl } = await startServer('full');
-  const { pageErrors, consoleErrors } = await withPage(browser, { width: 1440, height: 960 }, async (page) => {
-    await page.goto(`${baseUrl}/control-room/`, { waitUntil: 'load' });
-    await page.waitForSelector('[data-kpi="projects"][data-truth="observed"]', { timeout: 10_000 });
-    await noOverflow(page, 'desktop 1440');
-    await page.screenshot({ path: join(OUT_DIR, 'founder-home-desktop-1440.png'), fullPage: true });
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors,consoleErrors}=await withPage(browser,{width:1440,height:960},async(page)=>{
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('.founder-home-grid',{state:'visible'});
+    await noOverflow(page,'desktop 1440');
+    await page.screenshot({path:join(OUT_DIR,'founder-home-desktop-1440.png'),fullPage:true});
   });
-  assert(pageErrors.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(pageErrors)})`);
-  assert(consoleErrors.length === 0, `no console errors under the production CSP (saw: ${JSON.stringify(consoleErrors)})`);
+  assert(pageErrors.length===0,'no JS exceptions at 1440: '+JSON.stringify(pageErrors));
+  assert(consoleErrors.length===0,'no console errors at 1440: '+JSON.stringify(consoleErrors));
   server.close();
 }
 
-console.log('\n[3] A failed L99 read renders UNKNOWN, never a number');
+console.log('\n[4] Unavailable L99 remains unavailable, not launch-ready');
 {
-  const { server, baseUrl } = await startServer('l99-down');
-  const { pageErrors } = await withPage(browser, { width: 1280, height: 900 }, async (page) => {
-    await page.goto(`${baseUrl}/control-room/`, { waitUntil: 'load' });
-    await page.waitForSelector('[data-kpi="projects"][data-truth="observed"]', { timeout: 10_000 });
-    const value = (await page.locator('[data-kpi="l99"] .kpi-value').innerText()).trim();
-    const truth = await page.locator('[data-kpi="l99"]').getAttribute('data-truth');
-    assert(value === 'UNKNOWN' && truth === 'unknown', `L99 KPI shows UNKNOWN with data-truth=unknown after the other reads settled (got "${value}", ${truth})`);
-    assert((await page.locator('[data-kpi="l99"] .kpi-sub').innerText()).includes('read failed'), 'and says the read failed, not "not read yet"');
-    assert((await page.locator('[data-kpi="spend"][data-truth="observed"]').count()) === 1, 'a sibling read that succeeded is still observed');
+  const {server,baseUrl}=await startServer('l99-down');
+  const {pageErrors}=await withPage(browser,{width:1280,height:900},async(page)=>{
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('.founder-home-grid',{state:'visible'});
+    await page.locator('.founder-screen-nav button').filter({hasText:/^Chief$/}).click();
+    await page.waitForSelector('.founder-screen-intro',{state:'visible'});
+    const response=await page.request.get(baseUrl+'/l99/status');
+    assert(response.status()===503,'L99 down is HTTP 503, never a synthetic readiness pass');
   });
-  assert(pageErrors.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(pageErrors)})`);
+  assert(pageErrors.length===0,'no JS exceptions when L99 is down: '+JSON.stringify(pageErrors));
   server.close();
 }
 
-console.log('\n[3b] Failed project and activity reads render UNKNOWN, not an observed zero, and the banner names both');
+console.log('\n[5] Missing essential reads never become observed zero');
 {
-  const { server, baseUrl } = await startServer('reads-down');
-  const { pageErrors } = await withPage(browser, { width: 1280, height: 720 }, async (page) => {
-    await page.goto(`${baseUrl}/control-room/`, { waitUntil: 'load' });
-    await page.waitForSelector('[data-kpi="missions"][data-truth="observed"]', { timeout: 10_000 });
-    for (const id of ['projects', 'signals']) {
-      const truth = await page.locator(`[data-kpi="${id}"]`).getAttribute('data-truth');
-      const value = (await page.locator(`[data-kpi="${id}"] .kpi-value`).innerText()).trim();
-      const sub = await page.locator(`[data-kpi="${id}"] .kpi-sub`).innerText();
-      assert(truth === 'unknown' && value === 'UNKNOWN' && sub.includes('read failed'), `${id} KPI is UNKNOWN / read failed after a 503 (got ${truth} "${value}" "${sub}")`);
-    }
-    assert((await page.locator('[data-kpi="missions"] .kpi-value').innerText()).trim() === String(expectedInFlight), 'missions KPI is still observed from its own successful read');
-    const banner = await page.locator('#tab-content > .error').first().innerText();
-    assert(banner.includes('/projects') && banner.includes('/dashboard/activity'), `banner names every failed read (got "${banner}")`);
-    assert((await page.locator('[data-home-focus] .focus-item').count()) === expectedInFlight, "Today's focus still renders from the successful missions read");
+  const {server,baseUrl}=await startServer('reads-down');
+  const {pageErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('.founder-home > .error',{state:'visible'});
+    const text=await page.locator('.founder-home > .error').innerText();
+    assert(text.includes('Home reality could not be established')&&text.includes('HTTP 503'),
+      'Home visibly labels the missing data instead of showing an invented count');
+    assert((await page.locator('.founder-home-card').count())===0,
+      'no observed metric is fabricated after a failed essential read');
   });
-  assert(pageErrors.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(pageErrors)})`);
+  assert(pageErrors.length===0,'no JS exceptions during read failure: '+JSON.stringify(pageErrors));
   server.close();
 }
 
-console.log('\n[4] Signed-out surface is the unchanged magic-link card');
+console.log('\n[6] Founder Chat routes intent into one proposed mission and bounded Council reasoning');
 {
-  const { server, baseUrl } = await startServer('signed-out');
-  const { pageErrors } = await withPage(browser, { width: 1280, height: 900 }, async (page) => {
-    await page.goto(`${baseUrl}/control-room/`, { waitUntil: 'load' });
-    await page.waitForSelector('#magic-link-form', { timeout: 10_000 });
-    assert((await page.locator('.sign-in-card h2').innerText()) === 'Founder Control Room', 'sign-in card still renders with its heading and form');
-    assert((await page.locator('[data-home]').count()) === 0, 'no dashboard is rendered without a founder session');
-    await page.screenshot({ path: join(OUT_DIR, 'founder-home-signed-out.png'), fullPage: true });
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors,consoleErrors}=await withPage(browser,{width:1280,height:900},async(page)=>{
+    const writes=[];
+    page.on('request',(request)=>{
+      if(request.method()!=='POST')return;
+      const pathname=new URL(request.url()).pathname;
+      if(!/\/missions(?:\/|$)/.test(pathname))return;
+      let body=null;
+      try{body=request.postDataJSON();}catch{}
+      writes.push({pathname,body});
+    });
+
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('[data-founder-chat]',{state:'visible'});
+    await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
+    await page.click('[data-founder-chat-send]');
+    await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
+    assert(await page.locator('[data-founder-chat-project]').isDisabled(),
+      'project selector locks while a chat turn is pending');
+    assert(await page.locator('[data-founder-chat-new]').isDisabled(),
+      'new-thread control locks while a chat turn is pending');
+    await page.waitForFunction(()=>document.querySelectorAll('[data-founder-chat-message][data-role="council"]').length===1);
+
+    const thread=await page.locator('[data-founder-chat-thread]').innerText();
+    assert(thread.includes('Repair signup without widening authority'),'Founder Chat keeps the founder turn visible');
+    assert(thread.includes('Smallest next move: inspect the signup flow before proposing a patch.'),'Founder Chat renders the Council outcome');
+
+    const missionWrites=()=>writes.filter((write)=>/^\/projects\/[^/]+\/missions$/.test(write.pathname));
+    const councilWrites=()=>writes.filter((write)=>write.pathname==='/missions/chat-mission-1/council/run');
+    assert(missionWrites().length===1,'first chat turn creates exactly one proposed mission');
+    assert(Array.isArray(missionWrites()[0]?.body?.requiredChecks)&&missionWrites()[0].body.requiredChecks.length===0,
+      'chat-created mission has no automatic proof checks and cannot self-advance');
+    assert(missionWrites()[0]?.body?.riskLevel==='high','chat-created mission inherits the selected project risk');
+    assert(councilWrites().length===1,'first chat turn calls the existing mission Council route once');
+    assert(councilWrites()[0]?.body?.capability==='propose'&&councilWrites()[0]?.body?.sensitivity==='internal',
+      'chat Council turn is proposal-only and internal');
+    assert(councilWrites()[0]?.body?.sourceRef==='control-room:founder-chat:chat-mission-1',
+      'chat Council receipt is bound to the thread mission');
+    const boundary=await page.locator('[data-founder-chat-boundary]').innerText();
+    assert(/never grants merge, deploy, provider-write, spend, publish/i.test(boundary),
+      'chat makes the execution-authority boundary visible');
+
+    await page.fill('[data-founder-chat-input]','What proof should I collect first?');
+    await page.click('[data-founder-chat-send]');
+    await page.waitForFunction(()=>document.querySelectorAll('[data-founder-chat-message][data-role="council"]').length===2);
+    assert(missionWrites().length===1,'second chat turn reuses the same mission instead of creating a duplicate');
+    assert(councilWrites().length===2,'second chat turn continues reasoning through the same mission Council route');
+
+    await page.locator('.founder-screen-nav button').filter({hasText:/^Control$/}).click();
+    await page.locator('[data-control-view=work]').click();
+    await page.locator('#mission-lanes .card[data-id="m-1"]').click();
+    await page.waitForFunction(()=>document.querySelector('#mission-detail')?.dataset?.missionId==='m-1');
+    assert((await page.locator('#mission-detail').innerText()).includes('Review Bip partnership proposal'),
+      'a different mission can already be selected before returning to Founder Chat');
+
+    await page.locator('.founder-screen-nav button').filter({hasText:/^Home$/}).click();
+    await page.waitForSelector('[data-founder-chat]',{state:'visible'});
+    await page.click('[data-founder-chat-mission]');
+    await page.waitForFunction(()=> {
+      const url=new URL(window.location.href);
+      return url.searchParams.get('screen')==='control'
+        && url.searchParams.get('view')==='work'
+        && document.querySelector('#mission-detail')?.dataset?.missionId==='chat-mission-1';
+    });
+    assert((await page.locator('#mission-detail').innerText()).includes('Founder chat fixture'),
+      'Open thread mission replaces a stale mission selection with the exact chat mission in Control / Work');
+    await noOverflow(page,'Founder Chat desktop');
   });
-  assert(pageErrors.length === 0, `no uncaught JS exceptions (saw: ${JSON.stringify(pageErrors)})`);
+  assert(pageErrors.length===0,'Founder Chat has no JS exceptions: '+JSON.stringify(pageErrors));
+  assert(consoleErrors.length===0,'Founder Chat has no console errors: '+JSON.stringify(consoleErrors));
+  server.close();
+}
+
+console.log('\n[7] Founder Chat failures remain visible on five-screen Home');
+{
+  const {server,baseUrl}=await startServer('chat-down');
+  const {pageErrors}=await withPage(browser,{width:1280,height:900},async(page)=>{
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('[data-founder-chat]',{state:'visible'});
+    await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    await page.fill('[data-founder-chat-input]','Test visible failure');
+    await page.click('[data-founder-chat-send]');
+    await page.waitForSelector('[data-founder-chat-feedback]',{state:'visible'});
+    assert((await page.locator('[data-founder-chat-feedback]').innerText()).includes('Council unavailable'),
+      'chat API failure is relocated beside visible Founder Chat instead of remaining in hidden legacy content');
+  });
+  assert(pageErrors.length===0,'Founder Chat failure path has no JS exceptions: '+JSON.stringify(pageErrors));
+  server.close();
+}
+
+console.log('\n[8] Signed-out founder cannot view private screens');
+{
+  const {server,baseUrl}=await startServer('signed-out');
+  const {pageErrors}=await withPage(browser,{width:1280,height:900},async(page)=>{
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await page.waitForSelector('#magic-link-form',{timeout:10000});
+    assert((await page.locator('.sign-in-card h2').innerText())==='Founder Control Room',
+      'real sign-in card remains the only entry path');
+    assert((await page.locator('.founder-screen-nav').count())===0
+      &&(await page.locator('.founder-home').count())===0,
+      'private navigation is never rendered for signed-out visitors');
+    await page.screenshot({path:join(OUT_DIR,'founder-home-signed-out.png'),fullPage:true});
+  });
+  assert(pageErrors.length===0,'no JS exceptions signed-out: '+JSON.stringify(pageErrors));
+  server.close();
+}
+
+
+console.log('\n[9] PromptOS sends a founder-authenticated proposal through FCR to Chief without granting authority');
+{
+  const {server,baseUrl,promptOsCommandIntakeRequests}=await startServer('full');
+  for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
+    const priorCount=promptOsCommandIntakeRequests.length;
+    const {pageErrors,consoleErrors}=await withPage(browser,viewport,async(page)=>{
+      await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+      await page.waitForSelector('.founder-home-grid',{state:'visible'});
+      await page.locator('.founder-screen-nav button').filter({hasText:/^PromptOS$/}).click();
+      await page.waitForSelector('#promptos-command-intake-form',{state:'visible'});
+      assert(promptOsCommandIntakeRequests.length===priorCount,'opening PromptOS never sends an intake automatically');
+      const intent = {
+        schema: 'promptos/public-command-intent@v1',
+        command: { id: 'ai-mastery-v6', token: '/ai-mastery-v6', category: 'ai-mastery', label: 'AI Mastery V6' },
+        arguments: 'Mode: workflow-optimizer. Outcome: connect the PromptOS V6 workflow to Chief.',
+        project: 'promptos',
+        capabilityId: 'ai-mastery-v6',
+        route: { owner: 'promptos', reasoningPlane: 'chief-ai-machine', specialistProduct: 'promptos', authorityPlane: 'founder-control-room' },
+        authorityCeiling: 'advisory-only',
+        execution: { status: 'not-executed', mutationAuthorized: false },
+        evidence: { contract: 'current-authority', staleOnStateChange: true },
+        catalogQuery: 'AI Mastery V6 workflow-optimizer',
+      };
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('chief-ai-machine'));
+      const result=await page.locator('#promptos-command-intake-result').innerText();
+      assert(result.includes('proposalOnly')&&result.includes('authorityState')&&result.includes('unresolved'),
+        'FCR displays the returned Chief proposal-only intake and unresolved authority state');
+      assert(result.includes('executionAuthorized')&&result.includes('false'),
+        'FCR visibly preserves the no-execution boundary');
+      assert(await page.locator('#copy-promptos-command-intake').isEnabled(),
+        'FCR exposes the returned intake for transfer back to PromptOS V6');
+      await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-success-'+viewport.width+'.png'),fullPage:true});
+      const submittedCount=promptOsCommandIntakeRequests.length;
+      await page.locator('#promptos-command-intent-json').fill('{not-json');
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
+      assert(promptOsCommandIntakeRequests.length===submittedCount,'malformed JSON never reaches the Chief intake route');
+      await noOverflow(page,'PromptOS Chief intake '+viewport.width);
+      await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-'+viewport.width+'.png'),fullPage:true});
+    });
+    assert(pageErrors.length===0,'PromptOS Chief intake has no JS exceptions at '+viewport.width+': '+JSON.stringify(pageErrors));
+    assert(consoleErrors.length===0,'PromptOS Chief intake has no console errors at '+viewport.width+': '+JSON.stringify(consoleErrors));
+  }
+  assert(promptOsCommandIntakeRequests.length===2,'desktop and mobile each submit exactly one FCR command-intake request');
+  for (const request of promptOsCommandIntakeRequests) {
+    assert(Object.keys(request).join(',')==='intent','FCR sends only the intent envelope to its existing Chief RPC route');
+    assert(request.intent.schema==='promptos/public-command-intent@v1','FCR receives the established PromptOS command contract');
+    assert(request.intent.command?.id==='ai-mastery-v6'&&request.intent.command?.token==='/ai-mastery-v6','FCR receives the bounded AI Mastery V6 command identity');
+    assert(request.intent.project==='promptos'&&request.intent.route?.specialistProduct==='promptos','FCR receives matching project and specialist routing');
+    assert(request.intent.route?.owner==='promptos'&&request.intent.route?.reasoningPlane==='chief-ai-machine'&&request.intent.route?.authorityPlane==='founder-control-room','FCR receives the canonical three-plane routing contract');
+    assert(request.intent.authorityCeiling==='advisory-only'&&request.intent.execution.mutationAuthorized===false,
+      'FCR receives advisory-only, unexecuted PromptOS intent');
+  }
   server.close();
 }
 

@@ -21,7 +21,7 @@ on:
       - 'src/http/routes/__tests__/pluginCenter.integration.test.ts'
       - 'src/http/routes/__tests__/pluginCenterRevocation.integration.test.ts'
       - 'src/http/routes/__tests__/pluginCenterMessaging.integration.test.ts'
-      - 'src/http/routes/__tests__/tinyFishObservation.integration.test.ts'
+      - 'src/http/routes/__tests__/publicWebObservation.integration.test.ts'
       - 'src/http/routes/__tests__/ultrathinkSharedReasoning.integration.test.ts'
       - 'public/control-room/plugin-center.html'
       - 'public/assets/plugins/ultrathink.svg'
@@ -38,6 +38,12 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify:
@@ -56,14 +62,14 @@ jobs:
           src/capabilities/__tests__/score.test.ts
           src/capabilities/__tests__/workbenchRegistry.test.ts
           src/capabilities/__tests__/bubbleLabShadow.test.ts
-          src/capabilities/__tests__/tinyFishWebObservation.test.ts
+          src/capabilities/__tests__/publicWebObservation.test.ts
           src/capabilities/__tests__/sharedCapabilityRuntime.test.ts
           src/capabilities/__tests__/ultrathinkSharedReasoning.test.ts
           src/lib/__tests__/growthInboxReply.test.ts
           src/http/routes/__tests__/pluginCenter.integration.test.ts
           src/http/routes/__tests__/pluginCenterRevocation.integration.test.ts
           src/http/routes/__tests__/pluginCenterMessaging.integration.test.ts
-          src/http/routes/__tests__/tinyFishObservation.integration.test.ts
+          src/http/routes/__tests__/publicWebObservation.integration.test.ts
           src/http/routes/__tests__/ultrathinkSharedReasoning.integration.test.ts
       - run: npm run typecheck
       - run: npm run build

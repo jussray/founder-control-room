@@ -1,3 +1,5 @@
+import type { CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
+import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
 import { getGitHubInstallationToken } from "./githubAppAuth.js";
 import { DeterministicReviewGitHubProvider } from "./DeterministicReviewGitHubProvider.js";
 import { SecurityPreservingGitHubProvider } from "./SecurityPreservingGitHubProvider.js";
@@ -9,6 +11,7 @@ import type {
   Patch,
   ProjectRepo,
   PullRequestReviewContext,
+  PullRequestObservation,
   RepositoryProvider,
   RepositoryRef,
   ReviewSignal,
@@ -192,12 +195,35 @@ class LazyRepositoryProvider implements RepositoryProvider {
     return delegate.publishDeterministicReviewWitness(this.governanceProjectId(projectId), publication);
   }
 
+  async readCodexReviewFinding(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation> {
+    const delegate=await this.delegate();
+    if(!delegate.readCodexReviewFinding)throw Error('Provider does not support exact Codex finding readback');
+    return delegate.readCodexReviewFinding(this.governanceProjectId(projectId),subject);
+  }
+
+  async readCodexRepairArtifact(projectId:string,finding:CodexFindingObservation,runId:number):Promise<CodexRepairArtifactWitness>{
+    const delegate=await this.delegate();
+    if(!delegate.readCodexRepairArtifact)throw Error('Provider does not support Codex repair artifact observation');
+    return delegate.readCodexRepairArtifact(this.governanceProjectId(projectId),finding,runId);
+  }
+
   async listReviewSignals(projectId: string, pullRequestNumber: number): Promise<ReviewSignal[]> {
     const delegate = await this.delegate();
     if (!delegate.listReviewSignals) {
       throw new Error(`${delegate.name}: does not support provider-backed pull-request reviews`);
     }
     return delegate.listReviewSignals(this.governanceProjectId(projectId), pullRequestNumber);
+  }
+
+  async observePullRequest(
+    projectId: string,
+    pullRequestNumber: number,
+  ): Promise<PullRequestObservation> {
+    const delegate = await this.delegate();
+    if (!delegate.observePullRequest) {
+      throw new Error("Provider does not support read-only PR observations");
+    }
+    return delegate.observePullRequest(this.governanceProjectId(projectId), pullRequestNumber);
   }
 
   async getPullRequestReviewContext(

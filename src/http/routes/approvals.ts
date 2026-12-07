@@ -16,6 +16,7 @@
  */
 
 import { Router, type Response } from 'express';
+import { isCodexProposalHeld, CODEX_PROPOSAL_HOLD } from '../../review/codexRepairProposal.js';
 import { randomUUID } from 'node:crypto';
 import { requireFounder, type FounderRequest } from '../middleware/requireFounder.js';
 import { supabase } from '../../lib/supabaseClient.js';
@@ -37,6 +38,7 @@ import {
   type IssuedCreateBranchAuthority,
 } from '../../founder-os-lab/authorityIssuance.js';
 import { executeAuthorizedCreateBranch } from '../../providers/authorizedRepositoryMutation.js';
+import { isSafeFounderOsStagedPatchPath, validateFounderOsStagedPatch } from '../../founder-os-lab/missionPatchHandoff.js';
 import {
   FCR_FOUNDER_FINAL_REVIEW_POLICY,
   evaluateIndependentReviewGate,
@@ -386,6 +388,9 @@ approvalsRouter.post(
     if (missionError || !mission) {
       return res.status(404).json({ error: 'Mission not found' });
     }
+    if (isCodexProposalHeld(mission.policy_snapshot)) {
+      return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
+    }
 
     const controller = new ProofGateController();
     const result = await controller.run({
@@ -602,12 +607,15 @@ approvalsRouter.post(
 
     const { data: mission, error: missionError } = await supabase
       .from('missions')
-      .select('id, project_id, status, branch_ref, required_checks, policy_snapshot')
+      .select('id, project_id, status, branch_ref, base_ref, required_checks, policy_snapshot')
       .eq('id', missionId)
       .single();
 
     if (missionError || !mission) {
       return res.status(404).json({ error: 'Mission not found' });
+    }
+    if (isCodexProposalHeld(mission.policy_snapshot)) {
+      return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
     }
 
     const projectId = mission.project_id as string;
@@ -684,7 +692,7 @@ approvalsRouter.post(
     const provider = configured.provider;
 
     let createBranchAuthority: IssuedCreateBranchAuthority | null = null;
-    let createBranchArgs: { branchName: string; baseRef: string } | null = null;
+    let createBranchArgs: { branchName: string; baseRef: string; repairSourceBranch?: string } | null = null;
     if (actionType === 'create_branch') {
       if (mission.status !== 'proposed') {
         return res.status(409).json({
@@ -694,8 +702,28 @@ approvalsRouter.post(
         });
       }
       const branchName = text(payload['branchName']) || `mission/${missionId.slice(0, 8)}`;
-      const baseRef = text(payload['baseRef']) || 'main';
-      createBranchArgs = { branchName, baseRef };
+      let baseRef = text(payload['baseRef']) || 'main';
+      let repairSourceBranch: string | undefined;
+      if (mission.policy_snapshot?.source === 'repository_verification') {
+        const sourceCommit = text(mission.policy_snapshot.source_commit).toLowerCase();
+        repairSourceBranch = text(mission.base_ref);
+        const requestedBase = text(payload['baseRef']) || repairSourceBranch;
+        if (!repairSourceBranch || requestedBase !== repairSourceBranch || !FULL_SHA.test(sourceCommit) || /^0{40}$/.test(sourceCommit)) {
+          return res.status(409).json({ ok: false, code: 'REPAIR_SOURCE_STALE', error: 'Repair requires its recorded source branch and exact commit.' });
+        }
+        if (project.repo_provider !== 'github') {
+          return res.status(409).json({ ok: false, code: 'REPAIR_PROVIDER_UNSUPPORTED', error: 'Exact repair sandbox execution currently supports GitHub repositories.' });
+        }
+        try {
+          if (lower(await provider.resolveRef(project.slug, repairSourceBranch)) !== sourceCommit) {
+            return res.status(409).json({ ok: false, code: 'REPAIR_SOURCE_STALE', error: 'Repair source advanced; refresh verification before execution.' });
+          }
+        } catch {
+          return res.status(409).json({ ok: false, code: 'REPAIR_SOURCE_STALE', error: 'Repair source could not be verified.' });
+        }
+        baseRef = sourceCommit;
+      }
+      createBranchArgs = { branchName, baseRef, ...(repairSourceBranch ? { repairSourceBranch } : {}) };
       try {
         createBranchAuthority = issueCreateBranchAuthority({
           missionId,
@@ -785,11 +813,18 @@ approvalsRouter.post(
 
         const { data: freshMission, error: freshMissionError } = await supabase
           .from('missions')
-          .select('status, policy_snapshot')
+          .select('status, base_ref, policy_snapshot')
           .eq('id', missionId)
           .single();
         if (freshMissionError || !freshMission) {
           throw new Error('Create-branch authority could not reacquire current mission state.');
+        }
+
+        if (createBranchArgs.repairSourceBranch) {
+          if (freshMission.base_ref !== createBranchArgs.repairSourceBranch
+            || lower(await provider.resolveRef(project.slug, createBranchArgs.repairSourceBranch)) !== createBranchArgs.baseRef) {
+            throw new Error('Repair source moved before sandbox execution. Refresh verification.');
+          }
         }
 
         const freshContext = createBranchAuthorityContext({
@@ -885,12 +920,14 @@ approvalsRouter.post(
 
         let independentReviewEvidence: Record<string, unknown> | null = null;
         let founderFinalReviewEvidence: Record<string, unknown> | null = null;
+        let reviewedBaseSha: string | null = null;
         if (isFounderControlRoomRepository(projectRow)) {
           const pinnedResult = readPinnedIndependentReview(mission.policy_snapshot?.independentReview);
           if (!pinnedResult.ok) {
             throw new Error(`Independent review gate blocked: ${pinnedResult.error}`);
           }
           const pinned = pinnedResult.review;
+          reviewedBaseSha = pinned.baseSha;
           const founderFinalMode = pinned.policy.founderFinalApprovalRequired === true;
 
           if (typeof provider.getPullRequestReviewContext !== 'function') {
@@ -978,8 +1015,21 @@ approvalsRouter.post(
         }
 
         // This is deliberately after review/founder-final validation. Provider
-        // reads may take time; the mutable head must still equal the approved
-        // SHA at the last possible moment before integration.
+        // reads may take time; the mutable head and, for FCR, the mutable base
+        // must still equal the reviewed candidate at the last possible moment
+        // before integration. Otherwise the merge lands on a base nobody reviewed.
+        if (isFounderControlRoomRepository(projectRow)) {
+          if (!reviewedBaseSha) {
+            throw new Error('Independent review gate blocked: reviewed base SHA is unavailable before integration');
+          }
+          const currentBaseSha = await provider.resolveRef(project.slug, base);
+          if (lower(currentBaseSha) !== reviewedBaseSha) {
+            throw new Error(
+              `Base moved after verification: current ${currentBaseSha}, reviewed ${reviewedBaseSha}.`,
+            );
+          }
+        }
+
         const currentHeadSha = await provider.resolveRef(project.slug, head);
         if (currentHeadSha !== expectedHeadSha) {
           throw new Error(
@@ -1096,6 +1146,9 @@ approvalsRouter.post(
     if (missionError || !mission) {
       return res.status(404).json({ error: 'Mission not found' });
     }
+    if (isCodexProposalHeld(mission.policy_snapshot)) {
+      return res.status(409).set('Cache-Control','no-store').json(CODEX_PROPOSAL_HOLD);
+    }
 
     if (!PATCHABLE_MISSION_STATUSES.has(mission.status)) {
       return res.status(409).json({
@@ -1107,6 +1160,51 @@ approvalsRouter.post(
       return res.status(409).json({
         error: 'Mission has no branch yet. Call POST /:missionId/execute with actionType "create_branch" first.',
         code: 'MISSION_HAS_NO_BRANCH',
+      });
+    }
+
+    // Patch-path ledger: same idempotency contract as the execute route.
+    // A patch commit is a provider mutation; it must not execute twice.
+    const idempotencyKey = text((req.body as Record<string, unknown>)['idempotencyKey']);
+    if (!idempotencyKey) {
+      return res.status(400).json({ ok: false, code: 'IDEMPOTENCY_KEY_REQUIRED', error: 'idempotencyKey is required for patch commits.' });
+    }
+    const patchScope = {
+      missionId,
+      projectId: mission.project_id as string,
+      actionType: 'patch',
+    };
+    const existingPatch = await findExecution(idempotencyKey);
+    if (existingPatch.error) {
+      return res.status(500).json({
+        error: 'Unable to inspect the action idempotency ledger.',
+        detail: existingPatch.error.message,
+      });
+    }
+    if (existingPatch.data) {
+      if (!executionScopeMatches(existingPatch.data, patchScope)) {
+        return res.status(409).json({
+          ok: false,
+          code: 'IDEMPOTENCY_SCOPE_MISMATCH',
+          error: 'This idempotency key belongs to a different mission, project, or action.',
+        });
+      }
+      if (existingPatch.data.status === 'succeeded') {
+        return res.json({ ok: true, idempotent: true, idempotencyKey, result: existingPatch.data.result });
+      }
+      if (existingPatch.data.status === 'pending') {
+        return res.status(409).json({
+          ok: false,
+          code: 'ACTION_ALREADY_PENDING',
+          error: 'This patch action is already reserved or may have executed. Reconcile it before retrying.',
+          executionId: existingPatch.data.id,
+        });
+      }
+      return res.status(409).json({
+        ok: false,
+        code: 'ACTION_PREVIOUSLY_FAILED',
+        error: 'This idempotency key is bound to a prior failed patch. Use a new key after review.',
+        result: existingPatch.data.result,
       });
     }
 
@@ -1130,18 +1228,136 @@ approvalsRouter.post(
     }
     const provider = configured.provider;
 
+    // The simulator's receipt is a claim, not permission. Use the same
+    // authenticated mission route and independently reread exact branch/file
+    // truth before reserving an idempotent provider write. Legacy founder UI
+    // edits continue through their existing path without a simulator receipt.
+    const stagedWorkspaceReceipt = (req.body as Record<string, unknown>)['stagedWorkspaceReceipt'];
+    let stagedExpectedHeadSha: string | undefined;
+    if (stagedWorkspaceReceipt !== undefined) {
+      if (changes.length > 3 || changes.some((change) => !isSafeFounderOsStagedPatchPath(change?.path) || (change.delete !== undefined && change.delete !== false))) {
+        return res.status(400).json({
+          ok: false,
+          code: 'STAGED_WORKSPACE_UNSAFE_FILES',
+          error: 'A staged workspace supports at most three non-destructive source edits.',
+        });
+      }
+      if (project.repo_provider !== 'github' || provider.name !== 'github') {
+        return res.status(409).json({
+          ok: false,
+          code: 'STAGED_WORKSPACE_PROVIDER_UNSUPPORTED',
+          error: 'Staged workspace handoff requires the GitHub mission branch provider.',
+        });
+      }
+
+      try {
+        const liveHeadSha = await provider.resolveRef(project.slug, mission.branch_ref);
+        const stagedChanges = changes as PatchFileChange[];
+        const sourceFiles = await Promise.all(stagedChanges.map(async (change) => ({
+          path: change.path,
+          content: await provider.readFile(project.slug, mission.branch_ref, change.path),
+        })));
+        const missionExpectedHeadSha =
+          typeof mission.policy_snapshot === 'object' && mission.policy_snapshot !== null
+            ? (mission.policy_snapshot as Record<string, unknown>)['expectedHeadSha']
+            : undefined;
+        const errors = validateFounderOsStagedPatch(stagedWorkspaceReceipt, {
+          repository: project.repo_identifier ?? '',
+          branch: mission.branch_ref,
+          liveHeadSha,
+          missionExpectedHeadSha: typeof missionExpectedHeadSha === 'string'
+            ? missionExpectedHeadSha : '',
+          changes: stagedChanges,
+          sourceFiles,
+        });
+        if (errors.length > 0) {
+          return res.status(409).json({
+            ok: false,
+            code: 'STAGED_WORKSPACE_PROOF_REJECTED',
+            errors,
+          });
+        }
+        stagedExpectedHeadSha = liveHeadSha.toLowerCase();
+      } catch {
+        return res.status(409).json({
+          ok: false,
+          code: 'STAGED_WORKSPACE_SOURCE_UNAVAILABLE',
+          error: 'Could not independently reread current mission branch or source files.',
+        });
+      }
+    }
+
+    // Reserve before the provider mutation. The globally unique idempotency
+    // key is the final race barrier if two requests pass the lookup above
+    // concurrently.
+    const { data: patchReservation, error: patchReservationError } = await supabase
+      .from('approval_executions')
+      .insert({
+        mission_id: missionId,
+        project_id: mission.project_id,
+        action_type: 'patch',
+        idempotency_key: idempotencyKey,
+        executed_by: req.founder!.email,
+        status: 'pending',
+        request: { message, changes, branch: mission.branch_ref },
+        result: {},
+        success: null,
+        started_at: new Date().toISOString(),
+      })
+      .select('id')
+      .single();
+
+    if (patchReservationError || !patchReservation) {
+      if ((patchReservationError as { code?: string } | null)?.code === '23505') {
+        return res.status(409).json({
+          ok: false,
+          code: 'ACTION_ALREADY_PENDING',
+          error: 'A concurrent request reserved this patch action first. Reconcile it before retrying.',
+        });
+      }
+      return res.status(500).json({
+        ok: false,
+        code: 'PATCH_RESERVATION_FAILED',
+        error: 'Unable to reserve the patch action.',
+        detail: patchReservationError?.message ?? 'Reservation insert returned no record.',
+      });
+    }
+
     let commitSha: string;
     try {
+      // An exact-head compare-and-swap guard is enforced by GitHubProvider
+      // only for staged simulator handoffs. Unverified head movement blocks
+      // the write rather than silently applying an obsolete proposal.
       commitSha = await provider.commitPatch(project.slug, mission.branch_ref, {
         message,
         changes: changes as PatchFileChange[],
         authorName: 'founder-control-room',
+        ...(stagedExpectedHeadSha ? { expectedHeadSha: stagedExpectedHeadSha } : {}),
       });
     } catch (error) {
+      await supabase
+        .from('approval_executions')
+        .update({ status: 'failed', result: { error: error instanceof Error ? error.message : String(error) }, success: false, executed_at: new Date().toISOString() })
+        .eq('id', patchReservation.id)
+        .eq('status', 'pending');
       return res.status(502).json({
         error: error instanceof Error ? error.message : 'Patch commit failed',
         code: 'PATCH_COMMIT_FAILED',
       });
+    }
+
+    const { error: finalizeError } = await supabase
+      .from('approval_executions')
+      .update({
+        status: 'succeeded',
+        result: { commitSha, branch: mission.branch_ref },
+        success: true,
+        executed_at: new Date().toISOString(),
+      })
+      .eq('id', patchReservation.id)
+      .eq('status', 'pending');
+    if (finalizeError) {
+      console.error('patch ledger finalize failed; row left pending for reconciliation', { executionId: patchReservation.id, commitSha, error: finalizeError.message });
     }
 
     await supabase.from('project_events').insert({
@@ -1178,6 +1394,6 @@ approvalsRouter.post(
       warning = `Commit succeeded, but expectedHeadSha could not be re-pinned: ${pinUpdateError.message}`;
     }
 
-    return res.status(201).json({ ok: true, commitSha, branch: mission.branch_ref, ...(warning ? { warning } : {}) });
+    return res.status(201).json({ ok: true, idempotencyKey, commitSha, branch: mission.branch_ref, ...(warning ? { warning } : {}) });
   },
 );

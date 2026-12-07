@@ -128,3 +128,8 @@ A different mode label does not create an independent verifier.
 | `/lindy /ooda /artifact` | Durable incremental build with explicit verification |
 
 Across platforms, preserve `VERIFIED`, `INFERRED`, `UNKNOWN`, `BLOCKED`, `FAILED`, and `NOT RUN` across handoffs.
+
+## Cross-agent stale-base recovery
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+A command or mode label does not grant permission to rewrite protected history or bypass the live provider gate.
