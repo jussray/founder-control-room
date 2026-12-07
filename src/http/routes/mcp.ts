@@ -144,29 +144,44 @@ mcpRouter.get("/registry/v0.1/servers", (req, res) => {
 
 // FCR-hosted logical MCP servers for the projects that do not expose a native
 // remote MCP endpoint. Each handler is hard-bound server-side to one project.
-// SolContinuity remains an external continuity identity everywhere else: this
-// grants only the dedicated static-token read/preview bridge, not portfolio,
-// merge, deploy, provider-write, publication, billing, or execution authority.
-for (const projectSlug of PORTFOLIO_MCP_BRIDGE_PROJECTS) {
-  const projectReadToken = projectSlug === "truth-compass"
-    ? process.env.FCR_TRUTH_COMPASS_READ_TOKEN?.trim()
-    : projectSlug === "solcontinuity"
-      ? process.env.FCR_SOLCONTINUITY_READ_TOKEN?.trim()
-      : process.env.FCR_REMOTE_MCP_READ_TOKEN?.trim();
-  const projectScopedEnv: NodeJS.ProcessEnv = {
-    ...process.env,
-    FCR_REMOTE_MCP_READ_PROJECTS: projectSlug,
-    // Truth Compass and SolContinuity each get a project-bound token; neither
-    // inherits the wider legacy static read credential.
-    FCR_REMOTE_MCP_READ_TOKEN: projectReadToken ?? "",
+// Cloudflare bindings are injected through Express app.locals by cf-entry; local
+// Node runtimes may use the same dedicated secret names from process.env.
+function projectBridgeHandler(projectSlug: (typeof PORTFOLIO_MCP_BRIDGE_PROJECTS)[number]): RequestHandler {
+  let cachedToken: string | null = null;
+  let cachedHandler: RequestHandler | null = null;
+  return (req, res, next) => {
+    const credential = projectSlug === "truth-compass"
+      ? { localName: "fcrTruthCompassReadToken", secretName: "FCR_TRUTH_COMPASS_READ_TOKEN" }
+      : projectSlug === "solcontinuity"
+        ? { localName: "fcrSolContinuityReadToken", secretName: "FCR_SOLCONTINUITY_READ_TOKEN" }
+        : { localName: null, secretName: "FCR_REMOTE_MCP_READ_TOKEN" };
+    const locals = req.app?.locals as Record<string, unknown> | undefined;
+    const hasWorkerBinding = credential.localName !== null && locals !== undefined &&
+      Object.prototype.hasOwnProperty.call(locals, credential.localName);
+    const localValue = hasWorkerBinding ? locals?.[credential.localName as string] : undefined;
+    const configuredToken = hasWorkerBinding
+      ? (typeof localValue === "string" ? localValue.trim() : "")
+      : (process.env[credential.secretName]?.trim() ?? "");
+
+    if (!cachedHandler || configuredToken !== cachedToken) {
+      cachedToken = configuredToken;
+      const projectScopedEnv: NodeJS.ProcessEnv = {
+        ...process.env,
+        FCR_REMOTE_MCP_READ_PROJECTS: projectSlug,
+        // Dedicated project credentials never inherit the portfolio token.
+        FCR_REMOTE_MCP_READ_TOKEN: configuredToken,
+      };
+      cachedHandler = createRemoteReadMcpHandler({
+        authMode: "static",
+        env: projectScopedEnv,
+      });
+    }
+    return cachedHandler(req, res, next);
   };
-  mcpRouter.post(
-    `/portfolio/${projectSlug}`,
-    createRemoteReadMcpHandler({
-      authMode: "static",
-      env: projectScopedEnv,
-    }),
-  );
+}
+
+for (const projectSlug of PORTFOLIO_MCP_BRIDGE_PROJECTS) {
+  mcpRouter.post(`/portfolio/${projectSlug}`, projectBridgeHandler(projectSlug));
 }
 
 // Connection Vault is part of the MCP/connection authority surface. Its
