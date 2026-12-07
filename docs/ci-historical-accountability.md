@@ -981,3 +981,13 @@ Current-main [CI run 46080099753](https://github.com/jussray/founder-control-roo
 | `e8caabf3b6381e085224bb8b62df527556c2f1b7` | Independent Review Contract Tests (advisory) (run 47428235822) | cancelled | UNKNOWN: cancellation cause not independently verified | UNKNOWN | Exact workflow outcome observed; remediation unverified | OPEN |
 | `e8caabf3b6381e085224bb8b62df527556c2f1b7` | Repo Reality Evidence (run 47428235771) | cancelled | UNKNOWN: cancellation cause not independently verified | UNKNOWN | Exact workflow outcome observed; remediation unverified | OPEN |
 | `e8caabf3b6381e085224bb8b62df527556c2f1b7` | Documentation Truth (run 47428235783) | failure | Documentation Truth rejected non-ancestor live base after PR merge | UNKNOWN | Historical candidate rejected; current main proof still required | EXPLAINED-NONDEFECT |
+
+
+## 2026-12-04 stale-candidate guard observations
+
+These failures are retained as red historical observations. They are classified as **EXPLAINED-NONDEFECT** because the guards correctly refused stale PR-head evidence; later merge commits do not rewrite the failed-run outcomes and require independent current-main proof.
+
+| Failed SHA | Check | Observed result | Root cause | Later repository event | Verification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `e5e96fe5562d74e5795cf9eb0033f5cbb14e3aa5` | Create/Delete Branch for Pull Request (run 47444149388) | failure | Exact PR head had not incorporated live `main@3d645a778b8a4ca93d589222e98c47a661303c68`; provider allocation stopped at scope classification before Neon/Supabase mutation | PR #1273 later merged as `3f292564a975d3339da95500b79bf83ae2216be7` | Failed run/job readback observed; merge identity is separate and does not green the failed candidate | EXPLAINED-NONDEFECT |
+| `7cfc6c6ea87355a097962da3df167ab2bbf7719d` | PR Continuity (run 47443272632) | failure | Continuity audit reported `STALE_BASE`: live `main@3d645a778b8a4ca93d589222e98c47a661303c68` was not an ancestor of the PR head | PR #1270 later merged as `a8eed23bf5f644c45188a6a0a9d3699b988bfdeb` | Contract tests passed before the audit; failed audit remains red; merge identity requires separate proof | EXPLAINED-NONDEFECT |
