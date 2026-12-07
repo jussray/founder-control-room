@@ -110,6 +110,7 @@ for (const requiredMcpRouterFragment of [
   '...process.env',
   'FCR_REMOTE_MCP_READ_PROJECTS: portfolioRemoteReadScope',
   'function projectBridgeHandler',
+  'mcpRouter.post(`/portfolio/${projectSlug}`, rateLimitExternalMcp, projectBridgeHandler(projectSlug))',
   'req.app?.locals',
   'fcrTruthCompassReadToken',
   'fcrSolContinuityReadToken',
