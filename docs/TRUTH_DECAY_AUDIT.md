@@ -867,3 +867,7 @@ The canonical `skills/ultrathink-devil/SKILL.md` and mirrored `.ai/skills/ultrat
 ## December 5, 2026 — Documentation Truth purpose diagnostics
 
 Two independent candidates exposed the same repair-cost failure mode: receipt purposes longer than the existing 600-character bound were reported by the generic "bounded purpose" error, making an oversized value indistinguishable from a missing or non-meaningful value. The verifier still enforces the same fail-closed policy—purpose required, meaningful narrative required, maximum 600 characters—but now reports those three causes separately. This improves diagnosis only; it does not relax truth-sensitive path coverage, fresh path-bound invariants, exact-head evidence, merge authority, deployment authority, or runtime proof.
+
+## December 5, 2026 — Bip Parent Side adapter pin refresh
+
+src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
