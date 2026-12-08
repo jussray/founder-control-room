@@ -59,6 +59,10 @@ async function waitForBridge() {
 
 async function openTruthTab(page, tab) {
   await requestBudget.beforeBurst();
+  // A legacy deep link can render its compatibility view before the async
+  // opaque-session bootstrap finishes importing the five-screen shell. Wait
+  // for the founder-facing navigation instead of racing that shell install.
+  await page.waitForSelector('.founder-screen-nav button', { state: 'visible' });
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
@@ -225,7 +229,7 @@ try {
   await openTruthTab(page, 'truth-world');
   const worldText = await page.locator('[data-truth-screen="truth-world"]').innerText();
   assert(worldText.includes('No persisted world-radar records yet.'), 'world radar renders a truthful empty state instead of fixtures');
- 
+
   console.log('\n[truth-10] Legal research is founder-only, consent-gated, and dark without its optional credential');
   await openTruthTab(page, 'truth-legal-research');
   assert((await page.locator('#truthweaver-research').count()) === 1, 'Legal Research tab exposes the specialist request form');
