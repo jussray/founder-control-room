@@ -657,10 +657,14 @@ test('provenance workflow passes JSON file paths and never exports whole JSON pa
 
 test('visual-wonder historical recovery is exact, append-only, and non-authorizing', () => {
   const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
-  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, '9324ec906dd3294740983555c2a6071572e40cb1');
+  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, 'f12ac6025f534c65cabaf612d4ceaa284d796b0d');
+  assert.match(extension, /const VISUAL_WONDER_INCIDENT_TIP = '9324ec906dd3294740983555c2a6071572e40cb1'/);
+  assert.match(extension, /const BRIEF_IDENTITY_INCIDENT_TREE = '960fb385619c89acc1879547a76c6b70c1b8a877'/);
+  assert.match(extension, /equalList\(briefIdentityCommits, \[INCIDENT_TIP\]/);
+  assert.match(extension, /equalList\(briefIdentityFiles, BRIEF_IDENTITY_AFFECTED_FILES/);
   assert.match(extension, /const PRIOR_INCIDENT_TIP = '0f8e2efec63eee9f31db6e64c1d9ca1ff6b3c2f8'/);
   assert.match(extension, /const VISUAL_WONDER_INCIDENT_TREE = '2019d58fab5d7f1ed27aef43ee2aa0d4066b3385'/);
-  assert.match(extension, /equalList\(visualWonderCommits, \[INCIDENT_TIP\]/);
+  assert.match(extension, /equalList\(visualWonderCommits, \[VISUAL_WONDER_INCIDENT_TIP\]/);
   assert.match(extension, /equalList\(visualWonderFiles, VISUAL_WONDER_AFFECTED_FILES/);
   assert.match(extension, /historicalProvenanceRelabeled: false/);
   assert.match(extension, /mergeAuthorityGranted: false/);
