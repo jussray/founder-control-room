@@ -293,3 +293,11 @@ test('rollback refuses to restore mixed scope if the run-created public app drif
     [{ type: 'worker', worker_id: 'founder-control-room' }],
   );
 });
+
+test('legacy split rejects default live provider transport before any apply or rollback', async () => {
+  const expected = { classification: 'split-legacy-provider-transport-disabled', mutationOutcome: 'none' };
+  await assert.rejects(executeFcrPublicWorkerSplit({ env: {} }), expected);
+  await assert.rejects(rollbackFcrPublicWorkerSplit({ env: {} }), expected);
+  await assert.rejects(executeFcrPublicWorkerSplit({ env: {}, fetchImpl: globalThis.fetch }), expected);
+  await assert.rejects(rollbackFcrPublicWorkerSplit({ env: {}, fetchImpl: globalThis.fetch }), expected);
+});

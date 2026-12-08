@@ -323,9 +323,14 @@ async function restoreOriginalDestinations({
 
 export async function executeFcrPublicWorkerSplit({
   env = process.env,
-  fetchImpl = fetch,
+  fetchImpl,
   zone = FCR_PUBLIC_ZONE,
 } = {}) {
+  // Historical split topology is retained for offline contract tests only.
+  // Production recovery must use the current main's approved detachment workflow.
+  if (typeof fetchImpl !== 'function' || fetchImpl === globalThis.fetch) {
+    throw errorWith('split-legacy-provider-transport-disabled', 'Legacy split provider transport is disabled; use the canonical approved recovery workflow.', { mutationOutcome: 'none' });
+  }
   const token = adminToken(env);
   const applications = await listApplications({ token, fetchImpl });
   const matching = wholeSitePublicApplications(applications, zone);
@@ -549,8 +554,13 @@ export async function executeFcrPublicWorkerSplit({
 export async function rollbackFcrPublicWorkerSplit({
   receipt,
   env = process.env,
-  fetchImpl = fetch,
+  fetchImpl,
 } = {}) {
+  // Historical split topology is retained for offline contract tests only.
+  // Production recovery must use the current main's approved detachment workflow.
+  if (typeof fetchImpl !== 'function' || fetchImpl === globalThis.fetch) {
+    throw errorWith('split-legacy-provider-transport-disabled', 'Legacy split provider transport is disabled; use the canonical approved recovery workflow.', { mutationOutcome: 'none' });
+  }
   if (receipt?.scope !== 'fcr-access-public-worker-split'
     || receipt?.splitApplied !== true
     || receipt?.mutationOutcome !== 'performed') {
