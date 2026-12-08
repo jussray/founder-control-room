@@ -22,6 +22,7 @@
   function reset(){
     inspectionGeneration+=1;
     inspected=null;stage=0;el('detail').hidden=true;
+    clearProgress();
     el('go').disabled=false;
     el('source').textContent='UNKNOWN';
     el('next').textContent='Inspect a live PR to identify the next bounded action.';
@@ -56,12 +57,38 @@
     item.onclick=()=>{selected=p.id;select.value=p.id;reset();renderRegistry();message('Enter a PR number to inspect.')};menu.append(item);
     const opt=mk('option','',p.name);opt.value=p.id;opt.disabled=!p.repository;select.append(opt)
   }if(selected)select.value=selected}
+  function clearProgress(){
+    el('check-progress').hidden=true;
+    const bar=el('check-progress-bar');
+    bar.hidden=true;bar.removeAttribute('value');bar.max=1;
+    el('check-progress-text').textContent='UNKNOWN — inspect a current PR.';
+  }
+  function renderProgress(d){
+    clearProgress();
+    el('check-progress').hidden=false;
+    const text=el('check-progress-text'),bar=el('check-progress-bar');
+    const head=d.exact?.headSha;
+    const validSha=typeof head==='string'&&/^[0-9a-f]{40}$/i.test(head)&&!/^0+$/.test(head);
+    if(!validSha||d.evidenceStatus!=='partial_current'||d.live?.headMatches!==true||d.live?.baseMatches!==true||String(d.live.currentHeadSha).toLowerCase()!==head.toLowerCase()||!d.exact?.baseSha||String(d.live.currentBaseSha).toLowerCase()!==String(d.exact.baseSha).toLowerCase()){
+      text.textContent='UNKNOWN — current head/base identity is stale or unverified.';return;
+    }
+    const rows=Array.isArray(d.checks)?d.checks.filter(c=>typeof c?.headSha==='string'&&c.headSha.toLowerCase()===head.toLowerCase()):[];
+    if(!rows.length){text.textContent='UNKNOWN — no observed exact-head checks.';return;}
+    const passed=rows.filter(c=>c.status==='passed').length;
+    const failed=rows.filter(c=>c.status==='failed').length;
+    const pending=rows.filter(c=>c.status==='queued'||c.status==='running').length;
+    const cancelled=rows.filter(c=>c.status==='cancelled').length;
+    const other=rows.length-passed-failed-pending-cancelled;
+    bar.max=rows.length;bar.value=passed;bar.hidden=false;
+    text.textContent=passed+' of '+rows.length+' observed checks passed ('+Math.floor(100*passed/rows.length)+'%) · '+failed+' failed · '+pending+' queued/running · '+cancelled+' cancelled · '+other+' other/unknown.';
+  }
   function render(d){
     inspected=d;el('detail').hidden=false;
     el('identity').textContent=d.project.name+' / PR #'+d.pullRequest
       +(d.pr?.draft?' / DRAFT':'')+(d.pr?.state==='closed'?' / CLOSED':'');
     const sha=el('sha');clear(sha);sha.append(cell('BASE SHA',d.exact.baseSha),cell('HEAD SHA',d.exact.headSha),cell('LIVE BASE',d.live.currentBaseSha),cell('LIVE HEAD',d.live.currentHeadSha));
     const counts=el('counts');clear(counts);counts.append(count('FAILING',d.counts.failing),count('QUEUED',d.counts.queued),count('CANCELLED',d.counts.cancelled),count('DUPLICATES',d.counts.duplicate));
+    renderProgress(d);
     const checks=el('checks');clear(checks);if(!d.checks.length)checks.append(mk('p','unknown','No check evidence. Unknown is not green.'));
     for(const c of d.checks){const row=mk('div','check'),left=mk('div'),right=mk('div');left.append(mk('b','',c.name),mk('small','',c.observedAt||'Time unverified'));right.append(mk('strong',c.status,c.status));
       try{const url=new URL(c.url);if(url.protocol==='https:'&&url.host==='github.com'){const a=mk('a','','↗');a.href=url.toString();a.target='_blank';a.rel='noopener noreferrer';right.append(a)}}catch{}
