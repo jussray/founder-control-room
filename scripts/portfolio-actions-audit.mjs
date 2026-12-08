@@ -128,6 +128,38 @@ function reconcileRepairHistory(document, prior, binding) {
   return info;
 }
 
+// Validate the provider's full installation census, not just the last page length.
+// IDs stay in this read-only process; private IDs never enter the receipt.
+export async function readInstallationInventory(api, maxPages = MAX_PAGES) {
+  const repos = [];
+  const seen = new Set();
+  let total = null;
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await api('/installation/repositories?per_page=100&page=' + page);
+    if (!Array.isArray(data?.repositories) || data.repositories.length > 100 ||
+        !Number.isSafeInteger(data.total_count) || data.total_count < 0) {
+      throw new Error('INVALID_INSTALLATION_REPOSITORY_LIST');
+    }
+    if (total !== null && total !== data.total_count) {
+      throw new Error('INSTALLATION_REPOSITORY_COUNT_CHANGED');
+    }
+    total = data.total_count;
+    for (const repo of data.repositories) {
+      if (!Number.isSafeInteger(repo?.id) || repo.id < 1 || seen.has(repo.id) ||
+          typeof repo.private !== 'boolean' || typeof repo.archived !== 'boolean' ||
+          typeof repo.full_name !== 'string' || !/^jussray\/[-\w.]+$/i.test(repo.full_name)) {
+        throw new Error('INVALID_INSTALLATION_REPOSITORY_IDENTITY');
+      }
+      seen.add(repo.id);
+      repos.push(repo);
+    }
+    if (repos.length > total) throw new Error('INSTALLATION_REPOSITORY_COUNT_CHANGED');
+    if (repos.length === total) return { repos, total };
+    if (data.repositories.length < 100) break;
+  }
+  throw new Error('INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE');
+}
+
 // Compare only complete, bound installation observations. Never export private identities.
 export function buildInventoryAwareness(current, previous, priorVerified) {
   const complete = (receipt) => receipt?.discoveryComplete === true &&
@@ -147,7 +179,7 @@ export function buildInventoryAwareness(current, previous, priorVerified) {
     current: null,
     prior: null,
     newPublicCandidates: [],
-    missingPublicSources: [],
+    missingPublicSourceCount: 0,
     privateCountDelta: null,
     privateIdentityChanges: 'NOT_EXPORTED',
     authorizesPublication: false,
@@ -171,8 +203,8 @@ export function buildInventoryAwareness(current, previous, priorVerified) {
     : a.repository.toLowerCase() === b.repository.toLowerCase();
   report.newPublicCandidates = after.filter(item => !before.some(old => matches(item, old)))
     .map(item => item.repository).sort();
-  report.missingPublicSources = before.filter(item => !after.some(next => matches(item, next)))
-    .map(item => item.repository).sort();
+  // A previously public source may now be private. Do not repeat its identity.
+  report.missingPublicSourceCount = before.filter(item => !after.some(next => matches(item, next))).length;
   return report;
 }
 
@@ -462,6 +494,29 @@ async function rateLimitRegression() {
 
 async function selfTest() {
   await rateLimitRegression();
+  const inventoryRow = (id, extra = {}) => ({
+    id, full_name: 'jussray/repo-' + id, private: id % 2 === 0, archived: false, ...extra
+  });
+  const firstPage = Array.from({ length: 100 }, (_, i) => inventoryRow(i + 1));
+  const fullInventory = await readInstallationInventory(async path => ({
+    total_count: 101,
+    repositories: path.endsWith('page=1') ? firstPage : [inventoryRow(101)],
+  }));
+  assert.equal(fullInventory.total, 101);
+  assert.equal(fullInventory.repos.length, 101);
+  await assert.rejects(readInstallationInventory(async () => ({
+    total_count: 61, repositories: [inventoryRow(1)]
+  })), /INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE/);
+  await assert.rejects(readInstallationInventory(async path => ({
+    total_count: path.endsWith('page=1') ? 101 : 102,
+    repositories: path.endsWith('page=1') ? firstPage : [inventoryRow(101)],
+  })), /INSTALLATION_REPOSITORY_COUNT_CHANGED/);
+  await assert.rejects(readInstallationInventory(async () => ({
+    total_count: 2, repositories: [inventoryRow(1), inventoryRow(1)]
+  })), /INVALID_INSTALLATION_REPOSITORY_IDENTITY/);
+  await assert.rejects(readInstallationInventory(async () => ({
+    total_count: 1, repositories: [inventoryRow(1, { full_name: 'other/repo' })]
+  })), /INVALID_INSTALLATION_REPOSITORY_IDENTITY/);
   const observedInventory = { discoveryComplete: true, installationRepositories: 3, items: [
     { repository: 'jussray/known', visibility: 'public', archived: false, repositoryId: 1 },
     { repository: 'jussray/new', visibility: 'public', archived: false, repositoryId: 2 },
@@ -474,6 +529,12 @@ async function selfTest() {
   assert.equal(awareness.status, 'COMPARED');
   assert.deepEqual(awareness.newPublicCandidates, ['jussray/new']);
   assert.equal(awareness.privateCountDelta, 1);
+  const vanished = buildInventoryAwareness(observedInventory, {
+    discoveryComplete: true, installationRepositories: 1,
+    items: [{ repository: 'jussray/formerly-public', visibility: 'public', archived: false, repositoryId: 9 }]
+  }, true);
+  assert.equal(vanished.missingPublicSourceCount, 1);
+  assert.ok(!JSON.stringify(vanished).includes('formerly-public'));
   assert.equal(awareness.authorizesPublication, false);
   assert.equal(awareness.authorizesExecution, false);
   assert.ok(!JSON.stringify(awareness).includes('private-abcdef012345'));
@@ -690,6 +751,7 @@ async function main() {
   let items = [];
   let accessible = 0;
   let discoveryComplete = false;
+  let providerInventoryTotal = null;
   let priorReceipt = null;
   let priorBinding = null;
   try {
@@ -747,15 +809,11 @@ async function main() {
         if (historyDir) await rm(historyDir, { recursive: true, force: true }).catch(() => {});
       }
     }
-    const repos = [];
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const data = await api('/installation/repositories?per_page=100&page=' + page);
-      if (!Array.isArray(data.repositories)) throw new Error('INVALID_INSTALLATION_REPOSITORY_LIST');
-      repos.push(...data.repositories);
-      if (data.repositories.length < 100) { discoveryComplete = true; break; }
-    }
+    const inventory = await readInstallationInventory(api);
+    const repos = inventory.repos;
     accessible = repos.length;
-    if (!discoveryComplete) throw new Error('INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE');
+    providerInventoryTotal = inventory.total;
+    discoveryComplete = true;
     const now = Date.now();
     async function observe(r) {
       const fullName = String(r.full_name || '');
@@ -867,6 +925,7 @@ async function main() {
     subject: 'GitHub App installation repositories only',
     expectedMinimum,
     installationRepositories: accessible,
+    providerInventoryTotal,
     discoveryComplete,
     state,
     reason: reason || null,
