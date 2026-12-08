@@ -618,6 +618,8 @@ jobs:
           artifact_filter='.artifacts | any(.name == $name and .expired == false and .size_in_bytes > 0)'
           select_run() { jq -er --arg sha "$BASE_SHA" "$run_filter"; }
           select_artifact() { jq -e --arg name "$1" "$artifact_filter" >/dev/null; }
+          receipt_filter='type == "object" and .ok == true and .scope == "cloudflare-worker-git-authority" and .expectedHeadSha == $sha and .workerName == "founder-control-room" and .apiHostname == "api.foundercontrolroom.org" and .canonicalProductionAuthority == "github-manual-deploy-workflow" and .truthLanes.observed.source == "cloudflare-provider-readback" and .truthLanes.safety.satisfied == true and .truthLanes.drift.currentPreferenceMatched == true and has("error") and .error == null'
+          select_receipt() { jq -es --arg sha "$BASE_SHA" "length == 1 and (.[0] | $receipt_filter)" >/dev/null; }
           # Regression checks exercise the same predicates used for real API responses.
           fixture=$(jq -nc --arg sha "$BASE_SHA" '{workflow_runs:[{head_sha:$sha,head_branch:"main",event:"workflow_dispatch",status:"completed",conclusion:"success",id:42,run_attempt:2,created_at:"2026-01-01T00:00:00Z"}]}')
           test "$(select_run <<< "$fixture")" = $'42\t2'
@@ -633,6 +635,16 @@ jobs:
               echo 'Gate 0 regression: invalid artifact accepted' >&2; exit 1
             fi
           done
+          fixture_receipt=$(jq -nc --arg sha "$BASE_SHA" '{ok:true,scope:"cloudflare-worker-git-authority",expectedHeadSha:$sha,workerName:"founder-control-room",apiHostname:"api.foundercontrolroom.org",canonicalProductionAuthority:"github-manual-deploy-workflow",truthLanes:{safety:{satisfied:true},drift:{currentPreferenceMatched:true},observed:{source:"cloudflare-provider-readback"}},error:null}')
+          select_receipt <<< "$fixture_receipt"
+          for change in '.ok=false' '.expectedHeadSha="wrong"' '.scope="other"' '.workerName="other"' '.apiHostname="other"' '.canonicalProductionAuthority="other"' '.truthLanes.observed.source="other"' '.truthLanes.safety.satisfied=false' '.truthLanes.drift.currentPreferenceMatched=false' '.error="failed"' 'del(.error)' 'del(.expectedHeadSha)' 'null' '[]'; do
+            if jq "$change" <<< "$fixture_receipt" | select_receipt; then
+              echo 'Gate 0 regression: invalid receipt accepted' >&2; exit 1
+            fi
+          done
+          if select_receipt <<< 'not json' 2>/dev/null || select_receipt <<< "$fixture_receipt"$'\n'"$fixture_receipt" || select_receipt </dev/null; then
+            echo 'Gate 0 regression: malformed or ambiguous receipt accepted' >&2; exit 1
+          fi
           if ! receipt=$(gh api "/repos/${REPOSITORY}/actions/workflows/cloudflare-build-diagnostic.yml/runs?branch=main&head_sha=${BASE_SHA}&event=workflow_dispatch&per_page=100" | select_run); then
             echo "Gate 0 blocked: no successful latest authorized audit for exact base ${BASE_SHA}." >&2
             exit 1
@@ -642,6 +654,18 @@ jobs:
           if ! gh api "/repos/${REPOSITORY}/actions/runs/${run_id}/artifacts?per_page=100" | select_artifact "$artifact_name"; then
             echo "Gate 0 blocked: missing current-attempt authority receipt." >&2
             exit 1
+          fi
+          receipt_dir=$(mktemp -d)
+          gh run download "$run_id" --repo "$REPOSITORY" --name "$artifact_name" --dir "$receipt_dir"
+          receipt_file="$receipt_dir/cloudflare-build-diagnostic.json"
+          if [ ! -f "$receipt_file" ] || [ -L "$receipt_file" ] || ! select_receipt < "$receipt_file"; then
+            echo 'Gate 0 blocked: invalid or mismatched provider authority receipt.' >&2
+            exit 1
+          fi
+          # A new dispatch or rerun must not silently reuse an older receipt.
+          latest_receipt=$(gh api "/repos/${REPOSITORY}/actions/workflows/cloudflare-build-diagnostic.yml/runs?branch=main&head_sha=${BASE_SHA}&event=workflow_dispatch&per_page=100" | select_run)
+          if [ "$latest_receipt" != "$receipt" ]; then
+            echo 'Gate 0 blocked: audit run or attempt changed during verification.' >&2; exit 1
           fi
           require_live_main
           printf 'gate0_base_sha=%s\ngate0_diagnostic_run_id=%s\ngate0_run_attempt=%s\ngate0_artifact=%s\n' "$BASE_SHA" "$run_id" "$attempt" "$artifact_name"
