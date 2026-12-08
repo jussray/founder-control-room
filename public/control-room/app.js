@@ -83,6 +83,7 @@ function saveSession(session) {
 function clearSession() {
   sessionStorage.removeItem(STORAGE_KEY);
   state.session = null;
+  state.founderChat.coverage = null;
 }
 
 /** Reads a session handed off in the URL fragment by GET /auth/callback, then strips it. */
@@ -469,13 +470,14 @@ async function refreshFounderCoverage() {
   const projectSlug = founderChatProjectSlug();
   const project = state.projects.find(item => item.slug === projectSlug);
   if (!project?.repo_identifier || chat.coverageLoading) return;
+  const session = state.session;
   chat.coverageLoading = true;
   chat.coverage = null;
   render();
   try {
     const query = new URLSearchParams({projectSlug,repositoryFullName:project.repo_identifier,limit:'20'});
     const result = await api('/operator/continuity?' + query);
-    if (state.session && state.founderChat === chat) chat.coverage = {projectSlug,items:result?.items ?? []};
+    if (state.session === session && session && state.founderChat === chat) chat.coverage = {projectSlug,items:result?.items ?? []};
   } finally { chat.coverageLoading = false; }
 }
 function updateCouncilWait(chat) {
