@@ -232,3 +232,22 @@ test('Friend renders a provider failure execution state distinctly', async ({ pa
   await expect(page.getByText('No successful receipt was created. Model state: timed_out.')).toBeVisible();
   await expect(page.locator('#friend-receipt')).toBeHidden();
 });
+
+test('Friend preserves the draft and refuses an incomplete success response', async ({ page }) => {
+  await prepareFriendPage(page);
+  await page.route('**/mirror/friend-intake', async (route) => {
+    await route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: '{}',
+    });
+  });
+  await page.goto(`${origin}/control-room/friend.html`);
+  const draft = page.getByLabel('What is on your mind?');
+  await draft.fill('Keep this draft until a valid receipt arrives.');
+  await page.getByRole('button', { name: 'Run Friend' }).click();
+  await expect(page.getByRole('alert')).toContainText('Invalid Friend receipt');
+  await expect(draft).toHaveValue('Keep this draft until a valid receipt arrives.');
+  await expect(page.locator('#friend-receipt')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Run Friend' })).toBeEnabled();
+});
