@@ -39,6 +39,27 @@ afterEach(() => {
 });
 
 describe('Cloudflare Pages edge proxy', () => {
+  it('denies direct private page entry without a verified role session', async () => {
+    const handler = await loadHandler();
+    const assets = vi.fn(async () => new Response('private'));
+    const api = vi.fn(async (_request: Request) => identifiedResponse(null, {status: 401}));
+    for (const path of ['/control-room/', '/control-room/security.html', '/member/', '/member/index.html', '/app/', '/founder-onboarding/']) {
+      const response = await handler.fetch(new Request('https://foundercontrolroom.org' + path), {ASSETS: {fetch: assets}, FCR_API: {fetch: api}});
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('/welcome');
+    }
+    expect(assets).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when a role verification response is not authoritative', async () => {
+    const handler = await loadHandler();
+    const assets = vi.fn(async () => new Response('private'));
+    const api = vi.fn(async () => identifiedResponse(JSON.stringify({success:true,data:{founder:{email:'tenant@example.test',role:'workspace_owner'}}})));
+    const response = await handler.fetch(new Request('https://foundercontrolroom.org/control-room/'), {ASSETS: {fetch: assets}, FCR_API: {fetch: api}});
+    expect(response.status).toBe(503);
+    expect(assets).not.toHaveBeenCalled();
+  });
+
   it('serves the existing public homepage at the canonical root without accessing the founder API', async () => {
     const handler = await loadHandler();
     let requestedAsset: Request | undefined;
@@ -148,13 +169,14 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(assets).not.toHaveBeenCalled();
     expect(api).not.toHaveBeenCalled();
 
+    const memberApi = vi.fn(async () => identifiedResponse(JSON.stringify({success: true, data: {member: {email: 'member@example.test'}}})));
     const apex = await handler.fetch(
       new Request('https://foundercontrolroom.org/member/'),
-      { ASSETS: { fetch: assets }, FCR_API: { fetch: api } },
+      { ASSETS: { fetch: assets }, FCR_API: { fetch: memberApi } },
     );
     expect(apex.status).toBe(200);
     expect(assets).toHaveBeenCalledOnce();
-    expect(api).not.toHaveBeenCalled();
+    expect(memberApi).toHaveBeenCalledOnce();
   });
 
   it('normalizes www consent navigation to the apex founder session origin', async () => {
