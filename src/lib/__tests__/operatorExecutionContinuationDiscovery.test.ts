@@ -15,6 +15,7 @@ import {
 } from '../operatorContinuity.js';
 import {
   listRecentOperatorExecutionContinuations,
+  taskProgress,
   storeOperatorExecutionContinuation,
 } from '../operatorExecutionContinuationStore.js';
 
@@ -245,5 +246,29 @@ describe('real store task discovery over canonical continuity_records', () => {
     await expect(listRecentOperatorExecutionContinuations(projectSlug, repo, 21))
       .rejects.toThrow('invalid_continuation');
     expect(fromMock).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('recorded task progress projection', () => {
+  const ids = ['audit','plan','implementation','integrations','tests','delivery','verification'];
+  const base = record('coverage','2026-11-21T09:08:00.000Z','verify');
+  const full = {...base, completedSteps: ids.map(stepId=>({stepId,evidenceRefs:['github:sha']})), remainingStepIds: [], nextActionRef: null};
+  it('uses fixed weights and never claims current evidence from a stored packet', () => {
+    const partial = {...base, completedSteps: full.completedSteps.slice(0,3),remainingStepIds:ids.slice(3)};
+    expect(taskProgress(partial,null)).toMatchObject({recordedPercent:50,currentPercent:null,activeView:true,currentEvidenceVerified:false});
+    expect(taskProgress(base,null).recordedPercent).toBeNull();
+    expect(taskProgress(full,null).recordedPercent).toBe(99);
+  });
+  it('archives only complete independently recorded closure, invalidation stays visible', () => {
+    const closed = {...full,taskState:'CLOSED' as const,resultRef:'artifact:result',verifiedByOperator:'sol',resultSubmittedByOperator:'chief',verificationRefs:['github:verify']};
+    expect(taskProgress(closed,null)).toMatchObject({recordedPercent:100,currentPercent:null,activeView:false});
+    expect(taskProgress(closed,'2026-11-22T01:00:00Z')).toMatchObject({recordedPercent:null,activeView:true,state:'INVALIDATED'});
+    expect(taskProgress({...closed,verifiedByOperator:'chief'},null).recordedPercent).toBe(99);
+  });
+  it('includes the read-only projection in existing list output', async () => {
+    rows.push(row(createOperatorExecutionContinuation({...base,completedSteps:full.completedSteps.slice(0,3),remainingStepIds:ids.slice(3)})));
+    const listed = await listRecentOperatorExecutionContinuations(projectSlug,repo);
+    expect(listed.items[0].progress).toMatchObject({recordedPercent:50,currentPercent:null,activeView:true});
   });
 });

@@ -37,6 +37,9 @@ const PUBLIC_MCP_PROTOCOL_PATHS = new Set([
   '/mcp/portfolio/promptos',
 ]);
 const STATIC_EXACT_PATHS = new Set([
+  '/about', '/services', '/faq', '/support', '/delivery',
+  '/products/founder-proof-audit',
+  '/products/founder-proof-audit/',
   '/products/business-leak-quickscan',
   '/products/business-leak-quickscan/',
 ]);
@@ -304,6 +307,12 @@ function validSyncControlSnapshot(value) {
   const cookie = value.control.continuity_cookie;
   if (cookie !== null && cookie !== undefined && !/^sync-control-v1\.[0-9a-f]{16}\.[0-9]+$/.test(cookie)) return false;
   if (!Array.isArray(value.control.recent_events)) return false;
+  if (!['active_rooms', 'connected_players', 'rooms_observed', 'events_recorded'].every(
+    (key) => Number.isSafeInteger(value.control[key]) && value.control[key] >= 0
+  )) return false;
+  if (value.runtime.status === 'VERIFIED' &&
+      (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) ||
+       typeof value.runtime.build !== 'string' || !value.runtime.build.trim())) return false;
   return true;
 }
 

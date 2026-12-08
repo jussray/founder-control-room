@@ -68,6 +68,16 @@ export class ProjectController extends BaseController {
       const live = await provider.getProject(project.slug);
       const ref = await provider.getRef(project.slug, live.defaultBranch);
       const signals = await provider.listVerificationSignals(project.slug, ref.commitSha);
+      const isBip = project.slug === "sekret-bip";
+      if (isBip) {
+        if (project.repo_identifier.toLowerCase() !== "jussray/sekret-bip"
+          || live.provider !== "github" || live.locator.toLowerCase() !== "jussray/sekret-bip"
+          || live.defaultBranch !== "main" || !/^[0-9a-f]{40}$/.test(ref.commitSha)) {
+          return this.retry("Bip launch proof requires the canonical GitHub main identity");
+        }
+        const current = await provider.getRef(project.slug, live.defaultBranch);
+        if (current.commitSha !== ref.commitSha) return this.retry("Bip main moved during observation");
+      }
       const observedAt = new Date().toISOString();
       const observedState = {
         projectId: project.slug,
@@ -106,6 +116,26 @@ export class ProjectController extends BaseController {
         }, { onConflict: "project_id,provider,resource_type,resource_id" });
       if (observationError) {
         return this.retry(`Repository observation persistence failed: ${observationError.message}`);
+      }
+
+      if (isBip) {
+        // A canonical head observation is not a check-policy, deployment or release attestation.
+        const { error: proofError } = await supabase.from("project_events").insert({
+          project_id: project.id,
+          source_event_id: `proof:github:main-head:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+          event_type: "proof_signal",
+          provider: "github",
+          severity: "info",
+          metadata: {
+            id: "github:main-head",
+            provider: "github",
+            label: "Canonical Bip main head",
+            status: "verified",
+            evidence: [`commit:${ref.commitSha}`, "repository:jussray/Sekret-Bip", "ref:refs/heads/main"],
+            checkedAt: observedAt,
+          },
+        });
+        if (proofError && proofError.code !== "23505") return this.retry("Bip head proof persistence failed");
       }
 
       this.log("info", "Project observation refreshed", {

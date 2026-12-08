@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Add a founder-authenticated, read-only FCR distribution skill-inventory consumer with a source-pinned, fail-closed credential boundary. The implementation and optional secret declaration are source-only: they neither provision a token nor prove deployed runtime behaviour, end-to-end authentication, or founder canonicalization. This receipt also records the Facebook Page text-only publication boundary and its remaining live-activation requirements.",
+  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof. Distinguish cancelled GoalFix checks from confirmed failures.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -17,19 +17,25 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state."
+        "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state.",
+        "`public/_worker.js` must reject a SYNC control snapshot unless `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` are non-negative safe integers; a `VERIFIED` runtime additionally requires a full 40-character hexadecimal Git SHA and a non-empty build identifier. Incomplete or failed snapshots are no-store blocked/unknown evidence rather than measured zero, while the browser clears stale runtime, continuity, count, and event state on failure. This source contract does not prove a live SYNC deployment or provider/runtime readback.",
+        "FCR Pages edge must treat both /products/founder-proof-audit and /products/founder-proof-audit/ as exact Pages-owned static routes, preserving the API proxy boundary for private routes; this source contract does not prove deployed Pages or Shopify theme routing.",
+        "`public/_worker.js` must serve both slash variants of `/products/founder-proof-audit` from Pages ASSETS before the authenticated API fallback. Anonymous storefront routing must preserve unrelated API ownership and cannot imply a verified payment or deployed checkout.",
+        "`public/_worker.js` The Pages-owned information routes `/about`, `/services`, `/faq`, `/support`, and `/delivery` stay in the static asset layer after Cloudflare normalizes their `.html` links. Redirect-following source tests exercise the edge dispatch; live deployed navigation still requires separate browser/provider proof."
       ]
     },
     {
       "path": "wrangler.worker.toml",
       "claims": [
+        "`wrangler.worker.toml [secrets].optional` must name `MCP_GITHUB_TOKEN` for the external code-use GitHub reader; it must not appear in [vars] or [secrets].required. Missing or rejected credentials degrade discovery coverage without becoming a Worker boot requirement. Verify deployed binding name/type and a fresh scheduled provider receipt separately from source CI.",
         "`wrangler.worker.toml` must configure GitHub MCP at the read-only HTTPS endpoint, with the scoped GitHub credential supplied separately as a provider-held Worker secret; a source change or successful build does not prove credential presence, available tools, or completed production scans.",
         "`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority.",
         "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization.",
         "`wrangler.worker.toml [vars]` must declare `FCR_DISTRIBUTION_EXPECTED_SHA` as a reviewed non-secret exact release pin; the route must reject missing or malformed pins and never derive that authority from request or upstream input.",
         "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
         "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
-        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority."
+        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority.",
+        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation."
       ]
     },
     {
@@ -49,7 +55,11 @@
         "The Cloudflare bridge authority contract job in `.github/workflows/ci.yml` must run the collision verifier unit tests and the offline [vars]/[secrets] registry check on the exact head. This proves the checked-in config only, not provider state.",
         "`.github/workflows/ci.yml` must handle `merge_group` `checks_requested`, verify the exact queue candidate via `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` for Documentation Truth, Test Discovery, and Migration Lint on merge-group events. All three must validate SHA shape and ancestry; PRs retain live-target resolution and pushes retain before-SHA scope. Required Gate and Playwright must remain required. Source support alone cannot prove a real queue run or its required check identities.",
         "`.github/workflows/ci.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its load-bearing Test job before Required Gate. An unverified ChatGPT Site URL must remain UNKNOWN; no missing Site identity or browser ownership proof may be fabricated.",
-        "`.github/workflows/ci.yml` must execute the exported Juss-authored receipt-chain tests and complete SHA-256 inventory under the load-bearing `Python tests` job, and `Required Gate` must require that job to succeed; this proves only source/test consistency, never installed FCR behavior, provider execution, or founder-final merge authority."
+        "`.github/workflows/ci.yml` must execute the exported Juss-authored receipt-chain tests and complete SHA-256 inventory under the load-bearing `Python tests` job, and `Required Gate` must require that job to succeed; this proves only source/test consistency, never installed FCR behavior, provider execution, or founder-final merge authority.",
+        "The required CI test job must bind to the exact candidate, preserve the default test output, emit machine-readable Vitest JSON, verify that every reported assertion executed and passed with no skip/pending/todo state, and upload the exact-head report even when the test step fails. This evidence does not grant merge or deploy authority.",
+        "`.github/workflows/ci.yml` must bind the load-bearing Test job to the exact candidate SHA, retain the approved Vitest discovery set, emit a machine-readable execution report, and fail closed when any discovered Vitest assertion is failed, skipped, pending, todo, missing, non-passing, or inconsistent; conditional skipped provider jobs never become passing test proof.",
+        "`.github/workflows/ci.yml` must install the separately pinned Launch72 receipt-verifier dependency and execute `scripts/test_launch72_receipt_import.py` in the exact-head Python test job. A valid Launch72 signature authenticates only the scoped envelope after repository, SHA, kind, freshness and `release_authorized:false` validation; it must not set provider evidence to independently verified or grant merge, deploy, publication, payment, or release authority.",
+        "`.github/workflows/ci.yml` must execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` inside the load-bearing exact-head `Test` job before `Required Gate`; failures must block promotion. The reducer tests cover historical evidence integrity and authorization semantics, not current runtime verification, deployed persistence, signed synchronization, or founder-final merge/deploy authority."
       ]
     },
     {
@@ -72,9 +82,11 @@
         "`.github/workflows/deploy.yml` must, after the Worker deploy and before the Pages release, read back `wrangler deployments list --json` and `versions view --json` (names/ids/annotations only) and fail closed via `scripts/worker-deployment-version-tag.mjs` unless the newest deployment routes 100% to one version whose `workers/tag` equals the exact SHA; a pass proves the provider tag only, not runtime `/version`, Pages binding, or any past deploy.",
         "The production Deploy authority gate in `.github/workflows/deploy.yml` must run the var/secret collision verifier on the same name-only secret receipt it already reads, after that readback and before the Supabase, Worker and Pages mutation jobs, so a [vars] name that already exists as a Worker secret stops the run. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health.",
         "`.github/workflows/deploy.yml` must wait read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to serve the exact `expected_head_sha` before its fail-closed health, identity, exact-SHA and disabled-grant checks; the wait itself never passes a run and only emits a warning when propagation is slow.",
+        "`.github/workflows/deploy.yml` `rollback-receipt` must run only when a deploy-plane dependency fails, record failed job names, per-job results and the expected head SHA in `fcr-rollback-receipt.json`, retain the artifact for 90 days, and record no secret values. It must never execute a rollback or authorize provider mutation. A continue-on-error reconcile-only failure may not be visible.",
         "`.github/workflows/deploy.yml` must retain any available credential-shape and names-only Worker secret audit receipts through an `if: always()` pinned upload-artifact step inside `authority-gate`, including failed preflight paths, with per-run artifact identity and 90-day retention.",
         "The upload must warn when no files were produced rather than claiming an audit receipt exists; an early checkout or authority failure leaves provider-secret state UNKNOWN/BLOCKED, never falsely verified.",
-        "The artifact-upload source contract does not confer production dispatch, merge, Cloudflare mutation, credential access or rotation authority, and exact-run artifact readback is required before claiming live retained evidence."
+        "The artifact-upload source contract does not confer production dispatch, merge, Cloudflare mutation, credential access or rotation authority, and exact-run artifact readback is required before claiming live retained evidence.",
+        "`.github/workflows/deploy.yml` must execute the focused proof-access classification tests and fixed-origin read-only proof preflight inside the authority gate before mutation; explicit access denials, redirects and wrong-service HTTP 200 responses block promotion. Other outages remain UNVERIFIED and cannot satisfy mandatory post-deploy exact-SHA proof. The preflight neither grants deployment authority nor sends credentials."
       ]
     },
     {
@@ -99,7 +111,8 @@
         "`worker-reconcile.yml` must prove both direct API and public Pages `/version` response service-identity headers, exact approved source SHA, and disabled broad Founder Signal automation grant after authorized Worker reconciliation. A simulated Cloudflare edge trace, provider deployment-bot comment, configured binding, or green source contract cannot replace live API + Pages proof or confer deploy/merge authority.",
         "`worker-reconcile.yml` must accept a valid Cloudflare secret-name JSON list even when Wrangler precedes it with human authentication notices, reject missing or duplicate required names and malformed receipts without echoing provider text, and retain the exact-main approval, bounded legacy plaintext-removal exception, strict post-deploy binding-type verification, and live API/Pages proof requirements.",
         "`.github/workflows/worker-reconcile.yml`: The canonical Worker Reconcile authority gate must run the var/secret collision verifier on its name-only secret receipt before the secret-put and deploy job. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health.",
-        "`.github/workflows/worker-reconcile.yml` must retry its exact-SHA API proof for about four minutes (24 attempts at 10s) because custom-domain edges served the prior version beyond the earlier ~60-second window after successful deploys."
+        "`.github/workflows/worker-reconcile.yml` must retry its exact-SHA API proof for about four minutes (24 attempts at 10s) because custom-domain edges served the prior version beyond the earlier ~60-second window after successful deploys.",
+        "`.github/workflows/worker-reconcile.yml` must execute the focused proof-access classification tests and fixed-origin read-only proof preflight inside the authority gate before mutation; explicit access denials, redirects and wrong-service HTTP 200 responses block promotion. Other outages remain UNVERIFIED and cannot satisfy mandatory post-deploy exact-SHA proof. The preflight neither grants deployment authority nor sends credentials."
       ]
     },
     {
@@ -166,7 +179,8 @@
         "`.github/workflows/playwright.yml` must pin StoryEngine `1730f316b74bdb9b638312c57987dc2897953948` only as the new exact peer evidence subject after a forward four-commit, zero-behind transition from `b2397272a37ed5d987f0b71b2a37dc31c9c84cf5` that includes runtime code; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
         "`.github/workflows/playwright.yml` must pin StoryEngine `1a4a581687481b2ec2025539efae02032bef5287` only as the new exact peer evidence subject after a forward one-commit, zero-behind receipt-only transition from `1730f316b74bdb9b638312c57987dc2897953948`; compatibility requires this head's own live-ref equality, immutable checkout, runtime identity, federation receipts and browser verification.",
         "`.github/workflows/playwright.yml` must require the pinned StoryEngine commit to be equal to or an ancestor of live StoryEngine `main`, fail closed when the pin leaves live history, bind fetched history to the reported live SHA, and keep checkout, runtime and browser/federation proof bound to the exact pinned commit.",
-        "The October 13, 2026 FCR PR #972 peer refresh moved STORYENGINE_PEER_SHA from a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3 to independently observed StoryEngine refs/heads/main 809d30ae2ef57dce6d4fee9a3b6afa24bfa83497 after exact-head Playwright E2E passed locally but failed its live peer-ref check; the new pin remains a source-level selector and cannot inherit browser green, runtime compatibility proof, merge, deploy, or founder approval."
+        "The October 13, 2026 FCR PR #972 peer refresh moved STORYENGINE_PEER_SHA from a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3 to independently observed StoryEngine refs/heads/main 809d30ae2ef57dce6d4fee9a3b6afa24bfa83497 after exact-head Playwright E2E passed locally but failed its live peer-ref check; the new pin remains a source-level selector and cannot inherit browser green, runtime compatibility proof, merge, deploy, or founder approval.",
+        "`.github/workflows/playwright.yml` must pin StoryEngine to the independently observed `refs/heads/main` SHA `2d3e04218657c9c71ec963c5fd7a37db9ffbc760` as a candidate evidence subject only, verify live history and immutable checkout, and require fresh runtime/federation/Playwright proof without transferring predecessor green or authority."
       ]
     },
     {
@@ -207,7 +221,9 @@
       "claims": [
         "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
         "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
-        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority."
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must bind repository-verification repair sandbox creation to the recorded source branch and source_commit, reject stale or substituted source before reservation, and recheck current source before executing the existing founder-authorized branch mutation.",
+        "`src/http/routes/approvals.ts` must read the exact reviewed candidate's StoryEngine peer pin, require the registered repository's canonical refs/heads/main full SHA to match, fail closed on missing/ambiguous/moved peer identity, and re-read both reviewed FCR base and head after the remote lookup before provider integration."
       ]
     },
     {
@@ -307,7 +323,10 @@
         "`README.md` must describe Chief ruleset handling as trusted read-only observation plus fingerprint-bound reconciliation planning, including candidate ProofMode producer binding, zero desired bypass actors, strict freshness, pre-merge deployment removal, post-merge production-proof obligations, and the explicit non-authorizing provider-mutation boundary.",
         "`README.md` must state that the StoryEngine peer `1730f316b74bdb9b638312c57987dc2897953948` transition changes runtime code and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
         "`README.md` must state that the StoryEngine peer `1a4a581687481b2ec2025539efae02032bef5287` transition is receipt-only and that only a fresh exact-head witness, not predecessor receipts, can establish compatibility.",
-        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed."
+        "`README.md` must state that the StoryEngine live-peer gate accepts forward StoryEngine progress via ancestry, still fails closed on history rewrites, and claims no compatibility with newer StoryEngine commits until a repin is re-witnessed.",
+        "README must state that executed-test JSON is exact-head evidence only and cannot authorize merge, deploy, provider mutation, or production success.",
+        "`README.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence.",
+        "`README.md` must describe the FCR merge-time StoryEngine peer freshness guard, its canonical main/full-SHA contract, the post-lookup FCR base/head recheck, and the separation between candidate pin identity and current runtime/browser proof."
       ]
     },
     {
@@ -336,7 +355,8 @@
       "claims": [
         "`docs/CLOUDFLARE_REASONING.md` must require FCR provider-held Worker binding names to pass the canonical Deploy membrane without treating source, binding-name presence, CI, or Playwright as proof of downstream provider activation or business outcomes.",
         "`docs/CLOUDFLARE_REASONING.md` must keep review-email Worker/managed-route deployment, provider route readback, zone subaddressing state, and runtime email invocation as distinct evidence planes; Wrangler 4.113+ may reconcile the literal `review@foundercontrolroom.org` Worker route without making provider readback or runtime proof implicit.",
-        "`docs/CLOUDFLARE_REASONING.md` must require structured Wrangler deploy telemetry to preserve completed Worker mutation truth when a later Email Routing reconciliation step exits nonzero; post-deploy failure must never be collapsed into provider_deploy_succeeded=false."
+        "`docs/CLOUDFLARE_REASONING.md` must require structured Wrangler deploy telemetry to preserve completed Worker mutation truth when a later Email Routing reconciliation step exits nonzero; post-deploy failure must never be collapsed into provider_deploy_succeeded=false.",
+        "`docs/CLOUDFLARE_REASONING.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence."
       ]
     },
     {
@@ -356,7 +376,8 @@
         "`docs/TRUTH_DECAY_AUDIT.md` must record that the PR #1044 reconciliation candidate's StoryEngine peer `dc79a23ffa8e6e5b0964efccdaee7c961b9b9e1d` expired when `main` moved to `bffc9f771b673055403f52b29c86b30e5f4dd8c8`, and cannot transfer predecessor federation proof, founder approval, merge or production authority to the successor FCR head.",
         "`docs/TRUTH_DECAY_AUDIT.md` must record the November 11, 2026 StoryEngine peer drift found on FCR PR #1083 as dependency freshness evidence that keeps compatibility unknown until the repin head's own federation/browser witness passes.",
         "`docs/TRUTH_DECAY_AUDIT.md` must record the later November 11, 2026 StoryEngine receipt-only peer drift found on FCR PR #1083 as dependency freshness evidence that keeps compatibility unknown until the repin head's own federation/browser witness passes.",
-        "`docs/TRUTH_DECAY_AUDIT.md` must record the November 12, 2026 move from StoryEngine live-ref equality to ancestry as preserving the pin-disappearance failure mode without widening what the exact-pin witnesses prove."
+        "`docs/TRUTH_DECAY_AUDIT.md` must record the November 12, 2026 move from StoryEngine live-ref equality to ancestry as preserving the pin-disappearance failure mode without widening what the exact-pin witnesses prove.",
+        "`docs/TRUTH_DECAY_AUDIT.md` must record the December 7 PR #1043 StoryEngine peer pin observation as candidate identity evidence only and require fresh exact-head federation, runtime, and Playwright proof with no predecessor proof transfer."
       ]
     },
     {
@@ -366,13 +387,15 @@
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must declare exactly one Wrangler-managed review-email route, `review@foundercontrolroom.org -> founder-control-room-review-email`, while requiring independent provider readback, subaddressing verification for `review+<context-uuid>@...`, and runtime invocation proof before calling ingress live.",
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must state that a missing review-email Worker is bootstrapped without `addresses`, so first creation cannot implicitly reroute `review@` before secrets exist.",
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must state that the Workers Builds main trigger path (`deploy:api:production` -> `cloudflare:build:verify` -> `scripts/cloudflare-build-verification-only.mjs`) emits `worker_version_upload: false`, so a green Workers Build is build-verification evidence only and never deploy or Worker version evidence; the trigger command itself is provider configuration observed read-only on November 15, 2026, not proven by repository source.",
-        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep the November 2, 2026 plaintext `CF_API_TOKEN` sentence as historical with a dated correction and must frame the November 15, 2026 placeholder-stub Worker observation as a dated read-only readback; neither proves current provider state, correct bindings, or that the API Worker runs any main commit."
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must keep the November 2, 2026 plaintext `CF_API_TOKEN` sentence as historical with a dated correction and must frame the November 15, 2026 placeholder-stub Worker observation as a dated read-only readback; neither proves current provider state, correct bindings, or that the API Worker runs any main commit.",
+        "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence."
       ]
     },
     {
       "path": "docs/SECRETS.md",
       "claims": [
-        "`docs/SECRETS.md` must keep provider-held Worker secrets in the Cloudflare runtime secret plane and never recast secret values as public proof artifacts."
+        "`docs/SECRETS.md` must keep provider-held Worker secrets in the Cloudflare runtime secret plane and never recast secret values as public proof artifacts.",
+        "`docs/SECRETS.md` must describe JBH_RECEIPT_INGEST_TOKEN as optional for Worker boot/deploy under Path B and required before receiver activation; source declaration is distinct from provider binding presence, sender identity, runtime, migration, dispatch and stored sanitized receipt evidence."
       ]
     },
     {
@@ -441,7 +464,9 @@
     {
       "path": "src/providers/SecurityPreservingGitHubProvider.ts",
       "claims": [
-        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority."
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must block ordinary forward patching unless the exact branch head is `VERIFIED_CLEAN`; a `KNOWN_BAD` head may accept only an explicit repair message bound to that same exact SHA, while stale repair intent and `UNVERIFIED` heads must fail closed without granting merge, deploy, publication, provider-policy, or founder authority.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must propagate the inspected exact branch SHA as expectedHeadSha to the underlying GitHubProvider commitPatch for both clean-base builds and explicit known-bad repairs; an explicit caller expectation that differs from the observed head is rejected before any patch write.",
+        "`src/providers/SecurityPreservingGitHubProvider.ts` must classify a cancelled exact-head check as UNVERIFIED rather than KNOWN_BAD unless a separate current failed check establishes failure; cancellation alone cannot authorize a repair patch."
       ]
     },
     {
@@ -456,7 +481,8 @@
         "Source-only review: src/founder-os-lab/projectAdapters.ts must bind Bip 1a8d56b485f31ff7ce8b94c1ba77b5a569032951 to app/index.tsx fcc11cd3e7921020904c4d5cf208befc012e33df, after confirming only the founder-lookup exception log changed to a fixed identifier and routing control flow is unchanged; retain six unchanged blob pins, Chief pins, preview-only execution denial, founder review and fail-closed drift. No runtime or merge authority.",
         "`src/founder-os-lab/projectAdapters.ts` previously bound Se’kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority.",
         "Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3.",
-        "Source-only authority boundary: The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows."
+        "Source-only authority boundary: The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.",
+        "src/founder-os-lab/projectAdapters.ts must bind the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged."
       ]
     },
     {
@@ -468,7 +494,8 @@
         "`scripts/verify-documentation-truth.mjs` must cross-check the FCR GitHubProvider required-deployment ownership boundary against the structured documentation receipt when `src/providers/GitHubProvider.ts` is part of the truth-sensitive diff, using an executable semantic guard that rejects preservation or negated-removal claims for `required_deployments`; unrelated docs-only or test-only changes remain free of a receipt requirement.",
         "scripts/verify-documentation-truth.mjs must register the Jira live-probe client, authenticated ingress, CLI, and manual workflow as evidence-authority paths so changes cannot pass without substantive README, truth-decay, and path-bound receipt updates.",
         "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
-        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized."
+        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
+        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority."
       ]
     },
     {
@@ -587,7 +614,8 @@
         "`src/providers/GitHubProvider.ts` must retain the live CodeQL `alerts_threshold: all` severity setting rather than downgrade it to `errors` while reconciling required-signatures and strict freshness; both source and independent governance preflight must enforce this, and successful source checks do not prove a live provider mutation.",
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
-        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates."
+        "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
       ]
     },
     {
@@ -855,7 +883,8 @@
     {
       "path": "src/providers/jusscoRulesetPreflight.ts",
       "claims": [
-        "`src/providers/jusscoRulesetPreflight.ts` must accept read-only provider observations only for active `jussray/jussray` branch rulesets Governance `26857902` and Production `26428639`, require exactly one native human approval, reject unauthorized targets and stale full-readback fingerprints before any suggested remediation, and never mint merge, deployment, or provider-update authority.",
+        "`src/providers/jusscoRulesetPreflight.ts` must restrict read-only observations to registered Juss & Co branch rulesets, reject unauthorized targets and stale full-readback fingerprints, report disabled enforcement and redundant native approvals as drift, and require all four systematic check contexts with the verified Actions producer in the Governance advisory.",
+        "`src/providers/jusscoRulesetPreflight.ts` must treat founder-selected native auto-merge as requiring no additional native human approving review, without claiming authenticated founder review or live ruleset enforcement from an advisory. It never mints merge, deployment, or provider-update authority.",
         "The JussCo ruleset preflight must preserve observed required check producer identities, deployment counts and bypass counts in its advisory output, never silently replace unrelated protection, and return `BLOCKED_PROVIDER_ATOMIC_PRECONDITION_UNAVAILABLE` for needed provider changes because a fingerprint alone is not an atomic update precondition; source tests do not prove a live GitHub administrative change."
       ]
     },
@@ -967,7 +996,9 @@
     {
       "path": "docs/FOUNDER_MERGE_AUTHORITY.md",
       "claims": [
-        "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges."
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges.",
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must require exact-head executed-test evidence for required Vitest coverage and must keep discovery, queued/skipped provider state, mergeability, and successful source validation separate from passing execution and founder-final merge authority.",
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must document the StoryEngine peer freshness gate at the FCR integration sink, including canonical refs/heads/main, full-SHA equality, fail-closed mismatch behavior, and post-lookup base/head revalidation."
       ]
     },
     {
@@ -1208,6 +1239,36 @@
       ]
     },
     {
+      "path": ".github/workflows/main-release-provenance.yml",
+      "claims": [
+        "The main release provenance contract must check out the exact candidate with full Git history and execute both read-only historical ratification verifiers; neither script may grant direct-main/merge/deploy authorization or skip current exact-head provenance gates."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-historical-ratification.mjs",
+      "claims": [
+        "The historical verifier must validate the recorded direct-main incident commit/tree fingerprints, affected paths and ancestry without rewriting provider history or claiming a prior direct push is a reviewed PR."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-ratification-extension.mjs",
+      "claims": [
+        "The historical extension must validate immutable successor and incident first-parent ancestry against exact commit/tree fingerprints and leave historicalProvenanceRelabeled, mergeAuthorityGranted and deployAuthorityGranted false."
+      ]
+    },
+    {
+      "path": "scripts/verify-main-release-provenance.node-test.mjs",
+      "claims": [
+        "The main release provenance regression tests must require both historical proof invocations and full history checkout while retaining the current owner/direct-main classifications instead of silently rewriting policy."
+      ]
+    },
+    {
+      "path": "scripts/verify-production-migration-ledger.mjs",
+      "claims": [
+        "Direct-main provenance must verify the actual release-verifier step on the exact provider run attempt and walk the complete observed first-parent chain before re-reading current main; skipped verification and unknown ancestors remain blocked. No deployment or approval authority is created."
+      ]
+    },
+    {
       "path": "skills/continuity-proof-ledger/SKILL.md",
       "claims": [
         "`skills/continuity-proof-ledger/SKILL.md` routes explicit user remember and /remember instructions through scoped /aware discovery and the existing 5W1H contract, binds material decision changes to evidence identity, and uses non-authorizing proof cookies with no browser-cookie writes or device tracking. Missing scope or permission yields a sanitized NOT_PERSISTED receipt; source instructions do not prove runtime adoption or durable ingestion."
@@ -1338,7 +1399,9 @@
     {
       "path": ".ai/skills/juss-flow-launch-loop/SKILL.md",
       "claims": [
-        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference."
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must route authorized build requests to relevant installed skills and tools, actual reversible implementation and exact-head evidence, preserve original brand and asset licensing boundaries, and never infer production or financial authorization from a workflow preference.",
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must carry the same exact-head required-test execution boundary into the reusable launch loop: discovery is not execution, skipped/pending/todo is not passing proof, and test evidence never grants merge or deploy authority.",
+        "`.ai/skills/juss-flow-launch-loop/SKILL.md` must require exact candidate StoryEngine peer identity, canonical main ref, provider resolution, and FCR base/head rechecks before integration while preserving separate review and founder-final gates."
       ]
     },
     {
@@ -1397,6 +1460,24 @@
       "path": "src/lib/__tests__/cloudflareTokenVerifyGate.contract.test.ts",
       "claims": [
         "The credential-contract regression test must require both the explicit conditional precedence explanation and the no-scope-inference/no-environment-probe safeguards."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must invoke the immutable-SHA-pinned Git security action before the first checkout on each of its eleven checkout-bearing jobs, including the independent exact-base preflight runner before it resolves or fetches refs. Preserve the pinned source checksum and executable identity and fail closed on bootstrap failure. Source coverage is not hosted-run proof."
+      ]
+    },
+    {
+      "path": ".github/workflows/playwright.yml",
+      "claims": [
+        "`.github/workflows/playwright.yml` must invoke the immutable-SHA-pinned Git security action before the first checkout in both the Playwright and production witness jobs; later checkouts inherit the verified path. Source coverage does not establish browser or production proof."
+      ]
+    },
+    {
+      "path": ".github/actions/refresh-git-security/action.yml",
+      "claims": [
+        "`.github/actions/refresh-git-security/action.yml` must normalize regional Ubuntu mirror URLs including apt-mirrors.txt, preserve repository trust configuration, bound acquisition retries and timeouts, verify the pinned source checksum and reject a mismatched Git executable or version."
       ]
     },
     {
@@ -1587,7 +1668,8 @@
     {
       "path": ".github/workflows/ci.yml",
       "claims": [
-        "`.github/workflows/ci.yml` must verify the exact checked-out head and fetched live target base ancestry before expensive CI jobs, require the preflight and every downstream required job to succeed, and retain the late Documentation Truth ancestry check; a missing or divergent base fails closed, and a documentation report upload is required only if its verifier actually ran."
+        "`.github/workflows/ci.yml` must verify the exact checked-out head and fetched live target base ancestry before expensive CI jobs, require the preflight and every downstream required job to succeed, and retain the late Documentation Truth ancestry check; a missing or divergent base fails closed, and a documentation report upload is required only if its verifier actually ran.",
+        "`.github/workflows/ci.yml` must run the Launch72 evidence and workflow-wiring regression suite once in its existing Python job; a local or CI regression pass does not activate the temporary production preflight."
       ]
     },
     {
@@ -1606,6 +1688,331 @@
       "path": "scripts/verify-production-deploy-authority.mjs",
       "claims": [
         "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
+      ]
+    },
+    {
+      "path": ".github/workflows/ai-failure-repair.yml",
+      "claims": [
+        "Verified ordinary and payment-sensitive repair candidates produce local SHA-bound review artifacts only; no GitHub App write token or main push is permitted, and staged patch bytes must match the pre-test candidate."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-intake.yml",
+      "claims": [
+        "The advisory review intake checks out the base-owned script, independently reads provider review and live PR refs with read-only permissions, and emits a sanitized receipt with no repair, merge or deploy authority."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-intake.mjs",
+      "claims": [
+        "The review intake rejects stale heads, base mismatches, forks, duplicate finding IDs and non-Codex identities; recurrence fingerprints are hints, not verified root causes."
+      ]
+    },
+    {
+      "path": "AGENTS.md",
+      "claims": [
+        "Codex review remediation requires reproduction, regression protection, fresh exact-head proof, independent review and founder authority; native review and advisory intake grant no source write authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "Founder-only exact-main dispatch binds one inline finding and one bounded model pass to a separate credential-free scope and red/green regression check; output is a non-authorizing patch/receipt, not a remote commit or full CI proof."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-repair.mjs",
+      "claims": [
+        "Reject changes outside one existing ordinary TypeScript source and one new matching regression test; require assertion-level failure before fix and pass after; do not accept protected authority paths or binary changes."
+      ]
+    },
+    {
+      "path": ".github/workflows/ai-failure-repair.yml",
+      "claims": [
+        "Both existing repair model prompts reuse the canonical token-efficient execution skill, bound repeated context and stop unchanged blockers without skipping required proof."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "Codex finding proposals require provider-owned bot, review, comment and exact live PR/base/head linkage. Stable proposal identity and recurrence hashes do not grant execution or review authority."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "Exact Codex finding readback uses project-scoped provider review and comment plus current branch refs, rejecting stale or mismatched findings."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "The optional Codex finding read method is read-only and distinct from integration or independent review approval."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "The lazy provider delegates exact Codex finding readback only through the mapped project and fails closed when unsupported."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "Founder-authenticated Codex PR proposal intake reserves an idempotent proposed mission in the existing store without treating a review as signed default-branch evidence or merge authority."
+      ]
+    },
+    {
+      "path": "scripts/codex-review-repair.mjs",
+      "claims": [
+        "Focused repair must modify the same source path as the provider-bound inline finding; missing or different path digest blocks scope validation before regression tests."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "The isolated repair branch and relevant PR changes may run only the no-model contract tests on exact head; paid model repair still requires separately authorized main dispatch."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "Advisory Council preparation rejects branch-only test runs, stale or unrelated provider workflow runs, skipped repair/verify jobs, and missing or ambiguous artifact identity; metadata does not establish verified archive bytes or release authority."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "Codex repair artifact readback is an optional non-authorizing provider metadata method."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "Codex repair artifact observation uses project-scoped Actions run, jobs and artifacts reads; no archive download or source write."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "Lazy repository provider forwards the bounded artifact observation or fails closed."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "Founder-only Codex Council preparation checks the current mission and independently re-reads provider finding and artifact metadata, emits an advisory two-seat input and does not invoke models or authorize execution."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "The local verified handoff artifact name binds head SHA, PR, review, comment, run and attempt; branch contract tests include artifact witness checks without paid model execution."
+      ]
+    },
+    {
+      "path": "scripts/codex_review_archive.py",
+      "claims": [
+        "Bounded ZIP verification matches provider SHA-256, exact subject and patch hash, validates regression summaries and forbids release authority without extracting or executing the archive."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "An independently checked-out read-only archive-proof runner verifies the uploaded repair archive against provider digest and fresh subject before a successful founder-dispatched run can be used for Council preparation."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "Council artifact metadata witness requires successful archive-proof, repair and verify jobs; server-side byte readback and independent regression rerun remain unverified."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "The isolated Codex remediation pilot branch runs the canonical CI suite before opening a pull request. Exact base preflight, documentation truth, discovery and migration classification compare pilot pushes against the live main ref; ordinary main push and PR behavior is unchanged. The required gate remains fail-closed, and focused Codex intake, repair and archive contract tests are included in canonical CI. This is diagnostic verification, not merge or deploy authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must resolve live main for the isolated Codex repair pilot push in all four base-dependent jobs while preserving push-before semantics for ordinary main pushes and exact live-target resolution for pull requests."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "`src/providers/RepositoryProvider.ts` must expose Codex finding and artifact metadata readback as optional read-only methods so an unsupported provider cannot imply merge or review approval."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "`src/providers/providerFactory.ts` must delegate the two Codex observation methods through the mapped governance project and fail closed when the underlying provider does not support them."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "`src/review/codexRepairProposal.ts` must reject null or stale review commit identifiers and require exact provider-owned inline comment linkage before creating a deterministic proposed mission with mutation authority false."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairArtifact.ts",
+      "claims": [
+        "`src/review/codexRepairArtifact.ts` must require successful repair and verify and archive-proof jobs bound to the same founder-dispatched run and exact finding while withholding merge and deployment approval."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "`src/providers/GitHubProvider.ts` must independently read the scoped GitHub review and inline comment and live base and head plus Actions job and artifact metadata before emitting a non-authorizing observation.",
+        "`src/providers/GitHubProvider.ts` must remove legacy pre-merge required_deployments as owned migration debt because production deployment is authorized separately only for exact current main after integration."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "`.github/workflows/codex-review-repair.yml` must bind the exact founder-dispatched finding and emit an explicit execution hold without checking out candidate code or using model credentials; the ordinary PR contract tests remain separate."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "`src/http/routes/repositoryVerification.ts` must rate limit both Codex review routes before founder authorization and any database or provider work using a shared bounded process-local request budget."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts` must exercise the shared Codex request budget and reject further calls before auth or data access."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-intake.yml",
+      "claims": [
+        "`.github/workflows/codex-review-intake.yml` must explicitly hold when the trusted base script is absent and skip provider readback and request publication; it must never fall back to the pull request head or infer repair authority from a safe hold."
+      ]
+    },
+    {
+      "path": "src/http/routes/repositoryVerification.ts",
+      "claims": [
+        "`src/http/routes/repositoryVerification.ts` must use the registered project slug for Codex provider lookup while retaining the database UUID for mission identity and persistence; it must reject mismatched repository observations.",
+        "`src/http/routes/repositoryVerification.ts` must use a service-only atomic reservation for Codex proposals and the authenticated founder creation event, without falling back to separate writes or granting execution authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/codexReviewProposal.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/codexReviewProposal.integration.test.ts` must exercise non-FCR slug routing, UUID persistence, exact replay, repository mismatch rejection and non-authorizing FCR Council preparation with provider fixtures."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must route `/brokefounder` as a composable non-authorizing economy control without replacing deep review commands."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must return deterministic-first budget guidance and require honest usage auditing on every route while preserving mandatory verification and executionAllowed false."
+      ]
+    },
+    {
+      "path": "src/lib/founderExecutionBudget.ts",
+      "claims": [
+        "`src/lib/founderExecutionBudget.ts` must distinguish provider-reported known token components from unknown coverage and never claim actual cost or an enforced token ceiling."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must return a current Council transcript usage audit for both completed and interrupted round responses without granting authority."
+      ]
+    },
+    {
+      "path": "src/lib/founderExecutionBudget.ts",
+      "claims": [
+        "`src/lib/founderExecutionBudget.ts` must evaluate the per-request Council seat ceiling from economy mode and server-owned configuration and fail closed on malformed limits; passing a budget never grants execution authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must hold explicit economy or over-budget Council requests before provider adapter creation and round reservation while preserving the current transcript usage audit."
+      ]
+    },
+    {
+      "path": "src/review/codexRepairProposal.ts",
+      "claims": [
+        "`src/review/codexRepairProposal.ts` must hold Codex-source mission policy regardless of caller-supplied approval flags until a dedicated evidence-bound transition exists."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must hold Codex-source missions before generic Council persistence or adapter creation and retain the existing per-request model-call ceiling and usage auditing."
+      ]
+    },
+    {
+      "path": "src/http/routes/approvals.ts",
+      "claims": [
+        "`src/http/routes/approvals.ts` must require exact-head evidence plus provider-backed PR identity, deterministic independent review, and authenticated founder-final confirmation bound to the exact PR, base, and head before FCR integration, then must re-read the mutable branch head immediately before provider integration.",
+        "`src/http/routes/approvals.ts` must re-resolve the live base ref immediately before FCR provider integration and must fail closed with `Base moved after verification` (HTTP 409) when it does not equal the pinned reviewed base SHA, so a merge never lands on a base nobody reviewed; source and mock-test proof never proves live GitHub ruleset enforcement.",
+        "`src/http/routes/approvals.ts` must accept staged repository-source edits only through the existing authenticated and idempotently reserved founder mission patch path, reread the registered GitHub mission branch, exact policy-pinned head, original files and SHA-256 hashes, reject stale or unsafe evidence before provider mutation, and never grant merge or deployment authority.",
+        "`src/http/routes/approvals.ts` must reject Codex-source proposals before generic proof gate execution, action reservation, or repository mutation; no caller-supplied proof or status can replace the absent dedicated evidence-bound authority transition."
+      ]
+    },
+    {
+      "path": ".github/workflows/codex-review-repair.yml",
+      "claims": [
+        "`.github/workflows/codex-review-repair.yml` must bind the exact founder-dispatched finding and emit an explicit execution hold without checking out candidate code or using model credentials; the ordinary PR contract tests remain separate.",
+        "`.github/workflows/codex-review-repair.yml` must run synthetic isolation diagnostics with read-only permission and without model credentials, fail on unsupported isolation, and preserve the intake-only dispatch hold. Candidate-owned diagnostic success never grants repair authority."
+      ]
+    },
+    {
+      "path": "scripts/codex_review_isolation.py",
+      "claims": [
+        "`scripts/codex_review_isolation.py` must test synthetic isolation with a minimal child environment and protected fixture data, fail on missing checks, and always report candidateExecuted, repairAuthorized and productionVerified false."
+      ]
+    },
+    {
+      "path": "src/worker/scheduledTaskResults.ts",
+      "claims": [
+        "The scheduled assertion must emit bounded allowlisted per-task failure diagnostics for all settled failures, never raw provider errors; failed invocations remain red."
+      ]
+    },
+    {
+      "path": "src/worker/cf-entry.ts",
+      "claims": [
+        "The canonical scheduled entry must surface portfolio-verification enqueue rejections through the same sanitized failure assertion without starting dependent tasks after a failed enqueue."
+      ]
+    },
+    {
+      "path": "src/external-use/publicCoverageService.ts",
+      "claims": [
+        "The public coverage watch must report absent search capability as failed, preserve distinct discovery, search, persistence and notification stages, and never treat unobserved coverage as a quiet successful result."
+      ]
+    },
+    {
+      "path": "src/mcp/client.ts",
+      "claims": [
+        "The Exa MCP tools/call result must reject explicit isError true even on successful HTTP/JSON-RPC transport; the sanitized failure must propagate before the hub can record passed evidence. Current main rejects explicit tool errors for all providers; preserve that broader fail-closed behavior. This does not prove live Exa connectivity or production recovery."
+      ]
+    },
+    {
+      "path": "scripts/inspect-cloudflare-build.mjs",
+      "claims": [
+        "The existing read-only authority audit separately checks the shared alias preview template using the discovered exact Worker tag and expected repository identity; unknown and drifted template states fail the audit without altering production or exposing command or secret data.",
+        "The existing read-only authority audit records a separate aliasPreviewTriggers health lane, with bounded paginated branch inventory and exact preview, repository, branch and command witnesses. Missing or incomplete inventory is UNVERIFIED; observed trigger drift is DRIFT. This diagnostic lane does not alter production authority or perform provider writes."
+      ]
+    },
+    {
+      "path": ".github/workflows/cloudflare-local-preflight.yml",
+      "claims": [
+        "Local parity explicitly runs the alias preview template classification tests alongside the alias Worker tests without provider credentials or uploads."
       ]
     },
     {
@@ -1642,6 +2049,187 @@
       "path": "docs/deployment/CLOUDFLARE_WORKER_TARGETS.md",
       "claims": [
         "`docs/deployment/CLOUDFLARE_WORKER_TARGETS.md` must enumerate the registered public portfolio MCP bridge paths, require explicit Pages-edge allowlisting aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`, and forbid wildcard `/mcp/portfolio/*` forwarding; source alignment is not live Cloudflare routing or authentication proof."
+      ]
+    },
+    {
+      "path": "scripts/verify-vitest-no-skips.mjs",
+      "claims": [
+        "The Vitest execution verifier must fail closed on missing/invalid evidence, zero tests, skipped/pending/todo/failed tests, non-passing suites or assertions, and inconsistent assertion totals."
+      ]
+    },
+    {
+      "path": "test/verify-vitest-no-skips.test.mjs",
+      "claims": [
+        "Focused regression coverage must exercise positive and adversarial Vitest execution reports so a malformed or partially executed suite cannot masquerade as green proof."
+      ]
+    },
+    {
+      "path": "docs/REQUIRED_TEST_EXECUTION.md",
+      "claims": [
+        "Required-test documentation must distinguish test discovery from executed exact-head evidence and must not treat conditional workflow skips as successful test proof."
+      ]
+    },
+    {
+      "path": "GLOBAL_AI.md",
+      "claims": [
+        "`GLOBAL_AI.md` must require implementation agents to preserve the no-silent-skips contract: every discovered load-bearing Vitest must execute and pass on the exact candidate, while missing/invalid execution evidence remains blocking rather than inferred green.",
+        "`GLOBAL_AI.md` must require FCR merge execution to resolve the registered StoryEngine canonical main SHA and re-read the reviewed FCR base/head after the remote lookup before integration, with no authority inferred from pin alignment."
+      ]
+    },
+    {
+      "path": "scripts/verify-documentation-truth.mjs",
+      "claims": [
+        "`scripts/verify-documentation-truth.mjs` must classify `.ai/skills/ultrathink-devil/SKILL.md`, `skills/ultrathink-devil/SKILL.md`, and `.claude/skills/ultrathink/SKILL.md` as truth-governance-sensitive so changes to any canonical ULTRATHINK entrypoint require same-range README, truth-decay audit, and fresh path-bound receipt invariants."
+      ]
+    },
+    {
+      "path": "skills/ultrathink-devil/SKILL.md",
+      "claims": [
+        "`skills/ultrathink-devil/SKILL.md` must preserve runtime evidence only as a redacted or hash-bound envelope, keep raw credentials, private provider payloads, and customer/teen data in their already-authorized source systems, and bind the v1.1 TRUE-first, Runtime First-Class, ATTACK N, decision-lens, and proof contract to source-only limits rather than implying runtime adoption or authority."
+      ]
+    },
+    {
+      "path": ".ai/skills/ultrathink-devil/SKILL.md",
+      "claims": [
+        "`.ai/skills/ultrathink-devil/SKILL.md` must remain byte-identical to the canonical `skills/ultrathink-devil/SKILL.md` and enforce the same redacted/hash-bound runtime evidence boundary, v1.1 reasoning workflow, and non-authorizing source-only limits."
+      ]
+    },
+    {
+      "path": ".claude/skills/ultrathink/SKILL.md",
+      "claims": [
+        "`.claude/skills/ultrathink/SKILL.md` must remain the sole Claude Code `/ultrathink` entrypoint, delegate to the canonical ULTRATHINK/DEVIL skill, and prohibit copying raw credentials, private provider payloads, or customer/teen data into evidence artifacts."
+      ]
+    },
+    {
+      "path": "src/lib/mediaRouter.ts",
+      "claims": [
+        "`src/lib/mediaRouter.ts` must require `ultrathink-devil` version `1.1.0`, matching the canonical skill frontmatter, when validating media founder-skill evidence."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/mediaRouter.test.ts",
+      "claims": [
+        "`src/lib/__tests__/mediaRouter.test.ts` must assert that media founder-skill evidence accepts the canonical ULTRATHINK/DEVIL version `1.1.0` and rejects version drift."
+      ]
+    },
+    {
+      "path": "src/config/portfolio.ts",
+      "claims": [
+        "Apple and Google mobile distribution intent is separate from repository status, signed build proof, and store publication authority."
+      ]
+    },
+    {
+      "path": "src/config/providerAuthorities.ts",
+      "claims": [
+        "The Supabase registry records identity and visibility only; every binding has mutationAuthority=false."
+      ]
+    },
+    {
+      "path": "src/lib/fcrSkillRouter.ts",
+      "claims": [
+        "`src/lib/fcrSkillRouter.ts` must recognize the explicit compete capability, require a Chief plan containing it and request identical workload and case identities, failed-attempt accounting, independent receipts and separate spending authority before any competitive-performance claim. Routing alone never grants execution authority."
+      ]
+    },
+    {
+      "path": "src/lib/fcrStandingCommandRegistry.ts",
+      "claims": [
+        "`src/lib/fcrStandingCommandRegistry.ts` must register `/compete` as an explicit FCR-owned advisory workflow with mayExecute false; ordinary prose or URL paths must not be treated as explicit command activation. Registration cannot authorize provider execution, spending, or live performance claims."
+      ]
+    },
+    {
+      "path": "README.md",
+      "claims": [
+        "Cloudflare external-state claims require independent read-only provider evidence and do not authorize deployment or Access mutation."
+      ]
+    },
+    {
+      "path": "docs/CLOUDFLARE_REASONING.md",
+      "claims": [
+        "Cloudflare reasoning must keep provider readback secret-value-free, observational only, and fail closed on UNKNOWN or drift."
+      ]
+    },
+    {
+      "path": ".github/workflows/control-room-test-ledger.yml",
+      "claims": [
+        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, and never turn missing provider evidence into passing proof."
+      ]
+    },
+    {
+      "path": "scripts/control-room-test-ledger.mjs",
+      "claims": [
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false."
+      ]
+    },
+    {
+      "path": "scripts/observe-cloudflare-runtime-state.mjs",
+      "claims": [
+        "Cloudflare runtime observation must query the exact Worker, binding types, required secret names and cron using read-only provider calls without reading or logging secret values or inferring state from local config."
+      ]
+    },
+    {
+      "path": "scripts/required-gate-evidence.mjs",
+      "claims": [
+        "Required-gate evidence must read provider ruleset and exact-head check state and classify missing or skipped evidence as unknown/blocked, never implicit success."
+      ]
+    },
+    {
+      "path": "scripts/control-room-runtime-state.mjs",
+      "claims": [
+        "Runtime-state evidence must distinguish repository configuration from independently observed Cloudflare state and refuse external revalidation when provider readback is absent, stale or drifted."
+      ]
+    },
+    {
+      "path": ".env.example",
+      "claims": [
+        "`.env.example` must declare JBH_RECEIPT_INGEST_TOKEN by name only, distinct from the sender-side CONTROL_ROOM_RECEIPT_TOKEN; no credential value belongs in source."
+      ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof."
+      ]
+    },
+    {
+      "path": "src/lib/councilRound.ts",
+      "claims": [
+        "`src/lib/councilRound.ts` must persist one 180-second default whole-round deadline, cap the decision budget, refuse deadline renewal on resume, and return a non-authorizing HOLD when a provider response remains uncertain. A local timeout does not establish provider cancellation or delivery; no automatic retry of uncertain work is permitted."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must preserve HTTP 424 for interrupted Council rounds and return the non-authorizing HOLD handoff metadata; PREPARED_NOT_SENT is not delivery, approval or verified production evidence."
+      ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` requires an immutable round deadline, evidence-limited timeout ruling, and independently acknowledged handoff; a countdown cannot create provider cancellation, consensus or founder authority."
+      ]
+    },
+    {
+      "path": ".control-room/COUNCIL.md",
+      "claims": [
+        "`.control-room/COUNCIL.md` requires a three-minute default deliberation deadline without extending on resume, preserved missing testimony and a non-authorizing HOLD or evidence-limited recommendation, and separately proven Bus return-to-origin."
+      ]
+    },
+    {
+      "path": "src/lib/operatorExecutionContinuationStore.ts",
+      "claims": [
+        "`src/lib/operatorExecutionContinuationStore.ts` projects reference-only weighted progress from a complete seven-step recorded checkpoint, never claims current evidence, and hides only an independently recorded complete CLOSED task from the active projection while retaining history. Invalidated or incomplete plans remain unknown and visible. The projection does not grant execution or write storage."
+      ]
+    },
+    {
+      "path": "public/control-room/app.js",
+      "claims": [
+        "`public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling."
+      ]
+    },
+    {
+      "path": "docs/CHATGPT_OPERATOR_WORKFLOW.md",
+      "claims": [
+        "`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline."
       ]
     },
     {

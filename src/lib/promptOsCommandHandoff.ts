@@ -43,6 +43,12 @@ function text(value: unknown, max = 4_000): string {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+function exactHex(value: unknown, length: number, pattern: RegExp): string {
+  return typeof value === 'string' && value.length === length && pattern.test(value)
+    ? value.toLowerCase()
+    : '';
+}
+
 function unknownKeys(value: unknown, allowed: ReadonlySet<string>, path: string): string[] {
   const raw = record(value);
   if (!raw) return [];
@@ -143,8 +149,9 @@ export function validatePromptOSChiefCommandHandoff(value: unknown): string[] {
 
   if (raw.contract !== PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT) errors.push('unsupported PromptOS/Chief command handoff contract');
   if (raw.sourceIntentContract !== PROMPTOS_PUBLIC_COMMAND_INTENT_CONTRACT) errors.push('handoff source intent contract drifted');
-  if (!HASH.test(text(raw.sourceIntentFingerprint, 64))) errors.push('source intent fingerprint must be sha256');
-  if (source && HASH.test(text(raw.sourceIntentFingerprint, 64)) && fingerprint(source) !== text(raw.sourceIntentFingerprint, 64).toLowerCase()) {
+  const sourceFingerprint = exactHex(raw.sourceIntentFingerprint, 64, HASH);
+  if (!sourceFingerprint) errors.push('source intent fingerprint must be sha256');
+  if (source && sourceFingerprint && fingerprint(source) !== sourceFingerprint) {
     errors.push('source intent fingerprint does not match source intent');
   }
   if (raw.acceptedBy !== 'chief-ai-machine') errors.push('Chief AI must accept the public command handoff');
@@ -176,7 +183,7 @@ export function validatePromptOSChiefCommandHandoff(value: unknown): string[] {
     }
   }
 
-  const submittedHandoffFingerprint = text(raw.handoffFingerprint, 64).toLowerCase();
+  const submittedHandoffFingerprint = exactHex(raw.handoffFingerprint, 64, HASH);
   if (!HASH.test(submittedHandoffFingerprint)) {
     errors.push('handoff fingerprint must be sha256');
   } else {
@@ -198,8 +205,8 @@ export function acceptPromptOSChiefCommandHandoff(value: unknown): FcrPublicComm
   return Object.freeze({
     contract: FCR_PUBLIC_COMMAND_INTAKE_CONTRACT,
     receivedFrom: 'chief-ai-machine',
-    sourceIntentFingerprint: text(raw.sourceIntentFingerprint, 64).toLowerCase(),
-    chiefHandoffFingerprint: text(raw.handoffFingerprint, 64).toLowerCase(),
+    sourceIntentFingerprint: exactHex(raw.sourceIntentFingerprint, 64, HASH),
+    chiefHandoffFingerprint: exactHex(raw.handoffFingerprint, 64, HASH),
     project: text(raw.project, 240),
     commandId: text(command.id, 80).toLowerCase(),
     capabilityId: text(raw.capabilityId, 120).toLowerCase(),
@@ -269,6 +276,7 @@ export async function requestPromptOSCommandIntakeFromChief(
     throw new Error('Chief AI PromptOS command RPC is unavailable');
   }
 
+  const submittedIntentFingerprint = fingerprint(intent);
   const response = record(await binding.acceptPromptOSCommandIntent({
     intent,
     ...(resolvedProject ? { resolvedProject } : {}),
@@ -280,12 +288,15 @@ export async function requestPromptOSCommandIntakeFromChief(
   if (response.promptOSCommandIntentContract !== PROMPTOS_PUBLIC_COMMAND_INTENT_CONTRACT) throw new Error('Chief AI PromptOS intent contract drifted');
   if (response.promptOSCommandHandoffContract !== PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT) throw new Error('Chief AI PromptOS handoff contract drifted');
 
-  const chiefReleaseSha = text(response.releaseSha, 40).toLowerCase();
+  const chiefReleaseSha = exactHex(response.releaseSha, 40, FULL_SHA);
   if (!FULL_SHA.test(chiefReleaseSha)) throw new Error('Chief AI command handoff is not bound to an exact runtime release SHA');
 
   const result = record(response.result);
   const intake = result?.schema === PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT
     ? acceptLegalMetadataHandoff(result, intent, resolvedProject)
     : acceptPromptOSChiefCommandHandoff(response.result);
+  if (intake.sourceIntentFingerprint !== submittedIntentFingerprint) {
+    throw new Error('Chief handoff does not match submitted intent');
+  }
   return Object.freeze({ ...intake, chiefReleaseSha });
 }

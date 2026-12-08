@@ -10,6 +10,11 @@ describe('SYNC portfolio registration', () => {
       repository: 'jussray/sync-party-game',
       status: 'active',
       capabilities: ['multiplayer-game', 'control-room', 'playwright', 'continuity'],
+      mobileDistribution: {
+        targetStores: ['apple-app-store', 'google-play'],
+        carrierStrategy: 'hybrid-native-candidate',
+        proofState: 'planned',
+      },
     });
   });
 });

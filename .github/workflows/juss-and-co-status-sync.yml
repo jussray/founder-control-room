@@ -28,10 +28,13 @@ jobs:
           persist-credentials: false
           sparse-checkout: |
             scripts/juss-and-co-status-sync.mjs
+            scripts/__tests__/juss-and-co-status-sync.test.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - name: Verify status sync contract (offline)
+        run: node --test scripts/__tests__/juss-and-co-status-sync.test.mjs
       - name: Observe worlds and deliver evidence
         env:
           GITHUB_TOKEN: ${{ github.token }}

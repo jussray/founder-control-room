@@ -1,10 +1,11 @@
 // Read-only exact-attempt classification. Never authorizes execution or a retry.
 const REPOSITORY="jussray/founder-control-room";
-const approvedWorkflows=["Se'kret Bip Adapter Freshness","Portfolio Project Adapter Freshness","Juss & Co portfolio evidence sync","Portfolio Actions and Stale Evidence Audit","PR Hygiene","CI"];
+const scheduledWorkflows=new Set(["Se'kret Bip Adapter Freshness","Portfolio Project Adapter Freshness","Juss & Co portfolio evidence sync","Portfolio Actions and Stale Evidence Audit","PR Hygiene"]);
+const mainPushWorkflows=new Set(["CI","Playwright E2E","Verification Core","Documentation Truth","PR Continuity","Control Room Test Ledger","Repo Reality Evidence","Founder Repo Cycle","Sauce Guard + Source Guard","Main Release Provenance","Portfolio Design OS Contract","Agent Contract v1","Cloudflare + Local Parallel Preflight","Create/Delete Branch for Pull Request","Media Visual Grammar Contract","Work Supersession Contract","Independent Review Contract Tests (advisory)","FCR Search Console and Evidence Intelligence","AI Skills README paths"]);
 const knownOutcomes=["success","failure","cancelled","timed_out","action_required","stale","startup_failure","skipped","neutral"];
 const validSha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const positive=v=>Number.isSafeInteger(v)&&v>0;
-const eligibleRun=r=>r?.head_repository?.full_name===REPOSITORY&&r.head_branch==='main'&&r.status==='completed'&&approvedWorkflows.includes(r.name)&&(r.name==='CI'?r.event==='push':r.event==='schedule')&&validSha(r.head_sha)&&positive(r.id)&&positive(r.workflow_id)&&positive(r.run_attempt)&&knownOutcomes.includes(r.conclusion);
+const eligibleRun=r=>r?.head_repository?.full_name===REPOSITORY&&r.head_branch==='main'&&r.status==='completed'&&((r.event==='schedule'&&scheduledWorkflows.has(r.name))||(r.event==='push'&&mainPushWorkflows.has(r.name)))&&validSha(r.head_sha)&&positive(r.id)&&positive(r.workflow_id)&&positive(r.run_attempt)&&knownOutcomes.includes(r.conclusion);
 export function classifyCompletedAttempt(run,jobsPage){
  const receipt=(disposition,owner,counts={})=>({disposition,recommendedOwner:owner,counts,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deploymentVerified:false});
  if(!eligibleRun(run))return receipt('unsupported-subject','Founder Control Room');
