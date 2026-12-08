@@ -1,6 +1,7 @@
+import { auditRequiredChecks } from '../scripts/audit-required-checks.mjs';
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { collectJusscoRulesetPreflight, planJusscoRulesetPreflight, RULESETS, PROTECTED_REFS } from '../scripts/audit-jussco-rulesets.mjs';
+import { collectJusscoRulesetPreflight, planJusscoRulesetPreflight, RULESETS, PROTECTED_REFS, founderNativeReview, REQUIRED_CONTEXTS } from '../scripts/audit-jussco-rulesets.mjs';
 
 const MAIN = 'a'.repeat(40);
 function makeRuleset(id,name) {
@@ -20,7 +21,7 @@ function makeRuleset(id,name) {
 const input=()=>({
   governance:makeRuleset(RULESETS.Governance,'Governance'),
   production:makeRuleset(RULESETS.Production,'Production'),
-  mainSha:MAIN,prHeadSha:'b'.repeat(40),prBaseSha:MAIN,prState:'open',prAuthor:'jussray',reviews:[],
+  mainSha:MAIN,prHeadSha:'b'.repeat(40),prBaseSha:MAIN,prState:'open',prAuthor:'jussray',reviews:[],prNumber:115,draft:false,timeline:[],runs:[],autoMerge:null,
 });
 test('detects real rule drift while providing no mutation capability',()=>{
   const plan=planJusscoRulesetPreflight(input());
@@ -29,7 +30,7 @@ test('detects real rule drift while providing no mutation capability',()=>{
   assert.equal(plan.authority.mergeAuthority,false);
   assert.equal(plan.disposition,'BLOCKED_PROVIDER_ATOMIC_PRECONDITION_UNAVAILABLE');
   assert.ok(plan.issues.includes('PRODUCTION_ALL_BRANCH_CREATION_LOCKOUT_RISK'));
-  assert.ok(plan.issues.includes('GOVERNANCE_REVIEW_GATE_CONTEXT_MISSING'));
+  assert.ok(plan.issues.includes('NON_BYPASSABLE_REQUIRED_CHECK_MISSING:Review Gate Unit Tests'));
   assert.ok(plan.issues.includes('EXACT_HEAD_INDEPENDENT_HUMAN_REVIEW_MISSING'));
   assert.equal(plan.observations.production.deployments,1);
 });
@@ -51,11 +52,11 @@ test('rejects unknown, excluded, missing or duplicated protected refs',()=>{
   const excluded=input();excluded.production.conditions.ref_name.exclude=['refs/heads/main'];
   assert.throws(()=>planJusscoRulesetPreflight(excluded),/unexpected branch selectors/);
 });
-test('rejects stale PR identity and flags absent native human review',()=>{
+test('rejects stale PR identity and flags redundant native human review',()=>{
   const stale=input();stale.prBaseSha='c'.repeat(40);
-  assert.throws(()=>planJusscoRulesetPreflight(stale),/not open against the live main/);
-  const invalid=input();invalid.governance.rules[0].parameters.required_approving_review_count=0;
-  assert.ok(planJusscoRulesetPreflight(invalid).issues.includes('ONE_INDEPENDENT_HUMAN_APPROVAL_NOT_ENFORCED'));
+  assert.throws(()=>planJusscoRulesetPreflight(stale),/not open and ready against the live main/);
+  const invalid=input();
+  assert.ok(planJusscoRulesetPreflight(invalid).issues.includes('GOVERNANCE_REDUNDANT_NATIVE_APPROVAL_POLICY'));
 });
 test('retains check producer identity and rejects duplicate contexts',()=>{
   const r=input();r.governance.rules[1].parameters.required_status_checks=[{context:'Repo Reality / exact-head',integration_id:15368}];
@@ -79,26 +80,65 @@ test('only an independent human review on exact head counts',()=>{
     commit_id:'b'.repeat(40),submitted_at:'2026-11-10T10:05:00Z'});
   assert.ok(planJusscoRulesetPreflight(r).issues.includes('EXACT_HEAD_INDEPENDENT_HUMAN_REVIEW_MISSING'));
 });
-test('uses only five pinned GET operations and never PUTs',async()=>{
+test('uses explicit candidate and pinned GET operations; never PUTs',async()=>{
   const data=input();
-  const readbacks=[data.governance,data.production,{commit:{sha:MAIN}},
-    {state:'open',user:{login:'jussray'},head:{sha:'b'.repeat(40)},base:{sha:MAIN}},[]];
+  const pull={state:'open',draft:false,user:{login:'jussray'},head:{sha:'b'.repeat(40)},base:{sha:MAIN,ref:'main',repo:{full_name:'jussray/jussray'}}};
+  const readbacks=[data.governance,data.production,{commit:{sha:MAIN}},pull,[],[],{total_count:0,workflow_runs:[]},pull,{commit:{sha:MAIN}}];
   const requests=[];
-  const report=await collectJusscoRulesetPreflight({token:'test-only',request:async(url,options)=>{
+  const report=await collectJusscoRulesetPreflight({token:'test-only',prNumber:115,request:async(url,options)=>{
     const index=requests.length;requests.push({url,method:options.method});
     return {ok:true,status:200,json:async()=>readbacks[index]};
   }});
   assert.equal(report.repository,'jussray/jussray');
-  assert.deepEqual(requests.map(x=>x.method),['GET','GET','GET','GET','GET']);
+  assert.equal(requests.length,9); assert.ok(requests.every(x=>x.method==='GET'));
   assert.deepEqual(requests.map(x=>new URL(x.url).pathname),[
     '/repos/jussray/jussray/rulesets/26857902','/repos/jussray/jussray/rulesets/26428639',
-    '/repos/jussray/jussray/branches/main','/repos/jussray/jussray/pulls/74',
-    '/repos/jussray/jussray/pulls/74/reviews',
+    '/repos/jussray/jussray/branches/main','/repos/jussray/jussray/pulls/115',
+    '/repos/jussray/jussray/pulls/115/reviews','/repos/jussray/jussray/issues/115/timeline',
+    '/repos/jussray/jussray/actions/runs','/repos/jussray/jussray/pulls/115','/repos/jussray/jussray/branches/main',
   ]);
 });
 test('fails closed when trusted GitHub provider readback is absent',async()=>{
   const verbs=[];const request=async(_url,options)=>{verbs.push(options.method);return {ok:false,status:403};};
-  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'test',request}),/HTTP 403/);
-  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'',request}),/credential unavailable/);
+  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'test',prNumber:115,request}),/HTTP 403/);
+  await assert.rejects(()=>collectJusscoRulesetPreflight({token:'',prNumber:115,request}),/credential unavailable/);
   assert.ok(verbs.every(x=>x==='GET'));
 });
+
+test('founder UI auto-squash counts on exact head, never authorizes FCR mutation',()=>{
+  const r=input();
+  r.runs=[{head_sha:r.prHeadSha,event:'pull_request',created_at:'2026-12-06T05:16:00Z'}];
+  r.timeline=[{event:'auto_squash_enabled',actor:{login:'jussray'},performed_via_github_app:null,created_at:'2026-12-06T05:20:39Z'}];
+  r.autoMerge={enabled_by:{login:'jussray'}};
+  const plan=planJusscoRulesetPreflight(r);
+  assert.equal(plan.candidate.founderNativeReview.ok,true);
+  assert.equal(plan.authority.mergeAuthority,false);
+  assert.ok(!plan.issues.includes('EXACT_HEAD_INDEPENDENT_HUMAN_REVIEW_MISSING'));
+  for (const bad of [
+    {...r.timeline[0],performed_via_github_app:{slug:'app'}},
+    {...r.timeline[0],performed_via_github_app:undefined},
+    {...r.timeline[0],created_at:'2026-12-06T05:00:00Z'},
+  ]) assert.equal(founderNativeReview({head:r.prHeadSha,timeline:[bad],runs:r.runs,autoMerge:r.autoMerge}).ok,false);
+  assert.equal(founderNativeReview({head:r.prHeadSha,timeline:[...r.timeline,{event:'auto_merge_disabled',created_at:'2026-12-06T05:22:00Z'}],runs:r.runs,autoMerge:r.autoMerge}).ok,false);
+  assert.equal(founderNativeReview({head:r.prHeadSha,timeline:r.timeline,runs:[],autoMerge:r.autoMerge}).ok,false);
+  assert.equal(founderNativeReview({head:r.prHeadSha,timeline:r.timeline,runs:r.runs,autoMerge:null}).ok,false);
+});
+test('disabled governance and bypassable checks never satisfy native protection',()=>{
+  const r=input(); r.governance.enforcement='disabled';
+  r.production.rules[1].parameters.required_status_checks=REQUIRED_CONTEXTS.map(context=>({context,integration_id:15368}));
+  const plan=planJusscoRulesetPreflight(r);
+  assert.ok(plan.issues.includes('GOVERNANCE_ENFORCEMENT_NOT_ACTIVE'));
+  assert.ok(plan.issues.includes('NON_BYPASSABLE_REQUIRED_CHECK_MISSING:Independent Review Evidence'));
+  assert.equal(plan.mutation,null);
+});
+
+// Shared control-room provider identity regression cases.
+const observedHead='d'.repeat(40);
+const observedRepo='example/control-room';
+const providerFixture=()=>({repository:observedRepo,headSha:observedHead,baseSha:MAIN,mainSha:MAIN,complete:true,rulesets:[{id:1,source:observedRepo,target:'branch',enforcement:'active',rules:[{type:'required_status_checks',parameters:{required_status_checks:[{context:'gate',integration_id:15368},{context:'missing',integration_id:15368},{context:'wrong',integration_id:15368},{context:'skip',integration_id:15368}]}},{type:'required_deployments',parameters:{required_deployment_environments:['production']}}]}],checkRuns:[{id:1,name:'gate',head_sha:observedHead,status:'completed',conclusion:'failure',app:{id:15368}},{id:2,name:'gate',head_sha:observedHead,status:'completed',conclusion:'success',app:{id:15368}},{id:3,name:'wrong',head_sha:observedHead,status:'completed',conclusion:'success',app:{id:85455}},{id:4,name:'skip',head_sha:observedHead,status:'completed',conclusion:'skipped',app:{id:15368}}]});
+test('separates missing contexts, wrong producers, latest attempts and skipped checks',()=>{const r=auditRequiredChecks(providerFixture());assert.deepEqual(r.observations[0].checks.map(c=>c.state),['SUCCESS','MISSING_CHECK_RUN','PRODUCER_MISMATCH','NON_SUCCESS_REQUIRES_APPLICABILITY']);assert.equal(r.observations[0].checks[0].checkId,2);assert.deepEqual(r.observations[0].deploymentEnvironments,['production']);assert.equal(r.deploymentEvidence,'NOT_INSPECTED');assert.equal(r.authority.merge,false);});
+test('rejects stale check evidence and incomplete pagination',()=>{const f=providerFixture();f.checkRuns[0].head_sha=MAIN;assert.throws(()=>auditRequiredChecks(f),/unbound/);assert.throws(()=>auditRequiredChecks({...providerFixture(),complete:false}),/complete/);});
+test('does not treat disabled rulesets as active or stale bases as current',()=>{const f=providerFixture();f.rulesets[0].enforcement='disabled';f.baseSha='e'.repeat(40);const r=auditRequiredChecks(f);assert.equal(r.baseCurrent,false);assert.deepEqual(r.observations[0].checks,[]);assert.equal(r.authority.providerMutation,false);});
+test('rejects zero sentinel SHAs even when observations otherwise agree',()=>{for(const field of ['headSha','baseSha','mainSha']){const f=providerFixture();f[field]='0'.repeat(40);if(field==='headSha')for(const c of f.checkRuns)c.head_sha=f.headSha;assert.throws(()=>auditRequiredChecks(f),/exact repository and SHAs/);}});
+test('rejects conflicting copies of a check ID regardless of input order',()=>{for(const conflict of [{conclusion:'failure'},{name:'other'},{app:{id:85455}},{status:'in_progress'}]){const f=providerFixture();f.checkRuns.push({...f.checkRuns[1],...conflict});assert.throws(()=>auditRequiredChecks(f),/conflicting check evidence/);f.checkRuns.reverse();assert.throws(()=>auditRequiredChecks(f),/conflicting check evidence/);}});
+test('allows identical check observations without changing classification',()=>{const f=providerFixture();const expected=auditRequiredChecks(f);f.checkRuns.push({...f.checkRuns[1]});assert.deepEqual(auditRequiredChecks(f),expected);});
