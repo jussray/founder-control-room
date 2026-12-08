@@ -880,3 +880,21 @@ src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on 
 ## December 7, 2026 — PR #1043 merge-time StoryEngine freshness candidate
 
 FCR PR #1043 now carries a merge-sink guard that reads the exact candidate's StoryEngine pin, requires a single nonzero SHA and canonical `refs/heads/main`, resolves the registered peer through its configured provider, and blocks if the live peer differs. It then re-reads the reviewed FCR base and head after the remote peer lookup so either moving FCR ref blocks integration. The candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as current peer main and 18 commits ahead / zero behind the prior pin at comparison time. This is candidate source and identity evidence only. Fresh exact-head CI, immutable peer checkout, runtime identity, federation receipt loop, Playwright, continuity, and founder-final evidence remain required; no predecessor green transfers and no production or merge authority is inferred.
+
+## Conversation coverage and stale completion
+
+A previously archived 100% receipt is historical when its evidence or subject changes. The current task must revalidate or start a successor without deleting prior evidence. `skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof.
+
+## Council decision deadlines
+
+`src/lib/councilRound.ts` must persist one 180-second default whole-round deadline, cap the decision budget, refuse deadline renewal on resume, and return a non-authorizing HOLD when a provider response remains uncertain. A local timeout does not establish provider cancellation or delivery; no automatic retry of uncertain work is permitted.
+
+`src/http/routes/missions.ts` must preserve HTTP 424 for interrupted Council rounds and return the non-authorizing HOLD handoff metadata; PREPARED_NOT_SENT is not delivery, approval or verified production evidence.
+
+## Recorded progress is not fresh proof
+
+`src/lib/operatorExecutionContinuationStore.ts` projects reference-only weighted progress from a complete seven-step recorded checkpoint, never claims current evidence, and hides only an independently recorded complete CLOSED task from the active projection while retaining history. Invalidated or incomplete plans remain unknown and visible. The projection does not grant execution or write storage.
+
+`public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
+
+`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
