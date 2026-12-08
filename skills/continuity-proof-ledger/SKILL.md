@@ -91,3 +91,9 @@ Use the existing project ledger, registry and authorized storage first. Do not c
 
 ## Output
 `5W1H / REALITY / FINGERPRINT / CONTINUITY COOKIE / PROOF / DRIFT / RISK / NEXT GATE`. Explicitly distinguish observed, recorded, pushed, merged, deployed and externally verified states.
+
+## In-conversation implementation coverage
+
+For material multi-step work, surface an evidence-based 0–100% progress bar in the conversation before execution, after verified milestones, at blockers, and in the final receipt. Use a compact 20-cell text bar; label the task and scope. Default weights: audit 10, plan 10, implementation 30, integrations 15, tests 15, delivery/deployment 10, independent verification 10. Adapt only with explicit acceptance criteria and justified non-applicability. Planned, authored, reported, stale, failed, and unknown outcomes do not earn verified credit. Recompute after evidence invalidation; never manufacture time-based percentages or green checks.
+
+Use the owning repository's existing authorized continuity ledger, fingerprints and proof-cookie format; do not create a competing source of truth. A proof cookie is a non-secret receipt pointer, not authentication, authorization, a browser cookie, or a device fingerprint. Do not inspect authentication cookies or collect cross-site/device identifiers. Record blockers and outstanding acceptance criteria. At 100%, remove only the completed task from the active view and preserve its verified receipt/history; never delete history, close unrelated issues/PRs, or change schedules as a side effect. If persistence or UI access is unavailable, mark the gap and render the bar in the conversation. This instruction is not evidence of runtime wiring and does not authorize merge, deployment or provider mutation.
