@@ -77,9 +77,15 @@ beforeAll(async () => {
     if (body.method === "tools/call") {
       if (body.params?.name === "search_failure") {
         res.end(JSON.stringify({
-          jsonrpc: "2.0",
-          id: body.id,
-          result: { isError: true, content: [{ type: "text", text: "synthetic-private-provider-detail" }] },
+          jsonrpc: "2.0", id: body.id,
+          result: { isError: true, content: [{ type: "text", text: "private provider detail" }] },
+        }));
+        return;
+      }
+      if (body.params?.name === "search_success") {
+        res.end(JSON.stringify({
+          jsonrpc: "2.0", id: body.id,
+          result: { isError: false, content: [{ type: "text", text: "ok" }] },
         }));
         return;
       }
@@ -167,19 +173,25 @@ describe("McpHttpClient", () => {
   });
 });
 
+describe("MCP tool-level result status", () => {
+  it("rejects an HTTP-success tool failure without exposing provider content", async () => {
+    await expect(client().callTool("search_failure", {})).rejects.toThrow(/^MCP test tool reported error$/);
+  });
+  it("preserves a successful tool result with an explicit false error flag", async () => {
+    await expect(client().callTool("search_success", {})).resolves.toEqual({
+      isError: false, content: [{ type: "text", text: "ok" }],
+    });
+  });
+});
+
 describe("Exa tool failure boundary", () => {
   it("rejects HTTP 200 tool errors without forwarding provider details", async () => {
     await expect(client("exa").callTool("search_failure", {}))
-      .rejects.toThrow(/^MCP exa tool reported failure$/);
+      .rejects.toThrow(/^MCP exa tool reported error$/);
   });
 
   it("preserves successful Exa results", async () => {
     await expect(client("exa").callTool("search_code", {}))
       .resolves.toEqual({ content: [{ type: "text", text: "ok" }] });
-  });
-
-  it("does not change other providers' existing result handling", async () => {
-    await expect(client().callTool("search_failure", {}))
-      .resolves.toMatchObject({ isError: true });
   });
 });

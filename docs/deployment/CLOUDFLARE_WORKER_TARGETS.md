@@ -9,6 +9,8 @@ For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optio
 
 ## External discovery verification
 
+The `founder-control-room` Worker target declares `MCP_GITHUB_TOKEN` under `wrangler.worker.toml [secrets].optional`, not `[secrets].required` or `[vars]`. Keep the reader credential restricted to its approved scope. Declaration is not provisioning, and production recovery requires authorized binding-name/type readback, exact deployed source identity and successful scheduled discovery evidence.
+
 Treat the read-only GitHub endpoint as non-secret Worker configuration. Provision its scoped credential separately, keep the normal production approval gate, and verify a new scheduled receipt after rollout. Zero matches with provider warnings is degraded coverage, not successful discovery.
 
 ## November 20, 2026 — public Pages front door and founder callback release boundary (candidate)
@@ -370,3 +372,17 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](../OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
 
 The Deploy and Worker Reconcile authority gates run the focused proof-access tests and an unauthenticated, read-only preflight against the fixed canonical API `/health`, API `/version`, and public Pages `/version` endpoints. Explicit HTTP 401/403, redirects, and HTTP 200 without the canonical service identity stop promotion before mutation; transport failures and other response codes are `UNVERIFIED`, not runtime proof, and retain the existing approved recovery path. No credentials are forwarded, redirects followed, or response bodies retained. Mandatory post-deploy exact-SHA, health, identity, disabled-grant and approval checks remain unchanged. A preflight result is not deployment authority or proof that a historical 403 has been resolved.
+
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
+
+## SYNC relay deployment truth boundary — 2026-12-05 candidate
+
+`public/_worker.js` is the FCR Pages relay boundary for SYNC telemetry. It must reject snapshots whose aggregate counters are missing, negative, or non-integer, and it must reject `VERIFIED` runtime state without a full Git SHA and build identity. The browser must clear prior telemetry on relay failure rather than preserve stale evidence, while a real measured zero remains a valid zero.
+
+Deploying this source does not prove the SYNC service is current or healthy. Production verification still requires the applicable exact FCR release identity plus a fresh provider/runtime readback of the SYNC relay; a source check, preview, or cached prior snapshot cannot upgrade unknown telemetry to verified.
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.

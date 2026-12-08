@@ -15,6 +15,14 @@ function endpointFor(
 ): URL {
   const raw = env[server.endpointEnv]?.trim();
   if (!raw) throw new Error(`MCP endpoint ${server.endpointEnv} is not configured`);
+  if (
+    server.id === "obsidian-approved-knowledge" &&
+    (env.NODE_ENV !== "development" ||
+      raw !== "http://127.0.0.1:8789/mcp" ||
+      (env.JUSS_BRAIN_READ_TOKEN?.trim().length ?? 0) < 32)
+  ) {
+    throw new Error("Obsidian knowledge MCP requires exact local development endpoint and reader credential");
+  }
   const url = new URL(raw);
   if (!["https:", "http:"].includes(url.protocol)) {
     throw new Error(`MCP endpoint for ${server.id} must use http or https`);
@@ -116,6 +124,7 @@ export class McpHttpClient {
     try {
       const response = await fetch(endpointFor(this.server, this.env), {
         method: "POST",
+        ...(this.server.id === "obsidian-approved-knowledge" ? { redirect: "error" as const } : {}),
         headers: this.headers(),
         body: JSON.stringify(body),
         signal: controller.signal,
@@ -203,10 +212,12 @@ export class McpHttpClient {
     args: Record<string, unknown>,
   ): Promise<unknown> {
     await this.initialize();
-    const result = await this.rpc("tools/call", { name: toolName, arguments: args });
-    if (this.server.id === "exa" && result && typeof result === "object"
-      && "isError" in result && result.isError === true) {
-      throw new Error("MCP exa tool reported failure");
+    const result = await this.rpc<unknown>("tools/call", { name: toolName, arguments: args });
+    if (result && typeof result === "object" && !Array.isArray(result)
+      && (result as Record<string, unknown>).isError === true) {
+      // A protocol-level tool failure must reach the hub's failed-evidence path.
+      // Do not put potentially sensitive provider content in the exception.
+      throw new Error(`MCP ${this.server.id} tool reported error`);
     }
     return result;
   }

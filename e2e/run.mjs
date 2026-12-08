@@ -364,6 +364,39 @@ async function runGuardedTerminalProof(page) {
     !workspaceReceipt.includes('providerAccepted'),
     'Git status is a repository observation, never claimed as external provider acceptance',
   );
+  // Exercise the shipped Control Room terminal tab with this same real
+  // browser session and server. This proves the actual UI request shape, not a fixture-only form.
+  await page.goto(`${BASE_URL}/control-room/?tab=terminal`);
+  await page.waitForSelector('.founder-subnav button[data-control-view="execution"][aria-current="page"]');
+  await page.fill('#terminal-project-slug', TERMINAL_PROOF_REPO);
+  await page.click('#terminal-load-commands');
+  await page.waitForSelector('#terminal-commands .card[data-id="git.head"]');
+  await page.click('#terminal-commands .card[data-id="git.head"]');
+  assert(await page.locator('#terminal-run-form input[name="confirmWrite"]').count() === 0,
+    'shipped terminal UI does not render the legacy write confirmation');
+  assert((await page.locator('#terminal-run-panel').innerText()).toLowerCase().includes('read-only commands only'),
+    'shipped terminal UI explains that verify/write needs separate L99 authority');
+
+  await page.fill('#terminal-run-form input[name="missionId"]', terminalMissionId);
+  await page.fill('#terminal-run-form input[name="expectedCommitSha"]', REAL_REPO_HEAD_SHA);
+  const terminalPost = page.waitForRequest((req) =>
+    req.method() === 'POST' &&
+    new URL(req.url()).pathname === `/terminal/${TERMINAL_PROOF_REPO}/run`);
+  await page.click('#terminal-run-form button[type="submit"]');
+  const submitted = (await terminalPost).postDataJSON();
+  assert(
+    Object.keys(submitted).sort().join(',') === ['commandId', 'missionId', 'expectedCommitSha'].sort().join(','),
+    'legacy confirmWrite is absent from the actual browser request payload',
+  );
+  assert(submitted.commandId === 'git.head' && submitted.expectedCommitSha === REAL_REPO_HEAD_SHA,
+    'shipped browser request remains bound to the selected read-only command and exact head');
+  const actualTerminalResult = await waitForText(page, '#terminal-run-result', '"status": "passed"');
+  assert(actualTerminalResult.includes('"status": "passed"'),
+    'shipped terminal tab executes the real read-only route and shows its persisted result');
+
+  await page.goto(`${BASE_URL}/control-room/github-workspace.html?project=${TERMINAL_PROOF_REPO}`);
+  await page.click('#load-project');
+  await waitForText(page, '#result', TERMINAL_PROOF_REPO);
   // Exercise the *same page's* editor, mission branch patch ledger, and
   // idempotent retry. GitHub is the isolated local REST fixture here.
   const proofPath = 'docs/fcr-workspace-browser-proof.txt';
@@ -511,7 +544,7 @@ async function main() {
   });
 
   // Express hosts the real local auth API; Cloudflare Pages normally serves
-  // these two source-controlled static assets. Adapt only asset delivery here.
+  // these source-controlled files. Adapt only asset delivery here.
   await page.route(`${BASE_URL}/welcome`, (route) => route.fulfill({
     status: 200,
     contentType: 'text/html',
@@ -521,6 +554,12 @@ async function main() {
     status: 200,
     contentType: 'text/javascript',
     body: readFileSync(join(REPO_ROOT, 'public/assets/welcome-door.js'), 'utf8'),
+  }));
+
+  await page.route(`${BASE_URL}/assets/member-chatgpt-entry.js`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: readFileSync(join(REPO_ROOT, 'public/assets/member-chatgpt-entry.js'), 'utf8'),
   }));
 
   // The welcome page now uses the same public stylesheet and landscape as the root.
@@ -542,7 +581,13 @@ async function main() {
   assert(await page.locator('.sign-in-card h2').innerText() === 'Founder Control Room', 'sign-in card is shown');
 
   console.log('\n[2] Existing welcome screen requests a magic link through the real auth API');
+  const entryScriptReady = page.waitForResponse(
+    (response) => response.url() === `${BASE_URL}/assets/member-chatgpt-entry.js`,
+  );
   await page.goto(`${BASE_URL}/welcome`);
+  const entryScript = await entryScriptReady;
+  assert(entryScript.ok() && /(?:text|application)\/javascript\b/i.test(entryScript.headers()['content-type'] ?? ''),
+    'welcome loads the member entry asset as JavaScript');
   await page.waitForFunction(() => document.getElementById('door')?.dataset.state === 'signed_out');
   assert(await page.locator('#magic').isVisible(), 'welcome renders anonymous sign-in state');
   await page.fill('#email', FOUNDER_EMAIL);
@@ -563,6 +608,13 @@ async function main() {
   await page.goto(`${BASE_URL}/auth/callback?token_hash=${bridge.tokenHash}`);
   const callbackResponse = await callbackResponsePromise;
   await page.waitForSelector('.topbar', { timeout: 5000 });
+  // The shell can render before the asynchronous authenticated identity is populated.
+  // Wait for the exact expected identity, not just a visible shell or arbitrary text.
+  await page.waitForFunction(
+    (expectedEmail) => document.querySelector('.founder-email')?.innerText === expectedEmail,
+    FOUNDER_EMAIL,
+    { timeout: 5000 },
+  );
   assert(await page.locator('.founder-email').innerText() === FOUNDER_EMAIL, 'landed on the app shell signed in as the founder');
 
   console.log('\n[login] Verify the authenticated cookie, identity API and welcome-to-Control-Room handoff');
