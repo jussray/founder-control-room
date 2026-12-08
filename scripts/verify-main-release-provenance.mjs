@@ -70,16 +70,20 @@ export function classifyReviewedFirstParentSuccessors({
 
   const seen = new Set();
   const successors = [];
+  const blockers = [];
+  let observedTip = null;
   for (const successor of successorCommits) {
     const sha = String(successor?.sha || '').trim().toLowerCase();
     if (!FULL_SHA.test(sha) || sha === terminal || seen.has(sha)) {
       return { ok: false, reason: 'invalid_successor_chain', terminalRatifiedTip: terminal, targetSha: target, successorSha: sha || null };
     }
     seen.add(sha);
+    observedTip = sha;
 
     const matches = mergedMainPullsForCommit(successor?.associatedPulls, sha);
     if (matches === null) {
-      return { ok: false, reason: 'successor_pr_provenance_unavailable', terminalRatifiedTip: terminal, targetSha: target, successorSha: sha };
+      blockers.push({ reason: 'successor_pr_provenance_unavailable', successorSha: sha });
+      continue;
     }
     if (matches.length === 0) {
       if (sha === target && directTargetProvenance?.ok === true) {
@@ -90,17 +94,16 @@ export function classifyReviewedFirstParentSuccessors({
         successors.push({ sha, provenance: 'trusted_direct_main_run', workflowRunId: successor.trustedRun.workflowRunId });
         continue;
       }
-      return { ok: false, reason: 'unreviewed_first_parent_successor', terminalRatifiedTip: terminal, targetSha: target, successorSha: sha };
+      blockers.push({ reason: 'unreviewed_first_parent_successor', successorSha: sha });
+      continue;
     }
     if (matches.length !== 1) {
-      return {
-        ok: false,
+      blockers.push({
         reason: 'ambiguous_successor_pr_provenance',
-        terminalRatifiedTip: terminal,
-        targetSha: target,
         successorSha: sha,
         matchingPullRequestNumbers: matches.map((pull) => pull.number),
-      };
+      });
+      continue;
     }
 
     successors.push({
@@ -110,13 +113,26 @@ export function classifyReviewedFirstParentSuccessors({
     });
   }
 
-  if (successors.at(-1)?.sha !== target) {
+  if (observedTip !== target) {
     return {
       ok: false,
       reason: 'successor_chain_not_bound_to_target',
       terminalRatifiedTip: terminal,
       targetSha: target,
-      observedTip: successors.at(-1)?.sha ?? null,
+      observedTip,
+    };
+  }
+
+  if (blockers.length > 0) {
+    // Preserve the first failure's original reason and SHA for existing consumers.
+    // An inventory is diagnostic only: every unresolved successor blocks release.
+    return {
+      ok: false,
+      ...blockers[0],
+      terminalRatifiedTip: terminal,
+      targetSha: target,
+      blockerCount: blockers.length,
+      blockers,
     };
   }
 
