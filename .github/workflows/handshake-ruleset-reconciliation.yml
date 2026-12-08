@@ -8,6 +8,8 @@ on:
       - 'scripts/reconcile-handshake-rulesets.test.mjs'
       - '.github/workflows/handshake-ruleset-reconciliation.yml'
       - 'docs/governance/HANDSHAKE_RULESET_RECONCILIATION.md'
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       target_repository:
@@ -49,6 +51,7 @@ permissions:
 
 jobs:
   source-contract:
+    if: github.event_name != 'issue_comment'
     name: Check immutable status/review/deployment reconciliation contract
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -66,6 +69,70 @@ jobs:
         run: |
           node --check scripts/reconcile-handshake-rulesets.mjs
           node --test scripts/reconcile-handshake-rulesets.test.mjs
+
+  dispatch-founder-preview:
+    name: Dispatch founder-bound read-only ruleset preview
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.repository == 'jussray/founder-control-room' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.issue.number == 418 &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.id == 286642846 &&
+      github.event.comment.user.login == 'jussray' &&
+      startsWith(github.event.comment.body, '/ruleset-preview ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    concurrency:
+      group: fcr-ruleset-preview-command
+      cancel-in-progress: false
+    steps:
+      - name: Check out trusted default-branch command parser
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify founder command and dispatch existing preview
+        env:
+          GH_TOKEN: ${{ github.token }}
+          COMMAND_BODY: ${{ github.event.comment.body }}
+          COMMENT_ID: ${{ github.event.comment.id }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          payload_file="$RUNNER_TEMP/ruleset-preview-payload.json"
+          node --input-type=module -e 'import { parseFcrRulesetPreviewCommand } from "./scripts/reconcile-handshake-rulesets.mjs"; process.stdout.write(JSON.stringify(parseFcrRulesetPreviewCommand(process.env.COMMAND_BODY)));' > "$payload_file"
+          pr_number="$(jq -er '.inputs.pr_number' "$payload_file")"
+          expected_main="$(jq -er '.inputs.expected_main_sha' "$payload_file")"
+          expected_head="$(jq -er '.inputs.expected_pr_head_sha' "$payload_file")"
+          test "$(git rev-parse HEAD)" = "$expected_main"
+          current_main="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
+          test "$current_main" = "$expected_main"
+          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")"
+          test "$(jq -r '.state' <<< "$pr_json")" = open
+          test "$(jq -r '.draft' <<< "$pr_json")" = false
+          test "$(jq -r '.base.ref' <<< "$pr_json")" = main
+          test "$(jq -r '.base.sha' <<< "$pr_json")" = "$expected_main"
+          test "$(jq -r '.head.repo.full_name' <<< "$pr_json")" = "$GITHUB_REPOSITORY"
+          observed_head="$(jq -r '.head.sha' <<< "$pr_json")"
+          test "$observed_head" = "$expected_head"
+          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches" --input "$payload_file"
+          {
+            echo '## FCR ruleset preview dispatched'
+            echo "- PR: #$pr_number"
+            echo "- Main: $expected_main"
+            echo "- Head: $expected_head"
+            echo "- Founder command comment: $COMMENT_ID"
+            echo '- Preview only; no ruleset mutation, merge or deployment authorized.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   founder-authorized-provider-reconciliation:
     name: Preview or apply founder-bound GitHub ruleset patch
