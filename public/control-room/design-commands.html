@@ -132,6 +132,12 @@
       <code id="prepared-command">No command prepared yet.</code>
     </div>
 
+    <section class="prepared" aria-labelledby="cyber-intake-heading">
+      <h2 id="cyber-intake-heading">Cybersecurity design intake</h2>
+      <p class="muted">Source-only candidates. Registration, design approval, implementation and runtime proof are separate gates. Intake does not authorize execution.</p>
+      <p id="cyber-intake-status" role="status">Intake not loaded.</p>
+      <ul id="cyber-intake-list"></ul>
+    </section>
     <div id="command-root" aria-live="polite"></div>
   </main>
 
@@ -145,6 +151,8 @@
       prepared: document.getElementById('prepared-command'),
       status: document.getElementById('prepared-status'),
       law: document.getElementById('contract-law'),
+      cyberStatus: document.getElementById('cyber-intake-status'),
+      cyberList: document.getElementById('cyber-intake-list'),
     };
     const requestedProject = new URLSearchParams(window.location.search).get('project');
     let commands = [];
@@ -211,10 +219,39 @@
       });
     }
 
+    function renderCyberIntake(intake) {
+      nodes.cyberList.replaceChildren();
+      if (intake?.contract !== 'juss/cyber-design-intake@v1' ||
+          intake.status !== 'source_only' || intake.executionAllowed !== false ||
+          intake.deploymentAllowed !== false || !Array.isArray(intake.projects)) {
+        nodes.cyberStatus.textContent = 'Intake unavailable or unverified.';
+        return;
+      }
+      const rows = intake.projects.filter(project => project &&
+        project.designState === 'unregistered' && project.runtimeState === 'unverified' &&
+        project.executionAllowed === false && project.deploymentAllowed === false &&
+        typeof project.slug === 'string' && typeof project.name === 'string' &&
+        typeof project.direction === 'string');
+      nodes.cyberStatus.textContent = rows.length === intake.projects.length
+        ? rows.length + ' source-only candidates awaiting registration.'
+        : 'Intake incomplete: invalid records omitted.';
+      for (const project of rows) {
+        const row = document.createElement('li');
+        row.dataset.cyberIntakeProject = project.slug;
+        row.textContent = project.name + ' — ' + project.direction + ' · Unregistered · Runtime unverified';
+        nodes.cyberList.append(row);
+      }
+    }
+
     async function prepare(id) {
       const command = commands.find((entry) => entry.id === id);
       if (!command) return;
-      const project = nodes.project.value || projects[0]?.slug || 'project';
+      const project = nodes.project.value;
+      if (!projects.some(entry => entry.slug === project)) {
+        nodes.prepared.textContent = 'No command prepared yet.';
+        nodes.status.textContent = 'Choose a registered project before preparing a command.';
+        return;
+      }
       const target = nodes.target.value.trim();
       const prepared = `${command.slash} project:${project}${target ? ` target:${target}` : ''}`;
       nodes.prepared.textContent = prepared;
@@ -236,10 +273,14 @@
         const data = await response.json();
         commands = data.commands ?? [];
         projects = data.projects ?? [];
+        renderCyberIntake(data.cyberIntake);
         if (commands.length !== 23) throw new Error(`Expected 23 design commands, received ${commands.length}`);
         nodes.project.innerHTML = projects.map((project) => `<option value="${escapeHtml(project.slug)}">${escapeHtml(project.name)}</option>`).join('');
         if (requestedProject && projects.some((project) => project.slug === requestedProject)) {
           nodes.project.value = requestedProject;
+        } else if (requestedProject) {
+          nodes.project.selectedIndex = -1;
+          nodes.status.textContent = 'Requested project is not registered. Choose a registered project explicitly.';
         }
         if (data.commandContract?.sharedCapability) {
           nodes.law.textContent = `Shared capability: ${data.commandContract.sharedCapability}. Preparing a command does not authorize code changes. Mutating commands require founder approval; UI/runtime completion claims require exact-head Playwright proof.`;
@@ -250,6 +291,10 @@
       }
     }
 
+    nodes.project.addEventListener('change', () => {
+      nodes.prepared.textContent = 'No command prepared yet.';
+      nodes.status.textContent = 'Choose an operation for the selected project.';
+    });
     nodes.search.addEventListener('input', render);
     load();
   </script>
