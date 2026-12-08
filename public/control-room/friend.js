@@ -79,7 +79,7 @@ function formHtml() {
 
         <div class="actions">
           <button id="run-button" type="submit">Run Friend</button>
-          <span id="run-status" class="status">Live providers require an interactive founder session, an atomic FCR budget reservation, an allowlisted provider, and a server credential.</span>
+          <span id="run-status" class="status" role="status">Live providers require an interactive founder session, an atomic FCR budget reservation, an allowlisted provider, and a server credential.</span>
         </div>
         <div id="friend-error"></div>
       </form>
@@ -163,11 +163,11 @@ function renderReceipt(data) {
         <button class="secondary" data-feedback="not_really" type="button">Not really</button>
         <button class="secondary" data-feedback="wrong_time" type="button">Wrong time</button>
       </div>
-      <p id="feedback-status" class="status">One response per Friend run.</p>
+      <p id="feedback-status" class="status" role="status">One response per Friend run.</p>
     </article>
   `;
 
-  receipt.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  receipt.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'start' });
 }
 
 async function submitFriend(form) {
@@ -218,8 +218,17 @@ async function submitFriend(form) {
       return;
     }
 
-    form.elements.transcript.value = '';
+    // A 2xx status alone is not evidence of a completed Friend run.
+    const nonEmpty = (value) => typeof value === 'string' && value.trim().length > 0;
+    if (!nonEmpty(body?.runId) || !nonEmpty(body?.provenanceId)
+      || !nonEmpty(body?.mirror?.headline) || !nonEmpty(body?.mirror?.summary)
+      || !nonEmpty(body?.move?.text) || !nonEmpty(body?.runtimeProvider)
+      || !['not_used', 'succeeded'].includes(body?.modelExecutionState)
+      || !body?.provenance || typeof body.provenance !== 'object') {
+      throw new Error('Invalid Friend receipt. Your draft has been preserved.');
+    }
     renderReceipt(body);
+    form.elements.transcript.value = '';
     status.textContent = body.runtimeProvider === payload.provider
       ? 'Receipt created.'
       : `Receipt created locally. Requested ${payload.provider}; sensitive-policy override used ${body.runtimeProvider}.`;
