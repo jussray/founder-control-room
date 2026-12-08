@@ -68,8 +68,14 @@ if (workspaceLogoutButton) {
     event.preventDefault();
     event.stopImmediatePropagation();
     workspaceLogoutButton.disabled = true;
-    await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' });
-    location.replace('/app/');
+    try {
+      const response = await fetch('/auth/logout', { method: 'POST', credentials: 'same-origin' });
+      if (!response.ok) throw new Error('Logout could not be verified');
+      location.replace('/welcome');
+    } catch {
+      workspaceLogoutButton.disabled = false;
+      workspaceSay('Logout did not complete. Please try again.', true);
+    }
   }, true);
 }
 
