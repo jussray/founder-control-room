@@ -386,3 +386,7 @@ Deploying this source does not prove the SYNC service is current or healthy. Pro
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+## Account-bound Pages entry — PR #784 source candidate
+
+The public homepage and `/welcome` remain public. Direct document requests under `/control-room`, `/founder-onboarding`, `/member` and `/app` require a successful identity response from the appropriate FCR_API session endpoint (`/auth/me`, `/auth/member/me`, or `/workspace/me`) with verified role. Missing or rejected sessions return to welcome; malformed or unavailable identity evidence fails closed. Session rotation must reach the browser before the protected page is retried, and protected documents are private/no-store. Static code is not account data; backend routes still enforce their own ownership and role checks. No live Cloudflare, Chief Access, Supabase enrollment or deployment is established by source changes or synthetic tests.

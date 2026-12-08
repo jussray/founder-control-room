@@ -400,8 +400,29 @@ async function privatePageGate(request, env, role) {
       (role === 'workspace' ? identity.role === 'workspace_owner' && typeof identity.workspaceId === 'string' && identity.workspaceId.length > 0
         : payload.success === true && (role !== 'founder' || identity.role !== 'workspace_owner'));
     if (!valid) return degradedResponse(request, 'SESSION_VERIFICATION_UNAVAILABLE');
+    // The identity endpoint may revoke the old cookie when refreshing it.
+    // Deliver every new cookie before the browser or API uses the next session.
+    if (response.headers.has('Set-Cookie')) {
+      const cookies = typeof response.headers.getSetCookie === 'function'
+        ? response.headers.getSetCookie()
+        : typeof response.headers.getAll === 'function' ? response.headers.getAll('Set-Cookie') : [];
+      if (!cookies.length) return degradedResponse(request, 'SESSION_COOKIE_HANDOFF_UNAVAILABLE');
+      const headers = new Headers({
+        Location: url.toString(), 'Cache-Control': 'private, no-store',
+        'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow',
+      });
+      for (const cookie of cookies) headers.append('Set-Cookie', cookie);
+      return new Response(null, {status: 307, headers});
+    }
     return null;
   } catch { return degradedResponse(request, 'SESSION_VERIFICATION_UNAVAILABLE'); }
+}
+
+function privateDocumentResponse(response) {
+  const result = new Response(response.body, response);
+  result.headers.set('Cache-Control', 'private, no-store');
+  result.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  return result;
 }
 
 export default {
@@ -508,7 +529,8 @@ export default {
     }
 
     if (shouldServeFromPages(request)) {
-      return env.ASSETS.fetch(request);
+      const response = await env.ASSETS.fetch(request);
+      return pageRole ? privateDocumentResponse(response) : response;
     }
 
     if (!env?.FCR_API || typeof env.FCR_API.fetch !== 'function') {
@@ -518,7 +540,7 @@ export default {
     try {
       const response = await env.FCR_API.fetch(createApiRequest(request));
       const failureCode = upstreamFailureCode(response);
-      return failureCode ? degradedResponse(request, failureCode) : response;
+      return failureCode ? degradedResponse(request, failureCode) : pageRole ? privateDocumentResponse(response) : response;
     } catch {
       return degradedResponse(request, 'API_UPSTREAM_UNREACHABLE');
     }
