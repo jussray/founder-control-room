@@ -125,6 +125,8 @@ function startServer(mode) {
         let body;
         try { body = JSON.parse(raw); } catch { return json(res, 400, { error: 'invalid JSON' }); }
         promptOsCommandIntakeRequests.push(body);
+        // Each viewport receives valid, invalid-authority, then valid responses.
+        const unsafeResponse = promptOsCommandIntakeRequests.length % 3 === 2;
         return json(res, 200, {
           intake: {
             contract: 'juss/fcr-public-command-intake@v1',
@@ -146,7 +148,7 @@ function startServer(mode) {
           },
           proposalOnly: true,
           acceptedForAuthorityResolution: false,
-          executionAuthorized: false,
+          executionAuthorized: unsafeResponse,
           nextRequiredContract: 'juss-v10/capability-plan@v1',
         });
       });
@@ -583,18 +585,32 @@ console.log('\n[9] PromptOS sends a founder-authenticated proposal through FCR t
       assert(await page.locator('#copy-promptos-command-intake').isEnabled(),
         'FCR exposes the returned intake for transfer back to PromptOS V6');
       await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-success-'+viewport.width+'.png'),fullPage:true});
+      // A response claiming execution authority must never be retained or copied.
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.getByText('FCR/Chief response did not preserve the proposal-only authority boundary.', {exact:true}).waitFor({state:'visible'});
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
+      assert(await page.locator('#copy-promptos-command-intake').isDisabled(),
+        'unsafe Chief response clears the prior proposal and cannot be copied');
+      assert(promptOsCommandIntakeRequests.length===priorCount+2,'unsafe response fixture was actually requested');
+      // Restore a valid proposal so malformed input still proves stale-result clearing.
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('chief-ai-machine'));
+      assert(await page.locator('#copy-promptos-command-intake').isEnabled(),'valid proposal is available again');
       const submittedCount=promptOsCommandIntakeRequests.length;
       await page.locator('#promptos-command-intent-json').fill('{not-json');
       await page.locator('#promptos-command-intake-form button[type=submit]').click();
       await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
       assert(promptOsCommandIntakeRequests.length===submittedCount,'malformed JSON never reaches the Chief intake route');
+      assert(await page.locator('#copy-promptos-command-intake').isDisabled(),'malformed JSON clears the previous copyable proposal');
       await noOverflow(page,'PromptOS Chief intake '+viewport.width);
       await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-'+viewport.width+'.png'),fullPage:true});
     });
     assert(pageErrors.length===0,'PromptOS Chief intake has no JS exceptions at '+viewport.width+': '+JSON.stringify(pageErrors));
     assert(consoleErrors.length===0,'PromptOS Chief intake has no console errors at '+viewport.width+': '+JSON.stringify(consoleErrors));
   }
-  assert(promptOsCommandIntakeRequests.length===2,'desktop and mobile each submit exactly one FCR command-intake request');
+  assert(promptOsCommandIntakeRequests.length===6,'desktop and mobile each submit two valid and one unsafe-response command-intake request');
   for (const request of promptOsCommandIntakeRequests) {
     assert(Object.keys(request).join(',')==='intent','FCR sends only the intent envelope to its existing Chief RPC route');
     assert(request.intent.schema==='promptos/public-command-intent@v1','FCR receives the established PromptOS command contract');
