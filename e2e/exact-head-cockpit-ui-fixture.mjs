@@ -21,14 +21,18 @@ const fixture={
   pullRequest:832,pr:{state:'open',draft:true,merged:false,headRepository:'jussray/founder-control-room'},exact:{baseSha:fixtureShaA,headSha:fixtureShaB,baseRef:'main',headRef:'fix/five-screen-shell-ia'},
   live:{currentBaseSha:fixtureShaA,currentHeadSha:fixtureShaB,baseMatches:true,headMatches:true,branchRelationship:{aheadBy:3,behindBy:2}},
   counts:{failing:1,queued:1,cancelled:0,duplicate:null},
-  checks:[{name:'Required Gate',status:'failed',headSha:fixtureShaB,url:'https://github.com/jussray/founder-control-room/actions',observedAt:'2026-11-05T16:00:00Z'}],
+  checks:[{name:'Required Gate',status:'failed',headSha:fixtureShaB,url:'https://github.com/jussray/founder-control-room/actions',observedAt:'2026-11-05T16:00:00Z'},
+    {name:'Receipt contract',status:'passed',headSha:fixtureShaB},
+    {name:'CI',status:'queued',headSha:fixtureShaB},
+    {name:'Old attempt',status:'passed',headSha:fixtureShaA}],
   gate:{observedChecksPassed:false,requiredChecksVerified:false,merge:false,deploy:false},
   evidenceStatus:'partial_current',blockers:['Failing checks','FCR founder-final review is not established'],
   nextReversibleFix:'Inspect the first failing check and patch one evidenced cause.'
 };
 const deferredInspectResponses=[];
 const bipFixture={
-  ...fixture,project:{id:'bip',name:'Se’kret Bip',repository:'jussray/Sekret-Bip'},
+  ...fixture,
+  live:{...fixture.live,baseMatches:false},evidenceStatus:'stale_or_unknown',project:{id:'bip',name:'Se’kret Bip',repository:'jussray/Sekret-Bip'},
   pullRequest:44,pr:{...fixture.pr,draft:false},
   exact:{...fixture.exact,headRef:'bip/pr-44'},
 };
@@ -80,6 +84,9 @@ try{
   await page.getByRole('heading',{name:/PR #832.*DRAFT/}).waitFor();
   await page.getByText('Inspect the first failing check and patch one evidenced cause.').waitFor();
   if((await page.locator('#source').innerText())!=='PARTIAL')throw Error('Missing partial-evidence label');
+  const progress=page.getByRole('progressbar',{name:'Observed exact-head checks passed'});
+  if(await progress.getAttribute('value')!=='1'||await progress.getAttribute('max')!=='3')throw Error('Progress included stale head or nonpassing check');
+  if(!(await page.locator('#check-progress-text').innerText()).includes('1 of 3'))throw Error('Progress scope missing');
   if(!(await page.getByRole('button',{name:'07 Deploy'}).isDisabled()))throw Error('Deploy stage unlocked without receipt');
   if(!(await page.getByRole('button',{name:'08 Production proof'}).isDisabled()))throw Error('Production proof stage unlocked');
   await page.screenshot({path:resolve(output,'exact-head-fixture-1440.png'),fullPage:true});
@@ -89,6 +96,7 @@ try{
   // Changing selection must clear the prior project's live evidence, not
   // merely conceal its check list while retaining its green-looking summary.
   await page.locator('#project').selectOption('bip');
+  if(await page.locator('#check-progress').isVisible())throw Error('Prior project progress retained');
   const unknown=await page.locator('#source').innerText();
   if(unknown!=='UNKNOWN')throw Error('Changing project leaked previous source status: '+unknown);
   const gates=await page.locator('#gates').innerText();
@@ -125,8 +133,10 @@ try{
   await page.getByRole('heading',{name:/Se’kret Bip \/ PR #44/}).waitFor();
   if((await page.locator('#identity').innerText()).includes('Founder Control Room'))
     throw Error('Bip check retained FCR identity');
-  if((await page.locator('#source').innerText())!=='PARTIAL')
-    throw Error('Bip response failed to render after stale FCR response was discarded');
+  if((await page.locator('#source').innerText())!=='STALE')
+    throw Error('Bip stale response mislabeled');
+  if(await page.locator('#check-progress-bar').isVisible())throw Error('Stale progress rendered');
+  if(!(await page.locator('#check-progress-text').innerText()).includes('UNKNOWN'))throw Error('Stale progress missing unknown label');
   const mobile=await authorized.newPage({viewport:{width:390,height:844}});
   await mobile.goto(origin+'/control-room/exact-head/',{waitUntil:'load'});
   await mobile.locator('#pr').fill('832');
