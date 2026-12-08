@@ -356,3 +356,81 @@ test('individual deployment blocker remains fail closed', () => {
   assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
   assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), ['ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED']);
 });
+
+ 
+// Regression: a squash merge can advance main while an old exact-head audit runs.
+test('audit distinguishes historical merged evidence from a current open candidate', async (t) => {
+  const { auditMode } = await import('../scripts/pr-continuity.mjs');
+  const { mkdtempSync, rmSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const head = '699c9521eb732e984808b93c2342e999a6268297';
+  const merge = '6b75391a46a0f17a0ce052d1314d9c03fa69957d';
+  const later = 'a'.repeat(40);
+  const open = { number: 1326, state: 'open', merged: false,
+    head: { sha: head, ref: 'repair', repo: baseRepo },
+    base: { ref: 'main', repo: baseRepo } };
+  const closed = { ...open, state: 'closed', merged: true,
+    merged_at: '2026-12-08T06:08:35Z', merge_commit_sha: merge };
+  const cases = [
+    ['already merged', [closed], {}, 'MERGED_VERIFIED'],
+    ['merge during audit', [open, closed], {}, 'MERGED_VERIFIED'],
+    ['stale open', [open], {}, /STALE_BASE/],
+    ['current open', [open], { status: 'ahead' }, 'CURRENT'],
+    ['closed unmerged', [{ ...closed, merged: false }], { status: 'ahead' }, /BLOCKED_CLOSED/],
+    ['merge not reachable', [closed], { base: later, ancestry: 'diverged' }, /BLOCKED_MERGE_ANCESTRY/],
+    ['head moved', [open, { ...closed, head: { ...closed.head, sha: later } }], {}, /HEAD_MOVED/],
+    ['wrong PR', [open, { ...closed, number: 1327 }], {}, /BLOCKED_AUDIT_IDENTITY/],
+    ['invalid merge SHA', [{ ...closed, merge_commit_sha: '0'.repeat(40) }], {}, /BLOCKED_MERGE_IDENTITY/],
+    ['base advanced after merge', [closed], { base: later, ancestry: 'ahead' }, 'MERGED_VERIFIED'],
+    ['base moves during observation', [closed], { moving: true }, /BLOCKED_MERGE_ANCESTRY/],
+    ['fork substituted', [open, { ...closed, head: { ...closed.head, repo: { full_name: 'other/repo' } } }], {}, /BLOCKED_AUDIT_IDENTITY/],
+  ];
+  for (const [name, pulls, options, expected] of cases) {
+    await t.test(name, async (sub) => {
+      const dir = mkdtempSync(join(tmpdir(), 'continuity-audit-'));
+      const artifact = join(dir, 'receipt.json');
+      const values = { GITHUB_TOKEN: 'fixture-token', GITHUB_REPOSITORY: repo,
+        PR_NUMBER: '1326', EXPECTED_HEAD_SHA: head, ROOT_BASE_REF: 'main', ARTIFACT_PATH: artifact };
+      const before = Object.fromEntries(Object.keys(values).map(key => [key, process.env[key]]));
+      Object.assign(process.env, values);
+      let reads = 0, branchReads = 0;
+      sub.mock.method(globalThis, 'fetch', async (url, init) => {
+        assert.equal(init.method, 'GET');
+        const pathname = new URL(url).pathname;
+        const prefix = '/repos/' + repo;
+        let payload;
+        if (pathname === prefix + '/pulls/1326') payload = pulls[Math.min(reads++, pulls.length - 1)];
+        else if (pathname === prefix + '/branches/main') {
+          branchReads++;
+          payload = { commit: { sha: options.moving && branchReads >= 3 ? later : options.base || merge } };
+        } else if (pathname === prefix + '/compare/' + (options.base || merge) + '...' + head) {
+          payload = { status: options.status || 'diverged' };
+        } else if (pathname === prefix + '/compare/' + merge + '...' + (options.base || merge)) {
+          payload = { status: options.ancestry || 'identical' };
+        } else throw new Error('Unexpected provider request: ' + pathname);
+        return new Response(JSON.stringify(payload), { status: 200 });
+      });
+      try {
+        if (expected instanceof RegExp) await assert.rejects(auditMode(), expected);
+        else {
+          await auditMode();
+          const receipt = JSON.parse(readFileSync(artifact, 'utf8'));
+          assert.equal(receipt.state, expected);
+          assert.equal(receipt.proofSubjectSha, head);
+          assert.equal(receipt.authorizesMerge, false);
+          assert.equal(receipt.authorizesDeploy, false);
+          if (expected === 'MERGED_VERIFIED') {
+            assert.equal(receipt.proofState, 'HISTORICAL_MERGE_ONLY');
+            assert.equal(receipt.mergeCommitSha, merge);
+          }
+        }
+      } finally {
+        for (const [key, value] of Object.entries(before)) {
+          if (value === undefined) delete process.env[key]; else process.env[key] = value;
+        }
+        rmSync(dir, { recursive: true, force: true });
+      }
+    });
+  }
+});
