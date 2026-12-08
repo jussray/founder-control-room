@@ -666,3 +666,42 @@ test('visual-wonder historical recovery is exact, append-only, and non-authorizi
   assert.match(extension, /mergeAuthorityGranted: false/);
   assert.match(extension, /deployAuthorityGranted: false/);
 });
+
+test('one provenance receipt reports every unresolved successor without granting release authority', () => {
+  const another = 'e'.repeat(40);
+  const missing = 'f'.repeat(40);
+  const ambiguous = '1'.repeat(40);
+  const trusted = '2'.repeat(40);
+  const result = classifyReviewedFirstParentSuccessors({
+    terminalRatifiedTip: TERMINAL,
+    targetSha: SHA,
+    successorCommits: [
+      { sha: DIRECT, associatedPulls: [] },
+      { sha: another, associatedPulls: [] },
+      { sha: missing, associatedPulls: null },
+      { sha: ambiguous, associatedPulls: [pr({ merge_commit_sha: ambiguous }), pr({ number: 43, merge_commit_sha: ambiguous })] },
+      { sha: trusted, associatedPulls: [], trustedRun: { ok: true, verifierStepObserved: true, targetSha: trusted, workflowRunId: 123 } },
+      { sha: SHA, associatedPulls: [pr()] },
+    ],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'unreviewed_first_parent_successor');
+  assert.equal(result.successorSha, DIRECT);
+  assert.equal(result.blockerCount, 4);
+  assert.deepEqual(result.blockers.map(b => [b.successorSha, b.reason]), [
+    [DIRECT, 'unreviewed_first_parent_successor'],
+    [another, 'unreviewed_first_parent_successor'],
+    [missing, 'successor_pr_provenance_unavailable'],
+    [ambiguous, 'ambiguous_successor_pr_provenance'],
+  ]);
+  assert.deepEqual(result.blockers[3].matchingPullRequestNumbers, [42, 43]);
+});
+
+test('unbound or malformed successor history cannot become a successful inventory', () => {
+  const result = classifyReviewedFirstParentSuccessors({
+    terminalRatifiedTip: TERMINAL, targetSha: SHA,
+    successorCommits: [{ sha: DIRECT, associatedPulls: [] }, { sha: DIRECT, associatedPulls: [] }],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'invalid_successor_chain');
+});
