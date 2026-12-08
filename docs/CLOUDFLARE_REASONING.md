@@ -424,3 +424,7 @@ The Control Room browser applies the same envelope checks independently. A faile
 ### Provider-only exact state observability (#985)
 
 Cloudflare binding names, secret presence, scheduled handler, version/Worker identity and provider readback are compared without leaking credential values. UNKNOWN, drift or omitted observations block a truthful clean-state claim. Explicit external-state events may invoke the read-only proof; a separate recurring cron remains held for explicit authorization and cost review. Neither source tests nor a readback receipt authorize a Worker deployment or protected Access policy mutation.
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.

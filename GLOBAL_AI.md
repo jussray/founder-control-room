@@ -364,3 +364,8 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### Required last-known canon regression
 
 Agents must preserve the `Verify last-known canon reducer on exact head` step in the load-bearing `Test` job of `.github/workflows/ci.yml`. Execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` on the exact candidate; failure blocks Required Gate. Keep historical last-known evidence separate from fresh live evidence. Never use the historical reducer or a predecessor pass to authorize a current merge, deployment, payment or provider action.
+
+
+## FCR merge-time external peer freshness
+
+FCR's merge execution consumer must treat a moving external StoryEngine peer as a time-of-check/time-of-use invalidation. Read the exact reviewed FCR candidate's `.github/workflows/playwright.yml`, require one nonzero full SHA and canonical `refs/heads/main`, resolve the registered `jussray/StoryEngine` repository through its configured provider immediately before integration, and fail closed on missing identity, ambiguous pin, alternate ref, failed lookup, or peer mismatch. After the remote peer read, re-read both reviewed FCR base and head before `provider.integrate(...)`. A peer pin selects an evidence subject only; it never carries predecessor browser proof or grants merge, deploy, provider, secret, or production authority.

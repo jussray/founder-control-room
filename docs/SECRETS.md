@@ -497,3 +497,7 @@ All names below are optional provider-held Worker bindings, not evidence of inst
 - `GRANOLA_ALLOWED_FOLDER_ID`
 - `GRANOLA_API_KEY`
 - `GRANOLA_READ_ENABLED`
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.

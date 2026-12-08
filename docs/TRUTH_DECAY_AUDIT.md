@@ -875,3 +875,8 @@ Two independent candidates exposed the same repair-cost failure mode: receipt pu
 ## December 5, 2026 — Bip Parent Side adapter pin refresh
 
 src/founder-os-lab/projectAdapters.ts pins the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged.
+
+
+## December 7, 2026 — PR #1043 merge-time StoryEngine freshness candidate
+
+FCR PR #1043 now carries a merge-sink guard that reads the exact candidate's StoryEngine pin, requires a single nonzero SHA and canonical `refs/heads/main`, resolves the registered peer through its configured provider, and blocks if the live peer differs. It then re-reads the reviewed FCR base and head after the remote peer lookup so either moving FCR ref blocks integration. The candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as current peer main and 18 commits ahead / zero behind the prior pin at comparison time. This is candidate source and identity evidence only. Fresh exact-head CI, immutable peer checkout, runtime identity, federation receipt loop, Playwright, continuity, and founder-final evidence remain required; no predecessor green transfers and no production or merge authority is inferred.
