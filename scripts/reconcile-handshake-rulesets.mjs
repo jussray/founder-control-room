@@ -228,6 +228,28 @@ function buildCheckIdentityPlan(input) {
   return { ...planSubject, updates: [{ id: before.id, before, after }], digest: fingerprint(planSubject), applied: false };
 }
 
+// This dispatch payload cannot express an apply request, a different repository,
+ // or an approval digest. The GitHub caller must independently bind the founder
+ // event and re-read the exact open PR/main before dispatch.
+export function parseFcrRulesetPreviewCommand(body) {
+  const match = typeof body === 'string'
+    ? /^\/ruleset-preview ([1-9][0-9]{0,8}) ([0-9a-f]{40}) ([0-9a-f]{40})$/.exec(body)
+    : null;
+  requireTrue(match !== null && match[0] === body && match[2] !== '0'.repeat(40) &&
+    match[3] !== '0'.repeat(40), 'invalid founder ruleset preview command');
+  return {
+    ref: 'main',
+    inputs: {
+      target_repository: 'jussray/founder-control-room',
+      pr_number: match[1],
+      expected_main_sha: match[2],
+      expected_pr_head_sha: match[3],
+      check_identities_only: 'true',
+      apply: 'false',
+    },
+  };
+}
+
 export function buildRulesetPlan(input, { checkIdentitiesOnly = false } = {}) {
   requireTrue(input && typeof input === 'object', 'missing reconciliation request');
   const target = TARGETS[input.repository];
