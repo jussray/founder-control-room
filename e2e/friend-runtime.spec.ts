@@ -275,3 +275,43 @@ test('Friend preserves a newer draft typed while a valid receipt is pending', as
   await expect(draft).toHaveValue('My next reflection.');
   await expect(run).toBeEnabled();
 });
+
+for (const invalidFeedback of [
+  {},
+  { runId: 'different-run', usefulness: { response: 'yes', recordedAt: '2026-09-09T03:30:00.000Z' } },
+  { runId: '22222222-2222-4222-8222-222222222222', usefulness: { response: 'wrong_time', recordedAt: '2026-09-09T03:30:00.000Z' } },
+  { runId: '22222222-2222-4222-8222-222222222222', usefulness: { response: 'yes', recordedAt: 'invalid' } },
+].entries()) {
+  test(`Friend refuses an invalid feedback receipt (case ${invalidFeedback[0] + 1}) and allows a retry`, async ({ page }) => {
+    await prepareFriendPage(page);
+    await page.route('**/mirror/friend-intake/*/usefulness', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify(invalidFeedback[1]),
+      });
+    });
+    await page.goto(`${origin}/control-room/friend.html`);
+    await page.getByLabel('What is on your mind?').fill('Check the feedback receipt.');
+    await page.getByRole('button', { name: 'Run Friend' }).click();
+    const yes = page.getByRole('button', { name: 'Yes' });
+    await yes.click();
+    await expect(page.locator('#feedback-status')).toHaveText('Feedback recording could not be confirmed.');
+    await expect(yes).toBeEnabled();
+    await expect(yes).not.toHaveAttribute('aria-pressed', 'true');
+    await page.unroute('**/mirror/friend-intake/*/usefulness');
+    await page.route('**/mirror/friend-intake/*/usefulness', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          runId: '22222222-2222-4222-8222-222222222222',
+          usefulness: { response: 'yes', recordedAt: '2026-09-09T03:30:00.000Z' },
+        }),
+      });
+    });
+    await yes.click();
+    await expect(page.locator('#feedback-status')).toHaveText('Usefulness recorded.');
+    await expect(yes).toHaveAttribute('aria-pressed', 'true');
+  });
+}
