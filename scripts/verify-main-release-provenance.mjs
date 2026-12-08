@@ -94,7 +94,13 @@ export function classifyReviewedFirstParentSuccessors({
         successors.push({ sha, provenance: 'trusted_direct_main_run', workflowRunId: successor.trustedRun.workflowRunId });
         continue;
       }
-      blockers.push({ reason: 'unreviewed_first_parent_successor', successorSha: sha });
+      const evidence = successor?.trustedRun;
+      const trustedRunReason = evidence?.targetSha === sha && evidence.ok === false &&
+        ['trusted_run_unobserved', 'trusted_verifier_step_unobserved',
+          'missing_trusted_direct_main_provenance_receipt', 'provenance_runs_unavailable',
+          'invalid_trusted_run_identity'].includes(evidence.reason) ? evidence.reason : null;
+      blockers.push({ reason: 'unreviewed_first_parent_successor', successorSha: sha,
+        ...(trustedRunReason ? { trustedRunReason } : {}) });
       continue;
     }
     if (matches.length !== 1) {
