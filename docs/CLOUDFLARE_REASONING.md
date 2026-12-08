@@ -411,6 +411,10 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
 
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
+
 ## SYNC relay current-evidence boundary — 2026-12-05 candidate
 
 The Pages Worker relay for SYNC must fail closed on incomplete aggregate telemetry. The four aggregate counters must be present as non-negative safe integers, and a `VERIFIED` runtime must include an exact 40-hex Git SHA plus a non-empty build identifier. Incomplete snapshots return a no-store upstream failure instead of being normalized into apparently healthy zeros.
