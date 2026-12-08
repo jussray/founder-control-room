@@ -1,5 +1,11 @@
 import { randomUUID } from "node:crypto";
 import { supabase } from "../lib/supabaseClient.js";
+import {
+  assertFederatedProofReceiptMatchesInvocation,
+  federatedProofReceiptFromMcpResult,
+  summarizeFederatedProofReceipt,
+  type FederatedMcpReceiptSummary,
+} from "../proofFederation/mcpResult.js";
 import { McpHttpClient } from "./client.js";
 import { evaluateMcpPolicy } from "./policy.js";
 import { McpRegistry } from "./registry.js";
@@ -15,6 +21,13 @@ import type {
 
 const CAPABILITY_CACHE_MS = 5 * 60_000;
 
+class McpInvocationBlockedError extends Error {}
+
+interface McpEvidenceProject {
+  id: string;
+  repoIdentifier?: string;
+}
+
 function summarizeRequest(request: McpInvocationRequest): Record<string, unknown> {
   const serialized = JSON.stringify(request.arguments);
   return {
@@ -25,11 +38,15 @@ function summarizeRequest(request: McpInvocationRequest): Record<string, unknown
   };
 }
 
-function summarizeResponse(result: unknown): Record<string, unknown> {
+function summarizeResponse(
+  result: unknown,
+  federatedProof?: FederatedMcpReceiptSummary,
+): Record<string, unknown> {
   const serialized = JSON.stringify(result);
   return {
     type: Array.isArray(result) ? "array" : typeof result,
     bytes: Buffer.byteLength(serialized ?? "", "utf8"),
+    ...(federatedProof ? { federatedProof } : {}),
   };
 }
 
@@ -118,14 +135,14 @@ async function approvalForProject(
   }
 }
 
-export async function validateEvidenceReferences(
+async function resolveEvidenceProject(
   projectId: string,
   missionId?: string,
   approvalId?: string,
-): Promise<string> {
+): Promise<McpEvidenceProject> {
   const { data: project, error: projectError } = await supabase
     .from("projects")
-    .select("id")
+    .select("id,repo_identifier")
     .eq("slug", projectId)
     .maybeSingle();
 
@@ -143,6 +160,21 @@ export async function validateEvidenceReferences(
     await approvalForProject(approvalId, project.id, missionId);
   }
 
+  return {
+    id: project.id,
+    repoIdentifier:
+      typeof project.repo_identifier === "string" && project.repo_identifier.trim()
+        ? project.repo_identifier.trim()
+        : undefined,
+  };
+}
+
+export async function validateEvidenceReferences(
+  projectId: string,
+  missionId?: string,
+  approvalId?: string,
+): Promise<string> {
+  const project = await resolveEvidenceProject(projectId, missionId, approvalId);
   return project.id;
 }
 
@@ -193,6 +225,7 @@ export class McpHub {
     serverId: string,
     projectId: string,
     force = false,
+    existingClient?: McpHttpClient,
   ): Promise<McpCapabilitySnapshot> {
     const server = this.registry.get(serverId);
     const probe = evaluateMcpPolicy({
@@ -209,7 +242,7 @@ export class McpHub {
       return cached;
     }
 
-    const client = new McpHttpClient(server, this.env);
+    const client = existingClient ?? new McpHttpClient(server, this.env);
     const tools = await client.listTools();
     const discoveredAt = new Date();
     const snapshot: McpCapabilitySnapshot = {
@@ -231,7 +264,7 @@ export class McpHub {
     evidenceId: string;
   }> {
     assertNoSecretArguments(request.arguments);
-    const projectUuid = await validateEvidenceReferences(
+    const evidenceProject = await resolveEvidenceProject(
       request.projectId,
       request.missionId,
       request.approvalId,
@@ -261,7 +294,7 @@ export class McpHub {
       requestHash: hash,
       requestSummary: summarizeRequest(request),
       estimatedCostUsd: 0,
-    }, projectUuid);
+    }, evidenceProject.id);
 
     return {
       policy,
@@ -272,13 +305,13 @@ export class McpHub {
 
   async invoke(request: McpInvocationRequest): Promise<McpInvocationResult> {
     assertNoSecretArguments(request.arguments);
-    const projectUuid = await validateEvidenceReferences(
+    const evidenceProject = await resolveEvidenceProject(
       request.projectId,
       request.missionId,
       request.approvalId,
     );
     const server = this.registry.get(request.serverId);
-    const policy = evaluateMcpPolicy({
+    let policy = evaluateMcpPolicy({
       server,
       projectId: request.projectId,
       toolName: request.toolName,
@@ -304,15 +337,19 @@ export class McpHub {
         requestHash: hash,
         requestSummary: summarizeRequest(request),
         estimatedCostUsd: 0,
-      }, projectUuid);
+      }, evidenceProject.id);
       throw new Error(`MCP invocation blocked (${evidenceId}): ${policy.reason}`);
     }
 
     const started = Date.now();
     try {
+      const client = new McpHttpClient(server, this.env);
+      // Do not reuse cached metadata or switch sessions at the effect boundary.
       const capabilities = await this.discoverCapabilities(
         request.serverId,
         request.projectId,
+        true,
+        client,
       );
       const tool = capabilities.tools.find(
         (candidate) => candidate.name === request.toolName,
@@ -323,8 +360,47 @@ export class McpHub {
         );
       }
 
-      const client = new McpHttpClient(server, this.env);
+      policy = evaluateMcpPolicy({
+        server,
+        projectId: request.projectId,
+        toolName: request.toolName,
+        tool,
+        env: this.env,
+      });
+      if (policy.decision !== "allow") {
+        const evidenceId = await writeEvidence({
+          projectId: request.projectId,
+          missionId: request.missionId,
+          approvalId: request.approvalId,
+          serverId: request.serverId,
+          toolName: request.toolName,
+          risk: policy.risk,
+          policyDecision: policy.decision,
+          status: "blocked",
+          requestHash: hash,
+          requestSummary: summarizeRequest(request),
+          durationMs: Date.now() - started,
+          estimatedCostUsd: 0,
+        }, evidenceProject.id);
+        throw new McpInvocationBlockedError(
+          `MCP invocation blocked (${evidenceId}) after capability discovery: ${policy.reason}`,
+        );
+      }
+
       const result = await client.callTool(request.toolName, request.arguments);
+      const federatedReceipt = federatedProofReceiptFromMcpResult(result);
+      if (federatedReceipt) {
+        assertFederatedProofReceiptMatchesInvocation(federatedReceipt, {
+          serverId: server.id,
+          provider: server.federatedProof?.provider,
+          allowedScopes: server.federatedProof?.allowedScopes,
+          expectedRepository: evidenceProject.repoIdentifier,
+          arguments: request.arguments,
+        });
+      }
+      const federatedProof = federatedReceipt
+        ? summarizeFederatedProofReceipt(federatedReceipt)
+        : undefined;
       const durationMs = Date.now() - started;
       const evidenceId = await writeEvidence({
         projectId: request.projectId,
@@ -337,10 +413,10 @@ export class McpHub {
         status: "passed",
         requestHash: hash,
         requestSummary: summarizeRequest(request),
-        responseSummary: summarizeResponse(result),
+        responseSummary: summarizeResponse(result, federatedProof),
         durationMs,
         estimatedCostUsd: 0,
-      }, projectUuid);
+      }, evidenceProject.id);
 
       return {
         serverId: request.serverId,
@@ -352,6 +428,7 @@ export class McpHub {
         evidenceId,
       };
     } catch (error) {
+      if (error instanceof McpInvocationBlockedError) throw error;
       const durationMs = Date.now() - started;
       const message = error instanceof Error ? error.message : String(error);
       await writeEvidence({
@@ -371,7 +448,7 @@ export class McpHub {
         durationMs,
         estimatedCostUsd: 0,
         errorCode: requestHash(message).slice(0, 16),
-      }, projectUuid);
+      }, evidenceProject.id);
       throw error;
     }
   }

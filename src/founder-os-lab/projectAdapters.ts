@@ -13,21 +13,26 @@ import type {
 
 interface FounderOsLabProjectAdapterDescriptor {
   id: FounderOsLabProjectAdapterId;
+  adapterId: FounderOsLabAdapterId;
   name: string;
   repository: string;
   auditedSourceHead: string;
+  auditedContractBlobs: Readonly<Record<string, string>>;
   authorityOwner: 'founder-control-room';
   mode: 'preview';
   executionAllowed: false;
   allowedActions: readonly FounderOsLabAction[];
   allowedProviders: readonly FounderOsLabProviderId[];
+  allowedAudiences: readonly FounderOsLabProjectAudience[];
+  capabilities: readonly FounderOsLabCapabilityId[];
   requiredContractPaths: readonly string[];
+  rules: readonly string[];
   canonicalDisplayNames: readonly string[];
   forbiddenDisplayNames: readonly string[];
-  legacyInternalIdsPreserved: true;
-  editableOutputRequired: true;
-  sourceTraceRequired: true;
-  factualAiIdentityRequired: true;
+  legacyInternalIdsPreserved: boolean;
+  editableOutputRequired: boolean;
+  sourceTraceRequired: boolean;
+  factualAiIdentityRequired: boolean;
   rollback: string;
 }
 
@@ -45,27 +50,55 @@ interface NormalizedContractUrls {
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SEKRET_BIP_REPOSITORY = 'jussray/Sekret-Bip';
-const SEKRET_BIP_AUDITED_HEAD = '1dba83386eb0a0865d051f2c74ae9046dafb5eeb';
-const PROJECT_AUDIENCES: ReadonlySet<FounderOsLabProjectAudience> = new Set(['teen', 'bip-jr']);
+const SEKRET_BIP_AUDITED_HEAD = '6c3cf5fa5d2702e54b2e5724b44a8010e66af23e';
+const SEKRET_BIP_AUDITED_CONTRACT_BLOBS = {
+  'app/index.tsx': '33821c2bd69a02086c3f42c2d5ae421589d6d318',
+  'screens/WebWelcomeScreen.tsx': '693cd81ada3a58c02836662ebcb705db2a94b1ef',
+  'constants/frontDoorTheme.ts': '8e296dc2a546766c1a4fbefafdd4e11e7ad73dc2',
+  'docs/COMPANION_NAME_CANON.md': 'fec910ecd3c99b08f1305225cfe3d1b1e82aa171',
+  'docs/FRONT_DOOR_VARIANTS.md': '06fbb31f88d7f64a965a19f60d4fc480326eae78',
+  'implementation-ledger.extensions/human-ai-identity-contract.json': '2266fb7f8bf51506011d976f5907e9656da5a67b',
+  'test/dual-front-door-contract.test.mjs': '877c14583f63dcabcc2ca332615c403b6f60cfd8',
+} as const;
+const CHIEF_AI_REPOSITORY = 'jussray/chief-ai-machine';
+const CHIEF_AI_AUDITED_HEAD = 'f3e66f60e12804e616b4b0cd718194792b741725';
+const CHIEF_AI_AUDITED_CONTRACT_BLOBS = {
+  'src/domain/capability-plan.js': '7b0c2e8d2bbbfce6a0b053134cc79ee3e0a17ec5',
+  'src/domain/capability-registry.js': '5b1c6e39a9ec675e03032a480ff00c2967479f22',
+  'src/domain/merge-intent.js': 'ba7b3d1ff4dbc846d79489ec9ffb0c346597b559',
+  'config/founder-chief-pair.contract.json': 'dd008420e1a91e78516b45d9e27de89344abf432',
+  'e2e/chief-capability-plan.pw.mjs': '4b8046510ad67643972fc51bc5c703e076dc4e80',
+} as const;
+const TRUTH_WEAVER_REPOSITORY = 'jussray/truth-weaver';
+const TRUTH_WEAVER_AUDITED_HEAD = 'ca77bf15c80104c98f54a519fa2a5cfa9ca7d921';
+const TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS = {
+  'AGENTS_FOUNDER_INTELLIGENCE.md': '6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435',
+  'src/lib/notice-analyzer.server.ts': '01a314cffc923f42fdf6f2a48083bd1532f2add3',
+  'src/lib/notice-offers.ts': '3d300d28c8bcaa45285dba9dc5cd76feb6931bbd',
+  'src/lib/commerce/report-catalog.ts': '2f1cbeaeca77e67569216ffc01314d25399ce43a',
+} as const;
 
 export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapterDescriptor[] = [
   {
     id: 'sekret-bip',
+    adapterId: 'sekret-bip-project-preview',
     name: 'Se’kret Bip',
     repository: SEKRET_BIP_REPOSITORY,
     auditedSourceHead: SEKRET_BIP_AUDITED_HEAD,
+    auditedContractBlobs: SEKRET_BIP_AUDITED_CONTRACT_BLOBS,
     authorityOwner: 'founder-control-room',
     mode: 'preview',
     executionAllowed: false,
     allowedActions: ['inspect', 'plan'],
     allowedProviders: ['chatgpt', 'claude', 'codex', 'github', 'figma'],
-    requiredContractPaths: [
-      'app/index.tsx',
-      'constants/frontDoorTheme.ts',
-      'docs/COMPANION_NAME_CANON.md',
-      'docs/FRONT_DOOR_VARIANTS.md',
-      'implementation-ledger.extensions/human-ai-identity-contract.json',
-      'test/dual-front-door-contract.test.mjs',
+    allowedAudiences: ['teen', 'bip-jr'],
+    capabilities: ['project-canon-validation', 'editable-design-preview'],
+    requiredContractPaths: Object.keys(SEKRET_BIP_AUDITED_CONTRACT_BLOBS),
+    rules: [
+      'Display canon remains Night, Suhana, Sy, and Cloud; Suhanna is forbidden.',
+      'Teen and Bip Jr are presentation audiences, not account roles.',
+      'Legacy internal companion identifiers remain preserved unless separately migrated.',
+      'Editable output, source trace, and factual AI identity boundaries remain required.',
     ],
     canonicalDisplayNames: ['Night', 'Suhana', 'Sy', 'Cloud'],
     forbiddenDisplayNames: ['Suhanna'],
@@ -74,6 +107,72 @@ export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapte
     sourceTraceRequired: true,
     factualAiIdentityRequired: true,
     rollback: 'Discard the project preview; no Se’kret Bip repository, design, provider, account, or runtime state changes.',
+  },
+  {
+    id: 'chief-ai-machine',
+    adapterId: 'chief-ai-machine-project-preview',
+    name: 'Chief AI Prompt Machine',
+    repository: CHIEF_AI_REPOSITORY,
+    auditedSourceHead: CHIEF_AI_AUDITED_HEAD,
+    auditedContractBlobs: CHIEF_AI_AUDITED_CONTRACT_BLOBS,
+    authorityOwner: 'founder-control-room',
+    mode: 'preview',
+    executionAllowed: false,
+    allowedActions: ['inspect', 'plan'],
+    allowedProviders: ['chatgpt', 'claude', 'codex', 'github'],
+    allowedAudiences: [],
+    capabilities: [
+      'project-contract-validation',
+      'capability-plan-validation',
+      'authority-boundary-validation',
+    ],
+    requiredContractPaths: Object.keys(CHIEF_AI_AUDITED_CONTRACT_BLOBS),
+    rules: [
+      'Chief AI owns reasoning, synthesis, capability composition, recommendations, and executive judgment; Founder Control Room owns governance, evidence, coordination, and execution authority.',
+      'Capability plans must remain exact-head, registry-hash, provenance, and authority-ceiling bound.',
+      'Merge intent may block a candidate but never authorize merge by itself.',
+      'Chief AI proposals remain non-executing until Founder Control Room validates evidence and founder authority.',
+    ],
+    canonicalDisplayNames: [],
+    forbiddenDisplayNames: [],
+    legacyInternalIdsPreserved: false,
+    editableOutputRequired: false,
+    sourceTraceRequired: true,
+    factualAiIdentityRequired: false,
+    rollback: 'Discard the Chief AI project preview; no Chief AI repository, provider, capability registry, merge intent, or runtime state changes.',
+  },
+  {
+    id: 'truth-weaver',
+    adapterId: 'truth-weaver-project-preview',
+    name: 'Truth Weaver Counsel',
+    repository: TRUTH_WEAVER_REPOSITORY,
+    auditedSourceHead: TRUTH_WEAVER_AUDITED_HEAD,
+    auditedContractBlobs: TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS,
+    authorityOwner: 'founder-control-room',
+    mode: 'preview',
+    executionAllowed: false,
+    allowedActions: ['inspect', 'plan'],
+    allowedProviders: ['chatgpt', 'claude', 'codex', 'github'],
+    allowedAudiences: [],
+    capabilities: [
+      'project-contract-validation',
+      'proof-validation',
+      'authority-boundary-validation',
+    ],
+    requiredContractPaths: Object.keys(TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS),
+    rules: [
+      'The product is the Notice Analyzer output: a user uploads a paper and receives a plain-words explanation of that upload plus next steps; Notice Snapshot, Notice Deep Dive, and Notice Premium are the deep reports of that same flow, never standalone shelf products.',
+      'Public framing remains IN DEVELOPMENT · NOT FOR SALE: every tier stays readyForSale false with named blockers until its delivery path is proven end to end.',
+      'Upload and text extraction run on-device and are anonymous; AI analysis is server-side and requires a signed-in session. Never claim no-account analysis.',
+      'Analyzer output leads with a required plain-words explanation and next-steps section, followed by source-bound structured extraction — deadlines, obligations, questions for counsel, uncertainties — with every date and duty flagged needs-verification; it is not legal advice.',
+    ],
+    canonicalDisplayNames: ['Truth Weaver Counsel'],
+    forbiddenDisplayNames: [],
+    legacyInternalIdsPreserved: false,
+    editableOutputRequired: false,
+    sourceTraceRequired: true,
+    factualAiIdentityRequired: false,
+    rollback: 'Discard the Truth Weaver project preview; no Truth Weaver repository, storefront, provider, or runtime state changes.',
   },
 ] as const;
 
@@ -93,9 +192,13 @@ function normalizedSha(value: unknown): string | null {
   return EXACT_COMMIT_SHA.test(normalized) ? normalized : null;
 }
 
-function normalizedAudience(value: unknown): FounderOsLabProjectAudience | null {
+function normalizedAudience(
+  value: unknown,
+  allowedAudiences: readonly FounderOsLabProjectAudience[],
+): FounderOsLabProjectAudience | null {
   if (value === undefined || value === null) return null;
-  return typeof value === 'string' && PROJECT_AUDIENCES.has(value as FounderOsLabProjectAudience)
+  return typeof value === 'string'
+    && allowedAudiences.includes(value as FounderOsLabProjectAudience)
     ? value as FounderOsLabProjectAudience
     : null;
 }
@@ -228,7 +331,11 @@ function projectAdapterErrors(
     errors.push(`${descriptor.id} contractUrls must contain 1 to 20 unique bounded HTTPS URL strings.`);
   }
   if (project.audience !== undefined && audience === null) {
-    errors.push(`${descriptor.id} audience must be teen or bip-jr when supplied.`);
+    errors.push(
+      descriptor.allowedAudiences.length === 0
+        ? `${descriptor.id} does not accept an audience context.`
+        : `${descriptor.id} audience must be one of: ${descriptor.allowedAudiences.join(', ')}.`,
+    );
   }
   if (!descriptor.allowedActions.includes(request.action)) {
     errors.push(`${descriptor.id} adapter supports only inspect and plan previews in V1.`);
@@ -236,7 +343,7 @@ function projectAdapterErrors(
   if (!descriptor.allowedProviders.includes(providerId)) {
     errors.push(`${providerId} is not an allowed ${descriptor.id} preview provider.`);
   }
-  if (providerId === 'figma') {
+  if (descriptor.id === 'sekret-bip' && providerId === 'figma') {
     if (!audience) {
       errors.push('figma Se’kret Bip previews require an explicit teen or bip-jr presentation audience.');
     }
@@ -248,7 +355,7 @@ function projectAdapterErrors(
   const missingPaths = descriptor.requiredContractPaths.filter((path) => !observedPaths.includes(path));
   if (missingPaths.length > 0) {
     errors.push(
-      `${descriptor.id} is missing exact-head canon contract URLs: ${missingPaths.join(', ')}.`,
+      `${descriptor.id} is missing exact-head project contract URLs: ${missingPaths.join(', ')}.`,
     );
   }
 
@@ -278,7 +385,7 @@ export function resolveFounderOsLabProject(
   const sourceRepository = normalizedRepository(project.sourceRepository) ?? '';
   const sourceCommitSha = normalizedSha(project.sourceCommitSha) ?? '';
   const contractUrls = normalizedContractUrls(project.contractUrls);
-  const audience = normalizedAudience(project.audience);
+  const audience = normalizedAudience(project.audience, descriptor.allowedAudiences);
   const observedPaths = observedContractPaths(
     contractUrls.values,
     descriptor.repository,
@@ -314,6 +421,7 @@ export function resolveFounderOsLabProject(
       contractPathsRequired: [...descriptor.requiredContractPaths],
       contractPathsObserved: observedPaths,
       contractPathsMissing: missingPaths,
+      rules: [...descriptor.rules],
       canonicalDisplayNames: [...descriptor.canonicalDisplayNames],
       forbiddenDisplayNames: [...descriptor.forbiddenDisplayNames],
       legacyInternalIdsPreserved: descriptor.legacyInternalIdsPreserved,
@@ -323,7 +431,7 @@ export function resolveFounderOsLabProject(
       rollback: descriptor.rollback,
     },
     errors,
-    capabilities: ['project-canon-validation', 'editable-design-preview'],
-    adapters: ['sekret-bip-project-preview'],
+    capabilities: [...descriptor.capabilities],
+    adapters: [descriptor.adapterId],
   };
 }
