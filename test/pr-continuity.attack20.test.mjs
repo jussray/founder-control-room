@@ -335,7 +335,24 @@ test('rollover generation rejects missing and malformed identities', () => {
   for (const value of ['', undefined, 'main', '0'.repeat(40)]) assert.throws(() => assertRolloverGeneration(generationA, value), /ROLLOVER_GENERATION_UNVERIFIED/);
 });
 test('rollover checks the generation immediately before branch mutation and does not mark an incomplete pass clear', () => {
-  assert.match(continuitySource, /await assertGeneration\(\);\n  const update = await github\(/);
+  // PUT remains immediately guarded after refactor to try/catch ambiguous provider writes.
+  assert.match(continuitySource, /const before = pr\.head\.sha;\n  await assertGeneration\(\);\n  let update;\n  try \{\n    update = await github\(/);
+  assert.match(continuitySource, /method: 'PUT',\n      body: \{ expected_head_sha: before \}/);
   assert.match(continuitySource, /rolloverState: 'INCOMPLETE'/);
   assert.match(skipPolicyWorkflow('pr-continuity.yml'), /EXPECTED_ROLLOVER_ROOT_SHA:.*github\.sha/);
+});
+
+test('repository rule receipt separates linear history and production deployment blockers', () => {
+  const failure = classifyUpdateBranchFailure(422, 'Repository rule violations found\nThis branch must not contain merge commits.\nMissing successful active production deployment.\nChanges must be made through a pull request.');
+  assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
+  assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), [
+    'CHANGES_REQUIRE_PULL_REQUEST',
+    'LINEAR_HISTORY_REQUIRED',
+    'ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED',
+  ]);
+});
+test('individual deployment blocker remains fail closed', () => {
+  const failure = classifyUpdateBranchFailure(403, 'Repository rule violations found\nMissing successful active production deployment.');
+  assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
+  assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), ['ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED']);
 });

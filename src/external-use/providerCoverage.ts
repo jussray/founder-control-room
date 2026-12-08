@@ -1,0 +1,85 @@
+import { createHash } from "node:crypto";
+
+type Provider = "github" | "exa";
+type Coverage = { partial: boolean; error: boolean };
+
+// Inspect protocol envelopes, not arbitrary web page prose or individual search hits.
+export function inspectSearchCoverage(result: unknown): Coverage {
+  const coverage: Coverage = { partial: false, error: false };
+  const pending: Array<{ value: unknown; depth: number }> = [{ value: result, depth: 0 }];
+  let inspected = 0;
+  while (pending.length && inspected++ < 100) {
+    const entry = pending.shift()!;
+    const { value, depth } = entry;
+    if (depth > 6) { coverage.partial = true; continue; }
+    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    const obj = value as Record<string, unknown>;
+    if (obj.isError === true) coverage.error = true;
+    if (obj.incomplete_results === true || obj.incompleteResults === true ||
+        obj.hasMore === true || obj.has_more === true ||
+        (typeof obj.nextCursor === "string" && obj.nextCursor.length > 0) ||
+        (typeof obj.total_count === "number" && Array.isArray(obj.items) && obj.total_count > obj.items.length)) {
+      coverage.partial = true;
+    }
+    for (const key of ["structuredContent", "result", "data"]) {
+      if (obj[key] && typeof obj[key] === "object") pending.push({ value: obj[key], depth: depth + 1 });
+    }
+    if (Array.isArray(obj.content)) {
+      if (obj.content.length > 100) coverage.partial = true;
+      for (const item of obj.content.slice(0, 100)) {
+        if (!item || typeof item !== "object" || item.type !== "text" || typeof item.text !== "string") continue;
+        const text = item.text.trim();
+        if (!text.startsWith("{")) continue;
+        if (text.length > 1_000_000) { coverage.partial = true; continue; }
+        try { pending.push({ value: JSON.parse(text), depth: depth + 1 }); } catch { /* Plain source text is not protocol metadata. */ }
+      }
+    }
+  }
+  if (pending.length) coverage.partial = true;
+  return coverage;
+}
+
+function errorCategory(message: string): string {
+  const http = /\bHTTP\s+(401|402|403|404|429|5\d\d)\b/i.exec(message);
+  if (http) return http[1];
+  if (/timed?\s*out|timeout|AbortError/i.test(message)) return "timeout";
+  if (/not configured|credential|token is required/i.test(message)) return "configuration";
+  if (/invocation blocked|policy denied/i.test(message)) return "policy";
+  if (/not advertised|no supported tool/i.test(message)) return "capability";
+  if (/tool reported error/i.test(message)) return "tool_error";
+  if (/evidence.*(?:lookup|write) failed/i.test(message)) return "evidence";
+  return "unknown";
+}
+
+export async function runCoverageOperation<T>(
+  provider: Provider,
+  operation: string,
+  warnings: string[],
+  action: () => Promise<T>,
+  retryBudget?: Set<Provider>,
+): Promise<T | undefined> {
+  let retried = false;
+  for (;;) {
+    try {
+      const result = await action();
+      if (retried) warnings.push(`${provider}_mcp_retry_recovered:${operation}`);
+      return result;
+    } catch (error) {
+      const message = error instanceof Error ? error.message : String(error);
+      const category = errorCategory(message);
+      const reference = createHash("sha256").update(message).digest("hex").slice(0, 16);
+      warnings.push(`${provider}_mcp_unavailable:${reference}`);
+      warnings.push(`${provider}_mcp_operation_${category}:${operation}`);
+      // Only retry capability discovery on explicit gateway/service failure. Never retry
+      // provider searches, ambiguous timeouts, auth failures or rate limits here.
+      if (!retried && operation === "discover" && retryBudget && !retryBudget.has(provider)
+          && /^(502|503|504)$/.test(category)) {
+        retryBudget.add(provider);
+        retried = true;
+        continue;
+      }
+      if (retried) warnings.push(`${provider}_mcp_retry_exhausted:${operation}`);
+      return undefined;
+    }
+  }
+}

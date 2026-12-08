@@ -7,6 +7,7 @@
  * a model provider and cannot be selected as a target seat.
  */
 import { createHash } from 'node:crypto';
+import { auditFounderUsage } from './founderExecutionBudget.js';
 import { relayBetweenOperators } from './operatorRelayBridge.js';
 import type { OperatorRelayAdapters } from './operatorRelayDispatch.js';
 import {
@@ -218,6 +219,26 @@ export function recoverPersistedRelayResponses(transcript: CouncilTranscript): P
   }
 
   return { responses, ignoredLegacyProjections, rejectedInvalidProjections };
+}
+
+/** Read-only projection of hash-bound responses in this transcript; excludes prior superseded retries. */
+export function auditCouncilTranscriptUsage(transcript: CouncilTranscript) {
+  const recovered = recoverPersistedRelayResponses(transcript);
+  const represented = transcript.hops.length + (transcript.interruption ? 1 : 0);
+  // Missing responses and invalid/legacy projections remain unknown. Duplicate
+  // receipt identities are collapsed into unknown coverage instead of counting twice.
+  const unique = new Map<string, { id: string; usage?: unknown }>();
+  for (const response of recovered.responses) {
+    if (!unique.has(response.responseHash)) unique.set(response.responseHash, {
+      id: response.responseHash,
+      usage: response.evidenceRefs.some(ref => ref.startsWith('provider:')) ? response.usage : undefined,
+    });
+  }
+  return {
+    ...auditFounderUsage([...unique.values()], represented - unique.size),
+    scope: 'current_council_transcript_only' as const,
+    previousRetriesIncluded: false,
+  };
 }
 
 function verifyResumeLineage(input: CouncilRoundInput, prior: CouncilTranscript): void {

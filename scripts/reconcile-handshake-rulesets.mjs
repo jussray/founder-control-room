@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const TARGETS = Object.freeze({
@@ -103,12 +103,14 @@ function verifiedRequiredChecks(input, target) {
   requireTrue(Array.isArray(input.checkRuns), 'check-run list missing');
   // Do not reconcile a green predecessor and a red/re-running successor as green.
   requireTrue(input.checkRuns.every((run) => run?.status === 'completed' &&
-    !['failure', 'cancelled', 'timed_out', 'action_required', 'stale'].includes(run.conclusion)),
+    run.head_sha === input.expectedHeadSha && Number.isSafeInteger(run.id) && run.id > 0 &&
+    ['success', 'skipped', 'neutral'].includes(run.conclusion)) &&
+    new Set(input.checkRuns.map((run) => run.id)).size === input.checkRuns.length,
   'failing or incomplete current-head check runs exist');
   return target.requiredChecks.map((context) => {
-    const matching = input.checkRuns.filter((run) => run?.name === context &&
-      run?.status === 'completed' && run?.conclusion === 'success');
-    requireTrue(matching.length > 0, 'required check not successful on candidate head: ' + context);
+    const matching = input.checkRuns.filter((run) => run?.name === context);
+    requireTrue(matching.length === 1 && matching[0].conclusion === 'success',
+      'required check not uniquely successful on candidate head: ' + context);
     const appIds = [...new Set(matching.map((run) => run.app?.id))];
     const appSlugs = [...new Set(matching.map((run) => run.app?.slug))];
     requireTrue(appIds.length === 1 && Number.isInteger(appIds[0]) && appIds[0] > 0,
@@ -166,7 +168,126 @@ function reconcileOneRuleset(existing, target, input, entries) {
   return { id: existing.id, before: structuredClone(existing), after };
 }
 
-export function buildRulesetPlan(input) {
+const FCR_IDENTITY_RULESET = 20819094;
+const ACTIONS_APP_ID = 15368;
+const FCR_CHECK_IDENTITIES = [
+  { oldName: 'Required Gate', oldAppId: 34548, name: 'Required Gate' },
+  { oldName: 'Verify test-ledger contract', oldAppId: 85455, name: 'Verify test-ledger contract' },
+  {
+    oldName: "github.event_name == 'pull_request' && 'PR Continuity Exact-Head Gate' || 'PR Continuity Exact-Head Gate (pull_request_target copy, not gating)'",
+    oldAppId: ACTIONS_APP_ID,
+    name: 'PR Continuity Exact-Head Gate',
+  },
+];
+
+function buildCheckIdentityPlan(input) {
+  requireTrue(input.repository === 'jussray/founder-control-room' &&
+    input.pullRequest?.base?.ref === 'main', 'identity repair only supports FCR PRs targeting main');
+  requireTrue(Array.isArray(input.rulesets) &&
+    TARGETS[input.repository].rulesetIds.length === input.rulesets.length &&
+    TARGETS[input.repository].rulesetIds.every(id => input.rulesets.filter(r => r?.id === id).length === 1),
+  'expected exact active ruleset IDs only');
+  const before = input.rulesets.find(r => r.id === FCR_IDENTITY_RULESET);
+  requireTrue(before.enforcement === 'active' && before.target === 'branch' && mainBranchTargeted(before) &&
+    Array.isArray(before.conditions?.ref_name?.exclude) &&
+    Array.isArray(before.bypass_actors) && Array.isArray(before.rules), 'FCR security snapshot incomplete');
+  const after = structuredClone(before);
+  const status = after.rules.filter(r => r.type === 'required_status_checks');
+  requireTrue(status.length === 1 && status[0]?.parameters?.strict_required_status_checks_policy === true &&
+    Array.isArray(status[0].parameters.required_status_checks), 'strict required checks unavailable');
+  const checks = status[0].parameters.required_status_checks;
+  requireTrue(new Set(checks.map(c => c?.context)).size === checks.length &&
+    checks.every(c => typeof c?.context === 'string' && c.context.length), 'ambiguous existing required checks');
+  requireTrue(Array.isArray(input.checkRuns), 'check-run list missing');
+  const checkEvidence = FCR_CHECK_IDENTITIES.map(({ oldName, oldAppId, name }) => {
+    const indices = checks.flatMap((c, index) => c.context === oldName || c.context === name ? [index] : []);
+    requireTrue(indices.length === 1, 'missing or ambiguous existing check: ' + name);
+    const index = indices[0];
+    const existing = checks[index];
+    requireTrue((existing.context === oldName && existing.integration_id === oldAppId) ||
+      (existing.context === name && existing.integration_id === ACTIONS_APP_ID), 'unexpected prior check binding: ' + name);
+    const matching = input.checkRuns.filter(r => r?.name === name);
+    requireTrue(matching.length > 0 && matching.every(r =>
+      Number.isSafeInteger(r.id) && r.id > 0 && r.head_sha === input.expectedHeadSha &&
+      r.app?.id === ACTIONS_APP_ID && r.app?.slug === 'github-actions') &&
+      new Set(matching.map(r => r.id)).size === matching.length, 'missing or untrusted exact-head check: ' + name);
+    const latest = matching.reduce((a, b) => b.id > a.id ? b : a);
+    requireTrue(latest.status === 'completed' && latest.conclusion === 'success',
+      'latest exact-head check is not successful: ' + name);
+    checks[index] = { ...existing, context: name, integration_id: ACTIONS_APP_ID };
+    return { context: name, checkRunId: latest.id, headSha: latest.head_sha, integrationId: ACTIONS_APP_ID };
+  });
+  const beforeFingerprint = fingerprint(normalizeRulesetPayload(before));
+  const afterPayload = normalizeRulesetPayload(after);
+  requireTrue(beforeFingerprint !== fingerprint(afterPayload), 'check identities already match');
+  const planSubject = {
+    mode: 'fcr-check-identities-only', repository: input.repository,
+    expectedMainSha: input.expectedMainSha, expectedHeadSha: input.expectedHeadSha,
+    checkEvidence, updates: [{ id: before.id, beforeFingerprint, afterPayload }],
+  };
+  return { ...planSubject, updates: [{ id: before.id, before, after }], digest: fingerprint(planSubject), applied: false };
+}
+
+// This dispatch payload cannot express an apply request, a different repository,
+ // or an approval digest. The GitHub caller must independently bind the founder
+ // event and re-read the exact open PR/main before dispatch.
+export function parseFcrRulesetPreviewCommand(body) {
+  const match = typeof body === 'string'
+    ? /^\/ruleset-preview ([1-9][0-9]{0,8}) ([0-9a-f]{40}) ([0-9a-f]{40})$/.exec(body)
+    : null;
+  requireTrue(match !== null && match[0] === body && match[2] !== '0'.repeat(40) &&
+    match[3] !== '0'.repeat(40), 'invalid founder ruleset preview command');
+  return {
+    ref: 'main',
+    inputs: {
+      target_repository: 'jussray/founder-control-room',
+      pr_number: match[1],
+      expected_main_sha: match[2],
+      expected_pr_head_sha: match[3],
+      check_identities_only: 'true',
+      apply: 'false',
+    },
+  };
+}
+
+// Exercise the actual dispatch decision in unprivileged PR CI with injected transport.
+// The trusted default-branch job repeats the immutable founder and PR checks.
+export async function dispatchFcrRulesetPreview({
+  event, repository, checkoutSha, ref, token, transport = requestGitHub,
+}) {
+  const allowedRepository = 'jussray/founder-control-room';
+  requireTrue(repository === allowedRepository &&
+    event?.repository?.full_name === allowedRepository &&
+    ref === 'refs/heads/main' && event?.action === 'created' &&
+    event?.issue?.number === 418 && !event?.issue?.pull_request &&
+    event?.comment?.user?.id === 286642846 &&
+    event?.comment?.user?.login === 'jussray' &&
+    Number.isSafeInteger(event?.comment?.id) && event.comment.id > 0,
+    'invalid founder preview event authority');
+  const payload = parseFcrRulesetPreviewCommand(event.comment.body);
+  const { pr_number, expected_main_sha, expected_pr_head_sha } = payload.inputs;
+  requireTrue(checkoutSha === expected_main_sha, 'trusted main checkout changed');
+  const root = rootFor(allowedRepository);
+  const main = await transport(root + '/branches/main', token);
+  requireTrue(main?.commit?.sha === expected_main_sha, 'live main changed');
+  const pr = await transport(root + '/pulls/' + pr_number, token);
+  requireTrue(pr?.number === Number(pr_number) && pr?.state === 'open' &&
+    pr?.draft === false && pr?.base?.ref === 'main' &&
+    pr?.base?.repo?.full_name === allowedRepository &&
+    pr?.base?.sha === expected_main_sha &&
+    pr?.head?.repo?.full_name === allowedRepository &&
+    pr?.head?.sha === expected_pr_head_sha,
+    'open same-repository PR identity or exact head/base changed');
+  await transport(root + '/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches',
+    token, 'POST', payload);
+  return {
+    dispatched: true, applied: false, repository: allowedRepository,
+    pullRequest: Number(pr_number), main: expected_main_sha, head: expected_pr_head_sha,
+    commentId: event.comment.id,
+  };
+}
+
+export function buildRulesetPlan(input, { checkIdentitiesOnly = false } = {}) {
   requireTrue(input && typeof input === 'object', 'missing reconciliation request');
   const target = TARGETS[input.repository];
   requireTrue(target, 'repository not allowlisted');
@@ -179,6 +300,7 @@ export function buildRulesetPlan(input) {
     pr?.head?.sha === input.expectedHeadSha && pr?.base?.sha === input.expectedMainSha,
     'PR exact head mismatch, moved base, or ineligible state');
   checkReleaseEvidence(input, target);
+  if (checkIdentitiesOnly) return buildCheckIdentityPlan(input);
   const entries = verifiedRequiredChecks(input, target);
   requireTrue(Array.isArray(input.rulesets) && input.rulesets.length === target.rulesetIds.length &&
     target.rulesetIds.every((id) => input.rulesets.filter((r) => r?.id === id).length === 1),
@@ -226,6 +348,11 @@ async function requestGitHub(path, token, method = 'GET', body) {
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
+    // GitHub's workflow_dispatch endpoint may acknowledge with an empty 204.
+    // Do not relax JSON validation for ruleset reads or writes.
+    if (method === 'POST' &&
+        path === '/repos/jussray/founder-control-room/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches' &&
+        response.status === 204) return null;
     const parsed = await response.json().catch(() => null);
     requireTrue(response.ok && parsed !== null,
       'GitHub provider request rejected (' + method + ', HTTP ' + response.status + ')');
@@ -253,7 +380,9 @@ async function collectProviderInput({ repository, prNumber, expectedMainSha,
       expectedMainSha, token),
     ...target.rulesetIds.map((id) => transport(root + '/rulesets/' + id, token)),
   ]);
-  requireTrue(checks.total_count <= 100 && Array.isArray(checks.check_runs),
+  requireTrue(Number.isSafeInteger(checks.total_count) && checks.total_count >= 0 &&
+    checks.total_count <= 100 && Array.isArray(checks.check_runs) &&
+    checks.total_count === checks.check_runs.length,
     'check-run result paginated or incomplete');
   requireTrue(envs.total_count <= 100 && Array.isArray(envs.environments),
     'environment result paginated or incomplete');
@@ -289,14 +418,14 @@ function storePrewriteBackup(receipt) {
 
 export async function reconcileProvider({
   repository, prNumber, expectedMainSha, expectedHeadSha, token, apply = false,
-  approvedPlanDigest = '', approvedHeadSha = '', transport = requestGitHub,
+  approvedPlanDigest = '', approvedHeadSha = '', checkIdentitiesOnly = false, transport = requestGitHub,
   backupWriter = storePrewriteBackup,
 }) {
   const source = { repository, prNumber, expectedMainSha, expectedHeadSha, token };
-  const initial = buildRulesetPlan(await collectProviderInput({ ...source, transport }));
+  const initial = buildRulesetPlan(await collectProviderInput({ ...source, transport }), { checkIdentitiesOnly });
   if (!apply) return initial;
   verifyApproval(initial, { planDigest: approvedPlanDigest, headSha: approvedHeadSha });
-  const fresh = buildRulesetPlan(await collectProviderInput({ ...source, transport }));
+  const fresh = buildRulesetPlan(await collectProviderInput({ ...source, transport }), { checkIdentitiesOnly });
   requireTrue(initial.digest === fresh.digest, 'provider state changed before write');
   // Durable intent-before-effect: preserve exact provider payloads for inspected
   // recovery before any privileged mutation. Never include bearer credentials.
@@ -375,6 +504,17 @@ async function main() {
     const i = args.indexOf(name);
     return i === -1 ? '' : args[i + 1] || '';
   };
+  if (args.includes('--dispatch-preview-command')) {
+    requireTrue(args.length === 3 && args[0] === '--dispatch-preview-command' &&
+      args[1] === '--checkout-sha', 'unexpected preview command arguments');
+    const result = await dispatchFcrRulesetPreview({
+      event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
+      repository: process.env.GITHUB_REPOSITORY, ref: process.env.GITHUB_REF,
+      checkoutSha: arg('--checkout-sha'), token: process.env.GITHUB_TOKEN,
+    });
+    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    return;
+  }
   const apply = args.includes('--apply');
   const repository = arg('--repo');
   const result = await reconcileProvider({
@@ -383,6 +523,7 @@ async function main() {
     expectedHeadSha: arg('--head'),
     token: process.env.GITHUB_RULESET_ADMIN_TOKEN || (!apply ? process.env.GITHUB_TOKEN : ''),
     apply,
+    checkIdentitiesOnly: args.includes('--check-identities-only'),
     approvedPlanDigest: process.env.FOUNDER_APPROVED_PLAN_SHA256 || '',
     approvedHeadSha: process.env.FOUNDER_APPROVED_HEAD_SHA || '',
   });
@@ -390,6 +531,7 @@ async function main() {
   const safe = apply ? result : {
     repository: result.repository, expectedMainSha: result.expectedMainSha,
     expectedHeadSha: result.expectedHeadSha, digest: result.digest,
+    ...(result.mode ? { mode: result.mode, checkEvidence: result.checkEvidence } : {}),
     candidatePayloads: result.updates.map((update) => ({
       id: update.id,
       beforeDigest: fingerprint(normalizeRulesetPayload(update.before)),
