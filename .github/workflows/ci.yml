@@ -261,6 +261,8 @@ jobs:
         run: python3 scripts/verify_workflow_yaml.py .
       - name: Run Python unit tests
         run: python3 -m unittest scripts.test_whoami scripts.test_capability_receipt scripts.test_linkedin_analytics_continuity scripts.test_verify_workflow_yaml -v
+      - name: Verify Launch72 release preflight and native wiring
+        run: python3 -m unittest discover -s scripts/launch72 -p 'test_*.py' -v
       - name: Run Codex repair archive contracts
         run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py -v
       - name: Run Codex intake and focused repair contracts

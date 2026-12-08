@@ -267,6 +267,8 @@ The load-bearing FCR `Test` job must prove that every Vitest test discovered by 
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
 
+Launch72 is an optional, read-only production preflight after native exact-head and approval-reference checks. It cannot authorize any merge, deployment, provider write or scheduled action. Keep enforcement disabled until active branch policy permits a verified exact-main result.
+
 ## Launch72 evidence cannot grant merge or release authority
 
 A `launch72-evidence-v1` envelope is admissible only as non-authorizing review evidence. Signature validity proves that the trusted Launch72 signing key signed the exact canonical payload after repository, candidate SHA, kind, freshness, result, and `release_authorized:false` checks. The importer must continue to emit `providerEvidenceIndependentlyVerified:false` and `promotionAuthorized:false` even for a valid signature.
