@@ -266,7 +266,13 @@ async function submitFeedback(button) {
     });
 
     const body = await response.json().catch(() => ({}));
-    if (!response.ok) throw new Error(body.error || 'Usefulness could not be recorded');
+    if (!response.ok) throw new Error(body?.error || 'Usefulness could not be recorded');
+    // A successful HTTP status is not a persisted feedback receipt.
+    if (body?.runId !== runId || body?.usefulness?.response !== responseValue
+      || typeof body?.usefulness?.recordedAt !== 'string'
+      || !Number.isFinite(Date.parse(body.usefulness.recordedAt))) {
+      throw new Error('Feedback recording could not be confirmed.');
+    }
 
     button.setAttribute('aria-pressed', 'true');
     status.textContent = 'Usefulness recorded.';
