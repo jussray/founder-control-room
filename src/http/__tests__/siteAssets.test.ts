@@ -161,7 +161,7 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(proxy).toContain('const response = await env.FCR_API.fetch(createApiRequest(request))');
     expect(proxy).toContain('const failureCode = upstreamFailureCode(response)');
     expect(proxy).toContain('API_SERVICE_IDENTITY_MISMATCH');
-    expect(proxy).toContain('return failureCode ? degradedResponse(request, failureCode) : response');
+    expect(proxy).toContain('return failureCode ? degradedResponse(request, failureCode) : pageRole ? privateDocumentResponse(response) : response');
   });
 
   it('deploys one API Worker and keeps Pages out of Worker configuration', () => {

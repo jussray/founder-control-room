@@ -11,6 +11,8 @@ const apiPaths = [];
 const assetPaths = [];
 const sessionBodies = [];
 const pageErrors = [];
+const fixtureSession = 'fcr_callback_fixture=verified';
+const hasFixtureSession = (cookie = '') => cookie.split(';').some(value => value.trim() === fixtureSession);
 
 function apiResponse(body, init = {}) {
   const headers = new Headers(init.headers ?? {});
@@ -57,6 +59,12 @@ const env = {
       const url = new URL(request.url);
       apiPaths.push(url.pathname);
 
+      if (url.pathname === '/auth/me') {
+        const valid = hasFixtureSession(request.headers.get('cookie') ?? '') && sessionBodies.length === 1;
+        return apiResponse(JSON.stringify(valid
+          ? { success: true, data: { founder: { email: 'proof@example.com', role: 'platform_owner' } } }
+          : { success: false }), {status: valid ? 200 : 401, headers: {'content-type':'application/json','cache-control':'no-store'}});
+      }
       if (url.pathname === '/auth/callback') {
         return apiResponse(callbackHtml, {
           status: 200,
@@ -98,6 +106,7 @@ const server = createServer(async (req, res) => {
       res.statusCode = 201;
       res.setHeader('content-type', 'application/json; charset=utf-8');
       res.setHeader('cache-control', 'private, no-store');
+      res.setHeader('Set-Cookie', fixtureSession + '; Path=/; HttpOnly; SameSite=Lax');
       res.end(JSON.stringify({
         success: true,
         data: { founder: { email: 'proof@example.com' } },
@@ -134,6 +143,10 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
+  const denied = await page.request.get(baseUrl + '/control-room/', {maxRedirects:0});
+  if (denied.status() !== 302 || denied.headers().location !== '/welcome') throw Error('Anonymous direct entry was not denied');
+  if (assetPaths.includes('/control-room/')) throw Error('Anonymous request reached the protected asset');
+
   await page.goto(`${baseUrl}/auth/callback#access_token=proof-access-token&refresh_token=proof-refresh-token`, {
     waitUntil: 'domcontentloaded',
   });
@@ -142,6 +155,7 @@ try {
 
   const requiredApiPaths = [
     '/auth/callback',
+    '/auth/me',
     '/assets/control-room.css',
     '/assets/auth-callback.js',
   ];
