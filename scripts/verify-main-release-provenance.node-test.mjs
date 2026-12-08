@@ -654,3 +654,15 @@ test('provenance workflow passes JSON file paths and never exports whole JSON pa
   assert.doesNotMatch(workflow, /export SUCCESSOR_COMMITS_JSON=/);
   assert.match(verifier, /readFileSync\(filePath, 'utf8'\)/);
 });
+
+test('visual-wonder historical recovery is exact, append-only, and non-authorizing', () => {
+  const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
+  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, '9324ec906dd3294740983555c2a6071572e40cb1');
+  assert.match(extension, /const PRIOR_INCIDENT_TIP = '0f8e2efec63eee9f31db6e64c1d9ca1ff6b3c2f8'/);
+  assert.match(extension, /const VISUAL_WONDER_INCIDENT_TREE = '2019d58fab5d7f1ed27aef43ee2aa0d4066b3385'/);
+  assert.match(extension, /equalList\(visualWonderCommits, \[INCIDENT_TIP\]/);
+  assert.match(extension, /equalList\(visualWonderFiles, VISUAL_WONDER_AFFECTED_FILES/);
+  assert.match(extension, /historicalProvenanceRelabeled: false/);
+  assert.match(extension, /mergeAuthorityGranted: false/);
+  assert.match(extension, /deployAuthorityGranted: false/);
+});
