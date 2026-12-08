@@ -2165,6 +2165,24 @@
       "claims": [
         "`.control-room/COUNCIL.md` requires a three-minute default deliberation deadline without extending on resume, preserved missing testimony and a non-authorizing HOLD or evidence-limited recommendation, and separately proven Bus return-to-origin."
       ]
+    },
+    {
+      "path": "src/lib/operatorExecutionContinuationStore.ts",
+      "claims": [
+        "`src/lib/operatorExecutionContinuationStore.ts` projects reference-only weighted progress from a complete seven-step recorded checkpoint, never claims current evidence, and hides only an independently recorded complete CLOSED task from the active projection while retaining history. Invalidated or incomplete plans remain unknown and visible. The projection does not grant execution or write storage."
+      ]
+    },
+    {
+      "path": "public/control-room/app.js",
+      "claims": [
+        "`public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling."
+      ]
+    },
+    {
+      "path": "docs/CHATGPT_OPERATOR_WORKFLOW.md",
+      "claims": [
+        "`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline."
+      ]
     }
   ]
 }
