@@ -657,12 +657,55 @@ test('provenance workflow passes JSON file paths and never exports whole JSON pa
 
 test('visual-wonder historical recovery is exact, append-only, and non-authorizing', () => {
   const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
-  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, '9324ec906dd3294740983555c2a6071572e40cb1');
+  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, 'f12ac6025f534c65cabaf612d4ceaa284d796b0d');
+  assert.match(extension, /const VISUAL_WONDER_INCIDENT_TIP = '9324ec906dd3294740983555c2a6071572e40cb1'/);
+  assert.match(extension, /const BRIEF_IDENTITY_INCIDENT_TREE = '960fb385619c89acc1879547a76c6b70c1b8a877'/);
+  assert.match(extension, /equalList\(briefIdentityCommits, \[INCIDENT_TIP\]/);
+  assert.match(extension, /equalList\(briefIdentityFiles, BRIEF_IDENTITY_AFFECTED_FILES/);
   assert.match(extension, /const PRIOR_INCIDENT_TIP = '0f8e2efec63eee9f31db6e64c1d9ca1ff6b3c2f8'/);
   assert.match(extension, /const VISUAL_WONDER_INCIDENT_TREE = '2019d58fab5d7f1ed27aef43ee2aa0d4066b3385'/);
-  assert.match(extension, /equalList\(visualWonderCommits, \[INCIDENT_TIP\]/);
+  assert.match(extension, /equalList\(visualWonderCommits, \[VISUAL_WONDER_INCIDENT_TIP\]/);
   assert.match(extension, /equalList\(visualWonderFiles, VISUAL_WONDER_AFFECTED_FILES/);
   assert.match(extension, /historicalProvenanceRelabeled: false/);
   assert.match(extension, /mergeAuthorityGranted: false/);
   assert.match(extension, /deployAuthorityGranted: false/);
+});
+
+test('one provenance receipt reports every unresolved successor without granting release authority', () => {
+  const another = 'e'.repeat(40);
+  const missing = 'f'.repeat(40);
+  const ambiguous = '1'.repeat(40);
+  const trusted = '2'.repeat(40);
+  const result = classifyReviewedFirstParentSuccessors({
+    terminalRatifiedTip: TERMINAL,
+    targetSha: SHA,
+    successorCommits: [
+      { sha: DIRECT, associatedPulls: [] },
+      { sha: another, associatedPulls: [] },
+      { sha: missing, associatedPulls: null },
+      { sha: ambiguous, associatedPulls: [pr({ merge_commit_sha: ambiguous }), pr({ number: 43, merge_commit_sha: ambiguous })] },
+      { sha: trusted, associatedPulls: [], trustedRun: { ok: true, verifierStepObserved: true, targetSha: trusted, workflowRunId: 123 } },
+      { sha: SHA, associatedPulls: [pr()] },
+    ],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'unreviewed_first_parent_successor');
+  assert.equal(result.successorSha, DIRECT);
+  assert.equal(result.blockerCount, 4);
+  assert.deepEqual(result.blockers.map(b => [b.successorSha, b.reason]), [
+    [DIRECT, 'unreviewed_first_parent_successor'],
+    [another, 'unreviewed_first_parent_successor'],
+    [missing, 'successor_pr_provenance_unavailable'],
+    [ambiguous, 'ambiguous_successor_pr_provenance'],
+  ]);
+  assert.deepEqual(result.blockers[3].matchingPullRequestNumbers, [42, 43]);
+});
+
+test('unbound or malformed successor history cannot become a successful inventory', () => {
+  const result = classifyReviewedFirstParentSuccessors({
+    terminalRatifiedTip: TERMINAL, targetSha: SHA,
+    successorCommits: [{ sha: DIRECT, associatedPulls: [] }, { sha: DIRECT, associatedPulls: [] }],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, 'invalid_successor_chain');
 });
