@@ -29,7 +29,7 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
   });
   return {contract:'juss/ci-history-observation@v1',head:expectedHead,coverage:issues.length?'INCOMPLETE':'OBSERVED_SCOPE_ONLY',gaps:[...new Set(issues)],commits:byCommit,historicalNonSuccess:observations.filter(x=>x.status==='completed'&&x.conclusion!=='success'),authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
 }
-export async function collectHistory({repo,pr,head,get,maxRequests=160,maxCommits=100}) {
+export async function collectHistory({repo,pr,head,get,maxRequests=800,maxCommits=250}) {
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!Number.isSafeInteger(pr)||pr<1||!/^[a-f0-9]{40}$/.test(head))throw new Error('invalid_observation_scope');
   let calls=0;
   const gaps=[],runs=[],prefix=`/repos/${repo}`;
@@ -50,7 +50,7 @@ export async function collectHistory({repo,pr,head,get,maxRequests=160,maxCommit
   if(start?.head?.sha!==head)throw new Error('head_mismatch');
   const count=start.commits;
   if(!Number.isSafeInteger(count)||count<1)throw new Error('unknown_commit_count');
-  if(count>maxCommits)return summarizeHistory(head,[head],[],['commit_budget_exceeded']);
+  if(count>Math.min(maxCommits,250))return summarizeHistory(head,[head],[],['commit_budget_exceeded']);
   let commits=[];
   for(let page=1;commits.length<count;page++){
     const b=await read(`/pulls/${pr}/commits?per_page=100&page=${page}`);
@@ -88,7 +88,7 @@ export async function collectHistory({repo,pr,head,get,maxRequests=160,maxCommit
       }
     }catch(error){
       gaps.push(`observation_failed:${sha}`,`observation_cause:${readFailureCode(error)}:${sha}`);
-      if(calls>maxRequests)break;
+      if(calls>maxRequests||/^(github_http_401|github_http_403|github_http_429)$/.test(readFailureCode(error)))break;
     }
   }
   // Recheck head independently even when request budget is exhausted.

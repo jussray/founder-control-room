@@ -99,3 +99,52 @@ test('a repeated transport failure stays incomplete and cannot authorize anythin
   assert.equal(result.authorizesDeployment,false);
   assert.equal(result.productionReadinessProven,false);
 });
+
+test('default budget covers a long-lived 182-commit PR including prior attempts',async()=>{
+  const commits=Array.from({length:182},(_,i)=>(i+1).toString(16).padStart(40,'0'));
+  const head=commits.at(-1);
+  let requests=0;
+  const result=await collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
+    requests++;
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:commits.length};
+    if(path.includes('/commits?')){
+      const page=Number(new URL('https://api.github.com'+path).searchParams.get('page'));
+      return commits.slice((page-1)*100,page*100).map(sha=>({sha}));
+    }
+    if(path.includes('/attempts/1'))return {id:1,run_attempt:1,head_sha:commits[0],name:'CI',status:'completed',conclusion:'failure'};
+    const sha=new URL('https://api.github.com'+path).searchParams.get('head_sha');
+    const index=commits.indexOf(sha);
+    assert.ok(index>=0);
+    return {total_count:1,workflow_runs:[{id:index+1,run_attempt:index===0?2:1,head_sha:sha,name:'CI',status:'completed',conclusion:'success'}]};
+  }});
+  assert.equal(result.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(result.commits.length,182);
+  assert.equal(result.historicalNonSuccess.length,1);
+  assert.equal(result.authorizesMerge,false);
+  assert.equal(requests,187);
+});
+
+test('history stays incomplete beyond the provider commit-list cap',async()=>{
+  const result=await collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
+    assert.ok(path.endsWith('/pulls/7'));
+    return {head:{sha:head},commits:251};
+  }});
+  assert.equal(result.coverage,'INCOMPLETE');
+  assert.ok(result.gaps.includes('commit_budget_exceeded'));
+  assert.equal(result.authorizesMerge,false);
+});
+
+test('provider rate limits stop collection rather than consuming the remaining budget',async()=>{
+  const old='a'.repeat(40);
+  let reads=0;
+  const result=await collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:2};
+    if(path.includes('/commits?'))return [{sha:old},{sha:head}];
+    reads++;
+    throw Error('github_http_429');
+  }});
+  assert.equal(reads,1);
+  assert.equal(result.coverage,'INCOMPLETE');
+  assert.ok(result.gaps.includes('observation_cause:github_http_429:'+old));
+  assert.equal(result.authorizesMerge,false);
+});
