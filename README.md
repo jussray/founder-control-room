@@ -1155,6 +1155,10 @@ The authenticated `plan_jpromptos_distribution` tool prepares free-preview outre
 
 The candidate adds only the exact Truth Compass protocol path to the Pages allowlist; the registered client endpoint remains on the API origin. Forwarding is not authorization: the API still requires the separate, project-bound read credential and does not expose writer tools. This candidate is not evidence of production routing or activation.
 
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
+
 ### Mobile distribution intent
 
 The portfolio registry records planned Apple App Store and Google Play distribution separately from repository status. It does not prove a signed build, device test, store approval, publication, or paid launch. Supabase registry entries are identity observations only and grant no provider mutation authority.
