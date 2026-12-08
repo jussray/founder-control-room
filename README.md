@@ -1245,3 +1245,7 @@ This candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, i
 `public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
 
 `docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
+
+### Gate 0 exact-base provider authority
+
+For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.

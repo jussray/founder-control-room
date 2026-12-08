@@ -497,3 +497,7 @@ Run the required exact-head canon test step (`node --experimental-strip-types --
 ## External peer freshness before FCR merge
 
 When changing FCR merge authority, bind the exact reviewed candidate's StoryEngine peer pin to the registered `jussray/StoryEngine` repository and canonical `refs/heads/main`. Require one valid full SHA and one canonical ref, resolve through the trusted repository provider immediately before integration, and fail closed on missing/malformed identity, alternate refs, provider errors, or SHA mismatch. Re-read the reviewed FCR base and head after the external lookup before the integration sink. Then require fresh exact-head CI, immutable peer checkout, runtime identity, federation/receipt browser proof, deterministic review, and authenticated founder-final confirmation. A peer pin or green predecessor cannot authorize merge, deployment, provider mutation, or production claims.
+
+### Gate 0 exact-base provider authority
+
+For a PR or merge-group candidate, obtain the existing Cloudflare Worker Git Authority Audit (`cloudflare-build-diagnostic.yml`) for the exact live-main SHA, then verify its latest successful run, matching non-expired attempt artifact, and provider-readback receipt through Gate 0 in CI. If main advances or evidence is absent, refresh the exact-base audit rather than replaying a stale candidate. A push-event Gate 0 skip is not a provider pass, and diagnostic evidence does not authorize deployment.

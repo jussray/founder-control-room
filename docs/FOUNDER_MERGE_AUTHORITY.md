@@ -285,3 +285,7 @@ The required `Test` job executes `node --experimental-strip-types --test tests/c
 ## External StoryEngine peer freshness at the merge sink
 
 For FCR merges, `src/http/routes/approvals.ts` must read the exact candidate's `.github/workflows/playwright.yml` and accept only one valid nonzero `STORYENGINE_PEER_SHA` paired with canonical `refs/heads/main`. It must resolve the registered `jussray/StoryEngine` project through the configured provider and require the live full SHA to equal the candidate pin. Missing registration, provider errors, malformed/duplicate declarations, alternate refs, or peer movement fail closed before `provider.integrate(...)`. Because the peer lookup is remote, the route must re-read the reviewed FCR base and head after that lookup and refuse integration if either moved. Deterministic exact-head review and authenticated founder-final confirmation remain separate prerequisites. This source contract does not prove live provider policy, current peer runtime compatibility, or production deployment.
+
+### Gate 0 exact-base provider authority
+
+Gate 0 in `.github/workflows/ci.yml` is an additional exact-base evidence requirement for pull-request and merge-group Required Gate results. It requires the latest successful manual Cloudflare Worker Git Authority Audit against current `main`, a non-expired matching attempt artifact, and a valid provider-readback receipt. The final gate rechecks live-main identity; the receipt cannot replace native founder authorization, independently required checks, or production proof.

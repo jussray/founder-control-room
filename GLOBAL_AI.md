@@ -371,3 +371,7 @@ Agents must preserve the `Verify last-known canon reducer on exact head` step in
 ## FCR merge-time external peer freshness
 
 FCR's merge execution consumer must treat a moving external StoryEngine peer as a time-of-check/time-of-use invalidation. Read the exact reviewed FCR candidate's `.github/workflows/playwright.yml`, require one nonzero full SHA and canonical `refs/heads/main`, resolve the registered `jussray/StoryEngine` repository through its configured provider immediately before integration, and fail closed on missing identity, ambiguous pin, alternate ref, failed lookup, or peer mismatch. After the remote peer read, re-read both reviewed FCR base and head before `provider.integrate(...)`. A peer pin selects an evidence subject only; it never carries predecessor browser proof or grants merge, deploy, provider, secret, or production authority.
+
+### Gate 0 exact-base provider authority
+
+Before claiming a pull request or merge-group candidate satisfies Required Gate, verify the exact live-main Gate 0 Cloudflare Worker Git Authority Audit run and its matching current-attempt receipt. Do not reuse historical receipts after base movement, treat push-event skips as provider evidence, or infer merge/deploy permission from a diagnostic pass.
