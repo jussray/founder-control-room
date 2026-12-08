@@ -1,0 +1,32 @@
+name: AI Company Lab Isolation
+
+on:
+  pull_request:
+    paths:
+      - 'labs/ai-company/**'
+      - '.github/workflows/ai-company-lab.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-company-lab-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  verify-isolated-lab:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify no production capabilities entered the lab
+        run: npm --prefix labs/ai-company run verify:isolation
+      - name: Run deterministic synthetic scenarios
+        run: npm --prefix labs/ai-company test

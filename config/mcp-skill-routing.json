@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 1,
+  "alwaysLoad": [
+    "control-room-repo-contract"
+  ],
+  "servers": {
+    "github": {
+      "skills": [
+        "control-room-repo-contract"
+      ],
+      "boundary": "Repository, pull-request, Actions, and security evidence. Exact branch, commit, and approval state remain mandatory for writes."
+    },
+    "context7": {
+      "skills": [
+        "control-room-repo-contract"
+      ],
+      "boundary": "Current public library documentation only; never runtime or release proof."
+    },
+    "playwright": {
+      "skills": [
+        "control-room-repo-contract"
+      ],
+      "boundary": "Browser-visible verification and recovery-path evidence only. Source inspection alone is never proof that a UI or runtime flow works."
+    },
+    "supabase": {
+      "skills": [
+        "control-room-repo-contract"
+      ],
+      "boundary": "Control Room project-scoped read-only inspection by default. DDL remains migration-first and separately approved."
+    },
+    "cloudflare": {
+      "skills": [
+        "control-room-repo-contract",
+        "control-room-cloudflare-agent-fleet"
+      ],
+      "boundary": "Account-scoped Cloudflare API Code Mode. Read by default; writes, deployments, DNS, billing, credentials, and destructive actions require separate founder approval and provider evidence."
+    },
+    "cloudflare-docs": {
+      "skills": [
+        "control-room-repo-contract",
+        "control-room-cloudflare-agent-fleet"
+      ],
+      "boundary": "Current public Cloudflare documentation only; documentation is not runtime or deployment proof."
+    },
+    "cloudflare-bindings": {
+      "skills": [
+        "control-room-repo-contract",
+        "control-room-cloudflare-agent-fleet"
+      ],
+      "boundary": "Inspect Workers bindings and project wiring. Binding mutations and production environment changes remain separately approved."
+    },
+    "cloudflare-builds": {
+      "skills": [
+        "control-room-repo-contract",
+        "control-room-cloudflare-agent-fleet"
+      ],
+      "boundary": "Read build evidence only. Deployment, rollback, and production promotion remain separate approval gates."
+    },
+    "cloudflare-observability": {
+      "skills": [
+        "control-room-repo-contract",
+        "control-room-cloudflare-agent-fleet"
+      ],
+      "boundary": "Read minimized operational telemetry only; do not copy raw sensitive payloads or treat logs as authorization."
+    },
+    "figma": {
+      "skills": [
+        "control-room-repo-contract",
+        "control-room-figma-builder",
+        "control-room-design-implementation"
+      ],
+      "boundary": "Canonical design creation, inspection, and implementation handoff only. Figma cannot authorize code changes, migrations, integration, deployment, spending, or external action."
+    }
+  }
+}

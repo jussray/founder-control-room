@@ -2,37 +2,34 @@ name: Guardrails Playwright
 
 on:
   pull_request:
-    paths:
-      - 'src/**'
-      - 'e2e/**'
-      - 'docs/VISION.md'
-      - 'docs/GUARDRAILS.md'
-      - 'package.json'
-      - 'playwright.config.ts'
-      - '.github/workflows/guardrails-playwright.yml'
+    branches: [main]
+  merge_group:
+    types: [checks_requested]
   workflow_dispatch:
 
 permissions:
   contents: read
 
+env:
+  EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
+
 jobs:
   verify-guardrails:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          node-version: 20
-      - run: npm ci
-      - run: npm install --no-save --package-lock=false @playwright/test@1.61.1
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - name: Verify exact head
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
       - run: npm run typecheck
-      - run: npx playwright install --with-deps chromium
-      - run: npm run test:guardrails
-      - name: Upload Playwright report
-        if: always()
-        uses: actions/upload-artifact@v4
-        with:
-          name: founder-control-room-playwright-report
-          path: playwright-report/
-          if-no-files-found: ignore
+      - run: npx --no-install playwright install --with-deps chromium
+      - name: Run isolated guardrail browser proof
+        run: node --import tsx e2e/guardrails-browser-proof.mjs
