@@ -195,3 +195,6 @@ rejection through the real HTTP client. The synthetic fixture uses no real
 accounts, production database writes, Cloudflare preview or browser login.
 Passing it is not real founder authentication, live persistence, native ChatGPT
 mode-switch integration, deployment evidence, or production approval.
+
+## Recorded progress projection (candidate)
+The existing task-list API and MCP discovery return a read-only progress projection for the seven canonical milestone IDs audit, plan, implementation, integrations, tests, delivery and verification. All seven must appear once across completed and remaining steps. Missing scope or invalidation yields unknown; an unclosed record is capped at 99%. A recorded 100% with an independently recorded closure leaves the active view but remains in checkpoint history. Historical references are not fresh proof: currentPercent stays null pending independent revalidation. This projection creates no writes, model permissions or new ledger. Founder Chat renders recorded coverage on explicit refresh and a client wait budget during a Council request, not a live server deadline or a provider cancellation receipt.

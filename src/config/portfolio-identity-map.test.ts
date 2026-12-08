@@ -106,4 +106,19 @@ describe('portfolio identity map', () => {
       expect(carrier[2].length).toBeGreaterThan(0);
     }
   });
+  it('tracks the two design studios separately without adding execution authority', () => {
+    const bySlug = new Map(map.identities.map(identity => [identity.slug, identity]));
+    const mood = bySlug.get('moodboard');
+    const makeover = bySlug.get('visual-makeover');
+    expect(mood?.status).toBe('tracked');
+    expect(makeover?.status).toBe('tracked');
+    expect(mood?.carriers).toContainEqual(['web', 'moodboard.jussco.company', 'planned-domain']);
+    expect(makeover?.carriers).toContainEqual(['github', 'jussray/visual-makeover', 'observed-source']);
+    expect(mood?.authorityAliases).toBeUndefined();
+    expect(makeover?.authorityAliases).toBeUndefined();
+    for (const project of PORTFOLIO_PROJECTS) {
+      expect(['moodboard', 'visual-makeover']).not.toContain(project.slug);
+    }
+  });
+
 });

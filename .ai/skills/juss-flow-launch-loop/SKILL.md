@@ -490,3 +490,8 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### Last-known canon in the launch loop
 
 Run the required exact-head canon test step (`node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs`) inside `.github/workflows/ci.yml` alongside the other load-bearing Test checks. Preserve failures and historical receipts; after base or head movement renew exact-head CI and current runtime evidence. Historical canon cannot grant permission to synchronize private notes, merge, deploy or invoke a provider.
+
+
+## External peer freshness before FCR merge
+
+When changing FCR merge authority, bind the exact reviewed candidate's StoryEngine peer pin to the registered `jussray/StoryEngine` repository and canonical `refs/heads/main`. Require one valid full SHA and one canonical ref, resolve through the trusted repository provider immediately before integration, and fail closed on missing/malformed identity, alternate refs, provider errors, or SHA mismatch. Re-read the reviewed FCR base and head after the external lookup before the integration sink. Then require fresh exact-head CI, immutable peer checkout, runtime identity, federation/receipt browser proof, deterministic review, and authenticated founder-final confirmation. A peer pin or green predecessor cannot authorize merge, deployment, provider mutation, or production claims.
