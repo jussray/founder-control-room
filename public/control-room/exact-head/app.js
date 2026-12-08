@@ -109,6 +109,7 @@
       projects=data.projects;selected=projects.find(p=>p.repository)?.id||null;
       el('access').hidden=true;el('private').hidden=false;renderRegistry();
       el('project').onchange=()=>{selected=el('project').value;reset();renderRegistry();message('Target changed. Refresh exact-head evidence.')};
+      el('pr').oninput=()=>{reset();message('PR number changed. Refresh exact-head evidence.')};
       el('inspect').onsubmit=async e=>{
         e.preventDefault();
         const id=el('project').value,n=Number(el('pr').value);
@@ -119,12 +120,12 @@
         message('Reading current GitHub evidence...');
         try{
           const data=await get('/integration-cockpit/inspect/'+encodeURIComponent(id)+'/'+n);
-          if(token!==inspectionGeneration||selected!==id)return;
+          if(token!==inspectionGeneration||selected!==id||Number(el('pr').value)!==n)return;
           if(data?.project?.id!==id||data?.project?.repository!==requestedRepository||data?.pullRequest!==n)
             throw new Error('Inspection response does not match the selected PR');
           render(data);
         }catch(error){
-          if(token!==inspectionGeneration||selected!==id)return;
+          if(token!==inspectionGeneration||selected!==id||Number(el('pr').value)!==n)return;
           reset();
           message(error.message+'. Merge and deployment remain blocked.');
         }finally{
