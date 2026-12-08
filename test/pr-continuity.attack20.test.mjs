@@ -7,6 +7,8 @@ import {
   SCHEMA,
   isCurrentCompareStatus,
   classifyCompareStatus,
+  classifyTerminalPull,
+  terminalAuditEvidence,
   assertExpectedHead,
   assertRolloverGeneration,
   isStackedUpdateUnsupported,
@@ -355,4 +357,28 @@ test('individual deployment blocker remains fail closed', () => {
   const failure = classifyUpdateBranchFailure(403, 'Repository rule violations found\nMissing successful active production deployment.');
   assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
   assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), ['ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED']);
+});
+
+test('merged terminal observation requires a valid provider merge SHA reachable from live base', () => {
+  const merged = { state: 'closed', merged: true, merge_commit_sha: 'a'.repeat(40) };
+  assert.equal(classifyTerminalPull(merged, 'ahead'), 'TERMINAL_MERGED');
+  assert.equal(classifyTerminalPull(merged, 'identical'), 'TERMINAL_MERGED');
+  for (const status of ['behind', 'diverged', undefined]) {
+    assert.equal(classifyTerminalPull(merged, status), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+  }
+  for (const sha of [null, 'main', '0'.repeat(40)]) {
+    assert.equal(classifyTerminalPull({ ...merged, merge_commit_sha: sha }, 'ahead'), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+  }
+  assert.equal(classifyTerminalPull({ ...merged, state: 'open' }, 'ahead'), null);
+  assert.equal(classifyTerminalPull({ ...merged, merged: false }, 'ahead'), 'TERMINAL_CLOSED_UNMERGED');
+  assert.equal(classifyTerminalPull({ state: 'closed' }, 'ahead'), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+});
+test('terminal audit receipt never claims current candidate proof or release authority', () => {
+  const receipt = terminalAuditEvidence('TERMINAL_MERGED', 'a'.repeat(40), 'ahead');
+  assert.equal(receipt.state, 'TERMINAL_MERGED');
+  assert.equal(receipt.proofSubjectSha, null);
+  assert.equal(receipt.candidateProofCurrent, false);
+  assert.equal(receipt.mergeCommitSha, 'a'.repeat(40));
+  assert.equal(receipt.authorizesMerge, false);
+  assert.equal(receipt.authorizesDeploy, false);
 });
