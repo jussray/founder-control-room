@@ -36,6 +36,7 @@ const server = createServer(async (req, res) => {
     return json(res, 403, { error: 'Founder-only' });
   }
   if (url.pathname === '/auth/me') return json(res, 401, { error: 'No founder session' });
+  if (url.pathname === '/workspace/me') return json(res, 401, { error: 'No workspace session' });
   // Browser fixture only: backend ownership is exercised by memberProjects.integration.test.ts.
   if (url.pathname === '/auth/member/projects' || url.pathname.startsWith('/auth/member/projects/')) {
     if (!/(?:^|;\s*)member_fixture=1(?:;|$)/.test(req.headers.cookie ?? '')) return json(res, 401, { success: false });
