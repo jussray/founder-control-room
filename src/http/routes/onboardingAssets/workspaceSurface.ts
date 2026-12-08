@@ -1,5 +1,4 @@
 import { callbackHtml } from './callbackHtml.js';
-import { callbackJs } from './callbackJs.js';
 import { controlRoomHtml } from './controlRoomHtml.js';
 
 export const workspaceControlRoomHtml = controlRoomHtml
@@ -16,12 +15,43 @@ export const workspaceControlRoomHtml = controlRoomHtml
 
 export const workspaceCallbackHtml = callbackHtml
   .replace('/assets/auth-callback.js', '/assets/workspace-auth-callback.js')
-  .replace('href="/" hidden', 'href="/app/" hidden');
+  .replace('href="/" hidden', 'href="/welcome" hidden');
 
-export const workspaceCallbackJs = callbackJs
-  .replaceAll('/auth/callback', '/auth/workspace/callback')
-  .replace("fetch('/auth/session'", "fetch('/auth/workspace/session'")
-  .replace("location.replace('/')", "location.replace('/app/')");
+// Keep customer callback routing independent of the platform founder consent flow.
+export const workspaceCallbackJs = `const title = document.getElementById('callback-title');
+const message = document.getElementById('callback-message');
+const back = document.getElementById('callback-return');
+const query = new URLSearchParams(location.search);
+const fragment = new URLSearchParams(location.hash.slice(1));
+history.replaceState(null, '', '/auth/workspace/callback');
+function fail() {
+  title.textContent = 'Login could not be completed';
+  message.textContent = 'Workspace sign-in could not be verified. Return to welcome and try again.';
+  back.hidden = false;
+}
+const access = fragment.get('access_token');
+const refresh = fragment.get('refresh_token');
+if (query.has('error') || query.has('error_description') || fragment.has('error') || fragment.has('error_description') || !access || !refresh) {
+  fail();
+} else {
+  try {
+    const response = await fetch('/auth/workspace/session', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({access_token: access, refresh_token: refresh}),
+    });
+    const body = await response.json();
+    const founder = body?.data?.founder;
+    if (!response.ok || body?.success !== true || founder?.role !== 'workspace_owner' ||
+        typeof founder.workspaceId !== 'string' || !founder.workspaceId) {
+      fail();
+    } else {
+      location.replace('/app/');
+    }
+  } catch {
+    fail();
+  }
+}`;
 
 export const workspaceAppJs = `
 const workspaceNotice = document.getElementById('notice');

@@ -1,3 +1,5 @@
+import { runInNewContext } from 'node:vm';
+import { workspaceCallbackJs, workspaceCallbackHtml } from '../onboardingAssets/workspaceSurface.js';
 import express from 'express';
 import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -174,5 +176,61 @@ describe('customer Founder authentication', () => {
 
     expect(response.status).toBe(403);
     expect(mocks.rotateFounderSession).not.toHaveBeenCalled();
+  });
+});
+
+describe('workspace browser callback boundary', () => {
+  async function execute(options: {hash?: string; search?: string; body?: unknown; status?: number; unavailable?: boolean} = {}) {
+    const title = { textContent: '' };
+    const message = { textContent: '' };
+    const back = { hidden: true };
+    const replace = vi.fn();
+    const replaceState = vi.fn();
+    const fetch = vi.fn(async () => {
+      if (options.unavailable) throw Error('unavailable');
+      return new Response(JSON.stringify(options.body ?? {success:true,data:{founder:{role:'workspace_owner',workspaceId:WORKSPACE_ID}}}), {status:options.status ?? 201});
+    });
+    const sessionStorage = { getItem: vi.fn(() => 'stale_platform_consent'), removeItem: vi.fn() };
+    await runInNewContext('(async()=>{' + workspaceCallbackJs + '})()', {
+      URLSearchParams, fetch, sessionStorage, history:{replaceState},
+      location:{search:options.search ?? '',hash:options.hash ?? '#access_token=fixture-access&refresh_token=fixture-refresh',replace},
+      document:{getElementById:(id:string)=>({'callback-title':title,'callback-message':message,'callback-return':back}[id])},
+    });
+    return {fetch,replace,replaceState,back,title,message,sessionStorage};
+  }
+
+  it('routes a verified workspace fragment login to its own app without consuming platform consent', async () => {
+    const result = await execute();
+    expect(result.fetch).toHaveBeenCalledWith('/auth/workspace/session',expect.objectContaining({method:'POST',credentials:'same-origin'}));
+    expect(result.replaceState).toHaveBeenCalledWith(null,'','/auth/workspace/callback');
+    expect(result.replace).toHaveBeenCalledExactlyOnceWith('/app/');
+    expect(result.sessionStorage.getItem).not.toHaveBeenCalled();
+    expect(result.sessionStorage.removeItem).not.toHaveBeenCalled();
+  });
+
+  it('does not navigate on a wrong-role or missing workspace identity', async () => {
+    for (const founder of [{role:'platform_owner',workspaceId:WORKSPACE_ID},{role:'workspace_owner'}]) {
+      const result = await execute({body:{success:true,data:{founder}}});
+      expect(result.replace).not.toHaveBeenCalled();
+      expect(result.back.hidden).toBe(false);
+    }
+  });
+
+  it('rejects missing credentials and provider error without sending a session request', async () => {
+    for (const options of [{hash:''},{search:'?error=access_denied'}]) {
+      const result = await execute(options);
+      expect(result.fetch).not.toHaveBeenCalled();
+      expect(result.replace).not.toHaveBeenCalled();
+      expect(result.replaceState).toHaveBeenCalledWith(null,'','/auth/workspace/callback');
+    }
+  });
+
+  it('keeps rejected or unavailable session handoffs at a recoverable welcome link', async () => {
+    for (const options of [{status:403},{unavailable:true}]) {
+      const result = await execute(options);
+      expect(result.replace).not.toHaveBeenCalled();
+      expect(result.back.hidden).toBe(false);
+    }
+    expect(workspaceCallbackHtml).toContain('href="/welcome" hidden');
   });
 });
