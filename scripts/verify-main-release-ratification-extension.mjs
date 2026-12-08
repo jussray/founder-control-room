@@ -10,7 +10,13 @@ const LEGACY_INCIDENT_TREE = '3e227bc2c51cd75c66a0aa20ecfbb17ed97438a0';
 // Deploy's production boundary to this exact terminal ratified tip.
 const PRIOR_INCIDENT_TIP = '0f8e2efec63eee9f31db6e64c1d9ca1ff6b3c2f8';
 // Only this exact historical single-commit incident is proposed for ratification.
-const INCIDENT_TIP = '9324ec906dd3294740983555c2a6071572e40cb1';
+const VISUAL_WONDER_INCIDENT_TIP = '9324ec906dd3294740983555c2a6071572e40cb1';
+const INCIDENT_TIP = 'f12ac6025f534c65cabaf612d4ceaa284d796b0d';
+const BRIEF_IDENTITY_INCIDENT_TREE = '960fb385619c89acc1879547a76c6b70c1b8a877';
+const BRIEF_IDENTITY_AFFECTED_FILES = [
+  'src/lib/__tests__/founderContentVisualWonder.briefIdentity.contract.test.ts',
+  'tools/founder-content-contracts/visual-wonder-contract.cjs',
+];
 const VISUAL_WONDER_INCIDENT_TREE = '2019d58fab5d7f1ed27aef43ee2aa0d4066b3385';
 const VISUAL_WONDER_AFFECTED_FILES = [
   'src/lib/__tests__/founderContentVisualWonder.contract.test.ts',
@@ -224,37 +230,59 @@ const currentDirectIncident = {
 
 // The former terminal tip has already been checked against INCIDENT_TREE above.
 // Reject a widened range, altered tree, path set, or non-first-parent recovery.
-if (git('show', '-s', '--format=%T', INCIDENT_TIP) !== VISUAL_WONDER_INCIDENT_TREE) {
+if (git('show', '-s', '--format=%T', VISUAL_WONDER_INCIDENT_TIP) !== VISUAL_WONDER_INCIDENT_TREE) {
   throw new Error('Visual Wonder historical incident tree mismatch');
 }
-const visualWonderCommits = lines(git('rev-list', '--reverse', '--first-parent', `${PRIOR_INCIDENT_TIP}..${INCIDENT_TIP}`));
-equalList(visualWonderCommits, [INCIDENT_TIP], 'Visual Wonder historical first-parent sequence');
-const visualWonderFiles = lines(git('diff', '--name-only', PRIOR_INCIDENT_TIP, INCIDENT_TIP)).sort();
+const visualWonderCommits = lines(git('rev-list', '--reverse', '--first-parent', `${PRIOR_INCIDENT_TIP}..${VISUAL_WONDER_INCIDENT_TIP}`));
+equalList(visualWonderCommits, [VISUAL_WONDER_INCIDENT_TIP], 'Visual Wonder historical first-parent sequence');
+const visualWonderFiles = lines(git('diff', '--name-only', PRIOR_INCIDENT_TIP, VISUAL_WONDER_INCIDENT_TIP)).sort();
 equalList(visualWonderFiles, VISUAL_WONDER_AFFECTED_FILES, 'Visual Wonder historical affected paths');
-execFileSync('git', ['merge-base', '--is-ancestor', PRIOR_INCIDENT_TIP, INCIDENT_TIP], { stdio: 'ignore' });
+execFileSync('git', ['merge-base', '--is-ancestor', PRIOR_INCIDENT_TIP, VISUAL_WONDER_INCIDENT_TIP], { stdio: 'ignore' });
 
 const visualWonderIncident = {
   id: 'direct-main-visual-wonder-9324ec90',
   anchorCommit: PRIOR_INCIDENT_TIP,
   anchorTree: INCIDENT_TREE,
-  incidentTip: INCIDENT_TIP,
+  incidentTip: VISUAL_WONDER_INCIDENT_TIP,
   incidentTree: VISUAL_WONDER_INCIDENT_TREE,
-  directCommits: [INCIDENT_TIP],
+  directCommits: [VISUAL_WONDER_INCIDENT_TIP],
   directCommitCount: 1,
   affectedFiles: VISUAL_WONDER_AFFECTED_FILES,
   affectedFileCount: VISUAL_WONDER_AFFECTED_FILES.length,
 };
 
+// Append the exact brief-identity correction; no later successor is ratified.
+if (git('show', '-s', '--format=%T', INCIDENT_TIP) !== BRIEF_IDENTITY_INCIDENT_TREE) {
+  throw new Error('Brief identity historical incident tree mismatch');
+}
+const briefIdentityCommits = lines(git('rev-list', '--reverse', '--first-parent', `${VISUAL_WONDER_INCIDENT_TIP}..${INCIDENT_TIP}`));
+equalList(briefIdentityCommits, [INCIDENT_TIP], 'Brief identity historical first-parent sequence');
+const briefIdentityFiles = lines(git('diff', '--name-only', VISUAL_WONDER_INCIDENT_TIP, INCIDENT_TIP)).sort();
+equalList(briefIdentityFiles, BRIEF_IDENTITY_AFFECTED_FILES, 'Brief identity historical affected paths');
+execFileSync('git', ['merge-base', '--is-ancestor', VISUAL_WONDER_INCIDENT_TIP, INCIDENT_TIP], { stdio: 'ignore' });
+
+const briefIdentityIncident = {
+  id: 'direct-main-visual-wonder-brief-identity-f12ac602',
+  anchorCommit: VISUAL_WONDER_INCIDENT_TIP,
+  anchorTree: VISUAL_WONDER_INCIDENT_TREE,
+  incidentTip: INCIDENT_TIP,
+  incidentTree: BRIEF_IDENTITY_INCIDENT_TREE,
+  directCommits: [INCIDENT_TIP],
+  directCommitCount: 1,
+  affectedFiles: BRIEF_IDENTITY_AFFECTED_FILES,
+  affectedFileCount: BRIEF_IDENTITY_AFFECTED_FILES.length,
+};
+
 const receipt = {
   kind: 'fcr/main-release-historical-ratification@v3',
   ok: true,
-  incidentCount: predecessor.incidentCount + 3,
-  incidents: [...predecessor.incidents, extensionIncident, currentDirectIncident, visualWonderIncident],
+  incidentCount: predecessor.incidentCount + 4,
+  incidents: [...predecessor.incidents, extensionIncident, currentDirectIncident, visualWonderIncident, briefIdentityIncident],
   predecessorKind: predecessor.kind,
-  directCommitCount: predecessor.directCommitCount + CURRENT_DIRECT_COMMITS.length + 1,
+  directCommitCount: predecessor.directCommitCount + CURRENT_DIRECT_COMMITS.length + 2,
   firstParentSuccessorCommitCount: FIRST_PARENT_COMMITS.length,
-  affectedPathInstances: predecessor.affectedPathInstances + AFFECTED_FILES.length + CURRENT_AFFECTED_FILES.length + VISUAL_WONDER_AFFECTED_FILES.length,
-  extensionAffectedPathCount: AFFECTED_FILES.length + CURRENT_AFFECTED_FILES.length + VISUAL_WONDER_AFFECTED_FILES.length,
+  affectedPathInstances: predecessor.affectedPathInstances + AFFECTED_FILES.length + CURRENT_AFFECTED_FILES.length + VISUAL_WONDER_AFFECTED_FILES.length + BRIEF_IDENTITY_AFFECTED_FILES.length,
+  extensionAffectedPathCount: AFFECTED_FILES.length + CURRENT_AFFECTED_FILES.length + VISUAL_WONDER_AFFECTED_FILES.length + BRIEF_IDENTITY_AFFECTED_FILES.length,
   candidateHead: git('rev-parse', 'HEAD'),
   historicalProvenanceRelabeled: false,
   mergeAuthorityGranted: false,
