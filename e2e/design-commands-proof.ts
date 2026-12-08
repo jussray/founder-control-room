@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { buildCyberDesignIntake } from '../src/design-os/cyberIntake.js';
 import { mkdir, readFile } from 'node:fs/promises';
 import { chromium, type Page } from 'playwright';
 
@@ -49,6 +50,7 @@ const server = createServer((req, res) => {
     res.end(JSON.stringify({
       summary: buildDesignOsSummary(),
       projects: PORTFOLIO_DESIGN_REGISTRY,
+      cyberIntake: buildCyberDesignIntake(PORTFOLIO_DESIGN_REGISTRY),
       commands: DESIGN_COMMANDS,
       commandContract,
       truthBoundaries: {
@@ -107,6 +109,16 @@ try {
   assert(await desktop.locator('#project-select option').count() === 7, 'project selector exposes all seven Design OS projects');
   assert(await desktop.locator('#contract-law').innerText().then((text) => text.includes('control-room-design-implementation')), 'shared capability boundary is visible');
 
+  assert(await desktop.locator('[data-cyber-intake-project]').count() === 5, 'all five cybersecurity intake records are visible');
+  assert(await desktop.locator('#project-select option[value="aegis"]').count() === 0, 'unregistered intake cannot become a command target');
+
+  await desktop.goto(`${baseUrl}/control-room/design-commands.html?project=aegis`, { waitUntil: 'networkidle' });
+  await desktop.locator('[data-cyber-intake-project="aegis"]').waitFor();
+  assert(await desktop.locator('#project-select').inputValue() === '', 'intake deep link does not silently target another project');
+  await desktop.click('[data-prepare-command="layout"]');
+  assert(await desktop.locator('#prepared-command').innerText() === 'No command prepared yet.', 'unregistered project cannot prepare a handoff');
+  assert(await desktop.locator('#prepared-status').innerText().then(text => text.includes('registered project')), 'blocked handoff explains missing registration');
+
   await desktop.goto(`${baseUrl}/control-room/design-commands.html?project=sekret-bip`, { waitUntil: 'networkidle' });
   await desktop.locator('[data-command-id="intent"]').waitFor();
   assert(await desktop.locator('#project-select').inputValue() === 'sekret-bip', 'project query binds the command deck to Se\'kret Bip');
@@ -133,6 +145,7 @@ try {
   assert(await mobile.locator('#project-select').inputValue() === 'founder-control-room', 'mobile preserves explicit project context');
   assert(await mobile.locator('[data-command-id="accessibility"]').isVisible(), 'mobile exposes /accessibility');
   assert(await mobile.locator('[data-prepare-command="prove"]').isVisible(), 'mobile exposes /prove preparation control');
+  assert(await mobile.locator('[data-cyber-intake-project]').count() === 5, 'mobile renders all five intake records');
   await assertNoHorizontalOverflow(mobile, 'mobile');
   await mobile.screenshot({ path: new URL('../logs/design-commands-mobile.png', import.meta.url).pathname, fullPage: true });
 
