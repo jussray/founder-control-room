@@ -50,13 +50,13 @@ Allowed statuses:
 - unknown: 0.25
 - blocked: 0
 
-The score is the rounded average across current signals.
+The score is the rounded average across effective current signals. A claimed `verified` signal is downgraded to `blocked` when its evidence is blank, its `checkedAt` is missing/invalid/future-dated, or its verification is older than one hour. A missing signal set is blocked rather than reporting conditional readiness. The event ingestion time is never substituted for the verifier's `checkedAt`.
 
 Launch status:
 
 - `ready`: score is 100 and no blocker exists
 - `conditional`: evidence exists but is incomplete or warning-bearing
-- `blocked`: at least one current signal is blocked
+- `blocked`: at least one signal is blocked, a claimed verification fails freshness/evidence checks, or no proof signals exist
 
 A healthy provider connection is not proof that its product surface is launch-ready. For example, an active Supabase project with unresolved security advisor warnings must be represented as `warning` or `blocked`, not `verified`.
 
@@ -106,3 +106,23 @@ Evidence includes resolved legal entity/contact fields and retained executed agr
 ## Rollback
 
 Revert the focused Proof Engine PR. No provider state or database schema is changed by V1.
+
+## Bip launch proof: mandatory criteria
+
+For `sekret-bip`, readiness requires eight distinct proof IDs:
+`github:main-head`, `github:required-checks`, `cloudflare:deployed-version`,
+`playwright:live-version`, `playwright:critical-journeys`,
+`supabase:privacy-acceptance`, `atlassian:release-acceptance`, and
+`atlassian:no-unresolved-blockers`. Each must be fresh, verified, match
+its provider, include one canonical `commit:<sha>` matching the main-head
+signal, and carry a separate evidence reference. Missing or ambiguous proof
+blocks readiness; the score is mandatory coverage. Other projects retain
+generic scoring.
+
+ProjectController emits the GitHub main-head observation after a stable
+provider read. Existing push/workflow-run paths and Bip check-run paths
+trigger reconciliation. This first integration does not infer required-check
+coverage from available runs, or certify deployments, user journeys, privacy
+or Atlassian acceptance. Independent proof producers, source validation
+and material-change notification delivery remain outstanding. No provider
+writes or authorization are granted by these signals.

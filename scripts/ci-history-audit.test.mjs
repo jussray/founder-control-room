@@ -167,3 +167,138 @@ test('every REMEDIATED row in the checked-in ledger names its candidate correcti
   assert.ok(remediated.length > 0);
   for (const row of remediated) assert.match(row.candidate ?? '', /^[0-9a-f]{40}$/, `${row.sha} run ${row.runId}`);
 });
+
+test('recorded historical failures remain visible even with a passing current head', () => {
+  const newerSha = 'b'.repeat(40);
+  const history = [
+    { sha, runs: [{ ...run, status: 'completed' }] },
+    { sha: newerSha, runs: [{ id: 456, name: 'CI', head_sha: newerSha, status: 'completed', conclusion: 'success' }] },
+  ];
+  const result = auditAllCommits(parseLedger(ledger), history);
+  assert.deepEqual(result.errors, []);
+  assert.equal(result.report[0].observation, 'RED_OBSERVED');
+  assert.equal(result.summary.currentHeadSha, newerSha);
+  assert.equal(result.summary.currentHeadObservation, 'ALL_OBSERVED_RUNS_SUCCESS');
+  assert.equal(result.summary.historicalRedCommitCount, 1);
+  assert.deepEqual(result.summary.historicalRedRuns, [{
+    sha, id: 123, name: 'CI', conclusion: 'failure', ledgerRecorded: true,
+  }]);
+  assert.equal(result.summary.requiredCheckReadinessProven, false);
+});
+
+test('missing historical red outcome remains both visible and a ledger error', () => {
+  const newerSha = 'b'.repeat(40);
+  const result = auditAllCommits([], [
+    { sha, runs: [{ ...run, status: 'completed' }] },
+    { sha: newerSha, runs: [{ id: 456, name: 'CI', head_sha: newerSha, status: 'completed', conclusion: 'success' }] },
+  ]);
+  assert.equal(result.summary.historicalRedRuns[0].ledgerRecorded, false);
+  assert.ok(result.errors.some(error => error.includes('MISSING CI run 123')));
+});
+
+test('unknown or pending current head never looks successful', () => {
+  const missing = auditAllCommits([], [{ sha, runs: [] }]);
+  assert.equal(missing.summary.currentHeadObservation, 'UNKNOWN_NO_RUNS');
+  const pending = auditAllCommits([], [{
+    sha, runs: [{ id: 5, name: 'CI', head_sha: sha, status: 'queued', conclusion: null }],
+  }]);
+  assert.equal(pending.summary.currentHeadObservation, 'PENDING_OBSERVED');
+  const skipped = auditAllCommits([], [{
+    sha, runs: [{ id: 6, name: 'CI', head_sha: sha, status: 'completed', conclusion: 'skipped' }],
+  }]);
+  assert.equal(skipped.summary.currentHeadObservation, 'NON_SUCCESS_UNVERIFIED');
+});
+
+test('duplicate PR commit identities are rejected as untrustworthy history', () => {
+  const result = auditAllCommits([], [{ sha, runs: [] }, { sha, runs: [] }]);
+  assert.ok(result.errors.some(error => error.includes('INVALID_OR_DUPLICATE_COMMIT_SHA')));
+});
+
+test('untriaged historical reds are not lost or misclassified as repaired', () => {
+  const result = auditAllCommits([], [{ sha, runs: [{ ...run, status: 'completed' }] }]);
+  const check = classifyHistoricalCoverage(result.errors);
+  assert.equal(check.unrecorded.length, 1);
+  assert.equal(check.integrityErrors.length, 0);
+  assert.equal(result.summary.manualLedgerComplete, false);
+  assert.equal(result.summary.requiredCheckReadinessProven, false);
+  assert.equal(result.summary.productionReadinessProven, false);
+});
+
+test('fabricated or contradictory manual ledger claims remain integrity failures', () => {
+  const result = auditAllCommits(parseLedger(ledger.replace('| failure |', '| cancelled |')), [
+    { sha, runs: [{ ...run, status: 'completed' }] },
+  ]);
+  const check = classifyHistoricalCoverage(result.errors);
+  assert.ok(check.integrityErrors.some(entry => entry.includes('OUTCOME_MISMATCH')));
+  assert.ok(check.integrityErrors.some(entry => entry.includes('EVIDENCE_MISMATCH')));
+});
+
+test('a foreign-head success cannot remediate a historical failure', () => {
+  const row = { sha: oldSha, runId: 500, name: 'Playwright e2e', candidate: fixSha, status: 'REMEDIATED' };
+  const history = historyWith([{ id: 501, name: 'Playwright e2e', head_sha: oldSha, conclusion: 'success' }]);
+  assert.match(verifyRemediation(row, history, 0), /no successful/);
+});
+test('a foreign-head success cannot supersede a cancellation or make a candidate green', () => {
+  const oldCancelled = { id: 700, name: 'CI', head_sha: oldSha, conclusion: 'cancelled' };
+  const result = auditAllCommits([], [
+    { sha: oldSha, runs: [oldCancelled] },
+    { sha: fixSha, runs: [{ id: 701, name: 'CI', head_sha: oldSha, status: 'completed', conclusion: 'success' }] },
+  ]);
+  assert.ok(result.errors.some(e => e.includes('run 700 (cancelled)')));
+  assert.equal(result.summary.currentHeadObservation, 'UNKNOWN_NO_RUNS');
+});
+
+import { githubGet } from './ci-history-audit.mjs';
+
+test('temporary 502 recovers', async () => {
+  let calls=0;
+  const original=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(calls++===0?'fixture':'{"workflow_runs":[]}',{status:calls===1?502:200});
+  try { assert.deepEqual(await githubGet('/repos/test/repo/actions/runs','fixture'),{workflow_runs:[]}); assert.equal(calls,2); }
+  finally {globalThis.fetch=original;}
+});
+
+test('explicit transient reads have bounded backoff and shared budget', async () => {
+  const statuses=[502,503,200,504];
+  const waits=[];
+  const budget={remaining:2};
+  const options={budget,sleep:async ms=>waits.push(ms),fetchImpl:async()=>new Response('{}',{status:statuses.shift()})};
+  assert.deepEqual(await githubGet('/repos/test/repo','fixture',options),{});
+  await assert.rejects(githubGet('/repos/test/repo','fixture',options), /GitHub API 504/);
+  assert.deepEqual(waits,[250,500]);
+  assert.equal(budget.remaining,0);
+  assert.equal(statuses.length,0);
+});
+test('per-read cap and non-transient failures remain blocking', async () => {
+  for(const [status,expected] of [[502,3],[401,1],[403,1],[429,1],[500,1]]) {
+    let calls=0;
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status});}}),status === 429 ? {code:'BLOCKED_PROVIDER_RATE_LIMIT'} : new RegExp(`GitHub API ${status}`));
+    assert.equal(calls,expected);
+  }
+});
+test('ambiguous network failure is not retried', async () => {
+  let calls=0;
+  await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;throw Error('network');}}),/network/);
+  assert.equal(calls,1);
+});
+
+test('zero remaining quota prevents subsequent requests', async()=>{
+  let calls=0;
+  const options={rateState:{},fetchImpl:async()=>{calls++;return new Response('{}',{headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'1800000000'}});}};
+  assert.deepEqual(await githubGet('/repos/test/repo','fixture',options),{});
+  await assert.rejects(githubGet('/repos/test/repo','fixture',options),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
+  assert.equal(calls,1);
+});
+test('429 and documented 403 throttling stop without retry, unlike generic 403', async()=>{
+  for(const [status,headers,limited] of [[429,{},true],[403,{'retry-after':'30'},true],[403,{'x-ratelimit-remaining':'0'},true],[403,{},false]]){
+    let calls=0;const rateState={};
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,fetchImpl:async()=>{calls++;return new Response('fixture',{status,headers});}}),e=>limited?e.code==='BLOCKED_PROVIDER_RATE_LIMIT':e.message.includes('GitHub API 403')&&!e.code);
+    assert.equal(calls,1);
+    assert.equal(!!rateState.exhausted,limited);
+  }
+});
+test('a transient error with exhausted quota is not retried',async()=>{
+  let calls=0;const rateState={};
+  await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status:502,headers:{'x-ratelimit-remaining':'0'}});}}),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
+  assert.equal(calls,1);
+});

@@ -15,6 +15,7 @@ import {
 } from '../operatorContinuity.js';
 import {
   listRecentOperatorExecutionContinuations,
+  taskProgress,
   storeOperatorExecutionContinuation,
 } from '../operatorExecutionContinuationStore.js';
 
@@ -121,6 +122,24 @@ beforeEach(() => {
   });
 });
 
+describe('continuation lifecycle payload validation', () => {
+  it('rejects legacy lifecycle fields when taskState is absent', () => {
+    const base = record('legacy-closed-at', '2026-11-21T08:00:00.000Z', 'verify');
+    expect(() => createOperatorExecutionContinuation({
+      sourceMode: base.sourceMode,
+      taskId: base.taskId,
+      intentRef: base.intentRef,
+      contextRefs: base.contextRefs,
+      completedSteps: base.completedSteps,
+      remainingStepIds: base.remainingStepIds,
+      nextActionRef: base.nextActionRef,
+      pendingDecisionRefs: base.pendingDecisionRefs,
+      observation: base.observation,
+      closedAt: 'x'.repeat(39_000),
+    })).toThrow('lifecycle fields require taskState');
+  });
+});
+
 describe('real store task discovery over canonical continuity_records', () => {
   it('retains newest task metadata once per task and never promotes persisted data to proof', async () => {
     rows.push(
@@ -208,6 +227,7 @@ describe('real store task discovery over canonical continuity_records', () => {
       verificationRefs: ['github:verify'], verifiedByOperator: 'chatgpt', closedAt: '2026-11-21T09:03:00.000Z',
     });
     await storeOperatorExecutionContinuation(closed);
+    await expect(storeOperatorExecutionContinuation(closed)).resolves.toMatchObject({ disposition: 'duplicate' });
     await expect(storeOperatorExecutionContinuation(packet(
       'task-lifecycle', '2026-11-21T09:04:00.000Z', 'chatgpt', 'chatgpt', 'ACTIVE', 'github:late',
     ))).rejects.toThrow('stale_continuation');
@@ -226,5 +246,29 @@ describe('real store task discovery over canonical continuity_records', () => {
     await expect(listRecentOperatorExecutionContinuations(projectSlug, repo, 21))
       .rejects.toThrow('invalid_continuation');
     expect(fromMock).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('recorded task progress projection', () => {
+  const ids = ['audit','plan','implementation','integrations','tests','delivery','verification'];
+  const base = record('coverage','2026-11-21T09:08:00.000Z','verify');
+  const full = {...base, completedSteps: ids.map(stepId=>({stepId,evidenceRefs:['github:sha']})), remainingStepIds: [], nextActionRef: null};
+  it('uses fixed weights and never claims current evidence from a stored packet', () => {
+    const partial = {...base, completedSteps: full.completedSteps.slice(0,3),remainingStepIds:ids.slice(3)};
+    expect(taskProgress(partial,null)).toMatchObject({recordedPercent:50,currentPercent:null,activeView:true,currentEvidenceVerified:false});
+    expect(taskProgress(base,null).recordedPercent).toBeNull();
+    expect(taskProgress(full,null).recordedPercent).toBe(99);
+  });
+  it('archives only complete independently recorded closure, invalidation stays visible', () => {
+    const closed = {...full,taskState:'CLOSED' as const,resultRef:'artifact:result',verifiedByOperator:'sol',resultSubmittedByOperator:'chief',verificationRefs:['github:verify']};
+    expect(taskProgress(closed,null)).toMatchObject({recordedPercent:100,currentPercent:null,activeView:false});
+    expect(taskProgress(closed,'2026-11-22T01:00:00Z')).toMatchObject({recordedPercent:null,activeView:true,state:'INVALIDATED'});
+    expect(taskProgress({...closed,verifiedByOperator:'chief'},null).recordedPercent).toBe(99);
+  });
+  it('includes the read-only projection in existing list output', async () => {
+    rows.push(row(createOperatorExecutionContinuation({...base,completedSteps:full.completedSteps.slice(0,3),remainingStepIds:ids.slice(3)})));
+    const listed = await listRecentOperatorExecutionContinuations(projectSlug,repo);
+    expect(listed.items[0].progress).toMatchObject({recordedPercent:50,currentPercent:null,activeView:true});
   });
 });
