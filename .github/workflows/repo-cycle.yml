@@ -86,6 +86,7 @@ jobs:
 
     steps:
       - name: Verify dispatch ref is still the approved head
+        id: dispatch_guard
         if: github.event_name == 'workflow_dispatch'
         shell: bash
         run: |
@@ -93,6 +94,7 @@ jobs:
           echo "Dispatch ref head: ${GITHUB_SHA}"
           echo "Approved head:     ${EXPECTED_HEAD_SHA}"
           if [ "${GITHUB_SHA}" != "${EXPECTED_HEAD_SHA}" ]; then
+            echo "classification=STALE_DISPATCH" >> "$GITHUB_OUTPUT"
             echo "::error title=Stale repo-cycle dispatch::Target branch moved before workflow dispatch. Reacquire the current head and dispatch again."
             exit 1
           fi
@@ -106,18 +108,27 @@ jobs:
           persist-credentials: false
 
       - name: Verify approved head is the current target branch tip
+        id: head_guard
         shell: bash
         run: |
           set -euo pipefail
           ACTUAL_HEAD_SHA="$(git rev-parse HEAD)"
-          git fetch --no-tags origin "${TARGET_BRANCH}"
+          printf 'local_head_sha=%s\n' "$ACTUAL_HEAD_SHA" >> "$GITHUB_OUTPUT"
+          git check-ref-format "refs/heads/${TARGET_BRANCH}"
+          git fetch --no-tags origin "refs/heads/${TARGET_BRANCH}"
           TARGET_TIP_SHA="$(git rev-parse FETCH_HEAD)"
+          printf 'target_tip_sha=%s\n' "$TARGET_TIP_SHA" >> "$GITHUB_OUTPUT"
           echo "Target branch:      ${TARGET_BRANCH}"
           echo "Target branch tip:  ${TARGET_TIP_SHA}"
           echo "Expected head:      ${EXPECTED_HEAD_SHA}"
           echo "Checked-out head:   ${ACTUAL_HEAD_SHA}"
-          test "${ACTUAL_HEAD_SHA}" = "${EXPECTED_HEAD_SHA}"
+          if [ "${ACTUAL_HEAD_SHA}" != "${EXPECTED_HEAD_SHA}" ]; then
+            echo "classification=CHECKOUT_HEAD_MISMATCH" >> "$GITHUB_OUTPUT"
+            echo "::error title=Checkout head mismatch::Checked-out SHA differs from expected SHA."
+            exit 1
+          fi
           if [ "${TARGET_TIP_SHA}" != "${EXPECTED_HEAD_SHA}" ]; then
+            echo "classification=STALE_EXACT_HEAD" >> "$GITHUB_OUTPUT"
             echo "::error title=Stale exact-head proof::${TARGET_BRANCH} moved from ${EXPECTED_HEAD_SHA} to ${TARGET_TIP_SHA}. Reacquire current state; predecessor proof is historical."
             exit 1
           fi
@@ -147,13 +158,79 @@ jobs:
           "--approval-source=${APPROVAL_SOURCE}"
           "--approval-id=${FOUNDER_APPROVAL_ID}"
 
+      - name: Ensure evidence receipt exists
+        if: always()
+        shell: bash
+        env:
+          DISPATCH_CLASSIFICATION: ${{ steps.dispatch_guard.outputs.classification }}
+          HEAD_CLASSIFICATION: ${{ steps.head_guard.outputs.classification }}
+          LOCAL_HEAD_SHA: ${{ steps.head_guard.outputs.local_head_sha }}
+          TARGET_TIP_SHA: ${{ steps.head_guard.outputs.target_tip_sha }}
+          CYCLE_OUTCOME: ${{ steps.cycle.outcome }}
+        run: |
+          set -euo pipefail
+          # Preserve a valid receipt only if the cycle actually ran.
+          if [[ "$CYCLE_OUTCOME" == success || "$CYCLE_OUTCOME" == failure ]] &&
+             [[ -f repo-cycle-result.json && ! -L repo-cycle-result.json ]] &&
+             jq -e --arg outcome "$CYCLE_OUTCOME" 'type == "object" and (.ok == ($outcome == "success")) and (.merge_authorized | type == "boolean") and (if $outcome == "failure" then .merge_authorized == false else true end)' repo-cycle-result.json >/dev/null; then
+            exit 0
+          fi
+          classification="${DISPATCH_CLASSIFICATION:-${HEAD_CLASSIFICATION:-WORKFLOW_BLOCKED}}"
+          reverify=false
+          case "$classification" in
+            STALE_DISPATCH|STALE_EXACT_HEAD)
+              reverify=true
+              blocker="Exact-head proof is historical. Read the live branch head and request fresh verification."
+              ;;
+            CHECKOUT_HEAD_MISMATCH)
+              blocker="Checked-out SHA differs from expected SHA."
+              ;;
+            *)
+              classification=WORKFLOW_BLOCKED
+              blocker="Repository cycle did not produce a valid result. Inspect preceding step outcomes."
+              ;;
+          esac
+          receipt="$(mktemp ./repo-cycle-result.XXXXXX)"
+          jq -n \
+            --arg repository "$GITHUB_REPOSITORY" \
+            --arg operation "$REPO_CYCLE_OPERATION" \
+            --arg branch "$TARGET_BRANCH" \
+            --arg expected "$EXPECTED_HEAD_SHA" \
+            --arg actual "${LOCAL_HEAD_SHA:-}" \
+            --arg tip "${TARGET_TIP_SHA:-}" \
+            --arg event "$GITHUB_EVENT_NAME" \
+            --arg dispatch "$GITHUB_SHA" \
+            --arg run "$GITHUB_RUN_ID" \
+            --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg classification "$classification" \
+            --arg blocker "$blocker" \
+            --argjson reverify "$reverify" \
+            '{ok:false, repository:$repository, operation:$operation, branch:null,
+              target_branch:$branch, expected_head_sha:$expected,
+              local_head_sha:($actual | select(length > 0) // null),
+              target_tip_sha:($tip | select(length > 0) // null),
+              dispatch_head_sha:(if $event == "workflow_dispatch" then $dispatch else null end),
+              run_id:$run, run_attempt:$attempt, classification:$classification,
+              working_tree_clean:null, commands:[], blocker:$blocker,
+              approval:{source:null,id:null}, merge_authorized:false,
+              approval_carried_forward:false, reverify_required:$reverify,
+              reverify_request:(if $reverify then {operation:"verify",target_branch:$branch,
+                observed_head_sha:($tip | select(length > 0) // null),
+                requires_live_head_readback:true,requires_fresh_merge_approval:true,
+                founder_approval_id:null,automatic_dispatch:false} else null end)}' > "$receipt"
+          mv -f -- "$receipt" repo-cycle-result.json
+          if [[ "$CYCLE_OUTCOME" == success ]]; then
+            echo "::error title=Missing cycle evidence::Successful command did not produce a valid receipt."
+            exit 1
+          fi
+
       - name: Publish job summary
         if: always()
         shell: bash
         run: |
           MERGE_AUTHORIZED="false"
           if [ -f repo-cycle-result.json ]; then
-            MERGE_AUTHORIZED="$(node -e "const r=require('./repo-cycle-result.json'); process.stdout.write(String(r.merge_authorized === true))")"
+            MERGE_AUTHORIZED="$(jq -r '.merge_authorized == true' repo-cycle-result.json)"
           fi
           {
             echo "## Founder Repo Cycle"
@@ -181,5 +258,5 @@ jobs:
         with:
           name: repo-cycle-${{ env.REPO_CYCLE_OPERATION }}-${{ github.run_id }}-${{ github.run_attempt }}
           path: repo-cycle-result.json
-          if-no-files-found: warn
+          if-no-files-found: error
           retention-days: 30
