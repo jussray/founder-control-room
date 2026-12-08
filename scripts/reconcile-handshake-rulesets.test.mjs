@@ -1,7 +1,8 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  TARGETS, buildRulesetPlan, normalizeRulesetPayload, verifyApproval, reconcileProvider,
+  TARGETS, buildRulesetPlan, normalizeRulesetPayload, verifyApproval, reconcileProvider, parseFcrRulesetPreviewCommand,
 } from './reconcile-handshake-rulesets.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -319,5 +320,45 @@ describe('FCR check-identity-only repair', () => {
     const out = await reconcileProvider({ ...common, apply: true, approvedPlanDigest: preview.digest, approvedHeadSha: f.expectedHeadSha });
     assert.deepEqual(out.updatedRulesetIds, [20819094]);
     assert.equal(fake.getWrites(), 1);
+  });
+});
+
+describe('GitHub-native FCR identity preview command', () => {
+  const head = 'b'.repeat(40);
+  const command = '/ruleset-preview 1327 ' + SHA + ' ' + head;
+  it('produces only the existing protected read-only identity preview dispatch', () => {
+    assert.deepEqual(parseFcrRulesetPreviewCommand(command), {
+      ref: 'main',
+      inputs: {
+        target_repository: 'jussray/founder-control-room', pr_number: '1327',
+        expected_main_sha: SHA, expected_pr_head_sha: head,
+        check_identities_only: 'true', apply: 'false',
+      },
+    });
+  });
+  it('rejects extra fields, apply requests, newlines, invalid identities and other commands', () => {
+    for (const invalid of [
+      command + ' --apply', command + '\n', command + ' ',
+      '/ruleset-preview 0 ' + SHA + ' ' + head,
+      '/ruleset-preview 1327 ' + SHA.toUpperCase() + ' ' + head,
+      '/ruleset-preview 1327 ' + '0'.repeat(40) + ' ' + head,
+      '/ruleset-apply 1327 ' + SHA + ' ' + head,
+      '/ruleset-preview 1327 ' + SHA + ' ' + head.slice(1),
+      null,
+    ]) assert.throws(() => parseFcrRulesetPreviewCommand(invalid), /GOVERNANCE_BLOCKED/);
+  });
+  it('keeps the comment dispatch founder-bound and separate from protected apply', () => {
+    const workflow = readFileSync(new URL('../.github/workflows/handshake-ruleset-reconciliation.yml', import.meta.url), 'utf8');
+    const job = workflow.split('  dispatch-founder-preview:')[1]?.split('  founder-authorized-provider-reconciliation:')[0];
+    assert.ok(job);
+    assert.match(job, /github\.event\.issue\.number == 418/);
+    assert.match(job, /github\.event\.comment\.user\.id == 286642846/);
+    assert.match(job, /github\.event\.comment\.user\.login == 'jussray'/);
+    assert.match(job, /github\.repository == 'jussray\/founder-control-room'/);
+    assert.match(job, /parseFcrRulesetPreviewCommand/);
+    assert.match(job, /test "\$current_main" = "\$expected_main"/);
+    assert.match(job, /test "\$observed_head" = "\$expected_head"/);
+    assert.match(job, /actions: write/);
+    assert.doesNotMatch(job, /secrets\.|--apply|approval_plan_sha256|environment: production/);
   });
 });
