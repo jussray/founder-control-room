@@ -42,6 +42,13 @@ const server=createServer(async(req,res)=>{
   if(req.url==='/auth/me')return req.headers.cookie?.includes('fixture-session=yes')?send(200,{data:{founder:{email:'fixture'}}}):send(401,{error:'Founder session required'});
   if(req.url==='/integration-cockpit/projects')return req.headers.cookie?.includes('fixture-session=yes')?send(200,{projects}):send(401,{code:'UNAUTHENTICATED'});
   if(req.url==='/integration-cockpit/inspect/fcr/832')return req.headers.cookie?.includes('fixture-session=yes')?send(200,fixture):send(401,{code:'UNAUTHENTICATED'});
+  const invalidBaseMatch=req.url?.match(/^\/integration-cockpit\/inspect\/fcr\/(834|835|836)$/);
+  if(invalidBaseMatch){
+    if(!req.headers.cookie?.includes('fixture-session=yes'))return send(401,{code:'UNAUTHENTICATED'});
+    const pullRequest=Number(invalidBaseMatch[1]);
+    const baseSha=pullRequest===834?'malformed':pullRequest===835?'0'.repeat(40):123;
+    return send(200,{...fixture,pullRequest,exact:{...fixture.exact,baseSha},live:{...fixture.live,currentBaseSha:baseSha}});
+  }
   if(req.url==='/integration-cockpit/inspect/fcr/833') {
     if(!req.headers.cookie?.includes('fixture-session=yes'))return send(401,{code:'UNAUTHENTICATED'});
     deferredInspectResponses.push(()=>send(200,{...fixture,pullRequest:833}));
@@ -155,6 +162,15 @@ try{
     throw Error('Bip stale response mislabeled');
   if(await page.locator('#check-progress-bar').isVisible())throw Error('Stale progress rendered');
   if(!(await page.locator('#check-progress-text').innerText()).includes('UNKNOWN'))throw Error('Stale progress missing unknown label');
+  // Matching invalid base values must never turn partial evidence into a numeric bar.
+  await page.locator('#project').selectOption('fcr');
+  for(const pr of [834,835,836]){
+    await page.locator('#pr').fill(String(pr));
+    await page.getByRole('button',{name:'Inspect ↗'}).click();
+    await page.getByRole('heading',{name:new RegExp('PR #'+pr+' / DRAFT')}).waitFor();
+    if(await page.locator('#check-progress-bar').isVisible())throw Error('Invalid base identity displayed numeric progress: '+pr);
+    if(!(await page.locator('#check-progress-text').innerText()).includes('UNKNOWN'))throw Error('Invalid base identity missing unknown label: '+pr);
+  }
   const mobile=await authorized.newPage({viewport:{width:390,height:844}});
   await mobile.goto(origin+'/control-room/exact-head/',{waitUntil:'load'});
   await mobile.locator('#pr').fill('832');

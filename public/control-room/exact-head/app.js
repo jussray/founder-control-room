@@ -67,9 +67,9 @@
     clearProgress();
     el('check-progress').hidden=false;
     const text=el('check-progress-text'),bar=el('check-progress-bar');
-    const head=d.exact?.headSha;
-    const validSha=typeof head==='string'&&/^[0-9a-f]{40}$/i.test(head)&&!/^0+$/.test(head);
-    if(!validSha||d.evidenceStatus!=='partial_current'||d.live?.headMatches!==true||d.live?.baseMatches!==true||String(d.live.currentHeadSha).toLowerCase()!==head.toLowerCase()||!d.exact?.baseSha||String(d.live.currentBaseSha).toLowerCase()!==String(d.exact.baseSha).toLowerCase()){
+    const head=d.exact?.headSha,base=d.exact?.baseSha;
+    const validSha=sha=>typeof sha==='string'&&/^[0-9a-f]{40}$/i.test(sha)&&!/^0+$/.test(sha);
+    if(!validSha(head)||!validSha(base)||!validSha(d.live?.currentHeadSha)||!validSha(d.live?.currentBaseSha)||d.evidenceStatus!=='partial_current'||d.live?.headMatches!==true||d.live?.baseMatches!==true||d.live.currentHeadSha.toLowerCase()!==head.toLowerCase()||d.live.currentBaseSha.toLowerCase()!==base.toLowerCase()){
       text.textContent='UNKNOWN — current head/base identity is stale or unverified.';return;
     }
     const rows=Array.isArray(d.checks)?d.checks.filter(c=>typeof c?.headSha==='string'&&c.headSha.toLowerCase()===head.toLowerCase()):[];
