@@ -1,0 +1,61 @@
+name: Zapier SDK tooling
+
+on:
+  pull_request:
+    paths:
+      - "tools/zapier/**"
+      - ".github/workflows/zapier-sdk-tooling.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: tools/zapier/package-lock.json
+
+      - name: Install isolated tooling dependencies
+        run: npm ci --prefix tools/zapier --ignore-scripts --no-audit --no-fund
+
+      - name: Typecheck Zapier SDK tooling
+        run: npm --prefix tools/zapier run typecheck
+
+      - name: Verify redaction contract
+        run: npm --prefix tools/zapier test
+
+  minimum-supported-node:
+    name: Minimum supported Node 20
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prove Node 20 consumer compatibility
+        shell: bash
+        run: |
+          docker run --rm \
+            --volume "$GITHUB_WORKSPACE:/workspace" \
+            --workdir /workspace/tools/zapier \
+            node:20-bookworm-slim \
+            sh -lc 'npm ci --ignore-scripts --no-audit --no-fund && npm run typecheck && npm test'

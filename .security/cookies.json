@@ -1,0 +1,131 @@
+{
+  "schemaVersion": 1,
+  "repository": "jussray/founder-control-room",
+  "defaultPolicy": "deny-undeclared",
+  "scanRoots": [
+    "src"
+  ],
+  "allowedCookieWriters": [
+    "src/auth/founderSession.ts",
+    "src/auth/memberSession.ts",
+    "src/http/routes/friendIntakeReviewReceipt.ts",
+    "src/http/routes/memberAuth.ts"
+  ],
+  "cookies": [
+    {
+      "name": "__Host-fcr_session",
+      "classification": "strictly_necessary",
+      "purpose": "Carry a high-entropy opaque Founder Control Room browser-session capability whose authoritative credentials, expiry, rotation, revocation, founder identity, and continuity-integrity state remain server-side.",
+      "owner": "backend",
+      "providers": [
+        "supabase",
+        "cloudflare"
+      ],
+      "sensitive": true,
+      "httpOnly": true,
+      "secure": "always",
+      "sameSite": "strict",
+      "path": "/",
+      "maxAgeSeconds": 28800,
+      "cacheControl": "private, no-store",
+      "integrity": "256-bit server-issued random capability; only its SHA-256 lookup hash is persisted and the cookie grants no authority without active server-side session state whose deterministic continuity_fingerprint also validates.",
+      "csrf": "Approved same-origin browser context is required for privileged mutations; founder authority remains separately gated by FCR policy.",
+      "deletion": "Cleared by POST /auth/logout, session rotation failure, and failed or disallowed browser-session verification. Server-side logout also records revocation."
+    },
+    {
+      "name": "fcr_session",
+      "classification": "strictly_necessary",
+      "purpose": "Legacy founder-session cookie name retained only as an explicit deletion target during migration to the __Host-fcr_session opaque capability.",
+      "owner": "backend",
+      "providers": [
+        "supabase",
+        "cloudflare"
+      ],
+      "sensitive": true,
+      "httpOnly": true,
+      "secure": "always",
+      "sameSite": "strict",
+      "path": "/",
+      "maxAgeSeconds": 0,
+      "cacheControl": "private, no-store",
+      "integrity": "Never accepted for authentication after opaque-session cutover; emitted only with Max-Age=0 to remove historical self-contained token cookies.",
+      "csrf": "Not accepted as an authentication or authorization input.",
+      "deletion": "Expired whenever a new opaque session is issued or any founder browser session is cleared."
+    },
+    {
+      "name": "__Host-fcr_member_session",
+      "classification": "strictly_necessary",
+      "purpose": "Carry a random opaque member browser session capability whose SHA-256 lookup hash and verified member identity remain in server-only fcr_member_browser_sessions records.",
+      "owner": "backend",
+      "providers": [
+        "supabase"
+      ],
+      "sensitive": true,
+      "httpOnly": true,
+      "secure": "always",
+      "sameSite": "strict",
+      "path": "/",
+      "maxAgeSeconds": 28800,
+      "cacheControl": "private, no-store",
+      "integrity": "Server-generated 256-bit random opaque capability; only a SHA-256 hash is persisted, scoped to member_user_id and member_email with server-side revocation and expiry. This is not a founder or provider-mutation authorization.",
+      "csrf": "Same-origin browser authentication and downstream role/ownership checks are independently required for sensitive mutations; the member session is only identity, not founder authority.",
+      "deletion": "Cleared by member logout through clearMemberSession and revoked server-side via revokeMemberSession."
+    },
+    {
+      "name": "fcr_friend_intake_review",
+      "classification": "strictly_necessary",
+      "purpose": "Carry a short-lived, server-signed capability proving the interactive founder reviewed the exact sensitive Friend Intake save payload before persistence.",
+      "owner": "backend",
+      "providers": [
+        "cloudflare"
+      ],
+      "sensitive": true,
+      "httpOnly": true,
+      "secure": "production",
+      "sameSite": "strict",
+      "path": "/friend-intake",
+      "maxAgeSeconds": 300,
+      "cacheControl": "private, no-store",
+      "integrity": "HMAC-SHA256 v2 capability with a fresh nonce, bound to founder identity, the originating opaque browser-session hash, exact raw input, redacted summary, persisted sensitive categories, persisted intent tags, persisted move kind/policy/duration/warning code, blocked model state, engine version, and five-minute expiry. Its token deterministically derives the sensitive intake/timeline UUID pair so database uniqueness enforces one-review/one-save consumption without storing the raw review token.",
+      "csrf": "SameSite=Strict plus the interactive opaque founder-session boundary constrain browser submission; the receipt must verify against the current browser session and exact reviewed persistence payload before storage.",
+      "deletion": "Cleared after successful confirmation, explicit cancellation, invalid confirmation, or expiry; privacy-choice transitions revoke it, and logout/session rotation makes any surviving copy unverifiable because the originating browser-session identity no longer matches."
+    },
+    {
+      "name": "__Host-fcr_member_oauth",
+      "classification": "strictly_necessary",
+      "purpose": "Bind the short-lived optional member authorization exchange to the initiating browser.",
+      "owner": "backend",
+      "providers": [
+        "supabase"
+      ],
+      "sensitive": true,
+      "httpOnly": true,
+      "secure": "always",
+      "sameSite": "strict",
+      "path": "/",
+      "maxAgeSeconds": 600,
+      "cacheControl": "private, no-store",
+      "integrity": "Random 256-bit PKCE verifier, explicit allowlisted provider and bounded timestamp; the broker must verify the one-time authorization code against its derived challenge. This cookie is not a session or founder approval.",
+      "csrf": "Strict same-site cookie and canonical same-origin start and completion requests; broker authorization state and PKCE must be verified.",
+      "deletion": "Cleared at completion attempt or browser expiry; no provider token is stored."
+    }
+  ],
+  "nonCookieState": [
+    "founder_browser_sessions: service-role-only server-side session state keyed by a SHA-256 hash of the opaque browser capability",
+    "continuity_fingerprint: deterministic server-state integrity evidence over the active session identity and lifetime; it is not a browser/device fingerprint, does not use network/device tracking entropy, and grants no action authority",
+    "portfolio proof cookie / continuity receipt: bounded audit metadata over an exact repository/target/base/head/scope/evidence fingerprint; browserCookie=false and actionAuthority=false; it is never emitted with Set-Cookie and becomes historical when its bound fingerprint moves",
+    "media proof cookie / continuity receipt: bounded audit metadata over exact intent, subject, script, prompt, source-asset, intelligence, render-stack, runtime, output, review, evidence-state, and authority fingerprints; browserCookie=false, actionAuthority=false, publishAuthority=false, credentialsEmbedded=false; any bound-state movement or expiry makes the prior cookie stale/historical and requires proof reacquisition"
+  ],
+  "externalCookieProviders": [],
+  "prohibited": [
+    "analytics or advertising cookies",
+    "client-readable founder auth tokens in the FCR browser-session cookie",
+    "self-contained access or refresh token payloads in founder session cookies",
+    "writing portfolio proof cookies or continuity receipts into browser cookie storage",
+    "writing media proof cookies or media continuity receipts into browser cookie storage",
+    "treating continuity_fingerprint, a proof cookie, a media proof cookie, or a browser session cookie as Founder Final, merge, deployment, provider, database, publication, billing, destructive-action, or external-effect authority",
+    "renewing or inheriting a media proof cookie after intent, subject, script, prompt, source asset, intelligence provider, render stack, runtime, output, review, evidence state, or authority fingerprint movement without reacquiring evidence",
+    "cross-project Se'kret Bip session reuse",
+    "caching any response that writes, rotates, or clears the founder session"
+  ]
+}

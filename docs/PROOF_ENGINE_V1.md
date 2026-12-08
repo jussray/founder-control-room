@@ -1,0 +1,128 @@
+# Founder Proof Engine V1
+
+## Purpose
+
+The Proof Engine converts provider evidence into a founder-readable launch readiness snapshot. It does not perform deployments, legal approvals, database changes, or merges. It reads sanitized evidence already recorded in `project_events`.
+
+## Endpoint
+
+`GET /dashboard/proof-engine?projectSlug=<slug>`
+
+The route is founder-gated and returns the newest `proof_signal` for each provider and label.
+
+## Event contract
+
+Provider adapters publish a `project_events` row with:
+
+```json
+{
+  "event_type": "proof_signal",
+  "metadata": {
+    "id": "github:main-ci",
+    "provider": "github",
+    "label": "Main branch CI",
+    "status": "verified",
+    "evidence": ["commit:<40-char-sha>", "workflow:<run-id>"],
+    "checkedAt": "2026-08-01T01:00:00.000Z"
+  }
+}
+```
+
+Allowed providers:
+
+- `github`
+- `supabase`
+- `cloudflare`
+- `playwright`
+- `legal`
+
+Allowed statuses:
+
+- `verified`
+- `warning`
+- `blocked`
+- `unknown`
+
+## Scoring
+
+- verified: 1.0
+- warning: 0.5
+- unknown: 0.25
+- blocked: 0
+
+The score is the rounded average across effective current signals. A claimed `verified` signal is downgraded to `blocked` when its evidence is blank, its `checkedAt` is missing/invalid/future-dated, or its verification is older than one hour. A missing signal set is blocked rather than reporting conditional readiness. The event ingestion time is never substituted for the verifier's `checkedAt`.
+
+Launch status:
+
+- `ready`: score is 100 and no blocker exists
+- `conditional`: evidence exists but is incomplete or warning-bearing
+- `blocked`: at least one signal is blocked, a claimed verification fails freshness/evidence checks, or no proof signals exist
+
+A healthy provider connection is not proof that its product surface is launch-ready. For example, an active Supabase project with unresolved security advisor warnings must be represented as `warning` or `blocked`, not `verified`.
+
+## Product design
+
+The Control Room card should show:
+
+1. readiness percentage
+2. overall state
+3. one row per provider
+4. exact evidence references
+5. blocker copy in plain language
+6. evidence freshness
+7. no decorative green state without evidence
+
+Required UI states:
+
+- loading
+- no evidence yet
+- conditional readiness
+- blocked readiness
+- ready
+- provider fetch error
+
+## Provider mapping
+
+### GitHub
+
+Evidence includes exact commit SHA, required workflow conclusions, review state, and merge state.
+
+### Supabase
+
+Evidence includes project health, migration presence, Edge Function deployment, advisor status, and controlled runtime checks. Project health alone is insufficient.
+
+### Cloudflare
+
+Evidence includes exact deployed commit, service name, environment, deployment conclusion, and public route check.
+
+### Playwright
+
+Evidence includes desktop/mobile route coverage, screenshot or trace artifact, tested commit, and conclusion.
+
+### Legal
+
+Evidence includes resolved legal entity/contact fields and retained executed agreements. Repository placeholders or dashboard checkboxes are not proof.
+
+## Rollback
+
+Revert the focused Proof Engine PR. No provider state or database schema is changed by V1.
+
+## Bip launch proof: mandatory criteria
+
+For `sekret-bip`, readiness requires eight distinct proof IDs:
+`github:main-head`, `github:required-checks`, `cloudflare:deployed-version`,
+`playwright:live-version`, `playwright:critical-journeys`,
+`supabase:privacy-acceptance`, `atlassian:release-acceptance`, and
+`atlassian:no-unresolved-blockers`. Each must be fresh, verified, match
+its provider, include one canonical `commit:<sha>` matching the main-head
+signal, and carry a separate evidence reference. Missing or ambiguous proof
+blocks readiness; the score is mandatory coverage. Other projects retain
+generic scoring.
+
+ProjectController emits the GitHub main-head observation after a stable
+provider read. Existing push/workflow-run paths and Bip check-run paths
+trigger reconciliation. This first integration does not infer required-check
+coverage from available runs, or certify deployments, user journeys, privacy
+or Atlassian acceptance. Independent proof producers, source validation
+and material-change notification delivery remain outstanding. No provider
+writes or authorization are granted by these signals.

@@ -1,0 +1,101 @@
+name: Cloudflare + Local Parallel Preflight
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - .node-version
+      - package.json
+      - package-lock.json
+      - wrangler.worker.toml
+      - 'workers/juss-welcome-aliases/**'
+      - scripts/verify-worker-build-root.sh
+      - scripts/test-worker-build-root.sh
+      - public/**
+      - src/**
+      - e2e/**
+      - supabase/migrations/**
+      - scripts/cloudflare-build-evidence*.mjs
+      - packages/evidence-contract/**
+      - scripts/build-pages.mjs
+      - scripts/verify-parallel.mjs
+      - scripts/verify-production-migration-ledger.mjs
+      - .github/workflows/cloudflare-local-preflight.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Verification receipts belong to an immutable candidate head, not merely to a
+# mutable PR number. A second attempt for the same PR must not terminate a valid
+# exact-head run before its receipt is written.
+concurrency:
+  group: cloudflare-local-preflight-${{ github.event.pull_request.number || github.ref }}-${{ github.event.pull_request.head.sha || github.sha }}
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    name: Parallel local parity
+    runs-on: ubuntu-22.04
+    timeout-minutes: 30
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+    steps:
+      - name: Checkout exact head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+
+      - name: Verify exact head
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+
+      - name: Setup supported Node runtime
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version-file: .node-version
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify build evidence and shared receipt contract
+        run: |
+          npm run verify:cloudflare-build-evidence
+          npm --prefix packages/evidence-contract test
+
+      - name: Verify alias Worker build root at the exact checkout
+        run: |
+          bash scripts/test-worker-build-root.sh
+          bash scripts/verify-worker-build-root.sh "$EXPECTED_HEAD_SHA" /workers/juss-welcome-aliases wrangler.jsonc worker.mjs alias.node-test.mjs
+
+      - name: Test and bundle the alias Worker without uploading
+        env:
+          WRANGLER_SEND_METRICS: "false"
+        run: |
+          node --test workers/juss-welcome-aliases/alias.node-test.mjs
+          ./node_modules/.bin/wrangler deploy --dry-run \
+            --config workers/juss-welcome-aliases/wrangler.jsonc \
+            --outdir "$RUNNER_TEMP/juss-welcome-aliases-dry-run"
+
+      - name: Build Cloudflare Pages output
+        run: npm run build:pages
+
+      - name: Install Chromium for Playwright
+        run: npx playwright install --with-deps chromium
+
+      - name: Run local-parity verification
+        run: npm run verify:parallel
+
+      - name: Upload verification receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: parallel-verify-${{ github.run_id }}-${{ github.run_attempt }}
+          path: test-results/parallel-verify-result.json
+          if-no-files-found: warn
+          retention-days: 30

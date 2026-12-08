@@ -1,0 +1,463 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Founder Control Room · GitHub Workspace</title>
+  <style>
+    :root { color-scheme: dark; --bg:#070d18; --panel:#111b2d; --line:#253755; --text:#edf4ff; --muted:#9eb1ce; --ok:#74f0a7; --warn:#ffd166; --danger:#ff6b7a; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; background:radial-gradient(circle at top left, #223d6b, var(--bg) 52rem); color:var(--text); }
+    main { max-width:1220px; margin:0 auto; padding:2rem; }
+    header { display:flex; justify-content:space-between; gap:1rem; align-items:center; margin-bottom:1.5rem; }
+    h1 { margin:0; font-size:clamp(2rem, 6vw, 4.25rem); letter-spacing:-0.05em; }
+    h2, h3 { margin-top:0; }
+    a { color:#9cc9ff; }
+    button { border:1px solid var(--line); background:#152743; color:var(--text); border-radius:999px; padding:0.6rem 0.9rem; cursor:pointer; }
+    button.primary { background:#1d4ed8; }
+    input, textarea { width:100%; border:1px solid var(--line); border-radius:12px; background:#0b1527; color:var(--text); padding:0.7rem; }
+    textarea.code { min-height:520px; font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; font-size:0.9rem; line-height:1.45; }
+    label { display:block; color:var(--muted); font-size:0.85rem; margin:0.65rem 0 0.25rem; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(280px, 1fr)); gap:1rem; }
+    .panel, .card { border:1px solid var(--line); background:color-mix(in srgb, var(--panel), transparent 4%); border-radius:18px; padding:1rem; box-shadow:0 24px 80px rgba(0,0,0,0.22); }
+    .muted { color:var(--muted); }
+    .mono { font-family:ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+    .toolbar { display:flex; gap:0.75rem; flex-wrap:wrap; align-items:center; }
+    .stack { display:flex; flex-direction:column; gap:0.75rem; }
+    .badge { display:inline-flex; align-items:center; border:1px solid var(--line); border-radius:999px; padding:0.2rem 0.5rem; font-size:0.75rem; margin-right:0.35rem; color:var(--muted); }
+    .ok { color:var(--ok); }
+    .warn { color:var(--warn); }
+    .danger { color:var(--danger); }
+    .error { color:var(--danger); white-space:pre-wrap; }
+    .file-row { text-align:left; width:100%; border-radius:12px; justify-content:flex-start; }
+    .workspace-links { display:flex; flex-wrap:wrap; gap:0.75rem; margin:1rem 0; }
+    .workspace-links a { border:1px solid var(--line); border-radius:999px; padding:0.55rem 0.85rem; text-decoration:none; }
+    .read-gate { border-left:3px solid var(--warn); padding-left:0.85rem; }
+    .terminal-output { min-height:5rem; overflow-wrap:anywhere; }
+    button:disabled { opacity:0.5; cursor:not-allowed; }
+    @media (max-width: 640px) { main { padding:1rem; } header { flex-direction:column; align-items:stretch; } textarea.code { min-height:340px; } }
+    pre { white-space:pre-wrap; background:#07111f; border:1px solid var(--line); border-radius:14px; padding:1rem; }
+  </style>
+</head>
+<body>
+  <main>
+    <header>
+      <div>
+        <p class="muted">Founder Control Room</p>
+        <h1>GitHub Workspace</h1>
+        <p class="muted">Read files, edit mission branches, and write patches through founder-gated repository routes.</p>
+        <nav class="workspace-links" aria-label="Development workbench links"><a href="#workspace-editor">Edit source</a><a href="#workspace-terminal">Terminal</a><a href="/control-room/command-bridge.html">Command Bridge</a><a href="/control-room/?tab=missions">Mission proofs</a></nav>
+      </div>
+      <div class="toolbar">
+        <a href="/control-room/"><button type="button">Back to Control Room</button></a>
+        <button id="refresh-projects" type="button">Refresh projects</button>
+      </div>
+    </header>
+
+    <section class="panel">
+      <h2>Workspace controls</h2>
+      <p class="muted">Reads can target any ref. Writes go only through <span class="mono">POST /approvals/:missionId/patch</span>, which commits to that mission's sandbox branch.</p>
+      <div class="grid">
+        <div>
+          <label>Project slug</label>
+          <input id="project-slug" value="founder-control-room" />
+        </div>
+        <div>
+          <label>Read ref</label>
+          <input id="read-ref" placeholder="main or mission branch" />
+        </div>
+        <div>
+          <label>Folder path</label>
+          <input id="folder-path" placeholder="src/http/routes" />
+        </div>
+      </div>
+      <div class="toolbar" style="margin-top:0.75rem">
+        <button id="load-project" class="primary" type="button">Load project</button>
+        <button id="browse-files" type="button">Browse files</button>
+        <button id="scan-prepare-repair" type="button">Scan &amp; prepare repair</button>
+      </div>
+    </section>
+
+    <section class="panel" aria-labelledby="repair-handoff-title" style="margin-top:1rem">
+      <h2 id="repair-handoff-title">Repair handoff</h2>
+      <p class="muted">Scan the selected registered project’s default branch, read back its exact verification run and reserve a proposal for its open findings. No branch edit or live deployment is authorized by the reservation.</p>
+      <pre id="repair-handoff-result" role="status" aria-live="polite">No repair mission requested.</pre>
+      <details style="margin-top:1rem">
+        <summary>Stage an exact repair locally</summary>
+        <p class="muted">Use a previously authorized mission branch and its exact commit. Enter one reviewed source replacement. Staging does not execute tests or write to GitHub. The existing mission writer independently checks source and authority.</p>
+        <label for="stage-branch">Mission branch</label><input id="stage-branch" autocomplete="off">
+        <label for="stage-sha">Exact mission HEAD SHA</label><input id="stage-sha" maxlength="40" autocomplete="off">
+        <label for="stage-find">Exact existing fragment</label><textarea id="stage-find" rows="3" maxlength="16384"></textarea>
+        <label for="stage-replace">Reviewed replacement</label><textarea id="stage-replace" rows="3" maxlength="16384"></textarea>
+        <div class="toolbar" style="margin-top:.75rem"><button type="button" id="stage-repair">Generate local candidate</button><button type="button" id="submit-staged-repair" disabled>Submit staged candidate to mission branch</button></div>
+        <pre id="stage-receipt" role="status" aria-live="polite">No local candidate.</pre>
+        <p class="muted">Candidate source appears in the existing editor. Review it before submitting. Independent CI, approval, deployment and live verification remain separate.</p>
+      </details>
+      <a href="/control-room/?tab=missions">Open mission approvals and proof</a>
+    </section>
+
+    <div class="grid" style="margin-top:1rem">
+      <section class="panel">
+        <h2>Files</h2>
+        <div id="file-list" class="stack"><p class="muted">Load a project, then browse a folder.</p></div>
+      </section>
+
+      <section class="panel" id="workspace-editor">
+        <h2>Editor</h2>
+        <label>File path</label>
+        <input id="file-path" placeholder="src/http/routes/projects.ts" />
+        <div class="toolbar" style="margin-top:0.75rem">
+          <button id="read-file" type="button">Read file</button>
+          <button id="mark-new-file" type="button">New file</button>
+        </div>
+        <label>Content</label>
+        <textarea id="file-content" class="code" spellcheck="false"></textarea>
+      </section>
+    </div>
+
+    <section class="panel" style="margin-top:1rem">
+      <h2>Write patch to GitHub</h2>
+      <p class="muted">This does not push to main. It commits to the selected mission branch and re-pins the mission expected head SHA for proof gates.</p>
+      <div class="grid">
+        <div>
+          <label>Mission ID</label>
+          <input id="mission-id" placeholder="mission uuid" />
+        </div>
+        <div>
+          <label>Commit message</label>
+          <input id="commit-message" value="Edit file from Founder GitHub Workspace" />
+        </div>
+      </div>
+      <div class="toolbar" style="margin-top:0.75rem">
+        <button id="commit-patch" class="primary" type="button">Commit patch to mission branch</button>
+      </div>
+      <pre id="result">No write yet.</pre>
+    </section>
+
+    <section class="panel" id="workspace-terminal" style="margin-top:1rem">
+      <h2>Guarded project terminal</h2>
+      <p class="muted read-gate">Read-only Git observations only: <span class="mono">git.head</span>, <span class="mono">git.status</span>, and <span class="mono">git.diff-stat</span>. Commands require a registered project, an authorized mission, and an exact commit SHA. Terminal execution is disabled by default and is loopback-restricted; builds, installs, Playwright runs, and deployments require a separately approved L99 sandbox.</p>
+      <div class="toolbar">
+        <button id="load-terminal-commands" type="button">Load permitted Git reads</button>
+        <a href="/control-room/?tab=terminal">Open full terminal controls</a>
+        <a href="/control-room/command-bridge.html">Open Command Bridge</a>
+      </div>
+      <form id="terminal-read-form" class="stack" style="margin-top:0.75rem">
+        <label for="terminal-command">Allowlisted command</label>
+        <select id="terminal-command" required disabled>
+          <option value="">Load commands first</option>
+        </select>
+        <div class="grid">
+          <div><label for="terminal-mission-id">Mission ID</label><input id="terminal-mission-id" placeholder="Exact FCR mission UUID" required /></div>
+          <div><label for="terminal-head">Expected HEAD SHA</label><input id="terminal-head" class="mono" placeholder="40-character Git SHA" minlength="40" maxlength="40" pattern="[a-fA-F0-9]{40}" required /></div>
+        </div>
+        <div class="toolbar"><button id="run-terminal-read" class="primary" type="submit" disabled>Run selected Git read</button></div>
+      </form>
+      <p id="terminal-status" class="muted" role="status">Not connected. Load the approved read commands to probe the guarded terminal.</p>
+      <pre class="terminal-output" id="terminal-output" aria-label="Terminal read receipt">No commands executed.</pre>
+    </section>
+  </main>
+
+  <script>
+    const nodes = {
+      projectSlug: document.getElementById('project-slug'),
+      readRef: document.getElementById('read-ref'),
+      folderPath: document.getElementById('folder-path'),
+      fileList: document.getElementById('file-list'),
+      filePath: document.getElementById('file-path'),
+      fileContent: document.getElementById('file-content'),
+      missionId: document.getElementById('mission-id'),
+      commitMessage: document.getElementById('commit-message'),
+      result: document.getElementById('result'),
+      terminalMissionId: document.getElementById('terminal-mission-id'),
+      terminalHead: document.getElementById('terminal-head'),
+      terminalCommand: document.getElementById('terminal-command'),
+      terminalStatus: document.getElementById('terminal-status'),
+      terminalOutput: document.getElementById('terminal-output'),
+    };
+
+    function escapeHtml(value) {
+      return String(value ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+    }
+
+    async function api(path, opts = {}) {
+      const headers = { 'Content-Type':'application/json', ...(opts.headers || {}) };
+      const res = await fetch(path, { ...opts, credentials: 'same-origin', headers });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) throw new Error(body?.error || `Request failed (${res.status})`);
+      return body;
+    }
+
+    async function guarded(action) {
+      try { await action(); }
+      catch (error) { nodes.result.textContent = error instanceof Error ? error.message : String(error); }
+    }
+
+    function queryForFiles() {
+      const q = new URLSearchParams();
+      if (nodes.readRef.value.trim()) q.set('ref', nodes.readRef.value.trim());
+      if (nodes.folderPath.value.trim()) q.set('path', nodes.folderPath.value.trim());
+      return q.toString();
+    }
+
+    async function loadProject() {
+      const slug = encodeURIComponent(nodes.projectSlug.value.trim());
+      const data = await api(`/projects/${slug}`);
+      nodes.result.textContent = JSON.stringify({ project: data.project, live: data.live, liveError: data.liveError }, null, 2);
+      if (!nodes.readRef.value.trim() && data.live?.defaultBranch) nodes.readRef.value = data.live.defaultBranch;
+    }
+
+    async function browseFiles() {
+      const slug = encodeURIComponent(nodes.projectSlug.value.trim());
+      const data = await api(`/projects/${slug}/files?${queryForFiles()}`);
+      nodes.readRef.value = data.ref || nodes.readRef.value;
+      nodes.folderPath.value = data.path || nodes.folderPath.value;
+      const entries = data.entries || [];
+      nodes.fileList.innerHTML = entries.length === 0 ? '<p class="muted">No files here.</p>' : entries.map((entry) => `
+        <button type="button" class="file-row" data-path="${escapeHtml(entry.path)}" data-type="${escapeHtml(entry.type)}">
+          <span class="badge ${entry.type === 'dir' ? 'warn' : 'ok'}">${escapeHtml(entry.type)}</span>${escapeHtml(entry.path)}
+        </button>
+      `).join('');
+      nodes.fileList.querySelectorAll('.file-row').forEach((button) => {
+        button.addEventListener('click', () => {
+          if (button.dataset.type === 'dir') {
+            nodes.folderPath.value = button.dataset.path;
+            guarded(browseFiles);
+          } else {
+            nodes.filePath.value = button.dataset.path;
+            guarded(readFile);
+          }
+        });
+      });
+    }
+
+    async function readFile() {
+      const slug = encodeURIComponent(nodes.projectSlug.value.trim());
+      const q = new URLSearchParams({ path: nodes.filePath.value.trim() });
+      if (nodes.readRef.value.trim()) q.set('ref', nodes.readRef.value.trim());
+      const data = await api(`/projects/${slug}/file?${q.toString()}`);
+      nodes.readRef.value = data.ref || nodes.readRef.value;
+      nodes.filePath.value = data.path || nodes.filePath.value;
+      nodes.fileContent.value = data.content || '';
+      nodes.result.textContent = `Loaded ${data.path}@${data.ref}`;
+    }
+
+    // One stable key per proposal. A network retry must never create a second
+    // GitHub commit because an HTTP response was lost. Content is held in RAM
+    // only; no source code, mission key, or approval is persisted in storage.
+    let pendingPatch = null;
+    let patchInFlight = false;
+
+    async function commitPatch() {
+      if (patchInFlight) return;
+      const missionId = nodes.missionId.value.trim();
+      const path = nodes.filePath.value.trim();
+      const message = nodes.commitMessage.value.trim();
+      if (!missionId || !path || !message) throw new Error('missionId, file path, and commit message are required.');
+      const changes = [{ path, content: nodes.fileContent.value }];
+      const signature = JSON.stringify({ projectSlug: nodes.projectSlug.value.trim(), missionId, message, changes });
+      if (pendingPatch?.signature !== signature) {
+        if (!globalThis.crypto?.randomUUID) throw new Error('Secure browser UUID generation is unavailable. No patch was submitted.');
+        pendingPatch = { signature, idempotencyKey: crypto.randomUUID() };
+      }
+      const idempotencyKey = pendingPatch.idempotencyKey;
+      const button = document.getElementById('commit-patch');
+      patchInFlight = true;
+      button.disabled = true;
+      nodes.result.textContent = 'Requesting a mission-branch commit. Do not resubmit until its receipt is known.';
+      try {
+        const data = await api(`/approvals/${encodeURIComponent(missionId)}/patch`, {
+          method: 'POST',
+          body: JSON.stringify({ idempotencyKey, message, changes }),
+        });
+        nodes.result.textContent = JSON.stringify(data, null, 2);
+        const receipt = data.result && typeof data.result === 'object' ? data.result : data;
+        if (typeof receipt.commitSha === 'string' && /^[0-9a-f]{40}$/i.test(receipt.commitSha)) {
+          nodes.readRef.value = receipt.branch || nodes.readRef.value;
+          nodes.terminalHead.value = receipt.commitSha.toLowerCase();
+          resetTerminalRead();
+        }
+        // Retain the key for an identical subsequent click; backend replay
+        // will return the prior result, not create a duplicate commit.
+      } finally {
+        patchInFlight = false;
+        button.disabled = false;
+      }
+    }
+
+
+    // The workspace is project-scoped; never derive execution authority from URL parameters.
+    // A deep link selects a workspace only, not a mission approval or executable command.
+    const workspaceParams = new URLSearchParams(window.location.search);
+    const linkedProject = workspaceParams.get('project') || '';
+    if (/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(linkedProject)) nodes.projectSlug.value = linkedProject;
+    const linkedRef = workspaceParams.get('ref') || '';
+    if (/^[a-zA-Z0-9_./-]{1,160}$/.test(linkedRef) && !linkedRef.includes('..')) nodes.readRef.value = linkedRef;
+
+    function resetTerminalRead() {
+      nodes.terminalCommand.replaceChildren(new Option('Load commands first', ''));
+      nodes.terminalCommand.disabled = true;
+      document.getElementById('run-terminal-read').disabled = true;
+      nodes.terminalOutput.textContent = 'No commands executed.';
+      nodes.terminalStatus.textContent = 'Not connected. Load commands for this project.';
+    }
+
+    async function loadTerminalCommands() {
+      const slug = nodes.projectSlug.value.trim();
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error('Choose a registered project slug.');
+      resetTerminalRead();
+      const data = await api(`/terminal/${encodeURIComponent(slug)}/commands`);
+      // Defense in depth: only render commands the server declares to be read-only.
+      const commands = (Array.isArray(data.commands) ? data.commands : []).filter(
+        (cmd) => cmd && cmd.risk === 'read' && typeof cmd.id === 'string',
+      );
+      nodes.terminalCommand.replaceChildren(
+        new Option(commands.length ? 'Choose a Git read' : 'No approved Git reads', ''),
+        ...commands.map((cmd) => new Option(cmd.label || cmd.id, cmd.id)),
+      );
+      nodes.terminalCommand.disabled = commands.length === 0;
+      document.getElementById('run-terminal-read').disabled = commands.length === 0;
+      nodes.terminalStatus.textContent = commands.length
+        ? `Available: ${commands.length} read-only commands. No execution has occurred.`
+        : 'No commands available for this project.';
+    }
+
+    async function runTerminalRead(event) {
+      event.preventDefault();
+      const slug = nodes.projectSlug.value.trim();
+      const commandId = nodes.terminalCommand.value;
+      const missionId = nodes.terminalMissionId.value.trim();
+      const expectedCommitSha = nodes.terminalHead.value.trim().toLowerCase();
+      if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(slug)) throw new Error('Choose a registered project slug.');
+      if (!commandId || !missionId || !/^[a-f0-9]{40}$/.test(expectedCommitSha))
+        throw new Error('Choose an allowlisted read, a mission ID, and the exact 40-character HEAD SHA.');
+      nodes.terminalStatus.textContent = 'Requesting read-only command from FCR guard…';
+      const data = await api(`/terminal/${encodeURIComponent(slug)}/run`, {
+        method: 'POST',
+        body: JSON.stringify({commandId, missionId, expectedCommitSha, confirmWrite: false}),
+      });
+      nodes.terminalOutput.textContent = JSON.stringify(data, null, 2);
+      nodes.terminalStatus.textContent = 'Terminal response received. Inspect its status and observed SHA; do not count this as a build or browser proof.';
+    }
+
+    document.getElementById('load-terminal-commands').addEventListener('click', () => {
+      guarded(async () => {
+        try { await loadTerminalCommands(); }
+        catch (error) {
+          nodes.terminalStatus.textContent = error instanceof Error ? error.message : String(error);
+          throw error;
+        }
+      });
+    });
+    document.getElementById('terminal-read-form').addEventListener('submit', (event) => {
+      event.preventDefault();
+      guarded(async () => {
+        try { await runTerminalRead(event); }
+        catch (error) {
+          nodes.terminalStatus.textContent = error instanceof Error ? error.message : String(error);
+          throw error;
+        }
+      });
+    });
+    nodes.projectSlug.addEventListener('input', resetTerminalRead);
+    if (/^[a-f0-9]{40}$/i.test(nodes.readRef.value)) nodes.terminalHead.value = nodes.readRef.value.toLowerCase();
+
+    document.getElementById('scan-prepare-repair').addEventListener('click', async () => {
+      const button = document.getElementById('scan-prepare-repair');
+      const output = document.getElementById('repair-handoff-result');
+      const slug = nodes.projectSlug.value.trim();
+      if (button.disabled) return;
+      button.disabled = true;
+      nodes.projectSlug.disabled = true;
+      output.textContent = 'Scanning the registered repository and checking current repair evidence…';
+      try {
+        const { scanAndReserveRepair } = await import('./repair-handoff.mjs');
+        const receipt = await scanAndReserveRepair(api, slug, () => nodes.projectSlug.value.trim() === slug);
+        output.textContent = JSON.stringify(receipt, null, 2) + '\n' + (receipt.state === 'proposal_reserved'
+          ? 'Open mission approvals to authorize a sandbox branch. Local tests and live proof are separate required steps.'
+          : 'No new repair mission was reserved. Inspect the current evidence before proceeding.');
+      } catch (error) {
+        output.textContent = 'Repair handoff blocked: ' + (error instanceof Error ? error.message : String(error));
+      } finally {
+        button.disabled = false;
+        nodes.projectSlug.disabled = false;
+      }
+    });
+    let stagedRepair = null;
+    let stageBusy = false;
+    const stageSubmit = document.getElementById('submit-staged-repair');
+    const stageReceipt = document.getElementById('stage-receipt');
+    const stageButton = document.getElementById('stage-repair');
+    function stageSelection() {
+      return {
+        slug:nodes.projectSlug.value.trim(), missionId:nodes.missionId.value.trim(),
+        path:nodes.filePath.value.trim(), branch:document.getElementById('stage-branch').value.trim(),
+        sourceSha:document.getElementById('stage-sha').value.trim().toLowerCase(),
+        find:document.getElementById('stage-find').value,
+        replacement:document.getElementById('stage-replace').value,
+        message:nodes.commitMessage.value.trim(),
+      };
+    }
+    document.getElementById('stage-repair').addEventListener('click', async () => {
+      if (stageBusy || patchInFlight) return;
+      stageBusy = true; stageButton.disabled = true; stageSubmit.disabled = true; stagedRepair = null;
+      const selection = stageSelection();
+      const matches = () => JSON.stringify(stageSelection()) === JSON.stringify(selection);
+      stageReceipt.textContent = 'Reading exact source for local staging…';
+      try {
+        if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(selection.slug) ||
+            !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(selection.missionId) ||
+            !/^[a-f0-9]{40}$/.test(selection.sourceSha) || !selection.message) throw new Error('Select a registered project, mission, exact SHA, file and commit message.');
+        const projectPath = '/projects/' + encodeURIComponent(selection.slug);
+        const data = await api(projectPath);
+        if (data?.project?.slug !== selection.slug || data.project.repo_provider !== 'github') throw new Error('Registered GitHub project required.');
+        const file = await api(projectPath + '/file?' + new URLSearchParams({path:selection.path,ref:selection.sourceSha}));
+        if (file.ref !== selection.sourceSha || file.path !== selection.path || typeof file.content !== 'string' || !matches()) throw new Error('Source identity or selection changed.');
+        const { stageExactRepair } = await import('./staged-repair.mjs');
+        const candidate = await stageExactRepair({...selection,repository:data.project.repo_identifier,content:file.content});
+        if (!matches()) throw new Error('Selection changed during staging.');
+        if (!globalThis.crypto?.randomUUID) throw new Error('Secure idempotency key unavailable.');
+        stagedRepair = {selection,candidate,idempotencyKey:crypto.randomUUID()};
+        nodes.fileContent.value = candidate.changes[0].content;
+        stageReceipt.textContent = JSON.stringify(candidate.stagedWorkspaceReceipt,null,2);
+        stageSubmit.disabled = false;
+      } catch (error) { stageReceipt.textContent = 'Staging blocked: ' + error.message; }
+      finally { stageBusy = false; stageButton.disabled = false; }
+    });
+    stageSubmit.addEventListener('click', async () => {
+      if (!stagedRepair || stageBusy || patchInFlight) return;
+      const {selection,candidate,idempotencyKey} = stagedRepair;
+      if (JSON.stringify(stageSelection()) !== JSON.stringify(selection) || nodes.fileContent.value !== candidate.changes[0].content) {
+        stageReceipt.textContent = 'Candidate changed. Generate a fresh candidate.'; stageSubmit.disabled = true; return;
+      }
+      stageBusy = true; stageButton.disabled = true; stageSubmit.disabled = true;
+      const manualButton = document.getElementById('commit-patch');
+      manualButton.disabled = true; patchInFlight = true;
+      try {
+        const response = await api('/approvals/' + encodeURIComponent(selection.missionId) + '/patch', {
+          method:'POST',body:JSON.stringify({...candidate,idempotencyKey,message:selection.message}),
+        });
+        // Keep the same idempotency key if independent readback fails.
+        const { verifyRepairCommit } = await import('./staged-repair.mjs');
+        const proof = await verifyRepairCommit(api, selection, candidate, response);
+        stageReceipt.textContent = JSON.stringify({...response,sourceProof:proof},null,2);
+        nodes.readRef.value = proof.branch;
+        nodes.terminalHead.value = proof.commitSha;
+        resetTerminalRead();
+        stagedRepair = null;
+      } catch (error) { stageReceipt.textContent = 'Submission unresolved: ' + error.message + ' — inspect mission evidence before retrying.'; }
+      finally { stageBusy = false; stageButton.disabled = false; manualButton.disabled = false; patchInFlight = false; stageSubmit.disabled = !stagedRepair; }
+    });
+
+    document.getElementById('load-project').addEventListener('click', () => guarded(loadProject));
+    document.getElementById('browse-files').addEventListener('click', () => guarded(browseFiles));
+    document.getElementById('read-file').addEventListener('click', () => guarded(readFile));
+    document.getElementById('mark-new-file').addEventListener('click', () => {
+      nodes.fileContent.value = '';
+      nodes.result.textContent = 'New file mode: enter a repo-relative path and content, then commit to a mission branch.';
+    });
+    document.getElementById('commit-patch').addEventListener('click', () => guarded(commitPatch));
+    document.getElementById('refresh-projects').addEventListener('click', () => guarded(loadProject));
+  </script>
+</body>
+</html>

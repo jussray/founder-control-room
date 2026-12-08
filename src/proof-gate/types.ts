@@ -1,24 +1,39 @@
-/**
- * Proof Gate — type contracts.
- *
- * The proof gate enforces the rule from chief-ai-machine CLAUDE.md:
- * "Never report 'all good' when only one happy-path click was tested."
- *
- * It sits between any material action (merge, deploy, rollback, schema change)
- * and the Approval Engine.  An action cannot be approved until a ProofGateResult
- * with status "pass" has been recorded against the same mission + gateId.
- */
-
 export type ProofStatus = 'pass' | 'fail' | 'skipped';
 
-/**
- * The IDs that require explicit founder approval AND a passing proof gate
- * before execution.  Must stay in sync with the `action` column on `approvals`.
- */
-export const APPROVAL_GATE_IDS = [
+export interface ProofEvidence {
+  filesChanged: string[];
+  behaviorChanged: string;
+  checksRun: string[];
+  /** Caller-reported failures. Empty means the submitted checks passed. */
+  failures: string[];
+  securityImpact: string;
+  deploymentImpact: string;
+  rollbackPath: string;
+  unresolvedRisks: string[];
+  /** Required by the close-issue gate. Use owner/repository#number or a canonical issue URL. */
+  issueReference?: string;
+  /** Required by the close-issue gate. State what was resolved without overstating proof. */
+  resolution?: string;
+  /** Required by the close-issue gate. Use "none" only when no follow-up gate remains. */
+  nextGate?: string;
+}
+
+export interface ProofGateResult {
+  status: ProofStatus;
+  /** Complete list of caller-reported and gate-detected failures. */
+  allFailures: string[];
+  /** Raw evidence submitted to the gate. */
+  evidence: ProofEvidence;
+  timestamp: string;
+  gateId: string;
+  approvedBy?: string;
+}
+
+export const APPROVAL_GATES = [
   'merge',
   'deploy',
   'rollback',
+  'close-issue',
   'billing-change',
   'auth-change',
   'secrets-change',
@@ -26,43 +41,8 @@ export const APPROVAL_GATE_IDS = [
   'dns-change',
 ] as const;
 
-export type ApprovalGateId = (typeof APPROVAL_GATE_IDS)[number];
+export type ApprovalGateId = typeof APPROVAL_GATES[number];
 
-export function isApprovalGate(id: string): id is ApprovalGateId {
-  return APPROVAL_GATE_IDS.includes(id as ApprovalGateId);
-}
-
-/**
- * Evidence the caller must supply.  Every field is required so the gate
- * cannot be trivially bypassed by omission.
- */
-export interface ProofEvidence {
-  /** List of files added / modified / deleted in this change. */
-  filesChanged: string[];
-  /** One-sentence description of what behaviour changed and why. */
-  behaviorChanged: string;
-  /** CLI commands or test suites that were actually executed, e.g. ["tsc --noEmit", "vitest run"]. */
-  checksRun: string[];
-  /** Any checks that failed.  Empty array = all passed. */
-  failures: string[];
-  /** Narrative of security surface affected, or "none". */
-  securityImpact: string;
-  /** Narrative of deployment dependencies or ordering constraints, or "none". */
-  deploymentImpact: string;
-  /** Exact steps to undo this change if something goes wrong. */
-  rollbackPath: string;
-  /** Risks that are known but not yet resolved.  Empty = none. */
-  unresolvedRisks: string[];
-}
-
-export interface ProofGateResult {
-  status: ProofStatus;
-  /** All failures — both those from the caller's own `evidence.failures` and those detected by the gate. */
-  allFailures: string[];
-  evidence: ProofEvidence;
-  timestamp: string;
-  /** Matches the `action` column on `approvals`, e.g. "merge", "deploy". */
-  gateId: string;
-  /** Free-form reference — e.g. "founder — approved 2026-07-11 via Slack". */
-  approvedBy?: string;
+export function isApprovalGate(gateId: string): gateId is ApprovalGateId {
+  return (APPROVAL_GATES as readonly string[]).includes(gateId);
 }

@@ -1,115 +1,139 @@
 /**
- * cf-entry.ts — Cloudflare Workers entry point
+ * Cloudflare Workers entry point.
  *
- * Wraps the existing Express app using nodejs_compat so no routes need
- * to change. Secrets arrive via Workers env bindings instead of process.env.
- *
- * To deploy:  npm run deploy
- * To dev:     npm run cf:dev
+ * Express runs behind Cloudflare's supported Node HTTP server adapter. The
+ * scheduled handler shares the same Worker entry point and lazily loads the
+ * reconciliation loop only when a cron event arrives. Each cron tick publishes
+ * the exact Cloudflare runtime identity into the durable provider inbox,
+ * enqueues due repository verification, runs reconciliation, lets the
+ * idempotent external-use scheduler claim at most one hourly search-and-email
+ * digest, runs the bounded Juss & Co public-coverage watch when its cadence
+ * is due, runs the hourly AI-provider change watch and opt-in GitHub inbox watch, and sends one founder
+ * portfolio orientation on the eligible Monday cron tick. HTTP routes include
+ * signed provider webhooks and repository
+ * verification pings. The Bip proof ingress stays at the Worker edge because
+ * it needs the private Chief service binding as well as GitHub OIDC verification.
  */
 
-import { createServer } from "../http/server.js";
-import { runReconciler } from "./reconciler.js";
+import { httpServerHandler } from 'cloudflare:node';
+import { env } from 'cloudflare:workers';
+import express from 'express';
+import { createServer as createNodeHttpServer } from 'node:http';
+import type { ExportedHandler } from '@cloudflare/workers-types';
+import { mountFcrCommerceIngress } from '../http/fcrCommerceIngress.js';
+import {
+  BIP_PROOF_INGRESS_PATH,
+  handleBipControlRoomProofIngress,
+} from './bipChiefEvidenceIngress.js';
+import {
+  composeWorkerHandler,
+  validateWorkerEnv,
+  type ControlRoomWorkerEnv,
+} from './handler.js';
+import { assertScheduledTaskResults } from './scheduledTaskResults.js';
 
-// ---------------------------------------------------------------------------
-// Workers env bindings (set via `wrangler secret put`)
-// ---------------------------------------------------------------------------
-export interface Env {
-  SUPABASE_URL: string;
-  SUPABASE_SERVICE_ROLE_KEY: string;
-  SUPABASE_ANON_KEY: string;
-  GITHUB_WEBHOOK_SECRET: string;
-  GITHUB_APP_ID: string;
-  GITHUB_PRIVATE_KEY: string;
-  FOUNDER_ALLOWED_ORIGINS: string;
-  FOUNDER_API_URL: string;
-  NODE_ENV: string;
-}
+export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
-// ---------------------------------------------------------------------------
-// Fetch handler — forward all HTTP traffic to the Express app
-// ---------------------------------------------------------------------------
+validateWorkerEnv(env);
 
-// Cache the app across requests in the same isolate
-let _app: ReturnType<typeof createServer> | null = null;
+const { createServer: createExpressApp } = await import('../http/server.js');
+const app = express();
+// Pass the optional service binding explicitly; do not rely on process.env population.
+app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
+mountFcrCommerceIngress(app);
+app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI }));
+const nodeServer = createNodeHttpServer(app);
+const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
 
-function getApp(env: Env) {
-  if (!_app) {
-    // Inject bindings into process.env so existing Express middleware
-    // (supabaseClient, security.ts, etc.) can read them unchanged.
-    // This is the bridge: Workers env → process.env → existing code.
-    // Once all callers are migrated to accept `env` directly, remove this.
-    process.env.SUPABASE_URL = env.SUPABASE_URL;
-    process.env.SUPABASE_SERVICE_ROLE_KEY = env.SUPABASE_SERVICE_ROLE_KEY;
-    process.env.SUPABASE_ANON_KEY = env.SUPABASE_ANON_KEY;
-    process.env.GITHUB_WEBHOOK_SECRET = env.GITHUB_WEBHOOK_SECRET;
-    process.env.GITHUB_APP_ID = env.GITHUB_APP_ID;
-    process.env.GITHUB_PRIVATE_KEY = env.GITHUB_PRIVATE_KEY;
-    process.env.FOUNDER_ALLOWED_ORIGINS = env.FOUNDER_ALLOWED_ORIGINS;
-    process.env.FOUNDER_API_URL = env.FOUNDER_API_URL;
-    process.env.NODE_ENV = env.NODE_ENV ?? "production";
-    _app = createServer();
-  }
-  return _app;
-}
+const composed = composeWorkerHandler(
+  httpHandler,
+  async () => {
+    const [
+      { runReconcilerCycle },
+      { enqueueDuePortfolioVerification },
+      { runExternalUseHourlyCycle },
+      { runPublicCoverageWatchCycle },
+      { runMondayPortfolioOrientationCycle },
+      { publishCloudflareRuntimeSignal },
+      { runAiProviderChangeWatchCycle },
+      { runConfiguredGithubInboxWatch },
+      { runFounderNotificationDeliveryCycle },
+      { runFirecrawlMonitorCycle },
+      { firecrawlEventStore },
+      { supabase },
+    ] = await Promise.all([
+      import('./reconciler.js'),
+      import('../services/portfolioVerificationScheduler.js'),
+      import('../external-use/service.js'),
+      import('../external-use/publicCoverageService.js'),
+      import('../services/mondayPortfolioOrientation.js'),
+      import('./cloudflareRuntimeSignal.js'),
+      import('../external-use/aiProviderChangeWatchService.js'),
+      import('../lib/githubInboxWatch.js'),
+      import('../services/founderNotificationDelivery.js'),
+      import('../capabilities/firecrawlObservationRun.js'),
+      import('../capabilities/firecrawlEventStore.js'),
+      import('../lib/supabaseClient.js'),
+    ]);
 
-export default {
-  // ----- HTTP handler --------------------------------------------------------
-  async fetch(request: Request, env: Env): Promise<Response> {
-    const app = getApp(env);
-
-    // Convert Workers Request → Node IncomingMessage + ServerResponse
-    // nodejs_compat provides a `fetch`-compatible adapter automatically;
-    // Express handles the rest via its own internal request parsing.
-    return new Promise((resolve) => {
-      const url = new URL(request.url);
-
-      // Build a minimal Node-like req/res pair for Express
-      // (nodejs_compat makes this work without a full Node HTTP server)
-      const nodeReq = Object.assign(request, {
-        url: url.pathname + url.search,
-        method: request.method,
-        headers: Object.fromEntries(request.headers.entries()),
-      });
-
-      const chunks: Uint8Array[] = [];
-      const nodeRes = {
-        statusCode: 200,
-        headers: {} as Record<string, string>,
-        setHeader(name: string, value: string) {
-          this.headers[name.toLowerCase()] = value;
-        },
-        getHeader(name: string) {
-          return this.headers[name.toLowerCase()];
-        },
-        removeHeader(name: string) {
-          delete this.headers[name.toLowerCase()];
-        },
-        write(chunk: Uint8Array | string) {
-          chunks.push(typeof chunk === "string" ? new TextEncoder().encode(chunk) : chunk);
-        },
-        end(chunk?: Uint8Array | string) {
-          if (chunk) this.write(chunk);
-          const body = chunks.length
-            ? new Blob(chunks).stream()
-            : null;
-          resolve(
-            new Response(body, {
-              status: this.statusCode,
-              headers: this.headers,
-            })
-          );
-        },
-      };
-
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      app(nodeReq as any, nodeRes as any);
-    });
+    return {
+      runReconcilerCycle: async () => {
+        await enqueueDuePortfolioVerification();
+        const [
+          reconcilerResult,
+          externalUseResult,
+          publicCoverageResult,
+          mondayOrientationResult,
+          cloudflareRuntimeSignalResult,
+          aiProviderChangeWatchResult,
+          firecrawlMonitorResult,
+          githubInboxWatchResult,
+          founderNotificationResult,
+        ] = await Promise.allSettled([
+          runReconcilerCycle(),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
+          runPublicCoverageWatchCycle(),
+          runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
+          publishCloudflareRuntimeSignal(),
+          runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
+          runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
+          runConfiguredGithubInboxWatch().then((result) => {
+            // Worker runtime observation: only the sanitized watch summary is logged.
+            // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
+            if (result.status !== 'skipped') console.log(JSON.stringify({ task: 'github-inbox-watch', ...result }));
+            if (result.status === 'blocked') throw new Error('github_inbox_watch_blocked:' + result.reason);
+            return result;
+          }),
+          runFounderNotificationDeliveryCycle(),
+        ]);
+        assertScheduledTaskResults([
+          { name: 'reconciler', result: reconcilerResult },
+          { name: 'external-use', result: externalUseResult },
+          { name: 'public-coverage', result: publicCoverageResult },
+          { name: 'monday-portfolio-orientation', result: mondayOrientationResult },
+          { name: 'cloudflare-runtime-signal', result: cloudflareRuntimeSignalResult },
+          { name: 'ai-provider-change-watch', result: aiProviderChangeWatchResult },
+          { name: 'github-inbox-watch', result: githubInboxWatchResult },
+          { name: 'founder-notification-delivery', result: founderNotificationResult },
+          { name: 'firecrawl-monitor', result: firecrawlMonitorResult },
+        ]);
+      },
+    };
   },
+);
 
-  // ----- Scheduled handler (Cron Triggers) -----------------------------------
-  async scheduled(_event: ScheduledEvent, env: Env): Promise<void> {
-    getApp(env); // ensure env is injected before reconciler runs
-    await runReconciler();
+const composedFetch = composed.fetch;
+if (!composedFetch) throw new Error('Cloudflare HTTP handler is missing fetch');
+
+const worker: ExportedHandler<ControlRoomWorkerEnv> = {
+  async fetch(request, workerEnv, ctx) {
+    const url = new URL(request.url);
+    if (url.pathname === BIP_PROOF_INGRESS_PATH) {
+      return handleBipControlRoomProofIngress(request, workerEnv);
+    }
+    return composedFetch.call(composed, request, workerEnv, ctx);
   },
-} satisfies ExportedHandler<Env>;
+  scheduled: composed.scheduled,
+};
+
+export default worker;

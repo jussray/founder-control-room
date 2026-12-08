@@ -1,59 +1,157 @@
-import type { NextFunction, Request, Response } from "express";
-import { supabaseAuth } from "../../lib/supabaseAuthClient.js";
-import { supabase } from "../../lib/supabaseClient.js";
+import type { Session } from '@supabase/supabase-js';
+import type { NextFunction, Request, Response } from 'express';
+import {
+  createSupabaseAuthClient,
+  supabaseAuth,
+} from '../../lib/supabaseAuthClient.js';
+import { supabase } from '../../lib/supabaseClient.js';
+import {
+  bearerToken,
+  readFounderSession,
+  rotateFounderSession,
+} from '../../auth/founderSession.js';
 
 export interface FounderRequest extends Request {
   founder?: { email: string; userId: string };
 }
 
+export interface AuthenticatedIdentity {
+  email: string;
+  userId: string;
+}
+
+export function authenticatedIdentity(user: unknown): AuthenticatedIdentity | null {
+  if (!user || typeof user !== 'object' || Array.isArray(user)) return null;
+  const record = user as Record<string, unknown>;
+  const email = typeof record.email === 'string'
+    ? record.email.trim().toLowerCase()
+    : '';
+  const userId = typeof record.id === 'string' ? record.id.trim() : '';
+  // Founder identity requires Supabase-confirmed ownership, not just a typed address.
+  const confirmed = typeof record.email_confirmed_at === 'string' && record.email_confirmed_at.length > 0;
+  return email && userId && confirmed ? { email, userId } : null;
+}
+
+export async function founderAllowlisted(identity: AuthenticatedIdentity): Promise<'allowed' | 'denied' | 'error'> {
+  const { data: allowRow, error: allowError } = await supabase
+    .from('founder_users')
+    .select('user_id')
+    .eq('email', identity.email)
+    .eq('user_id', identity.userId)
+    .maybeSingle();
+
+  if (allowError) return 'error';
+  return allowRow?.user_id === identity.userId ? 'allowed' : 'denied';
+}
+
 /**
- * L99: "Read project" is allowed during discussion, but "discussion" still
- * means the founder, not the public internet. Every route behind this
- * middleware requires:
- *   1. A valid Supabase session JWT (proves the magic-link sign-in happened)
- *   2. That JWT's email being present in `founder_users` (checked with the
- *      service-role client, since founder_users has no anon/authenticated
- *      policy — the allowlist itself is never client-readable).
+ * Founder authorization has two independent gates:
  *
- * This is deliberately redundant with the RLS `founder_full_access` policy:
- * this middleware guards the HTTP route, RLS guards the row, in case some
- * future code path ever queries the DB directly with a user session token
- * instead of the service role key.
+ * 1. A valid Supabase Auth session, supplied either as a Bearer token for API
+ *    clients or resolved server-side from the opaque HttpOnly Control Room
+ *    browser session capability.
+ * 2. The verified Supabase user ID and email must match the same server-only
+ *    `founder_users` row. An unbound founder email grants no authority.
+ *
+ * Cookie sessions may refresh once with their server-held refresh token. A
+ * successful refresh rotates the opaque browser capability; Bearer sessions
+ * never receive implicit refresh behavior so automated clients remain explicit.
  */
 export async function requireFounder(
   req: FounderRequest,
   res: Response,
-  next: NextFunction
+  next: NextFunction,
 ) {
-  const authHeader = req.headers.authorization;
-  const token = authHeader?.startsWith("Bearer ") ? authHeader.slice(7) : null;
+  const explicitBearer = bearerToken(req);
+  const cookieSession = explicitBearer ? null : await readFounderSession(req);
+  let accessToken = explicitBearer ?? cookieSession?.accessToken ?? null;
 
-  if (!token) {
-    return res.status(401).json({ error: "Missing bearer token" });
+  if (!accessToken) {
+    return res.status(401).json({ error: 'Founder session required' });
   }
 
-  const { data: userData, error: userError } = await supabaseAuth.auth.getUser(
-    token
-  );
-  if (userError || !userData?.user?.email) {
-    return res.status(401).json({ error: "Invalid or expired session" });
+  let { data: userData, error: userError } = await supabaseAuth.auth.getUser(accessToken);
+  let identity = authenticatedIdentity(userData?.user);
+  let refreshedSession: Session | null = null;
+
+  if ((userError || !identity) && cookieSession?.refreshToken) {
+    const requestAuth = createSupabaseAuthClient();
+    const refreshed = await requestAuth.auth.refreshSession({
+      refresh_token: cookieSession.refreshToken,
+    });
+    const refreshedIdentity = authenticatedIdentity(refreshed.data.user);
+
+    if (refreshed.data.session?.access_token && refreshedIdentity) {
+      accessToken = refreshed.data.session.access_token;
+      userData = { user: refreshed.data.user };
+      userError = null;
+      identity = refreshedIdentity;
+      refreshedSession = refreshed.data.session;
+    }
   }
 
-  const email = userData.user.email;
-
-  const { data: allowRow, error: allowError } = await supabase
-    .from("founder_users")
-    .select("email")
-    .eq("email", email)
-    .maybeSingle();
-
-  if (allowError) {
-    return res.status(500).json({ error: "Founder allowlist check failed" });
-  }
-  if (!allowRow) {
-    return res.status(403).json({ error: "Not on the founder allowlist" });
+  if (userError || !identity) {
+    return res.status(401).json({ error: 'Invalid or expired founder session' });
   }
 
-  req.founder = { email, userId: userData.user.id };
+  const allowState = await founderAllowlisted(identity);
+  if (allowState === 'error') {
+    return res.status(500).json({ error: 'Founder allowlist check failed' });
+  }
+  if (allowState === 'denied') {
+    return res.status(403).json({ error: 'Not on the founder allowlist' });
+  }
+
+  if (refreshedSession) {
+    try {
+      await rotateFounderSession(req, res, refreshedSession);
+    } catch {
+      return res.status(503).json({ error: 'Founder browser session rotation failed' });
+    }
+  }
+
+  req.founder = identity;
+  next();
+}
+
+/**
+ * High-consequence interactive founder decisions must authenticate the opaque
+ * browser capability itself. An Authorization bearer header is deliberately
+ * ignored here, so bearer automation cannot borrow a browser session as proof
+ * of a current founder interaction.
+ *
+ * The Supabase access token held in server-side session state must still be
+ * current at decision time. We do not silently refresh it in this path: an
+ * expired interactive identity must return through the normal authenticated UI
+ * flow before it can decide authority.
+ */
+export async function requireInteractiveFounder(
+  req: FounderRequest,
+  res: Response,
+  next: NextFunction,
+) {
+  const cookieSession = await readFounderSession(req);
+  if (!cookieSession) {
+    return res.status(401).json({ error: 'Interactive founder session required' });
+  }
+  if (typeof cookieSession.expiresAt === 'number' && cookieSession.expiresAt <= Math.floor(Date.now() / 1000)) {
+    return res.status(401).json({ error: 'Interactive founder session expired' });
+  }
+
+  const { data: userData, error: userError } = await supabaseAuth.auth.getUser(cookieSession.accessToken);
+  const identity = authenticatedIdentity(userData?.user);
+  if (userError || !identity) {
+    return res.status(401).json({ error: 'Invalid or expired interactive founder session' });
+  }
+
+  const allowState = await founderAllowlisted(identity);
+  if (allowState === 'error') {
+    return res.status(500).json({ error: 'Founder allowlist check failed' });
+  }
+  if (allowState === 'denied') {
+    return res.status(403).json({ error: 'Not on the founder allowlist' });
+  }
+
+  req.founder = identity;
   next();
 }

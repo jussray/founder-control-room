@@ -1,0 +1,18 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "rootDir": ".",
+    "lib": ["ES2022", "DOM"],
+    "noEmit": true,
+    "declaration": false,
+    "sourceMap": false
+  },
+  "include": [
+    "src/design-os/**/*.ts",
+    "src/http/routes/designOs.ts",
+    "src/http/routes/designOs.test.ts",
+    "src/lib/fcrSkillRouter.ts",
+    "src/lib/__tests__/fcrSkillRouter.test.ts",
+    "e2e/design-commands-proof.ts"
+  ]
+}
