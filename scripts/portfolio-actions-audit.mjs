@@ -160,6 +160,13 @@ export async function readInstallationInventory(api, maxPages = MAX_PAGES) {
   throw new Error('INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE');
 }
 
+export function installationCoverageReason(selection, accessible, expectedMinimum) {
+  if (selection === 'selected') return 'INSTALLATION_SELECTED_REPOSITORIES_ONLY';
+  if (selection !== 'all') return 'INSTALLATION_SELECTION_UNVERIFIED';
+  if (accessible < expectedMinimum) return 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY';
+  return null;
+}
+
 // Compare only complete, bound installation observations. Never export private identities.
 export function buildInventoryAwareness(current, previous, priorVerified) {
   const complete = (receipt) => receipt?.discoveryComplete === true &&
@@ -494,6 +501,10 @@ async function rateLimitRegression() {
 
 async function selfTest() {
   await rateLimitRegression();
+  assert.equal(installationCoverageReason('selected', 100, 62), 'INSTALLATION_SELECTED_REPOSITORIES_ONLY');
+  assert.equal(installationCoverageReason('unknown', 62, 62), 'INSTALLATION_SELECTION_UNVERIFIED');
+  assert.equal(installationCoverageReason('all', 61, 62), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 62, 62), null);
   const inventoryRow = (id, extra = {}) => ({
     id, full_name: 'jussray/repo-' + id, private: id % 2 === 0, archived: false, ...extra
   });
@@ -743,6 +754,8 @@ async function main() {
   if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
   const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '62');
+  const selection = ['all', 'selected'].includes(process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION)
+    ? process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION : 'unknown';
   const observedAt = new Date().toISOString();
   const privateAliasKey = randomBytes(32);
   const privateName = (name) => 'private-' + createHmac('sha256', privateAliasKey).update(name).digest('hex').slice(0, 12);
@@ -909,9 +922,10 @@ async function main() {
     }
     const nonArchived = items.filter((r) => !r.archived);
     const needsAttention = nonArchived.filter((r) => r.state !== 'OBSERVED_CHECKS_ONLY' || r.pullTriage?.state !== 'OBSERVED_CHECKS_ONLY');
-    state = accessible < expectedMinimum ? 'INCOMPLETE_COVERAGE'
+    const coverageReason = installationCoverageReason(selection, accessible, expectedMinimum);
+    state = coverageReason ? 'INCOMPLETE_COVERAGE'
       : needsAttention.length > 0 ? 'ATTENTION' : 'OBSERVED_CHECKS_ONLY';
-    reason = accessible < expectedMinimum ? 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY' : '';
+    reason = coverageReason || '';
   } catch (error) {
     reason = error instanceof Error && /^(AUDIT_DID_NOT_PRODUCE_RECEIPT$|PORTFOLIO_|INVALID_|INSTALLATION_|GITHUB_READ_STATUS_|GITHUB_READ_RATE_LIMITED$)/.test(error.message)
       ? error.message : 'PORTFOLIO_AUDIT_UNAVAILABLE';
@@ -926,6 +940,7 @@ async function main() {
     expectedMinimum,
     installationRepositories: accessible,
     providerInventoryTotal,
+    installationSelection: selection,
     discoveryComplete,
     state,
     reason: reason || null,
