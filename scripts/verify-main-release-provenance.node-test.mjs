@@ -814,7 +814,8 @@ test('obsolete main push avoids historical scan while current and manual runs re
         preflight + '\nprintf "scan-started\\n"\n'], {
         encoding: 'utf8',
         env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref,
-          TARGET_SHA: SHA, OBSERVED_MAIN: observed, GITHUB_OUTPUT: output },
+          GITHUB_REPOSITORY: 'jussray/founder-control-room', TARGET_SHA: SHA,
+          OBSERVED_MAIN: observed, GITHUB_OUTPUT: output },
       });
       assert.equal(result.status, status, result.stderr);
       assert.equal(result.stdout.includes('scan-started'), shouldScan);
