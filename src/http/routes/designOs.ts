@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { buildCyberDesignIntake } from "../../design-os/cyberIntake.js";
 import {
   DESIGN_COMMAND_DECK_CONTRACT,
   DESIGN_COMMAND_SHARED_CAPABILITY,
@@ -55,6 +56,7 @@ designOsRouter.get("/", (_req, res) => {
   return res.json({
     summary: buildDesignOsSummary(),
     projects: PORTFOLIO_DESIGN_REGISTRY,
+    cyberIntake: buildCyberDesignIntake(PORTFOLIO_DESIGN_REGISTRY),
     commands: DESIGN_COMMANDS,
     team: PRODUCT_DESIGNER_TEAM,
     commandContract: DESIGN_COMMAND_CONTRACT,
