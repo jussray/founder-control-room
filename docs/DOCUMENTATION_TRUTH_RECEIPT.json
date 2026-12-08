@@ -2135,6 +2135,12 @@
       "claims": [
         "`.env.example` must declare JBH_RECEIPT_INGEST_TOKEN by name only, distinct from the sender-side CONTROL_ROOM_RECEIPT_TOKEN; no credential value belongs in source."
       ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof."
+      ]
     }
   ]
 }
