@@ -139,6 +139,13 @@ describe('repository documentation truth control', () => {
     expect(documentationWorkflow).toContain('scripts/verify-documentation-truth.mjs');
   });
 
+  it('distinguishes missing, oversized, and non-meaningful documentation receipt purposes', () => {
+    expect(documentationVerifier).toContain('MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH = 600');
+    expect(documentationVerifier).toContain('documentation truth receipt purpose is required');
+    expect(documentationVerifier).toContain('documentation truth receipt purpose exceeds 600 characters');
+    expect(documentationVerifier).toContain('documentation truth receipt purpose must contain meaningful narrative');
+  });
+
   it('rejects cosmetic documentation and pathless invariant receipts', () => {
     expect(documentationVerifier).toContain('MINIMUM_MEANINGFUL_DOC_TEXT_LENGTH');
     expect(documentationVerifier).toContain('visibleOutsideHtmlComments');

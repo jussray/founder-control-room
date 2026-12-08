@@ -12,7 +12,13 @@ export const JUSSCO_RULESET_IDS = Object.freeze({
   Production: 26428639,
 });
 const GITHUB_ACTIONS_INTEGRATION_ID = 15368;
-const REQUIRED_REVIEW_COUNT = 1;
+const REQUIRED_REVIEW_COUNT = 0;
+const REQUIRED_SYSTEMATIC_CONTEXTS = [
+  "Independent Review Evidence",
+  "Review Gate Unit Tests",
+  "Juss & Co Site Browser Proof",
+  "Repo Reality / exact-head",
+] as const;
 const EXPECTED_PRODUCTION_REFS = [
   "refs/heads/main",
   "refs/heads/Production",
@@ -120,7 +126,7 @@ export async function preflightJusscoRuleset(input: JusscoRulesetPreflightReques
     rulesetId: input.rulesetId,
   }), "ruleset readback");
   if (readback.id !== input.rulesetId || readback.name !== name ||
-      readback.target !== "branch" || readback.enforcement !== "active") {
+      readback.target !== "branch" || !["active", "disabled", "evaluate"].includes(String(readback.enforcement))) {
     throw new Error("RULESET_IDENTITY_OR_ENFORCEMENT_MISMATCH");
   }
 
@@ -140,9 +146,10 @@ export async function preflightJusscoRuleset(input: JusscoRulesetPreflightReques
 
   const rules = asArray(readback.rules, "ruleset rules");
   const pullRequest = ruleOfType(rules, "pull_request");
-  if (!pullRequest ||
-      asRecord(pullRequest.parameters, "pull request parameters").required_approving_review_count !== REQUIRED_REVIEW_COUNT) {
-    throw new Error("INDEPENDENT_HUMAN_APPROVAL_FLOOR_REQUIRED");
+  if (!pullRequest) throw new Error("PULL_REQUEST_RULE_MISSING");
+  const pullParams = asRecord(pullRequest.parameters, "pull request parameters");
+  if (!Number.isSafeInteger(pullParams.required_approving_review_count)) {
+    throw new Error("NATIVE_APPROVAL_READBACK_INCOMPLETE");
   }
 
   const status = ruleOfType(rules, "required_status_checks");
@@ -167,18 +174,25 @@ export async function preflightJusscoRuleset(input: JusscoRulesetPreflightReques
     : 0;
   const gaps: string[] = [];
   const suggestedReview: string[] = [];
+  if (readback.enforcement !== "active") gaps.push("Ruleset enforcement is not active");
+  if (pullParams.required_approving_review_count !== REQUIRED_REVIEW_COUNT ||
+      pullParams.require_code_owner_review !== false || pullParams.require_last_push_approval !== false) {
+    gaps.push("Align native approvals with founder-selected exact-head auto-merge; no additional human approval");
+  }
+  if (pullParams.required_review_thread_resolution !== true) gaps.push("Require resolved review threads");
+  if (bypass.length > 0) suggestedReview.push("Review existing bypass actors separately; do not silently replace them");
 
   if (name === "Governance") {
     if (statusParams.strict_required_status_checks_policy !== true) {
       gaps.push("Enable strict required-status freshness");
     }
-    const gateCheck = asArray(statusParams.required_status_checks, "required checks")
-      .some((check) => {
+    for (const context of REQUIRED_SYSTEMATIC_CONTEXTS) {
+      const gateCheck = asArray(statusParams.required_status_checks, "required checks").some((check) => {
         const c = asRecord(check, "required check");
-        return c.context === "Review Gate Unit Tests" &&
-          c.integration_id === GITHUB_ACTIONS_INTEGRATION_ID;
+        return c.context === context && c.integration_id === GITHUB_ACTIONS_INTEGRATION_ID;
       });
-    if (!gateCheck) gaps.push("Bind Review Gate Unit Tests to verified GitHub Actions producer 15368");
+      if (!gateCheck) gaps.push("Bind " + context + " to verified GitHub Actions producer 15368");
+    }
     if (!ruleOfType(rules, "non_fast_forward")) {
       gaps.push("Preserve or enable force-push prevention");
     }
@@ -189,7 +203,6 @@ export async function preflightJusscoRuleset(input: JusscoRulesetPreflightReques
     }
     if (!ruleOfType(rules, "non_fast_forward")) gaps.push("Add force-push prevention");
     if (observedChecks.length === 0) suggestedReview.push("Select produced exact-head checks before requiring them");
-    if (bypass.length > 0) suggestedReview.push("Review existing bypass actors separately; do not silently replace them");
   }
 
   return {

@@ -241,14 +241,45 @@ The CI synthetic scalability smoke uses 96 loopback requests at concurrency eigh
 ### Public Site bridge and protected founder authority (#1002)
 
 The `Command Center` route is a separate server-to-server read-only capability, not delegated founder approval. Public signup and discovery must remain reachable, while owner/admin/privileged functions use separate identity and authorization gates. A passing test or matching bearer does not authorize a PR merge, production deployment, database migration or provider-policy change.
+### Git client security is a pre-checkout gate
+
+For covered FCR Ubuntu CI and Playwright jobs, the proposed Git security bootstrap must run before the first repository checkout. It builds upstream Git 2.56.1 from the official kernel.org tarball, verifies the pinned SHA-256, and checks the active executable version. A package refresh alone is not proof of the six November 2026 Git fixes; do not infer coverage for workflows or environments not explicitly inventoried. PR #1161 remains a candidate until its exact-head CI and browser proof are green.
 
 ### Exact-base preflight (#1006)
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 The Required Gate must fail when base preflight or any load-bearing downstream job is not successful. The later Documentation Truth live-base check still runs to catch base movement during CI.
 
+## Codex repair pilot boundary
+
+An exact-head Codex finding may reserve a proposal-only mission. Its patch and regression receipt remain advisory until independently reviewed. The pilot branch's full CI compares against live main; that run does not constitute Founder Final or authorize integration. The archive-proof job validates downloaded archive integrity without independently executing its regression. A prepared Council input is not a completed deliberation or approval. Legacy pre-merge required_deployments remain intentionally removed from the FCR-owned review ruleset; production deployment authority remains post-integration and separately gated.
+
+The Codex default-branch dispatch is intake-only until independently verified candidate isolation exists. It must not check out or execute candidate code or invoke a model. The archive and regression contracts remain validation primitives, not live execution evidence. Both Codex founder endpoints enforce a shared process-local pre-authentication request budget.
+
+Codex-source proposal missions are explicitly held at the generic Council log/run, proof gate, execute and patch routes. The source discriminator is read from the stored policy, not caller input or apparent approval flags. No generic route may promote them while a dedicated independently verified evidence and authority transition is absent. Existing non-Codex mission policy and required merge checks remain unchanged; source tests do not establish deployed enforcement.
+
+The separate Codex synthetic isolation proof exercises Linux user, mount, PID and network namespaces, a synthetic chroot, read-only policy bind mount, capability removal, no-new-privileges, and parent/child fixture readback. It runs with read-only repository permissions and no model secrets. The candidate-owned diagnostic is not a trusted execution receipt; it cannot release the default-branch intake hold, execute a repair candidate, authorize Council, merge, or prove production isolation. Unsupported runner capability fails the diagnostic without an insecure fallback.
+
+
 ## Exact-head required-test execution truth
 
 The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+## Launch72 evidence cannot grant merge or release authority
+
+A `launch72-evidence-v1` envelope is admissible only as non-authorizing review evidence. Signature validity proves that the trusted Launch72 signing key signed the exact canonical payload after repository, candidate SHA, kind, freshness, result, and `release_authorized:false` checks. The importer must continue to emit `providerEvidenceIndependentlyVerified:false` and `promotionAuthorized:false` even for a valid signature.
+
+Do not substitute a Launch72 receipt for required GitHub status checks, effective branch/ruleset policy, independent review, provider deployment/runtime identity, or founder approval. Those evidence classes remain separate and must be observed on the intended exact candidate.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### Canon history test versus current authority
+
+The required `Test` job executes `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` against the exact candidate. Required Gate must retain the Test dependency and cannot use a historical or separately run reducer pass to replace the exact-head result. Canon receipts preserve last-known evidence only; current live provider evidence and founder-final authorization remain separate gates.
+
+
+## External StoryEngine peer freshness at the merge sink
+
+For FCR merges, `src/http/routes/approvals.ts` must read the exact candidate's `.github/workflows/playwright.yml` and accept only one valid nonzero `STORYENGINE_PEER_SHA` paired with canonical `refs/heads/main`. It must resolve the registered `jussray/StoryEngine` project through the configured provider and require the live full SHA to equal the candidate pin. Missing registration, provider errors, malformed/duplicate declarations, alternate refs, or peer movement fail closed before `provider.integrate(...)`. Because the peer lookup is remote, the route must re-read the reviewed FCR base and head after that lookup and refuse integration if either moved. Deterministic exact-head review and authenticated founder-final confirmation remain separate prerequisites. This source contract does not prove live provider policy, current peer runtime compatibility, or production deployment.

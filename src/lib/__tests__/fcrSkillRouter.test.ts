@@ -443,3 +443,40 @@ describe('product designer team scope', () => {
     }).productDesignerRoleIds).toEqual([]);
   });
 });
+
+  it('returns a deterministic economy budget without suppressing required proof or authorizing execution', () => {
+    const goal = '/brokefounder/ultrathink/devil/godmode repair the repository';
+    const result = route(goal, 'write', ['ultrathink-attack-godmode','devil'], {repository:{projectId:'founder-control-room',provider:'github'}});
+    expect(result.executionBudget).toMatchObject({mode:'economy',depth:'deep',recommendedNewModelPasses:0,preserveRequiredVerification:true,executionAuthorized:false});
+    expect(result.requiredProof.join(' ')).toContain('Usage audit:');
+    expect(result.executionAllowed).toBe(false);
+  });
+
+
+describe('/compete command routing', () => {
+  it('requires a hash-bound Chief plan containing the compete capability', () => {
+    const goal = '/compete';
+    const blocked = route(goal, 'plan', ['juss-chief-ai']);
+    expect(blocked.explicitCommandIds).toContain('compete');
+    expect(blocked.missingPolicyCapabilityIds).toContain('compete');
+    expect(blocked.status).toBe('blocked');
+    const ready = route(goal, 'plan', ['compete']);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.requiredProof.join(' ')).toMatch(/identical workload/);
+    expect(ready.requiredProof.join(' ')).toMatch(/spending authority/);
+    expect(ready.executionAllowed).toBe(false);
+  });
+  it('deduplicates composed commands without inferring execution authority', () => {
+    const decision = route('/compete/compete', 'plan', ['compete']);
+    expect(decision.policyRequiredCapabilityIds.filter(id => id === 'compete')).toHaveLength(1);
+    expect(decision.explicitCommandIds.filter(id => id === 'compete')).toHaveLength(1);
+    expect(decision.executionAllowed).toBe(false);
+  });
+  it('does not interpret a URL path or ordinary prose as an explicit compete command', () => {
+    for (const goal of ['Compare https://example.com/compete', 'How can we compete?']) {
+      const decision = route(goal, 'plan', ['juss-chief-ai']);
+      expect(decision.policyRequiredCapabilityIds).not.toContain('compete');
+      expect(decision.explicitCommandIds).not.toContain('compete');
+    }
+  });
+});

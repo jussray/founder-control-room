@@ -132,6 +132,9 @@ required = [
 # to deploy or boot. Install on the founder-control-room Worker first, then
 # move the name into [secrets].required in the feature's activation change.
 optional = [
+  "JBH_RECEIPT_INGEST_TOKEN",
+  # External code-use GitHub read-only discovery; never a boot requirement.
+  "MCP_GITHUB_TOKEN",
   "FCR_FIRECRAWL_API_KEY",
   "GITHUB_PRIVATE_KEY",
   "FCR_REMOTE_MCP_READ_TOKEN",
