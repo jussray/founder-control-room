@@ -241,3 +241,7 @@ npm run lint
 ```
 
 A passing agent message is not evidence. CI and runner output are the proof.
+
+### Exa tool-level failure boundary
+
+The shared MCP HTTP client rejects explicit Exa `isError: true` results even when HTTP and JSON-RPC transport succeed. Such results cannot produce successful invocation receipts or quiet search coverage. The error is bounded and excludes provider response content. Other provider result handling and authorization policies remain unchanged. The regression fixture does not prove live Exa availability.
