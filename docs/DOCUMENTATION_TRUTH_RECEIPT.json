@@ -21,7 +21,9 @@
         "`public/_worker.js` must reject a SYNC control snapshot unless `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` are non-negative safe integers; a `VERIFIED` runtime additionally requires a full 40-character hexadecimal Git SHA and a non-empty build identifier. Incomplete or failed snapshots are no-store blocked/unknown evidence rather than measured zero, while the browser clears stale runtime, continuity, count, and event state on failure. This source contract does not prove a live SYNC deployment or provider/runtime readback.",
         "FCR Pages edge must treat both /products/founder-proof-audit and /products/founder-proof-audit/ as exact Pages-owned static routes, preserving the API proxy boundary for private routes; this source contract does not prove deployed Pages or Shopify theme routing.",
         "`public/_worker.js` must serve both slash variants of `/products/founder-proof-audit` from Pages ASSETS before the authenticated API fallback. Anonymous storefront routing must preserve unrelated API ownership and cannot imply a verified payment or deployed checkout.",
-        "`public/_worker.js` The Pages-owned information routes `/about`, `/services`, `/faq`, `/support`, and `/delivery` stay in the static asset layer after Cloudflare normalizes their `.html` links. Redirect-following source tests exercise the edge dispatch; live deployed navigation still requires separate browser/provider proof."
+        "`public/_worker.js` The Pages-owned information routes `/about`, `/services`, `/faq`, `/support`, and `/delivery` stay in the static asset layer after Cloudflare normalizes their `.html` links. Redirect-following source tests exercise the edge dispatch; live deployed navigation still requires separate browser/provider proof.",
+        "`public/_worker.js` must verify founder, member and workspace document entry against the identified FCR_API session endpoint, reject missing or wrong-role identity, return rotated session cookies before the next request, and serve authorized documents private/no-store. Public marketing and API-owned callback routes retain their existing authority. Source and fixture tests do not prove live Access, Supabase or deployment.",
+        "`public/_worker.js` must deny protected document delivery until its role-specific FCR_API identity probe succeeds and must forward a refreshed session cookie in a private no-store redirect before requesting the document again."
       ]
     },
     {
@@ -1351,13 +1353,16 @@
       "path": ".github/workflows/neon-pr-branches.yml",
       "claims": [
         "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: Neon preview scope must classify canonical Supabase changes separately from explicitly fixture-backed Neon previews; all Supabase changes must run exact-head local Supabase full migration replay and schema lint, and Neon provider NOT_APPLICABLE may be asserted only after canonical proof succeeds without creating, deleting, or treating provider branch state as authorization.",
-        "`.github/workflows/neon-pr-branches.yml` must apply actual source migration in an isolated preview with schema postconditions while preserving canonical Supabase migration replay and exact-head required checks."
+        "`.github/workflows/neon-pr-branches.yml` must apply actual source migration in an isolated preview with schema postconditions while preserving canonical Supabase migration replay and exact-head required checks.",
+        "Neon provider preview allocation must require an explicit fixture, contract or assertion, and unfixtured Supabase-owned auth/schema migrations must be labeled NOT_APPLICABLE for Neon while the separate required local Supabase Migration lint continues to verify real migrations.",
+        "When a Neon compatibility contract exists, provider preview must execute the actual SQL migration and check postconditions, not merely run the compatibility fixture or write a synthetic success receipt."
       ]
     },
     {
       "path": "src/governance/neonPrBranchLifecycle.contract.test.ts",
       "claims": [
-        "`src/governance/neonPrBranchLifecycle.contract.test.ts` must uphold this invariant: Regression tests must preserve the exact-main ref check, canonical Supabase replay/lint, fixture-specific Neon scope, provider preview write/readback gates, and safe non-applicability semantics."
+        "`src/governance/neonPrBranchLifecycle.contract.test.ts` must uphold this invariant: Regression tests must preserve the exact-main ref check, canonical Supabase replay/lint, fixture-specific Neon scope, provider preview write/readback gates, and safe non-applicability semantics.",
+        "Regression tests must distinguish canonical Supabase migration proof from fixture-scoped Neon previews, and fail if the provider-only branch attempts bare-Postgres replay of auth-dependent SQL."
       ]
     },
     {
@@ -1377,7 +1382,8 @@
       "claims": [
         "`src/http/server.ts` must mount the deterministic Friend Intake router separately at `/friend-intake` without replacing the existing `/mirror` route or relaxing founder authentication in the route handler.",
         "`src/http/server.ts` must mount the separate read-only Command Center Site routes without weakening existing founder protection, customer signup or public front-door routes.",
-        "`src/http/server.ts` must register browser plan preview behind current founder authentication without creating a public privileged execution endpoint."
+        "`src/http/server.ts` must register browser plan preview behind current founder authentication without creating a public privileged execution endpoint.",
+        "The workspace project/task routes must be mounted without changing legacy global project, founder authorization, audit or CSRF middleware ordering."
       ]
     },
     {
@@ -2226,6 +2232,98 @@
       "path": "docs/CHATGPT_OPERATOR_WORKFLOW.md",
       "claims": [
         "`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline."
+      ]
+    },
+    {
+      "path": "src/http/middleware/requireFounder.ts",
+      "claims": [
+        "Existing platform founder identity must remain verified by Supabase-confirmed email and exact matching email+immutable user-id allowlist; an explicit workspace_owner row must never pass the global requireFounder or requireInteractiveFounder gate.",
+        "requireWorkspaceUser must independently check confirmed Supabase identity, matching founder_users membership and a valid assigned workspace UUID; missing schemas, workspace IDs, role or authorization fail closed."
+      ]
+    },
+    {
+      "path": "src/http/routes/workspaceAuth.ts",
+      "claims": [
+        "Public customer signup/magic-link and OAuth must route only through /auth/workspace, require Supabase-confirmed immutable identity before service-role provisioning, bind returned account_role=workspace_owner and workspace UUID, revoke existing member session and never create platform_owner authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/auth.ts",
+      "claims": [
+        "Existing platform founder login and enrollment, strict same-origin gate, member-session switching and verified identity logic are preserved; customer authentication is mounted under a separate /auth/workspace router."
+      ]
+    },
+    {
+      "path": "src/controllers/ProjectController.ts",
+      "claims": [
+        "Global provider reconciliation must remain limited to platform-owned workspaces after tenancy rollout, and missing platform workspace evidence must prevent tenant provider operations."
+      ]
+    },
+    {
+      "path": "src/http/routes/workspaceProjects.ts",
+      "claims": [
+        "Workspace project list and Chief recommendation acceptance must bind workspace_id to authenticated membership, independently revalidate Chief recommendations before scoped database mutation and never grant execution, merge or deploy authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/workspaceTasks.ts",
+      "claims": [
+        "Tenant tasks must bind user_id, workspace_id and project identity, use bounded drafts, and return no live action authority from task creation."
+      ]
+    },
+    {
+      "path": "src/http/routes/founderOnboarding.ts",
+      "claims": [
+        "Platform founder onboarding may use Chief proposals only with exact recommendation revalidation and founder explicit acceptance; acceptance is evidence, not provider, merge or deployment authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/onboardingAssets/workspaceSurface.ts",
+      "claims": [
+        "The public customer /app sign-in page must route to workspace authentication; it is not the private platform founder dashboard, and public entry conveys no privileged access."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20260911050000_workspace_tenant_foundation.sql",
+      "claims": [
+        "Workspace tenancy migration must retain a unique platform owner and scoped workspace owner identities and restrict row access; source SQL does not prove application to a production Supabase database."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261118090000_fcr_workspace_task_queue.sql",
+      "claims": [
+        "Workspace task migration must retain composite tenant/owner/project foreign keys, RLS and service-role-only grants; task drafts cannot silently enable background execution."
+      ]
+    },
+    {
+      "path": "src/http/middleware/__tests__/requireFounder.explicitRoleIdentity.contract.test.ts",
+      "claims": [
+        "Regression assertions require confirmed identity, exact email/user ID binding, platform-only global routes and denied invalid workspace membership."
+      ]
+    },
+    {
+      "path": "scripts/verify-founder-onboarding.mjs",
+      "claims": [
+        "Original founder enrollment remains preapproved with shouldCreateUser false, while isolated workspace public customer enrollment uses shouldCreateUser true only after verified identity and service-controlled provisioning.",
+        "The onboarding verification must accept formatted but semantically equivalent structured Chief Composer payloads while pinning platform/customer session API separation, never weakening confirmed identity or customer-only provisioning."
+      ]
+    },
+    {
+      "path": "src/http/routes/onboardingAssets/controlRoomJs.ts",
+      "claims": [
+        "The platform founder homepage must load /auth/me and only the public customer /app workspace surface may load /workspace/me; the two authority planes must never be silently interchanged."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/workspaceProjects.chief.integration.test.ts",
+      "claims": [
+        "A workspace owner authentication fixture must support both chained server-side email and immutable user-id predicates and never force weakening query scoping to make the test pass."
+      ]
+    },
+    {
+      "path": "src/tasks/__tests__/workspaceTaskQueue.contract.test.ts",
+      "claims": [
+        "SQL contract assertions must verify the exact owner, workspace, claimed state and expiry predicates using a working multiline regex, not escaped literals that silently skip the real clause."
       ]
     }
   ]
