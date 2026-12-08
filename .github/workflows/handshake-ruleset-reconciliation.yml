@@ -102,35 +102,18 @@ jobs:
           node-version: '24'
       - name: Verify founder command and dispatch existing preview
         env:
-          GH_TOKEN: ${{ github.token }}
-          COMMAND_BODY: ${{ github.event.comment.body }}
-          COMMENT_ID: ${{ github.event.comment.id }}
+          GITHUB_TOKEN: ${{ github.token }}
         shell: bash
         run: |
           set -euo pipefail
-          payload_file="$RUNNER_TEMP/ruleset-preview-payload.json"
-          node --input-type=module -e 'import { parseFcrRulesetPreviewCommand } from "./scripts/reconcile-handshake-rulesets.mjs"; process.stdout.write(JSON.stringify(parseFcrRulesetPreviewCommand(process.env.COMMAND_BODY)));' > "$payload_file"
-          pr_number="$(jq -er '.inputs.pr_number' "$payload_file")"
-          expected_main="$(jq -er '.inputs.expected_main_sha' "$payload_file")"
-          expected_head="$(jq -er '.inputs.expected_pr_head_sha' "$payload_file")"
-          test "$(git rev-parse HEAD)" = "$expected_main"
-          current_main="$(gh api "repos/$GITHUB_REPOSITORY/branches/main" --jq '.commit.sha')"
-          test "$current_main" = "$expected_main"
-          pr_json="$(gh api "repos/$GITHUB_REPOSITORY/pulls/$pr_number")"
-          test "$(jq -r '.state' <<< "$pr_json")" = open
-          test "$(jq -r '.draft' <<< "$pr_json")" = false
-          test "$(jq -r '.base.ref' <<< "$pr_json")" = main
-          test "$(jq -r '.base.sha' <<< "$pr_json")" = "$expected_main"
-          test "$(jq -r '.head.repo.full_name' <<< "$pr_json")" = "$GITHUB_REPOSITORY"
-          observed_head="$(jq -r '.head.sha' <<< "$pr_json")"
-          test "$observed_head" = "$expected_head"
-          gh api --method POST "repos/$GITHUB_REPOSITORY/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches" --input "$payload_file"
+          test -f "$GITHUB_EVENT_PATH"
+          node scripts/reconcile-handshake-rulesets.mjs --dispatch-preview-command --checkout-sha "$(git rev-parse HEAD)" > "$RUNNER_TEMP/ruleset-preview-dispatch.json"
           {
             echo '## FCR ruleset preview dispatched'
-            echo "- PR: #$pr_number"
-            echo "- Main: $expected_main"
-            echo "- Head: $expected_head"
-            echo "- Founder command comment: $COMMENT_ID"
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/ruleset-preview-dispatch.json"
+            echo '```'
             echo '- Preview only; no ruleset mutation, merge or deployment authorized.'
           } >> "$GITHUB_STEP_SUMMARY"
 
