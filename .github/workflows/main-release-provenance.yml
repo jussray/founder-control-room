@@ -82,6 +82,12 @@ jobs:
         run: |
           set -euo pipefail
           initial_main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
+          [[ "$initial_main_sha" =~ ^[0-9a-f]{40}$ && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
+          # A superseded push is not a release candidate. Avoid the expensive historical scan.
+          if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" && "$TARGET_SHA" != "$initial_main_sha" ]]; then
+            printf 'current_main_sha=%s\n' "$initial_main_sha" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
           gh api \
             -H 'Accept: application/vnd.github+json' \
             -H 'X-GitHub-Api-Version: 2022-11-28' \
