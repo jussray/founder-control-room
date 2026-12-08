@@ -194,7 +194,7 @@ describe('workspace browser callback boundary', () => {
     await runInNewContext('(async()=>{' + workspaceCallbackJs + '})()', {
       URLSearchParams, fetch, sessionStorage, history:{replaceState},
       location:{search:options.search ?? '',hash:options.hash ?? '#access_token=fixture-access&refresh_token=fixture-refresh',replace},
-      document:{getElementById:(id:string)=>({'callback-title':title,'callback-message':message,'callback-return':back}[id])},
+      document:{getElementById:(id:string)=>id==='callback-title'?title:id==='callback-message'?message:id==='callback-return'?back:null},
     });
     return {fetch,replace,replaceState,back,title,message,sessionStorage};
   }
@@ -203,7 +203,8 @@ describe('workspace browser callback boundary', () => {
     const result = await execute();
     expect(result.fetch).toHaveBeenCalledWith('/auth/workspace/session',expect.objectContaining({method:'POST',credentials:'same-origin'}));
     expect(result.replaceState).toHaveBeenCalledWith(null,'','/auth/workspace/callback');
-    expect(result.replace).toHaveBeenCalledExactlyOnceWith('/app/');
+    expect(result.replace).toHaveBeenCalledTimes(1);
+    expect(result.replace).toHaveBeenCalledWith('/app/');
     expect(result.sessionStorage.getItem).not.toHaveBeenCalled();
     expect(result.sessionStorage.removeItem).not.toHaveBeenCalled();
   });
