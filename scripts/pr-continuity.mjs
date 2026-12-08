@@ -437,16 +437,48 @@ export async function auditMode() {
   const rootRef = env('ROOT_BASE_REF', 'main');
   if (!repository || !number) throw new Error('AUDIT_INPUT_REQUIRED');
 
-  const pr = await getPull(repository, number);
+  let pr = await getPull(repository, number);
+  if (pr.number !== number) throw new Error('BLOCKED_AUDIT_IDENTITY');
   assertExpectedHead(expected, pr.head.sha);
   if (!sameRepositoryPull(pr, repository)) {
     writeReceipt({ schema: SCHEMA, mode: 'audit', repository, prNumber: number, state: 'BLOCKED_FORK', ...nonAuthorizingMergeState });
     throw new Error('BLOCKED_FORK');
   }
 
-  const baseSha = await liveBaseSha(repository, pr);
+  let baseSha = await liveBaseSha(repository, pr);
+  const headCompareBaseSha = baseSha;
   const status = await compare(repository, baseSha, pr.head.sha);
-  const state = classifyCompareStatus(status);
+  let state = classifyCompareStatus(status);
+  let historicalMerge = {};
+  if (state !== 'CURRENT' || pr.state !== 'open' || pr.merged !== false) {
+    // A merge can complete after the original PR event or during the audit.
+    const fresh = await getPull(repository, number);
+    if (fresh.number !== number || !sameRepositoryPull(fresh, repository) ||
+        fresh.base.ref !== pr.base.ref || fresh.head.ref !== pr.head.ref) {
+      throw new Error('BLOCKED_AUDIT_IDENTITY');
+    }
+    assertExpectedHead(expected, fresh.head.sha);
+    if (fresh.state === 'open' && pr.state !== 'open') throw new Error('BLOCKED_AUDIT_STATE');
+    pr = fresh;
+    if (pr.state === 'closed') {
+      if (pr.merged !== true) throw new Error('BLOCKED_CLOSED');
+      const validSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) && !/^0+$/.test(value);
+      if (!validSha(pr.merge_commit_sha) || !validSha(expected) || !Number.isFinite(Date.parse(pr.merged_at || ''))) {
+        throw new Error('BLOCKED_MERGE_IDENTITY');
+      }
+      baseSha = await liveBaseSha(repository, pr);
+      if (!validSha(baseSha)) throw new Error('BLOCKED_MERGE_IDENTITY');
+      const mergeCompareStatus = await compare(repository, pr.merge_commit_sha, baseSha);
+      if (!isCurrentCompareStatus(mergeCompareStatus) || await liveBaseSha(repository, pr) !== baseSha) {
+        throw new Error('BLOCKED_MERGE_ANCESTRY');
+      }
+      state = 'MERGED_VERIFIED';
+      historicalMerge = { mergeCommitSha: pr.merge_commit_sha, mergedAt: pr.merged_at,
+        mergeCompareStatus, headCompareBaseSha, proofState: 'HISTORICAL_MERGE_ONLY' };
+    } else if (pr.state !== 'open' || pr.merged !== false) {
+      throw new Error('BLOCKED_AUDIT_STATE');
+    }
+  }
   const receipt = {
     schema: SCHEMA,
     mode: 'audit',
@@ -460,6 +492,7 @@ export async function auditMode() {
     headSha: pr.head.sha,
     compareStatus: status,
     state,
+    ...historicalMerge,
     proofSubjectSha: pr.head.sha,
     autoMergeIntent: observedAutoMerge(pr),
     founderAutoMergeSelection: observedFounderAutoMerge(pr, repository),
@@ -467,7 +500,7 @@ export async function auditMode() {
     ...nonAuthorizingMergeState,
   };
   writeReceipt(receipt);
-  if (state !== 'CURRENT') throw new Error(`${state}: ${baseSha} is not an ancestor of ${pr.head.sha}`);
+  if (state !== 'CURRENT' && state !== 'MERGED_VERIFIED') throw new Error(`${state}: ${baseSha} is not an ancestor of ${pr.head.sha}`);
   console.log(JSON.stringify(receipt));
 }
 
