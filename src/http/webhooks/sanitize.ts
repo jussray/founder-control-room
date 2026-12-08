@@ -118,15 +118,55 @@ function sanitizePullRequest(value: unknown): JsonRecord | undefined {
   return sanitized;
 }
 
-function sanitizeCheckRun(value: unknown): JsonRecord | undefined {
+// GitHub check-run associations are hints, never current PR truth. Retain
+// only the single same-repository PR number when the raw head matches exactly.
+function remediationPrNumber(checkRun: JsonRecord, repository: unknown, action: unknown): number | undefined {
+  if (action !== 'completed' || checkRun.status !== 'completed' || (checkRun.conclusion !== 'failure' && checkRun.conclusion !== 'cancelled')) return undefined;
+  const repoId = positiveInteger(asRecord(repository)?.id);
+  const headSha = checkRun.head_sha;
+  const prs = checkRun.pull_requests;
+  if (!repoId || typeof headSha !== 'string' || !/^[a-f0-9]{40}$/i.test(headSha) || /^0+$/.test(headSha) ||
+      !Array.isArray(prs) || prs.length !== 1) return undefined;
+  const pr = asRecord(prs[0]);
+  const head = asRecord(pr?.head);
+  const base = asRecord(pr?.base);
+  if (typeof head?.sha !== 'string' || head.sha.toLowerCase() !== headSha.toLowerCase() ||
+      positiveInteger(asRecord(head.repo)?.id) !== repoId ||
+      positiveInteger(asRecord(base?.repo)?.id) !== repoId) return undefined;
+  return positiveInteger(pr?.number);
+}
+
+function sanitizeCheckRun(value: unknown, repository: unknown, action: unknown): JsonRecord | undefined {
   const checkRun = asRecord(value);
   if (!checkRun) return undefined;
 
   const sanitized: JsonRecord = {};
+  setIfDefined(sanitized, 'id', positiveInteger(checkRun['id']));
   setIfDefined(sanitized, 'name', boundedString(checkRun['name'], 255));
+  setIfDefined(sanitized, 'status', boundedString(checkRun['status'], 64));
   setIfDefined(sanitized, 'conclusion', boundedString(checkRun['conclusion'], 64));
   setIfDefined(sanitized, 'head_sha', shaValue(checkRun['head_sha']));
   setIfDefined(sanitized, 'details_url', safeUrlValue(checkRun['details_url']));
+  setIfDefined(sanitized, 'remediation_pr_number', remediationPrNumber(checkRun, repository, action));
+  return sanitized;
+}
+
+function sanitizeWorkflowRun(value: unknown): JsonRecord | undefined {
+  const workflowRun = asRecord(value);
+  if (!workflowRun) return undefined;
+
+  const sanitized: JsonRecord = {};
+  setIfDefined(sanitized, 'id', positiveInteger(workflowRun['id']));
+  setIfDefined(sanitized, 'run_attempt', positiveInteger(workflowRun['run_attempt']));
+  setIfDefined(sanitized, 'name', boundedString(workflowRun['name'], 255));
+  setIfDefined(sanitized, 'event', boundedString(workflowRun['event'], 64));
+  setIfDefined(sanitized, 'status', boundedString(workflowRun['status'], 64));
+  setIfDefined(sanitized, 'conclusion', boundedString(workflowRun['conclusion'], 64));
+  setIfDefined(sanitized, 'head_sha', shaValue(workflowRun['head_sha']));
+  setIfDefined(sanitized, 'head_branch', boundedString(workflowRun['head_branch'], 255));
+  setIfDefined(sanitized, 'html_url', safeUrlValue(workflowRun['html_url']));
+  setIfDefined(sanitized, 'run_started_at', timestampValue(workflowRun['run_started_at']));
+  setIfDefined(sanitized, 'updated_at', timestampValue(workflowRun['updated_at']));
   return sanitized;
 }
 
@@ -173,14 +213,27 @@ export function sanitizeWebhookPayload(
   const action = boundedString(payload['action'], 64);
   if (action) sanitized['action'] = action;
 
+  if (eventType === 'push') {
+    setIfDefined(sanitized, 'ref', boundedString(payload['ref'], 300));
+    setIfDefined(sanitized, 'before', shaValue(payload['before']));
+    setIfDefined(sanitized, 'after', shaValue(payload['after']));
+    setIfDefined(sanitized, 'forced', booleanValue(payload['forced']));
+    setIfDefined(sanitized, 'compare', safeUrlValue(payload['compare']));
+  }
+
   if (eventType === 'pull_request') {
     const pullRequest = sanitizePullRequest(payload['pull_request']);
     if (pullRequest) sanitized['pull_request'] = pullRequest;
   }
 
   if (eventType === 'check_run') {
-    const checkRun = sanitizeCheckRun(payload['check_run']);
+    const checkRun = sanitizeCheckRun(payload['check_run'], payload['repository'], payload['action']);
     if (checkRun) sanitized['check_run'] = checkRun;
+  }
+
+  if (eventType === 'workflow_run') {
+    const workflowRun = sanitizeWorkflowRun(payload['workflow_run']);
+    if (workflowRun) sanitized['workflow_run'] = workflowRun;
   }
 
   if (eventType === 'deployment') {
@@ -196,7 +249,5 @@ export function sanitizeWebhookPayload(
     if (deployment) sanitized['deployment'] = deployment;
   }
 
-  // push / workflow_run carry no controller-read subfields today beyond
-  // action/repository, already handled above.
   return sanitized;
 }

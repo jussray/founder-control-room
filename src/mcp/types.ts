@@ -5,12 +5,19 @@ export type McpRisk =
   | "external_side_effect";
 
 export type McpPolicyDecision = "allow" | "deny" | "requires_approval";
+export type McpEndpointAuthority = "environment" | "connection-vault";
+
+export interface McpFederatedProofPolicy {
+  provider: string;
+  allowedScopes: readonly string[];
+}
 
 export interface McpServerDefinition {
   id: string;
   label: string;
   role: string;
   endpointEnv: string;
+  endpointAuthority?: McpEndpointAuthority;
   authTokenEnv?: string;
   enabledProjects: readonly string[];
   allowedToolPatterns: readonly string[];
@@ -18,12 +25,21 @@ export interface McpServerDefinition {
   defaultRisk: McpRisk;
   developmentOnly?: boolean;
   monthlyBudgetUsd: number;
+  federatedProof?: McpFederatedProofPolicy;
+}
+
+export interface McpToolAnnotations {
+  readOnlyHint?: boolean;
+  destructiveHint?: boolean;
+  idempotentHint?: boolean;
+  openWorldHint?: boolean;
 }
 
 export interface McpToolDefinition {
   name: string;
   description?: string;
   inputSchema?: Record<string, unknown>;
+  annotations?: McpToolAnnotations;
 }
 
 export interface McpCapabilitySnapshot {
