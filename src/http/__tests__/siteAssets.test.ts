@@ -123,6 +123,8 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(contentManager).toContain('Workflow content lifecycle');
     expect(contentManager).toContain('Proof → draft → review → approval → schedule → publish → metrics');
     expect(contentManager).toContain('First-party LinkedIn, X, and Facebook Page text capabilities implemented');
+    expect(contentManager).toContain('data-first-party-facebook-capability="implemented"');
+    expect(contentManager).toContain('Facebook is text-only');
     expect(contentManager).toContain('Temporal truth UNKNOWN until execution');
     expect(contentManager).toContain('Capability is not publication proof.');
     expect(contentManager).toContain('chief-ai/founder-content-proposal');

@@ -89,4 +89,21 @@ export function createSupabaseAuthClient() {
  * Stateless token validation and magic-link delivery may reuse this client.
  * Request paths that call setSession or refreshSession must use the factory.
  */
+/**
+ * Match the production module surface without fabricating tenant data.
+ * Public-MCP E2E reads require their own explicit RLS-aware fixture; if this
+ * auth-only harness reaches one accidentally, fail closed.
+ */
+export function createSupabaseBearerClient(accessToken) {
+  const token = String(accessToken ?? '').trim();
+  if (!token || /\s/.test(token)) {
+    throw new Error('E2E_SUPABASE_BEARER_TOKEN_INVALID');
+  }
+  return {
+    from() {
+      throw new Error('E2E_PUBLIC_MCP_TENANT_DATA_NOT_CONFIGURED');
+    },
+  };
+}
+
 export const supabaseAuth = createSupabaseAuthClient();

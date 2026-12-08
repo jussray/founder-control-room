@@ -9,22 +9,22 @@ describe('Neon runs the real Supabase Friend migration instead of skipping it', 
     const start = workflow.indexOf('PREVIEW_CONTRACT="supabase/preview-contracts/');
     const end = workflow.indexOf('INSERT INTO ci_preview.migration_receipts(filename, sha256)', start);
     const phase = workflow.slice(start, end);
-    const prepare = phase.lastIndexOf('Running migration preview contract: $PREVIEW_CONTRACT');
-    const apply = phase.lastIndexOf('Applying preview migration atomically: $migration');
-    const verify = phase.lastIndexOf('Verifying applied migration with preview contract: $PREVIEW_CONTRACT');
+    const prepare = phase.lastIndexOf('Running Friend compatibility setup: $PREVIEW_CONTRACT');
+    const apply = phase.lastIndexOf('Applying actual Friend migration atomically: $migration');
+    const verify = phase.lastIndexOf('Verifying applied Friend migration: $PREVIEW_CONTRACT');
     expect(start).toBeGreaterThan(0);
     expect(prepare).toBeGreaterThan(0);
     expect(apply).toBeGreaterThan(prepare);
     expect(verify).toBeGreaterThan(apply);
     expect(phase).toContain('psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$migration"');
-    expect(phase).not.toMatch(/else\s+echo "Applying preview migration atomically/);
+    expect(phase).toContain('-v friend_require_applied=1 -f "$PREVIEW_CONTRACT"');
+    expect(phase).toContain('supabase/migrations/20260909033000_friend_intake_privacy_store.sql');
   });
 
-  it('does not falsely replay unfixtured Supabase-only migrations on bare Neon', () => {
-    expect(workflow).toContain('Neon NOT_APPLICABLE for Supabase-only migration: $migration');
-    expect(workflow).toContain('[ ! -f "$PREVIEW_FIXTURE" ]');
-    expect(workflow).toContain('[ ! -f "$PREVIEW_CONTRACT" ]');
-    expect(workflow).toContain('[ ! -f "$PREVIEW_ASSERT" ]');
+  it('retains canonical Supabase replay and existing preview scope semantics', () => {
+    expect(workflow).toContain('NEEDS_SUPABASE=false');
+    expect(workflow).toContain('Neon provider preview NOT_APPLICABLE');
+    expect(contract).toContain('Friend migration was not applied');
     expect(workflow).toContain('supabase db lint --local --fail-on error');
     expect(contract).toContain('CI-only event sink');
     expect(contract).toContain('CREATE TABLE IF NOT EXISTS public.project_events');

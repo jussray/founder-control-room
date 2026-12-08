@@ -388,3 +388,95 @@ describe('FCR skill router trust gate', () => {
     expect(decision.status).toBe('blocked');
   });
 });
+
+describe('builder-first task-scoped plugin discovery', () => {
+  it('requires repository context for explicit build writes and never grants execution', () => {
+    const blocked = route('/build improve the implementation', 'write', ['juss-chief-ai']);
+    expect(blocked.status).toBe('blocked');
+    expect(blocked.errors).toContain('authoritative repository context is required for repository work');
+    expect(blocked.executionAllowed).toBe(false);
+  });
+
+  it('routes game implementation to actual scene, license and capture proof', () => {
+    const decision = route('/build improve WebGL game lighting and materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['github', 'game-development-studio', 'product-design', 'font-pairing']));
+    expect(decision.requiredProof.join(' ')).toMatch(/license-verified/);
+    expect(decision.requiredProof.join(' ')).toMatch(/actual playable renderer/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('routes typography to design and font discovery without claiming availability', () => {
+    const decision = route('Review the dashboard typography and font hierarchy', 'review', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).toEqual(expect.arrayContaining(['product-design', 'font-pairing']));
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.requiredProof.join(' ')).toMatch(/approved product brand/);
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not attach unrelated plugins to a backend-only repair', () => {
+    const decision = route('Repair repository CI tests', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'forgejo' },
+    });
+    expect(decision.suggestedToolIds).toEqual(['forgejo']);
+    expect(decision.suggestedToolIds).not.toContain('github');
+    expect(decision.executionAllowed).toBe(false);
+  });
+
+  it('does not infer game or font intent from URL paths alone', () => {
+    const decision = route('Inspect https://example.com/game/font', 'inspect', ['juss-chief-ai']);
+    expect(decision.suggestedToolIds).not.toContain('game-development-studio');
+    expect(decision.suggestedToolIds).not.toContain('font-pairing');
+  });
+});
+
+describe('product designer team scope', () => {
+  it('selects the game specialist only for a game build and leaves execution disabled', () => {
+    const result = route('/build improve game WebGL materials', 'write', ['juss-chief-ai'], {
+      repository: { projectId: 'iminyocity', provider: 'github' },
+    });
+    expect(result.productDesignerRoleIds).toContain('game-visual-specialist');
+    expect(result.executionAllowed).toBe(false);
+    expect(route('Repair repository CI', 'write', ['goalfix'], {
+      repository: { projectId: 'founder-control-room', provider: 'github' },
+    }).productDesignerRoleIds).toEqual([]);
+  });
+});
+
+  it('returns a deterministic economy budget without suppressing required proof or authorizing execution', () => {
+    const goal = '/brokefounder/ultrathink/devil/godmode repair the repository';
+    const result = route(goal, 'write', ['ultrathink-attack-godmode','devil'], {repository:{projectId:'founder-control-room',provider:'github'}});
+    expect(result.executionBudget).toMatchObject({mode:'economy',depth:'deep',recommendedNewModelPasses:0,preserveRequiredVerification:true,executionAuthorized:false});
+    expect(result.requiredProof.join(' ')).toContain('Usage audit:');
+    expect(result.executionAllowed).toBe(false);
+  });
+
+
+describe('/compete command routing', () => {
+  it('requires a hash-bound Chief plan containing the compete capability', () => {
+    const goal = '/compete';
+    const blocked = route(goal, 'plan', ['juss-chief-ai']);
+    expect(blocked.explicitCommandIds).toContain('compete');
+    expect(blocked.missingPolicyCapabilityIds).toContain('compete');
+    expect(blocked.status).toBe('blocked');
+    const ready = route(goal, 'plan', ['compete']);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.requiredProof.join(' ')).toMatch(/identical workload/);
+    expect(ready.requiredProof.join(' ')).toMatch(/spending authority/);
+    expect(ready.executionAllowed).toBe(false);
+  });
+  it('deduplicates composed commands without inferring execution authority', () => {
+    const decision = route('/compete/compete', 'plan', ['compete']);
+    expect(decision.policyRequiredCapabilityIds.filter(id => id === 'compete')).toHaveLength(1);
+    expect(decision.explicitCommandIds.filter(id => id === 'compete')).toHaveLength(1);
+    expect(decision.executionAllowed).toBe(false);
+  });
+  it('does not interpret a URL path or ordinary prose as an explicit compete command', () => {
+    for (const goal of ['Compare https://example.com/compete', 'How can we compete?']) {
+      const decision = route(goal, 'plan', ['juss-chief-ai']);
+      expect(decision.policyRequiredCapabilityIds).not.toContain('compete');
+      expect(decision.explicitCommandIds).not.toContain('compete');
+    }
+  });
+});

@@ -55,7 +55,7 @@ const iso = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
 
 const FIXTURE = {
   projects: [
-    { slug: 'sekret-bip', name: 'Se’kret Bip', repo_provider: 'github', risk_level: 'high', status: 'active' },
+    { slug: 'sekret-bip', name: 'Se’kret Bip', repo_identifier: 'fixture/bip', repo_provider: 'github', risk_level: 'high', status: 'active' },
     { slug: 'chief-ai', name: 'Chief AI', repo_provider: 'github', risk_level: 'medium', status: 'active' },
     { slug: 'storyengine', name: 'StoryEngine', repo_provider: 'github', risk_level: 'low', status: 'archived' },
   ],
@@ -101,6 +101,7 @@ const expectedInReview = FIXTURE.tasks.filter((t) => t.status === 'in_review').l
 const expectedLanded = FIXTURE.tasks.filter((t) => t.status === 'integrated' || t.status === 'deployed').length;
 
 function startServer(mode) {
+  const promptOsCommandIntakeRequests = [];
   const json = (res, status, body) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': CSP });
     res.end(JSON.stringify(body));
@@ -116,6 +117,43 @@ function startServer(mode) {
         : json(res, 200, { success: true, data: { founder: { email: FOUNDER_EMAIL } } });
     }
     if (mode === 'signed-out' && path.startsWith('/auth/')) return json(res, 401, { error: 'unauthenticated' });
+
+    if (req.method === 'POST' && path === '/promptos/command-intake') {
+      let raw = '';
+      req.on('data', (chunk) => { raw += chunk; });
+      req.on('end', () => {
+        let body;
+        try { body = JSON.parse(raw); } catch { return json(res, 400, { error: 'invalid JSON' }); }
+        promptOsCommandIntakeRequests.push(body);
+        // Each viewport receives valid, invalid-authority, then valid responses.
+        const unsafeResponse = promptOsCommandIntakeRequests.length % 3 === 2;
+        return json(res, 200, {
+          intake: {
+            contract: 'juss/fcr-public-command-intake@v1',
+            receivedFrom: 'chief-ai-machine',
+            sourceIntentFingerprint: 'a'.repeat(64),
+            chiefHandoffFingerprint: 'b'.repeat(64),
+            project: 'promptos',
+            commandId: 'ai-mastery-v6',
+            capabilityId: 'ai-mastery-v6',
+            specialistProduct: 'promptos',
+            requestedOutcome: 'Proposal accepted for capability planning.',
+            acceptedForCapabilityPlanning: true,
+            acceptedForAuthorityResolution: false,
+            authorityState: 'unresolved',
+            actionAuthority: false,
+            executionAuthorized: false,
+            nextRequiredContract: 'juss-v10/capability-plan@v1',
+            chiefReleaseSha: 'c'.repeat(40),
+          },
+          proposalOnly: true,
+          acceptedForAuthorityResolution: false,
+          executionAuthorized: unsafeResponse,
+          nextRequiredContract: 'juss-v10/capability-plan@v1',
+        });
+      });
+      return;
+    }
 
     if (req.method === 'POST' && /^\/projects\/[^/]+\/missions$/.test(path)) {
       return setTimeout(() => json(res, 201, {
@@ -148,6 +186,11 @@ function startServer(mode) {
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
+      '/dashboard/operations': {schema:'fcr/operations@1',sections:{
+        linear:{status:'observed',observedAt:iso(0),data:{openCount:4,issues:[]}},
+        vercel:{status:'partial',observedAt:iso(0),data:{counts:{ready:7,failed:0,canceled:6,other:0}}},
+        stripe:{status:'not_configured',data:null,observedAt:null}
+      }},
       '/dashboard/activity': { activity: FIXTURE.activity },
       '/dashboard/costs': FIXTURE.costs,
       '/dashboard/jusspay-observations': {state:'no_observations',scope:'latest_ingested_receipts',currency:'usd',receiptCount:0,availableReceiptCount:0,partial:false,newestObservedAt:null,observedGrossMinor:null,paymentOrders:0,refundHoldOrders:0,disputeHoldOrders:0,netRevenueMinor:null,settlementVerified:false,byProduct:[]},
@@ -162,6 +205,7 @@ function startServer(mode) {
     if (mode === 'reads-down' && (path === '/projects' || path === '/dashboard/activity')) {
       return json(res, 503, { error: `${path} unavailable` });
     }
+    if (path === '/operator/continuity' && url.searchParams.get('projectSlug') === 'sekret-bip' && url.searchParams.get('repositoryFullName') === 'fixture/bip') return json(res,200,{items:[{taskId:'fixture-open',progress:{recordedPercent:50,activeView:true,currentPercent:null}},{taskId:'fixture-archived',progress:{recordedPercent:100,activeView:false,currentPercent:null}},{taskId:'fixture-stale',progress:{recordedPercent:null,activeView:true,currentPercent:null}}]});
     if (path in api) return json(res, 200, api[path]);
     const projectMatch = path.match(/^\/projects\/([^/]+)(?:\/(releases|connections|files))?$/);
     if (projectMatch) {
@@ -188,7 +232,7 @@ function startServer(mode) {
   });
 
   return new Promise((resolveServer) => {
-    server.listen(0, '127.0.0.1', () => resolveServer({ server, baseUrl: `http://127.0.0.1:${server.address().port}` }));
+    server.listen(0, '127.0.0.1', () => resolveServer({ server, baseUrl: `http://127.0.0.1:${server.address().port}`, promptOsCommandIntakeRequests }));
   });
 }
 
@@ -246,6 +290,11 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'unread data is never presented as an observed metric');
     release();
     await page.waitForSelector('.founder-home-grid',{state:'visible',timeout:15000});
+    await page.locator('.founder-home [data-operations-refresh]').click();
+    await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
+    assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
+    assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
+    assert((await page.locator('[data-operations-results] [data-truth=not_configured]').count())===1,'Unconfigured provider is explicit');
     const cards=await page.locator('.founder-home-card').allInnerTexts();
     assert(cards.length===4,'Home exposes exactly four summary metrics');
     assert(cards[0].includes('Projects')&&cards[0].includes(String(FIXTURE.projects.length)),
@@ -409,6 +458,11 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('[data-founder-chat]',{state:'visible'});
     await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    await page.click('[data-founder-coverage-refresh]');
+    await page.waitForSelector('[data-founder-task-progress] progress[value="50"]');
+    const coverageText=await page.locator('[data-founder-coverage]').innerText();
+    assert(coverageText.includes('fixture-open') && coverageText.includes('50% recorded') && coverageText.includes('fixture-stale') && coverageText.includes('Unknown recorded'),'coverage renders recorded and unknown evidence honestly');
+    assert(!coverageText.includes('fixture-archived'),'closed tasks leave active view without removing receipts');
     await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
     await page.click('[data-founder-chat-send]');
     await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
@@ -499,6 +553,79 @@ console.log('\n[8] Signed-out founder cannot view private screens');
     await page.screenshot({path:join(OUT_DIR,'founder-home-signed-out.png'),fullPage:true});
   });
   assert(pageErrors.length===0,'no JS exceptions signed-out: '+JSON.stringify(pageErrors));
+  server.close();
+}
+
+
+console.log('\n[9] PromptOS sends a founder-authenticated proposal through FCR to Chief without granting authority');
+{
+  const {server,baseUrl,promptOsCommandIntakeRequests}=await startServer('full');
+  for (const viewport of [{width:1280,height:900},{width:390,height:844}]) {
+    const priorCount=promptOsCommandIntakeRequests.length;
+    const {pageErrors,consoleErrors}=await withPage(browser,viewport,async(page)=>{
+      await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+      await page.waitForSelector('.founder-home-grid',{state:'visible'});
+      await page.locator('.founder-screen-nav button').filter({hasText:/^PromptOS$/}).click();
+      await page.waitForSelector('#promptos-command-intake-form',{state:'visible'});
+      assert(promptOsCommandIntakeRequests.length===priorCount,'opening PromptOS never sends an intake automatically');
+      const intent = {
+        schema: 'promptos/public-command-intent@v1',
+        command: { id: 'ai-mastery-v6', token: '/ai-mastery-v6', category: 'ai-mastery', label: 'AI Mastery V6' },
+        arguments: 'Mode: workflow-optimizer. Outcome: connect the PromptOS V6 workflow to Chief.',
+        project: 'promptos',
+        capabilityId: 'ai-mastery-v6',
+        route: { owner: 'promptos', reasoningPlane: 'chief-ai-machine', specialistProduct: 'promptos', authorityPlane: 'founder-control-room' },
+        authorityCeiling: 'advisory-only',
+        execution: { status: 'not-executed', mutationAuthorized: false },
+        evidence: { contract: 'current-authority', staleOnStateChange: true },
+        catalogQuery: 'AI Mastery V6 workflow-optimizer',
+      };
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('chief-ai-machine'));
+      const result=await page.locator('#promptos-command-intake-result').innerText();
+      assert(result.includes('proposalOnly')&&result.includes('authorityState')&&result.includes('unresolved'),
+        'FCR displays the returned Chief proposal-only intake and unresolved authority state');
+      assert(result.includes('executionAuthorized')&&result.includes('false'),
+        'FCR visibly preserves the no-execution boundary');
+      assert(await page.locator('#copy-promptos-command-intake').isEnabled(),
+        'FCR exposes the returned intake for transfer back to PromptOS V6');
+      await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-success-'+viewport.width+'.png'),fullPage:true});
+      // A response claiming execution authority must never be retained or copied.
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.getByText('FCR/Chief response did not preserve the proposal-only authority boundary.', {exact:true}).waitFor({state:'visible'});
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
+      assert(await page.locator('#copy-promptos-command-intake').isDisabled(),
+        'unsafe Chief response clears the prior proposal and cannot be copied');
+      assert(promptOsCommandIntakeRequests.length===priorCount+2,'unsafe response fixture was actually requested');
+      // Restore a valid proposal so malformed input still proves stale-result clearing.
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('chief-ai-machine'));
+      assert(await page.locator('#copy-promptos-command-intake').isEnabled(),'valid proposal is available again');
+      const submittedCount=promptOsCommandIntakeRequests.length;
+      await page.locator('#promptos-command-intent-json').fill('{not-json');
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
+      assert(promptOsCommandIntakeRequests.length===submittedCount,'malformed JSON never reaches the Chief intake route');
+      assert(await page.locator('#copy-promptos-command-intake').isDisabled(),'malformed JSON clears the previous copyable proposal');
+      await noOverflow(page,'PromptOS Chief intake '+viewport.width);
+      await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-'+viewport.width+'.png'),fullPage:true});
+    });
+    assert(pageErrors.length===0,'PromptOS Chief intake has no JS exceptions at '+viewport.width+': '+JSON.stringify(pageErrors));
+    assert(consoleErrors.length===0,'PromptOS Chief intake has no console errors at '+viewport.width+': '+JSON.stringify(consoleErrors));
+  }
+  assert(promptOsCommandIntakeRequests.length===6,'desktop and mobile each submit two valid and one unsafe-response command-intake request');
+  for (const request of promptOsCommandIntakeRequests) {
+    assert(Object.keys(request).join(',')==='intent','FCR sends only the intent envelope to its existing Chief RPC route');
+    assert(request.intent.schema==='promptos/public-command-intent@v1','FCR receives the established PromptOS command contract');
+    assert(request.intent.command?.id==='ai-mastery-v6'&&request.intent.command?.token==='/ai-mastery-v6','FCR receives the bounded AI Mastery V6 command identity');
+    assert(request.intent.project==='promptos'&&request.intent.route?.specialistProduct==='promptos','FCR receives matching project and specialist routing');
+    assert(request.intent.route?.owner==='promptos'&&request.intent.route?.reasoningPlane==='chief-ai-machine'&&request.intent.route?.authorityPlane==='founder-control-room','FCR receives the canonical three-plane routing contract');
+    assert(request.intent.authorityCeiling==='advisory-only'&&request.intent.execution.mutationAuthorized===false,
+      'FCR receives advisory-only, unexecuted PromptOS intent');
+  }
   server.close();
 }
 

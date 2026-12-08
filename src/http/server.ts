@@ -10,9 +10,11 @@ import { paFundingReviewsRouter } from './routes/paFundingReviews.js';
 import { projectsRouter } from './routes/projects.js';
 import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
+import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
+import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
 import { l99Router } from './routes/l99.js';
 import { productBuildRouter } from './routes/productBuild.js';
 import { handleProductBuildReceiptIngest } from './routes/productBuildReceipts.js';
@@ -33,6 +35,7 @@ import { cloudflareReasoningRouter } from './routes/cloudflareReasoning.js';
 import { mcpRouter } from './routes/mcp.js';
 import { handleRemoteMcpProtectedResourceMetadata } from './routes/remoteReadMcp.js';
 import { publicMcpRouter } from './routes/publicMcp.js';
+import { commandCenterSiteRouter } from './routes/commandCenterSite.js';
 import { externalUseRouter } from './routes/externalUse.js';
 import { futureYouRouter } from './routes/futureYou.js';
 import { goalfixRouter } from './routes/goalfix.js';
@@ -41,6 +44,7 @@ import { mirrorRouter } from './routes/mirror.js';
 import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
+import { browserOperatorRouter } from './routes/browserOperator.js';
 import { switchboardRouter } from './routes/switchboard.js';
 import { securityPostureRouter } from './routes/securityPosture.js';
 import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js';
@@ -319,6 +323,8 @@ export function createServer(options: CreateServerOptions = {}) {
   // existing founder-cookie/browser-CSRF routes remain unchanged.
   app.use('/mcp/public', express.json({ type: 'application/json', limit: '64kb' }));
   app.use(publicMcpRouter);
+  // Resource-bound, read-only Site bootstrap; never share founder browser cookies.
+  app.use(commandCenterSiteRouter);
 
   app.use(requireSameOriginBrowserMutation);
   app.use(express.json({ limit: BODY_LIMIT }));
@@ -446,10 +452,12 @@ export function createServer(options: CreateServerOptions = {}) {
     requireV10DecisionFounderBinding,
   );
   app.use('/approvals', approvalsRouter);
+  app.use('/editorial-grants', founderEditorialGrantsRouter);
   app.use('/l99', l99Router);
   app.use('/l99/product-build', productBuildRouter);
   app.use('/terminal', terminalRouter);
   app.use('/dashboard', dashboardRouter);
+  app.use('/founder-notifications', founderNotificationsRouter);
   app.use('/futureyou', futureYouRouter);
   app.use('/goalfix', goalfixRouter);
   app.use('/founder-os', founderOsSkillsRouter);
@@ -467,6 +475,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/command-bridge', commandBridgeRouter);
   app.use('/automation/conveyor', n8nConveyorRouter);
   app.use('/quickscan', quickScanRouter);
+  app.use('/browser-operator', browserOperatorRouter);
   app.use('/design-os', designOsRouter);
   app.use('/cloudflare', cloudflareReasoningRouter);
   app.use('/mcp', mcpRouter);

@@ -43,6 +43,16 @@ AS $role$
   SELECT NULLIF(current_setting('request.jwt.claim.role', true), '');
 $role$;
 
+\if :{?friend_require_applied}
+DO $required$
+BEGIN
+  IF to_regclass('public.friend_intake_summaries') IS NULL THEN
+    RAISE EXCEPTION 'Friend migration was not applied';
+  END IF;
+END;
+$required$;
+\endif
+
 -- Pre-migration: setup only. Post-migration: check actual effects.
 DO $verify$
 DECLARE target text;
