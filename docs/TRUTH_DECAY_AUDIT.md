@@ -884,3 +884,9 @@ FCR PR #1043 now carries a merge-sink guard that reads the exact candidate's Sto
 ## Conversation coverage and stale completion
 
 A previously archived 100% receipt is historical when its evidence or subject changes. The current task must revalidate or start a successor without deleting prior evidence. `skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof.
+
+## Council decision deadlines
+
+`src/lib/councilRound.ts` must persist one 180-second default whole-round deadline, cap the decision budget, refuse deadline renewal on resume, and return a non-authorizing HOLD when a provider response remains uncertain. A local timeout does not establish provider cancellation or delivery; no automatic retry of uncertain work is permitted.
+
+`src/http/routes/missions.ts` must preserve HTTP 424 for interrupted Council rounds and return the non-authorizing HOLD handoff metadata; PREPARED_NOT_SENT is not delivery, approval or verified production evidence.
