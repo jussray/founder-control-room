@@ -2,7 +2,7 @@ import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-  TARGETS, buildRulesetPlan, normalizeRulesetPayload, verifyApproval, reconcileProvider, parseFcrRulesetPreviewCommand,
+  TARGETS, buildRulesetPlan, normalizeRulesetPayload, verifyApproval, reconcileProvider, parseFcrRulesetPreviewCommand, dispatchFcrRulesetPreview,
 } from './reconcile-handshake-rulesets.mjs';
 
 const SHA = 'a'.repeat(40);
@@ -355,10 +355,77 @@ describe('GitHub-native FCR identity preview command', () => {
     assert.match(job, /github\.event\.comment\.user\.id == 286642846/);
     assert.match(job, /github\.event\.comment\.user\.login == 'jussray'/);
     assert.match(job, /github\.repository == 'jussray\/founder-control-room'/);
-    assert.match(job, /parseFcrRulesetPreviewCommand/);
-    assert.match(job, /test "\$current_main" = "\$expected_main"/);
-    assert.match(job, /test "\$observed_head" = "\$expected_head"/);
+    assert.match(job, /--dispatch-preview-command/);
+    assert.match(job, /GITHUB_EVENT_PATH|github\.event_path/);
+    assert.match(job, /GITHUB_TOKEN: \$\{\{ github\.token \}\}/);
     assert.match(job, /actions: write/);
     assert.doesNotMatch(job, /secrets\.|--apply|approval_plan_sha256|environment: production/);
+  });
+});
+
+describe('FCR preview dispatch execution (mocked provider, no live writes)', () => {
+  const repository = 'jussray/founder-control-room';
+  const head = 'b'.repeat(40);
+  function input() {
+    const calls = [];
+    const event = {
+      action: 'created', repository: { full_name: repository },
+      issue: { number: 418 },
+      comment: { id: 123, user: { id: 286642846, login: 'jussray' },
+        body: '/ruleset-preview 1327 ' + SHA + ' ' + head },
+    };
+    const main = { commit: { sha: SHA } };
+    const pr = { number: 1327, state: 'open', draft: false,
+      base: { ref: 'main', sha: SHA, repo: { full_name: repository } },
+      head: { sha: head, repo: { full_name: repository } } };
+    const transport = async (path, token, method = 'GET', body) => {
+      calls.push({ path, method, body });
+      if (method === 'GET' && path.endsWith('/branches/main')) return main;
+      if (method === 'GET' && path.endsWith('/pulls/1327')) return pr;
+      if (method === 'POST' && path.endsWith('/handshake-ruleset-reconciliation.yml/dispatches')) return null;
+      throw new Error('unexpected provider operation');
+    };
+    return { calls, main, pr, args: { event, repository, checkoutSha: SHA,
+      ref: 'refs/heads/main', token: 'synthetic-test-token', transport } };
+  }
+  it('dispatches exactly one immutable read-only preview after live reads', async () => {
+    const f = input();
+    const result = await dispatchFcrRulesetPreview(f.args);
+    assert.equal(result.dispatched, true);
+    assert.equal(result.applied, false);
+    assert.equal(result.commentId, 123);
+    assert.deepEqual(f.calls.map(c => c.method), ['GET', 'GET', 'POST']);
+    assert.deepEqual(f.calls.at(-1).body, parseFcrRulesetPreviewCommand(f.args.event.comment.body));
+    assert.equal(f.calls.at(-1).path, '/repos/' + repository + '/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches');
+  });
+  it('rejects unauthorized identity, stale checkout, moved main or PR, forks and drafts without dispatch', async () => {
+    for (const mutate of [
+      f => { f.args.event.comment.user.id = 1; },
+      f => { f.args.event.comment.user.login = 'other'; },
+      f => { f.args.event.issue.number = 247; },
+      f => { f.args.event.issue.pull_request = {}; },
+      f => { f.args.event.action = 'edited'; },
+      f => { f.args.ref = 'refs/heads/other'; },
+      f => { f.args.repository = 'other/repo'; },
+      f => { f.args.checkoutSha = head; },
+      f => { f.main.commit.sha = head; },
+      f => { f.pr.base.sha = head; },
+      f => { f.pr.head.sha = SHA; },
+      f => { f.pr.head.repo.full_name = 'other/fork'; },
+      f => { f.pr.draft = true; },
+      f => { f.pr.state = 'closed'; },
+    ]) {
+      const f = input(); mutate(f);
+      await assert.rejects(dispatchFcrRulesetPreview(f.args), /GOVERNANCE_BLOCKED/);
+      assert.equal(f.calls.filter(c => c.method === 'POST').length, 0);
+    }
+  });
+  it('does not report dispatched when the provider rejects the POST', async () => {
+    const f = input(), original = f.args.transport;
+    f.args.transport = async (...args) => {
+      if (args[2] === 'POST') throw new Error('provider rejected dispatch');
+      return original(...args);
+    };
+    await assert.rejects(dispatchFcrRulesetPreview(f.args), /provider rejected dispatch/);
   });
 });
