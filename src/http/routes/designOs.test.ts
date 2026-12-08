@@ -1,6 +1,7 @@
 import express from "express";
 import request from "supertest";
 import { describe, expect, it, vi } from "vitest";
+import { buildCyberDesignIntake } from "../../design-os/cyberIntake.js";
 
 vi.mock("../middleware/requireFounder.js", () => ({
   requireFounder: (_req: unknown, _res: unknown, next: () => void) => next(),
@@ -130,5 +131,24 @@ describe("Founder product designer team", () => {
       liveAgentExecutionProven: false,
     });
     expect(team.body.team.roles.map((role: { id: string }) => role.id)).toContain("game-visual-specialist");
+  });
+});
+
+
+describe("Cybersecurity design intake", () => {
+  it("does not duplicate a registered repository or slug, even with mixed case", () => {
+    const result = buildCyberDesignIntake([
+      { repoIdentifier: "JUSSRAY/AEGIS", slug: "other-aegis" },
+      { repoIdentifier: "jussray/other", slug: "MEDUSA" },
+    ]);
+    expect(result.projects.map(p => p.slug)).toEqual(["sarissa", "juss-protect-me", "juss-protect-me-2"]);
+    expect(result.totalProjects).toBe(3);
+    expect(result.executionAllowed).toBe(false);
+    expect(result.deploymentAllowed).toBe(false);
+  });
+  it("never treats an intake slug as a registered project", async () => {
+    const response = await request(createTestApp()).get("/design-os/aegis");
+    expect(response.status).toBe(404);
+    expect(response.body.error).toBe("DESIGN_OS_PROJECT_NOT_FOUND");
   });
 });
