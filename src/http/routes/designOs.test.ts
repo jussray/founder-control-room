@@ -38,6 +38,16 @@ describe("Portfolio Design OS API", () => {
       noApprovalCarriesAcrossProjects: true,
     });
     expect(response.body.projects).toHaveLength(7);
+    expect(response.body.cyberIntake).toMatchObject({
+      contract: "juss/cyber-design-intake@v1", status: "source_only",
+      totalProjects: 5, executionAllowed: false, deploymentAllowed: false,
+    });
+    expect(response.body.cyberIntake.projects.map((p: { slug: string }) => p.slug).sort())
+      .toEqual(["aegis", "juss-protect-me", "juss-protect-me-2", "medusa", "sarissa"]);
+    for (const p of response.body.cyberIntake.projects) {
+      expect(p).toMatchObject({ designState: "unregistered", implementationState: "not_started",
+        runtimeState: "unverified", capabilityPrUrl: null, executionAllowed: false, deploymentAllowed: false });
+    }
     expect(response.body.commands).toHaveLength(23);
     expect(response.body.commandContract).toMatchObject({
       contract: "juss/design-command-deck@v1",
