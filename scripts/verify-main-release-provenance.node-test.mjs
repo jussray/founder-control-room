@@ -14,6 +14,7 @@ import {
   classifyTrustedMainReleaseProvenanceRun,
   observeTrustedRunForSha,
   auditHistoricalRecoveryBatch,
+  auditHistoricalRecoverySweep,
   observeMainReleaseProvenance,
   shouldEnforceMainReleaseProvenance,
   TERMINAL_RATIFIED_MAIN_TIP,
@@ -825,4 +826,70 @@ test('obsolete main push avoids historical scan while current and manual runs re
   } finally {
     rmSync(dir, { recursive: true, force: true });
   }
+});
+
+test('historical sweep covers successive batches once, checkpoints each, and never authorizes a release', async () => {
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
+    blockerCount: 3, blockers: [DIRECT, OTHER, SHA].map(successorSha => ({
+      successorSha, reason: 'unreviewed_first_parent_successor',
+    })) };
+  const saved = [], offsets = [];
+  const auditBatch = async ({ offset, limit, receipt }) => {
+    offsets.push(offset);
+    const records = receipt.blockers.slice(offset, offset + limit).map(b => ({
+      sha: b.successorSha, classification: 'historical_ci_missing',
+    }));
+    return { targetSha: receipt.targetSha, terminalRatifiedTip: receipt.terminalRatifiedTip,
+      totalBlockers: receipt.blockerCount, offset, limit, records,
+      nextOffset: offset + records.length < receipt.blockerCount ? offset + records.length : null,
+      mergeAuthorityGranted: false, deployAuthorityGranted: false, historicalProvenanceRelabeled: false };
+  };
+  const result = await auditHistoricalRecoverySweep({ repository: 'jussray/founder-control-room',
+    receipt, expectedTargetSha: SHA, batchSize: 2, maxRecords: 3,
+    auditBatch, checkpoint: async (batch) => saved.push(batch.offset) });
+  assert.deepEqual(offsets, [0, 2]);
+  assert.deepEqual(saved, [0, 2]);
+  assert.equal(result.observed, 3);
+  assert.equal(result.nextOffset, null);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.classifications, { historical_ci_missing: 3 });
+  assert.equal(result.deployAuthorityGranted, false);
+  assert.equal(result.historicalProvenanceRelabeled, false);
+});
+
+test('historical sweep respects budget and refuses nonadvancing or mismatched batch receipts', async () => {
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
+    blockerCount: 3, blockers: [DIRECT, OTHER, SHA].map(successorSha => ({
+      successorSha, reason: 'unreviewed_first_parent_successor',
+    })) };
+  const args = { repository: 'jussray/founder-control-room', receipt, expectedTargetSha: SHA,
+    batchSize: 2, maxRecords: 2, readIdentity: sha => ({ sha, tree: TERMINAL,
+      parents: [DIRECT], paths: ['src/example.ts'] }),
+    fetchImpl: async () => response({ total_count: 0, workflow_runs: [] }) };
+  const result = await auditHistoricalRecoverySweep(args);
+  assert.equal(result.observed, 2);
+  assert.equal(result.nextOffset, 2);
+  assert.equal(result.complete, false);
+  await assert.rejects(auditHistoricalRecoverySweep({ ...args, maxRecords: 1001 }), /sweep/);
+  await assert.rejects(auditHistoricalRecoverySweep({ ...args, auditBatch: async () => ({
+    targetSha: OTHER, records: [], nextOffset: 0,
+  }) }), /batch receipt/);
+});
+
+test('historical sweep halts after an unavailable evidence batch instead of hammering the provider', async () => {
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
+    blockerCount: 3, blockers: [DIRECT, OTHER, SHA].map(successorSha => ({
+      successorSha, reason: 'unreviewed_first_parent_successor',
+    })) };
+  let calls = 0;
+  const result = await auditHistoricalRecoverySweep({ repository: 'jussray/founder-control-room',
+    receipt, expectedTargetSha: SHA, batchSize: 1, maxRecords: 3,
+    readIdentity: sha => ({ sha, tree: TERMINAL, parents: [DIRECT], paths: [] }),
+    fetchImpl: async () => { calls++; return response({}, 429); } });
+  assert.equal(calls, 1);
+  assert.equal(result.observed, 1);
+  assert.equal(result.nextOffset, 0);
+  assert.equal(result.complete, false);
+  assert.equal(result.stopReason, 'evidence_unavailable');
+  assert.equal(result.deployAuthorityGranted, false);
 });
