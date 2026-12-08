@@ -26,7 +26,7 @@
     "deploy": "node scripts/assert-production-deploy-authority.mjs && wrangler deploy --config wrangler.worker.toml",
     "lint": "eslint 'src/**/*.ts'",
     "lint:design-os": "eslint 'src/design-os/**/*.ts' 'src/http/routes/designOs.ts' 'src/http/routes/designOs.test.ts' --max-warnings 0",
-    "test": "node --test scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs && npm run verify:founder-ip-protection && vitest run",
+    "test": "node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs && npm run verify:founder-ip-protection && vitest run",
     "test:e2e": "npm run build && npm run test:e2e:prepared",
     "setup:test-browser": "playwright install chromium",
     "verify:operator-continuation-auth": "node --import tsx e2e/operator-continuation-auth-proof.mjs && node --import tsx e2e/operator-continuation-founder-preview.mjs",

@@ -191,6 +191,7 @@ describe('POST /missions/:missionId/council/run', () => {
 
     expect(response.status).toBe(424);
     expect(response.body.code).toBe('council_round_interrupted');
+    expect(response.body.ruling).toMatchObject({ verdict: 'HOLD', deadlineAtMs: null, deliveryStatus: 'PREPARED_NOT_SENT', authorizesAction: false });
     expect(response.body.executionState).toBe('interrupted');
     expect(response.body.usageAudit).toMatchObject({ measuredAttempts: 0, unknownAttempts: 1, totalTokens: null });
     expect(response.body.conversation.id).toBe('c-interrupted');

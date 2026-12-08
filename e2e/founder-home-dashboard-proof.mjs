@@ -55,7 +55,7 @@ const iso = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
 
 const FIXTURE = {
   projects: [
-    { slug: 'sekret-bip', name: 'Se’kret Bip', repo_provider: 'github', risk_level: 'high', status: 'active' },
+    { slug: 'sekret-bip', name: 'Se’kret Bip', repo_identifier: 'fixture/bip', repo_provider: 'github', risk_level: 'high', status: 'active' },
     { slug: 'chief-ai', name: 'Chief AI', repo_provider: 'github', risk_level: 'medium', status: 'active' },
     { slug: 'storyengine', name: 'StoryEngine', repo_provider: 'github', risk_level: 'low', status: 'archived' },
   ],
@@ -205,6 +205,7 @@ function startServer(mode) {
     if (mode === 'reads-down' && (path === '/projects' || path === '/dashboard/activity')) {
       return json(res, 503, { error: `${path} unavailable` });
     }
+    if (path === '/operator/continuity' && url.searchParams.get('projectSlug') === 'sekret-bip' && url.searchParams.get('repositoryFullName') === 'fixture/bip') return json(res,200,{items:[{taskId:'fixture-open',progress:{recordedPercent:50,activeView:true,currentPercent:null}},{taskId:'fixture-archived',progress:{recordedPercent:100,activeView:false,currentPercent:null}},{taskId:'fixture-stale',progress:{recordedPercent:null,activeView:true,currentPercent:null}}]});
     if (path in api) return json(res, 200, api[path]);
     const projectMatch = path.match(/^\/projects\/([^/]+)(?:\/(releases|connections|files))?$/);
     if (projectMatch) {
@@ -457,6 +458,11 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('[data-founder-chat]',{state:'visible'});
     await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    await page.click('[data-founder-coverage-refresh]');
+    await page.waitForSelector('[data-founder-task-progress] progress[value="50"]');
+    const coverageText=await page.locator('[data-founder-coverage]').innerText();
+    assert(coverageText.includes('fixture-open') && coverageText.includes('50% recorded') && coverageText.includes('fixture-stale') && coverageText.includes('Unknown recorded'),'coverage renders recorded and unknown evidence honestly');
+    assert(!coverageText.includes('fixture-archived'),'closed tasks leave active view without removing receipts');
     await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
     await page.click('[data-founder-chat-send]');
     await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
