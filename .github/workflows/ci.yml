@@ -605,6 +605,15 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          require_live_main() {
+            local live_main
+            live_main=$(gh api "/repos/${REPOSITORY}/branches/main" --jq '.commit.sha') || return 1
+            if [ "$live_main" != "$BASE_SHA" ]; then
+              echo 'Gate 0 blocked: main advanced; refresh exact-base verification.' >&2
+              return 1
+            fi
+          }
+          require_live_main
           run_filter='.workflow_runs | map(select(.head_sha == $sha and .head_branch == "main" and .event == "workflow_dispatch")) | sort_by(.created_at, .id) | last | select(.status == "completed" and .conclusion == "success" and (.id | type == "number") and (.run_attempt | type == "number")) | [.id, .run_attempt] | @tsv'
           artifact_filter='.artifacts | any(.name == $name and .expired == false and .size_in_bytes > 0)'
           select_run() { jq -er --arg sha "$BASE_SHA" "$run_filter"; }
@@ -634,6 +643,7 @@ jobs:
             echo "Gate 0 blocked: missing current-attempt authority receipt." >&2
             exit 1
           fi
+          require_live_main
           printf 'gate0_base_sha=%s\ngate0_diagnostic_run_id=%s\ngate0_run_attempt=%s\ngate0_artifact=%s\n' "$BASE_SHA" "$run_id" "$attempt" "$artifact_name"
 
   required-gate:
@@ -670,6 +680,9 @@ jobs:
           MIGRATION_RESULT: ${{ needs.migration-lint.result }}
           EVENT_NAME: ${{ github.event_name }}
           GATE0_RESULT: ${{ needs.gate0-diagnostic.result }}
+          GATE0_BASE_SHA: ${{ needs.base-preflight.outputs.live_base_sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           printf 'typecheck=%s\nlint=%s\ntest=%s\ne2e=%s\npython=%s\nrls=%s\ndiscovery=%s\ndocumentation_truth=%s\ncloudflare_authority=%s\nmigration=%s\n' \
@@ -706,6 +719,11 @@ jobs:
           printf 'gate0=%s\n' "$GATE0_RESULT"
           if [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "merge_group" ]; then
             test "$GATE0_RESULT" = "success" || { echo "Required Gate blocked: exact-base provider authority receipt missing." >&2; exit 1; }
+            live_main=$(gh api "/repos/${REPOSITORY}/branches/main" --jq '.commit.sha')
+            if [ "$live_main" != "$GATE0_BASE_SHA" ] || ! [[ "$GATE0_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'Required Gate blocked: main advanced or exact base unavailable; refresh verification.' >&2
+              exit 1
+            fi
           else
             test "$GATE0_RESULT" = "skipped" || { echo "Required Gate blocked: unexpected Gate 0 state." >&2; exit 1; }
           fi
