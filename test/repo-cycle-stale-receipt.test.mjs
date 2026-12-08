@@ -115,3 +115,42 @@ test('successful cycle without a valid receipt fails the receipt step', t => {
   assert.equal(f.run(receipt, { CYCLE_OUTCOME: 'success' }).status, 1);
   assertBlocked(f.result(), 'WORKFLOW_BLOCKED', false);
 });
+
+test('post-cycle branch movement invalidates a previously successful merge receipt', t => {
+  const f = fixture(t, { REPO_CYCLE_OPERATION: 'merge_gate', CYCLE_OUTCOME: 'success' });
+  const file = join(f.cwd, 'repo-cycle-result.json');
+  writeFileSync(file, JSON.stringify({ ok: true, merge_authorized: true }));
+  assert.equal(f.run('Revalidate exact head after repository cycle').status, 1);
+  const outputs = f.outputs();
+  assert.equal(outputs.classification, 'STALE_EXACT_HEAD');
+  assert.equal(f.run(receipt, {
+    FINAL_CLASSIFICATION: outputs.classification, FINAL_GUARD_OUTCOME: 'failure',
+    FINAL_LOCAL_HEAD_SHA: outputs.local_head_sha, FINAL_TARGET_TIP_SHA: outputs.target_tip_sha
+  }).status, 1);
+  const result = f.result();
+  assertBlocked(result, 'STALE_EXACT_HEAD', true);
+  assert.equal(result.target_tip_sha, successor);
+});
+
+test('post-cycle readback failure cannot preserve a successful merge receipt', t => {
+  const f = fixture(t, { CYCLE_OUTCOME: 'success' });
+  writeFileSync(join(f.cwd, 'repo-cycle-result.json'), JSON.stringify({ ok: true, merge_authorized: true }));
+  assert.equal(f.run(receipt, { FINAL_GUARD_OUTCOME: 'failure' }).status, 1);
+  assertBlocked(f.result(), 'WORKFLOW_BLOCKED', false);
+});
+
+test('recovery dispatch is isolated, bounded and verify-only', () => {
+  const job = workflow.split('\n  recover-stale-verify:\n')[1];
+  assert.ok(job, 'missing recovery job');
+  assert.match(job, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(job, /github\.run_attempt == 1/);
+  assert.match(job, /inputs\.recovery_attempt != true/);
+  assert.match(job, /inputs\.operation == 'verify'/);
+  assert.match(job, /inputs\.target_branch == 'main'/);
+  assert.match(job, /actions: write/);
+  assert.doesNotMatch(job, /uses: actions\/checkout|contents: write/);
+  assert.match(job, /-f operation=verify/);
+  assert.match(job, /-f founder_approval_id=/);
+  assert.match(job, /-F recovery_attempt=true/);
+  assert.match(job, /repos\/\$GITHUB_REPOSITORY\/git\/ref\/heads\/main/);
+});
