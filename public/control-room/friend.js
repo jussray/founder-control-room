@@ -228,7 +228,10 @@ async function submitFriend(form) {
       throw new Error('Invalid Friend receipt. Your draft has been preserved.');
     }
     renderReceipt(body);
-    form.elements.transcript.value = '';
+    // Do not erase a reflection edited while the previous request was pending.
+    if (form.elements.transcript.value === payload.transcript) {
+      form.elements.transcript.value = '';
+    }
     status.textContent = body.runtimeProvider === payload.provider
       ? 'Receipt created.'
       : `Receipt created locally. Requested ${payload.provider}; sensitive-policy override used ${body.runtimeProvider}.`;
