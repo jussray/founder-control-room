@@ -437,6 +437,7 @@ export async function runCouncilRound(
 
 /** Non-authorizing adjudication handoff metadata for an interrupted round. */
 export function prepareCouncilDeadlineHold(transcript: CouncilTranscript) {
-  if (transcript.state !== 'interrupted' || !transcript.interruption || !transcript.deadline) throw new CouncilLineageError('interrupted timed round required');
-  return { verdict: 'HOLD' as const, reason: transcript.interruption.reason === 'ROUND_DEADLINE_OUTCOME_UNKNOWN' ? 'ROUND_DEADLINE_OUTCOME_UNKNOWN' : 'ROUND_INTERRUPTED', nextSeatIndex: transcript.nextSeatIndex, deadlineAtMs: transcript.deadline.deadlineAtMs, evidenceFingerprint: sha256(JSON.stringify(transcript)), nextGate: 'REVALIDATE_AND_ESCALATE' as const, deliveryStatus: 'PREPARED_NOT_SENT' as const, authorizesAction: false as const };
+  if (transcript.state !== 'interrupted' || !transcript.interruption) throw new CouncilLineageError('interrupted round required');
+  // Historical interrupted transcripts have no deadline. Preserve HOLD without inventing timing evidence.
+  return { verdict: 'HOLD' as const, reason: transcript.interruption.reason === 'ROUND_DEADLINE_OUTCOME_UNKNOWN' ? 'ROUND_DEADLINE_OUTCOME_UNKNOWN' : 'ROUND_INTERRUPTED', nextSeatIndex: transcript.nextSeatIndex, deadlineAtMs: transcript.deadline?.deadlineAtMs ?? null, evidenceFingerprint: sha256(JSON.stringify(transcript)), nextGate: 'REVALIDATE_AND_ESCALATE' as const, deliveryStatus: 'PREPARED_NOT_SENT' as const, authorizesAction: false as const };
 }
