@@ -152,6 +152,37 @@ export const corsMiddleware: RequestHandler = (req, res, next): void => {
     return;
   }
 
+  // A separately hosted Site must not inherit the founder dashboard's
+  // cross-origin cookie privileges. Its one endpoint is bearer-only and GET.
+  const siteOriginRaw = process.env.FCR_COMMAND_CENTER_SITE_ORIGIN?.trim() ?? '';
+  if (siteOriginRaw && origin === siteOriginRaw) {
+    let siteOriginValid = false;
+    try {
+      const url = new URL(siteOriginRaw);
+      siteOriginValid = url.protocol === 'https:' && url.origin === siteOriginRaw
+        && url.username === '' && url.password === '';
+    } catch { /* invalid configuration fails closed */ }
+    const siteRequest = req.path === '/site/command-center/bootstrap'
+      && (req.method === 'GET' || req.method === 'OPTIONS')
+      && (req.method !== 'OPTIONS' || !req.get('Access-Control-Request-Method')
+        || req.get('Access-Control-Request-Method') === 'GET');
+    if (process.env.FCR_COMMAND_CENTER_SITE_ENABLED !== 'true' || !siteOriginValid || !siteRequest) {
+      next(new Error(`CORS: origin not allowed: ${origin}`));
+      return;
+    }
+    appendVary(res, 'Origin');
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+    // Deliberately never set Access-Control-Allow-Credentials for Site calls.
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+    next();
+    return;
+  }
+
   if (!ALLOWED_ORIGINS.includes(origin)) {
     next(new Error(`CORS: origin not allowed: ${origin}`));
     return;
@@ -247,12 +278,14 @@ export const rateLimitMagicLink = createRateLimiter(
 );
 
 /**
- * 120 requests per minute per process/IP for every HTTP request.
+ * 120 dynamic/API requests per minute per process/IP.
  *
  * The broad baseline must leave headroom for a normal founder workflow, which
  * can combine UI navigation, dashboard refreshes, and signed server ingress in
- * one minute. Sensitive or expensive routes keep their stricter local limits.
- * requestAudit applies this baseline before server.ts mounts any public route.
+ * one minute. Static Control Room GET/HEAD documents and assets are still
+ * audited, but they do not consume this API security budget; otherwise a
+ * legitimate browser load can spend the bucket on HTML/JS/CSS and fail to
+ * render the cockpit. Sensitive or expensive routes keep stricter local limits.
  * Some routes also reference rateLimitGeneral explicitly, so the wrapper is
  * idempotent for the lifetime of a single Express Request and counts it once.
  */
@@ -261,9 +294,31 @@ const generalRateLimitCore = createRateLimiter(
   120,
   { error: 'Rate limit exceeded.' },
 );
+
+const CONTROL_ROOM_STATIC_READ_PATH =
+  /^\/control-room\/(?:$|[^?#]*\.(?:css|html|js|mjs|svg|webmanifest))$/i;
+
+export function shouldApplyGeneralRateLimit(
+  req: Pick<Request, 'method' | 'path'>,
+): boolean {
+  const method = req.method.toUpperCase();
+  const isRead = method === 'GET' || method === 'HEAD';
+  const staticControlRoomRead = isRead && (
+    req.path === '/control-room'
+    || CONTROL_ROOM_STATIC_READ_PATH.test(req.path)
+  );
+
+  return !staticControlRoomRead;
+}
+
 const generalRateLimitedRequests = new WeakSet<Request>();
 
 export const rateLimitGeneral: RequestHandler = (req, res, next): void => {
+  if (!shouldApplyGeneralRateLimit(req)) {
+    next();
+    return;
+  }
+
   if (generalRateLimitedRequests.has(req)) {
     next();
     return;
