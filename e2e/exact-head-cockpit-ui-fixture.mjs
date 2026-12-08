@@ -93,6 +93,24 @@ try{
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export local handoff ↗'}).click()]);
   if(download.suggestedFilename()!=='fcr-exact-head-record.json')throw Error('Handoff artifact incorrect');
 
+  // Editing a PR number must immediately invalidate prior progress and any in-flight response.
+  await page.locator('#pr').fill('833');
+  if(await page.locator('#check-progress').isVisible() || (await page.locator('#source').innerText())!=='UNKNOWN')
+    throw Error('Editing PR number retained prior progress');
+  await page.getByRole('button',{name:'Inspect ↗'}).click();
+  for(let i=0;i<100&&deferredInspectResponses.length===0;i++)
+    await new Promise(r=>setTimeout(r,10));
+  if(deferredInspectResponses.length!==1)throw Error('PR edit race fixture was not requested');
+  await page.locator('#pr').fill('832');
+  const editedResponse=page.waitForResponse(r=>r.url().endsWith('/integration-cockpit/inspect/fcr/833'));
+  deferredInspectResponses.shift()();
+  await editedResponse;
+  await page.waitForTimeout(75);
+  if(await page.locator('#check-progress').isVisible() || (await page.locator('#source').innerText())!=='UNKNOWN')
+    throw Error('Delayed response restored progress for previous PR number');
+  await page.getByRole('button',{name:'Inspect ↗'}).click();
+  await page.getByRole('heading',{name:/PR #832.*DRAFT/}).waitFor();
+
   // Changing selection must clear the prior project's live evidence, not
   // merely conceal its check list while retaining its green-looking summary.
   await page.locator('#project').selectOption('bip');
