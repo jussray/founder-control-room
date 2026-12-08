@@ -251,3 +251,27 @@ test('Friend preserves the draft and refuses an incomplete success response', as
   await expect(page.locator('#friend-receipt')).toBeHidden();
   await expect(page.getByRole('button', { name: 'Run Friend' })).toBeEnabled();
 });
+
+test('Friend preserves a newer draft typed while a valid receipt is pending', async ({ page }) => {
+  await prepareFriendPage(page);
+  let release!: () => void;
+  const responseGate = new Promise<void>((resolve) => { release = resolve; });
+  await page.route('**/mirror/friend-intake', async (route) => {
+    await responseGate;
+    await route.fallback();
+  });
+  await page.goto(`${origin}/control-room/friend.html`);
+  const draft = page.getByLabel('What is on your mind?');
+  const run = page.getByRole('button', { name: 'Run Friend' });
+  await draft.fill('First reflection.');
+  await run.click();
+  try {
+    await expect(run).toBeDisabled();
+    await draft.fill('My next reflection.');
+  } finally {
+    release();
+  }
+  await expect(page.getByText('One reflection, one move')).toBeVisible();
+  await expect(draft).toHaveValue('My next reflection.');
+  await expect(run).toBeEnabled();
+});
