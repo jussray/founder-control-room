@@ -2138,6 +2138,54 @@
       "claims": [
         "`.env.example` must declare JBH_RECEIPT_INGEST_TOKEN by name only, distinct from the sender-side CONTROL_ROOM_RECEIPT_TOKEN; no credential value belongs in source."
       ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof."
+      ]
+    },
+    {
+      "path": "src/lib/councilRound.ts",
+      "claims": [
+        "`src/lib/councilRound.ts` must persist one 180-second default whole-round deadline, cap the decision budget, refuse deadline renewal on resume, and return a non-authorizing HOLD when a provider response remains uncertain. A local timeout does not establish provider cancellation or delivery; no automatic retry of uncertain work is permitted."
+      ]
+    },
+    {
+      "path": "src/http/routes/missions.ts",
+      "claims": [
+        "`src/http/routes/missions.ts` must preserve HTTP 424 for interrupted Council rounds and return the non-authorizing HOLD handoff metadata; PREPARED_NOT_SENT is not delivery, approval or verified production evidence."
+      ]
+    },
+    {
+      "path": "skills/continuity-proof-ledger/SKILL.md",
+      "claims": [
+        "`skills/continuity-proof-ledger/SKILL.md` requires an immutable round deadline, evidence-limited timeout ruling, and independently acknowledged handoff; a countdown cannot create provider cancellation, consensus or founder authority."
+      ]
+    },
+    {
+      "path": ".control-room/COUNCIL.md",
+      "claims": [
+        "`.control-room/COUNCIL.md` requires a three-minute default deliberation deadline without extending on resume, preserved missing testimony and a non-authorizing HOLD or evidence-limited recommendation, and separately proven Bus return-to-origin."
+      ]
+    },
+    {
+      "path": "src/lib/operatorExecutionContinuationStore.ts",
+      "claims": [
+        "`src/lib/operatorExecutionContinuationStore.ts` projects reference-only weighted progress from a complete seven-step recorded checkpoint, never claims current evidence, and hides only an independently recorded complete CLOSED task from the active projection while retaining history. Invalidated or incomplete plans remain unknown and visible. The projection does not grant execution or write storage."
+      ]
+    },
+    {
+      "path": "public/control-room/app.js",
+      "claims": [
+        "`public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling."
+      ]
+    },
+    {
+      "path": "docs/CHATGPT_OPERATOR_WORKFLOW.md",
+      "claims": [
+        "`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline."
+      ]
     }
   ]
 }

@@ -1217,3 +1217,21 @@ The earlier credential-audit proposal is superseded at source by the existing De
 The existing FCR merge execution path is being hardened against an external-peer time-of-check/time-of-use gap. Before integrating an FCR merge, the server reads `.github/workflows/playwright.yml` from the exact reviewed candidate, requires exactly one valid nonzero `STORYENGINE_PEER_SHA` and one canonical `STORYENGINE_PEER_REF: refs/heads/main`, resolves the registered `jussray/StoryEngine` project through its configured repository provider, and fails closed if the peer is missing, unavailable, malformed, or no longer equals the candidate pin. After that remote read, the route re-reads the reviewed FCR base and head before calling the provider integration sink.
 
 This candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as `refs/heads/main` and 18 commits ahead / zero behind the previous recorded pin at the time of comparison. The pin is an identity selector, not federation/runtime proof. The candidate must earn fresh exact-head CI, immutable peer checkout, runtime identity, federation receipts, full Playwright, continuity, and founder-final evidence. No production deployment or provider mutation is implied.
+
+## Cross-runtime conversation coverage contract
+
+`skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof.
+
+## Timed Council candidate
+
+`src/lib/councilRound.ts` must persist one 180-second default whole-round deadline, cap the decision budget, refuse deadline renewal on resume, and return a non-authorizing HOLD when a provider response remains uncertain. A local timeout does not establish provider cancellation or delivery; no automatic retry of uncertain work is permitted.
+
+`src/http/routes/missions.ts` must preserve HTTP 424 for interrupted Council rounds and return the non-authorizing HOLD handoff metadata; PREPARED_NOT_SENT is not delivery, approval or verified production evidence.
+
+## Conversation checkpoint progress candidate
+
+`src/lib/operatorExecutionContinuationStore.ts` projects reference-only weighted progress from a complete seven-step recorded checkpoint, never claims current evidence, and hides only an independently recorded complete CLOSED task from the active projection while retaining history. Invalidated or incomplete plans remain unknown and visible. The projection does not grant execution or write storage.
+
+`public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
+
+`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.

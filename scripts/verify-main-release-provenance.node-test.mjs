@@ -12,6 +12,8 @@ import {
 } from './verify-main-release-provenance.mjs';
 import {
   classifyTrustedMainReleaseProvenanceRun,
+  observeTrustedRunForSha,
+  auditHistoricalRecoveryBatch,
   observeMainReleaseProvenance,
   shouldEnforceMainReleaseProvenance,
   TERMINAL_RATIFIED_MAIN_TIP,
@@ -708,4 +710,119 @@ test('unbound or malformed successor history cannot become a successful inventor
   });
   assert.equal(result.ok, false);
   assert.equal(result.reason, 'invalid_successor_chain');
+});
+
+test('trusted-run evidence can use an explicitly scoped read token without widening Deploy permissions', async () => {
+  const headers = [];
+  const result = await observeTrustedRunForSha({
+    repository: 'jussray/founder-control-room', targetSha: SHA,
+    evidenceReadToken: 'synthetic-actions-read-token',
+    fetchImpl: async (url, options) => {
+      headers.push(options.headers.Authorization);
+      if (String(url).includes('/actions/runs?')) return response({
+        workflow_runs: [provenanceRun({ run_attempt: 1 })],
+      });
+      return response({ total_count: 1, jobs: [{
+        name: 'Main release provenance', head_sha: SHA, run_id: 123456,
+        run_attempt: 1, status: 'completed', conclusion: 'success',
+        steps: [{ name: 'Verify release provenance against live GitHub state', status: 'completed', conclusion: 'success' }],
+      }] });
+    },
+  });
+  assert.equal(result.ok, true);
+  assert.deepEqual(headers, ['Bearer synthetic-actions-read-token', 'Bearer synthetic-actions-read-token']);
+  const unavailable = await observeTrustedRunForSha({
+    repository: 'jussray/founder-control-room', targetSha: SHA,
+    evidenceReadToken: 'synthetic-actions-read-token',
+    fetchImpl: async () => response({}, 429),
+  });
+  assert.equal(unavailable.ok, false);
+  assert.equal(unavailable.reason, 'trusted_run_unobserved');
+});
+
+test('aggregate provenance failure retains exact trusted-run observation reason', () => {
+  const result = classifyReviewedFirstParentSuccessors({
+    terminalRatifiedTip: TERMINAL, targetSha: SHA,
+    successorCommits: [
+      { sha: DIRECT, associatedPulls: [], trustedRun: { ok: false, targetSha: DIRECT, reason: 'trusted_run_unobserved' } },
+      { sha: SHA, associatedPulls: [pr()] },
+    ],
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.blockers[0].trustedRunReason, 'trusted_run_unobserved');
+});
+
+test('bounded historical recovery separates failed CI from missing evidence without authorizing release', async () => {
+  const blockers = [DIRECT, OTHER, SHA].map(successorSha => ({ successorSha, reason: 'unreviewed_first_parent_successor' }));
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL, blockerCount: 3, blockers };
+  const reads = [];
+  const identity = sha => ({ sha, tree: TERMINAL, parents: [OTHER], paths: ['src/example.ts'] });
+  const fetchImpl = async (url, options) => {
+    const sha = new URL(url).searchParams.get('head_sha');
+    reads.push(sha);
+    assert.equal(options.headers.Authorization, 'Bearer synthetic-actions-read-token');
+    const runs = sha === DIRECT ? [
+      provenanceRun({ id: 7, head_sha: sha, path: '.github/workflows/ci.yml', conclusion: 'failure', run_attempt: 1 }),
+      provenanceRun({ id: 8, head_sha: sha, conclusion: 'failure', run_attempt: 1 }),
+    ] : [];
+    return response({ total_count: runs.length, workflow_runs: runs });
+  };
+  const result = await auditHistoricalRecoveryBatch({
+    repository: 'jussray/founder-control-room', receipt, expectedTargetSha: SHA,
+    offset: 0, limit: 2, evidenceReadToken: 'synthetic-actions-read-token', fetchImpl, readIdentity: identity,
+  });
+  assert.equal(result.totalBlockers, 3);
+  assert.equal(result.nextOffset, 2);
+  assert.deepEqual(reads, [DIRECT, OTHER]);
+  assert.deepEqual(result.records.map(r => r.classification), ['historical_ci_failed', 'historical_ci_missing']);
+  assert.equal(result.records[0].identity.tree, TERMINAL);
+  assert.equal(result.records[0].ciRuns[0].id, 7);
+  assert.equal(result.mergeAuthorityGranted, false);
+  assert.equal(result.deployAuthorityGranted, false);
+  assert.equal(result.historicalProvenanceRelabeled, false);
+});
+
+test('historical recovery rejects moved receipts, duplicate identities, and oversized requests', async () => {
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL, blockerCount: 1,
+    blockers: [{ successorSha: DIRECT, reason: 'unreviewed_first_parent_successor' }] };
+  const args = { repository: 'jussray/founder-control-room', receipt, expectedTargetSha: SHA,
+    evidenceReadToken: 'synthetic-token', fetchImpl: async () => { throw new Error('must not fetch'); } };
+  await assert.rejects(auditHistoricalRecoveryBatch({ ...args, expectedTargetSha: OTHER }), /receipt/);
+  await assert.rejects(auditHistoricalRecoveryBatch({ ...args, limit: 101 }), /batch/);
+  await assert.rejects(auditHistoricalRecoveryBatch({ ...args, receipt: { ...receipt, blockerCount: 2, blockers: [receipt.blockers[0], receipt.blockers[0]] } }), /receipt/);
+});
+
+test('obsolete main push avoids historical scan while current and manual runs remain enforced', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
+  const start = workflow.indexOf('          initial_main_sha="$(gh api');
+  const end = workflow.indexOf('          gh api \\', start);
+  assert.ok(start >= 0 && end > start, 'provider preflight must be isolated before the historical scan');
+  const preflight = workflow.slice(start, end);
+  const dir = mkdtempSync(join(tmpdir(), 'provenance-preflight-'));
+  try {
+    for (const [event, observed, ref, shouldScan, status] of [
+      ['push', OTHER, 'refs/heads/main', false, 0],
+      ['push', SHA, 'refs/heads/main', true, 0],
+      ['workflow_dispatch', OTHER, 'refs/heads/main', true, 0],
+      ['push', OTHER, 'refs/heads/other', true, 0],
+      ['push', 'invalid', 'refs/heads/main', false, 1],
+    ]) {
+      const output = join(dir, 'output');
+      writeFileSync(output, '');
+      const result = spawnSync('bash', ['-c',
+        'set -euo pipefail\nfunction gh() { printf "%s\\n" "$OBSERVED_MAIN"; }\n' +
+        preflight + '\nprintf "scan-started\\n"\n'], {
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref,
+          GITHUB_REPOSITORY: 'jussray/founder-control-room', TARGET_SHA: SHA,
+          OBSERVED_MAIN: observed, GITHUB_OUTPUT: output },
+      });
+      assert.equal(result.status, status, result.stderr);
+      assert.equal(result.stdout.includes('scan-started'), shouldScan);
+      assert.equal(readFileSync(output, 'utf8'), !shouldScan && status === 0
+        ? 'current_main_sha=' + observed + '\n' : '');
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
