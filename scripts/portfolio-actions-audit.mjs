@@ -128,6 +128,54 @@ function reconcileRepairHistory(document, prior, binding) {
   return info;
 }
 
+// Compare only complete, bound installation observations. Never export private identities.
+export function buildInventoryAwareness(current, previous, priorVerified) {
+  const complete = (receipt) => receipt?.discoveryComplete === true &&
+    Array.isArray(receipt.items) &&
+    Number.isSafeInteger(receipt.installationRepositories) &&
+    receipt.items.length === receipt.installationRepositories &&
+    receipt.items.every(item => item && ['public', 'private'].includes(item.visibility));
+  const counts = receipt => ({
+    total: receipt.items.length,
+    public: receipt.items.filter(item => item.visibility === 'public').length,
+    private: receipt.items.filter(item => item.visibility === 'private').length,
+    archived: receipt.items.filter(item => item.archived === true).length,
+  });
+  const report = {
+    contract: 'fcr/repository-awareness@v1',
+    status: 'INCOMPLETE',
+    current: null,
+    prior: null,
+    newPublicCandidates: [],
+    missingPublicSources: [],
+    privateCountDelta: null,
+    privateIdentityChanges: 'NOT_EXPORTED',
+    authorizesPublication: false,
+    authorizesExecution: false,
+  };
+  if (!complete(current)) return report;
+  report.current = counts(current);
+  report.status = 'BASELINE_UNAVAILABLE';
+  if (!priorVerified || !complete(previous)) return report;
+  report.prior = counts(previous);
+  report.status = 'COMPARED';
+  report.privateCountDelta = report.current.private - report.prior.private;
+  const publicRows = receipt => receipt.items.filter(item =>
+    item.visibility === 'public' && !item.archived &&
+    /^jussray\/[-\w.]+$/i.test(item.repository || '') &&
+    item.repository.toLowerCase() !== 'jussray/jbh-private');
+  const before = publicRows(previous);
+  const after = publicRows(current);
+  const matches = (a, b) => Number.isSafeInteger(a.repositoryId) &&
+    Number.isSafeInteger(b.repositoryId) ? a.repositoryId === b.repositoryId
+    : a.repository.toLowerCase() === b.repository.toLowerCase();
+  report.newPublicCandidates = after.filter(item => !before.some(old => matches(item, old)))
+    .map(item => item.repository).sort();
+  report.missingPublicSources = before.filter(item => !after.some(next => matches(item, next)))
+    .map(item => item.repository).sort();
+  return report;
+}
+
 // This is a resumable observation proposal, never an execution or approval queue.
 // Run identities are sanitized environment declarations, not provider readback.
 export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
@@ -414,6 +462,27 @@ async function rateLimitRegression() {
 
 async function selfTest() {
   await rateLimitRegression();
+  const observedInventory = { discoveryComplete: true, installationRepositories: 3, items: [
+    { repository: 'jussray/known', visibility: 'public', archived: false, repositoryId: 1 },
+    { repository: 'jussray/new', visibility: 'public', archived: false, repositoryId: 2 },
+    { repository: 'private-abcdef012345', visibility: 'private', archived: false },
+  ] };
+  const priorInventory = { discoveryComplete: true, installationRepositories: 1, items: [
+    { repository: 'jussray/old-name', visibility: 'public', archived: false, repositoryId: 1 },
+  ] };
+  const awareness = buildInventoryAwareness(observedInventory, priorInventory, true);
+  assert.equal(awareness.status, 'COMPARED');
+  assert.deepEqual(awareness.newPublicCandidates, ['jussray/new']);
+  assert.equal(awareness.privateCountDelta, 1);
+  assert.equal(awareness.authorizesPublication, false);
+  assert.equal(awareness.authorizesExecution, false);
+  assert.ok(!JSON.stringify(awareness).includes('private-abcdef012345'));
+  assert.equal(buildInventoryAwareness(observedInventory, priorInventory, false).status, 'BASELINE_UNAVAILABLE');
+  assert.equal(buildInventoryAwareness({ ...observedInventory, discoveryComplete: false }, priorInventory, true).status, 'INCOMPLETE');
+  assert.deepEqual(buildInventoryAwareness({ ...observedInventory, items: [
+    ...observedInventory.items.slice(0, 2),
+    { repository: 'jussray/jbh-private', visibility: 'public', archived: false, repositoryId: 3 }
+  ] }, priorInventory, true).newPublicCandidates, ['jussray/new']);
   const base = { archived: false, workflowCount: 1, runs: [], head: 'a'.repeat(40),
     headCommittedAt: new Date().toISOString(), now: Date.now(), truncated: false };
   assert.equal(assess(base), 'NO_EXACT_HEAD_ACTION_EVIDENCE');
@@ -693,6 +762,7 @@ async function main() {
       const repository = r.private ? privateName(fullName) : fullName;
       const result = {
         repository,
+        ...(!r.private && Number.isSafeInteger(r.id) && r.id > 0 ? { repositoryId: r.id } : {}),
         visibility: r.private ? 'private' : 'public',
         archived: Boolean(r.archived),
         defaultBranch: r.private ? null : (r.default_branch || null),
@@ -820,6 +890,8 @@ async function main() {
   };
   Object.assign(document, buildAuditHandoff(document, process.env));
   document.repairHistory = reconcileRepairHistory(document, priorReceipt, priorBinding);
+  document.repositoryAwareness = buildInventoryAwareness(document, priorReceipt,
+    document.repairHistory.state === 'PRIOR_RECEIPT_MATCHED');
   retainPublicHistory(document.items, priorReceipt, document.repairHistory);
   document.evidenceFingerprint = hash(document);
   await mkdir('artifacts/portfolio-actions-audit', { recursive: true });
