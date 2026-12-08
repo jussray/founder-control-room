@@ -68,17 +68,114 @@ describe("DeterministicReviewGitHubProvider", () => {
     });
   });
 
-  it("rejects a custom API base in the normal runtime writer path", async () => {
-    const provider = new DeterministicReviewGitHubProvider({
-      token: "installation-token",
-      projectMap: { "founder-control-room": "jussray/founder-control-room" },
-      baseUrl: "https://attacker.example/api/v3",
-    });
+  it("carries GitHub Check Run external_id into the full evidence fingerprint", async () => {
+    const fetchFn = vi.fn(async (
+      _input: Parameters<typeof fetch>[0],
+      init?: Parameters<typeof fetch>[1],
+    ) => {
+      expect(init?.method).toBe("GET");
+      return new Response(JSON.stringify({
+        check_runs: [{
+          id: 77,
+          name: NAME,
+          status: "completed",
+          conclusion: "success",
+          head_sha: HEAD,
+          external_id: HASH.toUpperCase(),
+          app: { id: 12345, slug: "fcr-review" },
+          started_at: "2026-08-26T00:00:00Z",
+          completed_at: "2026-08-26T00:00:01Z",
+        }],
+      }), { status: 200, headers: { "content-type": "application/json" } });
+    }) as unknown as typeof fetch;
+    const provider = providerFor(fetchFn);
 
-    await expect(provider.publishDeterministicReviewWitness(
+    const signals = await provider.listVerificationSignals("founder-control-room", HEAD);
+
+    expect(signals).toEqual([
+      expect.objectContaining({
+        id: "77",
+        name: NAME,
+        status: "passed",
+        commitSha: HEAD,
+        provider: "github",
+        evidenceFingerprint: HASH,
+        issuer: { kind: "app", id: "12345", name: "fcr-review" },
+      }),
+    ]);
+  });
+
+  it("keeps a neutral Check Run non-authorizing", async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({
+      check_runs: [{
+        id: 79,
+        name: NAME,
+        status: "completed",
+        conclusion: "neutral",
+        head_sha: HEAD,
+        external_id: HASH,
+        app: { id: 12345, slug: "fcr-review" },
+      }],
+    }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+    const provider = providerFor(fetchFn);
+
+    const signals = await provider.listVerificationSignals("founder-control-room", HEAD);
+
+    expect(signals).toEqual([
+      expect.objectContaining({
+        id: "79",
+        status: "unknown",
+        commitSha: HEAD,
+        evidenceFingerprint: HASH,
+        issuer: { kind: "app", id: "12345", name: "fcr-review" },
+      }),
+    ]);
+  });
+
+  it("keeps missing external_id visibly unbound instead of manufacturing a fingerprint", async () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({
+      check_runs: [{
+        id: 78,
+        name: NAME,
+        status: "completed",
+        conclusion: "success",
+        head_sha: HEAD,
+        app: { id: 12345, slug: "fcr-review" },
+      }],
+    }), { status: 200, headers: { "content-type": "application/json" } })) as unknown as typeof fetch;
+    const provider = providerFor(fetchFn);
+
+    const signals = await provider.listVerificationSignals("founder-control-room", HEAD);
+
+    expect(signals[0]?.evidenceFingerprint).toBeUndefined();
+  });
+
+  it("rejects a custom runtime API base during construction before any producer/network read", () => {
+    const fetchFn = vi.fn(async () => new Response(JSON.stringify({ check_runs: [] }), { status: 200 })) as unknown as typeof fetch;
+    const originalFetch = globalThis.fetch;
+    vi.stubGlobal("fetch", fetchFn);
+    try {
+      expect(() => new DeterministicReviewGitHubProvider({
+        token: "installation-token",
+        projectMap: { "founder-control-room": "jussray/founder-control-room" },
+        baseUrl: "https://attacker.example/api/v3",
+      })).toThrow(/custom GitHub API base URL is test-only/i);
+      expect(fetchFn).not.toHaveBeenCalled();
+    } finally {
+      vi.stubGlobal("fetch", originalFetch);
+    }
+  });
+
+  it("allows a custom API base only with an explicitly injected test transport", async () => {
+    const fetchFn = vi.fn(async () => new Response("{}", { status: 201 })) as unknown as typeof fetch;
+    const provider = providerFor(fetchFn);
+
+    await provider.publishDeterministicReviewWitness(
       "founder-control-room",
       publication(),
-    )).rejects.toThrow(/custom GitHub API base URL is test-only/i);
+    );
+
+    expect(fetchFn).toHaveBeenCalledTimes(1);
   });
 
   it("rejects witness publication outside canonical Founder Control Room", async () => {

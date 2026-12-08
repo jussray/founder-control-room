@@ -5,6 +5,10 @@ const playwrightWorkflow = readFileSync(
   new URL('../../../.github/workflows/playwright.yml', import.meta.url),
   'utf8',
 );
+const manualWitnessWorkflow = readFileSync(
+  new URL('../../../.github/workflows/exact-sha-production-witness.yml', import.meta.url),
+  'utf8',
+);
 const witness = readFileSync(
   new URL('../../../e2e/production-release-sha.spec.ts', import.meta.url),
   'utf8',
@@ -19,7 +23,8 @@ describe('production Playwright exact-SHA witness contract', () => {
     expect(playwrightWorkflow).toContain(
       'EXPECTED_RELEASE_SHA: ${{ github.event.workflow_run.head_sha }}',
     );
-    expect(playwrightWorkflow).toContain(
+    expect(playwrightWorkflow).toContain('ref: ${{ github.sha }}');
+    expect(playwrightWorkflow).not.toContain(
       'ref: ${{ github.event.workflow_run.head_sha }}',
     );
     expect(playwrightWorkflow).toContain(
@@ -31,15 +36,62 @@ describe('production Playwright exact-SHA witness contract', () => {
     expect(playwrightWorkflow).toContain("if: github.event_name != 'workflow_run'");
   });
 
-  it('proves runtime identity before accepting the browser journey', () => {
-    const directIdentity = witness.indexOf('expect(directVersion.gitSha).toBe(expectedReleaseSha)');
-    const publicIdentity = witness.indexOf('expect(publicVersion.gitSha).toBe(expectedReleaseSha)');
-    const browserJourney = witness.indexOf("page.goto(`${publicUrl}/`,");
+  it('uses the canonical public API origin instead of a duplicate secret', () => {
+    expect(playwrightWorkflow).toContain('DEPLOY_URL: https://api.foundercontrolroom.org');
+    expect(playwrightWorkflow).not.toContain('DEPLOY_URL: ${{ secrets.DEPLOY_URL }}');
+  });
 
-    expect(directIdentity).toBeGreaterThan(-1);
-    expect(publicIdentity).toBeGreaterThan(directIdentity);
-    expect(browserJourney).toBeGreaterThan(publicIdentity);
-    expect(witness).toContain('production-release-witness.json');
+  it('proves one exact release before and after the browser journey', () => {
+    const beforeDirect = witness.indexOf("readDirectIdentity('before-browser')");
+    const beforePublic = witness.indexOf("readPublicIdentity('before-browser')");
+    const browserJourney = witness.indexOf("page.goto(`${publicUrl}/`,");
+    const afterDirect = witness.indexOf("readDirectIdentity('after-browser')");
+    const afterPublic = witness.indexOf("readPublicIdentity('after-browser')");
+    const receipt = witness.indexOf("testInfo.attach('production-release-witness.json'");
+
+    expect(beforeDirect).toBeGreaterThan(-1);
+    expect(beforePublic).toBeGreaterThan(beforeDirect);
+    expect(browserJourney).toBeGreaterThan(beforePublic);
+    expect(afterDirect).toBeGreaterThan(browserJourney);
+    expect(afterPublic).toBeGreaterThan(afterDirect);
+    expect(receipt).toBeGreaterThan(afterPublic);
+    expect(witness).toContain('expect(body.gitSha).toBe(expectedReleaseSha)');
+    expect(witness).toContain('directWorkerGitShaBefore');
+    expect(witness).toContain('publicProxyGitShaBefore');
+    expect(witness).toContain('directWorkerGitShaAfter');
+    expect(witness).toContain('publicProxyGitShaAfter');
     expect(witness).toContain('production-release-witness.png');
+  });
+});
+
+describe('manual exact-SHA production witness', () => {
+  it('is current-main only, read-only, secretless, and non-deploying', () => {
+    expect(manualWitnessWorkflow).toContain('workflow_dispatch:');
+    expect(manualWitnessWorkflow).toContain('contents: read');
+    expect(manualWitnessWorkflow).toContain("if: github.ref == 'refs/heads/main'");
+    expect(manualWitnessWorkflow).toContain('EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha }}');
+    expect(manualWitnessWorkflow).toContain('test "$EXPECTED_RELEASE_SHA" = "$GITHUB_SHA"');
+    expect(manualWitnessWorkflow).toContain('npx playwright test e2e/production-release-sha.spec.ts --reporter=list');
+    expect(manualWitnessWorkflow).not.toContain('PUBLISH_ALLOWED');
+    expect(manualWitnessWorkflow).not.toContain('secrets.');
+    expect(manualWitnessWorkflow).not.toContain('wrangler deploy');
+    expect(manualWitnessWorkflow).not.toContain('ZAPIER');
+    expect(manualWitnessWorkflow).not.toContain('POSTIZ');
+  });
+
+  it('rechecks live main before and after the browser witness', () => {
+    const step = manualWitnessWorkflow.slice(
+      manualWitnessWorkflow.indexOf('- name: Prove Worker, public proxy, and browser share current-main SHA'),
+      manualWitnessWorkflow.indexOf('- name: Upload production release witness evidence'),
+    );
+    expect(step).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(step).toContain('gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main"');
+    const before = step.indexOf('assert_live_main before-browser');
+    const browser = step.indexOf('npx playwright test e2e/production-release-sha.spec.ts --reporter=list');
+    const after = step.indexOf('assert_live_main after-browser');
+    expect(before).toBeGreaterThan(-1);
+    expect(browser).toBeGreaterThan(before);
+    expect(after).toBeGreaterThan(browser);
+    expect(step).toContain('test "$live_main" = "$EXPECTED_RELEASE_SHA"');
   });
 });

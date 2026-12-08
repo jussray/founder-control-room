@@ -1,3 +1,4 @@
+import { boundFounderRow } from './founderAuthFixture.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const {
@@ -8,6 +9,8 @@ const {
   mockProviderForProject,
   mockEnqueue,
   mockResolveRef,
+  mockReadFile,
+  mockStoryEngineResolveRef,
   mockGetPullRequestReviewContext,
   mockCompare,
   mockIntegrate,
@@ -20,6 +23,8 @@ const {
   mockProviderForProject: vi.fn(),
   mockEnqueue: vi.fn(),
   mockResolveRef: vi.fn(),
+  mockReadFile: vi.fn(),
+  mockStoryEngineResolveRef: vi.fn(),
   mockGetPullRequestReviewContext: vi.fn(),
   mockCompare: vi.fn(),
   mockIntegrate: vi.fn(),
@@ -66,6 +71,8 @@ const BASE_SHA = 'a'.repeat(40);
 const HEAD_SHA = 'b'.repeat(40);
 const POLICY_HASH = '2'.repeat(64);
 const REVIEW_HASH = '3'.repeat(64);
+const STORYENGINE_SHA = 'c'.repeat(40);
+const STORYENGINE_DRIFT_SHA = 'e'.repeat(40);
 
 const reviewPolicy = {
   requiredSemanticReviews: 1,
@@ -96,6 +103,7 @@ const validEvidence = {
 const provider = {
   name: 'github',
   resolveRef: mockResolveRef,
+  readFile: mockReadFile,
   getPullRequestReviewContext: mockGetPullRequestReviewContext,
   compare: mockCompare,
   integrate: mockIntegrate,
@@ -104,6 +112,11 @@ const provider = {
   listReviewSignals: vi.fn(),
   createBranch: vi.fn(),
   commitPatch: vi.fn(),
+};
+
+const storyEngineProvider = {
+  name: 'github',
+  resolveRef: mockStoryEngineResolveRef,
 };
 
 function buildApp() {
@@ -115,11 +128,7 @@ function buildApp() {
 
 function founderUsersRow() {
   return {
-    select: () => ({
-      eq: () => ({
-        maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }),
-      }),
-    }),
+    ...boundFounderRow(FOUNDER_EMAIL, 'founder-user'),
   };
 }
 
@@ -133,15 +142,25 @@ function twoEqUpdate(error: { message: string } | null = null) {
 
 function authSuccess() {
   mockGetUser.mockResolvedValue({
-    data: { user: { id: 'founder-user', email: FOUNDER_EMAIL } },
+    data: { user: { id: 'founder-user', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } },
     error: null,
   });
 }
 
 function providerDefaults() {
   mockProviderConfigurationError.mockReturnValue(null);
-  mockProviderForProject.mockReturnValue(provider);
-  mockResolveRef.mockResolvedValue(HEAD_SHA);
+  mockProviderForProject.mockImplementation((config: { repo_identifier?: string }) =>
+    config.repo_identifier === 'jussray/StoryEngine' ? storyEngineProvider : provider
+  );
+  mockResolveRef.mockImplementation(async (_projectId: string, ref: string) => (
+    ref === 'main' ? BASE_SHA : HEAD_SHA
+  ));
+  mockReadFile.mockResolvedValue(`
+env:
+  STORYENGINE_PEER_SHA: ${STORYENGINE_SHA}
+  STORYENGINE_PEER_REF: refs/heads/main
+`);
+  mockStoryEngineResolveRef.mockResolvedValue(STORYENGINE_SHA);
   mockGetPullRequestReviewContext.mockResolvedValue({
     number: 470,
     repository: 'jussray/founder-control-room',
@@ -286,14 +305,32 @@ function executeStack(options: { founderFinal?: boolean } = {}) {
     if (table === 'projects') {
       return {
         select: () => ({
-          eq: () => ({
+          eq: (column: string, value: string) => ({
             single: () => Promise.resolve({
-              data: {
-                id: PROJECT_ID,
-                slug: 'founder-control-room',
-                repo_provider: 'github',
-                repo_identifier: 'jussray/founder-control-room',
-              },
+              data: column === 'repo_identifier' && value === 'jussray/StoryEngine'
+                ? {
+                    id: 'project-storyengine',
+                    slug: 'story-engine',
+                    repo_provider: 'github',
+                    repo_identifier: 'jussray/StoryEngine',
+                  }
+                : {
+                    id: PROJECT_ID,
+                    slug: 'founder-control-room',
+                    repo_provider: 'github',
+                    repo_identifier: 'jussray/founder-control-room',
+                  },
+              error: null,
+            }),
+            maybeSingle: () => Promise.resolve({
+              data: column === 'repo_identifier' && value === 'jussray/StoryEngine'
+                ? {
+                    id: 'project-storyengine',
+                    slug: 'story-engine',
+                    repo_provider: 'github',
+                    repo_identifier: 'jussray/StoryEngine',
+                  }
+                : null,
               error: null,
             }),
           }),
@@ -477,7 +514,19 @@ describe('FCR independent review merge membrane', () => {
       founderFinalPolicy,
     );
     expect(mockResolveRef).toHaveBeenLastCalledWith('founder-control-room', 'mission/review-gate');
+    expect(mockReadFile).toHaveBeenCalledWith(
+      'founder-control-room',
+      HEAD_SHA,
+      '.github/workflows/playwright.yml',
+    );
+    expect(mockStoryEngineResolveRef).toHaveBeenCalledWith('story-engine', 'refs/heads/main');
     expect(mockIntegrate).toHaveBeenCalledWith('founder-control-room', 'main', 'mission/review-gate');
+    expect(response.body.result.externalPeerFreshness).toEqual({
+      repository: 'jussray/StoryEngine',
+      ref: 'refs/heads/main',
+      pinnedSha: STORYENGINE_SHA,
+      currentSha: STORYENGINE_SHA,
+    });
     expect(response.body.result.independentReview).toMatchObject({
       semanticClearCount: 0,
       deterministicClearCount: 1,
@@ -491,6 +540,176 @@ describe('FCR independent review merge membrane', () => {
       founderIdentity: FOUNDER_EMAIL,
     });
     expect(Date.parse(response.body.result.founderFinalReview.approvedAt)).toBeGreaterThanOrEqual(before);
+  });
+
+  it('fails closed at merge execution when StoryEngine current main moved after FCR federation proof', async () => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    mockStoryEngineResolveRef.mockResolvedValue(STORYENGINE_DRIFT_SHA);
+
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({
+        actionType: 'merge',
+        idempotencyKey: 'storyengine-peer-drift',
+        payload: {
+          head: 'mission/review-gate',
+          base: 'main',
+          expectedHeadSha: HEAD_SHA,
+          independentReviews: [{ reviewHash: REVIEW_HASH }],
+          founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+        },
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/StoryEngine peer moved after federation proof/i);
+    expect(mockReadFile).toHaveBeenCalledWith(
+      'founder-control-room',
+      HEAD_SHA,
+      '.github/workflows/playwright.yml',
+    );
+    expect(mockStoryEngineResolveRef).toHaveBeenCalledWith('story-engine', 'refs/heads/main');
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a candidate-controlled StoryEngine ref that is not canonical main', async () => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    mockReadFile.mockResolvedValue(`env:
+  STORYENGINE_PEER_SHA: ${STORYENGINE_SHA}
+  STORYENGINE_PEER_REF: refs/heads/review-bypass
+`);
+
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({
+        actionType: 'merge',
+        idempotencyKey: 'storyengine-peer-ref-spoof',
+        payload: {
+          head: 'mission/review-gate',
+          base: 'main',
+          expectedHeadSha: HEAD_SHA,
+          independentReviews: [{ reviewHash: REVIEW_HASH }],
+          founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+        },
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/refs\/heads\/main/i);
+    expect(mockStoryEngineResolveRef).not.toHaveBeenCalled();
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+
+
+  it.each([
+    ['duplicate SHA', `env:\n  STORYENGINE_PEER_SHA: ${STORYENGINE_SHA}\n  STORYENGINE_PEER_REF: refs/heads/main\n  STORYENGINE_PEER_SHA: ${STORYENGINE_DRIFT_SHA}\n`],
+    ['duplicate ref', `env:\n  STORYENGINE_PEER_SHA: ${STORYENGINE_SHA}\n  STORYENGINE_PEER_REF: refs/heads/main\n  STORYENGINE_PEER_REF: refs/heads/main\n`],
+    ['zero SHA', `env:\n  STORYENGINE_PEER_SHA: ${'0'.repeat(40)}\n  STORYENGINE_PEER_REF: refs/heads/main\n`],
+  ])('rejects ambiguous or invalid peer pin: %s', async (name, workflow) => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    mockReadFile.mockResolvedValue(workflow);
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({
+        actionType: 'merge',
+        idempotencyKey: 'invalid-peer-pin-' + name,
+        payload: {
+          head: 'mission/review-gate',
+          base: 'main',
+          expectedHeadSha: HEAD_SHA,
+          independentReviews: [{ reviewHash: REVIEW_HASH }],
+          founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+        },
+      });
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/peer freshness gate blocked/i);
+    expect(mockStoryEngineResolveRef).not.toHaveBeenCalled();
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a candidate head that moves during the external peer read', async () => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    mockStoryEngineResolveRef.mockImplementation(async () => {
+      mockResolveRef.mockImplementation(async (_projectId: string, ref: string) => (
+        ref === 'main' ? BASE_SHA : 'f'.repeat(40)
+      ));
+      return STORYENGINE_SHA;
+    });
+
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({
+        actionType: 'merge',
+        idempotencyKey: 'storyengine-race-head',
+        payload: {
+          head: 'mission/review-gate',
+          base: 'main',
+          expectedHeadSha: HEAD_SHA,
+          independentReviews: [{ reviewHash: REVIEW_HASH }],
+          founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+        },
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/Branch moved during external peer verification/i);
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+
+  it('rejects a reviewed base that moves during the external peer read', async () => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    mockStoryEngineResolveRef.mockImplementation(async () => {
+      mockResolveRef.mockImplementation(async (_projectId: string, ref: string) => (
+        ref === 'main' ? 'f'.repeat(40) : HEAD_SHA
+      ));
+      return STORYENGINE_SHA;
+    });
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({ actionType: 'merge', idempotencyKey: 'storyengine-race-base', payload: {
+        head: 'mission/review-gate', base: 'main', expectedHeadSha: HEAD_SHA,
+        independentReviews: [{ reviewHash: REVIEW_HASH }],
+        founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+      } });
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/Base moved during external peer verification/i);
+    expect(mockIntegrate).not.toHaveBeenCalled();
+  });
+
+  it('fails closed when the reviewed base moves before FCR integration', async () => {
+    executeStack({ founderFinal: true });
+    clearReviewGate();
+    const movedBaseSha = 'c'.repeat(40);
+    mockResolveRef.mockImplementation(async (_projectId: string, ref: string) => (
+      ref === 'main' ? movedBaseSha : HEAD_SHA
+    ));
+
+    const response = await request(buildApp())
+      .post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER)
+      .send({
+        actionType: 'merge',
+        idempotencyKey: 'founder-final-base-moved',
+        payload: {
+          head: 'mission/review-gate',
+          base: 'main',
+          expectedHeadSha: HEAD_SHA,
+          independentReviews: [{ reviewHash: REVIEW_HASH }],
+          founderFinalReview: { pullRequestNumber: 470, confirmExactCandidate: true },
+        },
+      });
+
+    expect(response.status).toBe(409);
+    expect(response.body.error).toMatch(/Base moved after verification/);
+    expect(mockResolveRef).toHaveBeenCalledWith('founder-control-room', 'main');
+    expect(mockIntegrate).not.toHaveBeenCalled();
   });
 
   it('fails closed after deterministic review when founder-final confirmation is missing', async () => {

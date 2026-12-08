@@ -2,6 +2,34 @@
 
 This contract applies before publishing, scheduling, sending, announcing, promoting, pitching, or otherwise presenting ecosystem work to the public, partners, customers, investors, collaborators, or internal stakeholders who may reasonably treat the communication as an execution claim.
 
+## Read-only Founder Signal Engine campaign proposal boundary (October 26, 2026)
+
+The authenticated `plan_founder_signal_campaign` MCP tool is an advisory text-and-media-direction proposal maker inside the existing Founder Signal Engine. Its 5W1H, founder-voice guidance, platform-native proposed copy, optional hashtags, and image/video/storyboard directions are **not** evidence that a real post was prepared in Buffer, that the media was generated or legally usable, that a social account was contacted, or that a customer, partner or audience result occurred. The input is caller-supplied and the output must remain `USER_SUPPLIED_UNVERIFIED`.
+
+Before any operator may convert this proposal to an actual Buffer or first-party lifecycle draft, a separate authorized executor must independently re-read exact public source/visibility, current platform/account capabilities, the finalized full text and account recipient, image/video license and rendered SHA, Visual Wonder artifact verdict, contextual privacy/reputation risk, latest approved founder copy/asset hash and runtime authority. For publication or schedule, obtain the exact Current You approval required by the canonical route. A review-only brief or continuity fingerprint cannot authorize provider writes. The Buffer milestone is still **draft-only**, with no automatic queue, share-now, scheduling or publication path.
+
+The founder's documented writing style is not an independently fetched record of recent posts; measured reach, inbound inquiries, customer conversions or partner interest require account-native evidence, compatible time windows and reconciliation. No lexical reputation filter can promise risk-free posts or guarantee external results. Preserve human approval, privacy, age-appropriate boundaries, correction mechanisms, and a clear hold when confidence or proof is insufficient. See `docs/founder-signal-engine/media-reputation-mcp-v1.md`.
+
+### Media-bearing campaign handoff truth boundary
+
+`review_founder_signal_draft_handoff` is a read-only preview that calls the canonical first-party publisher validator in `mode=draft` with no external adapter. It reconstructs the draft from the original campaign brief, checks declared media/rights/hash/verdict correlations, and always marks source, rights, visual inspection, account ownership, provider delivery and founder approval **unverified**. Any locally valid return includes `handoffReady=false` and zero permissions to create a Buffer draft, schedule, publish or contact a third party. Caller-provided checks cannot replace independent rights, media bytes, current destination and exact approval evidence; the existing lifecycle/Buffer source authority must independently verify its own gates before a provider write.
+
+### Public GitHub evidence: existence does not establish business proof
+
+`verify_founder_signal_public_source` is a bounded read-only public API check that distinguishes `VERIFIED_PUBLIC_GITHUB_COMMIT` from `HOLD_UNVERIFIED`. Its success is restricted to currently observed public repository visibility and the exact commit SHA/permalink, and must not be treated as current product behavior, approved content, deployment, security, customers, partners, company ownership, social delivery or actual performance. GitHub API unavailability and private repository visibility remain hold states, not permission to guess. Independently refresh public source verification when a planned campaign is prepared for authorized provider action; never accept caller-supplied check objects as approval.
+
+### Media-byte SHA verification does not verify ownership or permission
+
+The isolated `checkFounderSignalMediaBytes` stage can digest a bounded, already-supplied stream and inspect basic PNG/JPEG/WebP/MP4 signatures. It proves only **local byte equality** to a declared hash plus shallow container markers; no producer identity, actual public visibility, visual accuracy, licensing, release rights, account identity, founder permission, or Buffer provider action is established. It cannot be used as authorization to create a draft or publish. Production use requires a separate authenticated storage reader, full safe media decode, source/rights evidence, exact-payload approval and existing publication-truth policies.
+
+### Authenticated media reader interface is not production authorization
+
+The new FSE `checkAuthorizedFounderSignalMedia` contract ties an asserted server-owned principal/project scope and promoted FCR media registry status/rights records to an immutable versioned stream and byte check. It does **not** connect to live asset storage or independently authenticate the adapter, license receipt, decoded visual content, person, account, or approval. The result does not make an image or video public-safe and cannot create or schedule a Buffer post. Existing Current You and provider readback rules remain load-bearing.
+
+### FFmpeg output readback is not a publish-ready video
+
+The FSE local-process FFmpeg bridge now reopens a renderer-produced MP4 under an explicit trusted output root and independently compares its actual bytes, file size and SHA-256 against the renderer receipt. The result proves only a local byte/receipt match and shallow MP4 container markers; it does not prove video playback, rights, brand/canon, absence of misrepresentation, account access, Current You consent or actual delivery. A missing, symlinked, escaped or modified path fails closed. The verified local render still requires decoder/visual inspection, commercial-use rights, exact text/image approval, and provider-native draft readback through existing governed controls. No new Buffer authority.
+
 ## Required posting loop
 
 ```text
@@ -51,6 +79,34 @@ One layer does not prove another. Do not describe committed code as deployed, a 
 A publication claim requires an observable platform artifact. A draft, scheduler acceptance, workflow trigger, or model response is not that artifact.
 
 Founder-content orchestration readiness is a separate preflight truth layer. An authenticated status surface may report whether n8n founder-content orchestration is enabled, whether required webhook/token configuration is present, which bounded providers are allowlisted, and whether Buffer is ready for one controlled probe. It must expose presence/state only, never secret values. Configuration alone does not prove a webhook executed, Buffer accepted a schedule, a post published, or provider readback succeeded. For the canonical conveyor, `enabled-live-verified` is allowed only when a retained activation-probe receipt matches the deployed exact `GIT_SHA`; if the runtime SHA moves, the receipt remains historical evidence but its live authority expires and readiness returns to a non-live proof-needed state. Missing runtime identity or receipt readback also fails closed.
+
+Founder-content orchestration must not reuse the generic conveyor activation receipt as Buffer proof. A founder-content `enabled-live-verified` state requires enabled/configured transport, a valid provider allowlist, Buffer enabled, and proof explicitly bound to `buffer` with a non-empty receipt ID, a valid observation timestamp, and `expectedHeadSha` exactly equal to deployed `GIT_SHA`. Missing, stale, unbound, incomplete, or provider-unverified proof remains non-live. This source contract does not claim the live route currently has a Buffer proof reader.
+
+### n8n provider-native readback witness
+
+A scheduled n8n acknowledgement is still pending provider truth even when it names a provider item. `src/lib/n8nFounderContentProviderReadback.ts` may upgrade that state to `provider_schedule_verified` only from a sanitized `provider-native-api` observation that exactly matches the orchestration ID, provider item/request identity, source repository and commit SHA, platform, channel, and requested schedule. Any mismatch, unsupported/raw payload field, missing native provider state, or `published:true` assertion must fail closed; a verified schedule remains scheduled (`published:false`) rather than becoming publication truth. The witness is a source contract only: no production adapter calls it yet, and it performs no provider call itself.
+
+### Current Founder Content n8n source activation boundary
+
+The governed Founder Content rescue may set `N8N_FOUNDER_CONTENT_ENABLED=true` in candidate source, restrict the enabled provider to Buffer, and pin the expected workflow/runtime identity. That is **source intent only**. It does not prove the canonical Worker carrying those bindings was deployed, that the production n8n workflow was published, that the Supabase migrations were applied, that Buffer accepted a schedule, or that a public artifact exists. A successful isolated n8n runtime proof or webhook `202` remains execution-plane evidence; present-tense `live`, `used`, `scheduled`, or `published` language requires the corresponding exact deployed runtime and provider-native readback.
+
+### Postiz readback boundary
+
+The current Postiz MCP integration is a **readback lane**, not a publication actuator. FCR may use server-held Postiz authentication to list connected provider accounts and read Postiz-reported post status, but the bounded lifecycle adapter does not expose `schedulePostTool`, `publish_now`, or any other Postiz provider-write operation.
+
+A Postiz `PUBLISHED` state without a destination-native permalink or equivalent independently verified terminal platform artifact is provider-reported state only. It must not be used to tell the public, a collaborator, or another control surface that publication is proven. Any future Postiz scheduling or publication path must pass FCR's exact Current You approval, execution-time authority and temporal checks, durable reservation, provider mutation, and terminal provider readback rather than inheriting authority from the readback adapter. Componecat catalog/context evidence is likewise non-authorizing and cannot prove project execution, deployment, or publication.
+
+### YouTube growth evaluation boundary
+
+The authenticated `fcr/youtube-growth-evaluation@v1` route may evaluate fresh founder-supplied YouTube measurements and return `HOLD` or `ADVANCE` for the internal `TEST_AND_VALIDATE -> DOUBLE_DOWN -> SCALE` strategy loop. That result is observation and recommendation only. It cannot authorize publication, scheduling, spend, provider mutation, scale execution, merge, deploy, or a public claim that a YouTube outcome occurred.
+
+Malformed measurements, experiments, continuity fingerprints, thresholds, targets, unknown fields, and duplicate repeatability receipts must fail closed before evaluation. A growth recommendation is not proof that a video published, a channel reached YPP eligibility, revenue was earned, a Short converted to long-form viewing, or any provider-side state changed. Those claims require fresh authoritative provider or outcome evidence at the applicable use boundary.
+
+### Imported founder-content metric observations
+
+The authenticated founder-content CSV-import route is an observation intake boundary, not a metric-truth mint. Every normalized row must retain explicit content fingerprint, provider, account, page, audience segment, metric name, unit, measurement window, observation time, source, source reference, and row provenance. Blank metric values remain unknown evidence rather than synthetic zeroes. Exact duplicate rows may be idempotent; conflicting duplicate identities must fail closed instead of selecting a convenient value.
+
+Imported rows must be bound to the stored founder-content post identity before persistence. Raw CSV is not durable evidence. A database receipt is treated as untrusted input at the application boundary and must preserve `observation_only` authority with publication, freshness, and strategy-mutation authority all false. A parsed CSV, accepted database write, historical import, or stored observation proves only what it directly observed; a current numerical claim still requires fresh authoritative metric evidence at the use boundary.
 
 ## /confess
 
@@ -185,6 +241,9 @@ Hold the post when:
 - a current-state claim is being sent through a deferred queue that cannot revalidate it at publication time;
 - configuration/readiness evidence is being used as proof that n8n, Buffer, or another provider actually executed or published;
 - a generic n8n stage-conveyor receipt is being used as proof that a founder-content provider write or publication occurred;
+- a founder-content `verified` proof label is missing Buffer provider binding, receipt identity, observation time, or exact deployed-SHA binding;
+- a Postiz-reported `PUBLISHED` state without a destination-native permalink or equivalent terminal artifact is being used as publication proof;
+- a YouTube growth `ADVANCE` or diagnostic recommendation is being used as publication, YPP, revenue, conversion, or provider-outcome proof;
 - the post falls outside the approved automated publishing class or a stricter exact Current You gate is unsatisfied;
 - the active first-party route cannot read and atomically claim an exact matching FCR-owned approval;
 - the post depends on a workflow that failed before executing steps;
@@ -197,3 +256,21 @@ Hold the post when:
 A posting workflow is not complete when a draft exists, an approval is issued, a stored approval is claimed, a scheduler accepted it, or an automation was triggered.
 
 It is complete only when the intended publication artifact is observable, its claims remain accurate for their declared temporal class, the platform result is reconciled, and the evidence is recorded.
+
+## X direct publication evidence boundary
+
+`src/lib/firstPartyFounderContentExecutor.ts` must bind X publication to the same authenticated Current You approval, exact public payload hash, source SHA, one-use durable reservation, and temporal truth gate used by first-party LinkedIn. The X adapter must validate the server-held user identity before any write and require matching destination-native post ID, author, exact text, and timestamp after writing. A provider 201, cached account configuration, network error, missing readback, or content alteration cannot be called verified publication; uncertain writes consume their reservation and must not be blindly retried. X account authorization and live result receipts remain UNKNOWN until provider readback is observed. No checked-in source test grants posting, deployment, or merge authority.
+
+## Facebook Page direct publication evidence boundary
+
+The first-party Facebook Page adapter is a text-only destination. The Content Manager lifecycle route must accept only the exact `facebook/facebook` provider/platform pair, bind the stored account to the numeric server-owned Page ID, and reject any Facebook post with media before dispatch. The executor must retain the same exact authenticated Current You approval, one-use reservation, and temporal revalidation used by the other first-party providers.
+
+A successful provider write response, configured Page ID, or source-level test is not publication proof. The terminal state remains UNKNOWN until provider-native readback confirms the Page identity, exact approved text, post ID, permalink, and timestamp. No public communication may claim that a Facebook Page is connected, live, or publishing until those observations are retained. OAuth, token installation, Page selection, app review, and live posting remain separate activation gates.
+
+### Portfolio brand and destination review boundary
+
+The portfolio brand-bound review helper compares a campaign's repository, product, pinned brand path/revision/hash, destination platform/account and declared GitHub event/claim to a separately supplied profile, then reuses the canonical offline handoff. Missing or mismatched inputs are held. Its deterministic review key is not a persistent deduplication reservation. It does not authenticate the profile resolver, prove GitHub events, inspect brand or media bytes, verify provider ownership, create drafts, schedule or publish. Live intake and profile resolution remain unconnected; independent evidence and exact approval are required.
+
+## JPromptOS distribution review boundary (December 4, 2026)
+
+`plan_jpromptos_distribution` emits a review-only campaign package. Exact and lexical near-duplicates are held; caller-supplied semantic vectors may produce an advisory hold but cannot prove novelty, authenticated model output or complete prior-post coverage. The receipt digest binds the supplied package for integrity checks, not source authentication, release, outreach, or publication. Chief, PromptOS and SOL receipt consumers must retain non-authorizing status. Public demo availability does not prove customer adoption, live account signup, distribution terms, or a paid entitlement. All provider actions require their independent release and approval evidence.

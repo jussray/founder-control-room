@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +27,8 @@ import {
   verifyRemoteMcpOauthToken,
   type RemoteReadMcpDependencies,
 } from '../remoteReadMcp.js';
+
+import { externalMcpRateLimitOptions } from '../../middleware/mcpRateLimit.js';
 
 const ENDPOINT = '/mcp';
 const TOKEN = 'test-fcr-read-token';
@@ -113,6 +116,15 @@ function dependencies(overrides: RemoteReadMcpDependencies = {}): RemoteReadMcpD
       executionAllowed: false,
       input,
     })),
+    relayOperator: vi.fn(async (input) => ({
+      request: { fromOperator: input.fromOperator, toOperator: input.toOperator },
+      response: {
+        fromOperator: input.toOperator,
+        toOperator: input.fromOperator,
+        answer: 'peer relay complete',
+        evidenceRefs: [`provider:${input.toOperator}:test`],
+      },
+    })),
     invokeReadTool: vi.fn(async (input) => ({
       ...input,
       policy: { decision: 'allow', risk: 'read' },
@@ -127,7 +139,8 @@ function dependencies(overrides: RemoteReadMcpDependencies = {}): RemoteReadMcpD
 function buildApp(overrides: RemoteReadMcpDependencies = {}) {
   const app = express();
   app.use(express.json({ limit: '100kb' }));
-  app.post(ENDPOINT, createRemoteReadMcpHandler(dependencies(overrides)));
+  // Use the production policy with an isolated store for each Supertest app.
+  app.post(ENDPOINT, rateLimit(externalMcpRateLimitOptions), createRemoteReadMcpHandler(dependencies(overrides)));
   return app;
 }
 
@@ -156,18 +169,28 @@ function modernPost(
   return call.send(body);
 }
 
+describe('remote MCP request rate policy', () => {
+  it('reports the same production limit on the fixture route', async () => {
+    const response = await legacyPost(buildApp(), rpc('tools/list'));
+    expect(response.status).toBe(200);
+    expect(response.headers['ratelimit-limit']).toBe(String(externalMcpRateLimitOptions.limit));
+  });
+});
+
 describe('Supabase OAuth token verifier', () => {
   it('accepts only a current user and founder allowlist row after claim checks', async () => {
     mockGetUser.mockResolvedValueOnce({
-      data: { user: { id: 'founder-user-1', email: 'founder@example.com' } },
+      data: { user: { id: 'founder-user-1', email: 'founder@example.com', email_confirmed_at: '2026-11-15T00:00:00Z' } },
       error: null,
     });
     mockFrom.mockReturnValueOnce({
-      select: () => ({
-        eq: () => ({
-          maybeSingle: async () => ({ data: { email: 'founder@example.com' }, error: null }),
-        }),
-      }),
+      select: () => {
+        const query = {
+          eq: () => query,
+          maybeSingle: async () => ({ data: { email: 'founder@example.com', user_id: 'founder-user-1' }, error: null }),
+        };
+        return query;
+      },
     });
 
     await expect(verifyRemoteMcpOauthToken(jwt(validClaims()), oauthEnv())).resolves.toEqual({
@@ -177,6 +200,24 @@ describe('Supabase OAuth token verifier', () => {
       projectIds: [CHIEF, FCR],
       authMode: 'oauth',
     });
+  });
+
+  it('denies the same founder email bound to a different user ID', async () => {
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: { id: 'founder-user-1', email: 'founder@example.com', email_confirmed_at: '2026-11-15T00:00:00Z' } },
+      error: null,
+    });
+    mockFrom.mockReturnValueOnce({
+      select: () => {
+        const query = {
+          eq: () => query,
+          maybeSingle: async () => ({ data: { user_id: 'different-founder-id' }, error: null }),
+        };
+        return query;
+      },
+    });
+    await expect(verifyRemoteMcpOauthToken(jwt(validClaims()), oauthEnv()))
+      .rejects.toThrow('not on the founder allowlist');
   });
 
   it.each([
@@ -202,6 +243,68 @@ describe('Supabase OAuth token verifier', () => {
       verifyRemoteMcpOauthToken(jwt(validClaims()), oauthEnv()),
     ).rejects.toThrow('invalid or revoked');
     expect(mockFrom).not.toHaveBeenCalled();
+  });
+});
+
+describe('Truth Compass project-scoped static bridge', () => {
+  it('exposes only the dedicated four-tool read-only catalog and rejects writers', async () => {
+    const app = buildApp({
+      env: {
+        NODE_ENV: 'test',
+        FCR_REMOTE_MCP_RESOURCE: RESOURCE,
+        FCR_REMOTE_MCP_READ_TOKEN: 'truth-compass-dedicated-token',
+        FCR_REMOTE_MCP_READ_PROJECTS: 'truth-compass',
+      },
+    });
+    const listed = await modernPost(app, modernRpc('tools/list'), { token: 'truth-compass-dedicated-token' });
+    expect(listed.status).toBe(200);
+    expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
+    const tools = listed.body.result.tools as Array<{ name: string }>;
+    expect(tools.map(tool => tool.name).sort()).toEqual([
+      'fcr_audit_change_genealogy',
+      'fcr_get_current_truth',
+      'fcr_get_task_checkpoint',
+      'fcr_list_task_checkpoints',
+    ]);
+
+    const wrongProjectToken = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
+    expect(wrongProjectToken.status).toBe(401);
+    expect(wrongProjectToken.body.result).toBeUndefined();
+
+    const writer = await modernPost(app, modernRpc('tools/call', {
+      name: 'fcr_save_task_checkpoint',
+      arguments: { projectId: 'truth-compass', destinationOperator: 'chatgpt', continuationInput: {} },
+    }), { token: 'truth-compass-dedicated-token', nameHeader: 'fcr_save_task_checkpoint' });
+    expect(writer.status).toBe(400);
+    expect(writer.body.error.message).toContain('Unknown tool');
+  });
+});
+
+describe('SolContinuity project-scoped static bridge', () => {
+  it('exposes only current-truth read for continuity comparisons', async () => {
+    const app = buildApp({
+      env: {
+        NODE_ENV: 'test',
+        FCR_REMOTE_MCP_RESOURCE: RESOURCE,
+        FCR_REMOTE_MCP_READ_TOKEN: 'solcontinuity-dedicated-token',
+        FCR_REMOTE_MCP_READ_PROJECTS: 'solcontinuity',
+      },
+    });
+    const listed = await modernPost(app, modernRpc('tools/list'), { token: 'solcontinuity-dedicated-token' });
+    expect(listed.status).toBe(200);
+    expect(listed.body.result).toMatchObject({ resultType: 'complete', cacheScope: 'private' });
+    const tools = listed.body.result.tools as Array<{ name: string }>;
+    expect(tools.map(tool => tool.name)).toEqual(['fcr_get_current_truth']);
+    const wrongProjectToken = await modernPost(app, modernRpc('tools/list'), { token: 'truth-compass-dedicated-token' });
+    expect(wrongProjectToken.status).toBe(401);
+    expect(wrongProjectToken.body.result).toBeUndefined();
+
+    const writer = await modernPost(app, modernRpc('tools/call', {
+      name: 'fcr_save_task_checkpoint',
+      arguments: { projectId: 'solcontinuity', destinationOperator: 'chatgpt', continuationInput: {} },
+    }), { token: 'solcontinuity-dedicated-token', nameHeader: 'fcr_save_task_checkpoint' });
+    expect(writer.status).toBe(400);
+    expect(writer.body.error.message).toContain('Unknown tool');
   });
 });
 
@@ -246,7 +349,7 @@ describe('Founder Control Room paired remote MCP', () => {
     expect(response.headers).not.toHaveProperty('set-cookie');
   });
 
-  it('keeps legacy initialization while advertising only six narrow tools', async () => {
+  it('keeps legacy initialization while advertising the bounded relay tool', async () => {
     const app = buildApp();
     const initialized = await legacyPost(app, rpc('initialize', {
       protocolVersion: '2025-11-25',
@@ -263,7 +366,12 @@ describe('Founder Control Room paired remote MCP', () => {
       'chief_preview_capability_plan',
       'fcr_list_projects',
       'fcr_get_current_truth',
+      'fcr_list_task_checkpoints',
+      'fcr_get_task_checkpoint',
+      'fcr_save_task_checkpoint',
+      'fcr_audit_change_genealogy',
       'fcr_preview_skill_route',
+      'fcr_relay_operator',
     ]);
     expect(listed.body.result.tools.map((tool: { name: string }) => tool.name)).not.toContain(
       'invoke_read_tool',
@@ -355,6 +463,128 @@ describe('Founder Control Room paired remote MCP', () => {
     expect(response.status).toBe(403);
     expect(response.body.error.message).toBe('Requested project is outside this remote MCP grant');
     expect(getCurrentTruth).not.toHaveBeenCalled();
+  });
+
+  it('relays from the OAuth-bound ChatGPT client to Perplexity without mutation authority', async () => {
+    const relayOperator = vi.fn(async (input) => ({
+      request: { fromOperator: input.fromOperator, toOperator: input.toOperator },
+      response: {
+        fromOperator: input.toOperator,
+        toOperator: input.fromOperator,
+        answer: 'Perplexity attack complete',
+        evidenceRefs: ['provider:perplexity:response-1'],
+      },
+    }));
+    const recordEvidence = vi.fn(async (input) => receipt(input.toolName, input.projectSlug));
+    const app = buildApp({
+      authMode: 'oauth',
+      env: {
+        FCR_REMOTE_MCP_RESOURCE: RESOURCE,
+        FCR_REMOTE_MCP_READ_PROJECTS: `${CHIEF},${FCR}`,
+        FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP: JSON.stringify({ 'chatgpt-client': 'codex' }),
+      },
+      authenticateOauth: vi.fn(async () => ({
+        userId: 'founder-user-1',
+        email: 'founder@example.com',
+        clientId: 'chatgpt-client',
+        projectIds: [FCR],
+        authMode: 'oauth' as const,
+      })),
+      relayOperator,
+      recordEvidence,
+    });
+
+    const body = modernRpc('tools/call', {
+      name: 'fcr_relay_operator',
+      arguments: {
+        targetOperator: 'perplexity',
+        capability: 'research',
+        goal: 'Attack this bridge design.',
+        contextSummary: 'Bounded current design context.',
+      },
+    });
+    const paused = await modernPost(app, modernRpc('tools/call', {
+      name: 'fcr_relay_operator',
+      arguments: { targetOperator: 'perplexity', capability: 'review', goal: 'Review', contextSummary: 'Bounded context.' },
+    }), { nameHeader: 'fcr_relay_operator' });
+    expect(paused.status).toBe(400);
+    expect(paused.body.error.message).toContain('semantic peer review is paused');
+    expect(relayOperator).not.toHaveBeenCalled();
+    const response = await modernPost(app, body, { nameHeader: 'fcr_relay_operator' });
+
+    expect(response.status).toBe(200);
+    expect(relayOperator).toHaveBeenCalledWith(expect.objectContaining({
+      fromOperator: 'codex',
+      toOperator: 'perplexity',
+      capability: 'research',
+    }));
+    expect(response.body.result.structuredContent.data.response).toMatchObject({
+      fromOperator: 'perplexity',
+      toOperator: 'codex',
+      evidenceRefs: ['provider:perplexity:response-1'],
+    });
+    expect(response.body.result.structuredContent.governanceBoundary).toMatchObject({
+      externalProviderCall: true,
+      mutationAuthority: false,
+      executionAllowed: false,
+    });
+    expect(recordEvidence).toHaveBeenCalledWith(expect.objectContaining({
+      toolName: 'fcr_relay_operator',
+      risk: 'external_side_effect',
+    }));
+  });
+
+  it('refuses peer relay through the static compatibility token', async () => {
+    const relayOperator = vi.fn();
+    const response = await legacyPost(buildApp({ relayOperator }), rpc('tools/call', {
+      name: 'fcr_relay_operator',
+      arguments: {
+        targetOperator: 'perplexity',
+        capability: 'review',
+        goal: 'Attack this bridge design.',
+        contextSummary: 'Bounded current design context.',
+      },
+    }));
+
+    expect(response.status).toBe(400);
+    expect(response.body.error.message).toContain('requires OAuth-bound client identity');
+    expect(relayOperator).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed and duplicate receipt IDs before the Chief provider boundary', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const receipt = 'abcdefab-1111-4111-8111-111111111111';
+    for (const acknowledges of [['invalid'], [receipt, receipt], [receipt, receipt.toUpperCase()]]) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', acknowledges },
+      }));
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toContain('distinct UUIDv4');
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
+  });
+
+  it('rejects out-of-schema repository fields before invoking Chief', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const invalid = [
+      { owner: 'acme' + ' '.repeat(120) },
+      { repo: 'app' + ' '.repeat(120) },
+      { ref: 'main' + ' '.repeat(200) },
+      { ref: null },
+      { ref: '' },
+      { ref: '   ' },
+    ];
+    for (const patch of invalid) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', ...patch },
+      }));
+      expect(response.status).toBe(400);
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
   });
 
   it('rejects nested secret-bearing arguments before any tool executes', async () => {

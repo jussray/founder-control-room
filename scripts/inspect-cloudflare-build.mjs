@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 
 import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { classifyAliasPreviewConfig, inspectAliasPreviewTriggers } from "./cloudflare-alias-preview-config.mjs";
 
 const accountId = process.env.CF_ACCOUNT_ID?.trim();
 const apiToken = process.env.CF_API_TOKEN ?? "";
@@ -48,6 +49,17 @@ function providerMessages(body) {
 
 function isNonPromotingDeployCommand(command) {
   return /\bwrangler\s+versions\s+upload\b/i.test(String(command ?? ""));
+}
+
+function normalizeDeployCommand(command) {
+  return String(command ?? "").trim().replace(/\s+/g, " ");
+}
+
+function matchesDesiredDeployCommand(command, policy) {
+  return (
+    normalizeDeployCommand(command) ===
+    normalizeDeployCommand(policy?.currentDesiredDeployCommand)
+  );
 }
 
 async function loadAuthorityPolicy(path) {
@@ -328,10 +340,13 @@ const receipt = {
     classification: null,
   },
   domain: null,
+  aliasPreviewTemplate: classifyAliasPreviewConfig(null),
+  aliasPreviewTriggers: { state: "UNVERIFIED", complete: false, counts: null, exceptions: [], canAuthorizeProviderMutation: false },
   workerGitAuthority: {
     state: "unknown",
     activeTriggerCount: null,
     promotingTriggerCount: null,
+    desiredDeployCommandMatched: null,
     triggers: [],
   },
   truthLanes: {
@@ -381,7 +396,7 @@ const receipt = {
   error: null,
 };
 
-function applyAuthorityPolicy(observedState) {
+function applyAuthorityPolicy(observedState, desiredDeployCommandMatched = true) {
   receipt.truthLanes.observed.state = observedState;
   receipt.analytics.observedMode = observedState;
 
@@ -389,7 +404,9 @@ function applyAuthorityPolicy(observedState) {
 
   const safetySatisfied = authorityPolicy.allowedSafeStates.includes(observedState);
   const currentPreferenceMatched =
-    safetySatisfied && observedState === authorityPolicy.currentDesiredState;
+    safetySatisfied &&
+    observedState === authorityPolicy.currentDesiredState &&
+    (observedState !== "non-promoting" || desiredDeployCommandMatched);
   const driftClass = !safetySatisfied
     ? "unsafe"
     : currentPreferenceMatched
@@ -506,6 +523,35 @@ try {
           const scripts = await cloudflare(
             `/accounts/${accountId}/workers/scripts`,
           );
+          try {
+            const aliases = (Array.isArray(scripts) ? scripts : []).filter(
+              (entry) => entry?.id === "juss-welcome-aliases",
+            );
+            if (aliases.length !== 1 || !/^[0-9a-f]{32}$/.test(aliases[0]?.tag ?? "")) {
+              throw new Error("alias identity unavailable");
+            }
+            const settings = await cloudflare(
+              `/accounts/${accountId}/builds/workers/${aliases[0].tag}`,
+            );
+            if (settings?.script_tag !== aliases[0].tag) {
+              throw new Error("alias identity mismatch");
+            }
+            receipt.aliasPreviewTemplate = classifyAliasPreviewConfig(settings);
+            const builds = `/accounts/${accountId}/builds/workers`;
+            receipt.aliasPreviewTriggers = await inspectAliasPreviewTriggers(
+              (page, perPage) => cloudflare(`${builds}/${aliases[0].tag}/previews?page=${page}&per_page=${perPage}`),
+              (id) => cloudflare(`${builds}/${id}/triggers`),
+            );
+            // Separate preview health lane: legacy preview drift is not production authority.
+            if (receipt.aliasPreviewTriggers.state !== "MATCHED") {
+              console.warn(`ALIAS_PREVIEW_TRIGGER_INVENTORY_${receipt.aliasPreviewTriggers.state}`);
+            }
+          } catch {
+            receipt.aliasPreviewTemplate = classifyAliasPreviewConfig(null);
+          }
+          if (receipt.aliasPreviewTemplate.state !== "MATCHED") {
+            fail(`ALIAS_PREVIEW_TEMPLATE_${receipt.aliasPreviewTemplate.state}: ${receipt.aliasPreviewTemplate.reason}`);
+          }
           const worker = (Array.isArray(scripts) ? scripts : []).find(
             (entry) => entry?.id === workerName,
           );
@@ -526,11 +572,19 @@ try {
                 trigger.canTargetProductionBranch &&
                 !trigger.nonPromotingDeployCommand,
             );
+            const desiredDeployCommandMatched = sanitizedTriggers.some(
+              (trigger) =>
+                trigger.canTargetProductionBranch &&
+                trigger.nonPromotingDeployCommand &&
+                matchesDesiredDeployCommand(trigger.deployCommand, authorityPolicy),
+            );
 
             receipt.workerGitAuthority.activeTriggerCount =
               sanitizedTriggers.length;
             receipt.workerGitAuthority.promotingTriggerCount =
               promotingTriggers.length;
+            receipt.workerGitAuthority.desiredDeployCommandMatched =
+              desiredDeployCommandMatched;
             receipt.workerGitAuthority.triggers = sanitizedTriggers;
 
             if (sanitizedTriggers.length === 0) {
@@ -541,13 +595,21 @@ try {
               );
             } else if (promotingTriggers.length === 0) {
               receipt.workerGitAuthority.state = "non-promoting";
-              applyAuthorityPolicy("non-promoting");
+              applyAuthorityPolicy(
+                "non-promoting",
+                desiredDeployCommandMatched,
+              );
+              if (!desiredDeployCommandMatched) {
+                fail(
+                  `WORKER_GIT_DESIRED_DEPLOY_COMMAND_DRIFT: active Worker Git is non-promoting but does not use the current desired deploy command "${authorityPolicy.currentDesiredDeployCommand}".`,
+                );
+              }
             } else {
               receipt.workerGitAuthority.state =
                 "automatic-production-deploy-conflict";
               applyAuthorityPolicy("automatic-production-deploy-conflict");
               fail(
-                `WORKER_GIT_AUTO_DEPLOY_AUTHORITY_CONFLICT: found ${promotingTriggers.length} active Worker Git trigger(s) that can promote production. Current desired topology keeps Worker Git connected but non-promoting with "wrangler versions upload"; production promotion remains a separately approved GitHub manual deploy.`,
+                `WORKER_GIT_AUTO_DEPLOY_AUTHORITY_CONFLICT: found ${promotingTriggers.length} active Worker Git trigger(s) that can promote production. Current desired topology keeps Worker Git connected but non-promoting with "${authorityPolicy.currentDesiredDeployCommand}"; production promotion remains a separately approved GitHub manual deploy.`,
               );
             }
           }

@@ -1,0 +1,48 @@
+name: FCR public MCP isolated PostgreSQL candidate proof
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'docs/schema-candidates/fcr_public_mcp_bearer_read*.sql'
+      - 'supabase/migrations/20261107164425_fcr_public_tenant_boundaries.sql'
+      - '.github/workflows/fcr-public-mcp-candidate-proof.yml'
+permissions:
+  contents: read
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  postgres:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-proof-only
+          POSTGRES_DB: fcr_mcp_candidate_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGPORT: '5432'
+      PGUSER: postgres
+      PGDATABASE: fcr_mcp_candidate_test
+      PGPASSWORD: synthetic-proof-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate and run disposable database proof
+        env:
+          EXPECTED_HEAD: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          psql -v ON_ERROR_STOP=1 -f docs/schema-candidates/fcr_public_mcp_bearer_read_proof.sql

@@ -36,6 +36,26 @@ describe("MCP Phase 1 policy", () => {
     ).toMatchObject({ decision: "allow", risk: "read" });
   });
 
+  it("never grants read access when fresh provider metadata raises risk", () => {
+    for (const [annotations, risk] of [
+      [{ readOnlyHint: false }, "write"],
+      [{ destructiveHint: true }, "destructive"],
+    ] as const) {
+      expect(evaluateMcpPolicy({
+        server: github, projectId: "sekret-bip", toolName: "search_code",
+        tool: { name: "search_code", annotations }, env: configuredEnv,
+      })).toMatchObject({ decision: "requires_approval", risk });
+    }
+  });
+
+  it("never uses provider metadata to lower named risk", () => {
+    expect(evaluateMcpPolicy({
+      server: github, projectId: "sekret-bip", toolName: "create_pull_request",
+      tool: { name: "create_pull_request", annotations: { readOnlyHint: true } },
+      env: configuredEnv,
+    })).toMatchObject({ decision: "deny", risk: "write" });
+  });
+
   it("keeps ProofMode as a second read-only MCP instead of replacing GitHub", () => {
     const proofmode = DEFAULT_MCP_SERVERS.find((server) => server.id === "proofmode");
     if (!proofmode) throw new Error("ProofMode MCP definition missing");
@@ -61,6 +81,43 @@ describe("MCP Phase 1 policy", () => {
           NODE_ENV: "development",
           MCP_PROOFMODE_URL: "https://proofmode.example.test/mcp",
         },
+      }),
+    ).toMatchObject({ decision: "deny" });
+  });
+
+  it("keeps Componecat catalog context read-only and authority-bearing projects only", () => {
+    const componecat = DEFAULT_MCP_SERVERS.find((server) => server.id === "componecat");
+    if (!componecat) throw new Error("Componecat MCP definition missing");
+
+    const env = {
+      NODE_ENV: "development",
+      MCP_COMPONECAT_URL: "https://app.componecat.ai/api/mcp",
+      COMPONECAT_MCP_TOKEN: "test-only-token",
+    } as NodeJS.ProcessEnv;
+
+    expect(componecat.role).toBe("portfolio-architecture-context");
+    expect(
+      evaluateMcpPolicy({
+        server: componecat,
+        projectId: "founder-control-room",
+        toolName: "search_catalog",
+        env,
+      }),
+    ).toMatchObject({ decision: "allow", risk: "read" });
+    expect(
+      evaluateMcpPolicy({
+        server: componecat,
+        projectId: "founder-control-room",
+        toolName: "update_component",
+        env,
+      }),
+    ).toMatchObject({ decision: "deny" });
+    expect(
+      evaluateMcpPolicy({
+        server: componecat,
+        projectId: "sleepwealth-agent",
+        toolName: "search_catalog",
+        env,
       }),
     ).toMatchObject({ decision: "deny" });
   });
