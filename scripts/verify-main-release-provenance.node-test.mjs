@@ -791,3 +791,37 @@ test('historical recovery rejects moved receipts, duplicate identities, and over
   await assert.rejects(auditHistoricalRecoveryBatch({ ...args, limit: 101 }), /batch/);
   await assert.rejects(auditHistoricalRecoveryBatch({ ...args, receipt: { ...receipt, blockerCount: 2, blockers: [receipt.blockers[0], receipt.blockers[0]] } }), /receipt/);
 });
+
+test('obsolete main push avoids historical scan while current and manual runs remain enforced', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
+  const start = workflow.indexOf('          initial_main_sha="$(gh api');
+  const end = workflow.indexOf('          gh api \\', start);
+  assert.ok(start >= 0 && end > start, 'provider preflight must be isolated before the historical scan');
+  const preflight = workflow.slice(start, end);
+  const dir = mkdtempSync(join(tmpdir(), 'provenance-preflight-'));
+  try {
+    for (const [event, observed, ref, shouldScan, status] of [
+      ['push', OTHER, 'refs/heads/main', false, 0],
+      ['push', SHA, 'refs/heads/main', true, 0],
+      ['workflow_dispatch', OTHER, 'refs/heads/main', true, 0],
+      ['push', OTHER, 'refs/heads/other', true, 0],
+      ['push', 'invalid', 'refs/heads/main', false, 1],
+    ]) {
+      const output = join(dir, 'output');
+      writeFileSync(output, '');
+      const result = spawnSync('bash', ['-c',
+        'set -euo pipefail\nfunction gh() { printf "%s\\n" "$OBSERVED_MAIN"; }\n' +
+        preflight + '\nprintf "scan-started\\n"\n'], {
+        encoding: 'utf8',
+        env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref,
+          TARGET_SHA: SHA, OBSERVED_MAIN: observed, GITHUB_OUTPUT: output },
+      });
+      assert.equal(result.status, status, result.stderr);
+      assert.equal(result.stdout.includes('scan-started'), shouldScan);
+      assert.equal(readFileSync(output, 'utf8'), !shouldScan && status === 0
+        ? 'current_main_sha=' + observed + '\n' : '');
+    }
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
+});
