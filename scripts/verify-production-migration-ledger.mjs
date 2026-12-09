@@ -185,7 +185,9 @@ export async function auditHistoricalRecoveryBatch({
     throw new Error('invalid historical recovery batch');
   }
   const records = [];
-  for (const blocker of receipt.blockers.slice(offset, offset + limit)) {
+  const selected = receipt.blockers.slice(offset, offset + limit);
+  const concurrency = 5;
+  const observe = async blocker => {
     const sha = blocker.successorSha;
     const record = { sha, provenanceReason: blocker.reason,
       trustedRunReason: blocker.trustedRunReason || null, identity: null,
@@ -225,8 +227,19 @@ export async function auditHistoricalRecoveryBatch({
       // Missing or throttled provider evidence never becomes an accepted review.
       record.classification = 'historical_evidence_unavailable';
     }
-    records.push(record);
-    if (stopOnUnavailable && record.classification === 'historical_evidence_unavailable') break;
+    return record;
+  };
+  // Sweep mode must stop before issuing another provider read on unavailable evidence.
+  if (stopOnUnavailable) {
+    for (const blocker of selected) {
+      const record = await observe(blocker);
+      records.push(record);
+      if (record.classification === 'historical_evidence_unavailable') break;
+    }
+  } else {
+    for (let index = 0; index < selected.length; index += concurrency) {
+      records.push(...await Promise.all(selected.slice(index, index + concurrency).map(observe)));
+    }
   }
   const end = offset + records.length;
   return { kind: 'fcr/historical-recovery-batch@v1', targetSha: expectedTargetSha,

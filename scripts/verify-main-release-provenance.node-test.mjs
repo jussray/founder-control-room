@@ -828,6 +828,42 @@ test('obsolete main push avoids historical scan while current and manual runs re
   }
 });
 
+test('historical recovery bounds parallel reads and preserves ordered failure receipts', async () => {
+  const shas = Array.from({ length: 12 }, (_, i) => (i + 1).toString(16).padStart(40, '0'));
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
+    blockerCount: shas.length, blockers: shas.map(successorSha => ({
+      successorSha, reason: 'unreviewed_first_parent_successor',
+    })) };
+  let active = 0;
+  let peak = 0;
+  const reads = [];
+  const result = await auditHistoricalRecoveryBatch({
+    repository: 'jussray/founder-control-room', receipt, expectedTargetSha: SHA,
+    offset: 1, limit: 10, evidenceReadToken: 'synthetic-token',
+    readIdentity: sha => ({ sha, tree: TERMINAL, parents: [OTHER], paths: [] }),
+    fetchImpl: async url => {
+      const sha = new URL(url).searchParams.get('head_sha');
+      reads.push(sha);
+      peak = Math.max(peak, ++active);
+      try {
+        await new Promise(resolve => setImmediate(resolve));
+        if (sha === shas[3]) return response({}, 429);
+        return response({ total_count: 0, workflow_runs: [] });
+      } finally { active--; }
+    },
+  });
+  assert.equal(peak, 5);
+  assert.equal(active, 0);
+  assert.deepEqual(reads, shas.slice(1, 11));
+  assert.deepEqual(result.records.map(record => record.sha), shas.slice(1, 11));
+  assert.equal(result.records[2].classification, 'historical_evidence_unavailable');
+  assert.equal(result.records.filter(record => record.classification === 'historical_ci_missing').length, 9);
+  assert.equal(result.nextOffset, 11);
+  assert.equal(result.mergeAuthorityGranted, false);
+  assert.equal(result.deployAuthorityGranted, false);
+  assert.equal(result.historicalProvenanceRelabeled, false);
+});
+
 test('historical sweep covers successive batches once, checkpoints each, and never authorizes a release', async () => {
   const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
     blockerCount: 3, blockers: [DIRECT, OTHER, SHA].map(successorSha => ({
