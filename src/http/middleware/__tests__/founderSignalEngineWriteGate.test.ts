@@ -131,6 +131,19 @@ describe('Founder Signal Engine standing-policy write gate', () => {
     expect(loadGrant).not.toHaveBeenCalled();
   });
 
+  it('never resolves a write grant for the JPromptOS advisory tool', async () => {
+    const loadGrant=vi.fn(async () => { throw new Error('grant must not be read'); });
+    const writePolicyAudit=vi.fn(async () => { throw new Error('audit must not be written'); });
+    const response=await request(buildApp({loadGrant,writePolicyAudit})).post('/mcp').send({
+      jsonrpc:'2.0',id:7,method:'tools/call',
+      params:{name:'plan_jpromptos_distribution',arguments:{requestedAction:'publish_or_send'}},
+    });
+    expect(response.status).toBe(200);
+    expect(response.body.authorization).toBeNull();
+    expect(loadGrant).not.toHaveBeenCalled();
+    expect(writePolicyAudit).not.toHaveBeenCalled();
+  });
+
   it('routes only the named review-only campaign tool around standing-grant writes', async () => {
     const loadGrant=vi.fn(async () => { throw new Error('grant must not be read'); });
     const writePolicyAudit=vi.fn(async () => { throw new Error('audit must not be written'); });

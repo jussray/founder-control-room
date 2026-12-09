@@ -31,6 +31,7 @@ const PROOF_VIEWS = [
   ['truth-continuity', 'Continuity', 'truth-continuity'],
   ['truth-seo', 'SEO', 'truth-seo'],
   ['truth-ai-review', 'AI Review', 'truth-ai-review'],
+  ['truth-legal-research', 'Legal Research', 'truth-legal-research'],
 ];
 
 const LEGACY_ROUTE_MAP = {
@@ -581,7 +582,17 @@ function shellParts() {
     : null;
 }
 
-function applyShell() {
+function shellNeedsSelfHeal() {
+  const parts = shellParts();
+  if (!parts) return false;
+  const nav = parts.shell.querySelector('.founder-screen-nav');
+  if (!(nav instanceof HTMLElement)) return true;
+  const expectedLabel = SCREENS.find(([id]) => id === locationState.screen)?.[1];
+  return Boolean(expectedLabel)
+    && nav.querySelector('button[aria-current="page"]')?.textContent?.trim() !== expectedLabel;
+}
+
+function applyShell(isRecovery = false) {
   if (applying || !root) return;
   const initial = shellParts();
   if (!initial) return;
@@ -616,6 +627,13 @@ function applyShell() {
   } finally {
     applying = false;
     if (root && shellObserver) shellObserver.observe(root, { childList: true, subtree: true });
+    // A compatibility render can remove the nav while observation is paused.
+    // Try once after reconnecting; a persistently broken DOM must not starve the page.
+    if (!isRecovery && shellNeedsSelfHeal()) {
+      queueMicrotask(() => {
+        if (!applying && shellNeedsSelfHeal()) applyShell(true);
+      });
+    }
   }
 }
 

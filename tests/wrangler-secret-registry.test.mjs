@@ -57,6 +57,10 @@ test('keeps the legacy remote MCP static token optional in the real Worker regis
 
   assert.equal(registry.optional.includes('FCR_REMOTE_MCP_READ_TOKEN'), true);
   assert.equal(registry.required.includes('FCR_REMOTE_MCP_READ_TOKEN'), false);
+  assert.equal(registry.optional.includes('FCR_TRUTH_COMPASS_READ_TOKEN'), true);
+  assert.equal(registry.required.includes('FCR_TRUTH_COMPASS_READ_TOKEN'), false);
+  assert.equal(registry.optional.includes('FCR_SOLCONTINUITY_READ_TOKEN'), true);
+  assert.equal(registry.required.includes('FCR_SOLCONTINUITY_READ_TOKEN'), false);
 });
 
 test('ignores closing brackets inside TOML comments while parsing secret arrays', () => {
@@ -76,4 +80,12 @@ optional = [
 
   assert.deepEqual(registry.required, ['BOOT_REQUIRED']);
   assert.deepEqual(registry.optional, ['LEGACY_COMPAT_TOKEN']);
+});
+
+test('declares the external-use GitHub reader credential as optional and never a plain variable', () => {
+  const wrangler = readFileSync(new URL('../wrangler.worker.toml', import.meta.url), 'utf8');
+  const registry = parseWranglerSecretRegistry(wrangler);
+  assert.ok(registry.optional.includes('MCP_GITHUB_TOKEN'));
+  assert.equal(registry.required.includes('MCP_GITHUB_TOKEN'), false);
+  assert.doesNotMatch(wrangler, /^\s*MCP_GITHUB_TOKEN\s*=/m);
 });
