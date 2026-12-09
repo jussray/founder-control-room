@@ -1245,3 +1245,7 @@ This candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, i
 `public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
 
 `docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.

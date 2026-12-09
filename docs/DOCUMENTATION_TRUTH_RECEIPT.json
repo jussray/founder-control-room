@@ -750,7 +750,8 @@
         "`.github/workflows/quality-gate.yml` must cancel superseded pull-request head runs using PR-specific concurrency while preserving main push checks, exact-head gating, and separate PR identities; cancellation of predecessor proof cannot authorize a successor head.",
         "`.github/workflows/quality-gate.yml` must cancel only superseded pull-request check runs using PR-scoped concurrency, preserve each main-push and workflow-run source identity with a unique non-PR run ID, and continue to enforce exact-head evidence, complete required tests, and original authority boundaries.",
         "`.github/workflows/quality-gate.yml` must restrict its extended duplicate unit/coverage, lint, typecheck, migration contract, build, Qodo and SonarQube jobs to staging pull requests; the main pull-request Required Gate stays in CI and must not be weakened.",
-        "`.github/workflows/quality-gate.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its Unit Tests job; schema and identity tests must fail closed without granting deployment authority or claiming provider verification."
+        "`.github/workflows/quality-gate.yml` must run the four Command Center Site identity, route wiring, and tenant boundary tests in its Unit Tests job; schema and identity tests must fail closed without granting deployment authority or claiming provider verification.",
+        "`.github/workflows/quality-gate.yml` must run `npm run verify:asset-continuity` on the exact PR head inside the Guarded Terminal and AI Skill Contracts job without removing or weakening existing terminal, juss-flow, production-authority, or AI-skill checks; a pass proves registry/template/phrase structure only, never artistic fidelity, runtime asset identity, deployment or merge authority."
       ]
     },
     {
@@ -2226,6 +2227,12 @@
       "path": "docs/CHATGPT_OPERATOR_WORKFLOW.md",
       "claims": [
         "`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline."
+      ]
+    },
+    {
+      "path": "scripts/verify-asset-continuity.mjs",
+      "claims": [
+        "`scripts/verify-asset-continuity.mjs` must fail closed when governed or external-coverage repositories lack classification, a visual project has an unsupported classification, or contract, skill or manifest template invariants are missing. Structural verification cannot establish artistic fidelity, project-local manifest coverage or runtime asset existence."
       ]
     }
   ]
