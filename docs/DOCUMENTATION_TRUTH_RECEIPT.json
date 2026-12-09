@@ -2237,6 +2237,12 @@
       ]
     },
     {
+      "path": ".github/workflows/fcr-access-front-door-recovery.yml",
+      "claims": [
+        "`.github/workflows/fcr-access-front-door-recovery.yml` must validate and project bounded public health and public version witnesses, while retaining separate exact API version evidence and the existing no-privilege stranger proof; raw responses and provider configuration must not be published."
+      ]
+    },
+    {
       "path": ".github/workflows/urlfix-candidate-proof.yml",
       "claims": [
         "`.github/workflows/urlfix-candidate-proof.yml` must bind synthetic proof to the exact candidate head and require separately supplied expected live source SHA before anonymous first-party observation, never promoting local evidence to production truth."
