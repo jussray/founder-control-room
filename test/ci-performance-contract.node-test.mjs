@@ -122,3 +122,38 @@ test('Deploy workflow retains the provider secret-name JSON parser inside its ex
   assert.doesNotMatch(workflow, /^        receipt = json\.loads\(receipt_text\[array_start:array_end \+ 1\]\)$/m);
   assert.match(workflow, /secret list \\\n\s+--config wrangler\.worker\.toml/);
 });
+
+// The pilot now has an open PR. Do not run the same exact-head proof twice.
+test('canonical CI and Codex repair proof retain independent main, PR, queue and founder dispatch boundaries', () => {
+  assert.match(ci, /^  push:\n    branches: \[main\]\n  pull_request:\n    branches: \[main\]\n  merge_group:\n    types: \[checks_requested\]/m);
+  const repair = read('.github/workflows/codex-review-repair.yml');
+  assert.doesNotMatch(repair, /^  push:/m);
+  assert.match(repair, /^  pull_request:/m);
+  assert.match(repair, /^  workflow_dispatch:/m);
+  for (const name of ['contract', 'isolation-proof']) {
+    assert.match(jobBody(repair, name), /if: github.event_name == 'pull_request'\s*$/m);
+  }
+  assert.match(jobBody(repair, 'prepare'), /github.event_name == 'workflow_dispatch'/);
+  assert.match(jobBody(repair, 'prepare'), /github.ref == 'refs\/heads\/main'/);
+  for (const name of ['base-preflight', 'documentation-truth', 'test-discovery', 'migration-lint']) {
+    const body = jobBody(ci, name);
+    assert.match(body, /elif \[ "\$EVENT_NAME" = "push" \] && \[ "\$GITHUB_REF" = "refs\/heads\/fix\/codex-repair-review-handoff-20261203" \]; then\n\s+(?:live_base_sha|base_sha)="\$\(git ls-remote --heads origin "refs\/heads\/main"/, name);
+  }
+  assert.match(jobBody(ci, 'required-gate'), /at least one load-bearing CI job is not successful/);
+});
+
+test('every checkout-bearing main CI and Playwright job installs pinned Git before checkout', () => {
+  for (const [name, workflow] of [['CI', ci], ['Playwright', playwright]]) {
+    const jobs = workflow.slice(workflow.indexOf('\njobs:\n'));
+    for (const [, job] of jobs.matchAll(/^  ([\w-]+):[ \t]*$/gm)) {
+      const body = jobBody(jobs, job);
+      const checkout = body.search(/^\s+uses: actions\/checkout@/m);
+      if (checkout < 0) continue;
+      assert.match(
+        body.slice(0, checkout),
+        /^      - name: Install upstream Git security release before checkout\n        uses: jussray\/founder-control-room\/\.github\/actions\/refresh-git-security@[0-9a-f]{40}\n(?=      - )/m,
+        name + '/' + job + ' must install patched Git first without a conditional or ignored failure',
+      );
+    }
+  }
+});

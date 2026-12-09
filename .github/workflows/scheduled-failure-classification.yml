@@ -26,6 +26,7 @@ on:
       - Independent Review Contract Tests (advisory)
       - FCR Search Console and Evidence Intelligence
       - AI Skills README paths
+    branches: [main]
     types: [completed]
   push:
     branches: [fix/current-main-failure-classifier-20261204]
