@@ -83,6 +83,7 @@ function saveSession(session) {
 function clearSession() {
   sessionStorage.removeItem(STORAGE_KEY);
   state.session = null;
+  state.founderChat.coverage = null;
 }
 
 /** Reads a session handed off in the URL fragment by GET /auth/callback, then strips it. */
@@ -124,6 +125,7 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const err = new Error(body?.error ?? `Request failed (${res.status})`);
     err.code = body?.code;
+    if (res.status === 424 && body?.code === 'council_round_interrupted' && body?.ruling?.verdict === 'HOLD') err.councilHold = true;
     throw err;
   }
 
@@ -447,6 +449,43 @@ function founderChatProjectSlug() {
   return fallback;
 }
 
+function founderCoverageMarkup(chat, projectSlug) {
+  const project = state.projects.find(item => item.slug === projectSlug);
+  const coverage = chat.coverage;
+  const items = coverage?.projectSlug === projectSlug && Array.isArray(coverage.items) ? coverage.items : [];
+  const active = items.filter(item => item.progress?.activeView !== false);
+  return `<section aria-label="Task implementation coverage" data-founder-coverage>
+    <button type="button" data-founder-coverage-refresh ${!project?.repo_identifier || chat.sending || chat.coverageLoading ? 'disabled' : ''}>Refresh task coverage</button>
+    <p class="muted">${chat.coverageLoading ? 'Reading checkpoints…' : coverage?.projectSlug === projectSlug ? 'Recorded checkpoint coverage; current evidence requires revalidation.' : 'No current checkpoint read.'}</p>
+    ${active.map(item => {
+      const n = item.progress?.recordedPercent;
+      const label = typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99 ? n + '%' : 'Unknown';
+      return `<div data-founder-task-progress><span>${escapeHtml(item.taskId)} — ${label} recorded</span> ${label !== 'Unknown' ? `<progress max="100" value="${n}" aria-label="Recorded task coverage"></progress>` : ''}</div>`;
+    }).join('')}
+    ${items.some(item => item.progress?.activeView === false) ? '<p class="muted">Closed receipts preserved in checkpoint history.</p>' : ''}
+  </section>`;
+}
+async function refreshFounderCoverage() {
+  const chat = state.founderChat;
+  const projectSlug = founderChatProjectSlug();
+  const project = state.projects.find(item => item.slug === projectSlug);
+  if (!project?.repo_identifier || chat.coverageLoading) return;
+  const session = state.session;
+  chat.coverageLoading = true;
+  chat.coverage = null;
+  render();
+  try {
+    const query = new URLSearchParams({projectSlug,repositoryFullName:project.repo_identifier,limit:'20'});
+    const result = await api('/operator/continuity?' + query);
+    if (state.session === session && session && state.founderChat === chat) chat.coverage = {projectSlug,items:result?.items ?? []};
+  } finally { chat.coverageLoading = false; }
+}
+function updateCouncilWait(chat) {
+  if (!state.session || state.founderChat !== chat || !chat.sending || !chat.waitUntil) return;
+  const remaining = Math.max(0, Math.ceil((chat.waitUntil - performance.now()) / 1000));
+  const node = document.querySelector('[data-council-wait]');
+  if (node) node.textContent = remaining ? 'Client wait budget ' + String(Math.floor(remaining/60)).padStart(2,'0') + ':' + String(remaining%60).padStart(2,'0') + ' — server ruling pending' : 'Client wait budget expired — server outcome unknown';
+}
 function founderChatMarkup() {
   const projectSlug = founderChatProjectSlug();
   const projectOptions = state.projects.map((project) => `
@@ -474,6 +513,8 @@ function founderChatMarkup() {
           New thread
         </button>
       </div>
+      ${founderCoverageMarkup(state.founderChat, projectSlug)}
+      ${state.founderChat.sending && state.founderChat.waitUntil ? '<p data-council-wait>Client wait budget 03:00 — server ruling pending</p>' : ''}
       <div class="founder-chat-thread" data-founder-chat-thread aria-live="polite">
         ${messages || '<p class="founder-chat-empty">Say what you want to move forward. FCR keeps the cockpit around the conversation instead of replacing it.</p>'}
         ${state.founderChat.sending ? '<div class="founder-chat-message" data-role="council"><span>Council</span><p>Thinking across the existing Council lane…</p></div>' : ''}
@@ -513,6 +554,7 @@ async function sendFounderChatTurn(rawMessage) {
   chat.messages.push({ role: 'founder', text: message });
   chat.error = null;
   chat.sending = true;
+  let waitTimer;
   render();
 
   try {
@@ -545,6 +587,10 @@ async function sendFounderChatTurn(rawMessage) {
       .join('\n\n')
       .slice(-12_000);
 
+    chat.waitUntil = performance.now() + 180000;
+    render();
+    updateCouncilWait(chat);
+    waitTimer = setInterval(() => updateCouncilWait(chat), 250);
     const result = await api(`/missions/${encodeURIComponent(missionId)}/council/run`, {
       method: 'POST',
       body: JSON.stringify({
@@ -561,15 +607,19 @@ async function sendFounderChatTurn(rawMessage) {
     }
   } catch (error) {
     if (state.founderChat === chat) {
-      chat.error = error instanceof Error ? error.message : String(error);
+      chat.error = error?.councilHold ? 'Council HOLD — revalidation and handoff acknowledgement required.' : error instanceof Error ? error.message : String(error);
     }
     throw error;
   } finally {
+    if (waitTimer !== undefined) clearInterval(waitTimer);
+    chat.waitUntil = null;
     chat.sending = false;
   }
 }
 
 function bindFounderChat(mount) {
+  mount.querySelector('[data-founder-coverage-refresh]')?.addEventListener('click', () => guarded(refreshFounderCoverage));
+  updateCouncilWait(state.founderChat);
   const projectSelect = mount.querySelector('[data-founder-chat-project]');
   projectSelect?.addEventListener('change', () => {
     state.founderChat = {
@@ -1681,11 +1731,11 @@ function showTerminalRunForm(mount, commandId) {
   const lastRun = state.terminal.lastRun?.commandId === commandId ? state.terminal.lastRun.result : null;
   panel.innerHTML = `
     <h3>Run ${escapeHtml(commandId)}</h3>
+    <p class="muted">This legacy terminal accepts read-only commands only. Write or deploy actions require a separately authorized exact L99 ApprovalReceipt through the approved sandboxed executor; this form cannot grant that authority.</p>
     <form id="terminal-run-form">
       <label>Mission ID</label><input name="missionId" required />
       <label>Expected commit SHA (40 hex)</label><input name="expectedCommitSha" class="mono" required />
-      <p class="muted">Read-only commands only. Verify/write actions require a separate, exact-scope L99 approval receipt.</p>
-      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run</button></div>
+      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run read-only check</button></div>
     </form>
     <div id="terminal-run-result">${lastRun ? `<pre>${escapeHtml(JSON.stringify(lastRun, null, 2))}</pre>` : ''}</div>
   `;

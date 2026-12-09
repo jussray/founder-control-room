@@ -1,13 +1,14 @@
 // src/http/routes/portableConsole.ts
 //
 // Portable Founder Console: provider-agnostic approval + repo-cycle surface.
-// Mount in src/http/server.ts with:  app.use('/v1', portableConsoleRouter)
+// If mounted by a host application, this router enforces founder auth itself.
 //
 // This is NOT a new Worker. api.foundercontrolroom.org already runs this same
 // app; a separate gateway Worker + service binding would duplicate it and
 // reintroduce the relay pattern wrangler.toml's own comments say was excluded.
 //
-// The router owns its founder gate; upstream mount order is not authority.
+// Never rely on the host application's mount order for authorization.
+// Keep the founder boundary on this router so future mounts fail closed.
 
 import { Router } from "express";
 import { rateLimit } from "express-rate-limit";

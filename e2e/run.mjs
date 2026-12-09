@@ -28,26 +28,33 @@
 
 import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, existsSync, unlinkSync } from 'node:fs';
+import { mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { dirname, join } from 'node:path';
+import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { chromium } from 'playwright';
 import { createFakeGitHubServer } from './fakeGitHubServer.mjs';
 import { ensureRateLimitHeadroom } from './rate-limit-headroom.mjs';
 
-const PORT = 8802;
-const BASE_URL = `http://127.0.0.1:${PORT}`;
 const FOUNDER_EMAIL = 'founder@example.com';
-const BRIDGE_FILE = new URL('./.auth-bridge.json', import.meta.url).pathname;
 const GITHUB_OWNER = 'jussray';
 const GITHUB_REPO = 'demo-project';
 const GITHUB_WEBHOOK_SECRET = 'e2e-webhook-secret';
 const E2E_SCENARIO = process.env.FCR_E2E_SCENARIO ?? 'full';
 
-if (!['full', 'capability-workbench', 'guarded-terminal', 'auth-lifecycle'].includes(E2E_SCENARIO)) {
-  throw new Error(`Unsupported FCR_E2E_SCENARIO: ${E2E_SCENARIO}`);
-}
+// One independent app/limiter per scenario. The auth bridge is private to
+// this child; two scenarios can never read each other's simulated session.
+const scenarioPorts = new Map([
+  ['full', 8802], ['capability-workbench', 8803],
+  ['guarded-terminal', 8804], ['auth-lifecycle', 8805],
+]);
+const PORT = scenarioPorts.get(E2E_SCENARIO);
+if (!PORT) throw new Error(`Unsupported FCR_E2E_SCENARIO: ${E2E_SCENARIO}`);
+const BASE_URL = `http://127.0.0.1:${PORT}`;
+const bridgeDirectory = mkdtempSync(join(tmpdir(), 'fcr-e2e-bridge-'));
+const BRIDGE_FILE = join(bridgeDirectory, 'auth.json');
+process.once('exit', () => rmSync(bridgeDirectory, { recursive: true, force: true }));
 
 // The guarded terminal's command registry (src/terminal/registry.ts) hard-codes
 // project slug "founder-control-room" with relativeCwd "founder-control-room"
@@ -58,8 +65,6 @@ if (!['full', 'capability-workbench', 'guarded-terminal', 'auth-lifecycle'].incl
 const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const REPO_WORKSPACE_ROOT = dirname(REPO_ROOT);
 const REAL_REPO_HEAD_SHA = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim().toLowerCase();
-
-if (existsSync(BRIDGE_FILE)) unlinkSync(BRIDGE_FILE);
 
 let failures = 0;
 function assert(condition, message) {
@@ -369,7 +374,7 @@ async function runGuardedTerminalProof(page) {
   await page.click('#terminal-commands .card[data-id="git.head"]');
   assert(await page.locator('#terminal-run-form input[name="confirmWrite"]').count() === 0,
     'shipped terminal UI does not render the legacy write confirmation');
-  assert((await page.locator('#terminal-run-panel').innerText()).includes('Read-only commands only'),
+  assert((await page.locator('#terminal-run-panel').innerText()).toLowerCase().includes('read-only commands only'),
     'shipped terminal UI explains that verify/write needs separate L99 authority');
 
   await page.fill('#terminal-run-form input[name="missionId"]', terminalMissionId);
@@ -539,7 +544,7 @@ async function main() {
   });
 
   // Express hosts the real local auth API; Cloudflare Pages normally serves
-  // these two source-controlled static assets. Adapt only asset delivery here.
+  // these source-controlled files. Adapt only asset delivery here.
   await page.route(`${BASE_URL}/welcome`, (route) => route.fulfill({
     status: 200,
     contentType: 'text/html',
@@ -549,6 +554,12 @@ async function main() {
     status: 200,
     contentType: 'text/javascript',
     body: readFileSync(join(REPO_ROOT, 'public/assets/welcome-door.js'), 'utf8'),
+  }));
+
+  await page.route(`${BASE_URL}/assets/member-chatgpt-entry.js`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: readFileSync(join(REPO_ROOT, 'public/assets/member-chatgpt-entry.js'), 'utf8'),
   }));
 
   // The welcome page now uses the same public stylesheet and landscape as the root.
@@ -570,7 +581,13 @@ async function main() {
   assert(await page.locator('.sign-in-card h2').innerText() === 'Founder Control Room', 'sign-in card is shown');
 
   console.log('\n[2] Existing welcome screen requests a magic link through the real auth API');
+  const entryScriptReady = page.waitForResponse(
+    (response) => response.url() === `${BASE_URL}/assets/member-chatgpt-entry.js`,
+  );
   await page.goto(`${BASE_URL}/welcome`);
+  const entryScript = await entryScriptReady;
+  assert(entryScript.ok() && /(?:text|application)\/javascript\b/i.test(entryScript.headers()['content-type'] ?? ''),
+    'welcome loads the member entry asset as JavaScript');
   await page.waitForFunction(() => document.getElementById('door')?.dataset.state === 'signed_out');
   assert(await page.locator('#magic').isVisible(), 'welcome renders anonymous sign-in state');
   await page.fill('#email', FOUNDER_EMAIL);
@@ -591,6 +608,13 @@ async function main() {
   await page.goto(`${BASE_URL}/auth/callback?token_hash=${bridge.tokenHash}`);
   const callbackResponse = await callbackResponsePromise;
   await page.waitForSelector('.topbar', { timeout: 5000 });
+  // The shell can render before the asynchronous authenticated identity is populated.
+  // Wait for the exact expected identity, not just a visible shell or arbitrary text.
+  await page.waitForFunction(
+    (expectedEmail) => document.querySelector('.founder-email')?.innerText === expectedEmail,
+    FOUNDER_EMAIL,
+    { timeout: 5000 },
+  );
   assert(await page.locator('.founder-email').innerText() === FOUNDER_EMAIL, 'landed on the app shell signed in as the founder');
 
   console.log('\n[login] Verify the authenticated cookie, identity API and welcome-to-Control-Room handoff');

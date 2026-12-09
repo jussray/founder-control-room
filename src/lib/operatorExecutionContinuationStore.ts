@@ -23,6 +23,28 @@ export interface PersistedOperatorContinuation {
   authorizesExecution: false;
 }
 
+export function taskProgress(record: OperatorExecutionContinuation, invalidatedAt: string | null) {
+  const weights: Record<string, number> = { audit:10, plan:10, implementation:30, integrations:15, tests:15, delivery:10, verification:10 };
+  const done=record.completedSteps.map(s=>s.stepId);
+  const left=record.remainingStepIds;
+  const ids=[...done,...left];
+  const known=ids.length===Object.keys(weights).length && new Set(ids).size===ids.length &&
+    ids.every(id=>Object.hasOwn(weights,id)) &&
+    record.completedSteps.every(s=>s.evidenceRefs.length>0);
+  const closed=record.taskState==='CLOSED' && Boolean(record.resultRef) &&
+    Boolean(record.verifiedByOperator) && Boolean(record.resultSubmittedByOperator) &&
+    record.verifiedByOperator!==record.resultSubmittedByOperator &&
+    (record.verificationRefs?.length??0)>0 && left.length===0 &&
+    record.pendingDecisionRefs.length===0 && record.nextActionRef===null;
+  const recordedPercent=known && !invalidatedAt
+    ? Math.min(closed?100:99,done.reduce((sum,id)=>sum+weights[id],0)) : null;
+  return { recordedPercent,currentPercent:null,
+    bar: recordedPercent===null?null:'█'.repeat(Math.floor(recordedPercent/5))+'░'.repeat(20-Math.floor(recordedPercent/5)),
+    state:invalidatedAt?'INVALIDATED':closed&&recordedPercent===100?'ARCHIVED_RECORDED':'REVALIDATE',
+    activeView:!(closed&&recordedPercent===100&&!invalidatedAt),
+    currentEvidenceVerified:false,authorizesExecution:false };
+}
+
 export type OperatorContinuationStoreDisposition = 'stored' | 'duplicate';
 
 function validTaskId(value: string): boolean {
@@ -249,6 +271,7 @@ export async function listRecentOperatorExecutionContinuations(
     destinationOperator: string | null;
     taskState: 'ACTIVE' | 'RESULT_SUBMITTED' | 'VERIFIED' | 'CLOSED';
     remainingStepIds: readonly string[];
+    progress: ReturnType<typeof taskProgress>;
     nextActionRef: string | null;
     fingerprint: string;
     invalidatedAt: string | null;
@@ -282,6 +305,7 @@ export async function listRecentOperatorExecutionContinuations(
     destinationOperator: string | null;
     taskState: 'ACTIVE' | 'RESULT_SUBMITTED' | 'VERIFIED' | 'CLOSED';
     remainingStepIds: readonly string[];
+    progress: ReturnType<typeof taskProgress>;
     nextActionRef: string | null;
     fingerprint: string;
     invalidatedAt: string | null;
@@ -307,6 +331,7 @@ export async function listRecentOperatorExecutionContinuations(
       // so an older superseded row is never resurrected. An invalidated
       // checkpoint is flagged and exposes no actionable next step.
       remainingStepIds: stored.invalidatedAt ? [] : stored.record.remainingStepIds,
+      progress: taskProgress(stored.record, stored.invalidatedAt),
       nextActionRef: stored.invalidatedAt ? null : stored.record.nextActionRef,
       fingerprint: stored.record.fingerprint,
       invalidatedAt: stored.invalidatedAt,

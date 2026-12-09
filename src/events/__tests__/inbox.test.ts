@@ -39,6 +39,12 @@ const event: RawProviderEvent = {
   payload: { action: 'opened' },
 };
 
+const storedEvent = {
+  id: 'existing-event', provider: event.provider, project_id: event.projectId,
+  provider_event_id: event.providerEventId, event_type: event.eventType,
+  resource_type: event.resourceType, resource_id: event.resourceId, payload: event.payload,
+};
+
 const tableChain = {
   upsert: mocks.tableUpsert,
   select: mocks.tableSelect,
@@ -109,7 +115,7 @@ describe('persistProviderEvent', () => {
       error: { code: 'PGRST116', message: 'No row returned' },
     });
     mocks.lookupMaybeSingle.mockResolvedValue({
-      data: { id: 'existing-event' },
+      data: storedEvent,
       error: null,
     });
 
@@ -123,6 +129,37 @@ describe('persistProviderEvent', () => {
       'provider_event_id',
       'delivery-1',
     );
+  });
+
+  it.each([
+    ['project_id', 'project-2'],
+    ['provider', 'cloudflare'],
+    ['provider_event_id', 'different-delivery'],
+    ['event_type', 'push'],
+    ['resource_type', 'different-resource'],
+    ['resource_id', '80'],
+    ['payload', { action: 'closed' }],
+    ['payload', null],
+  ])('rejects a conflicting duplicate %s', async (field, value) => {
+    mocks.upsertSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
+    mocks.lookupMaybeSingle.mockResolvedValue({data:{...storedEvent,[field as string]:value},error:null});
+    await expect(persistProviderEvent(event)).rejects.toThrow('conflicting provider delivery identity');
+  });
+
+  it('uses the pre-await snapshot for duplicate matching', async () => {
+    mocks.upsertSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
+    mocks.lookupMaybeSingle.mockResolvedValue({data:storedEvent,error:null});
+    const input=structuredClone(event);
+    const pending=persistProviderEvent(input);
+    input.projectId='project-2';
+    input.payload.action='closed';
+    await expect(pending).resolves.toEqual({id:'existing-event',isDuplicate:true});
+  });
+
+  it('compares JSON objects independently of property order and omitted optional properties', async () => {
+    mocks.upsertSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
+    mocks.lookupMaybeSingle.mockResolvedValue({data:{...storedEvent,payload:{b:2,a:1}},error:null});
+    await expect(persistProviderEvent({...event,payload:{a:1,b:2,optional:undefined}})).resolves.toEqual({id:'existing-event',isDuplicate:true});
   });
 
   it('fails closed when the duplicate lookup errors', async () => {
