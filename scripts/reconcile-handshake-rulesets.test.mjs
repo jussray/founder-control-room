@@ -1,13 +1,14 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import {
-  TARGETS, buildRulesetPlan, normalizeRulesetPayload, verifyApproval, reconcileProvider,
+  TARGETS, buildRulesetPlan, normalizeRulesetPayload, verifyApproval, reconcileProvider, parseFcrRulesetPreviewCommand, dispatchFcrRulesetPreview,
 } from './reconcile-handshake-rulesets.mjs';
 
 const SHA = 'a'.repeat(40);
 const rule = (type, parameters) => ({ type, ...(parameters ? { parameters } : {}) });
-const checks = (repo) => TARGETS[repo].requiredChecks.map((name) => ({
-  name,
+const checks = (repo) => TARGETS[repo].requiredChecks.map((name, index) => ({
+  id: index + 1, head_sha: 'b'.repeat(40), name,
   app: { id: name === 'GitGuardian Security Checks' ? 46505 : name === 'CodeQL' || name === 'Bearer' ? 57789 : 15368, slug: name === 'GitGuardian Security Checks' ? 'gitguardian' : name === 'CodeQL' || name === 'Bearer' ? 'github-advanced-security' : 'github-actions' },
   status: 'completed', conclusion: 'success',
 }));
@@ -42,7 +43,7 @@ function fixture(repo) {
   };
 }
 
-function transportFor(input, { rejectSecondWrite = false } = {}) {
+function transportFor(input, { rejectSecondWrite = false, reportedCheckCount = input.checkRuns.length } = {}) {
   const base = '/repos/' + input.repository;
   const live = new Map(input.rulesets.map((r) => [r.id, structuredClone(r)]));
   let writes = 0;
@@ -51,7 +52,7 @@ function transportFor(input, { rejectSecondWrite = false } = {}) {
     assert.equal(token, 'synthetic-scoped-token');
     if (path === base + '/branches/main') return { commit: { sha: input.observedMainSha } };
     if (path.startsWith(base + '/pulls/')) return structuredClone(input.pullRequest);
-    if (path.includes('/check-runs?')) return { total_count: input.checkRuns.length, check_runs: structuredClone(input.checkRuns) };
+    if (path.includes('/check-runs?')) return { total_count: reportedCheckCount, check_runs: structuredClone(input.checkRuns) };
     if (path === base + '/environments?per_page=100') return {
       total_count: input.environments.length, environments: structuredClone(input.environments),
     };
@@ -202,20 +203,229 @@ describe('governed Handshake ruleset reconciliation', () => {
   });
   it('rejects a newer failed attempt even when an earlier successful duplicate check exists', () => {
     const x=fixture('jussray/founder-control-room');
-    x.checkRuns.push({ name: 'Required Gate', app: { id: 15368, slug: 'github-actions' },
+    x.checkRuns.push({ id: 999, head_sha: x.expectedHeadSha, name: 'Required Gate', app: { id: 15368, slug: 'github-actions' },
       status: 'completed', conclusion: 'failure' });
     assert.throws(() => buildRulesetPlan(x), /failing or incomplete.*check/i);
   });
   it('rejects a red unrelated current-head CI check before governance mutation', () => {
     const x=fixture('jussray/Sekret-Bip');
-    x.checkRuns.push({ name: 'production browser security proof',
+    x.checkRuns.push({ id: 999, head_sha: x.expectedHeadSha, name: 'production browser security proof',
       app: { id: 15368, slug: 'github-actions' }, status: 'completed', conclusion: 'failure' });
     assert.throws(() => buildRulesetPlan(x), /failing or incomplete.*check/i);
+  });
+  it('rejects mixed-head and unbound check evidence', () => {
+    for (const head of ['c'.repeat(40), undefined]) {
+      const x = fixture('jussray/founder-control-room');
+      x.checkRuns[0].head_sha = head;
+      assert.throws(() => buildRulesetPlan(x), /failing or incomplete current-head/);
+    }
+  });
+  it('rejects unknown conclusions, duplicate IDs, and ambiguous required check names', () => {
+    const unknown = fixture('jussray/founder-control-room');
+    unknown.checkRuns.push({ ...unknown.checkRuns[0], id: 999, name: 'Other', conclusion: 'unexpected' });
+    assert.throws(() => buildRulesetPlan(unknown), /failing or incomplete current-head/);
+    const duplicateId = fixture('jussray/founder-control-room');
+    duplicateId.checkRuns.push({ ...duplicateId.checkRuns[0], name: 'Other' });
+    assert.throws(() => buildRulesetPlan(duplicateId), /failing or incomplete current-head/);
+    const duplicateName = fixture('jussray/founder-control-room');
+    duplicateName.checkRuns.push({ ...duplicateName.checkRuns[0], id: 999 });
+    assert.throws(() => buildRulesetPlan(duplicateName), /not uniquely successful/);
+  });
+  it('permits nonrequired skipped lanes but never substitutes them for required execution', () => {
+    const x = fixture('jussray/founder-control-room');
+    x.checkRuns.push({ ...x.checkRuns[0], id: 999, name: 'Nonrequired', conclusion: 'skipped' });
+    assert.equal(buildRulesetPlan(x).applied, false);
+    x.checkRuns[0].conclusion = 'skipped';
+    assert.throws(() => buildRulesetPlan(x), /not uniquely successful/);
+  });
+  it('rejects incomplete provider check lists before producing a plan or writing', async () => {
+    const x = fixture('jussray/founder-control-room');
+    const fake = transportFor(x, { reportedCheckCount: x.checkRuns.length + 1 });
+    await assert.rejects(reconcileProvider({
+      repository: x.repository, prNumber: 1254,
+      expectedMainSha: x.expectedMainSha, expectedHeadSha: x.expectedHeadSha,
+      token: 'synthetic-scoped-token', transport: fake.request,
+    }), /check-run result paginated or incomplete/);
+    assert.equal(fake.getWrites(), 0);
   });
   it('requires a matching founder-bound immutable digest before applying', () => {
     const plan=buildRulesetPlan(fixture('jussray/Sekret-Bip'));
     assert.throws(()=>verifyApproval(plan,{ planDigest:'0'.repeat(64), headSha:plan.expectedHeadSha}),/approval/i);
     assert.throws(()=>verifyApproval(plan,{ planDigest:plan.digest, headSha:'c'.repeat(40)}),/approval/i);
     assert.equal(verifyApproval(plan,{planDigest:plan.digest,headSha:plan.expectedHeadSha}),true);
+  });
+});
+
+describe('FCR check-identity-only repair', () => {
+  const expression = "github.event_name == 'pull_request' && 'PR Continuity Exact-Head Gate' || 'PR Continuity Exact-Head Gate (pull_request_target copy, not gating)'";
+  function identityFixture() {
+    const f = fixture('jussray/founder-control-room');
+    f.pullRequest.base.ref = 'main';
+    f.checkRuns = f.checkRuns.map((r, i) => ({ ...r, id: i + 101, head_sha: f.expectedHeadSha }));
+    const s = f.rulesets[0].rules.find(r => r.type === 'required_status_checks');
+    s.parameters.required_status_checks.push(
+      { context: expression, integration_id: 15368 },
+      { context: 'Verify test-ledger contract', integration_id: 85455 });
+    s.parameters.required_status_checks[1].integration_id = 34548;
+    return f;
+  }
+  it('changes only three check entries in the named exact-head rule and keeps deployments and all other protections', () => {
+    const f = identityFixture(), expected = structuredClone(f.rulesets[0]);
+    const entries = expected.rules.find(r => r.type === 'required_status_checks').parameters.required_status_checks;
+    entries[1].integration_id = 15368;
+    entries[2].context = 'PR Continuity Exact-Head Gate';
+    entries[3].integration_id = 15368;
+    const plan = buildRulesetPlan(f, { checkIdentitiesOnly: true });
+    assert.equal(plan.updates.length, 1);
+    assert.equal(plan.updates[0].id, 20819094);
+    assert.deepEqual(plan.updates[0].after, expected);
+    assert.equal(plan.applied, false);
+    assert.equal(plan.checkEvidence.length, 3);
+  });
+  it('does not use a predecessor success over a newer failure', () => {
+    const f = identityFixture();
+    const check = f.checkRuns.find(r => r.name === 'Required Gate');
+    f.checkRuns.push({ ...check, id: 999, conclusion: 'failure' });
+    assert.throws(() => buildRulesetPlan(f, { checkIdentitiesOnly: true }), /latest exact-head check/i);
+  });
+  it('refuses different SHA, spoofed source and a colliding continuity name', () => {
+    for (const mutate of [
+      (f) => { f.checkRuns.find(r => r.name === 'Required Gate').head_sha = 'c'.repeat(40); },
+      (f) => { f.checkRuns.find(r => r.name === 'Required Gate').app = { id: 1, slug: 'github-actions' }; },
+      (f) => { f.rulesets[0].rules.find(r => r.type === 'required_status_checks').parameters.required_status_checks.push({ context: 'PR Continuity Exact-Head Gate', integration_id: 15368 }); },
+    ]) {
+      const f = identityFixture();
+      mutate(f);
+      assert.throws(() => buildRulesetPlan(f, { checkIdentitiesOnly: true }), /GOVERNANCE_BLOCKED/);
+    }
+  });
+  it('uses a newer successful attempt without deleting historical cancellation evidence', () => {
+    const f = identityFixture();
+    const check = f.checkRuns.find(r => r.name === 'PR Continuity Exact-Head Gate');
+    f.checkRuns.push({ ...check, id: 1, conclusion: 'cancelled' });
+    const plan = buildRulesetPlan(f, { checkIdentitiesOnly: true });
+    assert.equal(f.checkRuns.find(r => r.id === 1).conclusion, 'cancelled');
+    assert.equal(plan.checkEvidence.find(x => x.context === check.name).checkRunId, check.id);
+  });
+  it('requires exact approval and only writes the target ruleset', async () => {
+    const f = identityFixture();
+    const fake = transportFor(f);
+    const common = { repository: f.repository, prNumber: 1303, checkIdentitiesOnly: true,
+      expectedMainSha: f.expectedMainSha, expectedHeadSha: f.expectedHeadSha,
+      token: 'synthetic-scoped-token', transport: fake.request, backupWriter: () => {} };
+    const preview = await reconcileProvider(common);
+    assert.equal(fake.getWrites(), 0);
+    await assert.rejects(reconcileProvider({ ...common, apply: true }), /approval/i);
+    assert.equal(fake.getWrites(), 0);
+    const out = await reconcileProvider({ ...common, apply: true, approvedPlanDigest: preview.digest, approvedHeadSha: f.expectedHeadSha });
+    assert.deepEqual(out.updatedRulesetIds, [20819094]);
+    assert.equal(fake.getWrites(), 1);
+  });
+});
+
+describe('GitHub-native FCR identity preview command', () => {
+  const head = 'b'.repeat(40);
+  const command = '/ruleset-preview 1327 ' + SHA + ' ' + head;
+  it('produces only the existing protected read-only identity preview dispatch', () => {
+    assert.deepEqual(parseFcrRulesetPreviewCommand(command), {
+      ref: 'main',
+      inputs: {
+        target_repository: 'jussray/founder-control-room', pr_number: '1327',
+        expected_main_sha: SHA, expected_pr_head_sha: head,
+        check_identities_only: 'true', apply: 'false',
+      },
+    });
+  });
+  it('rejects extra fields, apply requests, newlines, invalid identities and other commands', () => {
+    for (const invalid of [
+      command + ' --apply', command + '\n', command + ' ',
+      '/ruleset-preview 0 ' + SHA + ' ' + head,
+      '/ruleset-preview 1327 ' + SHA.toUpperCase() + ' ' + head,
+      '/ruleset-preview 1327 ' + '0'.repeat(40) + ' ' + head,
+      '/ruleset-apply 1327 ' + SHA + ' ' + head,
+      '/ruleset-preview 1327 ' + SHA + ' ' + head.slice(1),
+      null,
+    ]) assert.throws(() => parseFcrRulesetPreviewCommand(invalid), /GOVERNANCE_BLOCKED/);
+  });
+  it('keeps the comment dispatch founder-bound and separate from protected apply', () => {
+    const workflow = readFileSync(new URL('../.github/workflows/handshake-ruleset-reconciliation.yml', import.meta.url), 'utf8');
+    const job = workflow.split('  dispatch-founder-preview:')[1]?.split('  founder-authorized-provider-reconciliation:')[0];
+    assert.ok(job);
+    assert.match(job, /github\.event\.issue\.number == 418/);
+    assert.match(job, /github\.event\.comment\.user\.id == 286642846/);
+    assert.match(job, /github\.event\.comment\.user\.login == 'jussray'/);
+    assert.match(job, /github\.repository == 'jussray\/founder-control-room'/);
+    assert.match(job, /--dispatch-preview-command/);
+    assert.match(job, /GITHUB_EVENT_PATH|github\.event_path/);
+    assert.match(job, /GITHUB_TOKEN: \$\{\{ github\.token \}\}/);
+    assert.match(job, /actions: write/);
+    assert.doesNotMatch(job, /secrets\.|--apply|approval_plan_sha256|environment: production/);
+  });
+});
+
+describe('FCR preview dispatch execution (mocked provider, no live writes)', () => {
+  const repository = 'jussray/founder-control-room';
+  const head = 'b'.repeat(40);
+  function input() {
+    const calls = [];
+    const event = {
+      action: 'created', repository: { full_name: repository },
+      issue: { number: 418 },
+      comment: { id: 123, user: { id: 286642846, login: 'jussray' },
+        body: '/ruleset-preview 1327 ' + SHA + ' ' + head },
+    };
+    const main = { commit: { sha: SHA } };
+    const pr = { number: 1327, state: 'open', draft: false,
+      base: { ref: 'main', sha: SHA, repo: { full_name: repository } },
+      head: { sha: head, repo: { full_name: repository } } };
+    const transport = async (path, token, method = 'GET', body) => {
+      calls.push({ path, method, body });
+      if (method === 'GET' && path.endsWith('/branches/main')) return main;
+      if (method === 'GET' && path.endsWith('/pulls/1327')) return pr;
+      if (method === 'POST' && path.endsWith('/handshake-ruleset-reconciliation.yml/dispatches')) return null;
+      throw new Error('unexpected provider operation');
+    };
+    return { calls, main, pr, args: { event, repository, checkoutSha: SHA,
+      ref: 'refs/heads/main', token: 'synthetic-test-token', transport } };
+  }
+  it('dispatches exactly one immutable read-only preview after live reads', async () => {
+    const f = input();
+    const result = await dispatchFcrRulesetPreview(f.args);
+    assert.equal(result.dispatched, true);
+    assert.equal(result.applied, false);
+    assert.equal(result.commentId, 123);
+    assert.deepEqual(f.calls.map(c => c.method), ['GET', 'GET', 'POST']);
+    assert.deepEqual(f.calls.at(-1).body, parseFcrRulesetPreviewCommand(f.args.event.comment.body));
+    assert.equal(f.calls.at(-1).path, '/repos/' + repository + '/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches');
+  });
+  it('rejects unauthorized identity, stale checkout, moved main or PR, forks and drafts without dispatch', async () => {
+    for (const mutate of [
+      f => { f.args.event.comment.user.id = 1; },
+      f => { f.args.event.comment.user.login = 'other'; },
+      f => { f.args.event.issue.number = 247; },
+      f => { f.args.event.issue.pull_request = {}; },
+      f => { f.args.event.action = 'edited'; },
+      f => { f.args.ref = 'refs/heads/other'; },
+      f => { f.args.repository = 'other/repo'; },
+      f => { f.args.checkoutSha = head; },
+      f => { f.main.commit.sha = head; },
+      f => { f.pr.base.sha = head; },
+      f => { f.pr.head.sha = SHA; },
+      f => { f.pr.head.repo.full_name = 'other/fork'; },
+      f => { f.pr.draft = true; },
+      f => { f.pr.state = 'closed'; },
+    ]) {
+      const f = input(); mutate(f);
+      await assert.rejects(dispatchFcrRulesetPreview(f.args), /GOVERNANCE_BLOCKED/);
+      assert.equal(f.calls.filter(c => c.method === 'POST').length, 0);
+    }
+  });
+  it('does not report dispatched when the provider rejects the POST', async () => {
+    const f = input(), original = f.args.transport;
+    f.args.transport = async (...args) => {
+      if (args[2] === 'POST') throw new Error('provider rejected dispatch');
+      return original(...args);
+    };
+    await assert.rejects(dispatchFcrRulesetPreview(f.args), /provider rejected dispatch/);
   });
 });

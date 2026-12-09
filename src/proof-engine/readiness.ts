@@ -2,7 +2,7 @@ export type ProofStatus = 'verified' | 'warning' | 'blocked' | 'unknown';
 
 export interface ProofSignal {
   id: string;
-  provider: 'github' | 'supabase' | 'cloudflare' | 'playwright' | 'legal';
+  provider: 'github' | 'supabase' | 'cloudflare' | 'playwright' | 'legal' | 'atlassian';
   label: string;
   status: ProofStatus;
   evidence: string[];
@@ -27,6 +27,44 @@ const WEIGHT: Record<ProofStatus, number> = {
   unknown: 0.25,
   blocked: 0,
 };
+
+// The Bip release policy is explicit; arbitrary partial provider coverage is not readiness.
+export const BIP_REQUIRED_PROOF_IDS = [
+  'github:main-head',
+  'github:required-checks',
+  'cloudflare:deployed-version',
+  'playwright:live-version',
+  'playwright:critical-journeys',
+  'supabase:privacy-acceptance',
+  'atlassian:release-acceptance',
+  'atlassian:no-unresolved-blockers',
+] as const;
+
+function exactCommit(signal: ProofSignal | undefined): string | null {
+  const refs = signal?.evidence.filter((ref) => ref.startsWith('commit:')) ?? [];
+  if (refs.length !== 1 || !/^commit:[0-9a-f]{40}$/.test(refs[0])) return null;
+  return refs[0].slice(7);
+}
+
+function evaluateBipCriteria(signals: ProofSignal[]): { score: number; blockers: string[] } {
+  const blockers: string[] = [];
+  const matching = (id: string) => signals.filter((signal) => signal.id === id);
+  const heads = matching('github:main-head');
+  const expected = heads.length === 1 && heads[0].provider === 'github' && heads[0].status === 'verified'
+    ? exactCommit(heads[0]) : null;
+  let passed = 0;
+  for (const id of BIP_REQUIRED_PROOF_IDS) {
+    const matches = matching(id);
+    const signal = matches[0];
+    if (matches.length !== 1) blockers.push(`${id}: ${matches.length ? 'ambiguous proof' : 'missing mandatory proof'}`);
+    else if (signal.provider !== id.split(':')[0]) blockers.push(`${id}: wrong provider`);
+    else if (signal.status !== 'verified') blockers.push(`${id}: ${signal.status}`);
+    else if (!expected || exactCommit(signal) !== expected) blockers.push(`${id}: exact-head proof mismatch or missing`);
+    else if (!signal.evidence.some((ref) => !ref.startsWith('commit:'))) blockers.push(`${id}: missing independent evidence reference`);
+    else passed++;
+  }
+  return { score: Math.round(100 * passed / BIP_REQUIRED_PROOF_IDS.length), blockers };
+}
 
 export function buildProofEngineSnapshot(
   projectSlug: string,
@@ -55,7 +93,7 @@ export function buildProofEngineSnapshot(
     };
   });
   const boundedSignals = bounded.map((item) => item.signal);
-  const score = boundedSignals.length === 0
+  let score = boundedSignals.length === 0
     ? 0
     : Math.round(
         (boundedSignals.reduce((sum, signal) => sum + WEIGHT[signal.status], 0) /
@@ -66,6 +104,11 @@ export function buildProofEngineSnapshot(
     .filter((item) => item.signal.status === 'blocked')
     .map(({ signal, invalidReason }) => `${signal.provider}: ${signal.label}${invalidReason ? ` (${invalidReason})` : ''}`);
   if (boundedSignals.length === 0) blockers.push('proof-engine: no proof signals observed');
+  if (projectSlug === 'sekret-bip') {
+    const required = evaluateBipCriteria(boundedSignals);
+    score = required.score;
+    blockers.push(...required.blockers);
+  }
   const status = blockers.length > 0 ? 'blocked' : score === 100 ? 'ready' : 'conditional';
 
   return {

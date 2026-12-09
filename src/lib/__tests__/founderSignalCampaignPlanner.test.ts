@@ -47,6 +47,18 @@ describe('Founder Signal Engine native campaign planner', () => {
     expect(x.operationalState).toBe('HOLD_REPETITIVE_ANGLE');
     expect(x.variants.every(v=>v.status==='HOLD_FRESHNESS')).toBe(true);
   });
+  it('holds a reordered near-duplicate thesis for review but does not claim semantic matching', () => {
+    const x=planFounderSignalCampaign(draft({strategy:{...draft().strategy,thesis:'Proof should come before reach'},
+      recentPosts:[{thesis:'Reach should come after proof',publicPostUrl:'https://www.linkedin.com/posts/synthetic'}]}));
+    expect(x.operationalState).toBe('HOLD_REPETITIVE_ANGLE');
+    expect(x.variants.every(v=>v.status==='HOLD_FRESHNESS')).toBe(true);
+    expect(x.authoringGuidance.antiRepetition).toMatch(/lexical/i);
+  });
+  it('does not hold unrelated theses solely because a common word occurs', () => {
+    const x=planFounderSignalCampaign(draft({recentPosts:[{thesis:'Proof of payment for software subscriptions',publicPostUrl:'https://www.linkedin.com/posts/synthetic'}]}));
+    expect(x.operationalState).toBe('FOUNDER_REVIEW_ONLY');
+    expect(x.authority.canPublish).toBe(false);
+  });
   it('refuses private proof, arbitrary external proof and credentials', () => {
     expect(()=>planFounderSignalCampaign(draft({source:{...draft().source,visibility:'private'}}))).toThrow(/public source/);
     expect(()=>planFounderSignalCampaign(draft({source:{...draft().source,proofUrl:'https://example.org/proof'}}))).toThrow(/GitHub proof/);
