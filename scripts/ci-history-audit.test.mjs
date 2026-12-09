@@ -232,3 +232,73 @@ test('fabricated or contradictory manual ledger claims remain integrity failures
   assert.ok(check.integrityErrors.some(entry => entry.includes('OUTCOME_MISMATCH')));
   assert.ok(check.integrityErrors.some(entry => entry.includes('EVIDENCE_MISMATCH')));
 });
+
+test('a foreign-head success cannot remediate a historical failure', () => {
+  const row = { sha: oldSha, runId: 500, name: 'Playwright e2e', candidate: fixSha, status: 'REMEDIATED' };
+  const history = historyWith([{ id: 501, name: 'Playwright e2e', head_sha: oldSha, conclusion: 'success' }]);
+  assert.match(verifyRemediation(row, history, 0), /no successful/);
+});
+test('a foreign-head success cannot supersede a cancellation or make a candidate green', () => {
+  const oldCancelled = { id: 700, name: 'CI', head_sha: oldSha, conclusion: 'cancelled' };
+  const result = auditAllCommits([], [
+    { sha: oldSha, runs: [oldCancelled] },
+    { sha: fixSha, runs: [{ id: 701, name: 'CI', head_sha: oldSha, status: 'completed', conclusion: 'success' }] },
+  ]);
+  assert.ok(result.errors.some(e => e.includes('run 700 (cancelled)')));
+  assert.equal(result.summary.currentHeadObservation, 'UNKNOWN_NO_RUNS');
+});
+
+import { githubGet } from './ci-history-audit.mjs';
+
+test('temporary 502 recovers', async () => {
+  let calls=0;
+  const original=globalThis.fetch;
+  globalThis.fetch=async()=>new Response(calls++===0?'fixture':'{"workflow_runs":[]}',{status:calls===1?502:200});
+  try { assert.deepEqual(await githubGet('/repos/test/repo/actions/runs','fixture'),{workflow_runs:[]}); assert.equal(calls,2); }
+  finally {globalThis.fetch=original;}
+});
+
+test('explicit transient reads have bounded backoff and shared budget', async () => {
+  const statuses=[502,503,200,504];
+  const waits=[];
+  const budget={remaining:2};
+  const options={budget,sleep:async ms=>waits.push(ms),fetchImpl:async()=>new Response('{}',{status:statuses.shift()})};
+  assert.deepEqual(await githubGet('/repos/test/repo','fixture',options),{});
+  await assert.rejects(githubGet('/repos/test/repo','fixture',options), /GitHub API 504/);
+  assert.deepEqual(waits,[250,500]);
+  assert.equal(budget.remaining,0);
+  assert.equal(statuses.length,0);
+});
+test('per-read cap and non-transient failures remain blocking', async () => {
+  for(const [status,expected] of [[502,3],[401,1],[403,1],[429,1],[500,1]]) {
+    let calls=0;
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status});}}),status === 429 ? {code:'BLOCKED_PROVIDER_RATE_LIMIT'} : new RegExp(`GitHub API ${status}`));
+    assert.equal(calls,expected);
+  }
+});
+test('ambiguous network failure is not retried', async () => {
+  let calls=0;
+  await assert.rejects(githubGet('/repos/test/repo','fixture',{sleep:async()=>{},fetchImpl:async()=>{calls++;throw Error('network');}}),/network/);
+  assert.equal(calls,1);
+});
+
+test('zero remaining quota prevents subsequent requests', async()=>{
+  let calls=0;
+  const options={rateState:{},fetchImpl:async()=>{calls++;return new Response('{}',{headers:{'x-ratelimit-remaining':'0','x-ratelimit-reset':'1800000000'}});}};
+  assert.deepEqual(await githubGet('/repos/test/repo','fixture',options),{});
+  await assert.rejects(githubGet('/repos/test/repo','fixture',options),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
+  assert.equal(calls,1);
+});
+test('429 and documented 403 throttling stop without retry, unlike generic 403', async()=>{
+  for(const [status,headers,limited] of [[429,{},true],[403,{'retry-after':'30'},true],[403,{'x-ratelimit-remaining':'0'},true],[403,{},false]]){
+    let calls=0;const rateState={};
+    await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,fetchImpl:async()=>{calls++;return new Response('fixture',{status,headers});}}),e=>limited?e.code==='BLOCKED_PROVIDER_RATE_LIMIT':e.message.includes('GitHub API 403')&&!e.code);
+    assert.equal(calls,1);
+    assert.equal(!!rateState.exhausted,limited);
+  }
+});
+test('a transient error with exhausted quota is not retried',async()=>{
+  let calls=0;const rateState={};
+  await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status:502,headers:{'x-ratelimit-remaining':'0'}});}}),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
+  assert.equal(calls,1);
+});

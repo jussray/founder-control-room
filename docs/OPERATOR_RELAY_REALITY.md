@@ -4,9 +4,9 @@ The founder's intended UX is direct AI-to-AI relay through FCR: an active operat
 
 Current authoritative source truth:
 
-- the peer relay contract includes `gemini`, `codex`, `claude-code`, and `perplexity`;
+- the source registry lists `gemini`, `codex`, `claude-code`, `perplexity`, `deepseek`, and `muse` as governed peers; registry membership does not prove a live account or provider;
 - dispatch is fail-closed and never silently substitutes another provider;
-- DeepSeek remains instructor-only and outside the peer relay lane;
+- `deepseek-instructor` is a separate identity outside the peer relay lane and cannot be silently substituted for the `deepseek` peer;
 - exact request/response identity is bound through hashes and provider evidence references;
 - mutation, merge, deploy, publish, and provider-mutation authority do not travel with the relay;
 - the canonical relay entry point is the authenticated FCR `/mcp` tool `fcr_relay_operator`;

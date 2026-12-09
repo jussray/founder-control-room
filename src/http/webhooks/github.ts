@@ -124,7 +124,9 @@ function routeToControllers(
       return [{
         controller: 'CheckRunController',
         resourceId: String(checkRun?.id ?? repoFullName),
-      }];
+      }, ...(repoFullName.toLowerCase() === 'jussray/sekret-bip'
+        ? [{ controller: 'ProjectController', resourceId: repoFullName }]
+        : [])];
     }
     case 'pull_request': {
       const pullRequest = payload.pull_request as Record<string, unknown> | undefined;
@@ -134,11 +136,21 @@ function routeToControllers(
       }];
     }
     case 'push':
-    case 'workflow_run':
       return [
         { controller: 'ProjectController', resourceId: repoFullName },
         { controller: 'ManifestController', resourceId: repoFullName },
       ];
+    case 'workflow_run': {
+      const workflowRun = payload.workflow_run as Record<string, unknown> | undefined;
+      return [
+        { controller: 'ProjectController', resourceId: repoFullName },
+        { controller: 'ManifestController', resourceId: repoFullName },
+        {
+          controller: 'WorkflowRunEvidenceController',
+          resourceId: String(workflowRun?.id ?? repoFullName),
+        },
+      ];
+    }
     case 'deployment':
     case 'deployment_status': {
       const deployment = (payload.deployment ?? payload.deployment_status) as Record<string, unknown> | undefined;

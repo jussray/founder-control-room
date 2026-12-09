@@ -8,6 +8,7 @@ on:
 permissions:
   contents: read
   actions: read
+  pull-requests: read
 
 concurrency:
   # Cancel superseded runs for the same pull request only; push, schedule and

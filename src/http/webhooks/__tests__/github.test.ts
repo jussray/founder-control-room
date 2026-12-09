@@ -314,7 +314,17 @@ describe('GitHub webhook ingestion', () => {
       project_id: 'project-123', event_type: 'founder_notification_intent',
       metadata: expect.objectContaining({ delivery: 'queued', intent: expect.objectContaining({ kind, commitSha: 'a'.repeat(40) }) }),
     }));
-    expect(mockEnqueueReconcile).toHaveBeenCalledTimes(2);
+    expect(mockEnqueueReconcile).toHaveBeenCalledTimes(3);
+    expect(mockEnqueueReconcile).toHaveBeenCalledWith(
+      {
+        projectId: 'project-123',
+        controller: 'WorkflowRunEvidenceController',
+        resourceId: '42',
+        reason: 'provider_event',
+        sourceEventId: 'event-123',
+      },
+      { availableAt: expect.any(String) },
+    );
     expect(res.status).toHaveBeenCalledWith(200);
   });
 
