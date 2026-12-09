@@ -440,7 +440,7 @@ jobs:
             providerForProject,
           } from './dist/providers/providerFactory.js';
           import { getGitHubInstallationToken } from './dist/providers/githubAppAuth.js';
-          import { collectGovernancePreflight } from './scripts/audit-github-governance-preflight.mjs';
+          import { collectGovernancePreflight, REQUIRED_CHECKS } from './scripts/audit-github-governance-preflight.mjs';
 
           const FULL_SHA = /^[0-9a-f]{40}$/;
           const APPROVAL = /^[A-Za-z0-9._:-]{8,200}$/;
@@ -514,7 +514,7 @@ jobs:
               targetRefs: ['main'],
               requirePullRequest: true,
               requiredApprovingReviewCount: FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS,
-              requiredStatusCheckNames: ['Required Gate', 'Verify test-ledger contract'],
+              requiredStatusCheckNames: [...REQUIRED_CHECKS],
               blockForcePushes: true,
               blockDeletion: true,
               bypassActors: [{ kind: 'app', id: appId }],

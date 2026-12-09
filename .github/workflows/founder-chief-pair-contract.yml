@@ -2,6 +2,8 @@ name: Founder Control Room / Chief AI Pair Contract
 
 on:
   pull_request:
+  merge_group:
+    types: [checks_requested]
   push:
     branches: [main]
     paths:
@@ -37,7 +39,7 @@ jobs:
       - name: Check out exact Founder Control Room source
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          ref: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
           path: founder-control-room
           persist-credentials: false
 
@@ -47,16 +49,16 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           EVENT_NAME: ${{ github.event_name }}
-          EXPECTED_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.sha }}
+          EXPECTED_HEAD_SHA: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.sha || github.event.merge_group.head_sha || github.sha }}
         run: |
           set -euo pipefail
+          [[ "$EXPECTED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$(git -C founder-control-room rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
           required=true
           if [ "$EVENT_NAME" = 'pull_request' ]; then
             required=false
             live_main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
             [[ "$live_main_sha" =~ ^[0-9a-f]{40}$ ]]
-            [[ "$EXPECTED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
-            test "$(git -C founder-control-room rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
             git -C founder-control-room fetch --no-tags --depth=1 origin "$live_main_sha"
             changed_paths="$(git -C founder-control-room diff --no-renames --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA")"
             while IFS= read -r path; do

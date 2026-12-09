@@ -37,7 +37,7 @@ test('historical Chief PR candidates are not live peer authority', () => {
 });
 
 test('pair workflow always reports required status, without skipping source changes', () => {
-  const betweenEvents = workflow.split('  pull_request:')[1]?.split('  push:')[0];
+  const betweenEvents = workflow.split('  pull_request:')[1]?.split('  merge_group:')[0];
   assert.equal(betweenEvents?.trim(), '', 'PR workflow may not have a paths gate');
   for (const marker of [
     'Classify exact-head pair-enforcement scope against live main',
@@ -78,4 +78,23 @@ test('path classification sees both sides of a rename', () => {
   } finally {
     rmSync(root, { force: true, recursive: true });
   }
+});
+
+test('merge queue checks the exact group commit and runs the full read-only peer proof', () => {
+  assert.match(workflow, /^  merge_group:\n    types: \[checks_requested\]/m);
+  assert.equal(workflow.match(/github\.event\.merge_group\.head_sha/g)?.length, 2);
+  assert.match(workflow, /test "\$\(git -C founder-control-room rev-parse HEAD\)" = "\$EXPECTED_HEAD_SHA"\n          required=true\n          if \[ "\$EVENT_NAME" = 'pull_request' \]; then\n            required=false/);
+  assert.match(workflow, /^permissions:\n  contents: read$/m);
+});
+
+test('governance reconciliation consumes the same exact checks as its authority readback', () => {
+  const advisory = read('.github/workflows/deterministic-review-core-advisory.yml');
+  const preflight = read('scripts/audit-github-governance-preflight.mjs');
+  const provider = read('src/providers/providerFactory.ts');
+  assert.match(advisory, /import \{ collectGovernancePreflight, REQUIRED_CHECKS \} from '\.\/scripts\/audit-github-governance-preflight\.mjs'/);
+  assert.match(advisory, /requiredStatusCheckNames: \[\.\.\.REQUIRED_CHECKS\]/);
+  const statuses = (source, label) => source.match(new RegExp(label + ' = \\[([\\s\\S]*?)\\]'))?.[1]?.match(/[\"'][^\"']+[\"']/g)?.map((value) => value.slice(1, -1));
+  const expected = ['Required Gate', 'Verify test-ledger contract', 'verify-pair-contract'];
+  assert.deepEqual(statuses(preflight, 'REQUIRED_CHECKS'), expected);
+  assert.deepEqual(statuses(provider, 'FOUNDER_CONTROL_ROOM_REQUIRED_STATUS_CHECKS'), expected);
 });
