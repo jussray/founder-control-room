@@ -91,6 +91,22 @@
       "status": "blocked",
       "manifestPath": "visual/project.asset-manifest.json",
       "nextGate": "Identify the approved TruthWeaver visual source and verify its project manifest and runtime independently."
+    },
+    {
+      "repository": "jussray/jussray",
+      "slug": "juss-co",
+      "visualSurface": true,
+      "status": "blocked",
+      "manifestPath": "visual/project.asset-manifest.json",
+      "nextGate": "Bind approved brand and visual assets; verify exact rendered surface before claiming continuity."
+    },
+    {
+      "repository": "jussray/juss-co-ai-studio",
+      "slug": "ai-field-notes",
+      "visualSurface": true,
+      "status": "blocked",
+      "manifestPath": "visual/project.asset-manifest.json",
+      "nextGate": "Bind approved brand and visual assets; verify exact rendered surface before claiming continuity."
     }
   ],
   "externalCoverage": [
