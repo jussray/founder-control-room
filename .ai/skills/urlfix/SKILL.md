@@ -5,7 +5,7 @@ description: >
   reproduce material defects with Playwright, classify the earliest causal plane,
   delegate the smallest authorized source repair to Goalfix, and prove the same
   behavioral witness again without inflating local or mocked evidence into live truth.
-version: 0.2.0
+version: 1.0.0
 visibility: private
 owner: Juss
 triggers:
@@ -16,7 +16,7 @@ triggers:
 # /urlfix
 
 Canonical contract: `skills/urlfix/SKILL.md`.
-Mandatory merge-review annex: `skills/urlfix/MERGE_REVIEW.md`.
+Subordinate candidate merge-review annex: `skills/urlfix/MERGE_REVIEW.md`.
 
 Read and obey both files before execution. This adapter exists so Codex, ChatGPT,
 Perplexity, and other repository-aware agents can discover the shared skill without

@@ -278,12 +278,14 @@ export const rateLimitMagicLink = createRateLimiter(
 );
 
 /**
- * 120 requests per minute per process/IP for every HTTP request.
+ * 120 dynamic/API requests per minute per process/IP.
  *
  * The broad baseline must leave headroom for a normal founder workflow, which
  * can combine UI navigation, dashboard refreshes, and signed server ingress in
- * one minute. Sensitive or expensive routes keep their stricter local limits.
- * requestAudit applies this baseline before server.ts mounts any public route.
+ * one minute. Static Control Room GET/HEAD documents and assets are still
+ * audited, but they do not consume this API security budget; otherwise a
+ * legitimate browser load can spend the bucket on HTML/JS/CSS and fail to
+ * render the cockpit. Sensitive or expensive routes keep stricter local limits.
  * Some routes also reference rateLimitGeneral explicitly, so the wrapper is
  * idempotent for the lifetime of a single Express Request and counts it once.
  */
@@ -292,9 +294,31 @@ const generalRateLimitCore = createRateLimiter(
   120,
   { error: 'Rate limit exceeded.' },
 );
+
+const CONTROL_ROOM_STATIC_READ_PATH =
+  /^\/control-room\/(?:$|[^?#]*\.(?:css|html|js|mjs|svg|webmanifest))$/i;
+
+export function shouldApplyGeneralRateLimit(
+  req: Pick<Request, 'method' | 'path'>,
+): boolean {
+  const method = req.method.toUpperCase();
+  const isRead = method === 'GET' || method === 'HEAD';
+  const staticControlRoomRead = isRead && (
+    req.path === '/control-room'
+    || CONTROL_ROOM_STATIC_READ_PATH.test(req.path)
+  );
+
+  return !staticControlRoomRead;
+}
+
 const generalRateLimitedRequests = new WeakSet<Request>();
 
 export const rateLimitGeneral: RequestHandler = (req, res, next): void => {
+  if (!shouldApplyGeneralRateLimit(req)) {
+    next();
+    return;
+  }
+
   if (generalRateLimitedRequests.has(req)) {
     next();
     return;

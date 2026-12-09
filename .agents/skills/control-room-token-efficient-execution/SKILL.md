@@ -145,3 +145,9 @@ Optimize time to a correct, useful result alongside total token consumption. Cor
 - Reuse a compact evidence-indexed continuation packet, invalidate it on source/authority change, and never cache secrets or private user data in shared contexts.
 
 Target competitive end-to-end latency against DeepSeek and other authorized hosts; this is a goal, not a demonstrated performance claim. Measure first useful response and verified completion separately. Do not report faster-than-provider results without controlled comparison; see the measurement protocol.
+
+## /brokefounder — deterministic-first economy control
+
+Audit usage for every routed task where the host provides counters. Record the source and scope; missing usage and actual cost are UNKNOWN. Use the existing FCR budget planner and Council transcript audit, never a competing agent or a paid benchmark by default. Economy mode recommends zero new model passes until a separate budget decision; use deterministic scripts, exact-head reuse, targeted reads, one write owner and no unchanged retries. /ultrathink, /devil and /godmode still require their evidence and adversarial checks; economy never waives them. The planner is advisory, not an enforced provider token ceiling, and does not change ChatGPT account limits. Resume costs and other unobserved hosts remain outside the current transcript audit.
+
+The Council runtime now enforces economy mode at its live-run pre-dispatch boundary and supports an optional server-owned `FCR_COUNCIL_MAX_NEW_MODEL_PASSES` ceiling. A held call creates no adapter and does not execute a round. A within-budget result is not new authority. This enforcement is scoped to the Council endpoint; do not claim installation, account quota enforcement or token savings until live evidence exists.
