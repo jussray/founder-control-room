@@ -2236,6 +2236,12 @@
       ]
     },
     {
+      "path": ".github/workflows/fcr-access-front-door-recovery.yml",
+      "claims": [
+        "`.github/workflows/fcr-access-front-door-recovery.yml` must validate and project bounded public health and public version witnesses, while retaining separate exact API version evidence and the existing no-privilege stranger proof; raw responses and provider configuration must not be published."
+      ]
+    },
+    {
       "path": "src/providers/githubAsyncMerge.ts",
       "claims": [
         "`src/providers/githubAsyncMerge.ts` must bind asynchronous merge requests to the exact approved head, explicitly prohibit repository-rule bypass, reject unproven pending options or request identity, and never treat a queued result as a completed merge; the helper remains unmounted pending exact-base and stack authority reconciliation."
