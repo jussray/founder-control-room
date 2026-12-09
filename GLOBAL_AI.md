@@ -355,6 +355,8 @@ The load-bearing FCR `Test` job must prove that every Vitest test discovered by 
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
 
+Treat the Launch72 temporary preflight as exact-SHA evidence only. Preserve native founder and deployment approvals, and do not enable enforcement against rules that require post-deployment or PR-only checks to pass on main first.
+
 ## Launch72 signed receipt handling
 
 Treat Launch72 signed receipts as authenticated envelopes, never as self-proving provider truth. Accept only the reviewed repository, exact candidate SHA, allowed receipt kind, bounded freshness, and `release_authorized:false` payload under a separately provisioned trusted public key. Preserve `promotionAuthorized:false` and `providerEvidenceIndependentlyVerified:false`; then independently observe the applicable GitHub, provider/runtime, review, and founder-authority gates before any promotion claim or mutation.
