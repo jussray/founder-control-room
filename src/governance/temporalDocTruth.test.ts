@@ -139,6 +139,13 @@ describe('repository documentation truth control', () => {
     expect(documentationWorkflow).toContain('scripts/verify-documentation-truth.mjs');
   });
 
+  it('distinguishes missing, oversized, and non-meaningful documentation receipt purposes', () => {
+    expect(documentationVerifier).toContain('MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH = 600');
+    expect(documentationVerifier).toContain('documentation truth receipt purpose is required');
+    expect(documentationVerifier).toContain('documentation truth receipt purpose exceeds 600 characters');
+    expect(documentationVerifier).toContain('documentation truth receipt purpose must contain meaningful narrative');
+  });
+
   it('rejects cosmetic documentation and pathless invariant receipts', () => {
     expect(documentationVerifier).toContain('MINIMUM_MEANINGFUL_DOC_TEXT_LENGTH');
     expect(documentationVerifier).toContain('visibleOutsideHtmlComments');
@@ -147,8 +154,24 @@ describe('repository documentation truth control', () => {
     expect(documentationVerifier).toContain('founder-content-outcome-contract');
   });
 
+  it('requires a fresh path-bound invariant against the reviewed base receipt', () => {
+    expect(documentationVerifier).toContain("from './documentation-truth-claim-fingerprint.mjs'");
+    expect(documentationVerifier).toContain('receiptClaimsAtRevision(baseSha)');
+    expect(documentationVerifier).toContain('receiptClaimsUnionByPath');
+    expect(documentationVerifier).toContain('hasFreshMeaningfulInvariant(');
+    expect(documentationVerifier).toContain('documentation-truth-claim-fingerprint\\.mjs');
+    expect(documentationVerifier).toContain('must add or change a meaningful path-bound invariant in the reviewed range');
+    expect(documentationVerifier).toContain('must be readable to prove claim freshness');
+  });
+
+  it('registers all canonical ULTRATHINK entrypoints as truth-sensitive paths', () => {
+    expect(documentationVerifier).toContain("match: /^\\.ai\\/skills\\/ultrathink-devil\\/SKILL\\.md$/");
+    expect(documentationVerifier).toContain("match: /^\\.claude\\/skills\\/ultrathink\\/SKILL\\.md$/");
+    expect(documentationVerifier).toContain('ultrathink-devil|ultrathink-attack-godmode');
+  });
+
   it('registers mandatory ULTRATHINK companions for documentation truth without overriding canonical Goalfix', () => {
-    expect(documentationVerifier).toContain('ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger');
+    expect(documentationVerifier).toContain('ultrathink-devil|ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger');
     expect(documentationVerifier).toContain('ultrathink-suite');
     expect(documentationVerifier).toContain("file.startsWith('skills/')");
     const companion = read('skills/ultrathink-attack-godmode/SKILL.md');
@@ -212,15 +235,15 @@ describe('repository documentation truth control', () => {
       },
     ];
 
-    for (const fixture of claimFixtures) {
+    {
       const source = [
         `import { claimAffirmativelyRemovesRequiredDeployments } from ${JSON.stringify(deploymentGuardPath)};`,
-        `process.stdout.write(JSON.stringify(claimAffirmativelyRemovesRequiredDeployments(${JSON.stringify(fixture.value)})));`,
+        `process.stdout.write(JSON.stringify(${JSON.stringify(claimFixtures.map(fixture => fixture.value))}.map(claimAffirmativelyRemovesRequiredDeployments)));`,
       ].join('\n');
       const observed = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '--eval', source], {
         encoding: 'utf8',
-      })) as boolean;
-      expect(observed).toBe(fixture.expected);
+      })) as boolean[];
+      expect(observed).toEqual(claimFixtures.map(fixture => fixture.expected));
     }
 
     const receiptFixtures = [
@@ -247,15 +270,15 @@ describe('repository documentation truth control', () => {
       },
     ];
 
-    for (const fixture of receiptFixtures) {
+    {
       const source = [
         `import { receiptClaimsDescribeRequiredDeploymentRemoval } from ${JSON.stringify(deploymentGuardPath)};`,
-        `process.stdout.write(JSON.stringify(receiptClaimsDescribeRequiredDeploymentRemoval(${JSON.stringify(fixture.claims)})));`,
+        `process.stdout.write(JSON.stringify(${JSON.stringify(receiptFixtures.map(fixture => fixture.claims))}.map(receiptClaimsDescribeRequiredDeploymentRemoval)));`,
       ].join('\n');
       const observed = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '--eval', source], {
         encoding: 'utf8',
-      })) as boolean;
-      expect(observed).toBe(fixture.expected);
+      })) as boolean[];
+      expect(observed).toEqual(receiptFixtures.map(fixture => fixture.expected));
     }
   });
 
@@ -280,5 +303,24 @@ describe('repository documentation truth control', () => {
   it('keeps documentation analytics observation-only', () => {
     expect(truthDecay).toContain('Documentation truth gate');
     expect(truthDecay).toContain('**Analytics remains observation-only.**');
+  });
+});
+
+describe('exact-head CI queue consolidation', () => {
+  it('keeps main PR authority in CI and extended coverage on staging only', () => {
+    const requiredCi = read('.github/workflows/ci.yml');
+    const stagingQuality = read('.github/workflows/quality-gate.yml');
+    const evidence = read('.github/workflows/fcr-search-evidence-gate.yml');
+    expect(requiredCi).toContain('name: Required Gate');
+    expect(requiredCi).toContain('name: Verify guarded terminal and AI skill contracts (required)');
+    for (const command of ['verify:terminal-contract', 'verify:juss-flow', 'verify:production-authority', 'verify:ai-skills']) {
+      expect(requiredCi).toContain(`npm run ${command}`);
+    }
+    expect(requiredCi).toContain('- test');
+    expect(stagingQuality).toMatch(/pull_request:\s*\n\s*branches:\s*\n\s*- staging/);
+    expect(stagingQuality).not.toMatch(/^\s*- main\s*$/m);
+    expect(evidence).toContain('branches: [main]');
+    expect(evidence).toContain('ref: ${{ env.EXPECTED_HEAD_SHA }}');
+    expect(evidence).toContain('test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"');
   });
 });

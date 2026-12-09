@@ -71,6 +71,17 @@ jobs:
           test "$ACTUAL_HEAD_SHA" = "$EXPECTED_HEAD_SHA"
           test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"
 
+      - name: Run optional Launch72 exact-head preflight
+        if: ${{ vars.LAUNCH72_PREFLIGHT_ENABLED == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.LAUNCH72_POLICY_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "jussray/founder-control-room"
+          test "$GITHUB_REF" = "refs/heads/main"
+          python3 scripts/launch72/launch72.py --preflight founder-control-room --expected-sha "$EXPECTED_HEAD_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Validate required production configuration
         env:
           SUPABASE_DB_URL: ${{ secrets.SUPABASE_DB_URL }}
@@ -99,6 +110,12 @@ jobs:
           fi
 
           echo "GitHub deployment-plane configuration is present. Worker runtime secrets remain provider-held and are name-read-back in the next authority-gate step."
+
+      - name: Test Worker proof-access classification
+        run: node --test test/verify-worker-proof-access.test.mjs
+
+      - name: Preflight public Worker proof access (read-only)
+        run: node scripts/verify-worker-proof-access.mjs
 
       - name: Verify Cloudflare accepts the deploy credential (fail closed)
         env:
@@ -183,6 +200,13 @@ jobs:
           )
           PY
 
+          # Fail closed when a plain [vars] name already exists as a Worker
+          # secret (or is also in the [secrets] registry): the first canonical
+          # deploy would fail or leave the runtime binding ambiguous. Names only.
+          node scripts/verify-worker-var-secret-collisions.mjs \
+            --config wrangler.worker.toml \
+            --secret-receipt "$secret_receipt"
+
           # Fail closed if a credential (including CF_API_TOKEN) is bound as plaintext.
           # Inspect name/type only; no credential values enter logs or artifacts.
           node scripts/verify-worker-binding-types.mjs
@@ -198,9 +222,21 @@ jobs:
             echo "- Reason: ${DEPLOYMENT_REASON:-not supplied}"
             echo "- Trigger: manual workflow dispatch"
             echo "- Existing Worker runtime secrets: preserved; provider-held required names read back from Cloudflare before any production mutation"
+            echo "- [vars]/secret name collisions: none observed in the provider secret-name readback (names only)"
             echo "- Broad Founder Signal automation grant: disabled"
             echo "- Proof-of-ship scheduled publication: enabled with 20-minute founder review"
           } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload provider credential audit receipts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fcr-deploy-credential-audit-${{ github.run_id }}-${{ github.run_attempt }}
+          retention-days: 90
+          if-no-files-found: warn
+          path: |
+            ${{ runner.temp }}/fcr-deploy-credential-shape.json
+            ${{ runner.temp }}/fcr-worker-secret-names.json
 
   # ── 1. Supabase migrations ──────────────────────────────────────────────────────
   supabase-migrate:
@@ -382,7 +418,9 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
           wranglerVersion: '4.110.0'
-          command: deploy --config wrangler.worker.toml --var GIT_SHA:${{ inputs.expected_head_sha }}
+          # --tag records the exact approved commit on the provider Worker version;
+          # --message is short space-free provenance (wrangler-action splits args).
+          command: deploy --config wrangler.worker.toml --var GIT_SHA:${{ inputs.expected_head_sha }} --tag ${{ inputs.expected_head_sha }} --message fcr-deploy-run-${{ github.run_id }}.${{ github.run_attempt }}
           secrets: |
             FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON
         env:
@@ -393,6 +431,26 @@ jobs:
           # publication grant below.
           FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON: >-
             {"id":"founder-signal-draft-only-v2","enabled":false,"routes":[{"channel":"linkedin","audienceSegment":"build-in-public"},{"channel":"facebook","audienceSegment":"build-in-public"}],"repositories":[],"repositoryScope":{"mode":"all_owned","owner":"jussray"},"approvedRecipientIds":[],"expiresAt":null}
+
+      - name: Read back active Worker version tag (fail closed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Provider readback, names/ids/annotations only: the newest deployment
+          # must route 100% to one version whose workers/tag equals the exact SHA.
+          deployments_receipt="$RUNNER_TEMP/fcr-worker-deployments.json"
+          version_receipt="$RUNNER_TEMP/fcr-worker-active-version.json"
+          npx --yes wrangler@4.110.0 deployments list \
+            --config wrangler.worker.toml --json > "$deployments_receipt"
+          active_version_id="$(node scripts/worker-deployment-version-tag.mjs active-version "$deployments_receipt")"
+          npx --yes wrangler@4.110.0 versions view "$active_version_id" \
+            --config wrangler.worker.toml --json > "$version_receipt"
+          node scripts/worker-deployment-version-tag.mjs verify \
+            "$deployments_receipt" "$version_receipt" "$EXPECTED_HEAD_SHA"
 
   pages-release:
     name: Cloudflare Pages Production Release
@@ -412,6 +470,28 @@ jobs:
         with:
           ref: ${{ inputs.expected_head_sha }}
           persist-credentials: false
+
+      - name: Wait for the edge to serve the exact deployed SHA
+        # Read-only propagation wait. It proves nothing by itself; the checks
+        # below still fail closed on identity, SHA and grant state.
+        run: |
+          set -euo pipefail
+          DEPLOY_URL="${DEPLOY_URL%/}"
+          for attempt in $(seq 1 24); do
+            live="$(curl --silent --max-time 15 "$DEPLOY_URL/version" | python3 -c 'import json,sys
+          try: print(json.load(sys.stdin).get("gitSha",""))
+          except Exception: print("")' || true)"
+            if [[ "$live" == "$EXPECTED_SHA" ]]; then
+              echo "Edge serves $EXPECTED_SHA after $attempt attempt(s)."
+              exit 0
+            fi
+            echo "Attempt $attempt: edge serves '${live:-unknown}', waiting for $EXPECTED_SHA."
+            sleep 10
+          done
+          echo "::warning title=Edge propagation slow::$DEPLOY_URL did not serve $EXPECTED_SHA within ~4 minutes; the fail-closed checks below decide."
+        env:
+          DEPLOY_URL: https://api.foundercontrolroom.org
+          EXPECTED_SHA: ${{ inputs.expected_head_sha }}
 
       - name: Verify Worker health and identity
         run: |
@@ -1124,6 +1204,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: smoke-test
     timeout-minutes: 15
+    continue-on-error: true
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -1148,3 +1229,73 @@ jobs:
         run: |
           echo "Database inspection completed."
           echo "Cross-service reconciliation POSTs remain disabled until the deployed Worker has a durable ingestion consumer."
+
+  # ── 9. Rollback receipt ─────────────────────────────────────────────────────
+  # Runs only when a deploy-plane job failed. Records which job failed and the
+  # exact head that was attempted, so a failed deploy leaves a receipt instead
+  # of only a red run. Known limitation: `reconcile` is continue-on-error, so a
+  # reconcile-only failure does not appear as a failure here (recorded below).
+  rollback-receipt:
+    name: Rollback Receipt
+    runs-on: ubuntu-latest
+    needs:
+      - authority-gate
+      - supabase-migrate
+      - worker-deploy
+      - pages-release
+      - smoke-test
+      - proof-of-ship
+      - reconcile
+    if: always() && contains(needs.*.result, 'failure')
+    steps:
+      - name: Write rollback receipt
+        env:
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+          RESULT_AUTHORITY_GATE: ${{ needs.authority-gate.result }}
+          RESULT_SUPABASE_MIGRATE: ${{ needs.supabase-migrate.result }}
+          RESULT_WORKER_DEPLOY: ${{ needs.worker-deploy.result }}
+          RESULT_PAGES_RELEASE: ${{ needs.pages-release.result }}
+          RESULT_SMOKE_TEST: ${{ needs.smoke-test.result }}
+          RESULT_PROOF_OF_SHIP: ${{ needs.proof-of-ship.result }}
+          RESULT_RECONCILE: ${{ needs.reconcile.result }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          receipt="$RUNNER_TEMP/fcr-rollback-receipt.json"
+          python3 - "$receipt" <<'PY'
+          import json
+          import os
+          import sys
+
+          results = {
+              'authority-gate': {'result': os.environ['RESULT_AUTHORITY_GATE']'},
+              'supabase-migrate': {'result': os.environ['RESULT_SUPABASE_MIGRATE']'},
+              'worker-deploy': {'result': os.environ['RESULT_WORKER_DEPLOY']'},
+              'pages-release': {'result': os.environ['RESULT_PAGES_RELEASE']'},
+              'smoke-test': {'result': os.environ['RESULT_SMOKE_TEST']'},
+              'proof-of-ship': {'result': os.environ['RESULT_PROOF_OF_SHIP']'},
+              'reconcile': {'result': os.environ['RESULT_RECONCILE']'},
+          }
+          failed = sorted(name for name, meta in results.items() if meta.get('result') == 'failure')
+          receipt = {
+              'receipt': 'fcr-rollback-receipt',
+              'expected_head_sha': os.environ.get('EXPECTED_HEAD_SHA', ''),
+              'failed_jobs': failed,
+              'job_results': {name: meta.get('result') for name, meta in results.items()},
+              'known_limitation': 'reconcile is continue-on-error; a reconcile-only failure is not listed as failed here',
+              'secret_values_recorded': False,
+          }
+          with open(sys.argv[1], 'w', encoding='utf-8') as handle:
+              json.dump(receipt, handle, indent=2)
+              handle.write('\n')
+          print(json.dumps(receipt, indent=2))
+          PY
+          cat "$receipt" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload rollback receipt
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fcr-rollback-receipt-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/fcr-rollback-receipt.json
+          if-no-files-found: error
+          retention-days: 90

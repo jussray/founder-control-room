@@ -1,3 +1,5 @@
+import type { CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
+import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
 import { getGitHubInstallationToken } from "./githubAppAuth.js";
 import { DeterministicReviewGitHubProvider } from "./DeterministicReviewGitHubProvider.js";
 import { SecurityPreservingGitHubProvider } from "./SecurityPreservingGitHubProvider.js";
@@ -28,7 +30,7 @@ const FOUNDER_CONTROL_ROOM_PROJECT_ID = "founder-control-room";
 const FOUNDER_CONTROL_ROOM_REPOSITORY = "jussray/founder-control-room";
 const FOUNDER_CONTROL_ROOM_PROTECTED_BRANCH = "main";
 export const FOUNDER_CONTROL_ROOM_CANONICAL_RULESET_NAME = "Founder Control Room main exact-head gate";
-export const FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS = 1;
+export const FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS = 0;
 const FOUNDER_CONTROL_ROOM_REQUIRED_STATUS_CHECKS = [
   "Required Gate",
   "Verify test-ledger contract",
@@ -191,6 +193,18 @@ class LazyRepositoryProvider implements RepositoryProvider {
       throw new Error(`${delegate.name}: deterministic review witness publication requires GitHub App authority`);
     }
     return delegate.publishDeterministicReviewWitness(this.governanceProjectId(projectId), publication);
+  }
+
+  async readCodexReviewFinding(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation> {
+    const delegate=await this.delegate();
+    if(!delegate.readCodexReviewFinding)throw Error('Provider does not support exact Codex finding readback');
+    return delegate.readCodexReviewFinding(this.governanceProjectId(projectId),subject);
+  }
+
+  async readCodexRepairArtifact(projectId:string,finding:CodexFindingObservation,runId:number):Promise<CodexRepairArtifactWitness>{
+    const delegate=await this.delegate();
+    if(!delegate.readCodexRepairArtifact)throw Error('Provider does not support Codex repair artifact observation');
+    return delegate.readCodexRepairArtifact(this.governanceProjectId(projectId),finding,runId);
   }
 
   async listReviewSignals(projectId: string, pullRequestNumber: number): Promise<ReviewSignal[]> {

@@ -23,24 +23,6 @@
       "nextGate": "Any future main movement expires this receipt until the successor head is re-observed and its verify workflow is green."
     },
     {
-      "slug": "truth-weaver",
-      "repository": "jussray/truth-weaver",
-      "observedMainSha": "6110c06de43806867799c5db2d81941468d4be17",
-      "challengeStackStatus": "on-main",
-      "challengeStackCarrier": "AGENTS_FOUNDER_INTELLIGENCE.md",
-      "verificationRunId": 36208161032,
-      "verificationResult": "success",
-      "proof": [
-        "verify:founder-intelligence",
-        "semantic lint",
-        "typecheck",
-        "tests",
-        "build",
-        "playwright"
-      ],
-      "nextGate": "Any future main movement expires this receipt until the successor head is re-observed and its verify workflow is green."
-    },
-    {
       "slug": "alexa-commerce-engine",
       "repository": "jussray/alexa-commerce-engine-",
       "observedMainSha": "68b27042c0e50dc8b5dcc6b7d236aabd380a0a95",

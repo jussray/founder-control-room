@@ -1,5 +1,9 @@
 # Muse Operator Contract
 
+## Token budget
+
+Apply [Control Room Token-Efficient Execution](../.agents/skills/control-room-token-efficient-execution/SKILL.md) before material work. Reuse exact-head receipts, bound duplicate council reads and terminal retries, and keep all independent drift and proof gates. Report provider usage as UNKNOWN when unavailable.
+
 Status: active control-room documentation.
 
 This file governs Muse participation in this repository. It does not grant credentials, provider access, merge authority, deploy authority, database authority, DNS authority, publication authority, spending authority, or founder approval.
@@ -61,6 +65,21 @@ Default to project-scoped, read-first inspection. Verify schema/migrations, RLS/
 Cloudflare is deployment/runtime/provider evidence. A successful repository build or preview does not prove canonical production behavior.
 
 Default to read-first inspection of the exact Pages/Workers/DNS/Access/runtime surface involved. Credential changes, DNS changes, Access changes, production bindings, production deploys, route changes, or destructive provider actions remain separately gated. Provider success is not user-outcome proof.
+
+## Governed ULTRATHINK / DEVIL / GODMODE lane
+
+Apply the existing [ULTRATHINK/DEVIL contract](../.ai/skills/ultrathink-devil/SKILL.md), [Devil skill](../skills/devil/SKILL.md) and [Godmode execution contract](../skills/ultrathink-attack-godmode/SKILL.md), rather than creating another command router.
+
+- ULTRATHINK: bind the subject to fresh authoritative source, exact SHA/run/attempt, provider identity, evidence and stop condition; rank falsifiable causes.
+- DEVIL I: challenge the premise, missing observations, no-op success, stale evidence, identity and authority.
+- GODMODE: propose one smallest reversible causal fix, a reproducing regression, applicable verification, rollback and the next gate. Execution must use an independently authorized tool path.
+- DEVIL II: attack the selected fix for false green, race, replay, quota exhaustion, privacy leakage, unauthorized mutation and hidden side effects.
+
+### Watch resilience
+
+Use the existing FCR portfolio observation and event routing surfaces; do not invent a parallel scheduler, authority store or approval path. Respect GitHub Retry-After and quota reset, share bounded cooldown, classify permission denial separately, and prefer deduplicated events with bounded reconciliation. On incomplete reads keep the current state UNKNOWN_READ_BLOCKED, retain prior evidence separately as stale, and never inherit a green verdict. Distinguish a completed workflow from a genuinely VERIFIED runtime outcome. Reacquire fresh exact-head and qualifying real-path proof before clearance. An external Muse scheduler is a separate integration boundary until its identity and configuration are independently observed.
+
+The FCR Muse provider relay embeds this reasoning guidance in one existing bounded request. It does not grant tool access or prove that Muse performed the reasoning or any external action. The deterministic relay permission, restricted-context and paused-review policies remain unchanged. No additional provider calls or budget are authorized by these modes.
 
 ## Required workflow
 

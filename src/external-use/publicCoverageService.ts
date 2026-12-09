@@ -114,15 +114,29 @@ function coverageQueries(): string[] {
   ];
 }
 
+type CoverageDiscoveryStage = "discovery" | "search_tool_unavailable" | "search";
+type CoverageFailureStage = CoverageDiscoveryStage | "persistence" | "notification";
+
+class CoverageDiscoveryError extends Error {
+  constructor(readonly stage: CoverageDiscoveryStage, code: string) {
+    super(`public_coverage_exa_unavailable:${code}`);
+  }
+}
+
 async function discoverCoverage(hub = new McpHub()): Promise<{
   mentions: PublicCoverageMention[];
   warnings: string[];
 }> {
   const warnings: string[] = [];
+  let stage: CoverageDiscoveryStage = "discovery";
   try {
     const capabilities = await hub.discoverCapabilities("exa", WATCH_PROJECT.slug);
     const tool = findSearchTool(capabilities.tools);
-    if (!tool) return { mentions: [], warnings: ["public_coverage_exa_no_search_tool"] };
+    if (!tool) {
+      stage = "search_tool_unavailable";
+      throw new Error("public_coverage_exa_no_search_tool");
+    }
+    stage = "search";
 
     const batches = await Promise.all(
       coverageQueries().map(async (query) => {
@@ -157,7 +171,7 @@ async function discoverCoverage(hub = new McpHub()): Promise<{
 
     return { mentions, warnings };
   } catch (error) {
-    throw new Error(`public_coverage_exa_unavailable:${errorCode(error)}`);
+    throw new CoverageDiscoveryError(stage, errorCode(error));
   }
 }
 
@@ -331,9 +345,12 @@ export async function runPublicCoverageWatchCycle(
     return { status: "skipped" };
   }
 
+  let stage: CoverageFailureStage = "persistence";
   try {
     const before = await loadStoredCoverageEvents();
+    stage = "discovery";
     const discovery = await discoverCoverage(hub);
+    stage = "persistence";
     const persisted = await persistNewMentions(discovery.mentions, before);
     const after = persisted ? await loadStoredCoverageEvents() : before;
     const pending = pendingMeaningfulEvents(after);
@@ -348,7 +365,9 @@ export async function runPublicCoverageWatchCycle(
       };
     }
 
+    stage = "notification";
     const resendEmailId = await sendCoverageAlert(pending.map((event) => event.mention));
+    stage = "persistence";
     await markAlerted(pending, resendEmailId, now);
 
     return {
@@ -361,7 +380,10 @@ export async function runPublicCoverageWatchCycle(
   } catch (error) {
     return {
       status: "failed",
-      warnings: [`public_coverage_cycle_failed:${errorCode(error)}`],
+      warnings: [
+        `public_coverage_stage_failed:${error instanceof CoverageDiscoveryError ? error.stage : stage}`,
+        `public_coverage_cycle_failed:${errorCode(error)}`,
+      ],
     };
   }
 }

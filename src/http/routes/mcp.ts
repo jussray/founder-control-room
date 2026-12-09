@@ -17,6 +17,7 @@ import {
   PORTFOLIO_MCP_BRIDGE_PROJECTS,
 } from "../../mcp/portfolioRegistry.js";
 import { connectionVaultRouter } from "./connectionVault.js";
+import { founderAuthorityReceiptsRouter } from "./founderAuthorityReceipts.js";
 import { founderPermissionsRouter } from "./founderPermissions.js";
 import { createRemoteReadMcpHandler } from "./remoteReadMcp.js";
 
@@ -148,9 +149,17 @@ mcpRouter.get("/registry/v0.1/servers", (req, res) => {
 // grants only the dedicated static-token read/preview bridge, not portfolio,
 // merge, deploy, provider-write, publication, billing, or execution authority.
 for (const projectSlug of PORTFOLIO_MCP_BRIDGE_PROJECTS) {
+  const projectReadToken = projectSlug === "truth-compass"
+    ? process.env.FCR_TRUTH_COMPASS_READ_TOKEN?.trim()
+    : projectSlug === "solcontinuity"
+      ? process.env.FCR_SOLCONTINUITY_READ_TOKEN?.trim()
+      : process.env.FCR_REMOTE_MCP_READ_TOKEN?.trim();
   const projectScopedEnv: NodeJS.ProcessEnv = {
     ...process.env,
     FCR_REMOTE_MCP_READ_PROJECTS: projectSlug,
+    // Truth Compass and SolContinuity each get a project-bound token; neither
+    // inherits the wider legacy static read credential.
+    FCR_REMOTE_MCP_READ_TOKEN: projectReadToken ?? "",
   };
   mcpRouter.post(
     `/portfolio/${projectSlug}`,
@@ -170,6 +179,10 @@ mcpRouter.use("/vault", connectionVaultRouter);
 // separate interactive founder decision persists exact-scope decision state;
 // independent review remains outside this router.
 mcpRouter.use("/founder-permissions", founderPermissionsRouter);
+
+// Separate execution-binding layer. A broker decision stays non-authorizing
+// until the interactive founder issues an exact, expiring action receipt here.
+mcpRouter.use("/founder-authority-receipts", founderAuthorityReceiptsRouter);
 
 mcpRouter.get("/servers", requireFounder, (_req, res) => {
   return res.json({ servers: registryHub.listServers() });

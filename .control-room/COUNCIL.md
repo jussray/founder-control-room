@@ -257,3 +257,7 @@ The Council exists to improve the founder's decision quality and execution proof
 ## Court
 
 For consequential FCR decisions, convene the architectural court in `.control-room/fcr-court.contract.json` (`juss/fcr-court@v1`): Content, Video, Governance, and Capability councils under the Founder Council. No second authority plane. Founder rules; separate approval gates stay mandatory.
+
+## Timed Council deliberation and return-to-origin
+
+Every authorized Council case has one persisted deadline (default 03:00; maximum 15:00), a visible remaining-time countdown derived from that deadline, an immutable evidence subject and explicit missing seats. Do not extend a deadline on resume. Complete early only when the required testimony and review are available; at timeout return HOLD or the applicable evidence-limited recommendation, never fabricate consensus. Council proposes; Court adjudicates evidence; FCR and the founder retain their existing authority. Bind the ruling, dissent, open gates and next owner to the original task and round fingerprint. Use the existing Bus and checkpoint contract for delivery and require receiving-runtime acknowledgement. Unknown in-flight external work must not automatically retry; absence of provider cancellation proof remains explicit. FCR, Chief, Sol, Council, PromptOS and requested external runtimes share this presentation policy only when installed and authorized. No new access or publication is granted.
