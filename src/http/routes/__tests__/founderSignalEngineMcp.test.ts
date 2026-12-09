@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
@@ -130,13 +131,21 @@ beforeEach(() => {
 
 describe('Founder Signal Engine remote MCP', () => {
   it('caps repeated unauthenticated MCP requests before any handler or provider work', async () => {
-    const app = buildApp();
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      const denied = await request(app).post(ENDPOINT).send(rpc('ping'));
-      expect(denied.status).toBe(401);
+    const server = buildApp().listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const client = request(server);
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const denied = await client.post(ENDPOINT).send(rpc('ping'));
+        expect(denied.status).toBe(401);
+      }
+      const limited = await client.post(ENDPOINT).send(rpc('ping'));
+      expect(limited.status).toBe(429);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close(error => error ? reject(error) : resolve()),
+      );
     }
-    const limited = await request(app).post(ENDPOINT).send(rpc('ping'));
-    expect(limited.status).toBe(429);
   });
 
   it('rejects requests without the dedicated MCP bearer token', async () => {
@@ -160,7 +169,8 @@ describe('Founder Signal Engine remote MCP', () => {
     expect(initialized.status).toBe(200);
     expect(initialized.body.result.protocolVersion).toBe('2025-06-18');
     expect(listed.status).toBe(200);
-    expect(listed.body.result.tools).toHaveLength(6);
+    expect(listed.body.result.tools).toHaveLength(7);
+    expect(listed.body.result.tools[6]).toMatchObject({name:'plan_jpromptos_distribution',annotations:{readOnlyHint:true,openWorldHint:false}});
     expect(listed.body.result.tools[3]).toMatchObject({
       name: 'verify_founder_signal_public_source',
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true },
@@ -195,6 +205,20 @@ describe('Founder Signal Engine remote MCP', () => {
       type: 'object',
       additionalProperties: false,
     });
+  });
+
+  it('exposes a review-only JPromptOS campaign and rejects extraneous authority fields', async () => {
+    const fetchFn = mockFetch(async () => { throw new Error('unexpected provider call'); });
+    const app = buildApp({fetchFn});
+    const sha='a'.repeat(40);
+    const args={source:{repository:'jussray/promptos',commitSha:sha,proofUrl:'https://github.com/jussray/promptos/commit/'+sha,visibility:'public'}};
+    const call=(arguments_:unknown)=>request(app).post(ENDPOINT).set('Authorization', `Bearer ${TOKEN}`).send(rpc('tools/call',{name:'plan_jpromptos_distribution',arguments:arguments_}));
+    const ok=await call(args);
+    expect(ok.status).toBe(200);
+    expect(ok.body.result.structuredContent.state).toBe('HOLD_PENDING_HISTORY_AND_APPROVAL');
+    expect(ok.body.result.structuredContent.authority.canPublish).toBe(false);
+    expect((await call({...args,requestedAction:'publish_or_send'})).status).toBe(400);
+    expect(fetchFn).not.toHaveBeenCalled();
   });
 
   it('returns the exact named brand without calling any provider or database', async () => {

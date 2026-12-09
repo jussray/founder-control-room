@@ -94,6 +94,7 @@
           },
           "registryClass": {
             "enum": [
+              "active",
               "external",
               "continuity-only"
             ]

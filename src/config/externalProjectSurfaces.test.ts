@@ -11,7 +11,7 @@ type Binding = {
   canonicalBranch: string;
   surfaceCommit: string;
   surfaceState: string;
-  registryClass: 'external' | 'continuity-only';
+  registryClass: 'active' | 'external' | 'continuity-only';
   bindingStatus: 'unverified-historical';
   truthAuthority: boolean;
   executionAllowed: boolean;
@@ -36,7 +36,7 @@ async function readManifest(): Promise<Manifest> {
 }
 
 describe('Lovable external project surface bindings', () => {
-  it('records non-active registry candidates without granting authority', async () => {
+  it('records registry candidates without granting authority', async () => {
     const data = await readManifest();
     const activeRepositories = new Set(PORTFOLIO_PROJECTS.map((project) => project.repository));
     const external = new Set(EXTERNAL_PROJECTS.map((project) => project.repository));
@@ -54,8 +54,10 @@ describe('Lovable external project surface bindings', () => {
       expect(ids.has(binding.surfaceId)).toBe(false);
       ids.add(binding.surfaceId);
       expect(binding.surfaceId).toMatch(/^lovable:[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/);
-      expect(activeRepositories.has(binding.canonicalRepository)).toBe(false);
-      expect((binding.registryClass === 'external' ? external : continuity).has(binding.canonicalRepository)).toBe(true);
+      const matching = [activeRepositories, external, continuity].filter((set) => set.has(binding.canonicalRepository));
+      expect(matching).toHaveLength(1);
+      const registry = binding.registryClass === 'active' ? activeRepositories : binding.registryClass === 'external' ? external : continuity;
+      expect(registry.has(binding.canonicalRepository)).toBe(true);
       expect(binding.bindingStatus).toBe('unverified-historical');
       expect(binding.canonicalBranch).toBe('main');
       expect(binding.surfaceCommit).toMatch(EXACT_SHA);
@@ -107,7 +109,7 @@ describe('Lovable external project surface bindings', () => {
     expect(byName.get('Truth Weaver')).toMatchObject({
       role: 'reasoning-proposal-surface',
       canonicalRepository: 'jussray/truth-weaver',
-      registryClass: 'external',
+      registryClass: 'active',
       surfaceState: 'ui-incomplete',
     });
     expect(byName.get('Exact Match Engine')?.rules.join('\n')).toContain(
