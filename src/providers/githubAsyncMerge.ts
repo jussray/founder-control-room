@@ -10,6 +10,8 @@ interface AsyncMergeDetails {
   sha?: string;
   uuid?: string;
   expected_head_sha?: string;
+  merge_action?: string;
+  bypass_rules?: boolean;
 }
 
 interface AsyncMergePayload {
@@ -43,6 +45,8 @@ function payload(value: unknown): AsyncMergePayload {
           message: typeof details["message"] === "string" ? details["message"] : undefined,
           sha: typeof details["sha"] === "string" ? details["sha"] : undefined,
           uuid: typeof details["uuid"] === "string" ? details["uuid"] : undefined,
+          merge_action: typeof details["merge_action"] === "string" ? details["merge_action"] : undefined,
+          bypass_rules: typeof details["bypass_rules"] === "boolean" ? details["bypass_rules"] : undefined,
           expected_head_sha: typeof details["expected_head_sha"] === "string"
             ? details["expected_head_sha"]
             : undefined,
@@ -81,7 +85,7 @@ function mergedSha(result: AsyncMergePayload): string | null {
 
 function requestUuid(result: AsyncMergePayload): string | null {
   const uuid = result.details?.uuid?.trim() ?? "";
-  return uuid || null;
+  return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(uuid) ? uuid : null;
 }
 
 function expectedHeadSha(result: AsyncMergePayload): string | null {
@@ -106,6 +110,9 @@ function assertReconciledHead(
       `GitHub async merge for pull request #${pullRequestNumber} ${context} is bound to ${observedHeadSha}, not approved head ${approvedHeadSha}`,
     );
   }
+  if (result.details?.bypass_rules !== false || result.details?.merge_action !== "default") {
+    throw new Error("GitHub async merge pending options are not proven to preserve native rules");
+  }
 }
 
 function terminalFailureMessage(
@@ -125,7 +132,9 @@ async function sleep(ms: number): Promise<void> {
 /**
  * Executes GitHub's asynchronous pull-request merge API and waits for a
  * terminal provider result. This is required for stacked pull requests and is
- * also safe for ordinary PRs. The exact approved head SHA is always supplied
+ * a candidate for ordinary PRs. Callers must establish exact base, stack scope,
+ * native governance and founder authority separately before mounting this helper.
+ * The exact approved head SHA is always supplied
  * to GitHub, so head movement between enqueue and execution cancels the merge.
  */
 export async function mergeGitHubPullRequestAsync(
@@ -163,6 +172,7 @@ export async function mergeGitHubPullRequestAsync(
         pull_number: options.pullRequestNumber,
         sha: approvedHeadSha,
         merge_action: "default",
+        bypass_rules: false,
         headers,
       },
     );
@@ -173,7 +183,7 @@ export async function mergeGitHubPullRequestAsync(
     reconciledExistingRequest = true;
   }
 
-  if (reconciledExistingRequest) {
+  if (reconciledExistingRequest || initial.status === "pending") {
     assertReconciledHead(
       options.pullRequestNumber,
       initial,
@@ -192,8 +202,11 @@ export async function mergeGitHubPullRequestAsync(
     );
   }
 
-  const pollIntervalMs = Math.max(0, options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS);
-  const maxPollAttempts = Math.max(1, options.maxPollAttempts ?? DEFAULT_MAX_POLL_ATTEMPTS);
+  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const maxPollAttempts = options.maxPollAttempts ?? DEFAULT_MAX_POLL_ATTEMPTS;
+  if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 0 || pollIntervalMs > DEFAULT_POLL_INTERVAL_MS || !Number.isSafeInteger(maxPollAttempts) || maxPollAttempts < 1 || maxPollAttempts > DEFAULT_MAX_POLL_ATTEMPTS) {
+    throw new Error("GitHub async merge polling bounds invalid; reconcile before retry");
+  }
 
   for (let attempt = 0; attempt < maxPollAttempts; attempt += 1) {
     if (attempt > 0) await sleep(pollIntervalMs);
@@ -211,6 +224,7 @@ export async function mergeGitHubPullRequestAsync(
     const sha = mergedSha(current);
     if (sha) return sha;
     if (current.status === "pending") {
+      if (requestUuid(current) !== uuid) throw new Error("GitHub async merge request identity changed");
       assertReconciledHead(
         options.pullRequestNumber,
         current,

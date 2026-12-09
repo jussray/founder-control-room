@@ -41,7 +41,7 @@ describe("mergeGitHubPullRequestAsync", () => {
           status: "pending",
           details: {
             uuid: UUID,
-            expected_head_sha: HEAD_SHA,
+            expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false,
           },
         },
       })
@@ -49,7 +49,7 @@ describe("mergeGitHubPullRequestAsync", () => {
         status: 200,
         data: {
           status: "pending",
-          details: { uuid: UUID, expected_head_sha: HEAD_SHA },
+          details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false },
         },
       })
       .mockResolvedValueOnce({
@@ -71,6 +71,7 @@ describe("mergeGitHubPullRequestAsync", () => {
         pull_number: 769,
         sha: HEAD_SHA,
         merge_action: "default",
+        bypass_rules: false,
       }),
     );
     expect(mockRequest).toHaveBeenNthCalledWith(
@@ -100,7 +101,7 @@ describe("mergeGitHubPullRequestAsync", () => {
         response: {
           data: {
             status: "pending",
-            details: { uuid: UUID, expected_head_sha: HEAD_SHA },
+            details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false },
           },
         },
       })
@@ -122,7 +123,7 @@ describe("mergeGitHubPullRequestAsync", () => {
       response: {
         data: {
           status: "pending",
-          details: { uuid: UUID, expected_head_sha: OTHER_HEAD_SHA },
+          details: { uuid: UUID, expected_head_sha: OTHER_HEAD_SHA, merge_action: "default", bypass_rules: false },
         },
       },
     });
@@ -141,7 +142,7 @@ describe("mergeGitHubPullRequestAsync", () => {
           details: {
             uuid: UUID,
             sha: MERGE_SHA,
-            expected_head_sha: OTHER_HEAD_SHA,
+            expected_head_sha: OTHER_HEAD_SHA, merge_action: "default", bypass_rules: false,
           },
         },
       },
@@ -158,14 +159,14 @@ describe("mergeGitHubPullRequestAsync", () => {
         status: 202,
         data: {
           status: "pending",
-          details: { uuid: UUID, expected_head_sha: HEAD_SHA },
+          details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false },
         },
       })
       .mockResolvedValueOnce({
         status: 200,
         data: {
           status: "pending",
-          details: { uuid: UUID, expected_head_sha: OTHER_HEAD_SHA },
+          details: { uuid: UUID, expected_head_sha: OTHER_HEAD_SHA, merge_action: "default", bypass_rules: false },
         },
       });
 
@@ -194,7 +195,7 @@ describe("mergeGitHubPullRequestAsync", () => {
     mockRequest
       .mockResolvedValueOnce({
         status: 202,
-        data: { status: "pending", details: { uuid: UUID } },
+        data: { status: "pending", details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false } },
       })
       .mockResolvedValueOnce({
         status: 200,
@@ -212,14 +213,27 @@ describe("mergeGitHubPullRequestAsync", () => {
     mockRequest
       .mockResolvedValueOnce({
         status: 202,
-        data: { status: "pending", details: { uuid: UUID } },
+        data: { status: "pending", details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false } },
       })
       .mockResolvedValue({
         status: 200,
-        data: { status: "pending", details: { uuid: UUID, expected_head_sha: HEAD_SHA } },
+        data: { status: "pending", details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: false } },
       });
 
     await expect(mergeGitHubPullRequestAsync({ ...options(), maxPollAttempts: 2 }))
       .rejects.toThrow(`reconcile this UUID before any retry`);
+  });
+  it("rejects an existing request with bypass enabled", async () => {
+    mockRequest.mockRejectedValueOnce({ status: 409, response: { data: {
+      status: "pending", details: { uuid: UUID, expected_head_sha: HEAD_SHA, merge_action: "default", bypass_rules: true }
+    } } });
+    await expect(mergeGitHubPullRequestAsync(options())).rejects.toThrow("preserve native rules");
+    expect(mockRequest).toHaveBeenCalledTimes(1);
+  });
+
+  it("never interprets merge queue acceptance as a completed merge", async () => {
+    mockRequest.mockResolvedValueOnce({ status: 200, data: { status: "enqueued", details: {} } });
+    await expect(mergeGitHubPullRequestAsync(options())).rejects.toThrow("enqueued");
+    expect(mockRequest).toHaveBeenCalledTimes(1);
   });
 });

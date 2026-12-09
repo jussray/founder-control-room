@@ -83,7 +83,7 @@ export function assessRepositoryBaseHealth(
   }
 
   const current = [...latestByName.values()];
-  const failures = current.filter((signal) => signal.status === "failed" || signal.status === "cancelled");
+  const failures = current.filter((signal) => signal.status === "failed");
   if (failures.length > 0) {
     return {
       status: "KNOWN_BAD",
@@ -94,7 +94,7 @@ export function assessRepositoryBaseHealth(
   }
 
   const unresolved = current.filter(
-    (signal) => signal.status === "queued" || signal.status === "running" || signal.status === "unknown",
+    (signal) => signal.status === "queued" || signal.status === "running" || signal.status === "unknown" || signal.status === "cancelled",
   );
   if (unresolved.length > 0) {
     return {
@@ -184,6 +184,12 @@ export class SecurityPreservingGitHubProvider extends GitHubProvider {
 
   override async commitPatch(projectId: string, branch: string, patch: Patch): Promise<string> {
     const exactHead = (await this.resolveRef(projectId, branch)).trim().toLowerCase();
+    if (patch.expectedHeadSha !== undefined && (
+      !FULL_SHA.test(patch.expectedHeadSha) || patch.expectedHeadSha.toLowerCase() !== exactHead
+    )) {
+      throw new Error("SecurityPreservingGitHubProvider: expected head changed before health inspection");
+    }
+    const boundPatch: Patch = { ...patch, expectedHeadSha: exactHead };
     const signals = await this.listVerificationSignals(projectId, exactHead);
     const baseHealth = assessRepositoryBaseHealth(exactHead, signals);
     const repairBaseSha = repairBaseShaFromPatch(patch);
@@ -196,7 +202,7 @@ export class SecurityPreservingGitHubProvider extends GitHubProvider {
           + `prefix its message with "repair-base:${exactHead} ".`,
         );
       }
-      return super.commitPatch(projectId, branch, patch);
+      return super.commitPatch(projectId, branch, boundPatch);
     }
 
     if (repairBaseSha !== null) {
@@ -216,22 +222,15 @@ export class SecurityPreservingGitHubProvider extends GitHubProvider {
       );
     }
 
-    return super.commitPatch(projectId, branch, patch);
+    return super.commitPatch(projectId, branch, boundPatch);
   }
 
   override async applyBranchRuleset(projectId: string, config: RulesetConfig): Promise<RulesetResult> {
+    if (projectId === FOUNDER_CONTROL_ROOM_PROJECT_ID) return super.applyBranchRuleset(projectId, config);
+
     const { owner, repo } = this.locateRulesetRepository(projectId);
     const { data: summaries } = await this.adminOctokit.repos.getRepoRulesets({ owner, repo, per_page: 100 });
     const existing = summaries.find((ruleset) => ruleset.name === config.name);
-
-    if (projectId === FOUNDER_CONTROL_ROOM_PROJECT_ID) {
-      if (existing) {
-        throw new Error(
-          "SecurityPreservingGitHubProvider: existing Founder Control Room ruleset updates are blocked until a preservation-safe provider reconciliation contract exists",
-        );
-      }
-      return super.applyBranchRuleset(projectId, config);
-    }
 
     if (!existing) {
       const { data } = await this.adminOctokit.repos.createRepoRuleset({

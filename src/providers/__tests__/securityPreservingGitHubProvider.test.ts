@@ -18,17 +18,11 @@ vi.mock("@octokit/rest", () => ({
   },
 }));
 
-const { SecurityPreservingGitHubProvider } = await import("../SecurityPreservingGitHubProvider.js");
+const { SecurityPreservingGitHubProvider, assessRepositoryBaseHealth } = await import("../SecurityPreservingGitHubProvider.js");
 const PROJECT_ID = "chief-ai";
-const FCR_PROJECT_ID = "founder-control-room";
-const FCR_RULESET_NAME = "Founder Control Room main exact-head gate";
 const provider = () => new SecurityPreservingGitHubProvider({
   token: "test-token",
   projectMap: { [PROJECT_ID]: "jussray/chief-ai-machine" },
-});
-const fcrProvider = () => new SecurityPreservingGitHubProvider({
-  token: "test-token",
-  projectMap: { [FCR_PROJECT_ID]: "jussray/founder-control-room" },
 });
 
 const config = (overrides: Record<string, unknown> = {}) => ({
@@ -60,21 +54,6 @@ describe("SecurityPreservingGitHubProvider", () => {
       name: "governance boundary",
       enforcement: "active",
     } });
-  });
-
-  it("fails closed before mutating an existing FCR ruleset", async () => {
-    mockGetRepoRulesets.mockResolvedValueOnce({ data: [{ id: 20819094, name: FCR_RULESET_NAME }] });
-
-    await expect(fcrProvider().applyBranchRuleset(
-      FCR_PROJECT_ID,
-      config({ name: FCR_RULESET_NAME, requiredApprovingReviewCount: 0 }),
-    )).rejects.toThrow(
-      "existing Founder Control Room ruleset updates are blocked until a preservation-safe provider reconciliation contract exists",
-    );
-
-    expect(mockGetRepoRuleset).not.toHaveBeenCalled();
-    expect(mockUpdateRepoRuleset).not.toHaveBeenCalled();
-    expect(mockCreateRepoRuleset).not.toHaveBeenCalled();
   });
 
   it("fails closed instead of PUT-updating an existing non-FCR ruleset from a stale provider snapshot", async () => {
@@ -207,5 +186,87 @@ describe("SecurityPreservingGitHubProvider", () => {
     );
     expect(mockCreateRepoRuleset).toHaveBeenCalledTimes(1);
     expect(mockUpdateRepoRuleset).not.toHaveBeenCalled();
+  });
+});
+
+describe("SecurityPreservingGitHubProvider exact-head write handoff", () => {
+  const HEAD = "a".repeat(40);
+  const MOVED = "b".repeat(40);
+  const COMMIT = "c".repeat(40);
+
+  it.each(["passed", "failed"] as const)("pins a %s base to the actual write", async (status) => {
+    const instance = provider();
+    const { GitHubProvider } = await import("../GitHubProvider.js");
+    const write = vi.spyOn(GitHubProvider.prototype, "commitPatch").mockResolvedValue(COMMIT);
+    try {
+      vi.spyOn(instance, "resolveRef").mockResolvedValue(HEAD);
+      vi.spyOn(instance, "listVerificationSignals").mockResolvedValue([
+        { id: "1", name: "Unit", status, commitSha: HEAD, provider: "github" },
+      ]);
+      const patch = {
+        message: status === "failed" ? `repair-base:${HEAD} repair unit regression` : "Implement approved change",
+        authorName: "founder-control-room",
+        changes: [{ path: "src/example.ts", content: "export const value = true;" }],
+      };
+      await expect(instance.commitPatch(PROJECT_ID, "mission/test", patch)).resolves.toBe(COMMIT);
+      expect(write).toHaveBeenCalledWith(PROJECT_ID, "mission/test", { ...patch, expectedHeadSha: HEAD });
+    } finally {
+      write.mockRestore();
+    }
+  });
+
+  it("does not replace a caller's stale expected head with the newly observed head", async () => {
+    const instance = provider();
+    const { GitHubProvider } = await import("../GitHubProvider.js");
+    const write = vi.spyOn(GitHubProvider.prototype, "commitPatch").mockResolvedValue(COMMIT);
+    try {
+      vi.spyOn(instance, "resolveRef").mockResolvedValue(HEAD);
+      vi.spyOn(instance, "listVerificationSignals").mockResolvedValue([
+        { id: "1", name: "Unit", status: "passed", commitSha: HEAD, provider: "github" },
+      ]);
+      await expect(instance.commitPatch(PROJECT_ID, "mission/test", {
+        message: "Approved change",
+        expectedHeadSha: MOVED,
+        authorName: "founder-control-room",
+        changes: [{ path: "src/example.ts", content: "export const value = true;" }],
+      })).rejects.toThrow(/expected head/i);
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
+  });
+});
+
+
+describe("cancelled exact-head evidence recovery", () => {
+  const HEAD = "a".repeat(40);
+  const cancelled = { id: "cancel", name: "Browser", status: "cancelled" as const, commitSha: HEAD, provider: "github" };
+  const passed = { id: "pass", name: "Unit", status: "passed" as const, commitSha: HEAD, provider: "github" };
+
+  it("keeps cancellation unverified even when another check passed", () => {
+    expect(assessRepositoryBaseHealth(HEAD, [passed, cancelled])).toMatchObject({ status: "UNVERIFIED", evidenceIds: ["github:cancel"] });
+    expect(assessRepositoryBaseHealth(HEAD, [cancelled])).toMatchObject({ status: "UNVERIFIED" });
+  });
+
+  it("preserves a genuine failed check alongside a cancellation", () => {
+    expect(assessRepositoryBaseHealth(HEAD, [{ ...passed, status: "failed" }, cancelled])).toMatchObject({ status: "KNOWN_BAD", evidenceIds: ["github:pass"] });
+  });
+
+  it("does not let a cancellation authorize a repair patch", async () => {
+    const instance = provider();
+    const { GitHubProvider } = await import("../GitHubProvider.js");
+    const write = vi.spyOn(GitHubProvider.prototype, "commitPatch");
+    try {
+      vi.spyOn(instance, "resolveRef").mockResolvedValue(HEAD);
+      vi.spyOn(instance, "listVerificationSignals").mockResolvedValue([cancelled]);
+      await expect(instance.commitPatch(PROJECT_ID, "mission/test", {
+        message: `repair-base:${HEAD} recover check`,
+        authorName: "founder-control-room",
+        changes: [{ path: "src/example.ts", content: "export const value = true;" }],
+      })).rejects.toThrow(/UNVERIFIED/);
+      expect(write).not.toHaveBeenCalled();
+    } finally {
+      write.mockRestore();
+    }
   });
 });

@@ -75,30 +75,19 @@ test('empty candidates have no route', (t) => {
   assert.equal(result.stdout, '');
 });
 
-test('both write steps require the ordinary route, which uses the trusted failed head', async () => {
+test('all repair routes produce review-only local commits without remote write credentials', async () => {
   const { readFile } = await import('node:fs/promises');
   const workflow = await readFile(new URL('../.github/workflows/ai-failure-repair.yml', import.meta.url), 'utf8');
-  for (const step of ['Mint repository-scoped GitHub App write token', 'Commit and push only to the existing verified PR branch']) {
-    assert.ok(workflow.includes(`- name: ${step}\n        if: steps.repair-route.outputs.disposition == 'ordinary-code'\n`));
-  }
-  assert.match(workflow, /git show "refs\/remotes\/origin\/main:scripts\/verify-ai-repair-payment-route\.mjs"/);
+  assert.doesNotMatch(workflow, /git push|Mint repository-scoped GitHub App write token|actions\/create-github-app-token/);
+  assert.match(workflow, /Commit verified candidate locally for independent review/);
+  assert.match(workflow, /cmp \.repair\/pre-test\.patch \.repair\/staged\.patch/);
+  assert.match(workflow, /git show "\$FAILED_SHA:scripts\/verify-ai-repair-payment-route\.mjs"/);
   assert.match(workflow, /if: steps\.repair-route\.outputs\.disposition == 'review-required'/);
   assert.match(workflow, /livePaymentVerified:false,mainWritten:false/);
-});
-
-
-test('automatic repair is bound to one existing founder-owned PR and never pushes main', async () => {
-  const { readFile } = await import('node:fs/promises');
-  const workflow = await readFile(new URL('../.github/workflows/ai-failure-repair.yml', import.meta.url), 'utf8');
-  assert.match(workflow, /pull-requests:\s*read/);
-  assert.match(workflow, /github\.event\.workflow_run\.event == 'pull_request'/);
-  assert.match(workflow, /github\.event\.workflow_run\.pull_requests\[0\]\.number != null/);
-  assert.match(workflow, /github\.event\.workflow_run\.head_branch != 'main'/);
-  assert.match(workflow, /\.state == "open" and \.base\.ref == "main"/);
-  assert.match(workflow, /\.head\.repo\.full_name == \$repo and \.head\.ref == \$branch/);
-  assert.match(workflow, /\.head\.sha == \$sha and \.user\.login == \(\$repo \| split\("\/"\)\[0\]\)/);
-  assert.match(workflow, /git push "\$remote" "HEAD:refs\/heads\/\$FAILED_BRANCH"/);
-  assert.doesNotMatch(workflow, /git push "\$remote" HEAD:main/);
-  assert.match(workflow, /git show "refs\/remotes\/origin\/main:scripts\/verify-ai-repair-payment-route\.mjs"/);
-  assert.match(workflow, /mergeAuthorized:false,founderExactCandidateApprovalRequired:true/);
+  assert.match(workflow, /state:"LOCAL_REPAIR_AWAITING_REVIEW"/);
+  for (const claim of ['remoteCommitVerified','mainWritten','independentReviewVerified','councilApproved','executiveApproved','authorizesMerge','authorizesDeploy','productionVerified']) {
+    assert.ok(workflow.includes(`${claim}:false`));
+  }
+  assert.match(workflow, /freshExactHeadCiRequired:true/);
+  assert.match(workflow, /\.repair\/review-candidate\.patch/);
 });
