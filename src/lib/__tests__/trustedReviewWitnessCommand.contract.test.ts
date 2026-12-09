@@ -190,7 +190,17 @@ describe('trusted review witness command contract', () => {
       'requiredApprovingReviewCount: FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS',
     );
     expect(governanceJob).not.toContain('requiredApprovingReviewCount: 1');
-    expect(governanceJob).toContain("requiredStatusCheckNames: ['Required Gate', 'Verify test-ledger contract']");
+    expect(governanceJob).toContain(
+      "import { collectGovernancePreflight, REQUIRED_CHECKS } from './scripts/audit-github-governance-preflight.mjs';",
+    );
+    expect(governanceJob).toContain('requiredStatusCheckNames: [...REQUIRED_CHECKS]');
+    const preflightSource = readFileSync(
+      new URL('../../../scripts/audit-github-governance-preflight.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(preflightSource).toContain(
+      "export const REQUIRED_CHECKS = ['Required Gate', 'Verify test-ledger contract', 'verify-pair-contract'];",
+    );
     expect(governanceJob).toContain('blockForcePushes: true');
     expect(governanceJob).toContain('blockDeletion: true');
     expect(governanceJob).toContain("bypassActors: [{ kind: 'app', id: appId }]");
