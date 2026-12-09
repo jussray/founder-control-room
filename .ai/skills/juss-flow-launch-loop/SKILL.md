@@ -457,6 +457,9 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public entrance and private site separation (#1002)
 
 Protect public landing, signup and intentionally open routes without gifting private founder access. The Command Center Site bridge is an independently authenticated, read-only resource API. It does not accept owner cookies or authorize provider actions. Exact origin and tenant scope must be verified before any response. Live Cloudflare Access changes require founder approval, identity-aware policies and provider readback; source code alone does not prove live public availability.
+### Git security before checkout
+
+For Git client vulnerabilities, the bootstrap must execute before the first actions/checkout step, not after checkout. Prefer a pinned upstream fixed release with checksum verification when the operating-system tracker has not confirmed a backport. Assert the actual executable and version used by subsequent checkout steps. Scope claims to the workflows and runner classes actually verified; do not extend one CI result to other workflows, repositories, containers, self-hosted runners, or bundled Git copies.
 
 ### Live-base gate before parallel execution
 
@@ -478,8 +481,19 @@ The load-bearing FCR `Test` job must prove that every Vitest test discovered by 
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
 
+When using Launch72, require an independently verified current-main preflight and native production approvals. Do not treat the temporary inventory or historical CI labels as a shipping decision, and never bypass unknown or post-deployment conditions.
+
 ## Launch72 evidence input
 
 When a Launch72 receipt is supplied to the launch loop, first run the repository-local verifier against the approved repository, exact candidate SHA, receipt kind, freshness window, and separately provisioned trusted public key. A valid signature only authenticates the envelope. It must remain non-authorizing and cannot replace GitHub effective-policy checks, exact-head CI, independent review, provider/runtime proof, or founder merge/release authority. Never expose the private receipt, signing material, or internal evidence inventory to a public plugin surface.
 
 Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### Last-known canon in the launch loop
+
+Run the required exact-head canon test step (`node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs`) inside `.github/workflows/ci.yml` alongside the other load-bearing Test checks. Preserve failures and historical receipts; after base or head movement renew exact-head CI and current runtime evidence. Historical canon cannot grant permission to synchronize private notes, merge, deploy or invoke a provider.
+
+
+## External peer freshness before FCR merge
+
+When changing FCR merge authority, bind the exact reviewed candidate's StoryEngine peer pin to the registered `jussray/StoryEngine` repository and canonical `refs/heads/main`. Require one valid full SHA and one canonical ref, resolve through the trusted repository provider immediately before integration, and fail closed on missing/malformed identity, alternate refs, provider errors, or SHA mismatch. Re-read the reviewed FCR base and head after the external lookup before the integration sink. Then require fresh exact-head CI, immutable peer checkout, runtime identity, federation/receipt browser proof, deterministic review, and authenticated founder-final confirmation. A peer pin or green predecessor cannot authorize merge, deployment, provider mutation, or production claims.

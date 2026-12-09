@@ -45,3 +45,31 @@ attempts remain in GitHub history. Other missing gates may still block merge.
 
 Use the same protected approval and provider readback process for any apply;
 do not use the broader reconciliation to work around these three bindings.
+
+
+## GitHub-native operator handoff (proposed 2026-12-08)
+
+For FCR check-identity repair, the founder can request the existing protected
+preview from GitHub issue #418 after this command bridge is merged into main.
+Use exactly one line:
+
+```text
+/ruleset-preview <PR-number> <current-main-SHA> <current-PR-head-SHA>
+```
+
+The default-branch command accepts only the repository's founder account
+(immutable user ID and login), the dedicated governance issue, and the
+allowlisted FCR repository. The job checks the command syntax, live main, open
+non-draft same-repository PR, base, and head before dispatching the existing
+Handshake Ruleset Reconciliation workflow with `check_identities_only=true`
+and `apply=false`. The command cannot carry an approval digest or request an
+apply. A changed base or head requires a new command.
+
+GitHub Actions owns dispatch, check execution and the protected preview receipt;
+operators do not have to relay a manual dispatch through chat. The existing
+protected environment, reviewed exact plan digest, prewrite snapshot, provider
+readback, and negative/positive enforcement verification remain required for
+apply. This is not a new ruleset writer or a merge/deployment approval. Do not
+treat the bridge as active until merged source and a real command run are
+observed. Other missing contexts remain subject to the existing broader
+applicability review; no missing check is automatically removed.

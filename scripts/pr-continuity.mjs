@@ -14,6 +14,27 @@ export function classifyCompareStatus(status) {
   return 'BLOCKED_UNKNOWN_COMPARE';
 }
 
+const validCommitSha = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) && !/^0+$/.test(value);
+
+export function classifyTerminalPull(pr, mergeCompareStatus) {
+  if (pr?.state === 'open') return null;
+  if (pr?.state !== 'closed') return 'BLOCKED_TERMINAL_MERGE_UNVERIFIED';
+  if (pr.merged === false) return 'TERMINAL_CLOSED_UNMERGED';
+  return pr.merged === true && validCommitSha(pr.merge_commit_sha) && isCurrentCompareStatus(mergeCompareStatus)
+    ? 'TERMINAL_MERGED' : 'BLOCKED_TERMINAL_MERGE_UNVERIFIED';
+}
+
+export function terminalAuditEvidence(state, mergeCommitSha, mergeCompareStatus) {
+  return {
+    state,
+    mergeCommitSha: validCommitSha(mergeCommitSha) ? mergeCommitSha : null,
+    mergeCompareStatus: mergeCompareStatus ?? null,
+    proofSubjectSha: null,
+    candidateProofCurrent: false,
+    ...nonAuthorizingMergeState,
+  };
+}
+
 export function assertRolloverGeneration(expected, actual) {
   const valid = value => typeof value === 'string' && /^[0-9a-f]{40}$/.test(value) && !/^0+$/.test(value);
   if (!valid(expected) || !valid(actual)) throw new Error('ROLLOVER_GENERATION_UNVERIFIED');
@@ -146,7 +167,7 @@ export function continuityBlock(value) {
     `- root_base: \`${value.rootBaseRef}@${value.rootBaseSha}\``,
     `- live_base: \`${value.baseRef}@${value.baseSha}\``,
     `- live_head: \`${value.headRef}@${value.headSha}\``,
-    `- proof_subject: \`${value.headSha}\``,
+    `- proof_subject: \`${value.proofState === 'HISTORICAL_ONLY_NO_CANDIDATE_PROOF' ? 'none (historical observation only)' : value.headSha}\``,
     `- continuity: **${value.continuityState}**`,
     `- proof: **${value.proofState}**`,
     `- auto_merge_intent: **${autoMergeIntent}**`,
@@ -268,6 +289,16 @@ const branchSha = async (repository, ref) =>
 const compare = async (repository, base, head) =>
   (await github(`/repos/${repository}/compare/${base}...${head}`)).payload.status;
 const liveBaseSha = async (repository, pr) => branchSha(repository, pr.base.ref);
+
+async function observeTerminalPull(repository, pr, baseSha) {
+  if (pr.state === 'open') return null;
+  // The provider's recorded merge commit, not the obsolete feature tip, must
+  // be reachable from the target branch. This also supports squash/rebase merges.
+  const status = pr.state === 'closed' && pr.merged === true && validCommitSha(pr.merge_commit_sha)
+    ? await compare(repository, pr.merge_commit_sha, baseSha)
+    : null;
+  return terminalAuditEvidence(classifyTerminalPull(pr, status), pr.merge_commit_sha, status);
+}
 
 async function listOpenPulls(repository) {
   const all = [];
@@ -445,6 +476,19 @@ export async function auditMode() {
   }
 
   const baseSha = await liveBaseSha(repository, pr);
+  const terminal = await observeTerminalPull(repository, pr, baseSha);
+  if (terminal) {
+    const receipt = {
+      schema: SCHEMA, mode: 'audit', repository, prNumber: number,
+      rootBaseRef: rootRef, rootBaseSha: await branchSha(repository, rootRef),
+      baseRef: pr.base.ref, baseSha, headRef: pr.head.ref, headSha: pr.head.sha,
+      ...terminal,
+    };
+    writeReceipt(receipt);
+    console.log(JSON.stringify(receipt));
+    if (terminal.state !== 'TERMINAL_MERGED') throw new Error(terminal.state);
+    return;
+  }
   const status = await compare(repository, baseSha, pr.head.sha);
   const state = classifyCompareStatus(status);
   const receipt = {
@@ -480,15 +524,17 @@ export async function metadataMode() {
   const pr = await getPull(repository, number);
   const rootSha = await branchSha(repository, rootRef);
   const baseSha = await liveBaseSha(repository, pr);
-  const state = sameRepositoryPull(pr, repository)
-    ? classifyCompareStatus(await compare(repository, baseSha, pr.head.sha))
-    : 'BLOCKED_FORK';
+  const sameRepo = sameRepositoryPull(pr, repository);
+  const terminal = sameRepo ? await observeTerminalPull(repository, pr, baseSha) : null;
+  const state = !sameRepo ? 'BLOCKED_FORK'
+    : terminal ? terminal.state
+      : classifyCompareStatus(await compare(repository, baseSha, pr.head.sha));
   const metadata = await patchBody(
     repository,
     pr,
-    blockFor(repository, pr, rootRef, rootSha, baseSha, state, state === 'CURRENT' ? 'EXACT_HEAD_PROOF_SEPARATE' : 'REVERIFY_OR_ROLLOVER_REQUIRED'),
+    blockFor(repository, pr, rootRef, rootSha, baseSha, state, terminal ? 'HISTORICAL_ONLY_NO_CANDIDATE_PROOF' : state === 'CURRENT' ? 'EXACT_HEAD_PROOF_SEPARATE' : 'REVERIFY_OR_ROLLOVER_REQUIRED'),
   );
-  const receipt = { schema: SCHEMA, mode: 'metadata', repository, prNumber: number, state, autoMergeIntent: observedAutoMerge(pr), metadata, ...nonAuthorizingMergeState };
+  const receipt = { schema: SCHEMA, mode: 'metadata', repository, prNumber: number, state, autoMergeIntent: observedAutoMerge(pr), metadata, ...nonAuthorizingMergeState, ...(terminal ?? {}) };
   writeReceipt(receipt);
   if (metadata.blocked) throw new Error(`METADATA_BLOCKED: ${metadata.reason}`);
   console.log(JSON.stringify(receipt));
