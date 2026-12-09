@@ -1,19 +1,15 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 
-const bootstrap = readFileSync('public/control-room/opaque-session-bootstrap.js', 'utf8');
+const app = readFileSync('public/control-room/app.js', 'utf8');
+const form = app.slice(app.indexOf('function showTerminalRunForm'), app.indexOf('// ─── boot', app.indexOf('function showTerminalRunForm')));
 
-describe('legacy terminal authority compatibility boundary', () => {
-  it('removes confirmWrite as a browser authority signal and teaches the real L99 gate', () => {
-    expect(bootstrap).toContain('installLegacyTerminalAuthorityBoundary');
-    expect(bootstrap).toContain('delete payload.confirmWrite');
-    expect(bootstrap).toContain('input[name="confirmWrite"]');
-    expect(bootstrap).toContain('Write and verify commands require a fresh L99 approval receipt.');
-    expect(bootstrap).toContain('This form never grants execution authority.');
-  });
-
-  it('narrows the compatibility rewrite to terminal run requests only', () => {
-    expect(bootstrap).toContain('/^\\/terminal\\/[^/]+\\/run$/');
-    expect(bootstrap).toContain('return nativeFetch(input, init)');
+describe('legacy terminal authority boundary', () => {
+  it('ships a read-only form bound to the mission and exact head, not a write checkbox', () => {
+    expect(form).toContain('read-only commands only');
+    expect(form).toContain('L99 ApprovalReceipt');
+    expect(form).toContain('missionId: values.missionId');
+    expect(form).toContain('expectedCommitSha: values.expectedCommitSha');
+    expect(form).not.toContain('confirmWrite');
   });
 });

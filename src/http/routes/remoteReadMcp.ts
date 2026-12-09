@@ -3,6 +3,7 @@ import type { Request, RequestHandler, Response as ExpressResponse } from 'expre
 import { supabaseAuth } from '../../lib/supabaseAuthClient.js';
 import { supabase } from '../../lib/supabaseClient.js';
 import { assertNoSecretArguments } from '../../mcp/safety.js';
+import { awarenessReadAuthorized } from '../../awareness/remote-read.js';
 import {
   createExternalMcpToolExecutor,
   externalMcpToolDefinitions,
@@ -442,6 +443,7 @@ export function createRemoteReadMcpHandler(
       };
     }
 
+    const awarenessEnabled = awarenessReadAuthorized(env, identity, allowedProjects);
     const body = req.body as unknown;
     const id = isRecord(body) ? rpcId(body.id) : null;
     if (!isRecord(body) || body.jsonrpc !== '2.0' || typeof body.method !== 'string') {
@@ -490,7 +492,7 @@ export function createRemoteReadMcpHandler(
         supportedVersions: [...SUPPORTED_PROTOCOL_VERSIONS],
         capabilities: { tools: {} },
         instructions:
-          'Paired Chief AI + Founder Control Room connector. It exposes nine read/preview tools, one reference-only checkpoint write, plus one bounded peer-operator relay tool. The relay calls only the explicitly addressed provider for research/propose/review, carries no mutation authority, fails closed on auth/scope/provider/evidence errors, stores no raw MCP arguments or results, and grants no execution authority.',
+          'Paired Chief AI + Founder Control Room connector. It exposes nine read/preview tools, one reference-only checkpoint write, plus one bounded peer-operator relay tool. The relay calls only the explicitly addressed provider for research/propose/implement (semantic peer review is paused), carries no mutation authority, fails closed on auth/scope/provider/evidence errors, stores no raw MCP arguments or results, and grants no execution authority.' + (awarenessEnabled ? ' This OAuth grant also exposes the read-only signed awareness window tool.' : ''),
       }, { ttlMs: 300_000, cacheScope: 'private' })));
       return;
     }
@@ -517,7 +519,7 @@ export function createRemoteReadMcpHandler(
     }
 
     if (body.method === 'tools/list') {
-      const result: JsonRecord = { tools: externalMcpToolDefinitions(allowedProjects) };
+      const result: JsonRecord = { tools: externalMcpToolDefinitions(allowedProjects, awarenessEnabled) };
       res.json(rpcResult(id, modern
         ? modernResult(result, { ttlMs: 300_000, cacheScope: 'private' })
         : result));
@@ -532,7 +534,7 @@ export function createRemoteReadMcpHandler(
     const params = isRecord(body.params) ? body.params : null;
     const name = boundedString(params?.name, 160);
     const args = params?.arguments === undefined ? {} : params.arguments;
-    if (!isExternalMcpToolName(name, allowedProjects) || !isRecord(args)) {
+    if (!isExternalMcpToolName(name, allowedProjects, awarenessEnabled) || !isRecord(args)) {
       res.status(400).json(rpcError(id, -32602, 'Unknown tool or invalid arguments object'));
       return;
     }

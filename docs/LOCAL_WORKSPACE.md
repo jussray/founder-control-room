@@ -85,7 +85,7 @@ Run only fixed allowlisted command IDs through the authenticated terminal API:
 6. `verify.ai-skills` under its applicable verify-risk approval
 7. project-specific security, type, lint, unit, build, and browser commands under exact-action authorization
 
-Every terminal run binds `expectedCommitSha` to the mission SHA. `output_truncated=true` cannot pass a proof gate. `confirmWrite` is a legacy UI boolean, never execution authority; only a verified action-specific L99 ApprovalReceipt can authorize a privileged operation.
+Every terminal run must bind `expectedCommitSha` to the mission SHA. `output_truncated=true` cannot satisfy the proof gate. The obsolete `confirmWrite` checkbox never grants execution authority; privileged operations require a verified action-specific L99 ApprovalReceipt through the authorized executor.
 
 ## SignalLoop control-room onboarding (read-only observation only)
 

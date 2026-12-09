@@ -59,6 +59,9 @@ describe('POST /projects/:slug/connections non-secret config boundary', () => {
     expect(response.status).toBe(400);
     expect(response.body.error).toContain('non-secret metadata only');
     expect(response.body.error).toContain('secretRef');
+    expect(response.body.field).toBe('config.auth.apiKey');
+    expect(JSON.stringify(response.body)).not.toContain('raw-provider-credential');
+    expect(supabaseMock.from).not.toHaveBeenCalledWith('projects');
     expect(supabaseMock.from).not.toHaveBeenCalledWith('project_connections');
   });
 
@@ -131,3 +134,4 @@ describe('POST /projects/:slug/connections non-secret config boundary', () => {
     });
   });
 });
+

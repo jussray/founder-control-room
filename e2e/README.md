@@ -134,14 +134,6 @@ harness.
    `state.terminal.selectedCommandId` and `state.terminal.lastRun` and
    rendering the result from state, the same way every other panel in this
    app already has to.
-10. **The legacy terminal UI presented `confirmWrite` as if a checkbox
-    could grant write authority.** The backend had already moved to the L99
-    ApprovalReceipt model, so this was a product-authority mismatch rather
-    than a backend bypass. The authoritative opaque-session compatibility
-    bootstrap now removes that legacy affordance, strips the obsolete field
-    from terminal-run requests, and tells the founder that write/verify
-    execution requires a fresh L99 approval receipt. It does not create or
-    broaden execution authority.
 
 Also surfaced, and worth knowing even though it isn't a bug: **the frontend
 has no live refresh.** A mission that transitions status asynchronously
@@ -154,11 +146,11 @@ this the way a founder would have to: click Refresh, reopen the mission.
 
 Anything requiring a real Supabase or Cloudflare account (production auth,
 deployment, migrations), and the guarded terminal's *write*-risk and
-*verify*-risk command execution. This harness intentionally exercises only a
-read-risk command (`git.head`). Write/verify commands require a fresh L99
-ApprovalReceipt and the applicable mission/status/exact-head checks; this
-browser harness does not fabricate such authority or pretend that a local
-checkbox can supply it. Real founder credentials and a real production
+*verify*-risk command execution. This harness exercises only a read-risk
+command (`git.head`). Write/verify commands require fresh exact-action L99
+ApprovalReceipt authorization through the approved executor; the legacy
+form has no write checkbox and cannot grant authority. Real founder
+credentials and a real production
 environment need the founder's own account access — those cannot be faked
 without pretending to have authority nobody granted.
 
@@ -169,10 +161,11 @@ npm run test:e2e
 ```
 
 Requires the pre-installed Chromium at `/opt/pw-browsers` (already present
-in this environment) and a writable `e2e/.auth-bridge.json` (gitignored,
-recreated each run) — the file the fake auth client uses to hand its
-in-flight token_hash to the driver process, simulating "click the link in
-your inbox" without a real mailbox.
+in this environment) and a writable OS temporary directory. Each direct browser scenario uses its
+own loopback port and temporary auth bridge. The fake auth client hands its
+test-only token_hash to the driver without a mailbox; the bridge is removed
+when the scenario ends. Set `FCR_BROWSER_PROOFS_SERIAL=1` to run every proof
+serially for diagnostics.
 
 A rare intermittent retry may print `"gateId select got reset by a late
 re-render before submit — retrying the whole fill"` — this app re-renders

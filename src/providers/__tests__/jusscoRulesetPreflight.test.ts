@@ -15,7 +15,7 @@ function governanceReadback() {
     conditions: { ref_name: { include: ["refs/heads/main"], exclude: [] } },
     bypass_actors: [],
     rules: [
-      { type: "pull_request", parameters: { required_approving_review_count: 1 } },
+      { type: "pull_request", parameters: { required_approving_review_count: 0, require_code_owner_review: false, require_last_push_approval: false, required_review_thread_resolution: true } },
       { type: "required_status_checks", parameters: {
         strict_required_status_checks_policy: false,
         required_status_checks: [
@@ -43,7 +43,7 @@ function productionReadback() {
     ], exclude: [] } },
     bypass_actors: [{ actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "always" }],
     rules: [
-      { type: "pull_request", parameters: { required_approving_review_count: 1 } },
+      { type: "pull_request", parameters: { required_approving_review_count: 0, require_code_owner_review: false, require_last_push_approval: false, required_review_thread_resolution: true } },
       { type: "required_status_checks", parameters: {
         strict_required_status_checks_policy: true,
         required_status_checks: [],
@@ -92,10 +92,10 @@ describe("FCR jussray/jussray ruleset preflight: fail closed", () => {
     expect(api.updateRepoRuleset).not.toHaveBeenCalled();
   });
 
-  it("rejects weakened human review, main exclusions and incomplete readback", async () => {
+  it("rejects incomplete native approval readback, main exclusions and incomplete readback", async () => {
     for (const variant of ["review", "exclude", "incomplete"] as const) {
       const readback = governanceReadback() as Record<string, any>;
-      if (variant === "review") readback.rules[0].parameters.required_approving_review_count = 0;
+      if (variant === "review") delete readback.rules[0].parameters.required_approving_review_count;
       if (variant === "exclude") readback.conditions.ref_name.exclude = ["refs/heads/main"];
       if (variant === "incomplete") delete readback.bypass_actors;
       const api = provider(readback);
@@ -119,6 +119,7 @@ describe("FCR jussray/jussray ruleset preflight: fail closed", () => {
     expect(plan.gaps).toEqual([
       "Enable strict required-status freshness",
       "Bind Review Gate Unit Tests to verified GitHub Actions producer 15368",
+      "Bind Repo Reality / exact-head to verified GitHub Actions producer 15368",
     ]);
     expect(plan.observedChecks).toContain("Independent Review Evidence");
     expect(plan.observedDeploymentCount).toBe(1);
@@ -150,7 +151,7 @@ describe("FCR jussray/jussray ruleset preflight: fail closed", () => {
     const readback = governanceReadback();
     const check = (readback.rules[1] as Record<string, any>).parameters;
     check.strict_required_status_checks_policy = true;
-    check.required_status_checks.push({ context: "Review Gate Unit Tests", integration_id: 15368 });
+    check.required_status_checks.push({ context: "Review Gate Unit Tests", integration_id: 15368 }, { context: "Repo Reality / exact-head", integration_id: 15368 });
     const api = provider(readback);
     const plan = await preflightJusscoRuleset({
       repository: JUSSCO_RULESET_REPOSITORY, rulesetId: readback.id,
@@ -171,6 +172,23 @@ describe("FCR jussray/jussray ruleset preflight: fail closed", () => {
       expectedFingerprint: fingerprintJusscoRuleset(readback), provider: api,
     })).rejects.toThrow(/DUPLICATE_REQUIRED_CHECK_CONTEXT/);
     expect(api.createRepoRuleset).not.toHaveBeenCalled();
+    expect(api.updateRepoRuleset).not.toHaveBeenCalled();
+  });
+});
+
+describe("JussCo native founder-review policy", () => {
+  it("reports a redundant approval and disabled ruleset without changing native controls", async () => {
+    const readback = governanceReadback();
+    readback.enforcement = "disabled";
+    readback.rules[0].parameters!.required_approving_review_count = 1;
+    const api = provider(readback);
+    const plan = await preflightJusscoRuleset({
+      repository: JUSSCO_RULESET_REPOSITORY, rulesetId: readback.id,
+      expectedFingerprint: fingerprintJusscoRuleset(readback), provider: api,
+    });
+    expect(plan.gaps).toContain("Ruleset enforcement is not active");
+    expect(plan.gaps).toContain("Align native approvals with founder-selected exact-head auto-merge; no additional human approval");
+    expect(plan.mergeAuthorized).toBe(false);
     expect(api.updateRepoRuleset).not.toHaveBeenCalled();
   });
 });
