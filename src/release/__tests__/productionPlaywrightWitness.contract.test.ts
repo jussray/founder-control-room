@@ -5,6 +5,10 @@ const playwrightWorkflow = readFileSync(
   new URL('../../../.github/workflows/playwright.yml', import.meta.url),
   'utf8',
 );
+const manualWitnessWorkflow = readFileSync(
+  new URL('../../../.github/workflows/exact-sha-production-witness.yml', import.meta.url),
+  'utf8',
+);
 const witness = readFileSync(
   new URL('../../../e2e/production-release-sha.spec.ts', import.meta.url),
   'utf8',
@@ -57,5 +61,37 @@ describe('production Playwright exact-SHA witness contract', () => {
     expect(witness).toContain('directWorkerGitShaAfter');
     expect(witness).toContain('publicProxyGitShaAfter');
     expect(witness).toContain('production-release-witness.png');
+  });
+});
+
+describe('manual exact-SHA production witness', () => {
+  it('is current-main only, read-only, secretless, and non-deploying', () => {
+    expect(manualWitnessWorkflow).toContain('workflow_dispatch:');
+    expect(manualWitnessWorkflow).toContain('contents: read');
+    expect(manualWitnessWorkflow).toContain("if: github.ref == 'refs/heads/main'");
+    expect(manualWitnessWorkflow).toContain('EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha }}');
+    expect(manualWitnessWorkflow).toContain('test "$EXPECTED_RELEASE_SHA" = "$GITHUB_SHA"');
+    expect(manualWitnessWorkflow).toContain('npx playwright test e2e/production-release-sha.spec.ts --reporter=list');
+    expect(manualWitnessWorkflow).not.toContain('PUBLISH_ALLOWED');
+    expect(manualWitnessWorkflow).not.toContain('secrets.');
+    expect(manualWitnessWorkflow).not.toContain('wrangler deploy');
+    expect(manualWitnessWorkflow).not.toContain('ZAPIER');
+    expect(manualWitnessWorkflow).not.toContain('POSTIZ');
+  });
+
+  it('rechecks live main before and after the browser witness', () => {
+    const step = manualWitnessWorkflow.slice(
+      manualWitnessWorkflow.indexOf('- name: Prove Worker, public proxy, and browser share current-main SHA'),
+      manualWitnessWorkflow.indexOf('- name: Upload production release witness evidence'),
+    );
+    expect(step).toContain('GH_TOKEN: ${{ github.token }}');
+    expect(step).toContain('gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main"');
+    const before = step.indexOf('assert_live_main before-browser');
+    const browser = step.indexOf('npx playwright test e2e/production-release-sha.spec.ts --reporter=list');
+    const after = step.indexOf('assert_live_main after-browser');
+    expect(before).toBeGreaterThan(-1);
+    expect(browser).toBeGreaterThan(before);
+    expect(after).toBeGreaterThan(browser);
+    expect(step).toContain('test "$live_main" = "$EXPECTED_RELEASE_SHA"');
   });
 });

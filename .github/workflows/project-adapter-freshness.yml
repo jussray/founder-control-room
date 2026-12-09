@@ -12,6 +12,9 @@ on:
       - "src/founder-os-lab/__tests__/chiefAiProjectAdapter.test.ts"
       - "src/founder-os-lab/__tests__/projectAdapterFreshness.test.ts"
       - "scripts/verify-project-adapter-freshness.ts"
+      - "scripts/project-adapter-triage.mjs"
+      - "scripts/project-adapter-triage.test.mjs"
+      - "scripts/report-project-adapter-triage.ts"
       - ".github/workflows/project-adapter-freshness.yml"
   push:
     branches: [main]
@@ -24,6 +27,9 @@ on:
       - "src/founder-os-lab/__tests__/chiefAiProjectAdapter.test.ts"
       - "src/founder-os-lab/__tests__/projectAdapterFreshness.test.ts"
       - "scripts/verify-project-adapter-freshness.ts"
+      - "scripts/project-adapter-triage.mjs"
+      - "scripts/project-adapter-triage.test.mjs"
+      - "scripts/report-project-adapter-triage.ts"
       - ".github/workflows/project-adapter-freshness.yml"
   schedule:
     - cron: "37 * * * *"
@@ -39,7 +45,7 @@ env:
 
 concurrency:
   group: project-adapter-freshness-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   freshness:
@@ -67,6 +73,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: adapter_tools
         run: npm ci
 
       - name: Prove portfolio adapter contracts
@@ -76,10 +83,43 @@ jobs:
           src/founder-os-lab/__tests__/projectAdapters.test.ts
           src/founder-os-lab/__tests__/chiefAiProjectAdapter.test.ts
 
+      - name: Prove review proposal remains non-authorizing
+        run: node --test scripts/project-adapter-triage.test.mjs
+
       - name: Verify live main and audited project contract blobs
         env:
           GITHUB_TOKEN: ${{ github.token }}
         run: npx tsx scripts/verify-project-adapter-freshness.ts
+
+      - name: Ensure failure receipt exists
+        if: always()
+        shell: bash
+        run: |
+          if [ ! -f "$PROJECT_ADAPTER_FRESHNESS_RECEIPT" ]; then
+            mkdir -p "$(dirname "$PROJECT_ADAPTER_FRESHNESS_RECEIPT")"
+            node -e '
+              const fs = require("node:fs");
+              const receipt = {
+                schemaVersion: 1,
+                kind: "portfolio-project-adapter-freshness",
+                checkedAt: new Date().toISOString(),
+                source: "github-actions-fallback",
+                checkoutSha: process.env.EXPECTED_HEAD_SHA,
+                allFresh: false,
+                assessment: {
+                  state: "unknown",
+                  blocker: "The verifier did not produce a receipt; inspect preceding workflow steps.",
+                },
+                mutationAuthorized: false,
+                providerMutationPerformed: false,
+              };
+              fs.writeFileSync(process.env.PROJECT_ADAPTER_FRESHNESS_RECEIPT, JSON.stringify(receipt, null, 2) + "\n");
+            '
+          fi
+
+      - name: Report scheduled drift for founder review (no issue writes)
+        if: always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.adapter_tools.outcome == 'success'
+        run: npx --no-install tsx scripts/report-project-adapter-triage.ts
 
       - name: Retain sanitized portfolio freshness receipt
         if: always()

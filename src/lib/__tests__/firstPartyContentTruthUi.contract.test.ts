@@ -8,12 +8,16 @@ describe('first-party founder content truth UI contract', () => {
   it('separates implemented capability from evidence, temporal, provider, and outcome truth', () => {
     expect(source).toContain('data-founder-engine-state="contract-ready"');
     expect(source).toContain('data-first-party-linkedin-capability="implemented"');
+    expect(source).toContain('data-first-party-facebook-capability="implemented"');
+    expect(source).toMatch(/<input\b[^>]*\bdata-public-payload-hash\s+readonly\b[^>]*>/);
     expect(source).toContain('data-founder-evidence-state="unknown"');
     expect(source).toContain('data-founder-sauce-state="unknown"');
     expect(source).toContain('data-temporal-truth-state="unknown"');
     expect(source).toContain('data-provider-state="unknown"');
     expect(source).toContain('data-outcome-state="unknown"');
-    expect(source).toContain('First-party LinkedIn publish capability implemented');
+    expect(source).toContain('First-party LinkedIn, X, and Facebook Page text capabilities implemented');
+    expect(source).toContain('data-first-party-facebook-capability="implemented"');
+    expect(source).toContain('Facebook is text-only');
     expect(source).toContain('Temporal truth UNKNOWN until execution');
     expect(source).toContain('Provider state UNKNOWN');
     expect(source).toContain('Outcome UNKNOWN');
@@ -69,8 +73,8 @@ describe('first-party founder content truth UI contract', () => {
 
   it('binds browser proof to the exact reviewed head', () => {
     expect(playwrightWorkflow).toContain('EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}');
-    expect(playwrightWorkflow).toContain('group: playwright-e2e-${{ github.event.pull_request.number || github.event.workflow_run.id || github.ref }}');
-    expect(playwrightWorkflow).toContain('cancel-in-progress: true');
+    expect(playwrightWorkflow).toContain("group: playwright-e2e-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}");
+    expect(playwrightWorkflow).toContain("cancel-in-progress: ${{ github.event_name == 'pull_request' }}");
     expect(playwrightWorkflow).toContain('uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262');
     expect(playwrightWorkflow).toContain('ref: ${{ env.EXPECTED_HEAD_SHA }}');
     expect(playwrightWorkflow).toContain('persist-credentials: false');
