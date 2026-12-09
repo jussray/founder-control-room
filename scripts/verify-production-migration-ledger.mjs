@@ -167,6 +167,7 @@ function localHistoricalIdentity(sha) {
 export async function auditHistoricalRecoveryBatch({
   repository, receipt, expectedTargetSha, offset = 0, limit = 25,
   evidenceReadToken = '', fetchImpl = globalThis.fetch, readIdentity = localHistoricalIdentity,
+  stopOnUnavailable = false,
 } = {}) {
   if (repository !== 'jussray/founder-control-room' || !FULL_SHA.test(String(expectedTargetSha || '')) ||
       receipt?.ok !== false || receipt.targetSha !== expectedTargetSha ||
@@ -225,6 +226,7 @@ export async function auditHistoricalRecoveryBatch({
       record.classification = 'historical_evidence_unavailable';
     }
     records.push(record);
+    if (stopOnUnavailable && record.classification === 'historical_evidence_unavailable') break;
   }
   const end = offset + records.length;
   return { kind: 'fcr/historical-recovery-batch@v1', targetSha: expectedTargetSha,
@@ -264,13 +266,15 @@ export async function auditHistoricalRecoverySweep({
   while (cursor < receipt.blockerCount && observed < maxRecords) {
     const limit = Math.min(batchSize, maxRecords - observed, receipt.blockerCount - cursor);
     const batch = await auditBatch({ repository, receipt, expectedTargetSha,
-      offset: cursor, limit, evidenceReadToken, fetchImpl, readIdentity });
-    const end = cursor + limit;
+      offset: cursor, limit, evidenceReadToken, fetchImpl, readIdentity, stopOnUnavailable: true });
+    const length = Array.isArray(batch?.records) ? batch.records.length : 0;
+    const end = cursor + length;
     if (batch?.targetSha !== expectedTargetSha ||
         batch.terminalRatifiedTip !== receipt.terminalRatifiedTip ||
         batch.totalBlockers !== receipt.blockerCount ||
         batch.offset !== cursor || batch.limit !== limit ||
-        !Array.isArray(batch.records) || batch.records.length !== limit ||
+        !Array.isArray(batch.records) || length < 1 || length > limit ||
+        (length < limit && batch.records[length - 1]?.classification !== 'historical_evidence_unavailable') ||
         batch.nextOffset !== (end < receipt.blockerCount ? end : null) ||
         batch.mergeAuthorityGranted !== false || batch.deployAuthorityGranted !== false ||
         batch.historicalProvenanceRelabeled !== false ||

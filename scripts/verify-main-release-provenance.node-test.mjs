@@ -883,7 +883,7 @@ test('historical sweep halts after an unavailable evidence batch instead of hamm
     })) };
   let calls = 0;
   const result = await auditHistoricalRecoverySweep({ repository: 'jussray/founder-control-room',
-    receipt, expectedTargetSha: SHA, batchSize: 1, maxRecords: 3,
+    receipt, expectedTargetSha: SHA, batchSize: 3, maxRecords: 3,
     readIdentity: sha => ({ sha, tree: TERMINAL, parents: [DIRECT], paths: [] }),
     fetchImpl: async () => { calls++; return response({}, 429); } });
   assert.equal(calls, 1);
@@ -891,5 +891,28 @@ test('historical sweep halts after an unavailable evidence batch instead of hamm
   assert.equal(result.nextOffset, 0);
   assert.equal(result.complete, false);
   assert.equal(result.stopReason, 'evidence_unavailable');
+  assert.equal(result.deployAuthorityGranted, false);
+});
+
+test('historical sweep preserves partial checkpoint and retries the affected batch after rate limiting', async () => {
+  const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
+    blockerCount: 3, blockers: [DIRECT, OTHER, SHA].map(successorSha => ({
+      successorSha, reason: 'unreviewed_first_parent_successor',
+    })) };
+  let calls = 0;
+  const saved = [];
+  const result = await auditHistoricalRecoverySweep({ repository: 'jussray/founder-control-room',
+    receipt, expectedTargetSha: SHA, batchSize: 3, maxRecords: 3,
+    readIdentity: sha => ({ sha, tree: TERMINAL, parents: [DIRECT], paths: [] }),
+    fetchImpl: async () => ++calls === 2 ? response({}, 429) : response({ total_count: 0, workflow_runs: [] }),
+    checkpoint: async batch => saved.push(batch) });
+  assert.equal(calls, 2);
+  assert.equal(result.observed, 2);
+  assert.equal(result.nextOffset, 0);
+  assert.equal(result.complete, false);
+  assert.equal(result.stopReason, 'evidence_unavailable');
+  assert.equal(saved.length, 1);
+  assert.deepEqual(saved[0].records.map(record => record.sha), [DIRECT, OTHER]);
+  assert.equal(saved[0].records[1].classification, 'historical_evidence_unavailable');
   assert.equal(result.deployAuthorityGranted, false);
 });
