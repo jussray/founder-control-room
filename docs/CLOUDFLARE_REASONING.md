@@ -430,6 +430,10 @@ Cloudflare binding names, secret presence, scheduled handler, version/Worker ide
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
 
+### FCR front-door exact runtime witness
+
+Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
+
 ## Friend provider-backed runtime — disabled by default (candidate)
 
 The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`, `FRIEND_LIVE_REQUEST_BUDGET_USD = "0"`, and `FRIEND_LIVE_DAILY_BUDGET_USD = "0"`. `FRIEND_RUNTIME_PROVIDERS` lists OpenAI, Anthropic and Perplexity; the optional Perplexity credential is a server-held secret name, not a public variable or a boot requirement. The source configuration does not authorize provider calls, spending or deployment. Separate founder approval and exact deployed runtime evidence are required before claiming activation.
