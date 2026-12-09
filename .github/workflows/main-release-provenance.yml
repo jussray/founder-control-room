@@ -199,7 +199,7 @@ jobs:
           writeFileSync('artifacts/main-release-provenance.json', JSON.stringify(receipt, null, 2) + '\n', 'utf8');
           NODE
           fi
-      - name: Audit bounded historical recovery batch (read-only)
+      - name: Audit bounded historical recovery batches (read-only)
         if: ${{ failure() && steps.verifier.outcome == 'failure' }}
         env:
           GH_TOKEN: ${{ github.token }}
@@ -209,24 +209,25 @@ jobs:
           set -euo pipefail
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
-          import { auditHistoricalRecoveryBatch } from './scripts/verify-production-migration-ledger.mjs';
+          import { auditHistoricalRecoverySweep } from './scripts/verify-production-migration-ledger.mjs';
           const receipt = JSON.parse(readFileSync('artifacts/main-release-provenance.json', 'utf8'));
           if (!Array.isArray(receipt.blockers)) {
             console.log('No complete historical blocker inventory available; original failure preserved.');
           } else {
             const rawOffset = process.env.RECOVERY_OFFSET;
             if (!/^(0|[1-9][0-9]{0,8})$/.test(rawOffset)) throw new Error('Invalid recovery offset');
-            const batch = await auditHistoricalRecoveryBatch({
+            const sweep = await auditHistoricalRecoverySweep({
               repository: process.env.GITHUB_REPOSITORY, receipt,
               expectedTargetSha: process.env.TARGET_SHA, offset: Number(rawOffset),
-              limit: 25, evidenceReadToken: process.env.GH_TOKEN,
+              batchSize: 25, maxRecords: 1000, evidenceReadToken: process.env.GH_TOKEN,
+              checkpoint: async batch => {
+                const file = 'artifacts/historical-recovery-batch-' + batch.offset + '.json';
+                writeFileSync(file, JSON.stringify(batch, null, 2) + '\n');
+                console.log(JSON.stringify({ offset: batch.offset, observed: batch.records.length, totalBlockers: batch.totalBlockers, mergeAuthorityGranted: false, deployAuthorityGranted: false }));
+              },
             });
-            writeFileSync('artifacts/historical-recovery-batch.json', JSON.stringify(batch, null, 2) + '\n');
-            const summary = {};
-            for (const record of batch.records) summary[record.classification] = (summary[record.classification] || 0) + 1;
-            console.log(JSON.stringify({ totalBlockers: batch.totalBlockers, offset: batch.offset,
-              nextOffset: batch.nextOffset, observed: batch.records.length, summary,
-              mergeAuthorityGranted: false, deployAuthorityGranted: false }));
+            writeFileSync('artifacts/historical-recovery-sweep.json', JSON.stringify(sweep, null, 2) + '\n');
+            console.log(JSON.stringify(sweep));
           }
           NODE
       - name: Upload provenance receipt
@@ -236,6 +237,7 @@ jobs:
           name: main-release-provenance-${{ github.run_id }}
           path: |
             artifacts/main-release-provenance.json
-            artifacts/historical-recovery-batch.json
+            artifacts/historical-recovery-batch-*.json
+            artifacts/historical-recovery-sweep.json
           if-no-files-found: error
           retention-days: 30
