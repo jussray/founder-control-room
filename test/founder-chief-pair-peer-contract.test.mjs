@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import test from 'node:test';
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
@@ -39,7 +42,7 @@ test('pair workflow always reports required status, without skipping source chan
   for (const marker of [
     'Classify exact-head pair-enforcement scope against live main',
     'gh api "repos/${GITHUB_REPOSITORY}/branches/main"',
-    'git -C founder-control-room diff --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA"',
+    'git -C founder-control-room diff --no-renames --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA"',
     'scripts/verify-founder-chief-pair.mjs',
     "if: steps.pair-scope.outputs.required == 'true'",
     "if: steps.pair-scope.outputs.required != 'true'",
@@ -56,4 +59,23 @@ test('green evidence and prior heads cannot create authority', () => {
     'requiresExactHeadForRepositoryMutation === true',
     "contract.postingApprovalPolicy?.includes('fresh exact-proposal approval')",
   ]) assert.ok(verifier.includes(marker), 'missing policy guard: ' + marker);
+});
+
+test('path classification sees both sides of a rename', () => {
+  const mode = workflow.match(/git -C founder-control-room diff ((?:--[\w-]+ )+)"\$live_main_sha" "\$EXPECTED_HEAD_SHA"/)?.[1]?.trim().split(/\s+/);
+  assert.ok(mode, 'exact-head path diff must exist');
+  const root = mkdtempSync(join(tmpdir(), 'pair-rename-contract-'));
+  const git = (...args) => execFileSync('git', ['-C', root, '-c', 'user.name=Pair Contract', '-c', 'user.email=local@example.invalid', '-c', 'diff.renames=true', ...args], { encoding: 'utf8' }).trim();
+  try {
+    git('init', '-q');
+    mkdirSync(join(root, 'checked')); mkdirSync(join(root, 'archive'));
+    writeFileSync(join(root, 'checked', 'file.txt'), 'synthetic file\n');
+    git('add', '.'); git('commit', '-qm', 'baseline');
+    renameSync(join(root, 'checked', 'file.txt'), join(root, 'archive', 'file.txt'));
+    git('add', '.'); git('commit', '-qm', 'move');
+    const changed = new Set(git('diff', ...mode, 'HEAD~1', 'HEAD').split('\n'));
+    assert.deepEqual(changed, new Set(['checked/file.txt', 'archive/file.txt']));
+  } finally {
+    rmSync(root, { force: true, recursive: true });
+  }
 });

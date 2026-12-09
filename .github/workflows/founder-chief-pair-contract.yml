@@ -58,7 +58,7 @@ jobs:
             [[ "$EXPECTED_HEAD_SHA" =~ ^[0-9a-f]{40}$ ]]
             test "$(git -C founder-control-room rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
             git -C founder-control-room fetch --no-tags --depth=1 origin "$live_main_sha"
-            changed_paths="$(git -C founder-control-room diff --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA")"
+            changed_paths="$(git -C founder-control-room diff --no-renames --name-only "$live_main_sha" "$EXPECTED_HEAD_SHA")"
             while IFS= read -r path; do
               case "$path" in
                 config/founder-chief-pair.contract.json|\

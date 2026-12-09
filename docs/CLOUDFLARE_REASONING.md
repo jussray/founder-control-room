@@ -9,6 +9,8 @@ The Access policy diagnostic remains outside the Worker binding set. `FCR_CLOUDF
 
 ## External discovery verification
 
+The GitHub external discovery reader consumes `MCP_GITHUB_TOKEN` as an optional provider-held Worker secret declared in `wrangler.worker.toml`; no credential value belongs in source, logs, or public variables. Missing or rejected credentials degrade the affected discovery coverage without making this optional feature a Worker boot requirement. Validate the deployed binding by authorized name/type readback and establish actual provider success with a fresh scheduled receipt.
+
 The external discovery candidate adds a read-only GitHub endpoint. Keep the credential in the Worker secret store. A successful Worker build does not establish credential presence, tool availability, or a completed scheduled scan.
 
 ## November 20, 2026 — Pages public root does not become the post-login founder destination
@@ -144,6 +146,7 @@ The reasoner accepts sanitized, timestamped observations such as:
 - deployment authority (`native_git`, `token_upload`, or `manual`);
 - route and DNS state;
 - credential error codes without secret values;
+- a rollback-receipt recording failed deploy-plane jobs and the expected head SHA without secret values; it neither performs nor proves a rollback;
 - desired commit and project identifiers.
 
 Raw provider payloads, tokens, private keys, service-role values, user content, and founder identity are outside the reasoning contract.
@@ -408,3 +411,21 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
+
+## SYNC relay current-evidence boundary — 2026-12-05 candidate
+
+The Pages Worker relay for SYNC must fail closed on incomplete aggregate telemetry. The four aggregate counters must be present as non-negative safe integers, and a `VERIFIED` runtime must include an exact 40-hex Git SHA plus a non-empty build identifier. Incomplete snapshots return a no-store upstream failure instead of being normalized into apparently healthy zeros.
+
+The Control Room browser applies the same envelope checks independently. A failed or incomplete refresh clears stale runtime SHA/build, continuity fingerprint/cookie, counts, and event display; measured zero remains `0`, while unavailable data renders as unknown. This candidate contract does not establish live SYNC runtime truth, Cloudflare binding identity, or deployment success; those require separate provider/runtime readback.
+
+### Provider-only exact state observability (#985)
+
+Cloudflare binding names, secret presence, scheduled handler, version/Worker identity and provider readback are compared without leaking credential values. UNKNOWN, drift or omitted observations block a truthful clean-state claim. Explicit external-state events may invoke the read-only proof; a separate recurring cron remains held for explicit authorization and cost review. Neither source tests nor a readback receipt authorize a Worker deployment or protected Access policy mutation.
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.

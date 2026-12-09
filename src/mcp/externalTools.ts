@@ -1,4 +1,5 @@
 import { requestHash } from './safety.js';
+import { awarenessReadAuthorized, parseAwarenessWindow, readConfiguredAwarenessWindow } from '../awareness/remote-read.js';
 import { hubForMcpProject } from './vaultHub.js';
 import { auditGitHubChangeGenealogy } from './github-truth/changeGenealogy.js';
 import type {
@@ -37,6 +38,7 @@ import type {
 } from '../lib/operatorRelay.js';
 
 export const EXTERNAL_MCP_TOOL_NAMES = [
+  'fcr_events',
   'chief_audit_repository',
   'chief_list_capabilities',
   'chief_preview_capability_plan',
@@ -104,6 +106,7 @@ export interface ExternalMcpToolDependencies {
   listProjects?: (allowedProjects: ReadonlySet<string>) => Promise<unknown>;
   listCapabilities?: (projectSlug: string) => Promise<unknown>;
   getCurrentTruth?: (projectSlug: string) => Promise<unknown>;
+  readAwarenessEvents?: (input: { since: string; through: string; limit: number }) => Promise<unknown>;
   listTaskCheckpoints?: (input: { projectSlug: string; limit: number }) => Promise<unknown>;
   getTaskCheckpoint?: (input: { projectSlug: string; taskId: string }) => Promise<unknown>;
   saveTaskCheckpoint?: (input: { projectSlug: string; continuation: OperatorExecutionContinuation }) => Promise<unknown>;
@@ -147,7 +150,8 @@ const PROJECT_READ_TOOL_ALLOWLISTS = new Map<string, ReadonlySet<string>>([
   ])],
   ['solcontinuity', new Set(['fcr_get_current_truth'])],
 ]);
-function toolAllowedForProjects(name: string, projects?: ReadonlySet<string>): boolean {
+function toolAllowedForProjects(name: string, projects?: ReadonlySet<string>, awarenessEnabled = false): boolean {
+  if (name === 'fcr_events') return awarenessEnabled && projects?.has('founder-control-room') === true;
   const project = projects?.size === 1 ? [...projects][0] : undefined;
   const allowlist = project ? PROJECT_READ_TOOL_ALLOWLISTS.get(project) : undefined;
   return TOOL_SET.has(name) && (!allowlist || allowlist.has(name));
@@ -160,7 +164,9 @@ const READ_ONLY_ROUTE_ACTIONS = new Set<FcrSkillRouterAction>([
 ]);
 const RELAY_OPERATORS = new Set<RelayOperatorId>(OPERATOR_RELAY_PEERS);
 const RELAY_SOURCES = new Set<RelaySourceId>(OPERATOR_RELAY_SOURCES);
-const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'review', 'implement']);
+// External MCP must not advertise or dispatch paused semantic peer review.
+const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'implement']);
+const AUDIT_RECEIPT_ID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-4[0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$';
 const RELAY_SENSITIVITIES = new Set<RelaySensitivity>(['public', 'internal']);
 const FULL_SHA = /^[0-9a-f]{40}$/i;
 const HASH = /^[0-9a-f]{64}$/i;
@@ -204,6 +210,13 @@ function text(value: unknown, field: string, maxLength = 200): string {
     throw new Error(`${field} must contain 1-${maxLength} characters`);
   }
   return normalized;
+}
+
+function auditText(value: unknown, field: string, maxLength: number): string {
+  if (typeof value !== 'string' || value.length > maxLength || !value.trim()) {
+    throw new Error(`${field} must contain 1-${maxLength} characters and at least one non-whitespace character`);
+  }
+  return value.trim();
 }
 
 function optionalText(value: unknown, field: string, maxLength = 200): string | undefined {
@@ -261,7 +274,7 @@ function relaySourceOperator(value: unknown, field: string): RelaySourceId {
 function relayCapability(value: unknown): RelayCapability {
   const capability = text(value, 'capability', 40) as RelayCapability;
   if (!RELAY_CAPABILITIES.has(capability)) {
-    throw new Error('capability must be research, propose, review, or implement');
+    throw new Error('capability must be research, propose, or implement; semantic peer review is paused');
   }
   return capability;
 }
@@ -816,7 +829,7 @@ async function defaultRecordEvidence(
   };
 }
 
-export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>): JsonRecord[] {
+export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>, awarenessEnabled = false): JsonRecord[] {
   const readAnnotations = {
     readOnlyHint: true,
     destructiveHint: false,
@@ -846,14 +859,14 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
         additionalProperties: false,
         required: ['owner', 'repo'],
         properties: {
-          owner: { type: 'string', minLength: 1, maxLength: 120 },
-          repo: { type: 'string', minLength: 1, maxLength: 120 },
-          ref: { type: 'string', minLength: 1, maxLength: 200 },
+          owner: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+          repo: { type: 'string', minLength: 1, maxLength: 120, pattern: '\\S' },
+          ref: { type: 'string', minLength: 1, maxLength: 200, pattern: '\\S' },
           acknowledges: {
             type: 'array',
             maxItems: 50,
             uniqueItems: true,
-            items: { type: 'string', format: 'uuid' },
+            items: { type: 'string', pattern: AUDIT_RECEIPT_ID_PATTERN },
           },
         },
       },
@@ -901,6 +914,21 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
         required: ['projectId'],
         properties: {
           projectId: { type: 'string', minLength: 1, maxLength: 120 },
+        },
+      },
+      annotations: readAnnotations,
+    },
+    {
+      name: 'fcr_events',
+      title: 'Read a fixed signed FCR awareness event window',
+      description: 'Return a bounded, cryptographically verified canonical event window for an explicitly granted FCR OAuth client. since and through are decimal strings; through is the fixed inclusive upper bound. Does not authorize execution.',
+      inputSchema: {
+        type: 'object', additionalProperties: false, required: ['projectId', 'since', 'through', 'limit'],
+        properties: {
+          projectId: { type: 'string', enum: ['founder-control-room'] },
+          since: { type: 'string', pattern: '^(0|[1-9][0-9]{0,18})$' },
+          through: { type: 'string', pattern: '^[1-9][0-9]{0,18}$' },
+          limit: { type: 'integer', minimum: 1, maximum: 100 },
         },
       },
       annotations: readAnnotations,
@@ -1012,14 +1040,14 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
       name: 'fcr_relay_operator',
       title: 'Relay a bounded task to a peer AI operator',
       description:
-        'Send a bounded research, proposal, review, or implementation-work task to exactly one named canonical peer operator and return its provider-bound response. Requires OAuth client identity, carries zero mutation authority, never targets DeepSeek Instructor, and never substitutes another provider when the requested operator is unavailable.',
+        'Send a bounded research, proposal, or implementation-work task to exactly one named canonical peer operator and return its provider-bound response. Requires OAuth client identity, carries zero mutation authority, never targets DeepSeek Instructor, and never substitutes another provider when the requested operator is unavailable. Semantic peer review is paused.',
       inputSchema: {
         type: 'object',
         additionalProperties: false,
         required: ['targetOperator', 'capability', 'goal', 'contextSummary'],
         properties: {
           targetOperator: { type: 'string', enum: [...OPERATOR_RELAY_PEERS] },
-          capability: { type: 'string', enum: ['research', 'propose', 'review', 'implement'] },
+          capability: { type: 'string', enum: [...RELAY_CAPABILITIES] },
           goal: { type: 'string', minLength: 1, maxLength: 4000 },
           contextSummary: { type: 'string', minLength: 1, maxLength: 12000 },
           sourceRef: { type: 'string', minLength: 1, maxLength: 500 },
@@ -1029,13 +1057,11 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
       annotations: relayAnnotations,
     },
   ];
-  return allowedProjects?.size === 1 && PROJECT_READ_TOOL_ALLOWLISTS.has([...allowedProjects][0])
-    ? definitions.filter((tool) => typeof tool.name === 'string' && toolAllowedForProjects(tool.name, allowedProjects))
-    : definitions;
+  return definitions.filter((tool) => typeof tool.name === 'string' && toolAllowedForProjects(tool.name, allowedProjects, awarenessEnabled));
 }
 
-export function isExternalMcpToolName(value: unknown, allowedProjects?: ReadonlySet<string>): value is ExternalMcpToolName {
-  return typeof value === 'string' && toolAllowedForProjects(value, allowedProjects);
+export function isExternalMcpToolName(value: unknown, allowedProjects?: ReadonlySet<string>, awarenessEnabled = false): value is ExternalMcpToolName {
+  return typeof value === 'string' && toolAllowedForProjects(value, allowedProjects, awarenessEnabled);
 }
 
 export function createExternalMcpToolExecutor(
@@ -1052,6 +1078,20 @@ export function createExternalMcpToolExecutor(
   const listProjects = overrides.listProjects ?? defaultListProjects;
   const listCapabilities = overrides.listCapabilities ?? defaultListCapabilities;
   const getCurrentTruth = overrides.getCurrentTruth ?? defaultGetCurrentTruth;
+  const readAwarenessEvents = overrides.readAwarenessEvents ?? (async (request) => {
+    const project = await projectRow('founder-control-room');
+    if (project.repo_provider !== 'github' || project.repo_identifier?.toLowerCase() !== 'jussray/founder-control-room') {
+      throw new Error('awareness repository identity mismatch');
+    }
+    try {
+      return await readConfiguredAwarenessWindow(env, request, async (name, args) => {
+        const { data, error } = await supabase.rpc(name, args);
+        return {data, error};
+      });
+    } catch {
+      throw new Error('awareness signed window unavailable');
+    }
+  });
   const listTaskCheckpoints = overrides.listTaskCheckpoints ?? defaultListTaskCheckpoints;
   const getTaskCheckpoint = overrides.getTaskCheckpoint ?? defaultGetTaskCheckpoint;
   const saveTaskCheckpoint = overrides.saveTaskCheckpoint ?? defaultSaveTaskCheckpoint;
@@ -1076,16 +1116,17 @@ export function createExternalMcpToolExecutor(
     if (input.name === 'chief_audit_repository') {
       allowedProject('chief-ai-machine', input.allowedProjects);
       noUnexpectedKeys(input.arguments, ['owner', 'repo', 'ref', 'acknowledges'], input.name);
-      const owner = text(input.arguments.owner, 'owner', 120);
-      const repo = text(input.arguments.repo, 'repo', 120);
-      const ref = optionalText(input.arguments.ref, 'ref', 200);
+      const owner = auditText(input.arguments.owner, 'owner', 120);
+      const repo = auditText(input.arguments.repo, 'repo', 120);
+      const ref = input.arguments.ref === undefined ? undefined : auditText(input.arguments.ref, 'ref', 200);
       const acknowledges = input.arguments.acknowledges;
       if (acknowledges !== undefined && (
         !Array.isArray(acknowledges)
         || acknowledges.length > 50
-        || !acknowledges.every((value) => typeof value === 'string')
+        || !acknowledges.every((value) => typeof value === 'string' && new RegExp(AUDIT_RECEIPT_ID_PATTERN).test(value))
+        || new Set(acknowledges.map((value) => value.toLowerCase())).size !== acknowledges.length
       )) {
-        throw new Error('acknowledges must be an array of at most 50 receipt IDs');
+        throw new Error('acknowledges must be an array of at most 50 distinct UUIDv4 receipt IDs');
       }
       receiptProject = 'chief-ai-machine';
       result = await invokeReadTool({
@@ -1122,6 +1163,13 @@ export function createExternalMcpToolExecutor(
       noUnexpectedKeys(input.arguments, ['projectId'], input.name);
       receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
       result = await getCurrentTruth(receiptProject);
+    } else if (input.name === 'fcr_events') {
+      if (!awarenessReadAuthorized(env, input.identity, input.allowedProjects)) throw new Error('awareness read not enabled for this OAuth grant');
+      noUnexpectedKeys(input.arguments, ['projectId', 'since', 'through', 'limit'], input.name);
+      receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);
+      if (receiptProject !== 'founder-control-room') throw new Error('Requested project is outside this remote MCP grant');
+      const request = parseAwarenessWindow({since: input.arguments.since, through: input.arguments.through, limit: input.arguments.limit});
+      result = await readAwarenessEvents(request);
     } else if (input.name === 'fcr_list_task_checkpoints') {
       noUnexpectedKeys(input.arguments, ['projectId', 'limit'], input.name);
       receiptProject = allowedProject(projectSlug(input.arguments.projectId), input.allowedProjects);

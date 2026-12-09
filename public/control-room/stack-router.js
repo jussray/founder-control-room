@@ -136,14 +136,21 @@ function requestedTabFromUrl() {
   return tab && ALLOWED_TABS.has(tab) ? tab : null;
 }
 function activateTab(tab) {
+  const fiveScreenNavigate = window.__FCR_FIVE_SCREEN_NAVIGATE__;
+  if (typeof fiveScreenNavigate === 'function' && tab.startsWith('truth-')) {
+    fiveScreenNavigate({ screen: 'proof', view: tab });
+    safeSessionRemove(PENDING_TAB_KEY);
+    return true;
+  }
+
   const button = document.querySelector(`.tabs button[data-tab="${tab}"]`);
   if (!(button instanceof HTMLButtonElement)) return false;
   button.click();
   safeSessionRemove(PENDING_TAB_KEY);
-  // Leave ?tab= in place. The five-screen shell is now the authoritative
-  // navigation layer and consumes the legacy URL into screen/view state. If
-  // this router erased the query first, a fast render could destroy the user's
-  // deep-link intent before the five-screen adapter observes it.
+  // Before the five-screen adapter exists, keep the legacy deep link intact so
+  // its initial-location pass can consume the intended route. Once the adapter
+  // exists, truth deep links above must use it directly instead of rebuilding
+  // the legacy shell and deleting the primary founder navigation.
   return true;
 }
 installTruthConsole();

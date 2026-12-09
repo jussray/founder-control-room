@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +27,8 @@ import {
   verifyRemoteMcpOauthToken,
   type RemoteReadMcpDependencies,
 } from '../remoteReadMcp.js';
+
+import { externalMcpRateLimitOptions } from '../../middleware/mcpRateLimit.js';
 
 const ENDPOINT = '/mcp';
 const TOKEN = 'test-fcr-read-token';
@@ -136,7 +139,8 @@ function dependencies(overrides: RemoteReadMcpDependencies = {}): RemoteReadMcpD
 function buildApp(overrides: RemoteReadMcpDependencies = {}) {
   const app = express();
   app.use(express.json({ limit: '100kb' }));
-  app.post(ENDPOINT, createRemoteReadMcpHandler(dependencies(overrides)));
+  // Use the production policy with an isolated store for each Supertest app.
+  app.post(ENDPOINT, rateLimit(externalMcpRateLimitOptions), createRemoteReadMcpHandler(dependencies(overrides)));
   return app;
 }
 
@@ -164,6 +168,14 @@ function modernPost(
   if (options.nameHeader) call = call.set('Mcp-Name', options.nameHeader);
   return call.send(body);
 }
+
+describe('remote MCP request rate policy', () => {
+  it('reports the same production limit on the fixture route', async () => {
+    const response = await legacyPost(buildApp(), rpc('tools/list'));
+    expect(response.status).toBe(200);
+    expect(response.headers['ratelimit-limit']).toBe(String(externalMcpRateLimitOptions.limit));
+  });
+});
 
 describe('Supabase OAuth token verifier', () => {
   it('accepts only a current user and founder allowlist row after claim checks', async () => {
@@ -486,18 +498,25 @@ describe('Founder Control Room paired remote MCP', () => {
       name: 'fcr_relay_operator',
       arguments: {
         targetOperator: 'perplexity',
-        capability: 'review',
+        capability: 'research',
         goal: 'Attack this bridge design.',
         contextSummary: 'Bounded current design context.',
       },
     });
+    const paused = await modernPost(app, modernRpc('tools/call', {
+      name: 'fcr_relay_operator',
+      arguments: { targetOperator: 'perplexity', capability: 'review', goal: 'Review', contextSummary: 'Bounded context.' },
+    }), { nameHeader: 'fcr_relay_operator' });
+    expect(paused.status).toBe(400);
+    expect(paused.body.error.message).toContain('semantic peer review is paused');
+    expect(relayOperator).not.toHaveBeenCalled();
     const response = await modernPost(app, body, { nameHeader: 'fcr_relay_operator' });
 
     expect(response.status).toBe(200);
     expect(relayOperator).toHaveBeenCalledWith(expect.objectContaining({
       fromOperator: 'codex',
       toOperator: 'perplexity',
-      capability: 'review',
+      capability: 'research',
     }));
     expect(response.body.result.structuredContent.data.response).toMatchObject({
       fromOperator: 'perplexity',
@@ -530,6 +549,42 @@ describe('Founder Control Room paired remote MCP', () => {
     expect(response.status).toBe(400);
     expect(response.body.error.message).toContain('requires OAuth-bound client identity');
     expect(relayOperator).not.toHaveBeenCalled();
+  });
+
+  it('rejects malformed and duplicate receipt IDs before the Chief provider boundary', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const receipt = 'abcdefab-1111-4111-8111-111111111111';
+    for (const acknowledges of [['invalid'], [receipt, receipt], [receipt, receipt.toUpperCase()]]) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', acknowledges },
+      }));
+      expect(response.status).toBe(400);
+      expect(response.body.error.message).toContain('distinct UUIDv4');
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
+  });
+
+  it('rejects out-of-schema repository fields before invoking Chief', async () => {
+    const invokeReadTool = vi.fn();
+    const app = buildApp({ invokeReadTool });
+    const invalid = [
+      { owner: 'acme' + ' '.repeat(120) },
+      { repo: 'app' + ' '.repeat(120) },
+      { ref: 'main' + ' '.repeat(200) },
+      { ref: null },
+      { ref: '' },
+      { ref: '   ' },
+    ];
+    for (const patch of invalid) {
+      const response = await legacyPost(app, rpc('tools/call', {
+        name: 'chief_audit_repository',
+        arguments: { owner: 'acme', repo: 'app', ...patch },
+      }));
+      expect(response.status).toBe(400);
+    }
+    expect(invokeReadTool).not.toHaveBeenCalled();
   });
 
   it('rejects nested secret-bearing arguments before any tool executes', async () => {

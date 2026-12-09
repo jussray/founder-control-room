@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createPrivateKey, sign } from 'node:crypto';
-import { mkdir, writeFile, chmod } from 'node:fs/promises';
+import { mkdir, writeFile, chmod, appendFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -291,13 +291,26 @@ function tokenPermissions(profile) {
   return { ...TOKEN_PROFILES[profile] };
 }
 
+function auditInstallationSelection(installation, owner) {
+  if (typeof installation?.account?.login !== 'string' ||
+      installation.account.login.toLowerCase() !== owner.toLowerCase() ||
+      !['all', 'selected'].includes(installation.repository_selection)) {
+    throw new Error('PORTFOLIO_INSTALLATION_SCOPE_UNVERIFIED');
+  }
+  return installation.repository_selection;
+}
+
 function selfTestTokenProfiles() {
+  assert.equal(auditInstallationSelection({ account: { login: 'Jussray' }, repository_selection: 'all' }, 'jussray'), 'all');
+  assert.equal(auditInstallationSelection({ account: { login: 'jussray' }, repository_selection: 'selected' }, 'jussray'), 'selected');
+  assert.throws(() => auditInstallationSelection({ account: { login: 'other' }, repository_selection: 'all' }, 'jussray'), /SCOPE_UNVERIFIED/);
+  assert.throws(() => auditInstallationSelection({ account: { login: 'jussray' } }, 'jussray'), /SCOPE_UNVERIFIED/);
   assert.deepEqual(tokenPermissions('actions-audit-read-only'), { contents: 'read', actions: 'read', pull_requests: 'read' });
   assert.ok(Object.values(tokenPermissions('actions-audit-read-only')).every((permission) => permission === 'read'));
   assert.deepEqual(tokenPermissions('portfolio-sync'), { contents: 'read', pull_requests: 'read', checks: 'read' });
   assert.ok(Object.values(tokenPermissions('portfolio-sync')).every((permission) => permission === 'read'));
   assert.throws(() => tokenPermissions('unknown'), /UNSUPPORTED_PORTFOLIO_TOKEN_PROFILE/);
-  console.log('Portfolio token profiles: 4 assertions passed; no token minted');
+  console.log('Portfolio token and scope checks passed; no token minted');
 }
 
 async function main() {
@@ -311,6 +324,8 @@ async function main() {
   const jwt = appJwt(appId, key);
   const installation = await request(jwt, `/users/${encodeURIComponent(owner)}/installation`);
   if (!installation?.id) throw new Error('GITHUB_APP_INSTALLATION_NOT_FOUND');
+  const selection = tokenProfile === 'actions-audit-read-only'
+    ? auditInstallationSelection(installation, owner) : null;
   const tokenResponse = await request(jwt, `/app/installations/${installation.id}/access_tokens`, {
     method: 'POST',
     body: {
@@ -321,6 +336,10 @@ async function main() {
   await mkdir(dirname(tokenFile), { recursive: true });
   await writeFile(tokenFile, `${tokenResponse.token}\n`, { encoding: 'utf8', mode: 0o600 });
   await chmod(tokenFile, 0o600);
+  if (selection && process.env.GITHUB_ENV) {
+    // Only a validated enum crosses the trusted runner step boundary.
+    await appendFile(process.env.GITHUB_ENV, 'PORTFOLIO_AUDIT_INSTALLATION_SELECTION=' + selection + '\n');
+  }
   console.log(`token_profile=${tokenProfile}`);
   console.log(`transport_class=${transportClass}`);
   console.log(`installation_id=${installation.id}`);

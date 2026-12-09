@@ -9,11 +9,17 @@ on:
       - package-lock.json
       - wrangler.worker.toml
       - 'workers/juss-welcome-aliases/**'
+      - scripts/verify-worker-build-root.sh
+      - scripts/test-worker-build-root.sh
       - public/**
       - src/**
       - e2e/**
       - supabase/migrations/**
       - scripts/cloudflare-build-evidence*.mjs
+      - scripts/cloudflare-alias-preview-config.mjs
+      - test/cloudflare-alias-preview-config.test.mjs
+      - test/cloudflare-alias-preview-trigger.test.mjs
+      - scripts/inspect-cloudflare-build.mjs
       - packages/evidence-contract/**
       - scripts/build-pages.mjs
       - scripts/verify-parallel.mjs
@@ -66,11 +72,16 @@ jobs:
           npm run verify:cloudflare-build-evidence
           npm --prefix packages/evidence-contract test
 
+      - name: Verify alias Worker build root at the exact checkout
+        run: |
+          bash scripts/test-worker-build-root.sh
+          bash scripts/verify-worker-build-root.sh "$EXPECTED_HEAD_SHA" /workers/juss-welcome-aliases wrangler.jsonc worker.mjs alias.node-test.mjs
+
       - name: Test and bundle the alias Worker without uploading
         env:
           WRANGLER_SEND_METRICS: "false"
         run: |
-          node --test workers/juss-welcome-aliases/alias.node-test.mjs
+          node --test workers/juss-welcome-aliases/alias.node-test.mjs test/cloudflare-alias-preview-config.test.mjs test/cloudflare-alias-preview-trigger.test.mjs
           ./node_modules/.bin/wrangler deploy --dry-run \
             --config workers/juss-welcome-aliases/wrangler.jsonc \
             --outdir "$RUNNER_TEMP/juss-welcome-aliases-dry-run"
