@@ -2,11 +2,15 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   aggregateTestLedger,
+  CheckSnapshotUnstableError,
+  observeExactHeadChecks,
   fetchAllCheckRuns,
   githubJson,
   buildTestLedger,
   mapCheckState,
   selectLatestChecks,
+  selectCheckAttemptHistory,
+  aggregateCheckAttemptHistory,
 } from '../scripts/control-room-test-ledger.mjs';
 
 const SHA = '019f405030af7d79cde420cc504a060fdcaea29b';
@@ -228,4 +232,214 @@ test('fails closed after the transient retry budget and never retries a 4xx', as
     sleepImpl: async () => {},
   }), /GitHub check lookup failed \(404\)/);
   assert.equal(calls, 1);
+});
+
+test('quota responses stop immediately and expose only a sanitized quota classification', async () => {
+  for (const [status, headers, message] of [
+    [429, {}, 'provider details must not leak'],
+    [403, {'x-ratelimit-remaining': '0'}, 'provider details must not leak'],
+    [403, {'retry-after': '60'}, 'provider details must not leak'],
+    [403, {}, 'API rate limit exceeded for installation: provider details must not leak'],
+  ]) {
+    let calls = 0;
+    const sleeps = [];
+    await assert.rejects(githubJson('https://api.github.com/x', 'token', {
+      fetchImpl: async () => {
+        calls += 1;
+        return {...fakeResponse(status, {message}), headers: {get: key => headers[key] ?? null}};
+      },
+      sleepImpl: async ms => sleeps.push(ms),
+    }), error => /GITHUB_RATE_LIMITED/.test(error.message) && !error.message.includes('provider details'));
+    assert.equal(calls, 1);
+    assert.deepEqual(sleeps, []);
+  }
+});
+
+test('ordinary forbidden response is not reclassified as rate exhaustion', async () => {
+  let calls = 0;
+  await assert.rejects(githubJson('https://api.github.com/x', 'token', {
+    fetchImpl: async () => { calls += 1; return fakeResponse(403, {message: 'Resource not accessible'}); },
+    sleepImpl: async () => assert.fail('Permission failure must not retry'),
+  }), error => /Resource not accessible/.test(error.message) && !error.message.includes('GITHUB_RATE_LIMITED'));
+  assert.equal(calls, 1);
+});
+
+test('observer recovers from exhausted moving-page retries without reusing stale green', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const env = {
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  };
+  const result = await observeExactHeadChecks(env, {
+    now: () => clock,
+    sleepImpl: async (ms) => { clock += ms; },
+    writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    readRequiredRule: async () => null,
+    fetchRuns: async () => {
+      reads += 1;
+      if (reads === 2) throw new CheckSnapshotUnstableError('moving page boundary');
+      return [check({id: 1})];
+    },
+  });
+  assert.equal(reads, 4);
+  assert.equal(receipts[1].aggregate.state, 'unknown');
+  assert.equal(receipts[1].source.includesAllDiscoveredChecks, false);
+  assert.equal(result.runner.observerState, 'stable');
+  assert.equal(result.aggregate.state, 'passed');
+});
+
+test('observer expires closed when the latest snapshot remains incomplete', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const env = {
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '30',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  };
+  await assert.rejects(observeExactHeadChecks(env, {
+    now: () => clock,
+    sleepImpl: async (ms) => { clock += ms; },
+    writeLedgerImpl: (_path, ledger) => { receipts.push(ledger); },
+    readRequiredRule: async () => null,
+    fetchRuns: async () => {
+      if (++reads === 1) return [check({id: 1})];
+      throw new CheckSnapshotUnstableError('moving page boundary');
+    },
+  }), /No complete current exact-head snapshot/u);
+  assert.equal(receipts.at(-1).aggregate.state, 'unknown');
+  assert.equal(receipts.at(-1).source.includesAllDiscoveredChecks, false);
+  assert.equal(receipts.at(-1).checks.length, 0);
+});
+
+test('same-state replacement attempts reset the exact-head stability window', async () => {
+  let clock = 0;
+  let reads = 0;
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock,
+    sleepImpl: async ms => { clock += ms; },
+    writeLedgerImpl: () => {},
+    fetchRuns: async () => [check({id: ++reads === 1 ? 1 : 2})],
+  });
+  assert.equal(reads, 3);
+  assert.equal(result.checks[0].id, '2');
+  assert.equal(result.remediation.observation, 'stable-exact-head');
+});
+
+test('receipt routes each outstanding conclusion without inventing cause or authority', () => {
+  const checks = selectLatestChecks([
+    check({id: 1, name: 'A', conclusion: 'failure'}),
+    check({id: 2, name: 'B', conclusion: 'cancelled'}),
+    check({id: 3, name: 'C', conclusion: 'skipped'}),
+    check({id: 4, name: 'D', conclusion: null}),
+    check({id: 5, name: 'E', status: 'queued', conclusion: null}),
+    check({id: 6, name: 'F'}),
+    check({id: 7, name: 'G', conclusion: 'startup_failure'}),
+    check({id: 8, name: 'H', conclusion: 'timed_out'}),
+  ], SHA);
+  const ledger = buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'stable'});
+  assert.deepEqual(ledger.remediation.lanes.map(lane => lane.disposition), [
+    'retrieve-failure-evidence-and-reproduce', 'inspect-cancellation-and-current-attempt',
+    'inspect-skip-condition-and-requiredness', 'reconcile-provider-evidence', 'await-current-attempt',
+    'inspect-workflow-startup-and-job-existence', 'inspect-timeout-and-execution-evidence',
+  ]);
+  assert.ok(ledger.remediation.lanes.every(lane => lane.headSha === SHA && lane.rootCause === 'unverified'
+    && lane.requiredness === 'unverified' && lane.automaticRetryAuthorized === false));
+  assert.equal(ledger.remediation.mergeAuthorized, false);
+  assert.equal(ledger.remediation.deployAuthorized, false);
+  assert.equal(ledger.remediation.mutationAuthorized, false);
+  assert.equal(buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'window-expired'}).remediation.observation, 'incomplete-or-unstable');
+  assert.equal(buildTestLedger({repository:'jussray/founder-control-room', sha:SHA, checks, observerState:'stable', snapshotComplete:false}).remediation.observation, 'incomplete-or-unstable');
+  assert.equal(ledger.runner.authoritativeForMerge, false);
+});
+
+test('retains failed, successful and skipped provider attempts after a successful retry', () => {
+  const input = [
+    check({ id: 201, name: 'Cloudflare Worker', conclusion: 'failure', app: {slug: 'cloudflare'}, started_at: '2026-08-04T20:00:00Z' }),
+    check({ id: 202, name: 'Cloudflare Worker', conclusion: 'success', app: {slug: 'cloudflare'}, started_at: '2026-08-04T20:03:00Z' }),
+    check({ id: 203, name: 'Delete Neon Branch', conclusion: 'skipped', started_at: '2026-08-04T20:04:00Z' }),
+    check({ id: 204, name: 'Observer', conclusion: 'success' }),
+    check({ id: 205, name: 'Other head', head_sha: 'b'.repeat(40) }),
+  ];
+  const attempts = selectCheckAttemptHistory(input, SHA, 'Observer');
+  assert.deepEqual(attempts.map((item) => item.id), ['201', '202', '203']);
+  assert.deepEqual(aggregateCheckAttemptHistory(attempts), {
+    total: 3, passed: 1, failed: 1, skipped: 1, pending: 0, unknown: 0,
+  });
+  const current = selectLatestChecks(input, SHA, 'Observer');
+  assert.equal(current.find((item) => item.name === 'Cloudflare Worker')?.state, 'passed');
+  const ledger = buildTestLedger({
+    repository: 'jussray/founder-control-room', sha: SHA,
+    branch: 'fix/example', runId: '7', checks: current, checkAttempts: attempts,
+  });
+  assert.equal(ledger.aggregate.counts.failed, 0);
+  assert.equal(ledger.checkAttemptHistory.aggregate.failed, 1);
+  assert.equal(ledger.checkAttemptHistory.attempts.find((item) => item.id === '201')?.state, 'failed');
+  assert.equal(ledger.source.priorCommitHistoryIncluded, false);
+  assert.equal(ledger.runner.authoritativeForMerge, false);
+});
+
+test('does not silently drop duplicate or missing provider identities', () => {
+  const initial = check({id: 300});
+  assert.throws(() => selectCheckAttemptHistory([initial, {...initial}], SHA), /Duplicate check attempt ID/);
+  assert.throws(() => selectCheckAttemptHistory([check({id: null})], SHA), /missing provider ID/);
+  assert.equal(selectCheckAttemptHistory([check({id: 3, head_sha: 'b'.repeat(40)})], SHA).length, 0);
+});
+
+test('nonretryable fetch and identity failures invalidate current checks without erasing historical attempts', async () => {
+  for (const mode of ['fetch-error', 'invalid-shape', 'identity-drift']) {
+    let clock = 0;
+    let reads = 0;
+    const receipts = [];
+    await assert.rejects(observeExactHeadChecks({
+      GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+      GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+      CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+    }, {
+      now: () => clock, sleepImpl: async ms => { clock += ms; },
+      readRequiredRule: async () => null,
+      writeLedgerImpl: (_path, ledger) => receipts.push(ledger),
+      fetchRuns: async () => {
+        if (++reads === 1) return [check({id: 1})];
+        if (mode === 'fetch-error') throw new Error('fixture fetch failed');
+        if (mode === 'invalid-shape') return null;
+        return [check({id: 2, name: 'New lane'}), check({id: 1, name: 'Changed identity'})];
+      },
+    }), /fixture fetch failed|CONTROL_ROOM_CHECK_SNAPSHOT_INVALID|Provider check attempt identity changed/);
+    const latest = receipts.at(-1);
+    assert.equal(latest.aggregate.state, 'unknown');
+    assert.equal(latest.source.includesAllDiscoveredChecks, false);
+    assert.equal(latest.runner.observerState, 'observing');
+    assert.deepEqual(latest.checks, []);
+    assert.deepEqual(latest.checkAttemptHistory.attempts.map(x => x.id), ['1']);
+    assert.equal(latest.checkAttemptHistory.attempts[0].name, check().name);
+    assert.equal(latest.runner.authoritativeForMerge, false);
+  }
+});
+
+test('a successful replacement attempt must obtain a new stable observation', async () => {
+  let clock = 0;
+  let reads = 0;
+  const receipts = [];
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock, sleepImpl: async ms => { clock += ms; },
+    readRequiredRule: async () => null,
+    writeLedgerImpl: (_path, ledger) => receipts.push(ledger),
+    fetchRuns: async () => [check({id: ++reads === 1 ? 1 : 2})],
+  });
+  assert.equal(reads, 3);
+  assert.equal(result.runner.observerState, 'stable');
+  assert.equal(result.checks[0].id, '2');
+  assert.deepEqual(result.checkAttemptHistory.attempts.map(x => x.id), ['1', '2']);
 });

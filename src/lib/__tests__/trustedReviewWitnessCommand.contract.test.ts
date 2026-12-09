@@ -29,11 +29,11 @@ describe('trusted review witness command contract', () => {
     expect(reviewWorkflow).toContain("test \"$state\" = 'open'");
     expect(reviewWorkflow).toContain("test \"$base_ref\" = 'main'");
     expect(reviewWorkflow).toContain('test "$base_sha" = "$EXPECTED_MAIN_SHA"');
-    expect(reviewWorkflow).toContain('compare/${EXPECTED_MAIN_SHA}...${head_sha}');
-    expect(reviewWorkflow).toContain('merge_base_commit.sha');
-    expect(reviewWorkflow).toContain('behind_by');
+    expect(reviewWorkflow).toContain("compare/${EXPECTED_MAIN_SHA}...${head_sha}");
+    expect(reviewWorkflow).toContain("merge_base_commit.sha");
+    expect(reviewWorkflow).toContain("behind_by");
     expect(reviewWorkflow).toContain("test \"$behind_by\" = '0'");
-    expect(reviewWorkflow).toContain('test "$merge_base_sha" = "$EXPECTED_MAIN_SHA"');
+    expect(reviewWorkflow).toContain("test \"$merge_base_sha\" = \"$EXPECTED_MAIN_SHA\"");
   });
 
   it('scopes workflow-dispatch write authority to the founder command job', () => {
@@ -164,6 +164,11 @@ describe('trusted review witness command contract', () => {
     expect(credentialPreflight).toContain('providerMutationAttempted: false');
     expect(credentialPreflight).toContain("providerMutationState: 'NOT_ATTEMPTED'");
     expect(credentialPreflight).toContain("name: 'CredentialShapeError'");
+    expect(credentialPreflight).toContain("secretReference: 'APP_PRIVATE_KEY'");
+    expect(credentialPreflight).toContain('secretScopeVerified: false');
+    expect(credentialPreflight).toContain('effective APP_PRIVATE_KEY value failed local RSA parsing');
+    expect(credentialPreflight).toContain('Check binding provenance before proposing any credential replacement');
+    expect(credentialPreflight).not.toContain('replace the production APP_PRIVATE_KEY secret with');
     expect(credentialPreflight).toContain(
       'Provider authentication and provider mutation were not attempted.',
     );
