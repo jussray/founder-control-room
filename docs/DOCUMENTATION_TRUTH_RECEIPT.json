@@ -2236,6 +2236,12 @@
       ]
     },
     {
+      "path": ".github/workflows/fcr-access-front-door-recovery.yml",
+      "claims": [
+        "`.github/workflows/fcr-access-front-door-recovery.yml` must validate and project bounded public health and public version witnesses, while retaining separate exact API version evidence and the existing no-privilege stranger proof; raw responses and provider configuration must not be published."
+      ]
+    },
+    {
       "path": "config/portfolio-commercial-architecture.json",
       "claims": [
         "`config/portfolio-commercial-architecture.json` must keep the introductory paid month a sandbox-only eligibility description, with no live checkout authorization and categorical exclusion of Juss Beautiful Hair physical products and payment accounts.",
