@@ -371,3 +371,7 @@ Agents must preserve the `Verify last-known canon reducer on exact head` step in
 ## FCR merge-time external peer freshness
 
 FCR's merge execution consumer must treat a moving external StoryEngine peer as a time-of-check/time-of-use invalidation. Read the exact reviewed FCR candidate's `.github/workflows/playwright.yml`, require one nonzero full SHA and canonical `refs/heads/main`, resolve the registered `jussray/StoryEngine` repository through its configured provider immediately before integration, and fail closed on missing identity, ambiguous pin, alternate ref, failed lookup, or peer mismatch. After the remote peer read, re-read both reviewed FCR base and head before `provider.integrate(...)`. A peer pin selects an evidence subject only; it never carries predecessor browser proof or grants merge, deploy, provider, secret, or production authority.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
