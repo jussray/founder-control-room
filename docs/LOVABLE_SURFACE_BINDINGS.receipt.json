@@ -22,5 +22,6 @@
   "authorityGranted": false,
   "authorizesMerge": false,
   "authorizesDeploy": false,
-  "authorizesPublication": false
+  "authorizesPublication": false,
+  "historicalNotice": "Historical candidate record; superseded as current evidence. See docs/LOVABLE_SURFACE_BINDINGS.md. No provider ownership or runtime proof follows."
 }

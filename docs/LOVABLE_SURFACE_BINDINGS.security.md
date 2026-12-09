@@ -1,3 +1,5 @@
+> Historical candidate record. Not current identity, runtime, authorization or readiness evidence. Current contract: [LOVABLE_SURFACE_BINDINGS.md](LOVABLE_SURFACE_BINDINGS.md).
+
 # Public manifest security boundary
 
 The external-surface manifest is intentionally public and cross-origin readable. It may contain only non-secret surface identity, canonical repository identity, branch identity, role, non-authority flags, surface continuity commit, and public-safe rules.

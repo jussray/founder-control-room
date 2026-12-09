@@ -1,3 +1,5 @@
+> Historical candidate record. Not current identity, runtime, authorization or readiness evidence. Current contract: [LOVABLE_SURFACE_BINDINGS.md](LOVABLE_SURFACE_BINDINGS.md).
+
 # External surface Attack Ten
 
 These checks are requirements for the Lovable-to-repository binding and do not grant execution authority.

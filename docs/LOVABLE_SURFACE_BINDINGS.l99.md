@@ -1,3 +1,5 @@
+> Historical candidate record. Not current identity, runtime, authorization or readiness evidence. Current contract: [LOVABLE_SURFACE_BINDINGS.md](LOVABLE_SURFACE_BINDINGS.md).
+
 # Lovable surface L99 receipt
 
 - **Authority:** Founder Control Room remains the authority repository; Chief remains reasoning/proposal only; Lovable surfaces grant no authority.

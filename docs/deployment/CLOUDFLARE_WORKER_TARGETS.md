@@ -1,6 +1,15 @@
 # Cloudflare Deployment Targets
 
+## December 4, 2026 — Worker secret isolation for project MCP reads
+
+For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optional dedicated secret names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN`. They are read-only project bridge credentials and must remain isolated from the portfolio-wide MCP token. This source target declaration does not prove either binding exists in Cloudflare, that a deployment carried it, or that a live peer accepted it; release proof still requires provider secret-name readback plus exact-runtime evidence.
+
+`FCR_CLOUDFLARE_ACCESS_READ_TOKEN` is not a Worker target binding. It belongs to the protected main-only GitHub Actions Access-policy diagnostic and must remain outside Wrangler vars/secrets and public artifacts.
+
+
 ## External discovery verification
+
+The `founder-control-room` Worker target declares `MCP_GITHUB_TOKEN` under `wrangler.worker.toml [secrets].optional`, not `[secrets].required` or `[vars]`. Keep the reader credential restricted to its approved scope. Declaration is not provisioning, and production recovery requires authorized binding-name/type readback, exact deployed source identity and successful scheduled discovery evidence.
 
 Treat the read-only GitHub endpoint as non-secret Worker configuration. Provision its scoped credential separately, keep the normal production approval gate, and verify a new scheduled receipt after rollout. Zero matches with provider warnings is degraded coverage, not successful discovery.
 
@@ -102,7 +111,7 @@ Public discovery artifacts including `/robots.txt`, `/sitemap.xml`, `/llms.txt`,
 
 The bare `/work` and `/work/` paths carry the same static classification: `public/_worker.js` serves them by requesting the canonical `/work` URL through `env.ASSETS`, because the asset layer canonicalizes `/work.html` to `/work` with a 308 (requesting the filename loops) while the `FCR_API` proxy path answers that public page with a degraded 503. The bare `/welcome` and `/welcome/` paths carry the same static classification: `public/_worker.js` serves them by requesting the canonical `/welcome` URL through `env.ASSETS`, because the extensionless welcome path otherwise falls through to the `FCR_API` proxy and answers with a degraded 503.
 
-Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the mounted `/mcp/portfolio/<slug>` bridges through `env.FCR_API`; every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
+Public MCP routing is an explicit allowlist. `public/_worker.js` forwards only `/mcp`, `/mcp/read`, `/mcp/public`, `/mcp/founder-signal-x-engagement`, `/mcp/registry/v0.1/servers`, and the registered portfolio bridge paths `/mcp/portfolio/founder-control-room`, `/mcp/portfolio/truth-compass`, `/mcp/portfolio/solcontinuity`, and `/mcp/portfolio/promptos` through `env.FCR_API`. The bridge list must stay aligned with `PORTFOLIO_MCP_BRIDGE_PROJECTS`; a new bridge requires an explicit Pages-edge allowlist entry plus the registry-derived proxy regression test. Wildcard `/mcp/portfolio/*` forwarding is forbidden. Every other `/mcp` path (founder administration such as `/mcp/vault`, `/mcp/founder-permissions`, `/mcp/servers`, the write-capable `/mcp/founder-signal-engine`, and unknown or encoded variants) returns a fail-closed `404 MCP_ROUTE_NOT_PUBLIC` at the Pages edge without calling the API. Those routes remain on the API origin under their own authentication. The allowlist is not authentication and does not prove deployed Pages or Access state.
 
 `API_ORIGIN = https://api.foundercontrolroom.org` remains part of request construction/loop protection in source. Dynamic network execution is performed through `FCR_API.fetch(...)`, not a direct public-origin `fetch()` call.
 
@@ -255,7 +264,7 @@ A failing or unavailable enrichment read is `UNKNOWN`/blocked evidence in that e
 
 ## Required Worker secrets and deployment-plane credentials
 
-The canonical Worker runtime secret values belong in the Cloudflare Worker secret store. Canonical `.github/workflows/deploy.yml` preserves those provider-held values instead of copying them through GitHub Actions. The required runtime secret names are declared by `wrangler.worker.toml [secrets].required`, including `FOUNDER_SESSION_ENCRYPTION_KEY`; Wrangler must fail closed when a required binding name is absent before the Worker promotion can be treated as successful. Under the founder Path B ruling (2026-10-30), `[secrets].required` declares only the boot/deploy-essential names already installed on the production Worker; feature binding names are declared in `wrangler.worker.toml [secrets].optional` and gate activation of their named feature rather than Worker promotion, so a feature stays dark until its optional names are installed and promoted to the required registry by that feature's own change.
+The canonical Worker runtime secret values belong in the Cloudflare Worker secret store. Canonical `.github/workflows/deploy.yml` preserves those provider-held values instead of copying them through GitHub Actions. The required runtime secret names are declared by `wrangler.worker.toml [secrets].required`, including `FOUNDER_SESSION_ENCRYPTION_KEY`; Wrangler must fail closed when a required binding name is absent before the Worker promotion can be treated as successful. Under the founder Path B ruling (2026-10-30), `[secrets].required` declares only the boot/deploy-essential names already installed on the production Worker; feature binding names are declared in `wrangler.worker.toml [secrets].optional` and gate activation of their named feature rather than Worker promotion, so a feature stays dark until its optional names are installed and promoted to the required registry by that feature's own change. A failed deploy-plane job produces a names-only `rollback-receipt` with the attempted head SHA and job results, retained for 90 days. It records failure, not rollback execution or recovery; a reconcile-only failure may be masked by continue-on-error.
 
 The Worker-only `.github/workflows/worker-reconcile.yml` authority gate must also enumerate the canonical Worker's provider-held secret **names** through Wrangler, compare them with the same `wrangler.worker.toml [secrets].required` registry, and fail before its first `secret put` or deploy if required names are missing or provider enumeration is unavailable. The fail-closed `FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON` is the single exception because the reconcile workflow explicitly replaces that one value with `enabled:false` after preflight. This verification proves name presence only, not secret validity, exact deployed source, live API response, or authorization to promote; all remain separate gates.
 
@@ -361,3 +370,23 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ## Operations dashboard optional runtime bindings (source candidate)
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](../OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
+
+The Deploy and Worker Reconcile authority gates run the focused proof-access tests and an unauthenticated, read-only preflight against the fixed canonical API `/health`, API `/version`, and public Pages `/version` endpoints. Explicit HTTP 401/403, redirects, and HTTP 200 without the canonical service identity stop promotion before mutation; transport failures and other response codes are `UNVERIFIED`, not runtime proof, and retain the existing approved recovery path. No credentials are forwarded, redirects followed, or response bodies retained. Mandatory post-deploy exact-SHA, health, identity, disabled-grant and approval checks remain unchanged. A preflight result is not deployment authority or proof that a historical 403 has been resolved.
+
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
+
+## SYNC relay deployment truth boundary — 2026-12-05 candidate
+
+`public/_worker.js` is the FCR Pages relay boundary for SYNC telemetry. It must reject snapshots whose aggregate counters are missing, negative, or non-integer, and it must reject `VERIFIED` runtime state without a full Git SHA and build identity. The browser must clear prior telemetry on relay failure rather than preserve stale evidence, while a real measured zero remains a valid zero.
+
+Deploying this source does not prove the SYNC service is current or healthy. Production verification still requires the applicable exact FCR release identity plus a fresh provider/runtime readback of the SYNC relay; a source check, preview, or cached prior snapshot cannot upgrade unknown telemetry to verified.
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+### FCR front-door exact runtime witness
+
+Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.

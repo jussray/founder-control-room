@@ -1,3 +1,5 @@
+> Historical candidate record. Not current identity, runtime, authorization or readiness evidence. Current contract: [LOVABLE_SURFACE_BINDINGS.md](LOVABLE_SURFACE_BINDINGS.md).
+
 # Lovable surface binding rollback
 
 The change is additive and does not migrate provider, database, repository, or customer state.

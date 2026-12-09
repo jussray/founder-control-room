@@ -125,7 +125,7 @@ describe('operator relay usage receipt', () => {
 
 describe('council round usage ledger', () => {
   it('carries provider usage onto the persisted council hop', async () => {
-    const { runCouncilRound } = await import('../councilRound.js');
+    const { runCouncilRound, auditCouncilTranscriptUsage } = await import('../councilRound.js');
     const adapter = anthropicAdapter({ input_tokens: 40, output_tokens: 9, cache_read_input_tokens: 0 });
     const rows: unknown[] = [];
     const result = await runCouncilRound({
@@ -145,5 +145,9 @@ describe('council round usage ledger', () => {
       cacheReadInputTokens: 0,
     });
     expect(rows).toHaveLength(1);
+    expect(auditCouncilTranscriptUsage(result.transcript)).toMatchObject({ measuredAttempts: 1, unknownAttempts: 0, totalTokens: 49, actualCostUsd: null, previousRetriesIncluded: false });
+    const altered = structuredClone(result.transcript);
+    altered.hops[0].usage!.outputTokens = 1;
+    expect(auditCouncilTranscriptUsage(altered)).toMatchObject({ measuredAttempts: 0, unknownAttempts: 1, totalTokens: null });
   });
 });

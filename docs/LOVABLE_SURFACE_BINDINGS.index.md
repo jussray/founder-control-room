@@ -1,3 +1,5 @@
+> Historical candidate record. Not current identity, runtime, authorization or readiness evidence. Current contract: [LOVABLE_SURFACE_BINDINGS.md](LOVABLE_SURFACE_BINDINGS.md).
+
 # Lovable surface binding evidence index
 
 - `public/.well-known/lovable-project-surfaces.json` — public-safe binding contract

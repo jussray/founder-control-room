@@ -21,16 +21,16 @@
         <p class="lede">Founder-level visibility into SYNC runtime truth while gameplay authority stays inside SYNC.</p>
       </div>
       <div class="status-stack">
-        <span id="runtimeState" class="badge warn" data-testid="sync-runtime-state">CHECKING</span>
+        <span id="runtimeState" class="badge warn" data-testid="sync-runtime-state">UNKNOWN · CHECKING</span>
         <span id="relayState" class="badge">FCR RELAY</span>
       </div>
     </section>
 
     <section class="metrics" aria-label="SYNC project metrics">
-      <article class="panel metric"><span>Active rooms</span><strong id="activeRooms">0</strong><small>rooms with connected players</small></article>
-      <article class="panel metric"><span>Connected players</span><strong id="connectedPlayers">0</strong><small>aggregate only</small></article>
-      <article class="panel metric"><span>Rooms observed</span><strong id="roomsObserved">0</strong><small>lifecycle receipts</small></article>
-      <article class="panel metric"><span>Events recorded</span><strong id="eventsRecorded">0</strong><small>control sequence</small></article>
+      <article class="panel metric"><span>Active rooms</span><strong id="activeRooms">—</strong><small>rooms with connected players</small></article>
+      <article class="panel metric"><span>Connected players</span><strong id="connectedPlayers">—</strong><small>aggregate only</small></article>
+      <article class="panel metric"><span>Rooms observed</span><strong id="roomsObserved">—</strong><small>lifecycle receipts</small></article>
+      <article class="panel metric"><span>Events recorded</span><strong id="eventsRecorded">—</strong><small>control sequence</small></article>
     </section>
 
     <section class="grid">
@@ -64,7 +64,7 @@
           <button id="refreshButton" type="button">Refresh</button>
         </div>
         <div id="eventFeed" class="events" aria-live="polite">
-          <p class="empty">No SYNC lifecycle signals observed yet.</p>
+          <p class="empty">Awaiting current SYNC snapshot.</p>
         </div>
       </article>
 

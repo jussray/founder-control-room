@@ -1,5 +1,15 @@
 # Lovable external surface bindings
 
+Current source contract: the public manifest records three historical, unverified provider candidates, not current provider ownership. Truth Compass maps to jussray/truth-compass (external); Exact Match Engine maps to jussray/exact-match-engine (continuity-only); Truth Weaver maps to jussray/truth-weaver (active). All three authority flags remain false. Registry membership is descriptive, never a permission grant. Resolve live canonical HEAD and independently verify provider ownership before current claims. AI Field Notes is a separate repository and is not asserted as a fourth verified provider identity.
+
+The companion documents in this packet preserve earlier source observations only; their mappings, statements of readiness and next steps are historical, not current facts. PR #829 carries the same corrected public contract; reconcile these existing branches without duplicating runtime authority.
+
+---
+
+## Historical original candidate text (not current evidence)
+
+# Lovable external surface bindings
+
 Founder Control Room treats Lovable apps as external presentation or reasoning surfaces, never as authority-bearing portfolio projects.
 
 The machine-readable binding is `public/.well-known/lovable-project-surfaces.json`.

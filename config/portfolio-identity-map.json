@@ -22,8 +22,13 @@
     {"slug":"untold-stories","name":"Untold Stories","role":"commerce-brand","status":"active","carriers":[["github","jussray/untold-stories-storefront","canonical"]]},
     {"slug":"sweats","name":"SWEATS","aliases":["Sweats","SWEAT"],"role":"commerce-brand-prelaunch","status":"external","carriers":[["github","jussray/Sweats","canonical"]]},
     {"slug":"alexa-commerce-engine","name":"Alexa Commerce Engine","role":"commerce-supporting-system","status":"external","carriers":[["github","jussray/alexa-commerce-engine-","canonical"]]},
-    {"slug":"sync-party","name":"SYNC Party","role":"consumer-experience-product","status":"active","carriers":[["github","jussray/sync-party-game","canonical"],["lovable","06f8665b-2f48-409a-a2d7-ec60362808f2","playtest-signup"]]},
-    {"slug":"ayure","name":"AYURE","role":"emerging-network-product","status":"continuity-only","carriers":[["github","jussray/Ayure-","canonical"]]}
+    {"slug":"sync-party","name":"SYNC Party","role":"consumer-experience-product","status":"active","carriers":[["github","jussray/sync-party-game","canonical"],["web","sync.jussco.company","live-runtime"]]},
+    {"slug":"chat-sync","name":"Chat SYNC","parent":"sync-party","role":"sync-family-edition","status":"continuity-only","carriers":[["github","jussray/Chat-Sync","design-and-mirror-record"],["web","sync.jussco.company/chat/","live-surface-on-sync-party-authority"]]},
+    {"slug":"sync-playtest","name":"LOVABLE SYNC Source","parent":"sync-party","role":"sync-family-edition-source","status":"continuity-only","carriers":[["github","jussray/sync-playtest","lovable-connected-source"],["lovable","06f8665b-2f48-409a-a2d7-ec60362808f2","connected-project"],["web","sync-playtest.lovable.app","published-app"]]},
+    {"slug":"lovable-sync","name":"LOVABLE SYNC Mirror","parent":"sync-party","role":"sync-family-edition-mirror","status":"continuity-only","carriers":[["github","jussray/Loveable-Sync","source-mirror"]]},
+    {"slug":"ayure","name":"AYURE","role":"emerging-network-product","status":"continuity-only","carriers":[["github","jussray/Ayure-","canonical"]]},
+    {"slug":"moodboard","name":"Mood Board","role":"standalone-design-studio","status":"tracked","carriers":[["web","moodboard.jussco.company","planned-domain"]]},
+    {"slug":"visual-makeover","name":"Visual Makeover","role":"standalone-website-design-studio","status":"tracked","carriers":[["github","jussray/visual-makeover","observed-source"],["github","JussAndCo/visual-makeover1","observed-alternate-source"]]}
   ],
   "quarantinedGithub": ["jussray/do-not-use","jussray/don-t-touch-this-one","jussray/SekretBip_refactor_start","jussray/Se-kretBip","jussray/sekret-bip-demo","jussray/Juss-beautiful-hair-","jussray/jussbeautifulhair1"],
   "unresolvedCarriers": [

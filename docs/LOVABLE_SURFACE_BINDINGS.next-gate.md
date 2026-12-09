@@ -1,3 +1,5 @@
+> Historical candidate record. Not current identity, runtime, authorization or readiness evidence. Current contract: [LOVABLE_SURFACE_BINDINGS.md](LOVABLE_SURFACE_BINDINGS.md).
+
 # Next gate
 
 After this exact candidate passes the repository-required checks and the public manifest is deployed, the next gate is a single external-runtime task:
