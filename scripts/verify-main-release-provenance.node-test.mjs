@@ -930,7 +930,7 @@ test('historical sweep halts after an unavailable evidence batch instead of hamm
   assert.equal(result.deployAuthorityGranted, false);
 });
 
-test('historical sweep preserves partial checkpoint and retries the affected batch after rate limiting', async () => {
+test('historical sweep preserves partial checkpoint and resumes at the first unavailable commit after rate limiting', async () => {
   const receipt = { ok: false, targetSha: SHA, terminalRatifiedTip: TERMINAL,
     blockerCount: 3, blockers: [DIRECT, OTHER, SHA].map(successorSha => ({
       successorSha, reason: 'unreviewed_first_parent_successor',
@@ -944,11 +944,23 @@ test('historical sweep preserves partial checkpoint and retries the affected bat
     checkpoint: async batch => saved.push(batch) });
   assert.equal(calls, 2);
   assert.equal(result.observed, 2);
-  assert.equal(result.nextOffset, 0);
+  assert.equal(result.nextOffset, 1);
   assert.equal(result.complete, false);
   assert.equal(result.stopReason, 'evidence_unavailable');
   assert.equal(saved.length, 1);
   assert.deepEqual(saved[0].records.map(record => record.sha), [DIRECT, OTHER]);
   assert.equal(saved[0].records[1].classification, 'historical_evidence_unavailable');
   assert.equal(result.deployAuthorityGranted, false);
+
+  const resumed = [];
+  const retry = await auditHistoricalRecoverySweep({ repository: 'jussray/founder-control-room',
+    receipt, expectedTargetSha: SHA, offset: result.nextOffset, batchSize: 3, maxRecords: 3,
+    readIdentity: sha => {
+      resumed.push(sha);
+      return { sha, tree: TERMINAL, parents: [DIRECT], paths: ['src/example.ts'] };
+    },
+    fetchImpl: async () => response({ total_count: 0, workflow_runs: [] }) });
+  assert.deepEqual(resumed, [OTHER, SHA]);
+  assert.equal(retry.complete, true);
+  assert.equal(retry.deployAuthorityGranted, false);
 });

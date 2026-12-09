@@ -303,7 +303,12 @@ export async function auditHistoricalRecoverySweep({
     for (const record of batch.records) {
       classifications[record.classification] = (classifications[record.classification] || 0) + 1;
     }
-    if (batch.records.some(record => record.classification === 'historical_evidence_unavailable')) {
+    const unavailableIndex = batch.records.findIndex(record =>
+      record.classification === 'historical_evidence_unavailable');
+    if (unavailableIndex !== -1) {
+      // Earlier observations in this batch have already been checkpointed.
+      // Retry the unavailable record itself, never a later record.
+      cursor += unavailableIndex;
       stopReason = 'evidence_unavailable';
       break;
     }
