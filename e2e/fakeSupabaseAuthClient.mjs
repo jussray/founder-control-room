@@ -4,7 +4,7 @@
 // separate e2e driver process reads — simulating "click the link in your
 // inbox" without needing a real SMTP provider.
 import { randomUUID } from 'node:crypto';
-import { writeFileSync } from 'node:fs';
+import { renameSync, writeFileSync } from 'node:fs';
 
 const pendingByTokenHash = new Map(); // tokenHash -> email
 const sessionsByAccessToken = new Map(); // accessToken -> { email, userId, refreshToken }
@@ -40,7 +40,10 @@ export function createSupabaseAuthClient() {
         const tokenHash = randomUUID();
         pendingByTokenHash.set(tokenHash, email);
         if (bridgeFile) {
-          writeFileSync(bridgeFile, JSON.stringify({ email, tokenHash }));
+          // Publish complete JSON atomically for the separate reader process.
+          const temporaryBridge = `${bridgeFile}.${randomUUID()}.tmp`;
+          writeFileSync(temporaryBridge, JSON.stringify({ email, tokenHash }), { mode: 0o600 });
+          renameSync(temporaryBridge, bridgeFile);
         }
         return { data: {}, error: null };
       },
@@ -86,4 +89,21 @@ export function createSupabaseAuthClient() {
  * Stateless token validation and magic-link delivery may reuse this client.
  * Request paths that call setSession or refreshSession must use the factory.
  */
+/**
+ * Match the production module surface without fabricating tenant data.
+ * Public-MCP E2E reads require their own explicit RLS-aware fixture; if this
+ * auth-only harness reaches one accidentally, fail closed.
+ */
+export function createSupabaseBearerClient(accessToken) {
+  const token = String(accessToken ?? '').trim();
+  if (!token || /\s/.test(token)) {
+    throw new Error('E2E_SUPABASE_BEARER_TOKEN_INVALID');
+  }
+  return {
+    from() {
+      throw new Error('E2E_PUBLIC_MCP_TENANT_DATA_NOT_CONFIGURED');
+    },
+  };
+}
+
 export const supabaseAuth = createSupabaseAuthClient();

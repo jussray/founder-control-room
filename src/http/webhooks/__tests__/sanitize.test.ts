@@ -130,6 +130,55 @@ describe('sanitizeWebhookPayload', () => {
     expect(JSON.stringify(result)).not.toContain('password');
   });
 
+  it.each(['failure', 'cancelled'])('retains a single same-repository PR number for an exact-head completed %s', (conclusion) => {
+    const result = sanitizeWebhookPayload('check_run', {
+      action: 'completed',
+      repository: { id: 42, full_name: 'jussray/example' },
+      check_run: {
+        id: 42, name: 'CI', status: 'completed', conclusion, head_sha: SHA,
+        pull_requests: [{ number: 7, head: { sha: SHA, repo: { id: 42, secret: 'PRIVATE_MARKER' } }, base: { repo: { id: 42 } } }],
+        output: { text: 'PRIVATE_MARKER' },
+      },
+    });
+    expect(result.check_run).toEqual({
+      id: 42, name: 'CI', status: 'completed', conclusion, head_sha: SHA, remediation_pr_number: 7,
+    });
+    expect(JSON.stringify(result)).not.toContain('PRIVATE_MARKER');
+    expect(result.repository).toEqual({ full_name: 'jussray/example' });
+  });
+
+  it.each(['failure', 'cancelled'])('never associates a null Git SHA with a remediation PR for %s', (conclusion) => {
+    const zero = '0'.repeat(40);
+    const result = sanitizeWebhookPayload('check_run', {
+      action: 'completed', repository: { id: 42, full_name: 'jussray/example' },
+      check_run: {
+        name: 'CI', status: 'completed', conclusion, head_sha: zero,
+        pull_requests: [{ number: 7, head: { sha: zero, repo: { id: 42 } }, base: { repo: { id: 42 } } }],
+      },
+    });
+    expect(result.check_run).not.toHaveProperty('remediation_pr_number');
+  });
+
+  it('never invents a remediation candidate from stale, ambiguous, fork or nonactionable checks', () => {
+    const pr = { number: 7, head: { sha: SHA, repo: { id: 42 } }, base: { repo: { id: 42 } } };
+    const check = { name: 'CI', status: 'completed', conclusion: 'failure', head_sha: SHA, pull_requests: [pr] };
+    for (const patch of [
+      { pull_requests: [] },
+      { pull_requests: [pr, pr] },
+      { pull_requests: [{ ...pr, number: 0 }] },
+      { pull_requests: [{ ...pr, head: { ...pr.head, sha: 'b'.repeat(40) } }] },
+      { pull_requests: [{ ...pr, head: { ...pr.head, repo: { id: 99 } } }] },
+      { conclusion: 'skipped' },
+      { conclusion: 'success' },
+      { status: 'in_progress' },
+    ]) {
+      const result = sanitizeWebhookPayload('check_run', {
+        action: 'completed', repository: { id: 42, full_name: 'jussray/example' }, check_run: { ...check, ...patch },
+      });
+      expect(result.check_run).not.toHaveProperty('remediation_pr_number');
+    }
+  });
+
   it('keeps deployment metadata bounded while dropping unknown payload fields', () => {
     const result = sanitizeWebhookPayload('deployment_status', {
       action: 'created',

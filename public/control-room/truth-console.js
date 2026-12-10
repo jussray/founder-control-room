@@ -1,4 +1,4 @@
-import {renderSeoIntelligence,renderEvidenceIntelligence} from './seo-evidence.js';
+import {renderSeoIntelligence,renderEvidenceIntelligence,renderTruthWeaverResearch} from './seo-evidence.js';
 const API = '/dashboard/truth';
 
 const TRUTH_TABS = [
@@ -11,6 +11,7 @@ const TRUTH_TABS = [
   ['truth-continuity', 'Continuity'],
   ['truth-seo', 'Search Console'],
   ['truth-ai-review', 'AI Evidence Review'],
+  ['truth-legal-research', 'Legal Research'],
 ];
 
 const operationReceipts = new Map();
@@ -95,7 +96,11 @@ function contentRoot() {
 
 function setUrlTab(tab) {
   const url = new URL(window.location.href);
-  url.searchParams.set('tab', tab);
+  // Publish the canonical Proof route before rendering its content. The five-screen
+  // shell may initialize after the Truth Console, so do not leave a legacy tab.
+  url.searchParams.delete('tab');
+  url.searchParams.set('screen', 'proof');
+  url.searchParams.set('view', tab);
   history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }
 
@@ -503,6 +508,7 @@ async function renderTruthTab(tab) {
   if (tab === 'truth-continuity') return renderContinuity(root);
   if (tab === 'truth-seo') return renderSeoIntelligence(root);
   if (tab === 'truth-ai-review') return renderEvidenceIntelligence(root);
+  if (tab === 'truth-legal-research') return renderTruthWeaverResearch(root);
 }
 
 function ensureStylesheet() {

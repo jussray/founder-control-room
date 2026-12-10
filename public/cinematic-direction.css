@@ -44,7 +44,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   overflow: hidden;
 }
 .hero-art img {
-  object-position: 60% 55%;
+  object-position: center;
   filter: saturate(1.14) contrast(1.08);
 }
 .hero-art::after {
@@ -71,7 +71,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   padding: 2.7rem 2rem;
   background:
     linear-gradient(90deg, rgba(5, 8, 29, .96), rgba(6, 11, 37, .7) 50%, rgba(11, 11, 35, .25)),
-    url('/assets/front-door/hero-peak.jpg') center 56% / cover;
+    url('/assets/front-door/hero-peak.jpg') center / contain no-repeat;
 }
 .f-head h2 {
   font-size: clamp(2rem, 4.3vw, 4rem);
@@ -80,13 +80,13 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
 .sunrise {
   background:
     linear-gradient(90deg, rgba(10, 13, 44, .8), rgba(11, 15, 45, .2)),
-    url('/assets/front-door/hero-peak.jpg') center 65% / cover;
+    url('/assets/front-door/hero-peak.jpg') center / contain no-repeat;
 }
 @media (max-width: 700px) {
   .hero { min-height: 500px; padding: 2rem 1.3rem; }
   .hero-copy { width: 100%; }
   .hero-art { opacity: 1; }
-  .hero-art img { object-position: 60% 50%; }
+  .hero-art img { object-position: center; }
   .hero-art::after {
     background:
       linear-gradient(90deg, rgba(5, 7, 27, .95), rgba(5, 8, 28, .78) 80%),
@@ -99,7 +99,7 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
 /* Source-image fidelity polish: keep the mountain hero prominent on every viewport. */
 @media (min-width: 981px) {
   .hero { min-height: clamp(560px, 66vh, 720px); }
-  .hero-art img { object-position: 56% 53%; }
+  .hero-art img { object-position: center; }
   .hero-copy { max-width: 620px; }
   .hero h1 { line-height: 1.04; }
 }
@@ -128,10 +128,40 @@ body{background:radial-gradient(ellipse at 50% -12%,rgba(103,83,217,.32),transpa
   .hero { min-height: 490px; }
   .hero h1 { font-size: clamp(2.55rem, 9.5vw, 4rem); line-height: 1.03; }
   .hero-tag { display: none; }
-  .hero-art img { object-position: 64% 50%; }
+  .hero-art img { object-position: center; }
   .sub { max-width: 25ch; }
   .f-head { min-height: 280px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .card, a.card:hover, a.card:focus-visible { transition: none; transform: none; }
+}
+
+/* Shared public entrance and sign-in atmosphere. Uses the existing approved mountain art. */
+body[data-fcr-entry="welcome"] {
+  --ink:#f5f8ff; --muted:#cad6f5; --line:rgba(122,164,255,.38);
+  min-height:100vh; min-height:100svh; padding:clamp(1rem,4vw,3rem);
+  background:linear-gradient(110deg,rgba(4,8,25,.88),rgba(8,13,35,.61) 55%,rgba(4,8,25,.86)),url('/assets/front-door/hero-peak.jpg') center / contain no-repeat fixed,#050917;
+  isolation:isolate;
+}
+body[data-fcr-entry="welcome"] .card {
+  display:block; width:min(100%,560px); min-height:0; padding:clamp(1.25rem,4vw,2rem);
+  border:1px solid var(--line); border-radius:1.4rem;
+  background:linear-gradient(150deg,rgba(14,26,58,.95),rgba(7,13,33,.94));
+  box-shadow:0 30px 90px rgba(0,0,0,.52),0 0 36px rgba(116,110,255,.18);
+}
+body[data-fcr-entry="welcome"] .btn {color:#08091a;background:linear-gradient(100deg,#a3e7ff,#c7b5ff);border-radius:.9rem}
+body[data-fcr-entry="welcome"] .btn.ghost {color:var(--ink);background:rgba(255,255,255,.055);box-shadow:none;border:1px solid var(--line)}
+body[data-fcr-entry="welcome"] .entry-home {color:#a3e7ff;text-decoration:underline;text-underline-offset:.2em}
+body[data-fcr-entry="public"] .entry-actions {display:flex;flex-wrap:wrap;gap:.75rem;align-items:center}
+body[data-fcr-entry="public"] .entry-actions .btn {min-height:46px}
+@keyframes fcr-landscape-drift {from {opacity:.94} to {opacity:1}}
+@media (prefers-reduced-motion:no-preference) {
+  body[data-fcr-entry="public"] .hero-art img {animation:fcr-landscape-drift 22s ease-in-out infinite alternate}
+}
+@media (prefers-reduced-motion:reduce) {
+  body[data-fcr-entry] *,body[data-fcr-entry] *::before,body[data-fcr-entry] *::after {animation:none!important;transition:none!important;scroll-behavior:auto!important}
+}
+@media(max-width:700px) {
+  body[data-fcr-entry="welcome"] {background-attachment:scroll;place-items:start center}
+  body[data-fcr-entry="public"] .entry-actions .btn {justify-content:center}
 }

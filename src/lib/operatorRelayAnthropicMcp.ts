@@ -96,3 +96,41 @@ export function anthropicPlaywrightMcpAttachment(
     },
   };
 }
+
+const MCP_TOOL_ID = /^mcptoolu_[a-zA-Z0-9_]{1,100}$/;
+const READ_TOOLS = new Set<string>(ANTHROPIC_PLAYWRIGHT_READ_TOOL_ALLOWLIST);
+
+function asRecord(value: unknown): JsonRecord | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value) ? value as JsonRecord : null;
+}
+
+/** Provider-reported metadata only. Never include inputs, output, or endorsement. */
+export function anthropicPlaywrightMcpToolEvidenceRefs(body: unknown): string[] {
+  const message = asRecord(body);
+  if (!Array.isArray(message?.content)) return [];
+  const uses = new Map<string, JsonRecord | null>();
+  const results = new Map<string, JsonRecord | null>();
+  for (const entry of message.content) {
+    const block = asRecord(entry);
+    if (!block) continue;
+    const isUse = block.type === 'mcp_tool_use';
+    if (!isUse && block.type !== 'mcp_tool_result') continue;
+    const id = isUse ? block.id : block.tool_use_id;
+    if (typeof id !== 'string' || !MCP_TOOL_ID.test(id)) continue;
+    const index = isUse ? uses : results;
+    index.set(id, index.has(id) ? null : block);
+  }
+
+  const refs: string[] = [];
+  for (const [id, use] of uses) {
+    if (use?.server_name !== ANTHROPIC_PLAYWRIGHT_MCP_SERVER ||
+        typeof use.name !== 'string' || !READ_TOOLS.has(use.name)) continue;
+    const key = `${ANTHROPIC_PLAYWRIGHT_MCP_SERVER}:${use.name}:${id}`;
+    refs.push(`mcp-tool-use:${key}`);
+    const result = results.get(id);
+    if (result && typeof result.is_error === 'boolean' && Array.isArray(result.content)) {
+      refs.push(`mcp-tool-result:${key}:${result.is_error ? 'error' : 'success'}`);
+    }
+  }
+  return refs;
+}

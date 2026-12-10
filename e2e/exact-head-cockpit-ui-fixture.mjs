@@ -21,14 +21,18 @@ const fixture={
   pullRequest:832,pr:{state:'open',draft:true,merged:false,headRepository:'jussray/founder-control-room'},exact:{baseSha:fixtureShaA,headSha:fixtureShaB,baseRef:'main',headRef:'fix/five-screen-shell-ia'},
   live:{currentBaseSha:fixtureShaA,currentHeadSha:fixtureShaB,baseMatches:true,headMatches:true,branchRelationship:{aheadBy:3,behindBy:2}},
   counts:{failing:1,queued:1,cancelled:0,duplicate:null},
-  checks:[{name:'Required Gate',status:'failed',headSha:fixtureShaB,url:'https://github.com/jussray/founder-control-room/actions',observedAt:'2026-11-05T16:00:00Z'}],
+  checks:[{name:'Required Gate',status:'failed',headSha:fixtureShaB,url:'https://github.com/jussray/founder-control-room/actions',observedAt:'2026-11-05T16:00:00Z'},
+    {name:'Receipt contract',status:'passed',headSha:fixtureShaB},
+    {name:'CI',status:'queued',headSha:fixtureShaB},
+    {name:'Old attempt',status:'passed',headSha:fixtureShaA}],
   gate:{observedChecksPassed:false,requiredChecksVerified:false,merge:false,deploy:false},
   evidenceStatus:'partial_current',blockers:['Failing checks','FCR founder-final review is not established'],
   nextReversibleFix:'Inspect the first failing check and patch one evidenced cause.'
 };
 const deferredInspectResponses=[];
 const bipFixture={
-  ...fixture,project:{id:'bip',name:'Se’kret Bip',repository:'jussray/Sekret-Bip'},
+  ...fixture,
+  live:{...fixture.live,baseMatches:false},evidenceStatus:'stale_or_unknown',project:{id:'bip',name:'Se’kret Bip',repository:'jussray/Sekret-Bip'},
   pullRequest:44,pr:{...fixture.pr,draft:false},
   exact:{...fixture.exact,headRef:'bip/pr-44'},
 };
@@ -38,6 +42,13 @@ const server=createServer(async(req,res)=>{
   if(req.url==='/auth/me')return req.headers.cookie?.includes('fixture-session=yes')?send(200,{data:{founder:{email:'fixture'}}}):send(401,{error:'Founder session required'});
   if(req.url==='/integration-cockpit/projects')return req.headers.cookie?.includes('fixture-session=yes')?send(200,{projects}):send(401,{code:'UNAUTHENTICATED'});
   if(req.url==='/integration-cockpit/inspect/fcr/832')return req.headers.cookie?.includes('fixture-session=yes')?send(200,fixture):send(401,{code:'UNAUTHENTICATED'});
+  const invalidBaseMatch=req.url?.match(/^\/integration-cockpit\/inspect\/fcr\/(834|835|836)$/);
+  if(invalidBaseMatch){
+    if(!req.headers.cookie?.includes('fixture-session=yes'))return send(401,{code:'UNAUTHENTICATED'});
+    const pullRequest=Number(invalidBaseMatch[1]);
+    const baseSha=pullRequest===834?'malformed':pullRequest===835?'0'.repeat(40):123;
+    return send(200,{...fixture,pullRequest,exact:{...fixture.exact,baseSha},live:{...fixture.live,currentBaseSha:baseSha}});
+  }
   if(req.url==='/integration-cockpit/inspect/fcr/833') {
     if(!req.headers.cookie?.includes('fixture-session=yes'))return send(401,{code:'UNAUTHENTICATED'});
     deferredInspectResponses.push(()=>send(200,{...fixture,pullRequest:833}));
@@ -80,15 +91,37 @@ try{
   await page.getByRole('heading',{name:/PR #832.*DRAFT/}).waitFor();
   await page.getByText('Inspect the first failing check and patch one evidenced cause.').waitFor();
   if((await page.locator('#source').innerText())!=='PARTIAL')throw Error('Missing partial-evidence label');
+  const progress=page.getByRole('progressbar',{name:'Observed exact-head checks passed'});
+  if(await progress.getAttribute('value')!=='1'||await progress.getAttribute('max')!=='3')throw Error('Progress included stale head or nonpassing check');
+  if(!(await page.locator('#check-progress-text').innerText()).includes('1 of 3'))throw Error('Progress scope missing');
   if(!(await page.getByRole('button',{name:'07 Deploy'}).isDisabled()))throw Error('Deploy stage unlocked without receipt');
   if(!(await page.getByRole('button',{name:'08 Production proof'}).isDisabled()))throw Error('Production proof stage unlocked');
   await page.screenshot({path:resolve(output,'exact-head-fixture-1440.png'),fullPage:true});
   const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Export local handoff ↗'}).click()]);
   if(download.suggestedFilename()!=='fcr-exact-head-record.json')throw Error('Handoff artifact incorrect');
 
+  // Editing a PR number must immediately invalidate prior progress and any in-flight response.
+  await page.locator('#pr').fill('833');
+  if(await page.locator('#check-progress').isVisible() || (await page.locator('#source').innerText())!=='UNKNOWN')
+    throw Error('Editing PR number retained prior progress');
+  await page.getByRole('button',{name:'Inspect ↗'}).click();
+  for(let i=0;i<100&&deferredInspectResponses.length===0;i++)
+    await new Promise(r=>setTimeout(r,10));
+  if(deferredInspectResponses.length!==1)throw Error('PR edit race fixture was not requested');
+  await page.locator('#pr').fill('832');
+  const editedResponse=page.waitForResponse(r=>r.url().endsWith('/integration-cockpit/inspect/fcr/833'));
+  deferredInspectResponses.shift()();
+  await editedResponse;
+  await page.waitForTimeout(75);
+  if(await page.locator('#check-progress').isVisible() || (await page.locator('#source').innerText())!=='UNKNOWN')
+    throw Error('Delayed response restored progress for previous PR number');
+  await page.getByRole('button',{name:'Inspect ↗'}).click();
+  await page.getByRole('heading',{name:/PR #832.*DRAFT/}).waitFor();
+
   // Changing selection must clear the prior project's live evidence, not
   // merely conceal its check list while retaining its green-looking summary.
   await page.locator('#project').selectOption('bip');
+  if(await page.locator('#check-progress').isVisible())throw Error('Prior project progress retained');
   const unknown=await page.locator('#source').innerText();
   if(unknown!=='UNKNOWN')throw Error('Changing project leaked previous source status: '+unknown);
   const gates=await page.locator('#gates').innerText();
@@ -125,8 +158,19 @@ try{
   await page.getByRole('heading',{name:/Se’kret Bip \/ PR #44/}).waitFor();
   if((await page.locator('#identity').innerText()).includes('Founder Control Room'))
     throw Error('Bip check retained FCR identity');
-  if((await page.locator('#source').innerText())!=='PARTIAL')
-    throw Error('Bip response failed to render after stale FCR response was discarded');
+  if((await page.locator('#source').innerText())!=='STALE')
+    throw Error('Bip stale response mislabeled');
+  if(await page.locator('#check-progress-bar').isVisible())throw Error('Stale progress rendered');
+  if(!(await page.locator('#check-progress-text').innerText()).includes('UNKNOWN'))throw Error('Stale progress missing unknown label');
+  // Matching invalid base values must never turn partial evidence into a numeric bar.
+  await page.locator('#project').selectOption('fcr');
+  for(const pr of [834,835,836]){
+    await page.locator('#pr').fill(String(pr));
+    await page.getByRole('button',{name:'Inspect ↗'}).click();
+    await page.getByRole('heading',{name:new RegExp('PR #'+pr+' / DRAFT')}).waitFor();
+    if(await page.locator('#check-progress-bar').isVisible())throw Error('Invalid base identity displayed numeric progress: '+pr);
+    if(!(await page.locator('#check-progress-text').innerText()).includes('UNKNOWN'))throw Error('Invalid base identity missing unknown label: '+pr);
+  }
   const mobile=await authorized.newPage({viewport:{width:390,height:844}});
   await mobile.goto(origin+'/control-room/exact-head/',{waitUntil:'load'});
   await mobile.locator('#pr').fill('832');
