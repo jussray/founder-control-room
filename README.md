@@ -1257,3 +1257,7 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 ### FCR front-door exact runtime witness
 
 Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
+
+### Gate 0 exact-base provider authority
+
+For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.
