@@ -1463,6 +1463,7 @@
     {
       "path": ".github/workflows/ci.yml",
       "claims": [
+        "`.github/workflows/ci.yml` must run its eleven Git bootstrap jobs on `ubuntu-22.04`, matching the fixed image used for Playwright. Keep the immutable Git action, checksum verification, and fail-closed gates unchanged; the runner label is not hosted execution or release evidence.",
         "`.github/workflows/ci.yml` must invoke the immutable-SHA-pinned Git security action before the first checkout on each of its eleven checkout-bearing jobs, including the independent exact-base preflight runner before it resolves or fetches refs. Preserve the pinned source checksum and executable identity and fail closed on bootstrap failure. Source coverage is not hosted-run proof."
       ]
     },
