@@ -135,6 +135,10 @@ describe('canonical FCR main-head evidence', () => {
         evidence: ['commit:' + sha, 'repository:' + repo, 'ref:refs/heads/main'],
       }),
     }));
+    expect(f.insert).toHaveBeenNthCalledWith(4, expect.objectContaining({
+      provider: 'cloudflare',
+      metadata: expect.objectContaining({ id: 'cloudflare:deployed-version', status: 'unknown' }),
+    }));
   });
 
   it.each([

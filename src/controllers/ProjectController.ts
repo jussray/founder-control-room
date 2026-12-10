@@ -8,6 +8,7 @@
 
 import { supabase } from "../lib/supabaseClient.js";
 import type { MainReleaseProvenanceObservation, RequiredChecksObservation } from "../providers/RepositoryProvider.js";
+import { readFcrCloudflareDeployment, type FcrCloudflareDeployment } from "../proof-engine/fcrCloudflareDeployment.js";
 import { providerForProject } from "../providers/providerFactory.js";
 import type { ReconcileRequest, ReconcileResult } from "../reconciliation/types.js";
 import { BaseController } from "./base.js";
@@ -61,6 +62,7 @@ export class ProjectController extends BaseController {
           : null;
       let provenance: MainReleaseProvenanceObservation | null = null;
       let required: RequiredChecksObservation | null = null;
+      let deployed: FcrCloudflareDeployment | null = null;
       if (canonical) {
         const repo = canonical.repo.toLowerCase();
         if (project.repo_provider !== "github" || project.repo_identifier.toLowerCase() !== repo
@@ -70,9 +72,10 @@ export class ProjectController extends BaseController {
         }
         if (project.slug === "founder-control-room") {
           // A denied or incomplete provider read cannot be promoted to green.
-          [provenance, required] = await Promise.all([
+          [provenance, required, deployed] = await Promise.all([
             provider.readMainReleaseProvenance?.(project.slug, ref.commitSha).catch(() => null) ?? null,
             provider.readFcrRequiredChecks?.(project.slug, ref.commitSha).catch(() => null) ?? null,
+            readFcrCloudflareDeployment(ref.commitSha, process.env.FCR_WORKER_DEPLOYMENT_READ_TOKEN),
           ]);
         }
         const current = await provider.getRef(project.slug, "main");
@@ -180,6 +183,26 @@ export class ProjectController extends BaseController {
           },
         });
         if (proofError && proofError.code !== "23505") return this.retry("FCR required check proof persistence failed");
+      }
+
+      if (project.slug === "founder-control-room") {
+        const status = deployed?.status ?? "unknown";
+        const { error: proofError } = await supabase.from("project_events").insert({
+          project_id: project.id,
+          source_event_id: `proof:cloudflare:deployed-version:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+          event_type: "proof_signal",
+          provider: "cloudflare",
+          severity: status === "blocked" ? "warning" : "info",
+          metadata: {
+            id: "cloudflare:deployed-version",
+            provider: "cloudflare",
+            label: "FCR production Worker deployment version",
+            status,
+            evidence: [`commit:${ref.commitSha}`, ...(deployed?.references ?? [])],
+            checkedAt: observedAt,
+          },
+        });
+        if (proofError && proofError.code !== "23505") return this.retry("FCR Cloudflare deployment proof persistence failed");
       }
 
       this.log("info", "Project observation refreshed", {

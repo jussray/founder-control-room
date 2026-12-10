@@ -1268,3 +1268,7 @@ The deterministic Friend Intake remains under `/friend-intake` with separate def
 ### Exact FCR release evidence and mobile provider preflight
 
 FCR readiness must independently observe the canonical main revision, its active GitHub required-check rules and matching exact-commit check runs from the assigned GitHub App, and the exact main-push release-provenance workflow attempt. Missing, ambiguous, skipped or incomplete evidence is not a successful release. The provider delegates these read-only observations through the registered repository; it does not grant merge or deployment authority. The trusted-main mobile readiness workflow installs the declared mobile package dependencies before read-only EAS project validation, clearing the Expo robot token during installation. The existing native source and bundle checks remain required. Installing dependencies and resolving configuration alone do not prove provider access, store readiness or a production deployment.
+
+### FCR active Worker proof
+
+The FCR tracker checks the active Cloudflare Worker version separately from GitHub checks. It verifies the canonical production route and a single version at 100% traffic tagged with the exact main SHA. A missing version tag leaves deployment evidence unknown; this is not live-browser proof.

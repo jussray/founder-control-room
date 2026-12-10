@@ -161,3 +161,7 @@ assigned GitHub App and explicitly succeeded. Missing, duplicate, skipped,
 issuer-less or unavailable evidence is not green. The tracker records check
 coverage and a non-authorizing fingerprint over the rules and exact runs.
 It does not infer review approval or readiness from check coverage.
+
+### FCR active Worker proof
+
+FCR reconciliation now persists `cloudflare:deployed-version` independently. It pins the production hostname to the canonical account and Worker, compares two provider reads around the version lookup, and accepts only one 100%-active Worker version with a matching exact Git tag. An untagged version or unavailable provider read is unknown; split traffic or a known different tag blocks proof. The evidence fingerprint is non-authorizing. It does not replace public runtime or critical browser-journey proof.
