@@ -28,7 +28,7 @@ jobs:
           observed=$(git rev-parse HEAD)
           printf 'expected=%s\nobserved=%s\nscope=synthetic read-only fixtures\nprovider_history=UNKNOWN\nproduction=UNKNOWN\n' "$EXPECTED_HEAD" "$observed" > artifacts/publishing-history/scope.txt
           test "$observed" = "$EXPECTED_HEAD"
-          node --test --test-reporter=tap tools/founder-content-contracts/publishingHistory.test.mjs | tee artifacts/publishing-history/results.tap
+          node --test --test-reporter=tap tools/founder-content-contracts/publishingHistory.test.mjs tools/founder-content-contracts/publishingHistoryExport.test.mjs | tee artifacts/publishing-history/results.tap
       - name: Retain synthetic receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
