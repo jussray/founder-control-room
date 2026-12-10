@@ -2305,6 +2305,30 @@
       "claims": [
         "Friend-specific regression coverage must require real migration execution and strict post-apply proof without changing other migration preview contract semantics."
       ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "`src/providers/RepositoryProvider.ts` must keep optional required-check and main-release-provenance observations read-only, distinguish verified, blocked and unknown evidence, and never infer integration authority from an observation."
+      ]
+    },
+    {
+      "path": "src/providers/fcrRequiredChecksProof.ts",
+      "claims": [
+        "`src/providers/fcrRequiredChecksProof.ts` must require active rule contexts, assigned GitHub App identity and unique exact-SHA successful check runs; absent, duplicate or mismatched checks remain unverified and the fingerprint grants no release authority."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "`src/providers/providerFactory.ts` must delegate FCR required-check and main-provenance observations through the repository-scoped provider and return null for unsupported read methods rather than invent positive evidence."
+      ]
     }
   ]
 }
