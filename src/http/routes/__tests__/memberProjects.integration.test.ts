@@ -125,3 +125,44 @@ describe('member-owned project draft lifecycle', () => {
     expect(state.rows).toEqual([]);
   });
 });
+
+describe('member project builder context', () => {
+  const context = (cookie: string, body: Record<string, unknown> = { version: 1 }) =>
+    request(app()).post('/auth/member/projects/' + PROJECT + '/builder-context')
+      .set('Cookie', cookie).set('Origin', 'http://localhost:8787').send(body);
+
+  it('hands the builder only the signed-in owner’s selected draft and version', async () => {
+    expect((await create()).status).toBe(201);
+    const res = await context('member=A');
+    expect(res.status).toBe(200);
+    expect(res.headers['cache-control']).toBe('private, no-store');
+    expect(res.body.data.context).toEqual({ kind: 'member-project-draft', projectId: PROJECT,
+      title: 'First product', goal: 'Test one outcome', version: 1, mode: 'plan-only', executionAuthorized: false });
+    expect(state.rows[0].version).toBe(1);
+  });
+
+  it('makes other owners and missing drafts indistinguishable', async () => {
+    await create();
+    const denied = await context('member=B');
+    state.rows = [];
+    const missing = await context('member=A');
+    expect(denied.status).toBe(404);
+    expect(denied.body).toEqual(missing.body);
+  });
+
+  it('rejects stale versions and client-supplied owner or GitHub targets', async () => {
+    await create();
+    expect((await context('member=A', { version: 2 })).status).toBe(409);
+    expect((await context('member=A', { version: 1, owner_user_id: 'other' })).status).toBe(400);
+    expect((await context('member=A', { version: 1, repository: 'example/other' })).status).toBe(400);
+  });
+
+  it('keeps founder, signed-out and unpaid sessions out of member builder context', async () => {
+    await create();
+    expect((await context('')).status).toBe(401);
+    state.founder = true;
+    expect((await context('member=A')).status).toBe(403);
+    state.founder = false; state.paid = 'inactive';
+    expect((await context('member=A')).status).toBe(402);
+  });
+});

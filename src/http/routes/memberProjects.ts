@@ -85,6 +85,32 @@ memberProjectsRouter.get('/:id', async (req, res) => {
   } catch { return respondError(res, 503, 'PROJECTS_UNAVAILABLE', 'Project could not be loaded.'); }
 });
 
+// The builder receives only the selected version of a project owned by this
+// browser session. This snapshot is not a credential or execution receipt.
+memberProjectsRouter.post('/:id/builder-context', async (req, res) => {
+  if (!UUID.test(req.params.id)) return respondError(res, 404, 'NOT_FOUND', 'Project not found.');
+  const input = req.body as Record<string, unknown> | null | undefined;
+  if (!input || Array.isArray(input) || Object.keys(input).length !== 1 ||
+      !Object.hasOwn(input, 'version') || !Number.isSafeInteger(input.version) || Number(input.version) < 1) {
+    return respondError(res, 400, 'BAD_REQUEST', 'Provide only the selected project version.');
+  }
+  try {
+    const { data, error } = await supabase.from(TABLE).select('id,title,goal,version')
+      .eq('owner_user_id', identities.get(req)!.userId).eq('id', req.params.id).maybeSingle();
+    if (error) throw error;
+    if (!data) return respondError(res, 404, 'NOT_FOUND', 'Project not found.');
+    if (data.version !== input.version) {
+      return respondError(res, 409, 'PROJECT_CHANGED', 'Reload the project before using it in the builder.');
+    }
+    return respondSuccess(res, { context: {
+      kind: 'member-project-draft', projectId: data.id, title: data.title, goal: data.goal,
+      version: data.version, mode: 'plan-only', executionAuthorized: false,
+    } });
+  } catch {
+    return respondError(res, 503, 'PROJECTS_UNAVAILABLE', 'Project context could not be confirmed.');
+  }
+});
+
 memberProjectsRouter.patch('/:id', async (req, res) => {
   const input = projectInput(req.body, true);
   if (!UUID.test(req.params.id)) return respondError(res, 404, 'NOT_FOUND', 'Project not found.');

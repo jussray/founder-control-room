@@ -11,3 +11,10 @@ Saves use the displayed version to prevent overwriting concurrent edits. A stale
 Release gates remain separate: execute focused integration tests and browser proof on the final candidate; apply and inspect the migration in isolated preview; review the app-specific live Supabase schema/grants and provider source mapping; obtain the applicable exact-candidate integration and migration/deployment authority. This document describes source behavior and does not assert a live migration or production release.
 
 Rollback: revert the source increment to the prior member-only entry, leaving additive draft rows intact. No deletion or database rollback is part of this change.
+
+
+## Builder context for member-owned drafts
+
+`POST /auth/member/projects/:id/builder-context` accepts only the selected draft's numeric `version`. It resolves the draft by authenticated member ID and project ID, reuses the existing same-origin and entitlement gates, and returns the title and goal for planning. Missing and other-account drafts both return 404. A stale version on the caller's own draft returns 409.
+
+The context is private and read-only. It does not link a repo, invoke a model, or authorize an edit or deployment. Founder workspace context stays separate.
