@@ -291,3 +291,7 @@ For FCR merges, `src/http/routes/approvals.ts` must read the exact candidate's `
 ## Asset Continuity — candidate structural gate
 
 For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### Gate 0 exact-base provider authority
+
+Gate 0 in `.github/workflows/ci.yml` is an additional exact-base evidence requirement for pull-request and merge-group Required Gate results. It requires the latest successful manual Cloudflare Worker Git Authority Audit against current `main`, a non-expired matching attempt artifact, and a valid provider-readback receipt. The final gate rechecks live-main identity; the receipt cannot replace native founder authorization, independently required checks, or production proof.
