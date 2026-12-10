@@ -1,0 +1,40 @@
+name: Node Resilience Evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, test/node-resilience-proof-20261210]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  local-process-policy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Test actual FCR retry policy against local process loss
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/node-resilience
+          observed="$(git rev-parse HEAD)"
+          printf 'expected=%s\nobserved=%s\nscope=local fixture process loss and actual FCR retry decision only\nproduction=UNKNOWN\ndurable_writes=UNKNOWN\nauthorizes_merge=false\nauthorizes_deploy=false\n' "$EXPECTED_HEAD_SHA" "$observed" > artifacts/node-resilience/scope.txt
+          test "$observed" = "$EXPECTED_HEAD_SHA"
+          node --experimental-strip-types --test scripts/node-resilience-policy.node-test.mjs | tee artifacts/node-resilience/test.tap
+      - name: Preserve bounded evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: node-resilience-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/node-resilience/
+          if-no-files-found: error
+          retention-days: 30
