@@ -47,6 +47,17 @@ const server = createServer(async (req, res) => {
     if (failProjectSave) return json(res, 503, { success: false, error: { message: 'Fixture storage unavailable' } });
     let raw = ''; for await (const chunk of req) raw += chunk;
     const body = JSON.parse(raw);
+    if (req.method === 'POST' && id.endsWith('/builder-context')) {
+      const project = fixtureProjects.find(value => value.id === id.split('/')[0]);
+      if (!project) return json(res, 404, { success: false, error: { message: 'Project not found.' } });
+      if (Object.keys(body).length !== 1 || project.version !== body.version) {
+        return json(res, 409, { success: false, error: { message: 'Reload the project before using it in the builder.' } });
+      }
+      return json(res, 200, { success: true, data: { context: {
+        kind: 'member-project-draft', projectId: project.id, title: project.title, goal: project.goal,
+        version: project.version, mode: 'plan-only', executionAuthorized: false,
+      } } });
+    }
     if (req.method === 'POST') {
       const project = { id: '11111111-1111-4111-8111-111111111111', title: body.title, goal: body.goal, version: 1 };
       fixtureProjects.push(project); return json(res, 201, { success: true, data: { project } });
@@ -160,7 +171,20 @@ try {
     await member.getByText('Saved to your workspace.', { exact: true }).waitFor();
     await member.reload({ waitUntil: 'domcontentloaded' });
     await member.waitForFunction(() => document.getElementById('project-goal').value === 'Talk to one customer');
+    const planButton = member.getByRole('button', { name: 'Open planning context' });
+    const plan = member.getByRole('region', { name: 'Planning context' });
+    await planButton.click();
+    await plan.getByText('Talk to one customer', { exact: true }).waitFor();
+    fixtureProjects[0].version += 1;
+    await planButton.click();
+    await member.getByText('Reload the project before using it in the builder.', { exact: true }).waitFor();
+    if (await plan.isVisible()) throw Error('Stale project context stayed visible');
+    await member.reload({ waitUntil: 'domcontentloaded' });
+    await planButton.waitFor();
+    await planButton.click();
+    await plan.getByText('Talk to one customer', { exact: true }).waitFor();
     await member.getByLabel('What do you want to move forward?').fill('Keep this unsaved outcome');
+    if (await plan.isVisible() || !await planButton.isDisabled()) throw Error('Unsaved edits kept planning context active');
     paidAccess = 'inactive';
     await member.getByRole('button', { name: 'Save project' }).click();
     await member.getByRole('heading', { name: 'Subscription required' }).waitFor();

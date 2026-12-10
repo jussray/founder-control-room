@@ -8,6 +8,8 @@ The additive migration `20261105000000_member_projects.sql` creates `fcr_member_
 
 Saves use the displayed version to prevent overwriting concurrent edits. A stale or unavailable project produces a conflict, while failed or unconfirmed saves retain the form contents. Authentication and project responses remain private/no-store. The browser renders titles and goals as text or input values, never HTML.
 
+The member project editor can open planning context from the currently saved project version. Unsaved changes hide that context until saved; a stale version requires reloading the project. Context is rendered as text, is not retained in browser storage, and does not run a model, grant access to a repository, or authorize execution.
+
 Release gates remain separate: execute focused integration tests and browser proof on the final candidate; apply and inspect the migration in isolated preview; review the app-specific live Supabase schema/grants and provider source mapping; obtain the applicable exact-candidate integration and migration/deployment authority. This document describes source behavior and does not assert a live migration or production release.
 
 Rollback: revert the source increment to the prior member-only entry, leaving additive draft rows intact. No deletion or database rollback is part of this change.

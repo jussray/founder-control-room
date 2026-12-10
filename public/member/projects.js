@@ -8,6 +8,7 @@
   const endpoint = '/auth/member/projects';
   function lockBilling(inactive) {
     confirmed = false;
+    clearPlan();
     $('new-project').disabled = true;
     $('project-save').disabled = true;
     $('project-start').hidden = true;
@@ -53,6 +54,17 @@
   function clearResume() { const url = new URL(location.href); url.searchParams.delete('project'); history.replaceState(null, '', url); }
   function unsaved() { return !$('project-editor').hidden && ($('project-title').value !== (current?.title || '') || $('project-goal').value !== (current?.goal || '')); }
   function canLeave() { return !unsaved() || window.confirm('Leave these unsaved changes?'); }
+  function syncPlanButton() {
+    $('project-plan').hidden = !current;
+    $('project-plan').disabled = !current || !confirmed || busy || unsaved();
+  }
+  function clearPlan(message = '') {
+    $('project-plan-context').hidden = true;
+    $('project-plan-name').textContent = '';
+    $('project-plan-goal').textContent = '';
+    $('project-plan-status').textContent = message;
+    syncPlanButton();
+  }
   function edit(project) {
     current = project; $('project-editor').hidden = false;
     $('editor-title').textContent = project ? 'Move your project forward' : 'Start with one outcome';
@@ -60,26 +72,27 @@
     $('project-save').textContent = project ? 'Save project' : 'Create project'; $('project-feedback').textContent = '';
     if (project) { const url = new URL(location.href); url.searchParams.set('project', project.id); history.replaceState(null, '', url); }
     else clearResume();
+    clearPlan();
     $('project-title').focus();
   }
   async function resume(id) {
     if (busy || !confirmed || !canLeave()) return;
-    busy = true;
+    busy = true; clearPlan();
     try {
       const data = await api('/' + encodeURIComponent(id));
       if (!validProject(data.project)) throw Error('Project response was not recognized.');
       edit(data.project);
     } catch (error) { status(error.message || 'Project could not be loaded.', true); }
-    finally { busy = false; }
+    finally { busy = false; syncPlanButton(); }
   }
   async function load() {
     confirmed = false; $('new-project').disabled = true; $('project-save').disabled = true;
-    status('Loading your projects…'); $('project-list').replaceChildren();
+    clearPlan(); status('Loading your projects…'); $('project-list').replaceChildren();
     try {
       const data = await api('');
       if (!Array.isArray(data.projects) || !data.projects.every(validProject)) throw Error('Project response was not recognized.');
       confirmed = true; $('new-project').disabled = false; unlockBilling();
-      $('project-start').hidden = data.projects.length > 0;
+      syncPlanButton(); $('project-start').hidden = data.projects.length > 0;
       status(data.projects.length ? 'Choose a project to continue.' : 'No projects yet. Start with one outcome.');
       for (const project of data.projects) {
         const button = document.createElement('button'); button.type = 'button'; button.className = 'project-item';
@@ -95,14 +108,39 @@
   $('project-close').addEventListener('click', () => {
     if (busy) return;
     if (!canLeave()) return;
-    $('project-editor').hidden = true; current = null; clearResume();
+    $('project-editor').hidden = true; current = null; clearPlan(); clearResume();
   });
   $('project-retry').addEventListener('click', () => { if (!busy) void load(); });
+  $('project-form').addEventListener('input', () => {
+    clearPlan(current && unsaved() ? 'Save your changes before opening planning context.' : '');
+  });
+  $('project-plan').addEventListener('click', async () => {
+    if (!current || busy || !confirmed || unsaved()) return;
+    const selected = current;
+    busy = true; clearPlan('Checking your saved project…');
+    try {
+      const data = await api('/' + encodeURIComponent(selected.id) + '/builder-context', {
+        method: 'POST', body: JSON.stringify({ version: selected.version }),
+      });
+      const context = data?.context;
+      if (!confirmed || current !== selected || unsaved()) return;
+      if (context?.kind !== 'member-project-draft' || context.projectId !== selected.id ||
+          context.version !== selected.version || context.mode !== 'plan-only' ||
+          context.executionAuthorized !== false || typeof context.title !== 'string' ||
+          typeof context.goal !== 'string') throw Error('Planning context could not be verified.');
+      $('project-plan-name').textContent = context.title;
+      $('project-plan-goal').textContent = context.goal || 'No goal added yet.';
+      $('project-plan-context').hidden = false;
+      $('project-plan-status').textContent = 'Saved project context loaded.';
+    } catch (error) {
+      if (confirmed && current === selected && !unsaved()) clearPlan(error.message || 'Planning context could not be loaded.');
+    } finally { busy = false; syncPlanButton(); }
+  });
   $('project-form').addEventListener('submit', async event => {
     event.preventDefault(); if (busy || !confirmed) return;
     const title = $('project-title').value.trim(), goal = $('project-goal').value;
     if (!title || title.length > 120 || goal.length > 4000) { $('project-feedback').textContent = 'Enter a project name and a goal of up to 4000 characters.'; return; }
-    busy = true; $('project-save').disabled = true; $('project-feedback').textContent = 'Saving…';
+    busy = true; clearPlan(); $('project-save').disabled = true; $('project-feedback').textContent = 'Saving…';
     try {
       const data = await api(current ? '/' + current.id : '', { method: current ? 'PATCH' : 'POST',
         body: JSON.stringify({ title, goal, ...(current ? { version: current.version } : {}) }) });
@@ -116,7 +154,7 @@
       if (existing) existing.replaceWith(listButton); else $('project-list').prepend(listButton);
       $('project-start').hidden = true; status('Choose a project to continue.');
     } catch (error) { $('project-feedback').textContent = (error.message || 'Save could not be confirmed.') + ' Your changes remain in this form.'; }
-    finally { busy = false; $('project-save').disabled = !confirmed; }
+    finally { busy = false; $('project-save').disabled = !confirmed; syncPlanButton(); }
   });
   function start() { if (started || $('workspace').hidden) return; started = true; void load(); }
   window.addEventListener('beforeunload', event => { if (unsaved()) { event.preventDefault(); event.returnValue = ''; } });

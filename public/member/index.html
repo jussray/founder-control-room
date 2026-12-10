@@ -32,6 +32,13 @@
 <label for="project-goal">What do you want to move forward?</label><textarea id="project-goal" maxlength="4000" rows="6"></textarea>
 <button id="project-save" type="submit">Create project</button><button id="project-close" type="button">Back to projects</button>
 <p id="project-feedback" role="status"></p></form>
+<button id="project-plan" type="button" hidden disabled>Open planning context</button>
+<p id="project-plan-status" role="status"></p>
+<section id="project-plan-context" hidden aria-labelledby="project-plan-title">
+<h3 id="project-plan-title">Planning context</h3>
+<p><strong id="project-plan-name"></strong></p><p id="project-plan-goal"></p>
+<p>This is your saved project brief. It does not run the builder or change a repository.</p>
+</section>
 </section>
 <p id="notice" class="notice" role="status" hidden></p>
 </main></div>
