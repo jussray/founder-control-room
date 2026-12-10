@@ -7,6 +7,9 @@
  */
 
 import { supabase } from "../lib/supabaseClient.js";
+import type { MainReleaseProvenanceObservation, RequiredChecksObservation } from "../providers/RepositoryProvider.js";
+import { classifyFcrBrowserWitness, verifyFcrLiveVersion } from "../proof-engine/fcrLiveVersion.js";
+import { readFcrCloudflareDeployment, type FcrCloudflareDeployment } from "../proof-engine/fcrCloudflareDeployment.js";
 import { providerForProject } from "../providers/providerFactory.js";
 import type { ReconcileRequest, ReconcileResult } from "../reconciliation/types.js";
 import { BaseController } from "./base.js";
@@ -53,15 +56,39 @@ export class ProjectController extends BaseController {
       const live = await provider.getProject(project.slug);
       const ref = await provider.getRef(project.slug, live.defaultBranch);
       const signals = await provider.listVerificationSignals(project.slug, ref.commitSha);
-      const isBip = project.slug === "sekret-bip";
-      if (isBip) {
-        if (project.repo_identifier.toLowerCase() !== "jussray/sekret-bip"
-          || live.provider !== "github" || live.locator.toLowerCase() !== "jussray/sekret-bip"
-          || live.defaultBranch !== "main" || !/^[0-9a-f]{40}$/.test(ref.commitSha)) {
-          return this.retry("Bip launch proof requires the canonical GitHub main identity");
+      const canonical = project.slug === "sekret-bip"
+        ? { repo: "jussray/Sekret-Bip", name: "Bip" }
+        : project.slug === "founder-control-room"
+          ? { repo: "jussray/founder-control-room", name: "FCR" }
+          : null;
+      let provenance: MainReleaseProvenanceObservation | null = null;
+      let required: RequiredChecksObservation | null = null;
+      let deployed: FcrCloudflareDeployment | null = null;
+      let liveVersion: Awaited<ReturnType<typeof verifyFcrLiveVersion>> | null = null;
+      let criticalJourneys: ReturnType<typeof classifyFcrBrowserWitness> | null = null;
+      if (canonical) {
+        const repo = canonical.repo.toLowerCase();
+        if (project.repo_provider !== "github" || project.repo_identifier.toLowerCase() !== repo
+          || live.provider !== "github" || live.locator.toLowerCase() !== repo
+          || live.defaultBranch !== "main" || ref.name !== "main" || !/^[0-9a-f]{40}$/.test(ref.commitSha)) {
+          return this.retry(`${canonical.name} launch proof requires the canonical GitHub main identity`);
         }
-        const current = await provider.getRef(project.slug, live.defaultBranch);
-        if (current.commitSha !== ref.commitSha) return this.retry("Bip main moved during observation");
+        if (project.slug === "founder-control-room") {
+          // A denied or incomplete provider read cannot be promoted to green.
+          [provenance, required, deployed, liveVersion, criticalJourneys] = await Promise.all([
+            provider.readMainReleaseProvenance?.(project.slug, ref.commitSha).catch(() => null) ?? null,
+            provider.readFcrRequiredChecks?.(project.slug, ref.commitSha).catch(() => null) ?? null,
+            readFcrCloudflareDeployment(ref.commitSha, process.env.FCR_WORKER_DEPLOYMENT_READ_TOKEN),
+            (provider.readFcrBrowserWitness?.(project.slug, ref.commitSha).catch(() => null) ?? Promise.resolve(null))
+              .then(witness => verifyFcrLiveVersion(ref.commitSha, witness)),
+            (provider.readFcrBrowserWitness?.(project.slug, ref.commitSha, "critical-journeys").catch(() => null) ?? Promise.resolve(null))
+              .then(witness => classifyFcrBrowserWitness(witness)),
+          ]);
+        }
+        const current = await provider.getRef(project.slug, "main");
+        if (current.name !== "main" || current.commitSha !== ref.commitSha) {
+          return this.retry(`${canonical.name} main moved during observation`);
+        }
       }
       const observedAt = new Date().toISOString();
       const observedState = {
@@ -103,7 +130,7 @@ export class ProjectController extends BaseController {
         return this.retry(`Repository observation persistence failed: ${observationError.message}`);
       }
 
-      if (isBip) {
+      if (canonical) {
         // A canonical head observation is not a check-policy, deployment or release attestation.
         const { error: proofError } = await supabase.from("project_events").insert({
           project_id: project.id,
@@ -114,13 +141,100 @@ export class ProjectController extends BaseController {
           metadata: {
             id: "github:main-head",
             provider: "github",
-            label: "Canonical Bip main head",
+            label: `Canonical ${canonical.name} main head`,
             status: "verified",
-            evidence: [`commit:${ref.commitSha}`, "repository:jussray/Sekret-Bip", "ref:refs/heads/main"],
+            evidence: [`commit:${ref.commitSha}`, `repository:${canonical.repo}`, "ref:refs/heads/main"],
             checkedAt: observedAt,
           },
         });
-        if (proofError && proofError.code !== "23505") return this.retry("Bip head proof persistence failed");
+        if (proofError && proofError.code !== "23505") return this.retry(`${canonical.name} head proof persistence failed`);
+      }
+
+      if (project.slug === "founder-control-room") {
+        const status = provenance?.status ?? "unknown";
+        const run = provenance ? `workflow:${provenance.runId}:attempt:${provenance.attempt}` : null;
+        const { error: proofError } = await supabase.from("project_events").insert({
+          project_id: project.id,
+          source_event_id: `proof:github:release-provenance:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+          event_type: "proof_signal",
+          provider: "github",
+          severity: status === "blocked" ? "warning" : "info",
+          metadata: {
+            id: "github:release-provenance",
+            provider: "github",
+            label: "FCR main release provenance",
+            status,
+            evidence: [`commit:${ref.commitSha}`, ...(run ? [run] : []),
+              ...(provenance?.jobId ? [`job:${provenance.jobId}`] : [])],
+            checkedAt: observedAt,
+          },
+        });
+        if (proofError && proofError.code !== "23505") return this.retry("FCR release provenance persistence failed");
+      }
+
+      if (project.slug === "founder-control-room") {
+        const status = required?.status ?? "unknown";
+        const { error: proofError } = await supabase.from("project_events").insert({
+          project_id: project.id,
+          source_event_id: `proof:github:required-checks:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+          event_type: "proof_signal",
+          provider: "github",
+          severity: status === "blocked" ? "warning" : "info",
+          metadata: {
+            id: "github:required-checks",
+            provider: "github",
+            label: required ? `GitHub required checks (${required.passed}/${required.total} passed)` : "GitHub required checks unavailable",
+            status,
+            evidence: [`commit:${ref.commitSha}`, ...(required?.references ?? [])],
+            checkedAt: observedAt,
+          },
+        });
+        if (proofError && proofError.code !== "23505") return this.retry("FCR required check proof persistence failed");
+      }
+
+      if (project.slug === "founder-control-room") {
+        const status = deployed?.status ?? "unknown";
+        const { error: proofError } = await supabase.from("project_events").insert({
+          project_id: project.id,
+          source_event_id: `proof:cloudflare:deployed-version:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+          event_type: "proof_signal",
+          provider: "cloudflare",
+          severity: status === "blocked" ? "warning" : "info",
+          metadata: {
+            id: "cloudflare:deployed-version",
+            provider: "cloudflare",
+            label: "FCR production Worker deployment version",
+            status,
+            evidence: [`commit:${ref.commitSha}`, ...(deployed?.references ?? [])],
+            checkedAt: observedAt,
+          },
+        });
+        if (proofError && proofError.code !== "23505") return this.retry("FCR Cloudflare deployment proof persistence failed");
+      }
+
+      if (project.slug === "founder-control-room") {
+        for (const [id, label, proof] of [
+          ["playwright:live-version", "FCR exact production browser version", liveVersion],
+          ["playwright:critical-journeys", "FCR production founder and member journeys", criticalJourneys],
+        ] as const) {
+          const status = proof?.status ?? "unknown";
+          const { error: proofError } = await supabase.from("project_events").insert({
+            project_id: project.id,
+            source_event_id: `proof:${id}:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+            event_type: "proof_signal",
+            provider: "playwright",
+            severity: status === "blocked" ? "warning" : "info",
+            metadata: {
+              id,
+              provider: "playwright",
+              label,
+              status,
+              evidence: [`commit:${ref.commitSha}`, ...(proof?.references ?? [])],
+              checkedAt: proof?.checkedAt ?? null,
+            },
+          });
+          if (proofError && proofError.code !== "23505") return this.retry(`FCR ${id} proof persistence failed`);
+        }
       }
 
       this.log("info", "Project observation refreshed", {
