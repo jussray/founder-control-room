@@ -80,7 +80,7 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install mobile dependencies for EAS config
+      - name: Install mobile config dependencies
         working-directory: mobile
         env:
           EXPO_TOKEN: ''

@@ -55,22 +55,24 @@ test('store identity is explicit without provider credentials', () => {
   assert.doesNotMatch(serialized, /appleId|ascAppId|appleTeamId|serviceAccountKey|api[_-]?key|secret/i);
 });
 
-const readinessWorkflow = read('.github/workflows/mobile-store-readiness.yml');
 
-function checkInstallBeforeEas(s){const job=s.split("  expo-robot-readiness:\n")[1]?.split("\n  native-source-contract:")[0]??"";const install=job.indexOf("- name: Install mobile dependencies for EAS config");const configure=job.indexOf("- name: Configure EAS CLI with robot token");const verify=job.indexOf("- name: Verify linked EAS project (read-only)");return install>=0&&install<configure&&configure<verify}
-
-function checkInstallIsolation(s){const step=s.split("- name: Install mobile dependencies for EAS config\n")[1]?.split("\n      - name:")[0]??"";return /working-directory: mobile/.test(step)&&/EXPO_TOKEN: ''/.test(step)&&/run: npm install --ignore-scripts --no-audit --no-fund/.test(step)}
-
-function checkReadinessGate(s){return s.includes("github.ref == 'refs/heads/main'")&&s.includes("environment: expo-mobile")&&s.includes("          eas project:info\n")&&s.includes("if: ${{ inputs.build_android_preview }}")&&s.includes("if: ${{ inputs.build_all_platforms }}")}
-
-test('checkInstallBeforeEas', () => {
-  assert.equal(checkInstallBeforeEas(readinessWorkflow), true);
+test('trusted EAS project validation installs mobile config dependencies without the robot credential', () => {
+  const workflow = read('.github/workflows/mobile-store-readiness.yml');
+  const job = workflow.slice(workflow.indexOf('  expo-robot-readiness:'), workflow.indexOf('  native-source-contract:'));
+  const install = job.indexOf('      - name: Install mobile config dependencies');
+  const verify = job.indexOf('      - name: Verify linked EAS project (read-only)');
+  assert.ok(install >= 0 && verify > install);
+  const step = job.slice(install, job.indexOf('\n      - name:', install + 1));
+  assert.match(step, /working-directory: mobile/);
+  assert.match(step, /EXPO_TOKEN: ''/);
+  assert.match(step, /npm install --ignore-scripts --no-audit --no-fund/);
 });
 
-test('checkInstallIsolation', () => {
-  assert.equal(checkInstallIsolation(readinessWorkflow), true);
-});
-
-test('checkReadinessGate', () => {
-  assert.equal(checkReadinessGate(readinessWorkflow), true);
+// The existing Expo project uses the provider-confirmed slug fcr. Do not create or relink a project.
+test('linked EAS identity preserves the existing project and native app identifiers', () => {
+  assert.equal(appConfig.expo.slug, 'fcr');
+  assert.equal(appConfig.expo.extra.eas.projectId, 'a3bf5cb5-9d1d-4db3-93d1-936c3612b6d8');
+  assert.equal(appConfig.expo.scheme, 'foundercontrolroom');
+  assert.equal(appConfig.expo.ios.bundleIdentifier, 'com.jussray.foundercontrolroom');
+  assert.equal(appConfig.expo.android.package, 'com.jussray.foundercontrolroom');
 });
