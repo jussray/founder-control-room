@@ -165,3 +165,24 @@ describe('OpenAI project evidence agent', () => {
     expect(fetchFn).toHaveBeenCalledTimes(2);
   });
 });
+
+describe('fixed project evidence scope', () => {
+  it.each([
+    ['example/different-project', 'main'],
+    ['example/selected-project', 'different-ref'],
+  ])('does not fetch evidence outside the selected target (%s, %s)', async (repository, ref) => {
+    const providerFactory = vi.fn(() => fakeProvider());
+    const run = createProjectEvidenceAgent({
+      env: { OPENAI_API_KEY: 'test-key' },
+      providerFactory,
+      fetchFn: vi.fn(async () => new Response(JSON.stringify({
+        id: 'fixture',
+        output: [{ type: 'function_call', call_id: 'call_fixture', name: 'get_project_evidence',
+          arguments: JSON.stringify({ repository, ref, evidence_types: ['repository'] }) }],
+      }), { status: 200 })),
+    });
+    await expect(run({ goal: 'Review evidence', repository: 'example/selected-project', ref: 'main', environment: 'test' }))
+      .rejects.toMatchObject({ code: 'EVIDENCE_SCOPE_MISMATCH' });
+    expect(providerFactory).not.toHaveBeenCalled();
+  });
+});

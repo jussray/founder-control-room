@@ -467,7 +467,10 @@ export function createProjectEvidenceAgent(dependencies: ProjectEvidenceDependen
           throw new ProjectEvidenceAgentError('OpenAI tool arguments were invalid JSON', 'INVALID_TOOL_ARGUMENTS');
         }
         const request = parseEvidenceRequest(argumentsValue);
-        const receipt = await getProjectEvidence(request, { providerFactory: dependencies.providerFactory });
+        if (request.repository.toLowerCase() !== repository.toLowerCase() || request.ref !== ref) {
+          throw new ProjectEvidenceAgentError('Project evidence request left the selected repository or ref', 'EVIDENCE_SCOPE_MISMATCH');
+        }
+        const receipt = await getProjectEvidence({ ...request, repository, ref }, { providerFactory: dependencies.providerFactory });
         conversationInput.push({
           type: 'function_call_output',
           call_id: call.call_id,
