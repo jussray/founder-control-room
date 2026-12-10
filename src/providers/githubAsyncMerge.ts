@@ -151,6 +151,12 @@ export async function mergeGitHubPullRequestAsync(
     throw new Error("GitHub async merge requires a full 40-character expected head SHA");
   }
 
+  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
+  const maxPollAttempts = options.maxPollAttempts ?? DEFAULT_MAX_POLL_ATTEMPTS;
+  if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 0 || pollIntervalMs > DEFAULT_POLL_INTERVAL_MS || !Number.isSafeInteger(maxPollAttempts) || maxPollAttempts < 1 || maxPollAttempts > DEFAULT_MAX_POLL_ATTEMPTS) {
+    throw new Error("GitHub async merge polling bounds invalid; reconcile before retry");
+  }
+
   const { owner, repo } = splitRepository(options.repository);
   const client = new Octokit({
     auth: token,
@@ -202,11 +208,6 @@ export async function mergeGitHubPullRequestAsync(
     );
   }
 
-  const pollIntervalMs = options.pollIntervalMs ?? DEFAULT_POLL_INTERVAL_MS;
-  const maxPollAttempts = options.maxPollAttempts ?? DEFAULT_MAX_POLL_ATTEMPTS;
-  if (!Number.isSafeInteger(pollIntervalMs) || pollIntervalMs < 0 || pollIntervalMs > DEFAULT_POLL_INTERVAL_MS || !Number.isSafeInteger(maxPollAttempts) || maxPollAttempts < 1 || maxPollAttempts > DEFAULT_MAX_POLL_ATTEMPTS) {
-    throw new Error("GitHub async merge polling bounds invalid; reconcile before retry");
-  }
 
   for (let attempt = 0; attempt < maxPollAttempts; attempt += 1) {
     if (attempt > 0) await sleep(pollIntervalMs);
