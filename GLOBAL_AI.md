@@ -1,5 +1,7 @@
 # Founder Control Room Global AI Contract
 
+Use the fixed Ubuntu 22.04 image for the eleven Git bootstrap jobs in `.github/workflows/ci.yml`. Runner selection does not change evidence authority: only the completed exact-head checks count.
+
 ## Merge-group exact-candidate proof boundary
 
 For a GitHub `merge_group` `checks_requested` run, the canonical `.github/workflows/ci.yml` must check out and verify `github.event.merge_group.head_sha`, not reuse the ordinary pull-request head as queue proof. Its Documentation Truth, Test Discovery, and Migration Lint jobs must use `github.event.merge_group.base_sha` for the reviewed range and keep their SHA/ancestry fail-closed checks; ordinary PR events continue to resolve the live target and push events continue to use push-before. Agents must require live provider evidence that Required Gate and Playwright ran on the combined queue candidate with the correct required-check identities before claiming merge readiness. Workflow source, an auto-merge selection, or a green predecessor cannot authorize merge, deployment, or production status.
@@ -371,6 +373,10 @@ Agents must preserve the `Verify last-known canon reducer on exact head` step in
 ## FCR merge-time external peer freshness
 
 FCR's merge execution consumer must treat a moving external StoryEngine peer as a time-of-check/time-of-use invalidation. Read the exact reviewed FCR candidate's `.github/workflows/playwright.yml`, require one nonzero full SHA and canonical `refs/heads/main`, resolve the registered `jussray/StoryEngine` repository through its configured provider immediately before integration, and fail closed on missing identity, ambiguous pin, alternate ref, failed lookup, or peer mismatch. After the remote peer read, re-read both reviewed FCR base and head before `provider.integrate(...)`. A peer pin selects an evidence subject only; it never carries predecessor browser proof or grants merge, deploy, provider, secret, or production authority.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
 
 ### Gate 0 exact-base provider authority
 
