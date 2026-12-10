@@ -2309,7 +2309,8 @@
     {
       "path": "src/providers/GitHubProvider.ts",
       "claims": [
-        "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release."
+        "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release.",
+        "The existing two-membrane reconciler must remove legacy pre-merge required_deployments as owned migration debt because protected production deployment is authorized separately for exact current main after integration. The new reads do not alter those rules."
       ]
     },
     {
