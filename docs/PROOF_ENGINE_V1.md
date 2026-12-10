@@ -126,3 +126,14 @@ coverage from available runs, or certify deployments, user journeys, privacy
 or Atlassian acceptance. Independent proof producers, source validation
 and material-change notification delivery remain outstanding. No provider
 writes or authorization are granted by these signals.
+
+
+## Founder's Control Room launch evidence
+
+For the `founder-control-room` project, a passing source check alone does not establish deployment or launch readiness. The Proof Engine requires six current, independently referenced observations for one GitHub main revision:
+
+- GitHub main head, required checks, and release provenance;
+- the active Cloudflare deployment;
+- the live version and critical browser journeys, including founder sign-in and the dashboard.
+
+Existing authorized producers must supply the evidence. A missing signal stays blocked. This policy does not create a receipt, start a release, or approve a deployment.
