@@ -167,6 +167,7 @@ function localHistoricalIdentity(sha) {
 export async function auditHistoricalRecoveryBatch({
   repository, receipt, expectedTargetSha, offset = 0, limit = 25,
   evidenceReadToken = '', fetchImpl = globalThis.fetch, readIdentity = localHistoricalIdentity,
+  stopOnUnavailable = false,
 } = {}) {
   if (repository !== 'jussray/founder-control-room' || !FULL_SHA.test(String(expectedTargetSha || '')) ||
       receipt?.ok !== false || receipt.targetSha !== expectedTargetSha ||
@@ -228,13 +229,97 @@ export async function auditHistoricalRecoveryBatch({
     }
     return record;
   };
-  for (let index = 0; index < selected.length; index += concurrency) {
-    records.push(...await Promise.all(selected.slice(index, index + concurrency).map(observe)));
+  // Sweep mode must stop before issuing another provider read on unavailable evidence.
+  if (stopOnUnavailable) {
+    for (const blocker of selected) {
+      const record = await observe(blocker);
+      records.push(record);
+      if (record.classification === 'historical_evidence_unavailable') break;
+    }
+  } else {
+    for (let index = 0; index < selected.length; index += concurrency) {
+      records.push(...await Promise.all(selected.slice(index, index + concurrency).map(observe)));
+    }
   }
   const end = offset + records.length;
   return { kind: 'fcr/historical-recovery-batch@v1', targetSha: expectedTargetSha,
     terminalRatifiedTip: receipt.terminalRatifiedTip, totalBlockers: receipt.blockerCount,
     offset, limit, records, nextOffset: end < receipt.blockerCount ? end : null,
+    historicalProvenanceRelabeled: false, mergeAuthorityGranted: false,
+    deployAuthorityGranted: false };
+}
+
+// Audit multiple bounded slices of one immutable blocker receipt. Checkpoint
+// before advancing so a failed provider observation is never counted as resolved.
+export async function auditHistoricalRecoverySweep({
+  repository, receipt, expectedTargetSha, offset = 0, batchSize = 25,
+  maxRecords = 1000, evidenceReadToken = '', fetchImpl = globalThis.fetch,
+  readIdentity = localHistoricalIdentity, auditBatch = auditHistoricalRecoveryBatch,
+  checkpoint = async () => {},
+} = {}) {
+  if (repository !== 'jussray/founder-control-room' ||
+      receipt?.ok !== false || receipt.targetSha !== expectedTargetSha ||
+      !FULL_SHA.test(String(expectedTargetSha || '')) ||
+      !FULL_SHA.test(String(receipt.terminalRatifiedTip || '')) ||
+      !Array.isArray(receipt.blockers) || receipt.blockerCount !== receipt.blockers.length ||
+      receipt.blockers.some(b => !FULL_SHA.test(String(b?.successorSha || '')) ||
+        b.successorSha === receipt.terminalRatifiedTip ||
+        !['unreviewed_first_parent_successor', 'successor_pr_provenance_unavailable',
+          'ambiguous_successor_pr_provenance'].includes(b.reason)) ||
+      new Set(receipt.blockers.map(b => b.successorSha)).size !== receipt.blockerCount ||
+      !Number.isSafeInteger(offset) || offset < 0 || offset > receipt.blockerCount ||
+      !Number.isSafeInteger(batchSize) || batchSize < 1 || batchSize > 25 ||
+      !Number.isSafeInteger(maxRecords) || maxRecords < 1 || maxRecords > 1000) {
+    throw new Error('invalid historical recovery sweep');
+  }
+  const classifications = {};
+  let cursor = offset;
+  let observed = 0;
+  let stopReason = 'budget_reached';
+  while (cursor < receipt.blockerCount && observed < maxRecords) {
+    const limit = Math.min(batchSize, maxRecords - observed, receipt.blockerCount - cursor);
+    const batch = await auditBatch({ repository, receipt, expectedTargetSha,
+      offset: cursor, limit, evidenceReadToken, fetchImpl, readIdentity, stopOnUnavailable: true });
+    const length = Array.isArray(batch?.records) ? batch.records.length : 0;
+    const end = cursor + length;
+    if (batch?.targetSha !== expectedTargetSha ||
+        batch.terminalRatifiedTip !== receipt.terminalRatifiedTip ||
+        batch.totalBlockers !== receipt.blockerCount ||
+        batch.offset !== cursor || batch.limit !== limit ||
+        !Array.isArray(batch.records) || length < 1 || length > limit ||
+        (length < limit && batch.records[length - 1]?.classification !== 'historical_evidence_unavailable') ||
+        batch.nextOffset !== (end < receipt.blockerCount ? end : null) ||
+        batch.mergeAuthorityGranted !== false || batch.deployAuthorityGranted !== false ||
+        batch.historicalProvenanceRelabeled !== false ||
+        batch.records.some((record, index) =>
+          record?.sha !== receipt.blockers[cursor + index].successorSha ||
+          !['historical_evidence_unavailable', 'historical_ci_missing',
+            'historical_ci_incomplete', 'historical_ci_failed',
+            'historical_ci_passed_provenance_unproven', 'historical_ci_nonpassing'].includes(record.classification))) {
+      throw new Error('invalid historical recovery batch receipt');
+    }
+    await checkpoint(batch);
+    observed += batch.records.length;
+    for (const record of batch.records) {
+      classifications[record.classification] = (classifications[record.classification] || 0) + 1;
+    }
+    const unavailableIndex = batch.records.findIndex(record =>
+      record.classification === 'historical_evidence_unavailable');
+    if (unavailableIndex !== -1) {
+      // Earlier observations in this batch have already been checkpointed.
+      // Retry the unavailable record itself, never a later record.
+      cursor += unavailableIndex;
+      stopReason = 'evidence_unavailable';
+      break;
+    }
+    cursor = end;
+  }
+  const complete = cursor === receipt.blockerCount;
+  return { kind: 'fcr/historical-recovery-sweep@v1',
+    targetSha: expectedTargetSha, terminalRatifiedTip: receipt.terminalRatifiedTip,
+    totalBlockers: receipt.blockerCount, offset, observed, classifications,
+    nextOffset: complete ? null : cursor, complete,
+    stopReason: complete ? 'end_of_inventory' : stopReason,
     historicalProvenanceRelabeled: false, mergeAuthorityGranted: false,
     deployAuthorityGranted: false };
 }

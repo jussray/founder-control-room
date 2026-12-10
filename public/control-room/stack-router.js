@@ -169,9 +169,27 @@ if (pendingTab && ALLOWED_TABS.has(pendingTab) && !activateTab(pendingTab)) {
   }
 }
 const launchDock = document.querySelector('.launch-dock');
+function syncFriendEntryVisibility(authenticated) {
+  const flow = document.querySelector('.stack-lane[data-lane="chat"] .lane-flow');
+  if (!(flow instanceof HTMLElement)) return;
+  const existing = flow.querySelector('a[data-friend-runtime-entry]');
+  if (!authenticated) {
+    if (existing) existing.remove();
+    return;
+  }
+  if (existing) return;
+  const link = document.createElement('a');
+  link.className = 'stage';
+  link.dataset.friendRuntimeEntry = 'true';
+  link.href = '/control-room/friend.html';
+  link.innerHTML = '<small>Reflect</small>Friend';
+  flow.prepend(link);
+}
+
 function syncLaunchDockVisibility() {
   if (!(launchDock instanceof HTMLDetailsElement)) return;
   const authenticated = document.querySelector('#root .shell') instanceof HTMLElement;
+  syncFriendEntryVisibility(authenticated);
   if (!authenticated && launchDock.open) launchDock.open = false;
   launchDock.hidden = !authenticated;
   launchDock.setAttribute('aria-hidden', authenticated ? 'false' : 'true');

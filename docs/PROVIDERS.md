@@ -144,6 +144,14 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 
 Codex review proposal intake reserves the mission and its founder-attributed creation event in a single service-role transaction. An identical retry reuses the receipt without changing the requester; a missing or inconsistent receipt fails closed. This transaction grants no repair, merge, or deployment authority.
 
+### Exact FCR release evidence and mobile provider preflight
+
+FCR readiness must independently observe the canonical main revision, its active GitHub required-check rules and matching exact-commit check runs from the assigned GitHub App, and the exact main-push release-provenance workflow attempt. Missing, ambiguous, skipped or incomplete evidence is not a successful release. The provider delegates these read-only observations through the registered repository; it does not grant merge or deployment authority. The trusted-main mobile readiness workflow installs the declared mobile package dependencies before read-only EAS project validation, clearing the Expo robot token during installation. The existing native source and bundle checks remain required. Installing dependencies and resolving configuration alone do not prove provider access, store readiness or a production deployment.
+
+The production browser identity signal uses the existing manual exact-main production witness on GitHub and rereads the canonical public proxy and API. PR browser jobs, ordinary green workflow conclusions and Cloudflare traffic evidence cannot replace the exact production witness.
+
+The critical-journeys check is separate from the public exact-version witness. Its protected manual workflow tests real synthetic founder/member sessions, reloads, a pre-seeded member project and logout on one exact production revision. The tracker reads only the run and job identity, not session or account data.
+
 ## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
 
 FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
