@@ -136,8 +136,8 @@ type RegistryServer = {
   }>;
 };
 
-test.describe('Founder quartet MCP registry', () => {
-  test('serves FCR, Chief, Sol, and PromptOS with real governed remote URLs', async ({ request }) => {
+test.describe('Founder portfolio MCP registry', () => {
+  test('serves FCR, Chief, Truth Compass, Sol, and PromptOS with governed remote URLs', async ({ request }) => {
     const response = await request.get(`${baseUrl}${REGISTRY_PATH}`);
     expect(response.status()).toBe(200);
 
@@ -145,12 +145,13 @@ test.describe('Founder quartet MCP registry', () => {
       servers: Array<{ server: RegistryServer }>;
       metadata: { count: number };
     };
-    expect(payload.metadata.count).toBe(4);
+    expect(payload.metadata.count).toBe(5);
 
     const servers = payload.servers.map((entry) => entry.server);
     expect(servers.map((entry) => entry.name)).toEqual([
       'org.foundercontrolroom/fcr',
       'org.foundercontrolroom/chief',
+      'org.foundercontrolroom/truth-compass',
       'org.foundercontrolroom/sol',
       'org.foundercontrolroom/promptos',
     ]);
@@ -162,6 +163,9 @@ test.describe('Founder quartet MCP registry', () => {
     expect(byName.get('org.foundercontrolroom/chief')?.remotes[0].url).toBe(
       'https://chief-ai.mcgill-raylene.workers.dev/mcp',
     );
+    expect(byName.get('org.foundercontrolroom/truth-compass')?.remotes[0].url).toBe(
+      'https://api.foundercontrolroom.org/mcp/portfolio/truth-compass',
+    );
     expect(byName.get('org.foundercontrolroom/sol')?.remotes[0].url).toBe(
       'https://api.foundercontrolroom.org/mcp/portfolio/solcontinuity',
     );
@@ -171,6 +175,7 @@ test.describe('Founder quartet MCP registry', () => {
 
     for (const name of [
       'org.foundercontrolroom/fcr',
+      'org.foundercontrolroom/truth-compass',
       'org.foundercontrolroom/sol',
       'org.foundercontrolroom/promptos',
     ]) {

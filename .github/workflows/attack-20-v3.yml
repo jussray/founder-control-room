@@ -2,6 +2,8 @@ name: Attack-20 V3
 
 on:
   pull_request:
+    # Base retargeting changes the proof subject even when the head SHA is unchanged.
+    types: [opened, synchronize, reopened, edited]
     paths:
       - .gitignore
       - '.env*'
@@ -12,6 +14,9 @@ on:
       - security/portfolio-worker-security.json
       - src/security/attack20V3.ts
       - src/security/attack20V3.test.ts
+      - src/review/deterministicReviewWitnessPublisher.ts
+      - src/review/deterministicReviewWitnessPublisher.test.ts
+      - docs/DETERMINISTIC_REVIEW_WITNESS.md
       - src/goalfix/executionWorkflow.ts
       - src/goalfix/executionWorkflow.test.ts
       - src/goalfix/executionWorkflow.redteam.test.ts
@@ -46,6 +51,9 @@ on:
       - security/portfolio-worker-security.json
       - src/security/attack20V3.ts
       - src/security/attack20V3.test.ts
+      - src/review/deterministicReviewWitnessPublisher.ts
+      - src/review/deterministicReviewWitnessPublisher.test.ts
+      - docs/DETERMINISTIC_REVIEW_WITNESS.md
       - src/goalfix/executionWorkflow.ts
       - src/goalfix/executionWorkflow.test.ts
       - src/goalfix/executionWorkflow.redteam.test.ts

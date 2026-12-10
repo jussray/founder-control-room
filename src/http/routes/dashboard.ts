@@ -1,3 +1,4 @@
+import { collectOperations, makeReaders } from '../../operations/operationsSnapshot.js';
 /**
  * Founder dashboard — read model + manual-analysis trigger.
  *
@@ -20,10 +21,25 @@ import {
   type ProofSignal,
   type ProofStatus,
 } from '../../proof-engine/readiness.js';
+import {
+  readSyncPartyGrowthOutcome,
+  resolveSyncPartyGrowthRuntimeConfig,
+} from '../../lib/syncPartyGrowthOutcome.js';
 import { truthConsoleRouter } from './truthConsole.js';
+import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservationSummary.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
+
+// On-demand founder-only provider reads. Never treat an unavailable source as zero.
+dashboardRouter.get('/operations', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(await collectOperations(makeReaders(process.env, fetch, async () => {
+    const { data, error } = await supabase.rpc('stripe_sync_witness_v1');
+    if (error) throw new Error('Stripe witness unavailable');
+    return data;
+  })));
+});
 
 const TASKS_LIMIT = 200;
 const ACTIVITY_LIMIT = 100;
@@ -72,7 +88,7 @@ function readProofSignal(metadata: unknown): ProofSignal | null {
   const label = metadata.label;
   const evidence = metadata.evidence;
 
-  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal'].includes(String(provider))) return null;
+  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal', 'atlassian'].includes(String(provider))) return null;
   if (!['verified', 'warning', 'blocked', 'unknown'].includes(String(status))) return null;
   if (typeof label !== 'string' || !label.trim()) return null;
 
@@ -157,9 +173,11 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
   for (const event of events ?? []) {
     const signal = readProofSignal(event.metadata);
     if (!signal) continue;
-    const key = `${signal.provider}:${signal.label}`;
+    const key = ['sekret-bip', 'founder-control-room'].includes(project.slug) ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
     if (!newest.has(key)) {
-      newest.set(key, { ...signal, checkedAt: signal.checkedAt ?? event.created_at ?? null });
+      // An event's ingestion timestamp is not a verifier readback timestamp.
+      // Preserve missing verification time so the proof engine fails closed.
+      newest.set(key, signal);
     }
   }
 
@@ -167,6 +185,34 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
     project: { slug: project.slug, name: project.name },
     snapshot: buildProofEngineSnapshot(project.slug, [...newest.values()]),
   });
+});
+
+// ─── GET /dashboard/sync-party-growth ───────────────────────────────────────
+/**
+ * Founder-only, observation-only read of SYNC's first-party growth ledger.
+ *
+ * The read key remains provider-held. Each successful snapshot is bracketed by
+ * two SYNC /api/version reads so a stable URL cannot silently donate identity
+ * across a moving runtime. Product-native event counts are returned as-is;
+ * this route does not manufacture signups, returning users, referrals, or
+ * revenue semantics from room/rematch events.
+ */
+dashboardRouter.get('/sync-party-growth', async (req: FounderRequest, res) => {
+  const campaign = typeof req.query.campaign === 'string' ? req.query.campaign.trim() : '';
+  if (!campaign) return res.status(400).json({ error: 'campaign is required' });
+
+  const outcome = await readSyncPartyGrowthOutcome({
+    campaignId: campaign,
+    config: resolveSyncPartyGrowthRuntimeConfig(process.env),
+  });
+
+  res.setHeader('Cache-Control', 'no-store');
+  if (outcome.status === 'UNKNOWN') {
+    const status = outcome.reason === 'INVALID_CAMPAIGN' ? 400 : 503;
+    return res.status(status).json({ project: 'sync-party-game', outcome });
+  }
+
+  return res.status(200).json({ project: 'sync-party-game', outcome });
 });
 
 const COSTS_LIMIT = 1000;
@@ -256,3 +302,18 @@ dashboardRouter.post('/manual-analysis', async (req: FounderRequest, res) => {
 // Seven-screen truth console: founder-authenticated and backed by the existing
 // evidence/reconciliation/truth/continuity spine rather than a parallel proof system.
 dashboardRouter.use('/truth', truthConsoleRouter);
+
+// Founder-only, read-only bounded ledger summary. This is not Stripe settlement.
+dashboardRouter.get('/jusspay-observations', async (_req: FounderRequest, res) => {
+  res.set('Cache-Control','no-store');
+  const unavailable=()=>res.status(503).json({state:'unavailable',error:'receipt_ledger_unavailable'});
+  try {
+    const {data:project,error:projectError}=await supabase.from('projects').select('id').eq('slug','jusspay').eq('status','active').maybeSingle();
+    if(projectError||!project?.id)return unavailable();
+    const {data,count,error}=await supabase.from('provider_events').select('payload',{count:'exact'})
+      .eq('project_id',project.id).eq('provider','system').eq('event_type','jusspay_commerce_receipt')
+      .eq('processing_status','processed').order('received_at',{ascending:false}).order('id',{ascending:false}).limit(500);
+    if(error||!Array.isArray(data)||typeof count!=='number')return unavailable();
+    return res.json(summarizeJussPayObservations(data.map(row=>row.payload),count));
+  }catch{return unavailable();}
+});

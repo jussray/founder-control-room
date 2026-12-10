@@ -78,12 +78,17 @@ describe('live-base shell behavior against real local Git repositories', () => {
     }
 
     function run(overrides: Record<string, string> = {}) {
+      // Each invocation models a fresh Actions step output file, including negative controls.
+      writeFileSync(environmentFile, '');
       const result = spawnSync('bash', ['-c', script], {
         cwd: repository,
         encoding: 'utf8',
         timeout: 10_000,
         env: {
           ...process.env,
+          // The parent Actions runner may itself be on the pilot branch.
+          // Every fixture explicitly owns its simulated ref.
+          GITHUB_REF: 'refs/heads/main',
           EVENT_NAME: 'pull_request',
           BASE_REF: 'main',
           PUSH_BEFORE_SHA: staleBaseSha,
@@ -172,5 +177,64 @@ describe('live-base shell behavior against real local Git repositories', () => {
     it.each(['', 'not-a-sha', '0'.repeat(40)])('rejects an invalid push-before identity %s', (beforeSha) => {
       expectRejected({ EVENT_NAME: 'push', PUSH_BEFORE_SHA: beforeSha });
     });
+
+    it('uses live main only for an explicitly supported pilot push', () => {
+      const result = run({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/fix/codex-repair-review-handoff-20261203', PUSH_BEFORE_SHA: staleBaseSha });
+      expect(result.status).toBe(0);
+      const expected = script.includes('refs/heads/fix/codex-repair-review-handoff-20261203') ? baseSha : staleBaseSha;
+      expect(result.exported).toBe(`${outputName}=${expected}\n`);
+    });
+
+    it('keeps non-pilot push-before validation independent of the runner ref', () => {
+      const result = run({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/other-branch', PUSH_BEFORE_SHA: staleBaseSha });
+      expect(result.status).toBe(0);
+      expect(result.exported).toBe(`${outputName}=${staleBaseSha}\n`);
+      expectRejected({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/other-branch', PUSH_BEFORE_SHA: '0'.repeat(40) });
+    });
+
+    it('blocks a pilot push when live main has diverged', () => {
+      if (!script.includes('refs/heads/fix/codex-repair-review-handoff-20261203')) return;
+      const divergentSha = git('commit-tree', 'HEAD^{tree}', '-p', staleBaseSha, '-m', 'divergent main');
+      git('push', '--force', 'origin', `${divergentSha}:refs/heads/main`);
+      const result = expectRejected({ EVENT_NAME: 'push', GITHUB_REF: 'refs/heads/fix/codex-repair-review-handoff-20261203', PUSH_BEFORE_SHA: staleBaseSha });
+      expect(result.stderr).toContain('live base is not an ancestor');
+    });
+  });
+});
+
+
+describe('standalone Documentation Truth failure receipts', () => {
+  it('retains a blocked receipt without replacing an existing verifier report', () => {
+    const lines = documentationTruth.split('\n');
+    const start = lines.indexOf('      - name: Retain blocked receipt when verification did not finish');
+    expect(start).toBeGreaterThan(-1);
+    expect(lines[start + 1]).toBe('        if: failure()');
+    const runIndex = lines.indexOf('        run: |', start);
+    const script: string[] = [];
+    for (const line of lines.slice(runIndex + 1)) {
+      if (line && !line.startsWith('          ')) break;
+      script.push(line.slice(10));
+    }
+    const dir = mkdtempSync(join(tmpdir(), 'fcr-doc-blocked-'));
+    try {
+      const file = join(dir, 'artifacts', 'documentation-truth-report.json');
+      const head = 'a'.repeat(40);
+      const run = (sha: string) => spawnSync('bash', ['-c', script.join('\n')], {
+        cwd: dir, encoding: 'utf8', env: { ...process.env, EXPECTED_HEAD_SHA: sha },
+      });
+      expect(run(head).status).toBe(0);
+      expect(JSON.parse(readFileSync(file, 'utf8'))).toMatchObject({
+        status: 'BLOCKED', expectedHeadSha: head, verificationCompleted: false, failureCount: 1,
+      });
+      const existing = '{"status":"DRIFT","failureCount":2}';
+      writeFileSync(file, existing);
+      expect(run(head).status).toBe(0);
+      expect(readFileSync(file, 'utf8')).toBe(existing);
+      rmSync(file);
+      expect(run('invalid"head').status).toBe(0);
+      expect(JSON.parse(readFileSync(file, 'utf8')).expectedHeadSha).toBe('unknown');
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
   });
 });

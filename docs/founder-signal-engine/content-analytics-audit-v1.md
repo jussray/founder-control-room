@@ -32,7 +32,7 @@ It does **not** infer revenue, customer intent, causal lift, or publication succ
 1. Every export is a timestamped snapshot with an explicit date window.
 2. Account/page identity is explicit and is part of the ingestion receipt identity.
 3. Each source file is bound by filename, SHA-256, byte count, row count, and import provenance.
-4. Snapshot capture timestamps are strict UTC timestamps; date windows use real `YYYY-MM-DD` calendar dates.
+4. Snapshot capture timestamps must be offset-aware, calendar-valid ISO timestamps and are normalized to UTC; date windows use real `YYYY-MM-DD` calendar dates.
 5. `historical_import` and `current_export` provenance remain explicit rather than being inferred from ordering.
 6. Duplicate daily dates inside one snapshot and duplicate capture provenance hidden behind another snapshot id are rejected.
 7. When valid snapshots overlap, the latest captured observation wins for the same calendar day.
@@ -43,7 +43,7 @@ It does **not** infer revenue, customer intent, causal lift, or publication succ
 12. Audience segments are explicit data labels, with prototype-sensitive names rejected before object materialization.
 13. Historical and recent windows are compared using per-day rates so different window lengths do not distort the conclusion.
 14. Engagement concentration is calculated separately from impression concentration so broad distribution is not confused with resonance.
-15. The complete audit identity is SHA-256 hashed for deterministic evidence comparison; the outer ingestion receipt has a deterministic idempotency key bound to provenance.
+15. The complete audit identity is SHA-256 hashed for deterministic evidence comparison; the outer ingestion receipt has a deterministic idempotency key bound to account, page, normalized evidence and comparison settings, independent of presentation-only metadata and input row order.
 
 ## Normalized input
 
@@ -53,7 +53,7 @@ The CSV adapter requires these exact columns:
 snapshot_id,captured_at,window_start,window_end,import_kind,row_type,date,complete,impressions,engagements,gross_new_followers,audience_segment,audience_share
 ```
 
-The caller must also supply explicit metadata for platform, generated timestamp, account id/name, source filename, and baseline/recent comparison windows. Provider-specific spreadsheets must be normalized into this schema before ingestion; a raw provider payload is not accepted as canonical evidence.
+The caller must also supply explicit metadata for platform, generated timestamp, account id/name, page id, source filename, and baseline/recent comparison windows. Provider-specific spreadsheets must be normalized into this schema before ingestion; a raw provider payload is not accepted as canonical evidence.
 
 The adapter feeds `buildFounderContentAnalyticsAudit`, whose normalized snapshots may contain daily metrics, post-level impression/engagement totals, headline metrics, and audience segment shares.
 
@@ -61,10 +61,10 @@ The adapter feeds `buildFounderContentAnalyticsAudit`, whose normalized snapshot
 
 The returned `fcr/founder-content-analytics-csv-ingest@v1` receipt contains:
 
-- account identity;
+- account and page identity;
 - source filename, SHA-256, size, and row count;
 - snapshot ids, capture times, windows, and historical/current import provenance;
-- metric names, units, and nullability;
+- metric names, units, nullability, and explicit metric availability;
 - explicit audience segments and share deltas;
 - deterministic idempotency key;
 - the nested `fcr/founder-content-analytics-audit` artifact;

@@ -1,6 +1,6 @@
 import type { OperatorRelayRequestV1, OperatorRelayUsageV1 } from './operatorRelay.js';
 import type { OperatorRelayAdapters } from './operatorRelayDispatch.js';
-import { anthropicPlaywrightMcpAttachment } from './operatorRelayAnthropicMcp.js';
+import { anthropicPlaywrightMcpAttachment, anthropicPlaywrightMcpToolEvidenceRefs } from './operatorRelayAnthropicMcp.js';
 import {
   OperatorRelayProviderBoundaryError,
   operatorRelayAdapterFromTextProvider,
@@ -448,6 +448,7 @@ export function createServerOperatorRelayAdapters(
         return providerParsedResult('anthropic', 'Anthropic relay', () => ({
           text: anthropicText(body),
           evidenceRef: evidenceRef('anthropic', body),
+          observedToolRefs: anthropicMcp ? anthropicPlaywrightMcpToolEvidenceRefs(body) : undefined,
           usage: anthropicUsage(body),
         }));
       },
