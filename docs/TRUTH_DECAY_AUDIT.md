@@ -923,3 +923,7 @@ A previously archived 100% receipt is historical when its evidence or subject ch
 `public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
 
 `docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
+
+## Delegated authority Documentation Truth registration (PR #797)
+
+Source changes to non-test `src/authority/` policy modules and `security/delegated-agent-authority.json` are truth-sensitive capability-authority changes. Without explicit registration, an authority-policy change could incorrectly leave Documentation Truth reporting zero relevant changes. This registration requires path-bound documentation receipts and a current exact-head review while keeping the source-only delegated policy non-authorizing. Neither a founder's historic statement, source test success nor provider acceptance may replace current base/head approval or independently verified runtime outcome. This source patch does not mutate any provider ruleset, merge any PR, deploy a Worker, or activate privileged delegated execution.
