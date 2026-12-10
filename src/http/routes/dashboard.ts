@@ -173,7 +173,7 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
   for (const event of events ?? []) {
     const signal = readProofSignal(event.metadata);
     if (!signal) continue;
-    const key = project.slug === 'sekret-bip' ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
+    const key = ['sekret-bip', 'founder-control-room'].includes(project.slug) ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
     if (!newest.has(key)) {
       // An event's ingestion timestamp is not a verifier readback timestamp.
       // Preserve missing verification time so the proof engine fails closed.
