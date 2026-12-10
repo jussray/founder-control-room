@@ -51,6 +51,8 @@ const changedFiles = git('diff', '--name-only', `${baseSha}..${headSha}`)
   .filter(Boolean);
 
 const truthSensitiveRules = [
+  { domain: 'external-surface-authority', match: /^public\/\.well-known\/lovable-project-surfaces\.json$/ },
+  { domain: 'external-surface-authority', match: /^public\/\.well-known\/lovable-project-surfaces\.schema\.json$/ },
   { domain: 'merge-authority', match: /^src\/http\/routes\/approvals\.ts$/ },
   { domain: 'merge-authority', match: /^src\/review\/(?!.*\.test\.ts$)/ },
   { domain: 'repository-provider', match: /^src\/providers\/(?!__tests__\/)(?!.*\.test\.ts$)/ },
