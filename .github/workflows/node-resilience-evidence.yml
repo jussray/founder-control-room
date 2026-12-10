@@ -29,7 +29,7 @@ jobs:
           observed="$(git rev-parse HEAD)"
           printf 'expected=%s\nobserved=%s\nscope=local fixture process loss and actual FCR retry decision only\nproduction=UNKNOWN\ndurable_writes=UNKNOWN\nauthorizes_merge=false\nauthorizes_deploy=false\n' "$EXPECTED_HEAD_SHA" "$observed" > artifacts/node-resilience/scope.txt
           test "$observed" = "$EXPECTED_HEAD_SHA"
-          node --experimental-strip-types --test scripts/node-resilience-policy.node-test.mjs | tee artifacts/node-resilience/test.tap
+          node --experimental-strip-types --test --test-reporter=tap scripts/node-resilience-policy.node-test.mjs | tee artifacts/node-resilience/test.tap
       - name: Preserve bounded evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

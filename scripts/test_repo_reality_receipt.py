@@ -5,8 +5,8 @@ HEAD = 'a' * 40
 OTHER = 'b' * 40
 
 class ReceiptTests(unittest.TestCase):
-    def receipt(self, observed=HEAD, event='pull_request', missing=(), preflight='success'):
-        return build_receipt(repository='jussray/founder-control-room', event=event, expected=HEAD, observed=observed, run_id='123', attempt='2', missing=missing, preflight=preflight)
+    def receipt(self, observed=HEAD, event='pull_request', missing=(), preflight='success', node_resilience=''):
+        return build_receipt(repository='jussray/founder-control-room', event=event, expected=HEAD, observed=observed, run_id='123', attempt='2', missing=missing, preflight=preflight, node_resilience=node_resilience)
 
     def test_exact_head_verifies_identity_only(self):
         result = self.receipt()
@@ -16,6 +16,23 @@ class ReceiptTests(unittest.TestCase):
         self.assertEqual(result['checks']['runtime']['status'], 'UNKNOWN')
         self.assertFalse(result['authorizesMerge'])
         self.assertFalse(result['authorizesDeployment'])
+
+    def test_node_resilience_is_bounded_to_actual_step(self):
+        result = self.receipt(node_resilience='success')
+        self.assertEqual(result['checks']['node_resilience']['status'], 'VERIFIED')
+        self.assertEqual(result['checks']['app_tests']['status'], 'UNKNOWN')
+        self.assertEqual(result['checks']['runtime']['status'], 'UNKNOWN')
+        self.assertFalse(result['authorizesMerge'])
+        self.assertFalse(result['authorizesDeployment'])
+
+    def test_node_resilience_fails_closed(self):
+        for outcome, expected in (('failure', 'FAILED'), ('skipped', 'UNKNOWN'),
+                                  ('cancelled', 'UNKNOWN'), ('', 'UNKNOWN'),
+                                  ('unexpected', 'UNKNOWN')):
+            with self.subTest(outcome=outcome):
+                self.assertEqual(self.receipt(node_resilience=outcome)['checks']['node_resilience']['status'], expected)
+        self.assertEqual(self.receipt(observed=OTHER, node_resilience='success')['checks']['node_resilience']['status'], 'UNKNOWN')
+        self.assertEqual(self.receipt(observed=None, node_resilience='success')['checks']['node_resilience']['status'], 'UNKNOWN')
 
     def test_wrong_head_cannot_verify_evidence(self):
         result = self.receipt(observed=OTHER)

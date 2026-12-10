@@ -5,7 +5,7 @@ on:
     branches: [main]
     types: [opened, synchronize, reopened, edited, ready_for_review]
   push:
-    branches: [main]
+    branches: [main, test/node-resilience-proof-20261210]
   workflow_dispatch:
 
 permissions:
@@ -47,6 +47,17 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
       - name: Verify scoped receipt contract
         run: python3 -m unittest scripts.test_repo_reality_receipt
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Observe local node failure and FCR retry policy
+        id: node_resilience
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+          node --experimental-strip-types --test --test-reporter=tap scripts/node-resilience-policy.node-test.mjs | tee artifacts/repo-reality-node-resilience.tap
       - name: Require structured PR evidence fields (not proof of factual accuracy)
         id: evidence_preflight
         if: github.event_name == 'pull_request'
@@ -70,6 +81,7 @@ jobs:
       - name: Produce scoped Repo Reality receipt
         if: always()
         env:
+          NODE_RESILIENCE_OUTCOME: ${{ steps.node_resilience.outcome }}
           EVIDENCE_PREFLIGHT_OUTCOME: ${{ steps.evidence_preflight.outcome }}
         run: python3 -m scripts.repo_reality_receipt
       - name: Preserve scoped Repo Reality receipt
@@ -77,7 +89,9 @@ jobs:
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: repo-reality-receipt-${{ github.run_id }}-${{ github.run_attempt }}
-          path: artifacts/repo-reality-receipt.json
+          path: |
+            artifacts/repo-reality-receipt.json
+            artifacts/repo-reality-node-resilience.tap
           if-no-files-found: error
           retention-days: 30
 
