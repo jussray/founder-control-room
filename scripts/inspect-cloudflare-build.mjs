@@ -48,7 +48,27 @@ function providerMessages(body) {
 }
 
 function isNonPromotingDeployCommand(command) {
-  return /\bwrangler\s+versions\s+upload\b/i.test(String(command ?? ""));
+  const value = String(command ?? "").trim();
+  return !/[\r\n]/.test(value) &&
+    /^(?:npx\s+)?wrangler\s+versions\s+upload(?:\s+[a-z0-9._/-]+)*$/i.test(value);
+}
+
+// This describes an observed, source-bound verification-only trigger. It does
+// not change the founder's desired command or authorize provider mutation.
+function isKnownVerificationOnlyTrigger(trigger) {
+  const repo = trigger?.repo_connection;
+  return (
+    repo?.provider_type === "github" &&
+    repo?.provider_account_name === "jussray" &&
+    repo?.repo_name === "founder-control-room" &&
+    String(repo?.repo_id ?? "") === "1297073630" &&
+    trigger?.root_directory === "/" &&
+    Array.isArray(trigger?.branch_includes) &&
+    trigger.branch_includes.length === 1 &&
+    trigger.branch_includes[0] === "main" &&
+    trigger?.build_command === "npm run deploy:api:production" &&
+    trigger?.deploy_command === "node scripts/cloudflare-build-verification-only.mjs"
+  );
 }
 
 function normalizeDeployCommand(command) {
@@ -300,7 +320,8 @@ function sanitizeTrigger(trigger) {
     branchExcludes,
     buildCommand: redact(trigger?.build_command ?? "") || null,
     deployCommand: deployCommand || null,
-    nonPromotingDeployCommand: isNonPromotingDeployCommand(deployCommand),
+    nonPromotingDeployCommand:
+      isNonPromotingDeployCommand(deployCommand) || isKnownVerificationOnlyTrigger(trigger),
     canTargetProductionBranch: canTargetProductionBranch(trigger),
   };
 }

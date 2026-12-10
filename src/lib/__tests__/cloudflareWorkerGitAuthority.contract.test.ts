@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 const authorityWorkflow = readFileSync(
@@ -76,6 +77,48 @@ describe('Cloudflare Worker Git authority contract', () => {
     expect(authorityScript).toContain(
       'observedState !== "non-promoting" || desiredDeployCommandMatched',
     );
+  });
+
+  it('recognizes only the known canonical verification-only trigger without matching founder preference', () => {
+    const helpers = authorityScript.slice(
+      authorityScript.indexOf('function isNonPromotingDeployCommand('),
+      authorityScript.indexOf('async function loadAuthorityPolicy('),
+    );
+    const { isKnownVerificationOnlyTrigger, isNonPromotingDeployCommand, matchesDesiredDeployCommand } = runInNewContext(
+      helpers + '\n({ isKnownVerificationOnlyTrigger, isNonPromotingDeployCommand, matchesDesiredDeployCommand })',
+    );
+    const trigger = {
+      repo_connection: {
+        provider_type: 'github', provider_account_name: 'jussray',
+        repo_name: 'founder-control-room', repo_id: 1297073630,
+      },
+      root_directory: '/',
+      branch_includes: ['main'],
+      build_command: 'npm run deploy:api:production',
+      deploy_command: 'node scripts/cloudflare-build-verification-only.mjs',
+    };
+    expect(isKnownVerificationOnlyTrigger(trigger)).toBe(true);
+    expect(isKnownVerificationOnlyTrigger({ ...trigger, repo_connection: { ...trigger.repo_connection, repo_id: '1297073630' } })).toBe(true);
+    expect(isNonPromotingDeployCommand(authorityPolicy.currentDesiredDeployCommand)).toBe(true);
+    expect(matchesDesiredDeployCommand(trigger.deploy_command, authorityPolicy)).toBe(false);
+    const reject = [
+      { deploy_command: trigger.deploy_command + ' && echo extra' },
+      { deploy_command: trigger.deploy_command + ' && ' + authorityPolicy.currentDesiredDeployCommand },
+      { deploy_command: trigger.deploy_command + '\ntrue' },
+      { deploy_command: 'echo ' + trigger.deploy_command },
+      { build_command: trigger.build_command + ' && echo extra' },
+      { root_directory: '/nested' },
+      { branch_includes: ['main', '*'] },
+      { repo_connection: { ...trigger.repo_connection, provider_account_name: 'other' } },
+      { repo_connection: { ...trigger.repo_connection, repo_id: 1 } },
+      { repo_connection: undefined },
+    ];
+    for (const overrides of reject) {
+      const candidate = { ...trigger, ...overrides };
+      expect(isKnownVerificationOnlyTrigger(candidate)).toBe(false);
+      expect(isNonPromotingDeployCommand(candidate.deploy_command)).toBe(false);
+    }
+    expect(isNonPromotingDeployCommand(authorityPolicy.currentDesiredDeployCommand + ' && echo extra')).toBe(false);
   });
 
   it('keeps current founder preference durable but non-executing', () => {
