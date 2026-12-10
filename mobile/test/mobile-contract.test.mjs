@@ -54,3 +54,23 @@ test('store identity is explicit without provider credentials', () => {
   const serialized = `${JSON.stringify(appConfig)}\n${JSON.stringify(pkg)}`;
   assert.doesNotMatch(serialized, /appleId|ascAppId|appleTeamId|serviceAccountKey|api[_-]?key|secret/i);
 });
+
+const readinessWorkflow = read('.github/workflows/mobile-store-readiness.yml');
+
+function checkInstallBeforeEas(s){const job=s.split("  expo-robot-readiness:\n")[1]?.split("\n  native-source-contract:")[0]??"";const install=job.indexOf("- name: Install mobile dependencies for EAS config");const configure=job.indexOf("- name: Configure EAS CLI with robot token");const verify=job.indexOf("- name: Verify linked EAS project (read-only)");return install>=0&&install<configure&&configure<verify}
+
+function checkInstallIsolation(s){const step=s.split("- name: Install mobile dependencies for EAS config\n")[1]?.split("\n      - name:")[0]??"";return /working-directory: mobile/.test(step)&&/EXPO_TOKEN: ''/.test(step)&&/run: npm install --ignore-scripts --no-audit --no-fund/.test(step)}
+
+function checkReadinessGate(s){return s.includes("github.ref == 'refs/heads/main'")&&s.includes("environment: expo-mobile")&&s.includes("          eas project:info\n")&&s.includes("if: ${{ inputs.build_android_preview }}")&&s.includes("if: ${{ inputs.build_all_platforms }}")}
+
+test('checkInstallBeforeEas', () => {
+  assert.equal(checkInstallBeforeEas(readinessWorkflow), true);
+});
+
+test('checkInstallIsolation', () => {
+  assert.equal(checkInstallIsolation(readinessWorkflow), true);
+});
+
+test('checkReadinessGate', () => {
+  assert.equal(checkReadinessGate(readinessWorkflow), true);
+});
