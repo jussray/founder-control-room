@@ -15,6 +15,7 @@ import {
   observeTrustedRunForSha,
   auditHistoricalRecoveryBatch,
   auditHistoricalRecoverySweep,
+  historicalRecoveryBudget,
   observeMainReleaseProvenance,
   shouldEnforceMainReleaseProvenance,
   TERMINAL_RATIFIED_MAIN_TIP,
@@ -963,4 +964,15 @@ test('historical sweep preserves partial checkpoint and resumes at the first una
   assert.deepEqual(resumed, [OTHER, SHA]);
   assert.equal(retry.complete, true);
   assert.equal(retry.deployAuthorityGranted, false);
+});
+
+test('automatic historical diagnostics are bounded while explicit dispatch can sweep the full inventory', () => {
+  assert.equal(historicalRecoveryBudget('push'), 25);
+  assert.equal(historicalRecoveryBudget('pull_request'), 25);
+  assert.equal(historicalRecoveryBudget(undefined), 25);
+  assert.equal(historicalRecoveryBudget('workflow_dispatch'), 1000);
+  const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /RECOVERY_EVENT: \$\{\{ github\.event_name \}\}/);
+  assert.match(workflow, /maxRecords: historicalRecoveryBudget\(process\.env\.RECOVERY_EVENT\)/);
+  assert.match(workflow, /if: \$\{\{ failure\(\) && steps\.verifier\.outcome == 'failure' \}\}/);
 });

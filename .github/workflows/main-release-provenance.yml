@@ -204,12 +204,13 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           RECOVERY_OFFSET: ${{ inputs.recovery_offset || '0' }}
+          RECOVERY_EVENT: ${{ github.event_name }}
         shell: bash
         run: |
           set -euo pipefail
           node --input-type=module <<'NODE'
           import { readFileSync, writeFileSync } from 'node:fs';
-          import { auditHistoricalRecoverySweep } from './scripts/verify-production-migration-ledger.mjs';
+          import { auditHistoricalRecoverySweep, historicalRecoveryBudget } from './scripts/verify-production-migration-ledger.mjs';
           const receipt = JSON.parse(readFileSync('artifacts/main-release-provenance.json', 'utf8'));
           if (!Array.isArray(receipt.blockers)) {
             console.log('No complete historical blocker inventory available; original failure preserved.');
@@ -219,7 +220,7 @@ jobs:
             const sweep = await auditHistoricalRecoverySweep({
               repository: process.env.GITHUB_REPOSITORY, receipt,
               expectedTargetSha: process.env.TARGET_SHA, offset: Number(rawOffset),
-              batchSize: 25, maxRecords: 1000, evidenceReadToken: process.env.GH_TOKEN,
+              batchSize: 25, maxRecords: historicalRecoveryBudget(process.env.RECOVERY_EVENT), evidenceReadToken: process.env.GH_TOKEN,
               checkpoint: async batch => {
                 const file = 'artifacts/historical-recovery-batch-' + batch.offset + '.json';
                 writeFileSync(file, JSON.stringify(batch, null, 2) + '\n');

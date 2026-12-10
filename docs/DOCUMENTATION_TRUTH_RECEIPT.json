@@ -1242,7 +1242,8 @@
     {
       "path": ".github/workflows/main-release-provenance.yml",
       "claims": [
-        "The main release provenance contract must check out the exact candidate with full Git history and execute both read-only historical ratification verifiers; neither script may grant direct-main/merge/deploy authorization or skip current exact-head provenance gates."
+        "The main release provenance contract must check out the exact candidate with full Git history and execute both read-only historical ratification verifiers; neither script may grant direct-main/merge/deploy authorization or skip current exact-head provenance gates.",
+        "Automatic historical recovery diagnostics are capped at 25 records per run; explicit workflow_dispatch retains the 1000-record recovery sweep. The required release provenance decision and failed receipt remain unchanged."
       ]
     },
     {

@@ -251,6 +251,10 @@ export async function auditHistoricalRecoveryBatch({
 
 // Audit multiple bounded slices of one immutable blocker receipt. Checkpoint
 // before advancing so a failed provider observation is never counted as resolved.
+export function historicalRecoveryBudget(eventName) {
+  return eventName === 'workflow_dispatch' ? 1000 : 25;
+}
+
 export async function auditHistoricalRecoverySweep({
   repository, receipt, expectedTargetSha, offset = 0, batchSize = 25,
   maxRecords = 1000, evidenceReadToken = '', fetchImpl = globalThis.fetch,
