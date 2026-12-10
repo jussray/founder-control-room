@@ -137,3 +137,12 @@ For the `founder-control-room` project, a passing source check alone does not es
 - the live version and critical browser journeys, including founder sign-in and the dashboard.
 
 Existing authorized producers must supply the evidence. A missing signal stays blocked. This policy does not create a receipt, start a release, or approve a deployment.
+
+### FCR source observation
+
+The existing repository refresh records `github:main-head` for the canonical
+`jussray/founder-control-room` registry entry only after two matching GitHub
+reads of `main`. Repeated delivery IDs are deduplicated by the existing project
+event constraint. The founder endpoint reads that signal from the same event
+stream. It is one of six required signals, not release or runtime approval.
+The other five proofs must be observed independently.

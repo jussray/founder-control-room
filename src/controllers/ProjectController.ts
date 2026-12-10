@@ -53,15 +53,22 @@ export class ProjectController extends BaseController {
       const live = await provider.getProject(project.slug);
       const ref = await provider.getRef(project.slug, live.defaultBranch);
       const signals = await provider.listVerificationSignals(project.slug, ref.commitSha);
-      const isBip = project.slug === "sekret-bip";
-      if (isBip) {
-        if (project.repo_identifier.toLowerCase() !== "jussray/sekret-bip"
-          || live.provider !== "github" || live.locator.toLowerCase() !== "jussray/sekret-bip"
-          || live.defaultBranch !== "main" || !/^[0-9a-f]{40}$/.test(ref.commitSha)) {
-          return this.retry("Bip launch proof requires the canonical GitHub main identity");
+      const canonical = project.slug === "sekret-bip"
+        ? { repo: "jussray/Sekret-Bip", name: "Bip" }
+        : project.slug === "founder-control-room"
+          ? { repo: "jussray/founder-control-room", name: "FCR" }
+          : null;
+      if (canonical) {
+        const repo = canonical.repo.toLowerCase();
+        if (project.repo_provider !== "github" || project.repo_identifier.toLowerCase() !== repo
+          || live.provider !== "github" || live.locator.toLowerCase() !== repo
+          || live.defaultBranch !== "main" || ref.name !== "main" || !/^[0-9a-f]{40}$/.test(ref.commitSha)) {
+          return this.retry(`${canonical.name} launch proof requires the canonical GitHub main identity`);
         }
-        const current = await provider.getRef(project.slug, live.defaultBranch);
-        if (current.commitSha !== ref.commitSha) return this.retry("Bip main moved during observation");
+        const current = await provider.getRef(project.slug, "main");
+        if (current.name !== "main" || current.commitSha !== ref.commitSha) {
+          return this.retry(`${canonical.name} main moved during observation`);
+        }
       }
       const observedAt = new Date().toISOString();
       const observedState = {
@@ -103,7 +110,7 @@ export class ProjectController extends BaseController {
         return this.retry(`Repository observation persistence failed: ${observationError.message}`);
       }
 
-      if (isBip) {
+      if (canonical) {
         // A canonical head observation is not a check-policy, deployment or release attestation.
         const { error: proofError } = await supabase.from("project_events").insert({
           project_id: project.id,
@@ -114,13 +121,13 @@ export class ProjectController extends BaseController {
           metadata: {
             id: "github:main-head",
             provider: "github",
-            label: "Canonical Bip main head",
+            label: `Canonical ${canonical.name} main head`,
             status: "verified",
-            evidence: [`commit:${ref.commitSha}`, "repository:jussray/Sekret-Bip", "ref:refs/heads/main"],
+            evidence: [`commit:${ref.commitSha}`, `repository:${canonical.repo}`, "ref:refs/heads/main"],
             checkedAt: observedAt,
           },
         });
-        if (proofError && proofError.code !== "23505") return this.retry("Bip head proof persistence failed");
+        if (proofError && proofError.code !== "23505") return this.retry(`${canonical.name} head proof persistence failed`);
       }
 
       this.log("info", "Project observation refreshed", {

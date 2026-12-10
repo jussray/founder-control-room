@@ -99,3 +99,44 @@ test('a repeated transport failure stays incomplete and cannot authorize anythin
   assert.equal(result.authorizesDeployment,false);
   assert.equal(result.productionReadinessProven,false);
 });
+
+async function largeHistory(count, limits = {}) {
+  const commits = Array.from({length:count}, (_,i)=>(i+1).toString(16).padStart(40,'0'));
+  const expectedHead=commits.at(-1);
+  let calls=0;
+  const receipt=await collectHistory({repo:'example/repo',pr:7,head:expectedHead,...limits,get:async path=>{
+    calls++;
+    if(path.endsWith('/pulls/7'))return {head:{sha:expectedHead},commits:count};
+    if(path.includes('/commits?')){
+      const page=Number(path.split('page=').at(-1));
+      return commits.slice((page-1)*100,page*100).map(sha=>({sha}));
+    }
+    const sha=path.match(/head_sha=([a-f0-9]{40})/)[1];
+    return {total_count:1,workflow_runs:[{id:commits.indexOf(sha)+1,head_sha:sha,run_attempt:1,name:'CI',status:'completed',conclusion:'success'}]};
+  }});
+  return {receipt,calls};
+}
+test('long-lived 164-commit PR observes all pages without granting authority',async()=>{
+  const {receipt,calls}=await largeHistory(164);
+  assert.equal(receipt.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(receipt.commits.length,164);
+  assert.equal(receipt.commits.every(c=>c.runAttempts.length===1),true);
+  assert.equal(calls,168);
+  assert.equal(receipt.authorizesMerge,false);
+});
+test('250-commit observation cap is inclusive and overflow remains incomplete',async()=>{
+  const max=await largeHistory(250);
+  assert.equal(max.receipt.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(max.receipt.commits.length,250);
+  const over=await largeHistory(251);
+  assert.equal(over.receipt.coverage,'INCOMPLETE');
+  assert.ok(over.receipt.gaps.includes('commit_budget_exceeded'));
+  assert.equal(over.receipt.authorizesDeployment,false);
+});
+test('large history cannot hide exhausted request budget',async()=>{
+  const {receipt,calls}=await largeHistory(164,{maxRequests:10});
+  assert.equal(receipt.coverage,'INCOMPLETE');
+  assert.equal(calls,11); // includes independent final head read
+  assert.ok(receipt.gaps.some(g=>g.includes('request_budget_exceeded')));
+  assert.equal(receipt.authorizesMerge,false);
+});
