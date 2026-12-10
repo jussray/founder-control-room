@@ -88,6 +88,14 @@ export interface WorkflowJobObservation {
   steps: WorkflowStepObservation[];
 }
 
+export interface RequiredChecksObservation {
+  status: "verified" | "blocked" | "unknown";
+  passed: number;
+  failed: number;
+  total: number;
+  references: string[];
+}
+
 export interface MainReleaseProvenanceObservation {
   status: "verified" | "blocked" | "unknown";
   runId: string;
@@ -309,6 +317,9 @@ export interface RepositoryProvider {
 
   /** Resolves a branch/tag/ref to the exact commit being verified. */
   getRef(projectId: string, ref: string): Promise<RepositoryRef>;
+
+  /** Read-only exact-main checks against the active branch rules. */
+  readFcrRequiredChecks?(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null>;
 
   /** Read-only exact-main release provenance; distinct from generic check signals. */
   readMainReleaseProvenance?(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null>;

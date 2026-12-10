@@ -9,6 +9,7 @@ import type {
   Diff,
   FileEntry,
   MainReleaseProvenanceObservation,
+  RequiredChecksObservation,
   Patch,
   ProjectRepo,
   PullRequestReviewContext,
@@ -179,6 +180,11 @@ class LazyRepositoryProvider implements RepositoryProvider {
 
   async getRef(projectId: string, ref: string): Promise<RepositoryRef> {
     return (await this.delegate()).getRef(projectId, ref);
+  }
+
+  async readFcrRequiredChecks(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null> {
+    const provider = await this.delegate();
+    return provider.readFcrRequiredChecks?.(projectId, commitSha) ?? null;
   }
 
   async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {

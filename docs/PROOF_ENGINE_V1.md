@@ -152,3 +152,12 @@ main push. Its actual verifier step must pass for a positive signal. Failed
 runs remain blocked; absent, inaccessible, cancelled or skipped proof remains
 unverified. The workflow and attempt are independent of the source observation.
 This signal does not ratify history or authorize production.
+
+### FCR required checks
+
+The canonical main refresh reads active GitHub branch rules and exact-commit
+check runs. A repo check only satisfies a rule when it came from the rule's
+assigned GitHub App and explicitly succeeded. Missing, duplicate, skipped,
+issuer-less or unavailable evidence is not green. The tracker records check
+coverage and a non-authorizing fingerprint over the rules and exact runs.
+It does not infer review approval or readiness from check coverage.

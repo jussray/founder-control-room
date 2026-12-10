@@ -1,5 +1,6 @@
 import { verifyCodexRepairArtifact, type CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
 import { verifyCodexFinding, type CodexFindingSubject, type CodexFindingObservation } from '../review/codexRepairProposal.js';
+import { evaluateFcrRequiredChecks } from "./fcrRequiredChecksProof.js";
 import { Octokit } from "@octokit/rest";
 import type { RestEndpointMethodTypes } from "@octokit/rest";
 import type {
@@ -11,6 +12,7 @@ import type {
   VerificationSignalStatus,
   WorkflowAttemptObservation,
   MainReleaseProvenanceObservation,
+  RequiredChecksObservation,
   ReviewSignal,
   ReviewSignalState,
   PullRequestReviewContext,
@@ -219,6 +221,27 @@ export class GitHubProvider implements RepositoryProvider {
       this.octokit.actions.listWorkflowRunArtifacts({owner,repo,run_id:runId,per_page:100}),
     ]);
     return verifyCodexRepairArtifact(finding,runId,run.data,jobs.data,artifacts.data);
+  }
+
+  async readFcrRequiredChecks(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== "jussray/founder-control-room" ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+    const [rules, first] = await Promise.all([
+      this.octokit.repos.getBranchRules({ owner, repo, branch: "main", per_page: 100 }),
+      this.octokit.checks.listForRef({ owner, repo, ref: commitSha, filter: "latest", per_page: 100 }),
+    ]);
+    if (rules.headers.link?.includes('rel="next"') || rules.data.length >= 100) return null;
+    const expected = first.data.total_count;
+    if (!Number.isSafeInteger(expected) || expected < 0 || expected > 400) return null;
+    const checks = [...first.data.check_runs];
+    for (let page = 2; page <= Math.ceil(expected / 100); page++) {
+      const next = await this.octokit.checks.listForRef({ owner, repo, ref: commitSha, filter: "latest", per_page: 100, page });
+      if (next.data.total_count !== expected) return null;
+      checks.push(...next.data.check_runs);
+    }
+    if (checks.length !== expected || new Set(checks.map(check => check.id)).size !== expected) return null;
+    return evaluateFcrRequiredChecks(rules.data.filter(rule => rule.type === "required_status_checks"), checks, commitSha);
   }
 
   async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {

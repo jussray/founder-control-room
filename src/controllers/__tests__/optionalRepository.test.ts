@@ -103,6 +103,9 @@ describe('canonical FCR main-head evidence', () => {
       getProject: vi.fn().mockResolvedValue({ projectId: slug, name: 'FCR', provider: 'github',
         defaultBranch: 'main', locator: overrides.locator, isActive: true }),
       getRef,
+      ...(overrides.provenance ? { readFcrRequiredChecks: vi.fn().mockResolvedValue({
+        status: 'unknown', passed: 1, failed: 0, total: 2, references: ['required-check-count:1/2'],
+      }) } : {}),
       ...(overrides.provenance ? { readMainReleaseProvenance: vi.fn().mockResolvedValue({
         status: overrides.provenance, runId: '42', attempt: 2, jobId: '73',
       }) } : {}),
@@ -150,6 +153,10 @@ describe('canonical FCR main-head evidence', () => {
     expect(f.insert).toHaveBeenNthCalledWith(2, expect.objectContaining({
       metadata: expect.objectContaining({ id: 'github:release-provenance', status: 'blocked',
         evidence: ['commit:' + sha, 'workflow:42:attempt:2', 'job:73'] }),
+    }));
+    expect(f.insert).toHaveBeenNthCalledWith(3, expect.objectContaining({
+      metadata: expect.objectContaining({ id: 'github:required-checks', status: 'unknown',
+        evidence: ['commit:' + sha, 'required-check-count:1/2'] }),
     }));
   });
 

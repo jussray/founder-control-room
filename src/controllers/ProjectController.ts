@@ -7,7 +7,7 @@
  */
 
 import { supabase } from "../lib/supabaseClient.js";
-import type { MainReleaseProvenanceObservation } from "../providers/RepositoryProvider.js";
+import type { MainReleaseProvenanceObservation, RequiredChecksObservation } from "../providers/RepositoryProvider.js";
 import { providerForProject } from "../providers/providerFactory.js";
 import type { ReconcileRequest, ReconcileResult } from "../reconciliation/types.js";
 import { BaseController } from "./base.js";
@@ -60,6 +60,7 @@ export class ProjectController extends BaseController {
           ? { repo: "jussray/founder-control-room", name: "FCR" }
           : null;
       let provenance: MainReleaseProvenanceObservation | null = null;
+      let required: RequiredChecksObservation | null = null;
       if (canonical) {
         const repo = canonical.repo.toLowerCase();
         if (project.repo_provider !== "github" || project.repo_identifier.toLowerCase() !== repo
@@ -67,9 +68,12 @@ export class ProjectController extends BaseController {
           || live.defaultBranch !== "main" || ref.name !== "main" || !/^[0-9a-f]{40}$/.test(ref.commitSha)) {
           return this.retry(`${canonical.name} launch proof requires the canonical GitHub main identity`);
         }
-        if (project.slug === "founder-control-room" && provider.readMainReleaseProvenance) {
-          // Provider access loss cannot leave a previous green proof as the newest observation.
-          provenance = await provider.readMainReleaseProvenance(project.slug, ref.commitSha).catch(() => null);
+        if (project.slug === "founder-control-room") {
+          // A denied or incomplete provider read cannot be promoted to green.
+          [provenance, required] = await Promise.all([
+            provider.readMainReleaseProvenance?.(project.slug, ref.commitSha).catch(() => null) ?? null,
+            provider.readFcrRequiredChecks?.(project.slug, ref.commitSha).catch(() => null) ?? null,
+          ]);
         }
         const current = await provider.getRef(project.slug, "main");
         if (current.name !== "main" || current.commitSha !== ref.commitSha) {
@@ -156,6 +160,26 @@ export class ProjectController extends BaseController {
           },
         });
         if (proofError && proofError.code !== "23505") return this.retry("FCR release provenance persistence failed");
+      }
+
+      if (project.slug === "founder-control-room") {
+        const status = required?.status ?? "unknown";
+        const { error: proofError } = await supabase.from("project_events").insert({
+          project_id: project.id,
+          source_event_id: `proof:github:required-checks:${req.sourceEventId ?? observedAt}:${ref.commitSha}`,
+          event_type: "proof_signal",
+          provider: "github",
+          severity: status === "blocked" ? "warning" : "info",
+          metadata: {
+            id: "github:required-checks",
+            provider: "github",
+            label: required ? `GitHub required checks (${required.passed}/${required.total} passed)` : "GitHub required checks unavailable",
+            status,
+            evidence: [`commit:${ref.commitSha}`, ...(required?.references ?? [])],
+            checkedAt: observedAt,
+          },
+        });
+        if (proofError && proofError.code !== "23505") return this.retry("FCR required check proof persistence failed");
       }
 
       this.log("info", "Project observation refreshed", {
