@@ -10,6 +10,7 @@ import type {
   VerificationSignal,
   VerificationSignalStatus,
   WorkflowAttemptObservation,
+  MainReleaseProvenanceObservation,
   ReviewSignal,
   ReviewSignalState,
   PullRequestReviewContext,
@@ -218,6 +219,47 @@ export class GitHubProvider implements RepositoryProvider {
       this.octokit.actions.listWorkflowRunArtifacts({owner,repo,run_id:runId,per_page:100}),
     ]);
     return verifyCodexRepairArtifact(finding,runId,run.data,jobs.data,artifacts.data);
+  }
+
+  async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    const canonical = "jussray/founder-control-room";
+    const workflow = "main-release-provenance.yml";
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+
+    const { data } = await this.octokit.actions.listWorkflowRuns({
+      owner, repo, workflow_id: workflow, head_sha: commitSha, branch: "main", event: "push", per_page: 1,
+    });
+    const run = data.workflow_runs[0];
+    if (!run || run.head_sha !== commitSha || run.event !== "push" || run.head_branch !== "main" ||
+        run.path !== `.github/workflows/${workflow}` ||
+        run.repository?.full_name?.toLowerCase() !== canonical ||
+        run.head_repository?.full_name?.toLowerCase() !== canonical ||
+        !Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) ||
+        !run.run_attempt || run.run_attempt < 1) return null;
+    const identity = { runId: String(run.id), attempt: run.run_attempt };
+    if (run.status !== "completed" || (run.conclusion !== "success" && run.conclusion !== "failure")) {
+      return { ...identity, status: "unknown" };
+    }
+    const attempt = await this.readWorkflowAttempt(projectId, identity.runId, identity.attempt);
+    if (attempt.runId !== identity.runId || attempt.runAttempt !== identity.attempt ||
+        attempt.headSha !== commitSha || attempt.headBranch !== "main" || attempt.event !== "push" ||
+        attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
+      return { ...identity, status: "unknown" };
+    }
+    const jobs = attempt.jobs.filter(job => job.name === "Main release provenance");
+    const job = jobs.length === 1 ? jobs[0] : undefined;
+    const steps = job?.steps.filter(step => step.name === "Verify release provenance against live GitHub state");
+    const verifier = steps?.length === 1 ? steps[0] : undefined;
+    if (job?.status === "completed" && verifier?.status === "completed" &&
+        job.conclusion === "success" && verifier.conclusion === "success" && run.conclusion === "success") {
+      return { ...identity, jobId: job.id, status: "verified" };
+    }
+    if (run.conclusion === "failure") {
+      return { ...identity, ...(job?.conclusion === "failure" ? { jobId: job.id } : {}), status: "blocked" };
+    }
+    return { ...identity, status: "unknown" };
   }
 
   async readWorkflowAttempt(

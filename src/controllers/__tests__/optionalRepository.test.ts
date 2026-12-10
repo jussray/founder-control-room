@@ -91,7 +91,7 @@ describe('canonical FCR main-head evidence', () => {
   const sha = 'a'.repeat(40);
   const slug = 'founder-control-room';
   const repo = 'jussray/founder-control-room';
-  function fixture(overrides = { locator: repo, secondSha: sha, errorCode: '' }) {
+  function fixture(overrides: { locator: string; secondSha: string; errorCode: string; provenance?: 'blocked' } = { locator: repo, secondSha: sha, errorCode: '' }) {
     const insert = vi.fn().mockResolvedValue({
       error: overrides.errorCode ? { code: overrides.errorCode } : null,
     });
@@ -103,6 +103,9 @@ describe('canonical FCR main-head evidence', () => {
       getProject: vi.fn().mockResolvedValue({ projectId: slug, name: 'FCR', provider: 'github',
         defaultBranch: 'main', locator: overrides.locator, isActive: true }),
       getRef,
+      ...(overrides.provenance ? { readMainReleaseProvenance: vi.fn().mockResolvedValue({
+        status: overrides.provenance, runId: '42', attempt: 2, jobId: '73',
+      }) } : {}),
       listVerificationSignals: vi.fn().mockResolvedValue([]),
     });
     supabaseMock.from.mockImplementation((table: string) => {
@@ -121,7 +124,7 @@ describe('canonical FCR main-head evidence', () => {
     const f = fixture();
     expect((await f.run()).status).toBe('converged');
     expect(f.getRef.mock.calls).toEqual([[slug, 'main'], [slug, 'main']]);
-    expect(f.insert).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({
+    expect(f.insert).toHaveBeenNthCalledWith(1, expect.objectContaining({
       project_id: 'project-1', source_event_id: 'proof:github:main-head:delivery-1:' + sha,
       event_type: 'proof_signal',
       metadata: expect.objectContaining({
@@ -139,6 +142,15 @@ describe('canonical FCR main-head evidence', () => {
     expect((await f.run()).status).toBe('retry');
     expect(f.upsert).not.toHaveBeenCalled();
     expect(f.insert).not.toHaveBeenCalled();
+  });
+
+  it('records the failed workflow separately from the exact source observation', async () => {
+    const f = fixture({ locator: repo, secondSha: sha, errorCode: '', provenance: 'blocked' });
+    expect((await f.run()).status).toBe('converged');
+    expect(f.insert).toHaveBeenNthCalledWith(2, expect.objectContaining({
+      metadata: expect.objectContaining({ id: 'github:release-provenance', status: 'blocked',
+        evidence: ['commit:' + sha, 'workflow:42:attempt:2', 'job:73'] }),
+    }));
   });
 
   it('accepts a duplicate delivery but retries unrelated persistence errors', async () => {

@@ -8,6 +8,7 @@ import type {
   DeterministicReviewWitnessPublication,
   Diff,
   FileEntry,
+  MainReleaseProvenanceObservation,
   Patch,
   ProjectRepo,
   PullRequestReviewContext,
@@ -178,6 +179,11 @@ class LazyRepositoryProvider implements RepositoryProvider {
 
   async getRef(projectId: string, ref: string): Promise<RepositoryRef> {
     return (await this.delegate()).getRef(projectId, ref);
+  }
+
+  async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {
+    const provider = await this.delegate();
+    return provider.readMainReleaseProvenance?.(projectId, commitSha) ?? null;
   }
 
   async listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]> {

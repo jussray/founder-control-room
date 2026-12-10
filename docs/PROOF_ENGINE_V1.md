@@ -146,3 +146,9 @@ reads of `main`. Repeated delivery IDs are deduplicated by the existing project
 event constraint. The founder endpoint reads that signal from the same event
 stream. It is one of six required signals, not release or runtime approval.
 The other five proofs must be observed independently.
+
+FCR also observes the pinned release-provenance workflow for the exact canonical
+main push. Its actual verifier step must pass for a positive signal. Failed
+runs remain blocked; absent, inaccessible, cancelled or skipped proof remains
+unverified. The workflow and attempt are independent of the source observation.
+This signal does not ratify history or authorize production.

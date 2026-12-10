@@ -88,6 +88,13 @@ export interface WorkflowJobObservation {
   steps: WorkflowStepObservation[];
 }
 
+export interface MainReleaseProvenanceObservation {
+  status: "verified" | "blocked" | "unknown";
+  runId: string;
+  attempt: number;
+  jobId?: string;
+}
+
 /**
  * Exact workflow-attempt observation. It is read-only evidence, never repair,
  * retry, merge, or deployment authority. jobEvidenceComplete=false means a
@@ -302,6 +309,9 @@ export interface RepositoryProvider {
 
   /** Resolves a branch/tag/ref to the exact commit being verified. */
   getRef(projectId: string, ref: string): Promise<RepositoryRef>;
+
+  /** Read-only exact-main release provenance; distinct from generic check signals. */
+  readMainReleaseProvenance?(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null>;
 
   /** Returns provider CI/check evidence for the exact ref/commit. */
   listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]>;

@@ -155,8 +155,8 @@ describe('Bip mandatory exact-head release criteria', () => {
 const ids = ['github:main-head','github:required-checks','github:release-provenance','cloudflare:deployed-version','playwright:live-version','playwright:critical-journeys'];
 const fcrNow = new Date('2026-12-10T01:05:00Z');
 const fcrSha = 'e558ecc01c0f691207496534ff162220548f8926';
-const make = id => ({id,provider:id.split(':')[0],label:id,status:'verified',checkedAt:fcrNow.toISOString(),evidence:['commit:'+fcrSha,'receipt:fixture:'+id]});
-const check = signals => buildProofEngineSnapshot('founder-control-room',signals,fcrNow);
+const make = (id: string): ProofSignal => ({id,provider:id.split(':')[0] as ProofSignal['provider'],label:id,status:'verified',checkedAt:fcrNow.toISOString(),evidence:['commit:'+fcrSha,'receipt:fixture:'+id]});
+const check = (signals: ProofSignal[]) => buildProofEngineSnapshot('founder-control-room',signals,fcrNow);
 it('source alone cannot mark FCR ready',()=>{assert.equal(check([make(ids[0])]).status,'blocked');});
 it('all FCR criteria at one exact revision may be ready',()=>{assert.deepEqual(FCR_REQUIRED_PROOF_IDS,ids);assert.equal(check(ids.map(make)).status,'ready');});
 it('rejects API earlier than main, stale Playwright and missing provenance',()=>{const rows=ids.map(make);rows[3].evidence[0]='commit:'+'9'.repeat(40);rows[4].checkedAt='2026-12-09T20:05:00Z';rows.splice(2,1);const r=check(rows);assert.equal(r.status,'blocked');for(const k of [ids[2],ids[3],ids[4]])assert.ok(r.blockers.some(b=>b.includes(k)));});
