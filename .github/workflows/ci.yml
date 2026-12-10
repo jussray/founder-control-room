@@ -20,9 +20,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Keep Git-build jobs on the same fixed image as Playwright.
   base-preflight:
     name: Exact base preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     # Budget includes the existing fail-closed Git source bootstrap.
     timeout-minutes: 15
     outputs:
@@ -72,7 +73,7 @@ jobs:
   typecheck:
     needs: base-preflight
     name: Type check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -100,7 +101,7 @@ jobs:
   lint:
     needs: base-preflight
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -126,7 +127,7 @@ jobs:
   test:
     needs: base-preflight
     name: Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -189,7 +190,7 @@ jobs:
   e2e:
     needs: base-preflight
     name: Playwright e2e
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - name: Install upstream Git security release before checkout
@@ -238,7 +239,7 @@ jobs:
   python-tests:
     needs: base-preflight
     name: Python tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -285,7 +286,7 @@ jobs:
   rls-contract:
     needs: base-preflight
     name: RLS migration contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -319,7 +320,7 @@ jobs:
   documentation-truth:
     needs: base-preflight
     name: Documentation truth
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -390,7 +391,7 @@ jobs:
   cloudflare-bridge-authority:
     needs: base-preflight
     name: Cloudflare bridge authority contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
       - name: Install upstream Git security release before checkout
@@ -424,7 +425,7 @@ jobs:
   test-discovery:
     needs: base-preflight
     name: Test discovery ratchet
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -492,7 +493,7 @@ jobs:
   migration-lint:
     needs: base-preflight
     name: Migration lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:
       - name: Install upstream Git security release before checkout
