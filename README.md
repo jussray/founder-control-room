@@ -1272,3 +1272,5 @@ FCR readiness must independently observe the canonical main revision, its active
 ### FCR active Worker proof
 
 The FCR tracker checks the active Cloudflare Worker version separately from GitHub checks. It verifies the canonical production route and a single version at 100% traffic tagged with the exact main SHA. A missing version tag leaves deployment evidence unknown; this is not live-browser proof.
+
+The live-version proof also requires the existing exact-main production Playwright witness and current identity from both the public proxy and API. A past pass is not reused after its one-hour freshness window or a rollback.

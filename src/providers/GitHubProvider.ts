@@ -12,6 +12,7 @@ import type {
   VerificationSignalStatus,
   WorkflowAttemptObservation,
   MainReleaseProvenanceObservation,
+  FcrBrowserWitnessObservation,
   RequiredChecksObservation,
   ReviewSignal,
   ReviewSignalState,
@@ -242,6 +243,50 @@ export class GitHubProvider implements RepositoryProvider {
     }
     if (checks.length !== expected || new Set(checks.map(check => check.id)).size !== expected) return null;
     return evaluateFcrRequiredChecks(rules.data.filter(rule => rule.type === "required_status_checks"), checks, commitSha);
+  }
+
+  async readFcrBrowserWitness(projectId: string, commitSha: string): Promise<FcrBrowserWitnessObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    const canonical = "jussray/founder-control-room";
+    const workflow = "exact-sha-production-witness.yml";
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+
+    const { data } = await this.octokit.actions.listWorkflowRuns({
+      owner, repo, workflow_id: workflow, head_sha: commitSha,
+      branch: "main", event: "workflow_dispatch", per_page: 1,
+    });
+    const run = data.workflow_runs[0];
+    if (!run || run.head_sha !== commitSha || run.event !== "workflow_dispatch" || run.head_branch !== "main" ||
+        run.path !== `.github/workflows/${workflow}` ||
+        run.repository?.full_name?.toLowerCase() !== canonical ||
+        run.head_repository?.full_name?.toLowerCase() !== canonical ||
+        !Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) ||
+        !run.run_attempt || run.run_attempt < 1 || !run.run_started_at) return null;
+    const identity = { runId: String(run.id), attempt: run.run_attempt, startedAt: run.run_started_at };
+    if (run.status !== "completed" || (run.conclusion !== "success" && run.conclusion !== "failure")) {
+      return { ...identity, status: "unknown" };
+    }
+    const attempt = await this.readWorkflowAttempt(projectId, identity.runId, identity.attempt);
+    if (attempt.runId !== identity.runId || attempt.runAttempt !== identity.attempt ||
+        attempt.headSha !== commitSha || attempt.headBranch !== "main" || attempt.event !== "workflow_dispatch" ||
+        attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
+      return { ...identity, status: "unknown" };
+    }
+    const jobs = attempt.jobs.filter(job => job.name === "Read-only production exact-SHA witness");
+    const job = jobs.length === 1 ? jobs[0] : undefined;
+    if (job?.status !== "completed" || !/^[1-9][0-9]*$/.test(job.id)) return { ...identity, status: "unknown" };
+    const proved = [
+      "Bind requested release identity to current main",
+      "Prove Worker, public proxy, and browser share current-main SHA",
+    ].every(name => {
+      const steps = job.steps.filter(step => step.name === name);
+      return steps.length === 1 && steps[0].status === "completed" && steps[0].conclusion === "success";
+    });
+    if (proved && job.conclusion === "success" && run.conclusion === "success") {
+      return { ...identity, jobId: job.id, status: "verified" };
+    }
+    return { ...identity, jobId: job.id, status: run.conclusion === "failure" && job.conclusion === "failure" ? "blocked" : "unknown" };
   }
 
   async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {

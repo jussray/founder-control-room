@@ -147,3 +147,54 @@ describe('canonical main release provenance', () => {
     await expect(provider().readMainReleaseProvenance(slug, sha)).resolves.toMatchObject({ status: 'unknown' });
   });
 });
+
+describe('exact-main production browser witness', () => {
+  const sha = 'a'.repeat(40);
+  const slug = 'founder-control-room';
+  const startedAt = '2026-12-09T22:00:00Z';
+  const run = {
+    id: 42, run_attempt: 2, run_started_at: startedAt, path: '.github/workflows/exact-sha-production-witness.yml',
+    event: 'workflow_dispatch', head_branch: 'main', head_sha: sha, status: 'completed', conclusion: 'success',
+    repository: { full_name: 'jussray/founder-control-room' },
+    head_repository: { full_name: 'jussray/founder-control-room' },
+  };
+  const goodJob = {
+    id: 73, name: 'Read-only production exact-SHA witness', status: 'completed', conclusion: 'success',
+    steps: ['Bind requested release identity to current main', 'Prove Worker, public proxy, and browser share current-main SHA']
+      .map((name, i) => ({ number: i + 1, name, status: 'completed', conclusion: 'success' })),
+  };
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockRuns.mockResolvedValue({ data: { workflow_runs: [run] } });
+    mockGetAttempt.mockResolvedValue({ data: run });
+    mockListJobs.mockResolvedValue({ data: { total_count: 1, jobs: [goodJob] } });
+  });
+
+  it('requires the canonical workflow and both successful exact-attempt steps', async () => {
+    await expect(provider().readFcrBrowserWitness(slug, sha)).resolves.toEqual({
+      status: 'verified', runId: '42', attempt: 2, jobId: '73', startedAt,
+    });
+    expect(mockRuns).toHaveBeenCalledWith(expect.objectContaining({
+      workflow_id: 'exact-sha-production-witness.yml', head_sha: sha, branch: 'main', event: 'workflow_dispatch', per_page: 1,
+    }));
+  });
+
+  it.each([
+    { path: '.github/workflows/playwright.yml' },
+    { head_sha: 'b'.repeat(40) },
+    { head_repository: { full_name: 'jussray/unrelated' } },
+  ])('rejects a foreign workflow or release subject: %o', async (override) => {
+    mockRuns.mockResolvedValue({ data: { workflow_runs: [{ ...run, ...override }] } });
+    await expect(provider().readFcrBrowserWitness(slug, sha)).resolves.toBeNull();
+    expect(mockGetAttempt).not.toHaveBeenCalled();
+  });
+
+  it('rejects skipped, missing or duplicate job evidence even when workflow says success', async () => {
+    for (const jobs of [[{ ...goodJob, steps: [{ ...goodJob.steps[0], conclusion: 'skipped' }, goodJob.steps[1]] }],
+      [{ ...goodJob, steps: [goodJob.steps[0]] }], [goodJob, goodJob]]) {
+      mockListJobs.mockResolvedValue({ data: { total_count: jobs.length, jobs } });
+      expect((await provider().readFcrBrowserWitness(slug, sha))?.status).toBe('unknown');
+    }
+  });
+});

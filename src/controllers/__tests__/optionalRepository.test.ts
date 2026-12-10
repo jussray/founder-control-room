@@ -139,6 +139,10 @@ describe('canonical FCR main-head evidence', () => {
       provider: 'cloudflare',
       metadata: expect.objectContaining({ id: 'cloudflare:deployed-version', status: 'unknown' }),
     }));
+    expect(f.insert).toHaveBeenNthCalledWith(5, expect.objectContaining({
+      provider: 'playwright',
+      metadata: expect.objectContaining({ id: 'playwright:live-version', status: 'unknown', checkedAt: null }),
+    }));
   });
 
   it.each([

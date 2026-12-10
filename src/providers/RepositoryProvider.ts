@@ -96,6 +96,8 @@ export interface RequiredChecksObservation {
   references: string[];
 }
 
+export type FcrBrowserWitnessObservation = MainReleaseProvenanceObservation & { startedAt: string };
+
 export interface MainReleaseProvenanceObservation {
   status: "verified" | "blocked" | "unknown";
   runId: string;
@@ -323,6 +325,9 @@ export interface RepositoryProvider {
 
   /** Read-only exact-main release provenance; distinct from generic check signals. */
   readMainReleaseProvenance?(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null>;
+
+  /** Read-only manual production browser witness for exact current main. */
+  readFcrBrowserWitness?(projectId: string, commitSha: string): Promise<FcrBrowserWitnessObservation | null>;
 
   /** Returns provider CI/check evidence for the exact ref/commit. */
   listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]>;

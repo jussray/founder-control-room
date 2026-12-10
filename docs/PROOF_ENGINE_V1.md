@@ -165,3 +165,5 @@ It does not infer review approval or readiness from check coverage.
 ### FCR active Worker proof
 
 FCR reconciliation now persists `cloudflare:deployed-version` independently. It pins the production hostname to the canonical account and Worker, compares two provider reads around the version lookup, and accepts only one 100%-active Worker version with a matching exact Git tag. An untagged version or unavailable provider read is unknown; split traffic or a known different tag blocks proof. The evidence fingerprint is non-authorizing. It does not replace public runtime or critical browser-journey proof.
+
+The browser version observation uses the existing read-only exact-SHA production witness on main. It independently rereads both first-party version endpoints, fails closed if either does not establish the same commit, and expires on the GitHub run start time rather than refreshing old proof. It does not certify authenticated user journeys.
