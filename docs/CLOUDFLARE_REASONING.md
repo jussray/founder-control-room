@@ -437,3 +437,7 @@ Anonymous browser recovery must independently verify the public Pages `/health` 
 ## Friend provider-backed runtime — disabled by default (candidate)
 
 The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`, `FRIEND_LIVE_REQUEST_BUDGET_USD = "0"`, and `FRIEND_LIVE_DAILY_BUDGET_USD = "0"`. `FRIEND_RUNTIME_PROVIDERS` lists OpenAI, Anthropic and Perplexity; the optional Perplexity credential is a server-held secret name, not a public variable or a boot requirement. The source configuration does not authorize provider calls, spending or deployment. Separate founder approval and exact deployed runtime evidence are required before claiming activation.
+
+### FCR active Worker proof
+
+FCR deployment proof uses a dedicated optional read-only Worker credential; it never uses the Git Builds audit credential or a deployment write token. Read access must include the production custom domain, the Worker deployment list and the active version detail. A provider denial or an untagged version remains unverified and cannot clear Gate 0.

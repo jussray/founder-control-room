@@ -54,3 +54,16 @@ test('store identity is explicit without provider credentials', () => {
   const serialized = `${JSON.stringify(appConfig)}\n${JSON.stringify(pkg)}`;
   assert.doesNotMatch(serialized, /appleId|ascAppId|appleTeamId|serviceAccountKey|api[_-]?key|secret/i);
 });
+
+
+test('trusted EAS project validation installs mobile config dependencies without the robot credential', () => {
+  const workflow = read('.github/workflows/mobile-store-readiness.yml');
+  const job = workflow.slice(workflow.indexOf('  expo-robot-readiness:'), workflow.indexOf('  native-source-contract:'));
+  const install = job.indexOf('      - name: Install mobile config dependencies');
+  const verify = job.indexOf('      - name: Verify linked EAS project (read-only)');
+  assert.ok(install >= 0 && verify > install);
+  const step = job.slice(install, job.indexOf('\n      - name:', install + 1));
+  assert.match(step, /working-directory: mobile/);
+  assert.match(step, /EXPO_TOKEN: ''/);
+  assert.match(step, /npm install --no-audit --no-fund/);
+});
