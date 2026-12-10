@@ -1,0 +1,39 @@
+name: Publishing History Evidence
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main, feat/publishing-history-reconciliation-20261210]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  history-contract:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify exact-head synthetic history contract
+        run: |
+          set -euo pipefail
+          mkdir -p artifacts/publishing-history
+          observed=$(git rev-parse HEAD)
+          printf 'expected=%s\nobserved=%s\nscope=synthetic read-only fixtures\nprovider_history=UNKNOWN\nproduction=UNKNOWN\n' "$EXPECTED_HEAD" "$observed" > artifacts/publishing-history/scope.txt
+          test "$observed" = "$EXPECTED_HEAD"
+          node --test --test-reporter=tap tools/founder-content-contracts/publishingHistory.test.mjs | tee artifacts/publishing-history/results.tap
+      - name: Retain synthetic receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: publishing-history-${{ github.run_id }}-${{ github.run_attempt }}
+          path: artifacts/publishing-history/
+          if-no-files-found: error
+          retention-days: 30

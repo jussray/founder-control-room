@@ -1,0 +1,38 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {collectPublishingHistory,reconcilePublishingHistory} from './publishingHistory.mjs';
+const from='2026-01-01T00:00:00Z',to='2026-02-01T00:00:00Z',publishedAt='2026-01-05T00:00:00Z',observedAt='2026-02-02T00:00:00Z';
+const scope={owner:'synthetic-owner',provider:'export',platform:'linkedin',account:'personal'};
+const row=(s=scope,externalId='one',text='A post')=>({scope:s,externalId,text,publishedAt,observedAt,evidenceRef:'fixture/'+externalId});
+const page=(s,records,nextCursor=null)=>({scope:s,from,to,records,nextCursor});
+const scan=(s,pages,maxPages=10)=>collectPublishingHistory({scope:s,from,to,maxPages,readPage:async()=>{const p=pages.shift();if(p instanceof Error)throw p;return p;}});
+test('walks pages, deduplicates overlap, retains evidence and does not claim full coverage',async()=>{
+ const r=await scan(scope,[page(scope,[row()],'next'),page(scope,[row(),row(scope,'two')])]);
+ assert.equal(r.state,'EXHAUSTED');assert.equal(r.providerCompleteness,'UNKNOWN');assert.equal(r.pages,2);assert.equal(r.records.length,2);assert.equal(r.records[0].evidenceRef,'fixture/one');assert.equal('text' in r.records[0],false);assert.equal(r.authorizesPublication,false);
+});
+test('preserves partial records after provider failure without exposing error or cursor',async()=>{
+ const r=await scan(scope,[page(scope,[row()],'secret-cursor'),new Error('secret')]);assert.equal(r.state,'PARTIAL');assert.equal(r.records.length,1);assert.ok(!JSON.stringify(r).includes('secret'));
+});
+test('cursor cycles and page limits remain partial',async()=>{
+ const cycle=await scan(scope,[page(scope,[],'x'),page(scope,[],'x')]);assert.equal(cycle.reason,'cursor_cycle');assert.equal(cycle.state,'PARTIAL');
+ const limit=await scan(scope,[page(scope,[],'x')],1);assert.equal(limit.reason,'page_limit');
+});
+test('rejects mismatched account and out-of-range records atomically',async()=>{
+ const other={...scope,account:'company'};
+ const bad=await scan(scope,[page(scope,[row(),row(other,'two')])]);assert.equal(bad.state,'UNKNOWN');assert.equal(bad.records.length,0);
+ const out=await scan(scope,[page(scope,[{...row(),publishedAt:to}])]);assert.equal(out.state,'UNKNOWN');
+});
+test('conflicting identities are quarantined, not silently overwritten',async()=>{
+ const r=await scan(scope,[page(scope,[row(),row(scope,'one','edited')])]);assert.deepEqual(r.conflicts,['one']);assert.equal(r.records.length,0);
+});
+test('cross-platform text matches are candidates within the same owner only',async()=>{
+ const b={...scope,platform:'facebook',account:'company'},c={...b,owner:'different-owner'};
+ const result=reconcilePublishingHistory([await scan(scope,[page(scope,[row()])]),await scan(b,[page(b,[row(b,'two',' A   post ')])]),await scan(c,[page(c,[row(c,'three')])])]);
+ assert.equal(result.candidateGroups.length,1);assert.equal(result.candidateGroups[0].records.length,2);assert.equal(result.candidateGroups[0].originalAuthor,'UNKNOWN');assert.equal(result.authorizesDeletion,false);
+});
+test('same external identity across overlapping scans does not create a duplicate candidate',async()=>{
+ const a=await scan(scope,[page(scope,[row()])]);assert.equal(reconcilePublishingHistory([a,a]).candidateGroups.length,0);
+});
+test('missing terminal cursor is not empty-history proof',async()=>{
+ const r=await scan(scope,[{scope,from,to,records:[]}]);assert.equal(r.state,'UNKNOWN');assert.equal(r.providerCompleteness,'UNKNOWN');
+});

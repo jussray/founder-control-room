@@ -1,0 +1,85 @@
+import { createHash } from 'node:crypto';
+
+const LIMIT = 100;
+const ID = /^[A-Za-z0-9][A-Za-z0-9._:@/-]{0,239}$/;
+const key = (...values) => JSON.stringify(values);
+const hash = text => createHash('sha256').update(text).digest('hex');
+function id(value) {
+  if (typeof value !== 'string' || !ID.test(value)) throw new Error('invalid identity');
+  return value;
+}
+function time(value) {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(value) || !Number.isFinite(Date.parse(value))) throw new Error('invalid UTC timestamp');
+  const normalized = new Date(value).toISOString();
+  if (normalized.slice(0,19) !== value.slice(0,19)) throw new Error('invalid calendar date');
+  return normalized;
+}
+function scopeKey(s) { return key(id(s.owner),id(s.provider),id(s.platform),id(s.account)); }
+function normalizedText(value) {
+  if (typeof value !== 'string' || value.length > 100000) throw new Error('invalid text');
+  return value.normalize('NFC').replace(/\s+/gu,' ').trim();
+}
+
+/** Read-only, bounded historical observation. The reader must already be
+ * authorized by the caller for this exact owner/account. No credentials,
+ * publication authority, persistence, or provider coverage guarantees. */
+export async function collectPublishingHistory({scope,from,to,readPage,maxPages=10}) {
+  const identity = scopeKey(scope);
+  const start = time(from), end = time(to);
+  if (start >= end || !Number.isInteger(maxPages) || maxPages < 1 || maxPages > LIMIT || typeof readPage !== 'function') throw new Error('invalid scan bounds');
+  const records = new Map(), conflicts = new Set(), seen = new Set();
+  let cursor = null, pages = 0, state = 'UNKNOWN', reason = 'not_started';
+  while (pages < maxPages) {
+    let page, staged = [];
+    try {
+      page = await readPage({scope:{...scope},from:start,to:end,cursor});
+      if (scopeKey(page.scope) !== identity || time(page.from) !== start || time(page.to) !== end || !Array.isArray(page.records) || page.records.length > 1000 || !Object.hasOwn(page,'nextCursor')) throw new Error('page boundary mismatch');
+      if (page.nextCursor !== null && (typeof page.nextCursor !== 'string' || !page.nextCursor || page.nextCursor.length > 4096)) throw new Error('invalid continuation');
+      staged = page.records.map(r => {
+        if (scopeKey(r.scope) !== identity) throw new Error('record boundary mismatch');
+        const externalId = id(r.externalId), publishedAt = time(r.publishedAt), observedAt = time(r.observedAt), evidenceRef = id(r.evidenceRef);
+        if (publishedAt < start || publishedAt >= end || observedAt < publishedAt) throw new Error('record outside time boundary');
+        const normalized = normalizedText(r.text);
+        return {scope:{owner:scope.owner,provider:scope.provider,platform:scope.platform,account:scope.account},externalId,publishedAt,observedAt,evidenceRef,textHash:normalized?hash(normalized):null};
+      });
+    } catch {
+      state = pages ? 'PARTIAL' : 'UNKNOWN'; reason = 'reader_or_validation_failure'; break;
+    }
+    pages++;
+    for (const r of staged) {
+      const k = r.externalId, prior = records.get(k);
+      if (prior && (prior.textHash !== r.textHash || prior.publishedAt !== r.publishedAt)) conflicts.add(k);
+      if (!prior) records.set(k,r);
+    }
+    if (page.nextCursor === null) { state='EXHAUSTED'; reason='reader_returned_terminal_page'; break; }
+    if (seen.has(page.nextCursor)) { state='PARTIAL'; reason='cursor_cycle'; break; }
+    seen.add(page.nextCursor); cursor=page.nextCursor;
+    state='PARTIAL'; reason='page_limit';
+  }
+  return {contract:'fcr/publishing-history-observation@v1',scope:{owner:scope.owner,provider:scope.provider,platform:scope.platform,account:scope.account},from:start,to:end,pages,state,reason,providerCompleteness:'UNKNOWN',records:[...records.values()].filter(r=>!conflicts.has(r.externalId)),conflicts:[...conflicts],authorizesPublication:false};
+}
+
+/** Exact normalized text matches are candidates, not duplicate declarations
+ * or original-author attribution. Never group across owner boundaries. */
+export function reconcilePublishingHistory(scans) {
+  if (!Array.isArray(scans) || scans.length > LIMIT) throw new Error('invalid scan collection');
+  const rows = new Map(), conflicting = new Set(), groups = new Map();
+  for (const scan of scans) {
+    const scope = scopeKey(scan.scope);
+    if (scan.contract !== 'fcr/publishing-history-observation@v1' || !Array.isArray(scan.records) || !Array.isArray(scan.conflicts)) throw new Error('invalid scan');
+    for (const externalId of scan.conflicts) conflicting.add(key(scope,id(externalId)));
+    for (const r of scan.records) {
+      if (scopeKey(r.scope)!==scope) throw new Error('record scope mismatch');
+      const k=key(scope,id(r.externalId)), prior=rows.get(k);
+      if (prior && (prior.textHash!==r.textHash || prior.publishedAt!==r.publishedAt)) conflicting.add(k);
+      if (!prior) rows.set(k,r);
+    }
+  }
+  for (const [k,r] of rows) {
+    if (conflicting.has(k) || !r.textHash) continue;
+    if (!/^[a-f0-9]{64}$/.test(r.textHash)) throw new Error('invalid text hash');
+    const g=key(r.scope.owner,r.textHash);
+    const list=groups.get(g)??[];list.push({scope:r.scope,externalId:r.externalId,evidenceRef:r.evidenceRef});groups.set(g,list);
+  }
+  return {contract:'fcr/publishing-history-reconciliation@v1',candidateGroups:[...groups.values()].filter(g=>g.length>1).map(records=>({classification:'EXACT_TEXT_MATCH_CANDIDATE',records,originalAuthor:'UNKNOWN'})),conflictCount:conflicting.size,coverage:scans.map(s=>({scope:s.scope,from:s.from,to:s.to,pages:s.pages,state:s.state,reason:s.reason,providerCompleteness:'UNKNOWN'})),authorizesPublication:false,authorizesDeletion:false};
+}
