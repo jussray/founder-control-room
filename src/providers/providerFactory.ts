@@ -10,6 +10,7 @@ import type {
   FileEntry,
   MainReleaseProvenanceObservation,
   FcrBrowserWitnessObservation,
+  FcrBrowserWitnessKind,
   RequiredChecksObservation,
   Patch,
   ProjectRepo,
@@ -188,9 +189,9 @@ class LazyRepositoryProvider implements RepositoryProvider {
     return provider.readFcrRequiredChecks?.(projectId, commitSha) ?? null;
   }
 
-  async readFcrBrowserWitness(projectId: string, commitSha: string): Promise<FcrBrowserWitnessObservation | null> {
+  async readFcrBrowserWitness(projectId: string, commitSha: string, kind?: FcrBrowserWitnessKind): Promise<FcrBrowserWitnessObservation | null> {
     const provider = await this.delegate();
-    return provider.readFcrBrowserWitness?.(projectId, commitSha) ?? null;
+    return provider.readFcrBrowserWitness?.(projectId, commitSha, kind) ?? null;
   }
 
   async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {

@@ -143,6 +143,10 @@ describe('canonical FCR main-head evidence', () => {
       provider: 'playwright',
       metadata: expect.objectContaining({ id: 'playwright:live-version', status: 'unknown', checkedAt: null }),
     }));
+    expect(f.insert).toHaveBeenNthCalledWith(6, expect.objectContaining({
+      provider: 'playwright',
+      metadata: expect.objectContaining({ id: 'playwright:critical-journeys', status: 'unknown', checkedAt: null }),
+    }));
   });
 
   it.each([

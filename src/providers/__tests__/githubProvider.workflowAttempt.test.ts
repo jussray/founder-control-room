@@ -198,3 +198,39 @@ describe('exact-main production browser witness', () => {
     }
   });
 });
+
+describe('critical production journey evidence', () => {
+  const sha = 'a'.repeat(40);
+  const slug = 'founder-control-room';
+  const run = {
+    id: 42, run_attempt: 1, run_started_at: '2026-12-09T22:00:00Z',
+    path: '.github/workflows/exact-sha-production-journeys.yml', event: 'workflow_dispatch',
+    head_branch: 'main', head_sha: sha, status: 'completed', conclusion: 'success',
+    repository: { full_name: 'jussray/founder-control-room' },
+    head_repository: { full_name: 'jussray/founder-control-room' },
+  };
+  const steps = ['Bind production journey to current main', 'Verify production founder and member journeys',
+    'Confirm exact main after production browser']
+    .map((name, i) => ({ name, number: i + 1, status: 'completed', conclusion: 'success' }));
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    mockRuns.mockResolvedValue({ data: { workflow_runs: [run] } });
+    mockGetAttempt.mockResolvedValue({ data: run });
+  });
+  it('requires all production authentication and exact-main witness steps', async () => {
+    mockListJobs.mockResolvedValue({ data: { total_count: 1, jobs: [{
+      id: 73, name: 'Production critical browser journeys', status: 'completed', conclusion: 'success', steps,
+    }] } });
+    expect((await provider().readFcrBrowserWitness(slug, sha, 'critical-journeys'))?.status).toBe('verified');
+    expect(mockRuns).toHaveBeenCalledWith(expect.objectContaining({ workflow_id: 'exact-sha-production-journeys.yml' }));
+  });
+  it('cannot count a partial journey run or public browser result', async () => {
+    mockListJobs.mockResolvedValue({ data: { total_count: 1, jobs: [{
+      id: 73, name: 'Production critical browser journeys', status: 'completed', conclusion: 'success', steps: steps.slice(0, 2),
+    }] } });
+    expect((await provider().readFcrBrowserWitness(slug, sha, 'critical-journeys'))?.status).toBe('unknown');
+    mockRuns.mockResolvedValue({ data: { workflow_runs: [{ ...run, path: '.github/workflows/exact-sha-production-witness.yml' }] } });
+    expect(await provider().readFcrBrowserWitness(slug, sha, 'critical-journeys')).toBeNull();
+  });
+});

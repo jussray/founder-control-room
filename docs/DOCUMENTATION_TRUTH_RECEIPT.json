@@ -2312,14 +2312,16 @@
       "claims": [
         "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release.",
         "The existing two-membrane reconciler must remove legacy pre-merge required_deployments as owned migration debt because protected production deployment is authorized separately for exact current main after integration. The new reads do not alter those rules.",
-        "`src/providers/GitHubProvider.ts` must bind the production browser proof to the existing manual exact-main workflow, the selected GitHub run attempt, and successful identity and browser steps in the same job. Generic PR Playwright cannot supply this evidence."
+        "`src/providers/GitHubProvider.ts` must bind the production browser proof to the existing manual exact-main workflow, the selected GitHub run attempt, and successful identity and browser steps in the same job. Generic PR Playwright cannot supply this evidence.",
+        "`src/providers/GitHubProvider.ts` must recognize critical journeys only from the separate exact-main production workflow, including main verification before and after the actual authenticated test step. A public browser pass cannot satisfy critical journeys."
       ]
     },
     {
       "path": "src/providers/RepositoryProvider.ts",
       "claims": [
         "`src/providers/RepositoryProvider.ts` must keep optional required-check and main-release-provenance observations read-only, distinguish verified, blocked and unknown evidence, and never infer integration authority from an observation.",
-        "`src/providers/RepositoryProvider.ts` must expose the production browser witness as an optional read returning the original run time and exact attempt identity; freshness and public endpoint checks remain separate."
+        "`src/providers/RepositoryProvider.ts` must expose the production browser witness as an optional read returning the original run time and exact attempt identity; freshness and public endpoint checks remain separate.",
+        "`src/providers/RepositoryProvider.ts` must distinguish the critical production journeys selector from the public version witness without widening access or returning authenticated user data."
       ]
     },
     {
@@ -2332,7 +2334,8 @@
       "path": "src/providers/providerFactory.ts",
       "claims": [
         "`src/providers/providerFactory.ts` must delegate FCR required-check and main-provenance observations through the repository-scoped provider and return null for unsupported read methods rather than invent positive evidence.",
-        "`src/providers/providerFactory.ts` must delegate the exact-main production browser witness only through the selected registered repository provider and leave the signal unavailable if unsupported."
+        "`src/providers/providerFactory.ts` must delegate the exact-main production browser witness only through the selected registered repository provider and leave the signal unavailable if unsupported.",
+        "`src/providers/providerFactory.ts` must pass the critical journeys selector unchanged to the registered provider without granting new write or release authority."
       ]
     }
   ]

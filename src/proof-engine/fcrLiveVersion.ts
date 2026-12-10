@@ -6,16 +6,26 @@ const canonicalUrls = ['https://api.foundercontrolroom.org/version', 'https://fo
 const fullSha = /^[a-f0-9]{40}$/;
 const proofAgeMs = 60 * 60 * 1000;
 
-export async function verifyFcrLiveVersion(
-  expectedSha: string, witness: FcrBrowserWitnessObservation | null, now = Date.now(), fetcher = fetch,
-): Promise<{ status: 'verified' | 'blocked' | 'unknown'; references: string[]; checkedAt: string | null }> {
-  const empty = { status: 'unknown' as const, references: [], checkedAt: null };
-  if (!witness || !fullSha.test(expectedSha) || witness.status === 'unknown') return empty;
+const emptyWitness = { status: 'unknown' as const, references: [] as string[], checkedAt: null };
+
+export function classifyFcrBrowserWitness(
+  witness: FcrBrowserWitnessObservation | null, now = Date.now(),
+): { status: 'verified' | 'blocked' | 'unknown'; references: string[]; checkedAt: string | null } {
+  if (!witness || witness.status === 'unknown') return emptyWitness;
   const started = Date.parse(witness.startedAt);
-  if (!Number.isFinite(now) || !Number.isFinite(started) || started > now || now - started >= proofAgeMs) return empty;
+  if (!Number.isFinite(now) || !Number.isFinite(started) || started > now || now - started >= proofAgeMs) return emptyWitness;
   const references = [`workflow:${witness.runId}:attempt:${witness.attempt}`,
     ...(witness.jobId ? [`job:${witness.jobId}`] : [])];
-  if (witness.status === 'blocked') return { status: 'blocked', references, checkedAt: witness.startedAt };
+  return { status: witness.status, references, checkedAt: witness.startedAt };
+}
+
+export async function verifyFcrLiveVersion(
+  expectedSha: string, witness: FcrBrowserWitnessObservation | null, now = Date.now(), fetcher = fetch,
+): Promise<ReturnType<typeof classifyFcrBrowserWitness>> {
+  if (!fullSha.test(expectedSha)) return emptyWitness;
+  const proof = classifyFcrBrowserWitness(witness, now);
+  if (proof.status !== 'verified') return proof;
+  const { references, checkedAt } = proof;
 
   try {
     const signal = AbortSignal.timeout(8000);
@@ -30,12 +40,12 @@ export async function verifyFcrLiveVersion(
         ? body.gitSha : null;
     }));
     if (observed.some(value => value !== null && value !== expectedSha)) {
-      return { status: 'blocked', references, checkedAt: witness.startedAt };
+      return { status: 'blocked', references, checkedAt };
     }
-    if (observed.some(value => value === null)) return empty;
+    if (observed.some(value => value === null)) return emptyWitness;
     // Preserve the workflow witness time, not the refresh time, for freshness.
-    return { status: 'verified', references: [...references, ...canonicalUrls], checkedAt: witness.startedAt };
+    return { status: 'verified', references: [...references, ...canonicalUrls], checkedAt };
   } catch {
-    return empty;
+    return emptyWitness;
   }
 }

@@ -13,6 +13,7 @@ import type {
   WorkflowAttemptObservation,
   MainReleaseProvenanceObservation,
   FcrBrowserWitnessObservation,
+  FcrBrowserWitnessKind,
   RequiredChecksObservation,
   ReviewSignal,
   ReviewSignalState,
@@ -245,10 +246,12 @@ export class GitHubProvider implements RepositoryProvider {
     return evaluateFcrRequiredChecks(rules.data.filter(rule => rule.type === "required_status_checks"), checks, commitSha);
   }
 
-  async readFcrBrowserWitness(projectId: string, commitSha: string): Promise<FcrBrowserWitnessObservation | null> {
+  async readFcrBrowserWitness(projectId: string, commitSha: string, kind: FcrBrowserWitnessKind = "version"): Promise<FcrBrowserWitnessObservation | null> {
     const { owner, repo } = this.locate(projectId);
     const canonical = "jussray/founder-control-room";
-    const workflow = "exact-sha-production-witness.yml";
+    const journeys = kind === "critical-journeys";
+    const workflow = journeys ? "exact-sha-production-journeys.yml" : "exact-sha-production-witness.yml";
+    const expectedJob = journeys ? "Production critical browser journeys" : "Read-only production exact-SHA witness";
     if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
         !/^[0-9a-f]{40}$/.test(commitSha)) return null;
 
@@ -273,13 +276,18 @@ export class GitHubProvider implements RepositoryProvider {
         attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
       return { ...identity, status: "unknown" };
     }
-    const jobs = attempt.jobs.filter(job => job.name === "Read-only production exact-SHA witness");
+    const jobs = attempt.jobs.filter(job => job.name === expectedJob);
     const job = jobs.length === 1 ? jobs[0] : undefined;
     if (job?.status !== "completed" || !/^[1-9][0-9]*$/.test(job.id)) return { ...identity, status: "unknown" };
-    const proved = [
+    const stepsRequired = journeys ? [
+      "Bind production journey to current main",
+      "Verify production founder and member journeys",
+      "Confirm exact main after production browser",
+    ] : [
       "Bind requested release identity to current main",
       "Prove Worker, public proxy, and browser share current-main SHA",
-    ].every(name => {
+    ];
+    const proved = stepsRequired.every(name => {
       const steps = job.steps.filter(step => step.name === name);
       return steps.length === 1 && steps[0].status === "completed" && steps[0].conclusion === "success";
     });

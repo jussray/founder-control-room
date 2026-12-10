@@ -96,6 +96,8 @@ export interface RequiredChecksObservation {
   references: string[];
 }
 
+export type FcrBrowserWitnessKind = "version" | "critical-journeys";
+
 export type FcrBrowserWitnessObservation = MainReleaseProvenanceObservation & { startedAt: string };
 
 export interface MainReleaseProvenanceObservation {
@@ -327,7 +329,7 @@ export interface RepositoryProvider {
   readMainReleaseProvenance?(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null>;
 
   /** Read-only manual production browser witness for exact current main. */
-  readFcrBrowserWitness?(projectId: string, commitSha: string): Promise<FcrBrowserWitnessObservation | null>;
+  readFcrBrowserWitness?(projectId: string, commitSha: string, kind?: FcrBrowserWitnessKind): Promise<FcrBrowserWitnessObservation | null>;
 
   /** Returns provider CI/check evidence for the exact ref/commit. */
   listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]>;
