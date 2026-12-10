@@ -41,6 +41,7 @@
     {
       "path": ".github/workflows/ci.yml",
       "claims": [
+        "`.github/workflows/ci.yml` must expose the verified live base from base-preflight, require Gate 0 for pull_request and merge_group Required Gate, select the latest completed successful manual Cloudflare Worker Git Authority Audit on that exact main SHA, verify the non-expired matching run-attempt artifact and its single provider-readback receipt, reject changed audit attempts or live-main movement, and require Gate 0 to be skipped on other events. A diagnostic receipt or a main-push skip cannot authorize merge, deploy, or prove production runtime.",
         "`.github/workflows/ci.yml` must run the runtime-kernel receipt checker tests (`systems/skills/local-runtime-kernel/scripts/test_check_receipt.py`) as a separate step in the `python-tests` job, because the checker's PERMIT-phase prospective-authority rule and its status-word actor rule are otherwise unexercised by CI; a passing run proves those tested rules only, not the validity of any real receipt or execution.",
         "`.github/workflows/ci.yml` must execute `verify:terminal-contract`, `verify:juss-flow`, `verify:production-authority` and `verify:ai-skills` in the load-bearing Test job before Required Gate, preserving protected main PR coverage after moving duplicate extended quality jobs to staging-only.",
         "`.github/workflows/ci.yml` must keep the existing crawler and public-work Playwright specs inside the load-bearing `Playwright e2e` job that feeds `Required Gate`; a separate advisory Pages workflow cannot substitute for required exact-head browser execution or grant merge authority.",
@@ -2240,6 +2241,69 @@
       "path": ".github/workflows/fcr-access-front-door-recovery.yml",
       "claims": [
         "`.github/workflows/fcr-access-front-door-recovery.yml` must validate and project bounded public health and public version witnesses, while retaining separate exact API version evidence and the existing no-privilege stranger proof; raw responses and provider configuration must not be published."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must uphold this invariant: FRIEND_MODELS_ENABLED is false and Friend budgets are zero in source. Provider capability is opt-in and does not authorize provider spend or expose API keys."
+      ]
+    },
+    {
+      "path": "public/control-room/stack-router.js",
+      "claims": [
+        "`public/control-room/stack-router.js` must uphold this invariant: The Friend Intake link remains hidden by default and must be shown only when same-origin Friend Intake status reports explicit enablement inside the existing authenticated founder launch dock.",
+        "`public/control-room/stack-router.js` must uphold this invariant: The separate Friend runtime page navigation entry is installed only in authenticated founder UI and removed when the founder session is unavailable."
+      ]
+    },
+    {
+      "path": ".github/workflows/neon-pr-branches.yml",
+      "claims": [
+        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: Neon preview scope must classify canonical Supabase changes separately from explicitly fixture-backed Neon previews; all Supabase changes must run exact-head local Supabase full migration replay and schema lint, and Neon provider NOT_APPLICABLE may be asserted only after canonical proof succeeds without creating, deleting, or treating provider branch state as authorization.",
+        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: For the Friend runtime compatibility contract, run compatibility setup, the actual migration and postcondition verification in sequence, without replacing required local Supabase full migration replay or asserting production application."
+      ]
+    },
+    {
+      "path": "src/http/routes/friendRuntimeIntake.ts",
+      "claims": [
+        "`src/http/routes/friendRuntimeIntake.ts` must uphold this invariant: The provider-backed Friend route must remain independently mounted at /mirror/friend-intake and must not replace PR #774's deterministic /friend-intake route, its confirmed-identity and review-receipt privacy policy.",
+        "`src/http/routes/friendRuntimeIntake.ts` must uphold this invariant: Live model calls are permitted only for authenticated interactive founders with explicitly enabled providers, valid server-only credentials, and a successful atomic usage-budget reservation; no runtime, output or bearer token grants merge, publish, deploy, financial or external-action authority."
+      ]
+    },
+    {
+      "path": "src/chief/friendRuntimeContracts.ts",
+      "claims": [
+        "`src/chief/friendRuntimeContracts.ts` must uphold this invariant: Provider-backed first-slice validation is isolated from the strict deterministic first-slice contract. Sensitive inputs must remain on local protective/clarifying paths and runtime execution state must match the actual provider."
+      ]
+    },
+    {
+      "path": "src/http/middleware/requireFounder.ts",
+      "claims": [
+        "`src/http/middleware/requireFounder.ts` must uphold this invariant: Founder request auth channel is marked only after current immutable email-confirmed and user-id-bound allowlist identity verification, distinguishing bearer automation from interactive opaque-session authentication."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20260909033000_friend_intake_privacy_store.sql",
+      "claims": [
+        "`supabase/migrations/20260909033000_friend_intake_privacy_store.sql` must uphold this invariant: Friend runtime budget reservation and private summary/feedback migrations must enforce founder ownership, RLS and server-only RPC privileges. Raw transcripts, related memories, and credentials must not be stored."
+      ]
+    },
+    {
+      "path": "src/http/server.ts",
+      "claims": [
+        "`src/http/server.ts` must mount deterministic Friend Intake separately at `/friend-intake` without replacing `/mirror` or relaxing route-level founder authentication."
+      ]
+    },
+    {
+      "path": "supabase/preview-contracts/20260909033000_friend_intake_privacy_store.sql",
+      "claims": [
+        "The Friend Neon compatibility SQL is CI-only; a strict post-apply invocation rejects a missing migration, and cannot substitute for canonical Supabase migration proof."
+      ]
+    },
+    {
+      "path": "src/governance/friendNeonPreview.contract.test.ts",
+      "claims": [
+        "Friend-specific regression coverage must require real migration execution and strict post-apply proof without changing other migration preview contract semantics."
       ]
     }
   ]
