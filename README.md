@@ -449,6 +449,8 @@ Source wiring and unit tests do **not** prove the current peer runtime is reacha
 
 The StoryEngine peer pin is an evidence identity, not a durable alias for “current StoryEngine.” If the separately versioned StoryEngine carrier moves, earlier FCR Playwright green remains historical for its pinned peer. FCR must bind a separately exact-head-proven StoryEngine successor and rerun the complete FCR → StoryEngine → receipt → FCR browser/runtime witness before making a current federation claim.
 
+Because `.github/workflows/playwright.yml` carries that peer evidence identity, changing `STORYENGINE_PEER_SHA` is itself a truth-sensitive transition. Review the successor peer's source and executed checks before updating the pin and structured documentation-truth receipt; the successor FCR/StoryEngine pair remains unproved until the complete exact-head federation witness passes.
+
 See [`docs/REPOSITORY_FEDERATION.md`](docs/REPOSITORY_FEDERATION.md).
 
 ### Jira work automation
@@ -1255,3 +1257,7 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 ### FCR front-door exact runtime witness
 
 Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
+
+### Gate 0 exact-base provider authority
+
+For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.
