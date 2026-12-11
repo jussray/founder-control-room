@@ -10,6 +10,7 @@ export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
 import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
 import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
 import { verifyPublicRepository } from "./publicRepository.js";
+import { scanPublicForks } from "./publicForks.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -262,12 +263,12 @@ async function scanExaMcp(
   return { candidates: candidates ?? [], sourceCounts, warnings };
 }
 
-function mergeCandidates(candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
+function mergeCandidates(project: ExternalUseProject, candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
   const merged = new Map<string, ExternalUseCandidate>();
   for (const candidate of candidates) {
     const key = `${candidate.evidenceUrl.toLowerCase()}|${candidate.externalRepository?.toLowerCase() ?? ""}`;
     const previous = merged.get(key);
-    if (!previous || candidate.evidenceSummary.length > previous.evidenceSummary.length) {
+    if (!previous || normalizeExternalUse(project, candidate).confidence > normalizeExternalUse(project, previous).confidence || (normalizeExternalUse(project, candidate).confidence === normalizeExternalUse(project, previous).confidence && candidate.evidenceSummary.length > previous.evidenceSummary.length)) {
       merged.set(key, candidate);
     }
   }
@@ -412,8 +413,23 @@ export async function runExternalUseDiscoveryCycle(
       scanGitHubMcp(hub, target, retryBudget),
       scanExaMcp(hub, target, retryBudget),
     ]);
+    // The separate public REST route is opt-in only after its provenance schema
+    // migration and provider authorization are verified. It never clears MCP warnings.
+    const forkMcpAvailable = Object.keys(github.sourceCounts).some(tool => /(?:^|[_.])(?:list_forks|get_forks)$/.test(tool));
+    if (!forkMcpAvailable) {
+      if (process.env.EXTERNAL_USE_GITHUB_REST_FALLBACK === "true") {
+        const fallback = await scanPublicForks(target, true);
+        if (fallback.status === "complete" || fallback.status === "partial") {
+          github.candidates.push(...fallback.candidates);
+          github.sourceCounts.github_rest_list_forks = fallback.candidates.length;
+        }
+        if (fallback.status !== "complete") github.warnings.push(fallback.status === "partial" ? "github_rest_forks_partial" : "github_rest_forks_unavailable");
+      } else {
+        github.warnings.push("github_rest_forks_disabled");
+      }
+    }
     const rawCandidates = [...github.candidates, ...exa.candidates];
-    const candidates = mergeCandidates(rawCandidates);
+    const candidates = mergeCandidates(target, rawCandidates);
     const warnings = [...github.warnings, ...exa.warnings];
     if (rawCandidates.length > 150 && candidates.length === 150) warnings.push("project_candidate_cap:" + project.slug);
     try {
