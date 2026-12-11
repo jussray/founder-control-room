@@ -419,7 +419,11 @@ jobs:
                 fi
                 if [ -f "$PREVIEW_CONTRACT" ]; then
                   echo "Re-running migration preview contract on exact candidate: $PREVIEW_CONTRACT"
-                  psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
+                  if [ "$migration" = "supabase/migrations/20260909033000_friend_intake_privacy_store.sql" ]; then
+                    psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -v friend_require_applied=1 -f "$PREVIEW_CONTRACT"
+                  else
+                    psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
+                  fi
                 fi
                 if [ -f "$PREVIEW_ASSERT" ]; then
                   echo "Re-running isolated preview postconditions: $PREVIEW_ASSERT"
@@ -435,6 +439,15 @@ jobs:
               # This acts only on the ephemeral Neon branch, never on Supabase.
               echo "Applying original SQL with isolated Neon-only fixture: $migration"
               psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$PREVIEW_FIXTURE" -f "$migration"
+            elif [ "$migration" = "supabase/migrations/20260909033000_friend_intake_privacy_store.sql" ]; then
+              # Friend's compatibility contract prepares a CI-only schema, not a substitute migration.
+              test -f "$PREVIEW_CONTRACT"
+              echo "Running Friend compatibility setup: $PREVIEW_CONTRACT"
+              psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
+              echo "Applying actual Friend migration atomically: $migration"
+              psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$migration"
+              echo "Verifying applied Friend migration: $PREVIEW_CONTRACT"
+              psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -v friend_require_applied=1 -f "$PREVIEW_CONTRACT"
             elif [ -f "$PREVIEW_CONTRACT" ]; then
               echo "Running migration preview contract: $PREVIEW_CONTRACT"
               psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
