@@ -1282,3 +1282,7 @@ Critical browser journeys use a separate protected production witness. Only desi
 ### Lovable external surface registry candidate (#829)
 
 Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
+
+## PR #841 residual founder security boundaries
+
+The current direct terminal UI has no write checkbox; the current provider diagnostic router requires verified founder authentication in every environment. The shared connectionConfigSecrets detector rejects credential-shaped configuration and raw secret references before project lookup or writes. Regression coverage tests these stronger existing boundaries instead of reintroducing a weaker development exception, duplicate scanner or browser-wide fetch shim. Source checks do not establish deployment or execution authority.

@@ -2356,6 +2356,12 @@
       ]
     },
     {
+      "path": "docs/LOCAL_WORKSPACE.md",
+      "claims": [
+        "`docs/LOCAL_WORKSPACE.md` must require exact-action L99 ApprovalReceipt for privileged terminal setup and verification rather than treating the obsolete confirmWrite checkbox as execution authority."
+      ]
+    },
+    {
       "path": "src/governance/capitalControlArchitecture.ts",
       "claims": [
         "`src/governance/capitalControlArchitecture.ts` must remain advisory-only in v1: it cannot return ALLOW or execution authority, cannot treat caller-supplied architecture state or evidence labels as independently verified legal truth, and must require a separate trusted evidence verifier plus founder/legal authority before any consequential capital action.",
