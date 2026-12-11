@@ -33,6 +33,8 @@ npm run test:e2e
 
 Use the smallest set that proves the changed surface, but never skip `typecheck` for TypeScript code or `test` for route/controller/schema behavior without saying so.
 
+The V10 capability check runs the kernel and Juss OS registry suites together. The shared `v10Contracts.test.ts` suite runs once per focused invocation. Use `npm run verify:juss-os-registry` for registry-only work. This does not replace full CI or browser and production proof.
+
 ## Command Bridge path
 
 If an agent cannot run a gate in its own tool session, it should request a command card through Founder Command Bridge instead of claiming readiness. The founder approves or denies the exact command, mission, commit SHA, reason, rollback plan, and expiry.
