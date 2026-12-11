@@ -84,3 +84,41 @@ describe("founder-first external use digest", () => {
     expect(renderHtml(d)).toContain("Review the new evidence");
   });
 });
+
+
+describe("external-use intelligence evidence preservation", () => {
+  it("keeps the source finding title, recorded what and how, and unknown purpose visible in both formats", () => {
+    const f = toUseFinding({
+      id: "evidence-1", projectName: "Example", projectRepository: "jussray/example",
+      title: "Example skill directory listing", evidenceUrl: "https://example.org/skills/example",
+      evidenceSummary: "Directory lists the public skill", classification: "probable", confidence: 0.82,
+      firstSeenAt: base.windowStart, lastSeenAt: base.windowEnd, sourceTool: "web_search_exa",
+      fiveWOneH: { who: "Directory publisher", what: "Public listing of Example skill", where: "https://example.org/skills/example", when: base.windowStart, why: "Purpose not verified", how: "Public listing search, not installation proof" },
+    });
+    const d = { ...base, findings: [f], totalLedgerCount: 1, newItemCount: 1 };
+    for (const rendered of [renderText(d), renderHtml(d)]) {
+      expect(rendered).toContain("Example skill directory listing");
+      expect(rendered).toContain("Public listing of Example skill");
+      expect(rendered).toContain("Public listing search, not installation proof");
+      expect(rendered).toContain("Purpose not verified");
+      expect(rendered).toContain("Directory lists the public skill");
+    }
+  });
+  it("separates a whole-ledger new count from the email display count", () => {
+    const d: DigestInput = { ...base, totalLedgerCount: 245, newItemCount: 1, newLedgerCount: 45 };
+    expect(renderSubject(d)).toContain("45 new tracked");
+    expect(renderText(d)).toContain("45 new tracked across the ledger");
+    expect(renderText(d)).toContain("New findings listed in this report: 1");
+    expect(renderHtml(d)).toContain("45 new tracked across the ledger");
+  });
+  it("shows actual per-repository provider results, including zero and unavailable separately", () => {
+    const d: DigestInput = { ...base, projectCoverage: [
+      { repository: "jussray/example", completed: false, sourceCounts: { search_code: 0 }, warnings: ["exa_mcp_operation_403:search"] },
+    ] };
+    for (const rendered of [renderText(d), renderHtml(d)]) {
+      expect(rendered).toContain("jussray/example");
+      expect(rendered).toContain("search_code: 0");
+      expect(rendered).toContain("Exa denied access");
+    }
+  });
+});
