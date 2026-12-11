@@ -20,19 +20,43 @@ function normalizedText(value) {
   return value.normalize('NFC').replace(/\s+/gu,' ').trim();
 }
 
+
+async function readWithDeadline(reader, request, timeoutMs) {
+  const controller = new AbortController();
+  let timer;
+  let timedOut = false;
+  try {
+    return await Promise.race([
+      new Promise((_, reject) => {
+        timer = setTimeout(() => {
+          timedOut = true;
+          reject(new Error('reader deadline'));
+          controller.abort();
+        }, timeoutMs);
+      }),
+      Promise.resolve().then(() => reader({...request, signal:controller.signal})),
+    ]);
+  } catch {
+    throw new Error(timedOut ? 'reader_timeout' : 'reader_or_validation_failure');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 /** Read-only, bounded historical observation. The reader must already be
  * authorized by the caller for this exact owner/account. No credentials,
  * publication authority, persistence, or provider coverage guarantees. */
-export async function collectPublishingHistory({scope,from,to,readPage,maxPages=10}) {
+export async function collectPublishingHistory({scope,from,to,readPage,maxPages=10,pageTimeoutMs=30000}) {
+  scope = Object.freeze({owner:scope?.owner,provider:scope?.provider,platform:scope?.platform,account:scope?.account});
   const identity = scopeKey(scope);
   const start = time(from), end = time(to);
-  if (start >= end || !Number.isInteger(maxPages) || maxPages < 1 || maxPages > LIMIT || typeof readPage !== 'function') throw new Error('invalid scan bounds');
+  if (start >= end || !Number.isInteger(maxPages) || maxPages < 1 || maxPages > LIMIT || !Number.isInteger(pageTimeoutMs) || pageTimeoutMs < 1 || pageTimeoutMs > 60000 || typeof readPage !== 'function') throw new Error('invalid scan bounds');
   const records = new Map(), conflicts = new Set(), seen = new Set();
   let cursor = null, pages = 0, state = 'UNKNOWN', reason = 'not_started';
   while (pages < maxPages) {
     let page, staged = [];
     try {
-      page = await readPage({scope:{...scope},from:start,to:end,cursor});
+      page = await readWithDeadline(readPage,{scope:{...scope},from:start,to:end,cursor},pageTimeoutMs);
       if (scopeKey(page.scope) !== identity || time(page.from) !== start || time(page.to) !== end || !Array.isArray(page.records) || page.records.length > 1000 || !Object.hasOwn(page,'nextCursor')) throw new Error('page boundary mismatch');
       if (page.nextCursor !== null && (typeof page.nextCursor !== 'string' || !page.nextCursor || page.nextCursor.length > 4096)) throw new Error('invalid continuation');
       staged = page.records.map(r => {
@@ -42,8 +66,8 @@ export async function collectPublishingHistory({scope,from,to,readPage,maxPages=
         const normalized = normalizedText(r.text);
         return {scope:{owner:scope.owner,provider:scope.provider,platform:scope.platform,account:scope.account},externalId,publishedAt,observedAt,evidenceRef,textHash:normalized?hash(normalized):null};
       });
-    } catch {
-      state = pages ? 'PARTIAL' : 'UNKNOWN'; reason = 'reader_or_validation_failure'; break;
+    } catch (error) {
+      state = pages ? 'PARTIAL' : 'UNKNOWN'; reason = error?.message === 'reader_timeout' ? 'reader_timeout' : 'reader_or_validation_failure'; break;
     }
     pages++;
     for (const r of staged) {

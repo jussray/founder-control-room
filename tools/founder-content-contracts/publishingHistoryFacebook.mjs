@@ -15,25 +15,25 @@ export async function scanFacebookPageHistory({binding,scope,from,to,maxPages=10
  if(!same(scope,exact))throw Error('Facebook history scope not authorized');
  const base='https://graph.facebook.com/'+binding.apiVersion;
  const headers={Authorization:'Bearer '+binding.accessToken,Accept:'application/json'};
- async function read(path,params){
+ async function read(path,params,signal){
   const url=new URL(base+path);url.search=new URLSearchParams(params).toString();
-  const response=await fetchImpl(url.toString(),{method:'GET',headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+  const response=await fetchImpl(url.toString(),{method:'GET',headers,redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
   if(!response.ok)throw Error('provider read unavailable');
   const body=await response.json();
   if(!obj(body)||Object.hasOwn(body,'error'))throw Error('provider response invalid');
   return body;
  }
  let identified=false;
- return collectPublishingHistory({scope:exact,from,to,maxPages,readPage:async({scope:requested,from:start,to:end,cursor})=>{
+ return collectPublishingHistory({scope:exact,from,to,maxPages,readPage:async({scope:requested,from:start,to:end,cursor,signal})=>{
   if(!same(requested,exact))throw Error('scope mismatch');
   if(!identified){
-   const actor=await read('/me',{fields:'id'});
+   const actor=await read('/me',{fields:'id'},signal);
    if(actor.id!==binding.pageId)throw Error('Page identity mismatch');
    identified=true;
   }
   const params={fields:'id,from,created_time,message',since:String(Math.floor(Date.parse(start)/1000)),until:String(Math.ceil(Date.parse(end)/1000)),limit:'100'};
   if(cursor!==null)params.after=cursor;
-  const page=await read('/'+binding.pageId+'/published_posts',params);
+  const page=await read('/'+binding.pageId+'/published_posts',params,signal);
   if(!Array.isArray(page.data)||page.data.length>100)throw Error('page invalid');
   if(page.paging!==undefined&&!obj(page.paging))throw Error('paging invalid');
   let nextCursor=null;

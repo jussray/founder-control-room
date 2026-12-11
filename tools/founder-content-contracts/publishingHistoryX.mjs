@@ -12,25 +12,25 @@ export async function scanXHistory({binding,scope,from,to,maxPages=10,fetchImpl=
  if(!same(scope,exact))throw Error('X history scope not authorized');
  if(!Number.isInteger(maxPages)||maxPages<1||maxPages>10)throw Error('invalid scan bounds');
  const headers={Authorization:'Bearer '+binding.accessToken,Accept:'application/json'};
- async function read(path,params={}){
+ async function read(path,params={},signal){
   const url=new URL('https://api.x.com'+path);url.search=new URLSearchParams(params).toString();
-  const res=await fetchImpl(url.toString(),{method:'GET',headers,redirect:'error',cache:'no-store',signal:AbortSignal.timeout(10000)});
+  const res=await fetchImpl(url.toString(),{method:'GET',headers,redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
   if(!res.ok)throw Error('provider read unavailable');
   const body=await res.json();
   if(!object(body)||(Object.hasOwn(body,'errors')&&(!Array.isArray(body.errors)||body.errors.length)))throw Error('provider response invalid');
   return body;
  }
  let identified=false;
- return collectPublishingHistory({scope:exact,from,to,maxPages,readPage:async({scope:requested,from:start,to:end,cursor})=>{
+ return collectPublishingHistory({scope:exact,from,to,maxPages,readPage:async({scope:requested,from:start,to:end,cursor,signal})=>{
   if(!same(requested,exact))throw Error('scope mismatch');
   if(!identified){
-   const actor=await read('/2/users/me');
+   const actor=await read('/2/users/me',{},signal);
    if(actor.data?.id!==binding.userId)throw Error('account mismatch');
    identified=true;
   }
   const params={start_time:start,end_time:end,max_results:'100',exclude:'retweets','post.fields':'created_at,text,note_post',expansions:'author_id'};
   if(cursor!==null)params.pagination_token=cursor;
-  const page=await read('/2/users/'+binding.userId+'/tweets',params);
+  const page=await read('/2/users/'+binding.userId+'/tweets',params,signal);
   if(!object(page.meta)||!Number.isInteger(page.meta.result_count)||page.meta.result_count<0||page.meta.result_count>100)throw Error('invalid page count');
   const rows=page.data===undefined&&page.meta.result_count===0?[]:page.data;
   if(!Array.isArray(rows)||rows.length!==page.meta.result_count)throw Error('invalid page data');
