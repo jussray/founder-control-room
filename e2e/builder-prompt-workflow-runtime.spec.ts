@@ -1,17 +1,24 @@
 import { expect, test } from '@playwright/test';
 
 const baseURL = process.env.FCR_RUNTIME_BASE_URL;
-const founderBearer = process.env.FCR_PLAYWRIGHT_FOUNDER_BEARER;
+const founderBearer = process.env.FCR_PLAYWRIGHT_FOUNDER_BEARER?.trim();
+const witnessRequired = process.env.FCR_PROMPT_ROUTER_WITNESS_REQUIRED === 'true';
+const expectedReleaseSha = (process.env.EXPECTED_RELEASE_SHA ?? '').trim();
 
 test.describe('builder prompt workflow runtime proof', () => {
-  test.skip(!baseURL || !founderBearer, 'requires deployed FCR runtime and founder Playwright bearer');
+  test.skip(!witnessRequired, 'live prompt router proof requires explicit runtime witness opt-in');
 
   test('exact runtime exposes bounded n8n execution spine and selects workflows without widening authority', async ({ request }) => {
-    const version = await request.get(`${baseURL}/version`);
+    expect(Boolean(baseURL), 'runtime base URL must be configured').toBe(true);
+    expect(Boolean(founderBearer), 'founder bearer must be configured').toBe(true);
+    expect(expectedReleaseSha).toMatch(/^[0-9a-f]{40}$/);
+    const version = await request.get(`${baseURL}/version`, {
+      headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
+    });
     expect(version.ok()).toBeTruthy();
     const versionBody = await version.json();
     expect(versionBody.service).toBe('founder-control-room');
-    expect(versionBody.gitSha).toMatch(/^[0-9a-f]{40}$/);
+    expect(versionBody.gitSha).toBe(expectedReleaseSha);
 
     const unauthSpine = await request.get(`${baseURL}/prompt-workflows/execution-spine`);
     expect(unauthSpine.status()).toBe(401);
