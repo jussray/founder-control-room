@@ -253,6 +253,95 @@
     return JSON.stringify(payload);
   }
 
+
+  // Owner-scoped aggregate only; no post IDs, content, export or provider write.
+  function mountHistoryCoverage() {
+    if (root.querySelector('[data-history-coverage]')) return;
+    const card = document.createElement('article');
+    card.className = 'control-card history-coverage';
+    card.dataset.historyCoverage = 'private';
+    const heading = document.createElement('h3');
+    heading.textContent = 'Publishing history coverage';
+    const note = document.createElement('p');
+    note.textContent = 'Existing FCR ledger sample only (up to 200 posted rows). Provider history completeness, external publication verification and original authorship remain UNKNOWN.';
+    const status = document.createElement('p');
+    status.setAttribute('role', 'status');
+    status.setAttribute('aria-live', 'polite');
+    const summary = document.createElement('dl');
+    summary.dataset.historySummary = 'aggregate';
+    summary.className = 'history-coverage-metrics';
+    const refresh = document.createElement('button');
+    refresh.type = 'button';
+    refresh.className = 'control-button';
+    refresh.dataset.historyRefresh = 'read-only';
+    refresh.textContent = 'Read private ledger sample';
+    refresh.disabled = !liveRuntime;
+    let generation = 0;
+    const clear = (message) => {
+      summary.replaceChildren();
+      status.textContent = message;
+    };
+    const fields = [
+      ['sampledRows', 'Sampled ledger rows'],
+      ['uniqueReceiptIdentities', 'Unique receipt identities'],
+      ['repeatedReceiptRows', 'Repeated receipt rows'],
+      ['ineligibleRows', 'Ineligible rows'],
+      ['conflictingReceiptIdentities', 'Conflicting identities'],
+      ['payloadHashMatchCandidateGroups', 'Payload-hash match candidates'],
+    ];
+    const valid = (c) => c?.contract === 'fcr/founder-content-history-coverage@v1'
+      && c.evidenceSource === 'EXISTING_FCR_LEDGER_SAMPLE'
+      && c.sampleLimit === 200
+      && ['AT_LIMIT', 'BELOW_LIMIT'].includes(c.sampleState)
+      && c.providerCompleteness === 'UNKNOWN'
+      && c.externalPublicationVerification === 'UNKNOWN'
+      && c.originalAuthor === 'UNKNOWN'
+      && c.authorizesPublication === false
+      && c.authorizesDeletion === false
+      && c.authorizesExternalSharing === false
+      && fields.every(([key]) => Number.isInteger(c[key]) && c[key] >= 0 && c[key] <= c.sampleLimit)
+      && c.uniqueReceiptIdentities <= c.sampledRows
+      && c.repeatedReceiptRows <= c.sampledRows
+      && c.ineligibleRows <= c.sampledRows
+      && c.conflictingReceiptIdentities <= c.sampledRows
+      && c.payloadHashMatchCandidateGroups <= c.uniqueReceiptIdentities
+      && (c.sampleState === 'AT_LIMIT') === (c.sampledRows === c.sampleLimit);
+    clear(liveRuntime ? 'Not read yet — provider coverage UNKNOWN.' : 'Static preview — provider coverage UNKNOWN.');
+    refresh.addEventListener('click', async () => {
+      if (!liveRuntime || refresh.disabled) return;
+      const attempt = ++generation;
+      refresh.disabled = true;
+      clear('Reading private ledger sample…');
+      try {
+        const payload = await request('/history/coverage', { method: 'GET', cache: 'no-store' });
+        if (attempt !== generation) return;
+        if (payload?.ok !== true || !valid(payload.coverage)) throw new Error('Invalid coverage response');
+        const c = payload.coverage;
+        for (const [key, label] of fields) {
+          const term = document.createElement('dt');
+          const value = document.createElement('dd');
+          term.textContent = label;
+          value.textContent = String(c[key]);
+          summary.append(term, value);
+        }
+        status.textContent = c.sampleState === 'AT_LIMIT'
+          ? 'Sample limit reached — additional records may exist. Provider coverage UNKNOWN.'
+          : 'Bounded ledger sample read. Provider coverage UNKNOWN.';
+      } catch {
+        if (attempt === generation) clear('Ledger sample unavailable — provider coverage UNKNOWN.');
+      } finally {
+        if (attempt === generation) refresh.disabled = false;
+      }
+    });
+    window.addEventListener('pagehide', () => {
+      generation++;
+      refresh.disabled = !liveRuntime;
+      clear('Private sample cleared — provider coverage UNKNOWN.');
+    });
+    card.append(heading, note, status, summary, refresh);
+    root.append(card);
+  }
+
   function renderAdapters() {
     if (!adapterNote) return;
     const adapters = state.capabilities?.providerAdapters || [];
@@ -621,6 +710,7 @@
   });
 
   mountYouTubeGrowthControl();
+  mountHistoryCoverage();
 
   if (!liveRuntime) {
     root.querySelectorAll('[data-live-only]').forEach((node) => { node.disabled = true; });
