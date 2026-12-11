@@ -691,6 +691,31 @@ The FCR PR #972 exact-head Playwright runner on `e4a366e6fed071464ee5cd1ae2b1cd3
 
 The revised `.github/workflows/playwright.yml` pins the observed successor `809d30ae2ef57dce6d4fee9a3b6afa24bfa83497` while retaining its read-only live-ref guard, immutable peer checkout, runtime identity, directive/receipt, replay, and full Playwright witness requirements. The corresponding FCR PR branch also incorporates newer current `main@dbf9685439847f61bdc5692a3f3c2dbb8a2b38aa` without applying any provider mutation. This documentation records selection of a new proof subject only; all former browser green, provider approval, and merge/deploy authority remain expired for the successor head until independently re-earned.
 
+### Historical PR #945 evidence records (October 9–11, 2026)
+
+The following entries are preserved from the earlier PR #945 branch as historical reports, not independently reverified current claims. The current documentation-only refresh changes no runtime peer pin and transfers no approval or deployment authority.
+
+### 2026-10-09 StoryEngine peer drift
+
+FCR `main@73399839899463d5e9db001f7397903ee1f87739` completed its direct E2E harness, then Playwright failed closed at the StoryEngine peer-freshness gate because the workflow expected `a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3` while fresh provider readback resolved StoryEngine `refs/heads/main` to `6852f350304d4d6103497fd5220ac9d7a6b92765`.
+
+PR #945 is reused as the focused recovery carrier and rebinds only that evidence identity. Pin equality is recovery setup, not compatibility proof: predecessor browser/federation green is historical, and the successor FCR head remains `UNKNOWN` until live-ref equality, immutable peer checkout, runtime identity, directive/receipt binding, replay protections, and the complete Playwright federation witness succeed against `6852f350304d4d6103497fd5220ac9d7a6b92765`. No merge, deploy, production, publication, billing, or provider-mutation authority transfers with the peer pin.
+
+### 2026-10-09 StoryEngine repaired successor
+
+The first October 9 successor binding to StoryEngine `6852f350304d4d6103497fd5220ac9d7a6b92765` correctly passed live-ref equality and immutable checkout, then failed closed while starting the exact peer runtime because the peer contained a duplicate workspace-guard import. StoryEngine PR #129 repaired that syntax defect and the stale authenticated chapter-route test fixtures without weakening production workspace isolation, earned terminal green across its exact-head CI, Guardrails Playwright, Control Room Test Ledger, L99 Promotion Gates, and Agent Contract v1, and merged to `main@1a4a2d9a21ec13e10784f7c13c60a56191e14899`.
+
+The October 9 FCR PR #945 successor treated `1a4a2d9a21ec13e10784f7c13c60a56191e14899` as its StoryEngine evidence subject; that pair is historical after subsequent peer movement. The successful StoryEngine repair packet does not donate federation/browser proof to FCR: the FCR successor head must independently pass live-ref equality, immutable peer checkout, peer runtime identity, directive/receipt reconciliation, replay safety, and the complete Playwright browser witness against `1a4a2d9a21ec13e10784f7c13c60a56191e14899`. No merge, deploy, production, publication, provider-mutation, billing, or approval authority transfers with this rebind.
+
+
+### 2026-10-11 StoryEngine authorization successor
+
+Provider readback resolved StoryEngine `refs/heads/main` to `6d6fe0d84464ceee783fa86543ab9a335f6f0246`. The comparison from the prior pin `1a4a2d9a21ec13e10784f7c13c60a56191e14899` was strictly forward (three commits, zero behind) and limited to Studio workspace authorization and its evidence ledger. Exact-peer Node tests, Guardrails Playwright, federation contracts, promotion gates, and the test ledger completed successfully.
+
+Those green checks do not establish complete Studio authorization: independent synthetic route checks found that denied idea selection mutates before its workspace guard and unscoped idea listing exposes rows from other workspaces. Studio authorization/release remains on HOLD pending a focused peer repair; selecting this immutable peer for the bounded federation witness does not clear those separate product defects.
+
+PR #945 reuses its existing repair branch to select that exact successor, preserving the live-ref equality, immutable checkout, runtime identity, directive/receipt, and browser gates. The StoryEngine packet does not transfer FCR federation proof: the successor FCR head remains UNKNOWN until its complete exact-pair Playwright witness executes successfully. No merge, deployment, production, publication, provider, billing, or approval authority transfers with this pin.
+
 ## 2026-10-13 StoryEngine federation identity and PR #969 head transition
 
 At FCR PR #969 branch head `404d32aefa5dea4a676209ab0f832b67987e8b8a`, the Playwright peer freshness check failed because `.github/workflows/playwright.yml` pinned StoryEngine `ae7a67c119503276f5525c412a49d05989a8dd6a`, while the live `refs/heads/main` resolved to `809d30ae2ef57dce6d4fee9a3b6afa24bfa83497`. This was peer-identity drift, not proof that the browser loop itself failed. FCR branch commit `fd7dad22df42df37d007b2b31a8de9782819b1b0` refreshed only that pin, and CI Playwright run `38361687062`, job `115177123643`, completed successfully for that head. It is evidence for that exact FCR/StoryEngine pair, not a transferable result.
@@ -898,6 +923,10 @@ A previously archived 100% receipt is historical when its evidence or subject ch
 `public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
 
 `docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
+
+### Lovable external surface registry candidate (#829)
+
+Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
 
 ## External snapshot dispatch and failure evidence (candidate)
 

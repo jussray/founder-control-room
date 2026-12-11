@@ -1,5 +1,6 @@
 import { verifyCodexRepairArtifact, type CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
 import { verifyCodexFinding, type CodexFindingSubject, type CodexFindingObservation } from '../review/codexRepairProposal.js';
+import { evaluateFcrRequiredChecks } from "./fcrRequiredChecksProof.js";
 import { Octokit } from "@octokit/rest";
 import type { RestEndpointMethodTypes } from "@octokit/rest";
 import type {
@@ -10,6 +11,10 @@ import type {
   VerificationSignal,
   VerificationSignalStatus,
   WorkflowAttemptObservation,
+  MainReleaseProvenanceObservation,
+  FcrBrowserWitnessObservation,
+  FcrBrowserWitnessKind,
+  RequiredChecksObservation,
   ReviewSignal,
   ReviewSignalState,
   PullRequestReviewContext,
@@ -218,6 +223,119 @@ export class GitHubProvider implements RepositoryProvider {
       this.octokit.actions.listWorkflowRunArtifacts({owner,repo,run_id:runId,per_page:100}),
     ]);
     return verifyCodexRepairArtifact(finding,runId,run.data,jobs.data,artifacts.data);
+  }
+
+  async readFcrRequiredChecks(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== "jussray/founder-control-room" ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+    const [rules, first] = await Promise.all([
+      this.octokit.repos.getBranchRules({ owner, repo, branch: "main", per_page: 100 }),
+      this.octokit.checks.listForRef({ owner, repo, ref: commitSha, filter: "latest", per_page: 100 }),
+    ]);
+    if (rules.headers.link?.includes('rel="next"') || rules.data.length >= 100) return null;
+    const expected = first.data.total_count;
+    if (!Number.isSafeInteger(expected) || expected < 0 || expected > 400) return null;
+    const checks = [...first.data.check_runs];
+    for (let page = 2; page <= Math.ceil(expected / 100); page++) {
+      const next = await this.octokit.checks.listForRef({ owner, repo, ref: commitSha, filter: "latest", per_page: 100, page });
+      if (next.data.total_count !== expected) return null;
+      checks.push(...next.data.check_runs);
+    }
+    if (checks.length !== expected || new Set(checks.map(check => check.id)).size !== expected) return null;
+    return evaluateFcrRequiredChecks(rules.data.filter(rule => rule.type === "required_status_checks"), checks, commitSha);
+  }
+
+  async readFcrBrowserWitness(projectId: string, commitSha: string, kind: FcrBrowserWitnessKind = "version"): Promise<FcrBrowserWitnessObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    const canonical = "jussray/founder-control-room";
+    const journeys = kind === "critical-journeys";
+    const workflow = journeys ? "exact-sha-production-journeys.yml" : "exact-sha-production-witness.yml";
+    const expectedJob = journeys ? "Production critical browser journeys" : "Read-only production exact-SHA witness";
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+
+    const { data } = await this.octokit.actions.listWorkflowRuns({
+      owner, repo, workflow_id: workflow, head_sha: commitSha,
+      branch: "main", event: "workflow_dispatch", per_page: 1,
+    });
+    const run = data.workflow_runs[0];
+    if (!run || run.head_sha !== commitSha || run.event !== "workflow_dispatch" || run.head_branch !== "main" ||
+        run.path !== `.github/workflows/${workflow}` ||
+        run.repository?.full_name?.toLowerCase() !== canonical ||
+        run.head_repository?.full_name?.toLowerCase() !== canonical ||
+        !Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) ||
+        !run.run_attempt || run.run_attempt < 1 || !run.run_started_at) return null;
+    const identity = { runId: String(run.id), attempt: run.run_attempt, startedAt: run.run_started_at };
+    if (run.status !== "completed" || (run.conclusion !== "success" && run.conclusion !== "failure")) {
+      return { ...identity, status: "unknown" };
+    }
+    const attempt = await this.readWorkflowAttempt(projectId, identity.runId, identity.attempt);
+    if (attempt.runId !== identity.runId || attempt.runAttempt !== identity.attempt ||
+        attempt.headSha !== commitSha || attempt.headBranch !== "main" || attempt.event !== "workflow_dispatch" ||
+        attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
+      return { ...identity, status: "unknown" };
+    }
+    const jobs = attempt.jobs.filter(job => job.name === expectedJob);
+    const job = jobs.length === 1 ? jobs[0] : undefined;
+    if (job?.status !== "completed" || !/^[1-9][0-9]*$/.test(job.id)) return { ...identity, status: "unknown" };
+    const stepsRequired = journeys ? [
+      "Bind production journey to current main",
+      "Verify production founder and member journeys",
+      "Confirm exact main after production browser",
+    ] : [
+      "Bind requested release identity to current main",
+      "Prove Worker, public proxy, and browser share current-main SHA",
+    ];
+    const proved = stepsRequired.every(name => {
+      const steps = job.steps.filter(step => step.name === name);
+      return steps.length === 1 && steps[0].status === "completed" && steps[0].conclusion === "success";
+    });
+    if (proved && job.conclusion === "success" && run.conclusion === "success") {
+      return { ...identity, jobId: job.id, status: "verified" };
+    }
+    return { ...identity, jobId: job.id, status: run.conclusion === "failure" && job.conclusion === "failure" ? "blocked" : "unknown" };
+  }
+
+  async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    const canonical = "jussray/founder-control-room";
+    const workflow = "main-release-provenance.yml";
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+
+    const { data } = await this.octokit.actions.listWorkflowRuns({
+      owner, repo, workflow_id: workflow, head_sha: commitSha, branch: "main", event: "push", per_page: 1,
+    });
+    const run = data.workflow_runs[0];
+    if (!run || run.head_sha !== commitSha || run.event !== "push" || run.head_branch !== "main" ||
+        run.path !== `.github/workflows/${workflow}` ||
+        run.repository?.full_name?.toLowerCase() !== canonical ||
+        run.head_repository?.full_name?.toLowerCase() !== canonical ||
+        !Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) ||
+        !run.run_attempt || run.run_attempt < 1) return null;
+    const identity = { runId: String(run.id), attempt: run.run_attempt };
+    if (run.status !== "completed" || (run.conclusion !== "success" && run.conclusion !== "failure")) {
+      return { ...identity, status: "unknown" };
+    }
+    const attempt = await this.readWorkflowAttempt(projectId, identity.runId, identity.attempt);
+    if (attempt.runId !== identity.runId || attempt.runAttempt !== identity.attempt ||
+        attempt.headSha !== commitSha || attempt.headBranch !== "main" || attempt.event !== "push" ||
+        attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
+      return { ...identity, status: "unknown" };
+    }
+    const jobs = attempt.jobs.filter(job => job.name === "Main release provenance");
+    const job = jobs.length === 1 ? jobs[0] : undefined;
+    const steps = job?.steps.filter(step => step.name === "Verify release provenance against live GitHub state");
+    const verifier = steps?.length === 1 ? steps[0] : undefined;
+    if (job?.status === "completed" && verifier?.status === "completed" &&
+        job.conclusion === "success" && verifier.conclusion === "success" && run.conclusion === "success") {
+      return { ...identity, jobId: job.id, status: "verified" };
+    }
+    if (run.conclusion === "failure") {
+      return { ...identity, ...(job?.conclusion === "failure" ? { jobId: job.id } : {}), status: "blocked" };
+    }
+    return { ...identity, status: "unknown" };
   }
 
   async readWorkflowAttempt(
