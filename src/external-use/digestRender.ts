@@ -1,10 +1,11 @@
-import type { ExternalUseDigestItem } from "./types.js";
+import type { ExternalUseDigestItem, ExternalUseProjectCoverage } from "./types.js";
 
 export type UseKind = "copy" | "fork" | "remix" | "dependent" | "reference" | "unknown";
 export type DetectMethod = "code-search" | "fork-graph" | "dependency-graph" | "similarity" | "repository-search" | "web-search" | "unknown";
 export interface UseFinding {
   yourRepo: string; yourPath?: string; kind: UseKind; method: DetectMethod;
   actor: string; actorUrl?: string; locationUrl: string; firstSeen: string; lastSeen: string;
+  title?: string; recordedWhat?: string; recordedHow?: string;
   confidence?: "exact" | "high" | "medium" | "low"; license?: string;
   why?: string; classification?: string; confidenceScore?: number; evidenceSummary?: string; sourceTool?: string;
 }
@@ -13,6 +14,8 @@ export interface DigestInput {
   activeProjectsAttempted: number; activeProjectsCompleted: number; failedProjects: string[];
   warnings: string[]; findings: UseFinding[]; listLimit: number; totalLedgerCount: number;
   newItemCount: number;
+  newLedgerCount?: number | null;
+  projectCoverage?: ExternalUseProjectCoverage[];
   scanActivity?: { candidates: number; inserted: number; refreshed: number; sourceCounts: Record<string, number> };
 }
 const TZ = "America/New_York";
@@ -26,6 +29,8 @@ export function fmtET(iso: string): string {
 export function translateWarning(w: string): string {
   const provider = /exa/i.test(w) ? "Exa" : /github/i.test(w) ? "GitHub" : "Search provider";
   if (/^digest_capped_at_\d+$/.test(w)) return `Report limit: ${w.split("_").at(-1)} findings; more are in the ledger.`;
+  if (w === "digest_new_count_unavailable") return "Whole-ledger new count could not be retrieved; displayed counts remain available.";
+  if (w.startsWith("project_persist_failed:")) return `Evidence persistence incomplete for ${w.slice("project_persist_failed:".length)}; write totals may be incomplete.`;
   if (w === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked."; 
   if (w === "no_active_projects") return "No active projects were available to scan."; 
   if (w.startsWith("project_incomplete:")) return `Project scan incomplete: ${w.slice("project_incomplete:".length)}.`;
@@ -66,7 +71,7 @@ const METHOD_LABEL: Record<DetectMethod, string> = { "code-search": "GitHub code
 export function toUseFinding(item: ExternalUseDigestItem): UseFinding {
   const tool = item.sourceTool ?? "";
   const method: DetectMethod = /^(list_forks|get_forks)$/.test(tool) ? "fork-graph" : tool === "search_code" ? "code-search" : /^(search_repositories|search_repos)$/.test(tool) ? "repository-search" : /^(deep_search_exa|web_search_advanced_exa|web_search_exa)$/.test(tool) ? "web-search" : "unknown";
-  return { yourRepo: item.projectRepository, kind: method === "fork-graph" && item.classification === "confirmed" ? "fork" : "unknown", method, actor: item.fiveWOneH.who, locationUrl: item.evidenceUrl, firstSeen: item.firstSeenAt, lastSeen: item.lastSeenAt, classification: item.classification, confidenceScore: Number.isFinite(item.confidence) ? item.confidence : undefined, why: item.fiveWOneH.why, evidenceSummary: item.evidenceSummary, sourceTool: item.sourceTool };
+  return { yourRepo: item.projectRepository, title: item.title, recordedWhat: item.fiveWOneH.what, recordedHow: item.fiveWOneH.how, kind: method === "fork-graph" && item.classification === "confirmed" ? "fork" : "unknown", method, actor: item.fiveWOneH.who, locationUrl: item.evidenceUrl, firstSeen: item.firstSeenAt, lastSeen: item.lastSeenAt, classification: item.classification, confidenceScore: Number.isFinite(item.confidence) ? item.confidence : undefined, why: item.fiveWOneH.why, evidenceSummary: item.evidenceSummary, sourceTool: item.sourceTool };
 }
 const htmlEscapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\x27": "&#39;" };
 const esc = (s: string): string => s.replace(/[&<>"\x27]/g, c => htmlEscapes[c] ?? c);
@@ -75,8 +80,8 @@ function link(value: string, label = value): string {
   return esc(label);
 }
 // Presentation/receipt notices do not mean the underlying scan failed.
-function isCoverageWarning(warning: string): boolean {
-  return !/^digest_capped_at_\d+$/.test(warning) && warning !== "digest_previous_receipt_unavailable";
+export function isCoverageWarning(warning: string): boolean {
+  return !/^digest_capped_at_\d+$/.test(warning) && warning !== "digest_previous_receipt_unavailable" && warning !== "digest_new_count_unavailable" && !/^(github|exa)_mcp_retry_recovered:discover$/.test(warning);
 }
 function coverage(d: DigestInput) {
   const full = Number.isInteger(d.activeProjectsAttempted) && d.activeProjectsAttempted > 0 && d.activeProjectsCompleted === d.activeProjectsAttempted && d.failedProjects.length === 0 && !d.warnings.some(isCoverageWarning);
@@ -88,12 +93,13 @@ function zeroExplain(d: DigestInput): string {
 const listing = (d: DigestInput) => `Showing ${d.findings.length} of ${d.totalLedgerCount} total findings (non-dismissed ledger; email limit ${d.listLimit}).`;
 function status(d: DigestInput): string {
   if (!coverage(d).full) return "COVERAGE INCOMPLETE";
-  return d.newItemCount > 0 ? "NEW FINDINGS" : "NO NEW FINDINGS LISTED";
+  return (d.newLedgerCount ?? d.newItemCount) > 0 ? "NEW FINDINGS" : "NO NEW FINDINGS LISTED";
 }
 function nextAction(d: DigestInput): string {
   const actions: string[] = [];
   if (!coverage(d).full) actions.push("Review the provider warnings and restore the affected read-only connections before relying on scan coverage.");
-  if (d.newItemCount > 0) actions.push("Review the new evidence links; confirm the relationship and license before drawing conclusions.");
+  if ((d.newLedgerCount ?? d.newItemCount) > 0) actions.push("Review the new evidence links; confirm the relationship and license before drawing conclusions.");
+  if (d.newLedgerCount === null) actions.push("Reconcile the unavailable whole-ledger new count before interpreting this report.");
   if (d.warnings.includes("digest_previous_receipt_unavailable")) actions.push("Reconcile the previous delivery receipt; do not assume the prior email arrived.");
   if (!actions.length) actions.push("No immediate action from this report. Existing findings remain available for review; configured monitoring continues.");
   return actions.join(" ");
@@ -118,11 +124,22 @@ function classificationLine(d: DigestInput): string {
 function warningLines(d: DigestInput): string[] {
   return [...new Set(d.warnings)].map(translateWarning);
 }
+function wholeLedgerNewLine(d: DigestInput): string {
+  return typeof d.newLedgerCount === "number" ? `${d.newLedgerCount} new tracked across the ledger during this window.` : "Whole-ledger new count unavailable; listed count is not the total.";
+}
+function projectCoverageLines(d: DigestInput): string[] {
+  if (!d.projectCoverage) return ["Per-repository coverage unavailable."];
+  return d.projectCoverage.map(p => {
+    const counts = Object.entries(p.sourceCounts).sort(([a], [b]) => a.localeCompare(b)).map(([tool, count]) => `${tool}: ${count}`);
+    return `${p.repository} — ${p.completed ? "Configured scan complete" : "Incomplete"} | ${counts.length ? counts.join(" · ") : "No provider counts available"}${p.warnings.length ? " | " + p.warnings.map(translateWarning).join(" · ") : ""}`;
+  });
+}
 export function renderSubject(d: DigestInput): string {
-  return `[FCR] ${status(d)} | ${d.newItemCount} new listed · ${d.totalLedgerCount} tracked | ${fmtET(d.generatedAt)}`;
+  const newCount = typeof d.newLedgerCount === "number" ? `${d.newLedgerCount} new tracked · ${d.newItemCount} new listed` : `${d.newItemCount} new listed`;
+  return `[FCR] ${status(d)} | ${newCount} · ${d.totalLedgerCount} tracked | ${fmtET(d.generatedAt)}`;
 }
 function findingFields(f: UseFinding): Array<[string, string]> {
-  return [ ["What", f.yourRepo + (f.yourPath ? `/${f.yourPath}` : "")], ["Who", f.actor], ["Where", f.locationUrl], ["When", `first seen ${fmtET(f.firstSeen)}; last seen ${fmtET(f.lastSeen)}`], ["Why", f.why ?? "Purpose not established"], ["How", `${METHOD_LABEL[f.method]}${f.sourceTool ? ` (${f.sourceTool})` : ""}`], ["Evidence", f.evidenceSummary ?? "No additional summary recorded"], ["Classification", `${f.classification ?? "Unverified"}${f.confidenceScore !== undefined ? ` · ${Math.round(f.confidenceScore * 100)}% classifier score` : f.confidence ? ` · ${f.confidence} confidence` : ""}`], ["License", f.license ?? "Not verified"] ];
+  return [ ["Your code", f.yourRepo + (f.yourPath ? `/${f.yourPath}` : "")], ["Finding", f.title ?? "Title unavailable"], ["What", f.recordedWhat ?? "Specific relationship not established"], ["Who", f.actor], ["Where", f.locationUrl], ["When", `first seen ${fmtET(f.firstSeen)}; last seen ${fmtET(f.lastSeen)}`], ["Why", f.why ?? "Purpose not established"], ["How", f.recordedHow ?? `${METHOD_LABEL[f.method]}${f.sourceTool ? ` (${f.sourceTool})` : ""}`], ["Discovery method", `${METHOD_LABEL[f.method]}${f.sourceTool ? ` (${f.sourceTool})` : ""}`], ["Evidence", f.evidenceSummary ?? "No additional summary recorded"], ["Classification", `${f.classification ?? "Unverified"}${f.confidenceScore !== undefined ? ` · ${Math.round(f.confidenceScore * 100)}% classifier score` : f.confidence ? ` · ${f.confidence} confidence` : ""}`], ["License", f.license ?? "Not verified"] ];
 }
 export function renderText(d: DigestInput): string {
   const c = coverage(d);
@@ -136,8 +153,9 @@ export function renderText(d: DigestInput): string {
     ...(d.failedProjects.length ? [`Not completed: ${d.failedProjects.join(", ")}`] : []),
     ...warningLines(d).map(w => `! ${w}`),
     ...activityLines(d),
+    "", "REPOSITORY COVERAGE", ...projectCoverageLines(d),
     "", "EVIDENCE & FINDINGS",
-    `New findings listed in this report: ${d.newItemCount}`, listing(d), classificationLine(d),
+    wholeLedgerNewLine(d), `New findings listed in this report: ${d.newItemCount}`, listing(d), classificationLine(d),
     "Public evidence does not establish infringement.",
     ...d.findings.flatMap((f, n) => ["", `${n + 1}. ${KIND_LABEL[f.kind]}`, ...findingFields(f).map(([key, value]) => `${key}: ${value}`)]),
     "", "AUDIT RECEIPT",
@@ -155,5 +173,5 @@ export function renderHtml(d: DigestInput): string {
   const panel = c.full ? "#eef5f2" : "#fff3df";
   const ink = c.full ? "#17473b" : "#7a4100";
   const metrics = [["New listed", d.newItemCount], ["Total tracked", d.totalLedgerCount], ["Projects completed", `${d.activeProjectsCompleted}/${d.activeProjectsAttempted}`]].map(([label, value]) => `<td width="33%" style="padding:10px 4px;vertical-align:top;text-align:center;border:1px solid #e2e8f0"><div style="font-size:22px;font-weight:bold">${esc(String(value))}</div><div style="font-size:12px">${esc(String(label))}</div></td>`).join("");
-  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#eef1f5"><table role="presentation" width="100%" style="max-width:640px;margin:0 auto;background:#fff;font:15px/1.5 Arial,sans-serif;color:#152238"><tr><td style="padding:20px 16px;overflow-wrap:anywhere"><div style="font-size:12px;letter-spacing:1px;font-weight:bold;color:#475569">FOUNDER CONTROL ROOM</div><h1 style="font-size:23px;line-height:1.2;margin:8px 0 16px">External code-use ledger</h1><div style="padding:12px;background:${panel};color:${ink};font-weight:bold">${esc(status(d))}</div><table role="presentation" width="100%" cellspacing="4" style="margin:10px 0;border-collapse:separate"><tr>${metrics}</tr></table>${d.totalLedgerCount === 0 ? `<p>${esc(zeroExplain(d))}</p>` : ""}<h2 style="font-size:17px;margin:20px 0 6px">Your next action</h2><p style="margin:0 0 16px">${esc(nextAction(d))}</p><h2 style="font-size:17px;margin:20px 0 6px">Scan coverage</h2><div>${esc(c.line)}</div>${d.failedProjects.length ? `<p><b>Not completed:</b> ${esc(d.failedProjects.join(", "))}</p>` : ""}${d.warnings.length ? `<ul style="padding-left:20px">${warningLines(d).map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${activityLines(d).map(line => `<p style="margin:6px 0">${esc(line)}</p>`).join("")}<h2 style="font-size:17px;margin:20px 0 6px">Evidence &amp; findings</h2><div>New findings listed in this report: ${esc(String(d.newItemCount))}</div><div>${esc(listing(d))}</div><p>${esc(classificationLine(d))}</p><p>Public evidence does not establish infringement.</p><table role="presentation" width="100%">${rows}</table><h2 style="font-size:17px;margin:20px 0 6px">Audit receipt</h2><div style="font-size:13px;color:#475569">Generated: ${esc(fmtET(d.generatedAt))}<br>Window: ${esc(fmtET(d.windowStart))} to ${esc(fmtET(d.windowEnd))}<br>Digest reservation ID: <code>${esc(d.reservationId)}</code><br>Reservation identifies this digest run, not an email delivery confirmation.<br>Pipeline: Founder Control Room / External Code-Use 5W1H Ledger</div></td></tr></table></body></html>`;
+  return `<!doctype html><html><head><meta name="viewport" content="width=device-width, initial-scale=1"></head><body style="margin:0;background:#eef1f5"><table role="presentation" width="100%" style="max-width:640px;margin:0 auto;background:#fff;font:15px/1.5 Arial,sans-serif;color:#152238"><tr><td style="padding:20px 16px;overflow-wrap:anywhere"><div style="font-size:12px;letter-spacing:1px;font-weight:bold;color:#475569">FOUNDER CONTROL ROOM</div><h1 style="font-size:23px;line-height:1.2;margin:8px 0 16px">External code-use ledger</h1><div style="padding:12px;background:${panel};color:${ink};font-weight:bold">${esc(status(d))}</div><table role="presentation" width="100%" cellspacing="4" style="margin:10px 0;border-collapse:separate"><tr>${metrics}</tr></table>${d.totalLedgerCount === 0 ? `<p>${esc(zeroExplain(d))}</p>` : ""}<h2 style="font-size:17px;margin:20px 0 6px">Your next action</h2><p style="margin:0 0 16px">${esc(nextAction(d))}</p><h2 style="font-size:17px;margin:20px 0 6px">Scan coverage</h2><div>${esc(c.line)}</div>${d.failedProjects.length ? `<p><b>Not completed:</b> ${esc(d.failedProjects.join(", "))}</p>` : ""}${d.warnings.length ? `<ul style="padding-left:20px">${warningLines(d).map(w => `<li>${esc(w)}</li>`).join("")}</ul>` : ""}${activityLines(d).map(line => `<p style="margin:6px 0">${esc(line)}</p>`).join("")}<h2 style="font-size:17px;margin:20px 0 6px">Repository coverage</h2>${projectCoverageLines(d).map(line => `<p>${esc(line)}</p>`).join("")}<h2 style="font-size:17px;margin:20px 0 6px">Evidence &amp; findings</h2><p>${esc(wholeLedgerNewLine(d))}</p><div>New findings listed in this report: ${esc(String(d.newItemCount))}</div><div>${esc(listing(d))}</div><p>${esc(classificationLine(d))}</p><p>Public evidence does not establish infringement.</p><table role="presentation" width="100%">${rows}</table><h2 style="font-size:17px;margin:20px 0 6px">Audit receipt</h2><div style="font-size:13px;color:#475569">Generated: ${esc(fmtET(d.generatedAt))}<br>Window: ${esc(fmtET(d.windowStart))} to ${esc(fmtET(d.windowEnd))}<br>Digest reservation ID: <code>${esc(d.reservationId)}</code><br>Reservation identifies this digest run, not an email delivery confirmation.<br>Pipeline: Founder Control Room / External Code-Use 5W1H Ledger</div></td></tr></table></body></html>`;
 }
