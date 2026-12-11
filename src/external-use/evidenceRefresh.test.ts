@@ -1,0 +1,29 @@
+import { describe, expect, it } from "vitest";
+import { planEvidenceRefresh } from "./evidenceRefresh.js";
+
+const old = { classification: "confirmed", confidence: 0.98, source: "github_mcp", lastSeenAt: "2026-12-11T07:00:00Z" };
+const newer = { confidence: 0.82, observedAt: "2026-12-11T08:00:00Z" };
+
+describe("external-use evidence refresh", () => {
+  it("never reopens dismissed evidence", () => {
+    expect(planEvidenceRefresh({ ...old, classification: "dismissed" }, newer)).toBe("skip");
+  });
+  it("does not replace confirmed evidence with weaker or equal scores", () => {
+    expect(planEvidenceRefresh(old, newer)).toBe("touch");
+    expect(planEvidenceRefresh(old, { ...newer, confidence: 0.98 })).toBe("touch");
+  });
+  it("preserves founder-entered evidence", () => {
+    expect(planEvidenceRefresh({ ...old, source: "manual", confidence: 0.4 }, newer)).toBe("touch");
+  });
+  it("allows a stronger observation to replace weaker automated evidence", () => {
+    expect(planEvidenceRefresh({ ...old, classification: "possible", confidence: 0.4 }, newer)).toBe("replace");
+  });
+  it("never moves the last-seen timestamp backwards", () => {
+    expect(planEvidenceRefresh(old, { ...newer, observedAt: "2026-12-11T06:00:00Z", confidence: 1 })).toBe("skip");
+  });
+  it("fails closed on malformed evidence", () => {
+    expect(planEvidenceRefresh({ ...old, confidence: NaN }, newer)).toBe("skip");
+    expect(planEvidenceRefresh(old, { ...newer, observedAt: "invalid" })).toBe("skip");
+    expect(planEvidenceRefresh({ ...old, classification: "invalid" }, newer)).toBe("skip");
+  });
+});
