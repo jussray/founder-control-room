@@ -2403,6 +2403,12 @@
       "claims": [
         "The served MCP contract guards both live Chromium commands, mandatory founder witness execution, trace disablement and exact deployed SHA equality; source assertions do not certify an authenticated live call."
       ]
+    },
+    {
+      "path": ".github/workflows/playwright.yml",
+      "claims": [
+        "`.github/workflows/playwright.yml` must record the candidate SHA and explicitly mark production browser proof DEFERRED (not passed) in the normal PR/main-push job summary. The protected production witness must remain restricted to a successful approved manual Deploy on main, and only a matching deployed exact-SHA browser result can establish production proof. A deferred or skipped witness grants no release or deployment authority."
+      ]
     }
   ]
 }
