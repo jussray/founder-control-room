@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { planEvidenceRefresh } from "./evidenceRefresh.js";
 
 const old = { classification: "confirmed", confidence: 0.98, source: "github_mcp", lastSeenAt: "2026-12-11T07:00:00Z" };
-const newer = { confidence: 0.82, observedAt: "2026-12-11T08:00:00Z" };
+const newer = { classification: "probable", confidence: 0.82, observedAt: "2026-12-11T08:00:00Z" };
 
 describe("external-use evidence refresh", () => {
   it("never reopens dismissed evidence", () => {
@@ -11,6 +11,7 @@ describe("external-use evidence refresh", () => {
   it("does not replace confirmed evidence with weaker or equal scores", () => {
     expect(planEvidenceRefresh(old, newer)).toBe("touch");
     expect(planEvidenceRefresh(old, { ...newer, confidence: 0.98 })).toBe("touch");
+    expect(planEvidenceRefresh({ ...old, confidence: 0.7 }, newer)).toBe("touch");
   });
   it("preserves founder-entered evidence", () => {
     expect(planEvidenceRefresh({ ...old, source: "manual", confidence: 0.4 }, newer)).toBe("touch");
