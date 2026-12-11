@@ -17,13 +17,14 @@ import {
   extractExternalUseCandidates,
   normalizeExternalUse,
 } from "./normalize.js";
-import { renderSubject, renderText, renderHtml, toUseFinding, type DigestInput } from "./digestRender.js";
+import { renderSubject, renderText, renderHtml, toUseFinding, isCoverageWarning, type DigestInput } from "./digestRender.js";
 import type {
   ExternalUseCandidate,
   ExternalUseClassification,
   ExternalUseDigestItem,
   ExternalUseDiscoverySummary,
   ExternalUseProject,
+  ExternalUseProjectCoverage,
   ExternalUseSource,
 } from "./types.js";
 
@@ -372,7 +373,9 @@ export async function runExternalUseDiscoveryCycle(
   hub = new McpHub(),
 ): Promise<ExternalUseDiscoverySummary> {
   const retryBudget = new Set<"github" | "exa">();
+  const projectCoverage: ExternalUseProjectCoverage[] = [];
   const summary: ExternalUseDiscoverySummary = {
+    projectCoverage,
     scannedProjects: 0,
     completedProjects: 0,
     failedProjects: [],
@@ -396,14 +399,29 @@ export async function runExternalUseDiscoveryCycle(
       scanGitHubMcp(hub, target, retryBudget),
       scanExaMcp(hub, target, retryBudget),
     ]);
-    const candidates = mergeCandidates([...github.candidates, ...exa.candidates]);
-    const persisted = await persistCandidates(target, candidates);
+    const rawCandidates = [...github.candidates, ...exa.candidates];
+    const candidates = mergeCandidates(rawCandidates);
+    const warnings = [...github.warnings, ...exa.warnings];
+    if (rawCandidates.length > 150 && candidates.length === 150) warnings.push("project_candidate_cap:" + project.slug);
+    try {
+      const persisted = await persistCandidates(target, candidates);
+      summary.inserted += persisted.inserted;
+      summary.refreshed += persisted.refreshed;
+    } catch {
+      // A partial write may have occurred. Keep other repositories observable.
+      warnings.push("project_persist_failed:" + project.slug);
+    }
 
     summary.discoveredCandidates += candidates.length;
-    summary.inserted += persisted.inserted;
-    summary.refreshed += persisted.refreshed;
-    summary.warnings.push(...github.warnings, ...exa.warnings);
-    if (github.warnings.length || exa.warnings.length) {
+    summary.warnings.push(...warnings);
+    const completed = !warnings.some(isCoverageWarning);
+    projectCoverage.push({
+      repository: target.repository,
+      completed,
+      sourceCounts: { ...github.sourceCounts, ...exa.sourceCounts },
+      warnings,
+    });
+    if (!completed) {
       summary.failedProjects.push(project.slug);
       summary.warnings.push(`project_incomplete:${project.slug}`);
     } else {
@@ -497,6 +515,7 @@ async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLed
     .from("external_code_use_discoveries")
     .select("id,project_id,source_tool,title,evidence_url,evidence_summary,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
     .neq("classification", "dismissed")
+    .order("first_seen_at", { ascending: false })
     .order("last_seen_at", { ascending: false })
     .limit(MAX_DIGEST_ITEMS);
   if (error) throw new Error(`external_use_digest_read_failed:${error.message}`);
@@ -615,17 +634,27 @@ export async function runExternalUseHourlyCycle(
   let sendAttemptedWithCloudflare = false;
   try {
     const discovery = await runExternalUseDiscoveryCycle();
+    const generatedAt = new Date().toISOString();
     const { items, totalLedgerCount } = await digestItems();
     const newItemCount = items.filter(
-      (item) => item.firstSeenAt >= reservation.digestHour,
+      (item) => item.firstSeenAt >= reservation.digestHour && item.firstSeenAt <= generatedAt,
     ).length;
     const warnings = [...discovery.warnings];
+    const { count: newCount, error: newCountError } = await supabase
+      .from("external_code_use_discoveries")
+      .select("id", { count: "exact", head: true })
+      .neq("classification", "dismissed")
+      .gte("first_seen_at", reservation.digestHour)
+      .lte("first_seen_at", generatedAt);
+    const newLedgerCount = !newCountError && newCount !== null && Number.isSafeInteger(newCount) && newCount >= newItemCount && newCount <= totalLedgerCount
+      ? newCount : null;
+    if (newLedgerCount === null) warnings.push("digest_new_count_unavailable");
     if (totalLedgerCount > items.length) {
       warnings.push(`digest_capped_at_${MAX_DIGEST_ITEMS}`);
     }
     // Keep hourly scans and durable receipts. Only repeated empty, unchanged
     // reports with recent acknowledged delivery may skip the email side effect.
-    if (totalLedgerCount === 0 && newItemCount === 0) {
+    if (totalLedgerCount === 0 && newItemCount === 0 && newLedgerCount === 0) {
       const { data: previous, error: previousError } = await supabase
         .from("external_code_use_digest_runs")
         .select("item_count,new_item_count,warnings,completed_at,resend_email_id")
@@ -664,7 +693,6 @@ export async function runExternalUseHourlyCycle(
         return { status: "skipped", itemCount: 0, newItemCount: 0 };
       }
     }
-    const generatedAt = new Date().toISOString();
     const report: DigestInput = {
       generatedAt,
       windowStart: reservation.digestHour,
@@ -677,6 +705,8 @@ export async function runExternalUseHourlyCycle(
       totalLedgerCount,
       listLimit: MAX_DIGEST_ITEMS,
       newItemCount,
+      newLedgerCount,
+      projectCoverage: discovery.projectCoverage,
       warnings,
       scanActivity: {
         candidates: discovery.discoveredCandidates,
