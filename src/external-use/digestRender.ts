@@ -33,6 +33,7 @@ export function translateWarning(w: string): string {
   if (w.startsWith("project_persist_failed:")) return `Evidence persistence incomplete for ${w.slice("project_persist_failed:".length)}; write totals may be incomplete.`;
   if (w === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked."; 
   if (w === "no_active_projects") return "No active projects were available to scan."; 
+  if (w.startsWith("project_public_visibility_unverified:")) return "Public visibility was not established; external search withheld for this project. No usage conclusion can be drawn.";
   if (w.startsWith("project_incomplete:")) return `Project scan incomplete: ${w.slice("project_incomplete:".length)}.`;
   const retry = /^(github|exa)_mcp_retry_(recovered|exhausted):discover$/.exec(w);
   if (retry) return retry[2] === "recovered"
