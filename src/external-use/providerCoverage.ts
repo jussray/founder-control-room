@@ -36,7 +36,8 @@ export function inspectSearchCoverage(result: unknown): Coverage {
     if (obj.incomplete_results === true || obj.incompleteResults === true ||
         obj.hasMore === true || obj.has_more === true ||
         (typeof obj.nextCursor === "string" && obj.nextCursor.length > 0) ||
-        resultLists.some(items => items.length > 100 || (typeof reportedTotal === "number" && reportedTotal > items.length))) {
+        resultLists.reduce((count, items) => count + items.length, 0) > 100 ||
+        resultLists.some(items => typeof reportedTotal === "number" && reportedTotal > items.length)) {
       coverage.partial = true;
     }
     for (const key of ["structuredContent", "result", "data"]) {

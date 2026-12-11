@@ -125,3 +125,20 @@ describe("named provider result-list coverage", () => {
     expect(inspectSearchCoverage({ result: [{ url: "https://example.invalid", items: rows(101), total_count: 200, isError: true }] })).toEqual({ partial: false, error: false });
   });
 });
+
+describe("combined named result-list coverage", () => {
+  const rows = (count: number, kind: string) => Array.from({ length: count }, (_, i) => ({ url: `https://example.invalid/${kind}/${i}` }));
+
+  it("marks combined named lists beyond the extraction limit as incomplete", () => {
+    expect(inspectSearchCoverage({ items: rows(60, "items"), results: rows(60, "results") })).toEqual({ partial: true, error: false });
+  });
+
+  it("does not mark combined named lists at the limit as incomplete", () => {
+    expect(inspectSearchCoverage({ items: rows(50, "items"), results: rows(50, "results") })).toEqual({ partial: false, error: false });
+  });
+
+  it("preserves combined-list incompleteness inside serialized envelopes", () => {
+    const text = JSON.stringify({ items: rows(60, "items"), results: rows(60, "results") });
+    expect(inspectSearchCoverage({ content: [{ type: "text", text }] })).toEqual({ partial: true, error: false });
+  });
+});
