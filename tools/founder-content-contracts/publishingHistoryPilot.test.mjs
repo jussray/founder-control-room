@@ -4,6 +4,9 @@ import { mkdtemp, readFile, writeFile, stat, readdir, rm, chmod } from 'node:fs/
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { randomBytes } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
 import { createPrivateHistoryStore, runPublishingHistoryPilot } from './publishingHistoryPilot.mjs';
 
 const owner='fixture-owner', scope={owner,provider:'export',platform:'linkedin',account:'account-a'};
@@ -54,4 +57,21 @@ test('rejects non-private storage and path traversal receipt identifiers',async 
 });
 test('store failure does not report success or leak provider input',async()=>{
  await assert.rejects(runPublishingHistoryPilot({owner,authorizedScopes:[scope],bundle,store:{save:async()=>{throw Error('private internal detail')}}}),/^Error: receipt persistence failed$/);
+});
+
+test('CLI imports and reads back across separate processes; scope revocation blocks readback',async t=>{
+ const {root,key}=await fixture(t);
+ const dir=await mkdtemp(join(tmpdir(),'history-input-'));t.after(()=>rm(dir,{recursive:true,force:true}));
+ const policyPath=join(dir,'policy.json'),input=join(dir,'export.json');
+ const policy={contract:'fcr/publishing-history-local-policy@v1',owner,root,authorizedScopes:[scope]};
+ await writeFile(policyPath,JSON.stringify(policy),{mode:0o600});await writeFile(input,JSON.stringify(bundle),{mode:0o600});
+ const cli=fileURLToPath(new URL('./publishingHistoryPilotCli.mjs',import.meta.url));
+ const call=(...args)=>promisify(execFile)(process.execPath,[cli,...args],{env:{...process.env,FCR_HISTORY_PILOT_KEY:key.toString('hex')}});
+ const result=JSON.parse((await call('import',policyPath,input)).stdout);
+ assert.equal(result.status,'STORED_LOCAL');
+ const restored=JSON.parse((await call('inspect',policyPath,result.receiptId)).stdout);
+ assert.equal(restored.status,'READBACK_LOCAL');assert.equal(restored.coverageCount,1);
+ assert.ok(!JSON.stringify(restored).includes('private-post-id'));
+ await writeFile(policyPath,JSON.stringify({...policy,authorizedScopes:[{...scope,account:'revoked'}]}),{mode:0o600});
+ await assert.rejects(call('inspect',policyPath,result.receiptId),/Command failed/);
 });
