@@ -134,6 +134,10 @@ describe("founder-requested relationship taxonomy", () => {
   it.each([
     ["Adapted from jussray/example", "remix"],
     ["Copied from jussray/example", "copy"],
+    ["Not copied from jussray/example", "reference"],
+    ["Not adapted from jussray/example", "reference"],
+    ["No evidence that this was copied from jussray/example", "reference"],
+    ["May have been copied from jussray/example", "reference"],
     ["Depends on jussray/example", "dependent"],
     ["See jussray/example", "reference"],
     ["We adapted a different project. See jussray/example", "reference"],
