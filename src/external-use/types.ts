@@ -1,4 +1,4 @@
-export type ExternalUseSource = "github_mcp" | "exa_mcp" | "manual";
+export type ExternalUseSource = "github_mcp" | "github_rest" | "exa_mcp" | "manual";
 
 export type ExternalUseClassification =
   | "confirmed"
