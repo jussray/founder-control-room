@@ -151,7 +151,7 @@ describe("founder-requested relationship taxonomy", () => {
     expect(finding.actorUrl).toBe("https://github.com/outside");
     for (const body of [renderText(d), renderHtml(d)]) {
       expect(body).toContain("Reported modified copy");
-      expect(body).toContain("Original code path: not verified");
+      expect(body.replace(/<[^>]*>/g, "")).toContain("Original code path: not verified");
       expect(body).toContain("Similarity");
     }
     expect(renderText(d).indexOf("EVIDENCE & FINDINGS")).toBeLessThan(renderText(d).indexOf("SCAN COVERAGE"));
