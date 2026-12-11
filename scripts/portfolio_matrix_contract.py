@@ -69,6 +69,7 @@ def peer_checks(manifest, policy, sources):
     expected = {value["repository"].lower(): value["commit"]
                 for value in manifest["repositories"].values()}
     summary = []
+    conflicts = []
     for key in KEYS:
         path = sources / SOURCE_NAMES[key] / ".peer-dependencies.json"
         required = policy.get("peerManifestRequired", {}).get(key, False)
@@ -92,9 +93,11 @@ def peer_checks(manifest, policy, sources):
             if not re.fullmatch(r"[0-9a-f]{7,40}", advertised):
                 raise ValueError("invalid expectedCommit in " + key)
             if not expected[peer_name].startswith(advertised):
-                raise ValueError("EXACT PEER CONFLICT: " + key + " expects " +
+                conflicts.append("EXACT PEER CONFLICT: " + key + " expects " +
                     peer_name + "@" + advertised + " but selected " + expected[peer_name])
         summary.append({"key": key, "declaredPeers": len(seen), "manifestPresent": True})
+    if conflicts:
+        raise ValueError("\n".join(conflicts))
     return {"peerConstraints": summary}
 
 def federation_checks(manifest, sources):

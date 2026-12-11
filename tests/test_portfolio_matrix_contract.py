@@ -55,6 +55,15 @@ class MatrixContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "EXACT PEER CONFLICT"):
             peer_checks(self.manifest, POLICY, self.root)
 
+    def test_all_exact_peer_conflicts_reported(self):
+        self.write_peer("StoryEngine", "jussray/chief-ai-machine", "d" * 7)
+        self.write_peer("chief-ai-machine", "jussray/StoryEngine", "e" * 7)
+        with self.assertRaises(ValueError) as failure:
+            peer_checks(self.manifest, POLICY, self.root)
+        message = str(failure.exception)
+        self.assertIn("EXACT PEER CONFLICT: storyengine expects jussray/chief-ai-machine@ddddddd", message)
+        self.assertIn("EXACT PEER CONFLICT: chiefAi expects jussray/storyengine@eeeeeee", message)
+
     def test_absent_required_peer_manifest_fails(self):
         (self.root / "chief-ai-machine" / ".peer-dependencies.json").unlink()
         with self.assertRaisesRegex(ValueError, "missing required"):
