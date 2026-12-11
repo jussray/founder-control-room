@@ -67,3 +67,11 @@ test('trusted EAS project validation installs mobile config dependencies without
   assert.match(step, /EXPO_TOKEN: ''/);
   assert.match(step, /npm install --no-audit --no-fund/);
 });
+
+test('Expo slug matches the existing linked EAS project without renaming the app', () => {
+  const app = appConfig.expo;
+  assert.equal(app.slug, 'fcr');
+  assert.equal(app.extra.eas.projectId, 'a3bf5cb5-9d1d-4db3-93d1-936c3612b6d8');
+  assert.equal(app.name, 'Founder Control Room');
+  assert.equal(app.scheme, 'foundercontrolroom');
+});
