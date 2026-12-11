@@ -1,5 +1,11 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## FCR tracker proof credentials
+
+`FCR_PRODUCTION_QA_ACCOUNTS_JSON` is a GitHub Actions **production environment secret** used only by the protected manual exact-main critical-journeys test. It holds credentials for already-approved synthetic founder and paid-member fixtures, the member's seeded project ID, and an already-authorized QA-only Cloudflare Access credential for the private dashboard. It is not a personal founder or customer credential, general Access bypass, deploy credential, Worker binding, or PR secret. Never put its value in source, logs, browser captures, artifacts, or chat. See [Proof Engine V1](PROOF_ENGINE_V1.md) for the fixture fields and scope. Listing the name does not verify that the secret is present or that production journeys passed.
+
+`FCR_WORKER_DEPLOYMENT_READ_TOKEN` is a separate optional Cloudflare **Worker runtime secret** for the tracker’s read-only production deployment observation. It reads only the canonical domain, active deployment and version metadata. Do not reuse a Git Builds or deploy credential. Missing access or a missing exact version tag leaves deployment proof unverified.
+
 ## December 4, 2026 — isolated MCP reads and Cloudflare Access diagnostic
 
 `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` are **optional, server-held Worker secrets** for the dedicated read-only Truth Compass and SolContinuity bridges declared in `wrangler.worker.toml`. Each token is project-scoped and must not reuse the portfolio-wide `FCR_REMOTE_MCP_READ_TOKEN`. Declaring either secret name in source is desired state only; it does not prove the secret is provisioned, valid, accepted by the upstream service, or exercised by production.
