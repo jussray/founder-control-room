@@ -36,6 +36,7 @@ import {
   dispatchAuthoritativeFounderContentPublishNow,
 } from '../../lib/authoritativeFounderContentPublisher.js';
 import type { FounderRequest } from '../middleware/requireFounder.js';
+import { summarizeFounderHistoryCoverage } from '../../lib/founderContentHistoryCoverage.js';
 
 type JsonRecord = Record<string, unknown>;
 
@@ -744,6 +745,21 @@ export function createFounderContentLifecycleRouter(
       return res.json({ ok: true, post: updated, evidence });
     } catch (error) {
       return lifecycleError(res, error);
+    }
+  });
+
+  // Private read-only inventory of existing ledger receipts, not provider history.
+  router.get('/history/coverage', async (req: FounderRequest, res) => {
+    res.set('Cache-Control', 'private, no-store');
+    const identity = founder(req);
+    if (!identity) return res.status(401).json({ ok: false, code: 'FOUNDER_SESSION_REQUIRED' });
+    try {
+      const limit = 200;
+      const posts = await deps.listPosts({ founderUserId: identity.userId, status: 'posted', limit });
+      const coverage = summarizeFounderHistoryCoverage(identity.userId, posts, limit);
+      return res.json({ ok: true, coverage });
+    } catch {
+      return res.status(503).json({ ok: false, code: 'HISTORY_COVERAGE_UNAVAILABLE', providerCompleteness: 'UNKNOWN' });
     }
   });
 
