@@ -2385,6 +2385,27 @@
       "claims": [
         "`.github/workflows/exact-sha-production-journeys.yml` must default an omitted expected_sha to the immutable main dispatch commit and reject any explicit mismatch, stale checkout or live-main drift. The protected production environment, synthetic-only fixtures, canonical repository restriction and post-browser exact-main check remain required."
       ]
+    },
+    {
+      "path": "config/portfolio-commercial-architecture.json",
+      "claims": [
+        "`config/portfolio-commercial-architecture.json` must keep the introductory paid month a sandbox-only eligibility description, with no live checkout authorization and categorical exclusion of Juss Beautiful Hair physical products and payment accounts.",
+        "The company policy must deny separately governed family products; no family merchant verification is established."
+      ]
+    },
+    {
+      "path": "src/lib/introductoryPaidMonth.ts",
+      "claims": [
+        "`src/lib/introductoryPaidMonth.ts` must reject unverified product, payer or Stripe identities, prevent cross-brand or JBH account donation, and never authorize a live charge, checkout, recurring billing or merchant mutation.",
+        "The policy must deny Se’kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/introductoryPaidMonth.test.ts",
+      "claims": [
+        "`src/lib/__tests__/introductoryPaidMonth.test.ts` must verify fail-closed offer eligibility and the JBH carve-out, without substituting unit tests for real Stripe receipts.",
+        "Regression cases must preserve the family merchant boundary and reject spoofed product identities."
+      ]
     }
   ]
 }
