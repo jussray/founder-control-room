@@ -61,6 +61,7 @@ export interface ExternalUseDiscoverySummary {
 
 export interface ExternalUseDigestItem {
   sourceTool?: string;
+  externalOwner?: string;
   id: string;
   projectName: string;
   projectRepository: string;
