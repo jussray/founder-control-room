@@ -12,7 +12,8 @@
     "truth-governance",
     "capability-authority",
     "founder-permission-authority",
-    "external-surface-authority"
+    "external-surface-authority",
+    "economic-intelligence"
   ],
   "changes": [
     {
@@ -500,7 +501,8 @@
         "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
         "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority.",
         "The verifier classifies both Lovable surface artifacts as external-surface-authority and requires fresh path-bound documentation evidence for either changed artifact.",
-        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership."
+        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership.",
+        "`scripts/verify-documentation-truth.mjs` must classify production `src/economic-intelligence/` source and `src/http/routes/economicIntelligence.ts` as truth-sensitive so their decision-state changes cannot pass Documentation Truth with zero sensitive files or without current README and path-bound receipt coverage."
       ]
     },
     {
@@ -609,7 +611,8 @@
     {
       "path": "scripts/pr-continuity.mjs",
       "claims": [
-        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge."
+        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge.",
+        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN, include it in non-authorizing continuity receipts, and never infer merge_approved or authorizes_merge from a native auto-merge click. GitHub must remain the only actor performing the eventual merge after configured live required gates, and FCR's exact-candidate founder-final contract must remain separate."
       ]
     },
     {
@@ -2353,6 +2356,30 @@
       "claims": [
         "The schema allows active, external and continuity-only descriptive registry classes but holds bindingStatus unverified-historical and every authority flag false.",
         "`public/.well-known/lovable-project-surfaces.schema.json` must constrain registryClass to active, external or continuity-only, require unverified-historical bindingStatus, and reject any true value for truthAuthority, executionAllowed or externalMutationAllowed."
+      ]
+    },
+    {
+      "path": "src/economic-intelligence/contract.ts",
+      "claims": [
+        "`src/economic-intelligence/contract.ts` must keep Economic Intelligence contract changes inside the truth-sensitive decision surface and cannot let a source-contract change silently bypass current documentation reconciliation."
+      ]
+    },
+    {
+      "path": "src/economic-intelligence/initiativeExecution.ts",
+      "claims": [
+        "`src/economic-intelligence/initiativeExecution.ts` must preserve provenance, bounded freshness, explicit supersession, fail-closed dependent gate state, full load-bearing continuity fingerprinting, and non-authorizing civic or financing semantics."
+      ]
+    },
+    {
+      "path": "src/economic-intelligence/types.ts",
+      "claims": [
+        "`src/economic-intelligence/types.ts` must require traceable receipt provenance and bounded validity fields so verified civic or financing evidence cannot remain untraceable or implicitly current forever."
+      ]
+    },
+    {
+      "path": "src/http/routes/economicIntelligence.ts",
+      "claims": [
+        "`src/http/routes/economicIntelligence.ts` must expose only the bounded Economic Intelligence contract and public-safe initiative state; the route cannot manufacture City, lender, property, funding, hiring, merge, deploy, spend, or provider authority."
       ]
     }
   ]
