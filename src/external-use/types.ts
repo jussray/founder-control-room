@@ -40,7 +40,15 @@ export interface NormalizedExternalUse extends ExternalUseCandidate {
   fiveWOneH: ExternalUseFiveWOneH;
 }
 
+export interface ExternalUseProjectCoverage {
+  repository: string;
+  completed: boolean;
+  sourceCounts: Record<string, number>;
+  warnings: string[];
+}
+
 export interface ExternalUseDiscoverySummary {
+  projectCoverage?: ExternalUseProjectCoverage[];
   scannedProjects: number;
   completedProjects: number;
   failedProjects: string[];
