@@ -1,4 +1,5 @@
 import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
 import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 
@@ -47,6 +48,40 @@ describe("Cloudflare Worker Git authority audit", () => {
     expect(workflow).toContain(
       'test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"',
     );
+  });
+
+  it("defaults to the immutable dispatch SHA while preserving exact-head rejection", () => {
+    expect(workflow).toMatch(/expected_head_sha:\n[^\n]+\n\s+required: false/);
+    expect(workflow).toContain("EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha || github.sha }}");
+    const preflight = workflow.split("      - name: Verify immutable main dispatch identity\n")[1]
+      ?.split("\n      - name: Checkout exact audit head")[0]
+      ?.split("        run: |\n")[1]?.trimEnd()
+      .split("\n").map((line) => line.replace(/^ {10}/, "")).join("\n");
+    expect(preflight).toBeTruthy();
+    const sha = "a".repeat(40);
+    const base = {
+      ...process.env,
+      GITHUB_EVENT_NAME: "workflow_dispatch",
+      GITHUB_REF: "refs/heads/main",
+      GITHUB_SHA: sha,
+      EXPECTED_HEAD_SHA: sha,
+    };
+    const cases = [
+      { patch: {}, status: 0 },
+      { patch: { EXPECTED_HEAD_SHA: "b".repeat(40) }, status: 1 },
+      { patch: { GITHUB_REF: "refs/heads/feature" }, status: 1 },
+      { patch: { GITHUB_EVENT_NAME: "push" }, status: 1 },
+      { patch: { GITHUB_SHA: "bad", EXPECTED_HEAD_SHA: "bad" }, status: 1 },
+      { patch: { EXPECTED_HEAD_SHA: "" }, status: 1 },
+    ];
+    for (const { patch, status } of cases) {
+      const result = spawnSync("bash", ["-c", preflight ?? ""], {
+        env: { ...base, ...patch },
+        encoding: "utf8",
+      });
+      expect(result.status).toBe(status);
+    }
+    expect(workflow).toContain('test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"');
   });
 
   it("requires the core Builds token while keeping trace and DNS enrichment optional", () => {
