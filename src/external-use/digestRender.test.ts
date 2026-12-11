@@ -122,3 +122,35 @@ describe("external-use intelligence evidence preservation", () => {
     }
   });
 });
+
+describe("founder-requested relationship taxonomy", () => {
+  const item = {
+    id: "evidence-taxonomy", projectName: "Example", projectRepository: "jussray/example",
+    title: "Public evidence", evidenceUrl: "https://github.com/outside/example/blob/main/README.md",
+    classification: "probable" as const, confidence: 0.82, firstSeenAt: base.windowStart, lastSeenAt: base.windowEnd,
+    sourceTool: "search_code", externalOwner: "outside",
+    fiveWOneH: { who: "outside", what: "Recorded evidence", where: "https://github.com/outside/example/blob/main/README.md", when: base.windowStart, why: "Unknown", how: "Public search" },
+  };
+  it.each([
+    ["Adapted from jussray/example", "remix"],
+    ["Copied from jussray/example", "copy"],
+    ["Depends on jussray/example", "dependent"],
+    ["See jussray/example", "reference"],
+    ["We adapted a different project. See jussray/example", "reference"],
+    ["No relationship evidence", "unknown"],
+  ] as const)("labels the specific public evidence without declaring infringement: %s", (evidenceSummary, expected) => {
+    expect(toUseFinding({ ...item, evidenceSummary }).kind).toBe(expected);
+  });
+  it("keeps an attributed remix visible above diagnostics and labels missing original paths", () => {
+    const finding = toUseFinding({ ...item, evidenceSummary: "Adapted from jussray/example" });
+    const d = { ...base, findings: [finding], totalLedgerCount: 1, newItemCount: 1 };
+    expect(finding.actorUrl).toBe("https://github.com/outside");
+    for (const body of [renderText(d), renderHtml(d)]) {
+      expect(body).toContain("Reported modified copy");
+      expect(body).toContain("Original code path: not verified");
+      expect(body).toContain("Similarity");
+    }
+    expect(renderText(d).indexOf("EVIDENCE & FINDINGS")).toBeLessThan(renderText(d).indexOf("SCAN COVERAGE"));
+    expect(renderHtml(d).indexOf("Evidence &amp; findings")).toBeLessThan(renderHtml(d).indexOf("Scan coverage"));
+  });
+});
