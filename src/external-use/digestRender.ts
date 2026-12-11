@@ -73,7 +73,15 @@ export function classifyUseKind(repository: string, evidence: string, sourceTool
   if (/(?:^|[_.])(?:list_forks|get_forks)$/.test(sourceTool) && classification === "confirmed") return "fork";
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return "unknown";
   const target = "(?:https?://github\\.com/|github\\.com/)?" + repository.replaceAll(".", "\\.") + "(?![\\w.-])";
-  const reported = (phrase: string) => new RegExp("\\b(?:" + phrase + ")\\s+" + target, "i").test(evidence);
+  const reported = (phrase: string) => {
+    const matches = evidence.matchAll(new RegExp("\\b(?:" + phrase + ")\\s+" + target, "gi"));
+    for (const match of matches) {
+      const index = match.index ?? 0;
+      const context = evidence.slice(Math.max(0, index - 160), index).split(/[.!?;\n]/).at(-1) ?? "";
+      if (!/\b(?:not|never|no|without|may|might|could|possibly|allegedly|unclear|whether|unverified|suspected)\b/i.test(context)) return true;
+    }
+    return false;
+  };
   if (reported("adapted from|derived from|remixed from|modified from|based on")) return "remix";
   if (reported("copied from|reproduced from|vendored from")) return "copy";
   if (reported("depends on|dependency on|requires|imports")) return "dependent";
