@@ -59,6 +59,7 @@ interface DigestDiscoveryRow {
   title: unknown;
   evidence_url: unknown;
   evidence_summary: unknown;
+  external_owner: unknown;
   classification: unknown;
   confidence: unknown;
   who_text: unknown;
@@ -217,7 +218,7 @@ async function scanGitHubMcp(
     }));
     if (found === undefined) return;
     candidates.push(...found);
-    sourceCounts[tool.name] = found.length;
+    sourceCounts[tool.name] = (sourceCounts[tool.name] ?? 0) + found.length;
   };
   if (forksTool) await search("forks", forksTool, `forks of ${project.repository}`, forkArguments(forksTool, project.repository));
   await search("code", codeTool, `"github.com/${project.repository}" -user:jussray`);
@@ -248,7 +249,8 @@ async function scanExaMcp(
   }
   const query = [
     "Find public repositories, packages, websites, deployments, documentation, or products",
-    `that explicitly reference, fork, copy, or derive from https://github.com/${project.repository}.`,
+    `that explicitly reference, fork, copy, adapt, remix, depend on, or derive from https://github.com/${project.repository}.`,
+    "Look for attributable uses in README files, package manifests, skill listings, product documentation and public source links. Report specific source paths or license statements only if the evidence provides them.",
     "Exclude the canonical repository and every jussray-owned result.",
     "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
   ].join(" ");
@@ -513,7 +515,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
 async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLedgerCount: number }> {
   const { data: rows, error, count } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,project_id,source_tool,title,evidence_url,evidence_summary,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
+    .select("id,project_id,source_tool,title,evidence_url,evidence_summary,external_owner,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
     .neq("classification", "dismissed")
     .order("first_seen_at", { ascending: false })
     .order("last_seen_at", { ascending: false })
@@ -550,6 +552,7 @@ async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLed
     return {
       id: String(row.id),
       sourceTool: typeof row.source_tool === "string" ? row.source_tool : undefined,
+      externalOwner: typeof row.external_owner === "string" ? row.external_owner : undefined,
       projectName: project.name,
       projectRepository: project.repository,
       title: String(row.title),
