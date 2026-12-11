@@ -30,7 +30,8 @@ function options() {
 
 describe("mergeGitHubPullRequestAsync", () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    // Reset queued implementations as well as call history: rejected input never consumes a response.
+    mockRequest.mockReset();
   });
 
 
@@ -42,10 +43,6 @@ describe("mergeGitHubPullRequestAsync", () => {
     { maxPollAttempts: 121 },
     { maxPollAttempts: 1.5 },
   ])("rejects invalid polling bounds before submitting any request: %o", async (bounds) => {
-    mockRequest.mockResolvedValueOnce({
-      status: 200,
-      data: { status: "merged", details: { sha: MERGE_SHA } },
-    });
     await expect(mergeGitHubPullRequestAsync({ ...options(), ...bounds }))
       .rejects.toThrow("polling bounds invalid");
     expect(mockRequest).not.toHaveBeenCalled();
