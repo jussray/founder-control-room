@@ -2359,6 +2359,13 @@
       ]
     },
     {
+      "path": "src/governance/capitalControlArchitecture.ts",
+      "claims": [
+        "`src/governance/capitalControlArchitecture.ts` must remain advisory-only in v1: it cannot return ALLOW or execution authority, cannot treat caller-supplied architecture state or evidence labels as independently verified legal truth, and must require a separate trusted evidence verifier plus founder/legal authority before any consequential capital action.",
+        "`src/governance/capitalControlArchitecture.ts` must hard-block automated founder-control surrender and investor operational authority, require legal-entity evidence for securities issuance/offering review, and keep project ownership/economic rights separate from repository, deploy, provider, credential, and product-execution authority."
+      ]
+    },
+    {
       "path": "e2e/conveyor-readiness-proof.mjs",
       "claims": [
         "`e2e/conveyor-readiness-proof.mjs` must exercise signed-out hidden → authenticated visible/readiness behavior → signed-out hidden again in the focused mobile Control Room flow, preserve opaque HttpOnly-cookie authority, and fail on signed-out mobile horizontal overflow instead of treating source attributes alone as browser proof."
