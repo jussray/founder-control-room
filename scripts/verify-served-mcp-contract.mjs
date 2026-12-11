@@ -212,6 +212,21 @@ assert(
     ].join("\n")),
   "founder and OAuth credentials must be scoped only to their respective Playwright steps",
 );
+// Required live proof must execute, not silently skip or accept another release.
+const promptRuntimeSpec = read("e2e/builder-prompt-workflow-runtime.spec.ts");
+assert(
+  runtimeProof.includes("FCR_PROMPT_ROUTER_WITNESS_REQUIRED: 'true'") &&
+    !runtimeProof.includes("--project=chromium") &&
+    (runtimeProof.match(/--browser=chromium --trace=off --forbid-only/g) ?? []).length === 2,
+  "live runtime proof must select Chromium, explicitly require execution and disable credential-bearing traces",
+);
+assert(
+  promptRuntimeSpec.includes("test.skip(!witnessRequired,") &&
+    promptRuntimeSpec.includes("expect(Boolean(founderBearer)") &&
+    promptRuntimeSpec.includes("expect(Boolean(baseURL)") &&
+    promptRuntimeSpec.includes("expect(versionBody.gitSha).toBe(expectedReleaseSha)"),
+  "required founder witness must reject missing inputs and a different deployed SHA rather than skip",
+);
 assert(
   runtimeProof.includes("Validate trusted FCR production targets before exposing credentials") &&
     runtimeProofLines.some((line) => line.trim() === 'if (runtime.origin !== "https://api.foundercontrolroom.org" || runtime.pathname !== "/" || runtime.search || runtime.hash) {') &&
