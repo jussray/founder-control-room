@@ -51,3 +51,7 @@ Historical scans snapshot the authorized scope before the first asynchronous rea
 ### Provider binding stability
 
 The Facebook and X readers also snapshot the server-owned binding before any asynchronous identity or page request. Later caller mutations cannot alter the account, owner, token or endpoint version within that scan. A cancelled page signal is checked before each request, preventing a late identity response from initiating another request after the collector deadline. This is a stable scan snapshot, not proof of continued live authorization or revocation handling.
+
+### Reconciliation input validation and repository-wide preflight
+
+Stored observations are validated again before matching: UTC windows, timestamps, identities, allowed states and reasons, page/record bounds, evidence references, and every fingerprint (including quarantined records). Unknown observations cannot contribute records. Only normalized scope fields are copied into reconciliation output. The candidate is capped at 100,000 aggregate record/conflict entries per reconciliation. A branch-only CI job also invokes the repository's existing locked-dependency build, lint, MCP-boundary verification and full test commands with no-skip validation. This is pre-review evidence; it does not replace the independent PR checks or authorize a merge/deploy.
