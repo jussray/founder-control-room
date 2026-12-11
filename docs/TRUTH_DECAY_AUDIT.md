@@ -209,6 +209,8 @@ A post-Deploy `workflow_run` witness is privileged even when its purpose is read
 
 The corrected rule keeps those roles separate: `.github/workflows/playwright.yml` restricts the production witness to successful `workflow_dispatch` Deploy runs from `main`, executes only the trusted witness source associated with the privileged workflow context, and carries `workflow_run.head_sha` only as the expected release identity to compare against production. The witness can prove that deployed Worker and browser/runtime identity match the Deploy run SHA, but it cannot execute the Deploy-run checkout or use upstream success as authority to widen what code runs in the privileged phase.
 
+The ordinary PR/main-push Playwright job now emits a candidate-SHA summary stating `DEFERRED (not passed)` for production browser proof. The intentional post-deploy job skip does not count as success or a current production receipt; only the separately executed exact-SHA witness after approved main deployment can renew that evidence. The source regression contract checks the explicit deferred label and preserves the protected trigger.
+
 This remains a proof contract, not production proof by itself. The witness must actually run for the relevant release and return terminal exact-SHA evidence before a production-runtime claim becomes current.
 
 ## 2026-09 control correction: Capital Decision documentation drift
