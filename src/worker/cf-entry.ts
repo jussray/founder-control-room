@@ -31,6 +31,7 @@ import {
   type ControlRoomWorkerEnv,
 } from './handler.js';
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
+import { workerMcpEnv } from './workerMcpEnv.js';
 
 export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
@@ -95,7 +96,7 @@ const composed = composeWorkerHandler(
           founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
           runPublicCoverageWatchCycle(),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           publishCloudflareRuntimeSignal(),

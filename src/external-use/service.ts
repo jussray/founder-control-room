@@ -682,13 +682,14 @@ async function sendWithResend(options: {
 export async function runExternalUseHourlyCycle(
   now = new Date(),
   emailBinding?: ProjectEmailBinding,
+  mcpEnv?: NodeJS.ProcessEnv,
 ): Promise<{ status: "sent" | "skipped" | "failed"; itemCount?: number; newItemCount?: number }> {
   const reservation = await reserveDigest(now);
   if (!reservation) return { status: "skipped" };
 
   let sendAttempted = false;
   try {
-    const discovery = await runExternalUseDiscoveryCycle();
+    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv) : undefined);
     const generatedAt = new Date().toISOString();
     const { items, totalLedgerCount } = await digestItems();
     const newItemCount = countNewListedFindings(items, reservation.digestHour, generatedAt);
