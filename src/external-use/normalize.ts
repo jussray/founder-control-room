@@ -214,7 +214,7 @@ function classify(
   const repository = project.repository.toLowerCase();
   const repositoryName = repository.split("/")[1] ?? repository;
 
-  if (candidate.source === "github_mcp" && /(?:^|[_.])(?:list_forks|get_forks)$/.test(candidate.sourceTool) && candidate.externalRepository) {
+  if (((candidate.source === "github_mcp" && /(?:^|[_.])(?:list_forks|get_forks)$/.test(candidate.sourceTool)) || (candidate.source === "github_rest" && candidate.sourceTool === "github_rest_list_forks")) && candidate.externalRepository) {
     return { classification: "confirmed", confidence: 0.98 };
   }
   if (haystack.includes(repository) || haystack.includes(`github.com/${repository}`)) {
