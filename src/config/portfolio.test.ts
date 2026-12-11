@@ -19,7 +19,6 @@ describe('founder repository index', () => {
       ['sleepwealth-agent', 'jussray/SleepWealth-Agent'],
       ['sweats', 'jussray/Sweats'],
       ['truth-compass', 'jussray/truth-compass'],
-      ['truth-weaver', 'jussray/truth-weaver'],
       ['alexa-commerce-engine', 'jussray/alexa-commerce-engine-'],
     ] as const;
 
@@ -36,19 +35,26 @@ describe('founder repository index', () => {
     }
   });
 
-  it('tracks current Truth Weaver product identity without expanding authority', () => {
+  it('binds Truth Weaver Counsel as an active portfolio project', () => {
+    expect(getPortfolioProject('truth-weaver')).toMatchObject({
+      name: 'Truth Weaver Counsel',
+      repository: 'jussray/truth-weaver',
+      status: 'active',
+    });
     expect(getKnownProject('truth-weaver')).toMatchObject({
       name: 'Truth Weaver Counsel',
       repository: 'jussray/truth-weaver',
-      status: 'external',
+      status: 'active',
     });
-    expect(getKnownProject('truth-weaver')?.capabilities).toEqual([
+    expect(getPortfolioProject('truth-weaver')?.capabilities).toEqual([
       'legal-knowledge',
+      'notice-analysis',
       'decision-support',
       'evidence',
       'continuity',
     ]);
-    expect(getPortfolioProject('truth-weaver')).toBeUndefined();
+    expect(ACTIVE_PROJECT_SLUGS.has('truth-weaver')).toBe(true);
+    expect(EXTERNAL_PROJECT_SLUGS.has('truth-weaver')).toBe(false);
   });
 
   it('indexes unverified portfolio subjects for continuity without claiming inherited challenge-stack state', () => {
@@ -56,6 +62,9 @@ describe('founder repository index', () => {
       ['bip-jr', 'jussray/Bip-Jr'],
       ['exact-match-engine', 'jussray/exact-match-engine'],
       ['ayure', 'jussray/Ayure-'],
+      ['chat-sync', 'jussray/Chat-Sync'],
+      ['sync-playtest', 'jussray/sync-playtest'],
+      ['lovable-sync', 'jussray/Loveable-Sync'],
     ] as const;
 
     for (const [slug, repository] of expectedContinuityOnly) {
@@ -82,6 +91,7 @@ describe('founder repository index', () => {
       'promptos',
       'sekret-bip',
       'sync-party',
+      'truth-weaver',
       'untold-stories',
     ]);
   });
@@ -107,5 +117,36 @@ describe('founder repository index', () => {
     for (const project of [...PORTFOLIO_PROJECTS, ...EXTERNAL_PROJECTS, ...CONTINUITY_ONLY_PROJECTS]) {
       expect(QUARANTINED_REPOSITORIES.has(project.repository)).toBe(false);
     }
+  });
+  it('records mobile store intent without promoting repository authority', () => {
+    const expected = {
+      'sekret-bip': 'native-existing',
+      'juss-beautiful-hair': 'hybrid-native-candidate',
+      'juss-beautiful-hair-private': 'native-client-required',
+      l99: 'native-client-required',
+      'chief-ai-machine': 'native-client-required',
+      'untold-stories': 'hybrid-native-candidate',
+      'founder-control-room': 'native-client-required',
+      promptos: 'native-client-required',
+      'think-tank': 'hybrid-native-candidate',
+      'sleepwealth-agent': 'native-client-required',
+      sweats: 'hybrid-native-candidate',
+      'bip-jr': 'canonical-port-required',
+      'truth-compass': 'native-client-required',
+      'truth-weaver': 'native-client-required',
+      'alexa-commerce-engine': 'native-client-required',
+      'sync-party': 'hybrid-native-candidate',
+    } as const;
+    for (const [slug, carrierStrategy] of Object.entries(expected)) {
+      expect(getKnownProject(slug)).toMatchObject({
+        mobileDistribution: { targetStores: ['apple-app-store', 'google-play'], carrierStrategy },
+      });
+    }
+    expect(getKnownProject('solcontinuity')?.mobileDistribution).toBeUndefined();
+    expect(getPortfolioProject('sync-party')).toMatchObject({ status: 'active' });
+    expect(getPortfolioProject('truth-compass')).toBeUndefined();
+    expect(getPortfolioProject('truth-weaver')).toMatchObject({ status: 'active' });
+    expect(getKnownProject('bip-jr')).toMatchObject({ status: 'continuity-only' });
+    expect(getPortfolioProject('bip-jr')).toBeUndefined();
   });
 });

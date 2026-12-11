@@ -1,3 +1,5 @@
+import type { CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
+import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
 import { getGitHubInstallationToken } from "./githubAppAuth.js";
 import { DeterministicReviewGitHubProvider } from "./DeterministicReviewGitHubProvider.js";
 import { SecurityPreservingGitHubProvider } from "./SecurityPreservingGitHubProvider.js";
@@ -6,6 +8,10 @@ import type {
   DeterministicReviewWitnessPublication,
   Diff,
   FileEntry,
+  MainReleaseProvenanceObservation,
+  FcrBrowserWitnessObservation,
+  FcrBrowserWitnessKind,
+  RequiredChecksObservation,
   Patch,
   ProjectRepo,
   PullRequestReviewContext,
@@ -178,6 +184,21 @@ class LazyRepositoryProvider implements RepositoryProvider {
     return (await this.delegate()).getRef(projectId, ref);
   }
 
+  async readFcrRequiredChecks(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null> {
+    const provider = await this.delegate();
+    return provider.readFcrRequiredChecks?.(projectId, commitSha) ?? null;
+  }
+
+  async readFcrBrowserWitness(projectId: string, commitSha: string, kind?: FcrBrowserWitnessKind): Promise<FcrBrowserWitnessObservation | null> {
+    const provider = await this.delegate();
+    return provider.readFcrBrowserWitness?.(projectId, commitSha, kind) ?? null;
+  }
+
+  async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {
+    const provider = await this.delegate();
+    return provider.readMainReleaseProvenance?.(projectId, commitSha) ?? null;
+  }
+
   async listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]> {
     return (await this.delegate()).listVerificationSignals(projectId, ref);
   }
@@ -191,6 +212,18 @@ class LazyRepositoryProvider implements RepositoryProvider {
       throw new Error(`${delegate.name}: deterministic review witness publication requires GitHub App authority`);
     }
     return delegate.publishDeterministicReviewWitness(this.governanceProjectId(projectId), publication);
+  }
+
+  async readCodexReviewFinding(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation> {
+    const delegate=await this.delegate();
+    if(!delegate.readCodexReviewFinding)throw Error('Provider does not support exact Codex finding readback');
+    return delegate.readCodexReviewFinding(this.governanceProjectId(projectId),subject);
+  }
+
+  async readCodexRepairArtifact(projectId:string,finding:CodexFindingObservation,runId:number):Promise<CodexRepairArtifactWitness>{
+    const delegate=await this.delegate();
+    if(!delegate.readCodexRepairArtifact)throw Error('Provider does not support Codex repair artifact observation');
+    return delegate.readCodexRepairArtifact(this.governanceProjectId(projectId),finding,runId);
   }
 
   async listReviewSignals(projectId: string, pullRequestNumber: number): Promise<ReviewSignal[]> {

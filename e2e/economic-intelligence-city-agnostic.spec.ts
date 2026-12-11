@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { buildInitiativeExecutionSnapshot } from '../src/economic-intelligence/initiativeExecution.js';
 
 const fixtureSlugs = ['johnstown-pa', 'portability-test-city'];
 
@@ -222,4 +223,25 @@ test('redteam: unknown initiative fails closed instead of borrowing Johnstown st
   expect(payload.error).toBe('Unknown initiative');
   expect(payload).not.toHaveProperty('gates');
   expect(payload).not.toHaveProperty('receipts');
+});
+
+test('expired evidence fails closed without removing original blockers', () => {
+  const current = buildInitiativeExecutionSnapshot('johnstown-ai-center', new Date('2026-09-24T12:00:00Z'));
+  const expired = buildInitiativeExecutionSnapshot('johnstown-ai-center', new Date('2026-10-24T12:00:00Z'));
+  expect(current?.gates.find(gate => gate.id === 'meeting_ready_pilot')?.status).toBe('VERIFIED');
+  const expiredPilot = expired?.gates.find(gate => gate.id === 'meeting_ready_pilot');
+  expect(expiredPilot).toEqual(expect.objectContaining({
+    status: 'UNKNOWN',
+    blockers: expect.arrayContaining([expect.stringContaining('revalidation')]),
+  }));
+  const funding = expired?.gates.find(gate => gate.id === 'funding_facility_path');
+  expect(funding).toEqual(expect.objectContaining({
+    status: 'BLOCKED',
+    blockers: expect.arrayContaining([
+      expect.stringContaining('Site control'),
+      expect.stringContaining('not loan approval'),
+      expect.stringContaining('revalidation'),
+    ]),
+  }));
+  expect(expired?.authority.canAuthorize).toBe(false);
 });

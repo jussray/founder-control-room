@@ -19,7 +19,7 @@
  *      can keep every internal invariant intact while a mount edit silently
  *      drops the auth middleware in front of it; nothing else checks that.
  *   3. The served discovery/initialize description stays truthful about the
- *      nine read/preview tools, one checkpoint writer, plus one bounded peer relay.
+ *      eleven baseline tools plus the separately authorized signed awareness read.
  *
  * Scope is deliberately narrow otherwise: it does not assert OAuth claim
  * handling or protocol-version literals. The external tool catalog is pinned
@@ -55,9 +55,27 @@ const secretsDoc = read("docs/SECRETS.md");
 /* ---------- externalTools.ts: the tool catalog invoked by /mcp and /mcp/read ---------- */
 
 const toolDefsMatch = externalTools.match(
-  /export function externalMcpToolDefinitions\(\)[\s\S]*?\n}\n/,
+  /export function externalMcpToolDefinitions\([^)]*\)[\s\S]*?\n}\n/,
 );
 assert(toolDefsMatch, "externalMcpToolDefinitions is missing");
+
+assert(
+  (externalTools.match(/^export function externalMcpToolDefinitions\(/gm) ?? []).length === 1,
+  "external MCP source must contain exactly one catalog definition",
+);
+const receiptPattern = externalTools.match(/^const AUDIT_RECEIPT_ID_PATTERN = '([^'\n]+)';$/m);
+assert(receiptPattern, "external MCP receipt UUID pattern must be a complete string literal");
+const receiptRegex = new RegExp(receiptPattern[1]);
+const validReceipt = "abcdefab-1111-4111-8111-111111111111";
+assert(
+  receiptRegex.test(validReceipt) &&
+  receiptRegex.test(validReceipt.toUpperCase()) &&
+  ["not-a-uuid", validReceipt + "x", "x" + validReceipt,
+    "abcdefab-1111-3111-8111-111111111111",
+    "abcdefab-1111-4111-7111-111111111111"].every(value => !receiptRegex.test(value)),
+  "external MCP receipt pattern must enforce anchored UUIDv4 and variant bounds",
+);
+
 const toolDefsBody = toolDefsMatch[0];
 assert(
   /const readAnnotations = \{[\s\S]{0,160}?readOnlyHint:\s*true/.test(toolDefsBody),
@@ -72,15 +90,39 @@ assert(
   falseReadOnlyCount === 2,
   `exactly two external MCP tool annotations must advertise readOnlyHint: false (found ${falseReadOnlyCount})`,
 );
-const toolCount = (toolDefsBody.match(/^\s{6}name:\s*'/gm) ?? []).length;
+const declaredTools = [...toolDefsBody.matchAll(/^ {6}name:\s*'([^'\n]+)',\s*$/gm)];
+const awarenessName = "fcr_events";
+assert(
+  declaredTools.length === 12 && new Set(declaredTools.map((tool) => tool[1])).size === 12,
+  "external MCP source must declare 11 distinct baseline tools and one distinct optional awareness read",
+);
+const awarenessIndex = declaredTools.findIndex((tool) => tool[1] === awarenessName);
+assert(awarenessIndex !== -1, "the only optional awareness tool must be fcr_events");
+const awarenessDefinition = toolDefsBody.slice(
+  declaredTools[awarenessIndex].index,
+  declaredTools[awarenessIndex + 1]?.index,
+);
+assert(
+  /annotations:\s*readAnnotations,/.test(awarenessDefinition),
+  "fcr_events must use the exact shared read-only annotations",
+);
+assert(
+  /externalMcpToolDefinitions\([^\n]*awarenessEnabled = false\)/.test(externalTools) &&
+    externalTools.includes("name === 'fcr_events') return awarenessEnabled && projects?.has('founder-control-room') === true") &&
+    externalTools.includes("toolAllowedForProjects(tool.name, allowedProjects, awarenessEnabled)") &&
+    externalTools.includes("toolAllowedForProjects(value, allowedProjects, awarenessEnabled)") &&
+    remoteReadMcp.includes("const awarenessEnabled = awarenessReadAuthorized(env, identity, allowedProjects)") &&
+    remoteReadMcp.includes("externalMcpToolDefinitions(allowedProjects, awarenessEnabled)") &&
+    remoteReadMcp.includes("isExternalMcpToolName(name, allowedProjects, awarenessEnabled)"),
+  "fcr_events must stay hidden and non-callable by default and use the same OAuth/project gate",
+);
 const readAnnotationUses = (
   toolDefsBody.match(/annotations:\s*(?:readAnnotations|\{\s*\.\.\.readAnnotations)/g) ?? []
 ).length;
 const relayAnnotationUses = (toolDefsBody.match(/annotations:\s*relayAnnotations/g) ?? []).length;
-assert(toolCount === 11, `external MCP catalog must contain nine reads, one checkpoint writer and one relay (found ${toolCount})`);
 assert(
-  readAnnotationUses === 9,
-  `exactly nine declared external MCP tools must derive from readAnnotations (found ${readAnnotationUses})`,
+  readAnnotationUses === 10,
+  `the nine baseline reads and optional fcr_events must derive from readAnnotations (found ${readAnnotationUses})`,
 );
 assert(
   ['fcr_list_task_checkpoints', 'fcr_get_task_checkpoint'].every(name =>
@@ -119,8 +161,8 @@ assert(
   "modern server/discover must describe nine read/preview tools plus the bounded peer relay",
 );
 assert(
-  remoteReadMcp.includes('Nine read/preview tools, one reference-only checkpoint write, plus one bounded peer-operator relay'),
-  "legacy initialize must describe nine read/preview tools plus the bounded peer relay",
+  remoteReadMcp.includes('The advertised tool catalog is narrowed to the server-held project grant; only tools returned by tools/list are callable.'),
+  "legacy initialize must describe its grant-narrowed catalog and callable tool boundary",
 );
 assert(
   !remoteReadMcp.includes('six read/preview-only tools') &&
@@ -138,14 +180,60 @@ assert(
   !runtimeProof.includes('FCR_OPERATOR_RELAY_OAUTH_TOKEN: ${{ secrets.FCR_PLAYWRIGHT_FOUNDER_BEARER }}'),
   "operator relay runtime proof must not relabel the founder browser bearer as MCP OAuth authority",
 );
+const runtimeProofLines = runtimeProof.split("\n");
+const runtimeProofJobStart = runtimeProofLines.indexOf("  playwright-runtime-proof:");
+const runtimeProofJobEnd = runtimeProofLines.findIndex((line, index) =>
+  index > runtimeProofJobStart && /^  [a-z0-9-]+:$/.test(line),
+);
+const runtimeProofJob = runtimeProofJobStart >= 0
+  ? runtimeProofLines.slice(runtimeProofJobStart, runtimeProofJobEnd >= 0 ? runtimeProofJobEnd : undefined)
+  : [];
+assert(runtimeProofJob.length > 0, "operator relay runtime proof job must exist");
+assert(
+  runtimeProofJob.includes("    if: github.ref == 'refs/heads/main'") &&
+    runtimeProofJob.includes("    environment: production"),
+  "live OAuth proof must be restricted to trusted main and the protected production environment",
+);
+const runtimeProofJobEnvStart = runtimeProofJob.indexOf("    env:");
+const runtimeProofJobStepsStart = runtimeProofJob.indexOf("    steps:");
+const runtimeProofJobEnv = runtimeProofJob.slice(runtimeProofJobEnvStart, runtimeProofJobStepsStart);
+assert(runtimeProofJobEnvStart >= 0 && runtimeProofJobStepsStart > runtimeProofJobEnvStart && !runtimeProofJobEnv.join("\n").includes("secrets."),
+  "production credentials must not be exposed at job scope");
+assert(
+  runtimeProofLines.join("\n").includes([
+    "      - name: Prove deployed prompt workflow router",
+    "        env:",
+    "          FCR_PLAYWRIGHT_FOUNDER_BEARER: ${{ secrets.FCR_PLAYWRIGHT_FOUNDER_BEARER }}",
+  ].join("\n")) &&
+    runtimeProofLines.join("\n").includes([
+      "      - name: Prove exact deployed operator relay and provider receipt",
+      "        env:",
+      "          FCR_OPERATOR_RELAY_OAUTH_TOKEN: ${{ secrets.FCR_OPERATOR_RELAY_OAUTH_TOKEN }}",
+    ].join("\n")),
+  "founder and OAuth credentials must be scoped only to their respective Playwright steps",
+);
+assert(
+  runtimeProof.includes("Validate trusted FCR production targets before exposing credentials") &&
+    runtimeProofLines.some((line) => line.trim() === 'if (runtime.origin !== "https://api.foundercontrolroom.org" || runtime.pathname !== "/" || runtime.search || runtime.hash) {') &&
+    runtimeProofLines.some((line) => line.trim() === 'if (publicSite.origin !== "https://foundercontrolroom.org" || publicSite.pathname !== "/" || publicSite.search || publicSite.hash) {') &&
+    runtimeProof.includes("FCR production witness targets validated."),
+  "live proof must validate fixed FCR production origins before loading credentials",
+);
 assert(
   secretsDoc.includes('| `FCR_OPERATOR_RELAY_OAUTH_TOKEN` | `prompt-workflow-router-runtime-proof.yml` |'),
   "docs/SECRETS.md must document the dedicated operator-relay OAuth proof token",
 );
 assert(
-  remoteReadMcp.includes('research/propose/review') &&
+  remoteReadMcp.includes('research/propose/implement (semantic peer review is paused)') &&
     remoteReadMcp.includes('carries no mutation authority'),
   "served MCP must state the peer relay capability and authority ceiling truthfully",
+);
+
+assert(
+  externalTools.includes("const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'implement'])") &&
+  toolDefsBody.includes("enum: [...RELAY_CAPABILITIES]") &&
+  externalTools.includes("if (!RELAY_CAPABILITIES.has(capability))"),
+  "paused peer review must remain excluded by both the advertised schema and executor",
 );
 
 /* ---------- safety.ts: the shared secret-argument guard both MCP lanes call ---------- */
@@ -183,9 +271,8 @@ assert(
 // request baseline: /mcp and /mcp/read must not offer separate auth budgets.
 assert(
   mcpRouter.includes('import { rateLimitExternalMcp } from "../middleware/mcpRateLimit.js";') &&
-    mcpRateLimit.includes("export const rateLimitExternalMcp = rateLimit({") &&
-    mcpRateLimit.includes("windowMs: 60 * 1_000,") &&
-    mcpRateLimit.includes("limit: 60,"),
+    /export const externalMcpRateLimitOptions = Object\.freeze\(\{\s*windowMs: 60 \* 1_000,\s*limit: 60,/.test(mcpRateLimit) &&
+    mcpRateLimit.includes("export const rateLimitExternalMcp = rateLimit(externalMcpRateLimitOptions);"),
   "external MCP OAuth and compatibility routes must have a shared 60/minute local rate limiter",
 );
 

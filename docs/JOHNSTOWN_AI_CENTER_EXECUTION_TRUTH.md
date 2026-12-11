@@ -6,13 +6,13 @@ This document records what the repository may truthfully say about the September
 
 ## Goal
 
-Turn the City Hall plan into a concrete 90-day proof-first pilot with a named City decision path, measurable outcomes, and a financeable partner-space model before any permanent-facility commitment.
+Turn the City Hall plan into a concrete 90-day proof-first pilot with a named City decision path, measurable outcomes, and an eligible commercial Johnstown site-control path before any facility or financing commitment.
 
 ## VERIFIED DECISIONS
 
-- Stage 1 is a 90-day pilot using partner or rented space rather than a permanent-building purchase.
-- The pilot already has measurable business, resident, founder-project, revenue, repeat-client, and partner-space success targets.
-- Permanent space remains Phase 2 and depends on utilization, revenue, partner support, cash-flow, and a demonstrated space constraint.
+- The September 23 plan puts eligible non-residential site control and property-inclusive financing in the initial package. Documented lease or other eligible site control may qualify; ownership is not assumed to be mandatory.
+- The 90-day proof window has measurable business, resident, founder-project, revenue and repeat-client targets. No facility, financing, or staffing commitment is established by the plan.
+- Earlier partner-space and two-stage planning remains historical, not the current underwriting path.
 
 ## VERIFIED COMMITMENTS
 
@@ -26,7 +26,7 @@ These commitments do not equal sponsorship, endorsement, pilot approval, loan ap
 - City staff clarified that a signed lease or similar site-control record can be relevant to the loan path while a dedicated commercial property is preferred.
 - The current City Job Development Loan guidance requires a private non-residential project within City limits, job-creation eligibility, site control, owner equity, documented financing commitments, and a complete underwriting package.
 - The current loan application requires sources and uses, financial projections, site control, financing commitments, owner financial documentation, and job-creation or retention information before a complete committee submission.
-- `docs/JOHNSTOWN_AI_CENTER_CITY_HALL_MEETING_PACKET.md` now binds the operator, participant groups, timeline, success metrics, evidence collection, partner-space strategy, financing questions, explicit City asks, and stop conditions into one meeting-ready packet without representing City approval.
+- `docs/JOHNSTOWN_AI_CENTER_CITY_HALL_MEETING_PACKET.md` now binds the operator, participant groups, timeline, success metrics, evidence collection, commercial site-control strategy, financing questions, explicit City asks, and stop conditions into one meeting-ready packet without representing City approval.
 
 ## UNKNOWN
 
@@ -63,7 +63,7 @@ Do not collapse these into one generic `financing pending` status. Each keeps it
 | --- | --- | --- |
 | City Hall working meeting | OPEN | Dated invitation, calendar event, or City reply with date/time, participants, and working purpose/agenda |
 | Named City sponsor/owner | UNKNOWN | Named person/office explicitly accepts a defined next action or decision path |
-| Meeting-ready pilot | VERIFIED | `docs/JOHNSTOWN_AI_CENTER_CITY_HALL_MEETING_PACKET.md` on the current exact candidate head |
+| Meeting-ready pilot | REVALIDATE WHEN STALE | Fresh repository evidence for the meeting packet; a historical plan or passing local test cannot refresh it |
 | Funding + facility | BLOCKED | City-confirmed loan path plus site control, financing-share fit, job treatment, owner equity, other financing, and current quotes |
 
 ## Smallest next gate
@@ -75,5 +75,7 @@ The gate clears only with a dated external receipt that identifies the meeting t
 ## Continuity and authority rule
 
 `/economic-intelligence/initiative/johnstown-ai-center` exposes the public-safe software snapshot. Its continuity fingerprint changes when its load-bearing evidence/gate state changes. The fingerprint is a non-secret state marker only. It never authorizes City action, financing, founder action, provider mutation, merge, deployment, spending, or external communication.
+
+The isolated Playwright server uses a fixed historical evidence date. A separate expiry regression verifies that production-style evaluation fails closed when evidence ages. Test success does not refresh a City receipt.
 
 Any new external evidence that contradicts this document must invalidate the affected present-tense claim before another green state is issued.

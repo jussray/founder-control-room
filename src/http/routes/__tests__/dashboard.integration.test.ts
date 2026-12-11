@@ -346,3 +346,88 @@ describe('GET /dashboard/costs', () => {
     ]);
   });
 });
+
+describe('GET /dashboard/jusspay-observations',()=>{
+ it('requires a founder session',async()=>{
+  expect((await request(buildApp()).get('/dashboard/jusspay-observations')).status).toBe(401);
+ });
+ it('returns an explicit unavailable state for failed ledger reads',async()=>{
+  authSuccess();
+  supabaseMock.from.mockImplementation((table:string)=>{
+   if(table==='founder_users')return founderUsersRow();
+   if(table==='projects'){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:PROJECT_ID},error:null})};return q;}
+   if(table==='provider_events'){const q={select:()=>q,eq:()=>q,order:()=>q,limit:async()=>({data:null,count:null,error:{message:'private fixture error'}})};return q;}
+   return {};
+  });
+  const res=await request(buildApp()).get('/dashboard/jusspay-observations').set('Authorization',BEARER);
+  expect(res.status).toBe(503);
+  expect(res.body).toEqual({state:'unavailable',error:'receipt_ledger_unavailable'});
+ });
+ it('returns observed empty, not a fabricated revenue total',async()=>{
+  authSuccess();
+  supabaseMock.from.mockImplementation((table:string)=>{
+   if(table==='founder_users')return founderUsersRow();
+   if(table==='projects'){const q={select:()=>q,eq:()=>q,maybeSingle:async()=>({data:{id:PROJECT_ID},error:null})};return q;}
+   if(table==='provider_events'){const q={select:()=>q,eq:()=>q,order:()=>q,limit:async()=>({data:[],count:0,error:null})};return q;}
+   return {};
+  });
+  const res=await request(buildApp()).get('/dashboard/jusspay-observations').set('Authorization',BEARER);
+  expect(res.status).toBe(200);
+  expect(res.body).toMatchObject({state:'no_observations',observedGrossMinor:null,netRevenueMinor:null,settlementVerified:false});
+  expect(res.headers['cache-control']).toBe('no-store');
+ });
+});
+
+describe('GET /dashboard/operations', () => {
+  it('rejects unauthenticated provider reads', async () => {
+    const response = await request(buildApp()).get('/dashboard/operations');
+    expect(response.status).toBe(401);
+  });
+  it('returns a no-store operations contract to an authenticated founder', async () => {
+    authSuccess();
+    supabaseMock.from.mockImplementation((table:string) => table === 'founder_users' ? founderUsersRow() : {});
+    const response = await request(buildApp()).get('/dashboard/operations').set('Authorization',BEARER);
+    expect(response.status).toBe(200);
+    expect(response.headers['cache-control']).toContain('no-store');
+    expect(response.body.schema).toBe('fcr/operations@1');
+  });
+});
+
+describe('GET /dashboard/proof-engine for FCR', () => {
+  it('shows a recorded source observation without certifying launch', async () => {
+    authSuccess();
+    const sha = 'a'.repeat(40);
+    const slug = 'founder-control-room';
+    const metadata = {
+      id: 'github:main-head', provider: 'github', label: 'Canonical FCR main head', status: 'verified',
+      evidence: ['commit:' + sha, 'repository:jussray/founder-control-room', 'ref:refs/heads/main'],
+      checkedAt: new Date().toISOString(),
+    };
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') return founderUsersRow();
+      if (table === 'projects') {
+        const q = { select: () => q, eq: (column: string, value: string) => {
+          expect([column, value]).toEqual(['slug', slug]); return q;
+        }, maybeSingle: async () => ({ data: { id: PROJECT_ID, slug, name: 'Founder Control Room' }, error: null }) };
+        return q;
+      }
+      if (table === 'project_events') {
+        const filters: Array<[string, string]> = [];
+        const q = { select: () => q, eq: (column: string, value: string) => {
+          filters.push([column, value]); return q;
+        }, order: () => q, limit: async () => {
+          expect(filters).toEqual([['project_id', PROJECT_ID], ['event_type', 'proof_signal']]);
+          return { data: [{ metadata }], error: null };
+        } };
+        return q;
+      }
+      return {};
+    });
+    const res = await request(buildApp()).get('/dashboard/proof-engine')
+      .query({ projectSlug: slug }).set('Authorization', BEARER);
+    expect(res.status).toBe(200);
+    expect(res.body.project.slug).toBe(slug);
+    expect(res.body.snapshot).toMatchObject({ score: 17, status: 'blocked' });
+    expect(res.body.snapshot.signals).toContainEqual(expect.objectContaining({ id: 'github:main-head', status: 'verified' }));
+  });
+});
