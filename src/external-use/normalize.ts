@@ -216,16 +216,14 @@ function fiveWOneH(
 ): ExternalUseFiveWOneH {
   const who = candidate.externalOwner
     ? `${candidate.externalOwner}${candidate.externalRepository ? ` (${candidate.externalRepository})` : ""}`
-    : candidate.title;
+    : "External actor not established from the available public evidence";
 
   return {
     who,
-    what: `A public repository or page may reference, fork, copy, deploy, or derive from ${project.name} code.`,
+    what: `Finding: ${candidate.title}. Possible public relationship to ${project.name} (${project.repository}); see evidence and classification.`,
     where: candidate.evidenceUrl,
     when: candidate.observedAt,
-    why: candidate.evidenceSummary === "Public evidence was discovered, but its purpose was not described."
-      ? "The outside party's purpose is not verified from the available public evidence."
-      : candidate.evidenceSummary,
+    why: "The outside party's purpose is not verified from the available public evidence. See the separate evidence description for any stated purpose.",
     how: `Detected through ${candidate.sourceTool} using public repository names and URLs only; private source code was not sent to the search provider.`,
   };
 }
