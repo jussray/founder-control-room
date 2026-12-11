@@ -47,3 +47,7 @@ New export receipts retain scoped hash-only observations, including unique finge
 ## Reader deadline and stable scope
 
 Historical scans snapshot the authorized scope before the first asynchronous read and use a fresh request copy for each page. Each read has a 30-second default deadline (configurable from 1 to 60,000 milliseconds). A deadline aborts the cooperative reader signal, discards late results and retains only previously validated records. First-page timeout is UNKNOWN; later timeout is PARTIAL. Facebook and X transport requests combine that signal with their existing 10-second transport deadline. A non-cooperative reader may continue its own work; the collector does not accept its late results or start another page. Provider completeness remains UNKNOWN.
+
+### Provider binding stability
+
+The Facebook and X readers also snapshot the server-owned binding before any asynchronous identity or page request. Later caller mutations cannot alter the account, owner, token or endpoint version within that scan. A cancelled page signal is checked before each request, preventing a late identity response from initiating another request after the collector deadline. This is a stable scan snapshot, not proof of continued live authorization or revocation handling.

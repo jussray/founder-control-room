@@ -10,12 +10,14 @@ const same=(a,b)=>['owner','provider','platform','account'].every(k=>a?.[k]===b[
  * owner and Page before invocation; a request body must never supply this binding.
  * This module does not activate credentials or grant account access. */
 export async function scanFacebookPageHistory({binding,scope,from,to,maxPages=10,fetchImpl=fetch,now=()=>new Date()}){
+ binding=Object.freeze({owner:binding?.owner,pageId:binding?.pageId,apiVersion:binding?.apiVersion,accessToken:binding?.accessToken});
  if(!binding||typeof binding.owner!=='string'||!OWNER.test(binding.owner)||typeof binding.pageId!=='string'||!NUM.test(binding.pageId)||typeof binding.apiVersion!=='string'||!VERSION.test(binding.apiVersion)||typeof binding.accessToken!=='string'||!binding.accessToken.trim())throw Error('Facebook history binding unavailable');
  const exact={owner:binding.owner,provider:'facebook',platform:'facebook',account:binding.pageId};
  if(!same(scope,exact))throw Error('Facebook history scope not authorized');
  const base='https://graph.facebook.com/'+binding.apiVersion;
  const headers={Authorization:'Bearer '+binding.accessToken,Accept:'application/json'};
  async function read(path,params,signal){
+  signal.throwIfAborted();
   const url=new URL(base+path);url.search=new URLSearchParams(params).toString();
   const response=await fetchImpl(url.toString(),{method:'GET',headers,redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
   if(!response.ok)throw Error('provider read unavailable');

@@ -7,12 +7,14 @@ const same=(a,b)=>['owner','provider','platform','account'].every(k=>a?.[k]===b[
 // Explicitly authorized user token only. No automatic retries or writes.
 // Budget approval is separate from scope authorization.
 export async function scanXHistory({binding,scope,from,to,maxPages=10,fetchImpl=fetch,now=()=>new Date()}){
+ binding=Object.freeze({owner:binding?.owner,userId:binding?.userId,accessToken:binding?.accessToken,readBudgetApproved:binding?.readBudgetApproved});
  if(!binding||typeof binding.owner!=='string'||!OWNER.test(binding.owner)||typeof binding.userId!=='string'||!ID.test(binding.userId)||typeof binding.accessToken!=='string'||!binding.accessToken.trim()||binding.readBudgetApproved!==true)throw Error('X history binding or read budget unavailable');
  const exact={owner:binding.owner,provider:'x',platform:'x',account:binding.userId};
  if(!same(scope,exact))throw Error('X history scope not authorized');
  if(!Number.isInteger(maxPages)||maxPages<1||maxPages>10)throw Error('invalid scan bounds');
  const headers={Authorization:'Bearer '+binding.accessToken,Accept:'application/json'};
  async function read(path,params={},signal){
+  signal.throwIfAborted();
   const url=new URL('https://api.x.com'+path);url.search=new URLSearchParams(params).toString();
   const res=await fetchImpl(url.toString(),{method:'GET',headers,redirect:'error',cache:'no-store',signal:AbortSignal.any([signal,AbortSignal.timeout(10000)])});
   if(!res.ok)throw Error('provider read unavailable');
