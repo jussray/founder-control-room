@@ -203,3 +203,46 @@ describe("external-use evidence is not proof of intent", () => {
     expect(finding.fiveWOneH.why).not.toBe(finding.evidenceSummary);
   });
 });
+
+describe("external-use provider evidence boundaries", () => {
+  it("accepts a structured fork without promoting its owner and unrelated metadata links", () => {
+    const candidates = extractExternalUseCandidates({
+      project, source: "github_mcp", sourceTool: "list_forks", discoveryQuery: "forks",
+      result: { items: [{
+        full_name: "outside-owner/sekret-bip-copy",
+        html_url: "https://github.com/outside-owner/sekret-bip-copy",
+        description: "Fork of jussray/Sekret-Bip; see https://github.com/unrelated/another-repo",
+        owner: { login: "outside-owner", html_url: "https://github.com/outside-owner", avatar_url: "https://avatars.example.org/123" },
+        parent: { full_name: "jussray/Sekret-Bip", html_url: "https://github.com/jussray/Sekret-Bip" },
+        issues_url: "https://api.github.com/repos/outside-owner/sekret-bip-copy/issues",
+      }] },
+    });
+    expect(candidates.map(c => c.evidenceUrl)).toEqual(["https://github.com/outside-owner/sekret-bip-copy"]);
+    expect(normalizeExternalUse(project, candidates[0]!).classification).toBe("confirmed");
+  });
+  it("does not promote arbitrary prose links from a fork response into confirmed forks", () => {
+    const candidates = extractExternalUseCandidates({
+      project, source: "github_mcp", sourceTool: "list_forks", discoveryQuery: "forks",
+      result: { content: [{ type: "text", text: "See https://github.com/unrelated/another-repo" }] },
+    });
+    expect(candidates).toEqual([]);
+  });
+  it("keeps a code match at the matching file URL rather than creating extra repo and metadata findings", () => {
+    const candidates = extractExternalUseCandidates({
+      project, source: "github_mcp", sourceTool: "search_code", discoveryQuery: "reference search",
+      result: { items: [{
+        name: "README.md", html_url: "https://github.com/outside-owner/demo/blob/main/README.md",
+        snippet: "Uses jussray/Sekret-Bip; docs at https://example.org/docs",
+        repository: { full_name: "outside-owner/demo", html_url: "https://github.com/outside-owner/demo" },
+      }] },
+    });
+    expect(candidates.map(c => c.evidenceUrl)).toEqual(["https://github.com/outside-owner/demo/blob/main/README.md"]);
+  });
+  it("uses explicit web result URLs without harvesting every link in snippets", () => {
+    const candidates = extractExternalUseCandidates({
+      project, source: "exa_mcp", sourceTool: "web_search_exa", discoveryQuery: "public references",
+      result: { content: [{ type: "text", text: "Title: Skill listing\nURL: https://example.org/listing\nText: References jussray/Sekret-Bip and links to https://example.org/unrelated" }] },
+    });
+    expect(candidates.map(c => c.evidenceUrl)).toEqual(["https://example.org/listing"]);
+  });
+});
