@@ -78,13 +78,13 @@ const METHOD_LABEL: Record<DetectMethod, string> = { "code-search": "GitHub code
 export function classifyUseKind(repository: string, evidence: string, sourceTool: string, classification: string): UseKind {
   if (/(?:^|[_.])(?:list_forks|get_forks)$/.test(sourceTool) && classification === "confirmed") return "fork";
   if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repository)) return "unknown";
-  const target = "(?:https?://github\\.com/|github\\.com/)?" + repository.replaceAll(".", "\\.") + "(?![\\w.-])";
+  const target = "(?:https?://github\\.com/|github\\.com/)?" + repository.replaceAll(".", "\\.") + "(?![\\w-]|\\.+[\\w-])";
   const reported = (phrase: string) => {
     const matches = evidence.matchAll(new RegExp("\\b(?:" + phrase + ")\\s+" + target, "gi"));
     for (const match of matches) {
       const index = match.index ?? 0;
       const context = evidence.slice(Math.max(0, index - 160), index).split(/[.!?;\n]/).at(-1) ?? "";
-      if (!/\b(?:not|never|no|without|may|might|could|possibly|allegedly|unclear|whether|unverified|suspected)\b/i.test(context)) return true;
+      if (!/\b(?:not|never|no|without|may|might|could|possibly|allegedly|unclear|whether|unverified|suspected|[a-z]+n['’]t)\b/i.test(context)) return true;
     }
     return false;
   };
