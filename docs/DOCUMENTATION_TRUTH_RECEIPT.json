@@ -2379,6 +2379,12 @@
       "claims": [
         "`.github/workflows/exact-sha-production-witness.yml` must default an omitted expected_sha to the immutable main dispatch commit, use the same resolved SHA for concurrency and evidence artifact identity, and reject mismatched explicit pins or checkout identity. Live main must be rechecked before and after browser proof. The witness remains read-only and grants no deployment or publication authority."
       ]
+    },
+    {
+      "path": ".github/workflows/exact-sha-production-journeys.yml",
+      "claims": [
+        "`.github/workflows/exact-sha-production-journeys.yml` must default an omitted expected_sha to the immutable main dispatch commit and reject any explicit mismatch, stale checkout or live-main drift. The protected production environment, synthetic-only fixtures, canonical repository restriction and post-browser exact-main check remain required."
+      ]
     }
   ]
 }
