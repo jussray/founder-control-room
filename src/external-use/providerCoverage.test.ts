@@ -85,3 +85,20 @@ describe("bounded discovery recovery", () => {
     expect(inspectSearchCoverage({ content: Array.from({ length: 101 }, () => ({ type: "text", text: "plain text" })) }).partial).toBe(true);
   });
 });
+
+describe("serialized provider envelope coverage", () => {
+  it("retains partial and error flags across JSON strings and envelope arrays", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: '[{"incomplete_results":true,"items":[]}]' }] })).toEqual({ partial: true, error: false });
+    expect(inspectSearchCoverage({ result: '{"isError":true}' })).toEqual({ partial: false, error: true });
+    expect(inspectSearchCoverage({ structuredContent: [{ isError: true }] })).toEqual({ partial: false, error: true });
+  });
+  it("treats malformed structured JSON and bounded array truncation as incomplete", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: '{"incomplete_results":' }] })).toEqual({ partial: true, error: false });
+    expect(inspectSearchCoverage({ result: Array.from({ length: 101 }, () => ({ url: "https://example.invalid" })) })).toEqual({ partial: true, error: false });
+  });
+  it("does not interpret individual search-hit fields or ordinary prose as protocol flags", () => {
+    expect(inspectSearchCoverage({ result: [{ url: "https://example.invalid", isError: true, incomplete_results: true }] })).toEqual({ partial: false, error: false });
+    expect(inspectSearchCoverage({ result: [] })).toEqual({ partial: false, error: false });
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: "A page discussing incomplete_results" }] })).toEqual({ partial: false, error: false });
+  });
+});

@@ -6,14 +6,29 @@ type Coverage = { partial: boolean; error: boolean };
 // Inspect protocol envelopes, not arbitrary web page prose or individual search hits.
 export function inspectSearchCoverage(result: unknown): Coverage {
   const coverage: Coverage = { partial: false, error: false };
-  const pending: Array<{ value: unknown; depth: number }> = [{ value: result, depth: 0 }];
+  const pending: Array<{ value: unknown; depth: number; fromArray?: boolean }> = [{ value: result, depth: 0 }];
   let inspected = 0;
   while (pending.length && inspected++ < 100) {
     const entry = pending.shift()!;
-    const { value, depth } = entry;
+    const { value, depth, fromArray } = entry;
     if (depth > 6) { coverage.partial = true; continue; }
-    if (!value || typeof value !== "object" || Array.isArray(value)) continue;
+    if (typeof value === "string") {
+      const text = value.trim();
+      if (!text.startsWith("{") && !text.startsWith("[")) continue;
+      if (text.length > 1_000_000) { coverage.partial = true; continue; }
+      try { pending.push({ value: JSON.parse(text), depth: depth + 1, fromArray }); }
+      catch { coverage.partial = true; }
+      continue;
+    }
+    if (Array.isArray(value)) {
+      if (value.length > 100) coverage.partial = true;
+      for (const item of value.slice(0, 100)) pending.push({ value: item, depth: depth + 1, fromArray: true });
+      continue;
+    }
+    if (!value || typeof value !== "object") continue;
     const obj = value as Record<string, unknown>;
+    // Individual search hits are evidence, not protocol metadata.
+    if (fromArray && ["html_url", "evidence_url", "source_url", "repository_url", "web_url", "url", "link", "full_name", "repository_full_name", "repo"].some(key => typeof obj[key] === "string")) continue;
     if (obj.isError === true) coverage.error = true;
     if (obj.incomplete_results === true || obj.incompleteResults === true ||
         obj.hasMore === true || obj.has_more === true ||
@@ -22,16 +37,13 @@ export function inspectSearchCoverage(result: unknown): Coverage {
       coverage.partial = true;
     }
     for (const key of ["structuredContent", "result", "data"]) {
-      if (obj[key] && typeof obj[key] === "object") pending.push({ value: obj[key], depth: depth + 1 });
+      if (obj[key] && (typeof obj[key] === "object" || typeof obj[key] === "string")) pending.push({ value: obj[key], depth: depth + 1 });
     }
     if (Array.isArray(obj.content)) {
       if (obj.content.length > 100) coverage.partial = true;
       for (const item of obj.content.slice(0, 100)) {
         if (!item || typeof item !== "object" || item.type !== "text" || typeof item.text !== "string") continue;
-        const text = item.text.trim();
-        if (!text.startsWith("{")) continue;
-        if (text.length > 1_000_000) { coverage.partial = true; continue; }
-        try { pending.push({ value: JSON.parse(text), depth: depth + 1 }); } catch { /* Plain source text is not protocol metadata. */ }
+        pending.push({ value: item.text, depth: depth + 1 });
       }
     }
   }
