@@ -33,6 +33,9 @@ export function translateWarning(w: string): string {
   if (w.startsWith("project_persist_failed:")) return `Evidence persistence incomplete for ${w.slice("project_persist_failed:".length)}; write totals may be incomplete.`;
   if (w === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked."; 
   if (w === "no_active_projects") return "No active projects were available to scan."; 
+  if (w === "github_rest_forks_partial") return "Public GitHub REST fork fallback returned partial coverage; additional forks or malformed records may remain.";
+  if (w === "github_rest_forks_unavailable") return "Public GitHub REST fork fallback was unavailable; no zero-use conclusion is possible.";
+  if (w === "github_rest_forks_disabled") return "Public GitHub REST fork fallback is not enabled; database and deployment approval are required.";
   if (w.startsWith("project_public_visibility_unverified:")) return "Public visibility was not established; external search withheld for this project. No usage conclusion can be drawn.";
   if (w.startsWith("project_incomplete:")) return `Project scan incomplete: ${w.slice("project_incomplete:".length)}.`;
   const retry = /^(github|exa)_mcp_retry_(recovered|exhausted):discover$/.exec(w);
@@ -100,7 +103,7 @@ function publicActorProfile(owner: string | undefined, evidenceUrl: string): str
 
 export function toUseFinding(item: ExternalUseDigestItem): UseFinding {
   const tool = item.sourceTool ?? "";
-  const method: DetectMethod = /^(list_forks|get_forks)$/.test(tool) ? "fork-graph" : tool === "search_code" ? "code-search" : /^(search_repositories|search_repos)$/.test(tool) ? "repository-search" : /^(deep_search_exa|web_search_advanced_exa|web_search_exa)$/.test(tool) ? "web-search" : "unknown";
+  const method: DetectMethod = /(?:^|[_.])(?:list_forks|get_forks)$/.test(tool) ? "fork-graph" : tool === "search_code" ? "code-search" : /^(search_repositories|search_repos)$/.test(tool) ? "repository-search" : /^(deep_search_exa|web_search_advanced_exa|web_search_exa)$/.test(tool) ? "web-search" : "unknown";
   return { yourRepo: item.projectRepository, title: item.title, recordedWhat: item.fiveWOneH.what, recordedHow: item.fiveWOneH.how, kind: classifyUseKind(item.projectRepository, item.evidenceSummary, tool, item.classification), method, actor: item.fiveWOneH.who, actorUrl: publicActorProfile(item.externalOwner, item.evidenceUrl), locationUrl: item.evidenceUrl, firstSeen: item.firstSeenAt, lastSeen: item.lastSeenAt, classification: item.classification, confidenceScore: Number.isFinite(item.confidence) ? item.confidence : undefined, why: item.fiveWOneH.why, evidenceSummary: item.evidenceSummary, sourceTool: item.sourceTool };
 }
 const htmlEscapes: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "\x27": "&#39;" };
