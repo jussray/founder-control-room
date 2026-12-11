@@ -27,6 +27,8 @@ export function fmtET(iso: string): string {
   return `${day} at ${time}`;
 }
 export function translateWarning(w: string): string {
+  const priorRetry = /^(github|exa)_mcp_retry_prior_(502|503|504):discover:([a-f0-9]{16})$/.exec(w);
+  if (priorRetry) return `${priorRetry[1] === "github" ? "GitHub" : "Exa"} discovery initially returned HTTP ${priorRetry[2]} (receipt ${priorRetry[3]}); see retry outcome.`;
   const provider = /exa/i.test(w) ? "Exa" : /github/i.test(w) ? "GitHub" : "Search provider";
   if (/^digest_capped_at_\d+$/.test(w)) return `Report limit: ${w.split("_").at(-1)} findings; more are in the ledger.`;
   if (w === "digest_new_count_unavailable") return "Whole-ledger new count could not be retrieved; displayed counts remain available.";
@@ -114,7 +116,7 @@ function link(value: string, label = value): string {
 }
 // Presentation/receipt notices do not mean the underlying scan failed.
 export function isCoverageWarning(warning: string): boolean {
-  return !/^digest_capped_at_\d+$/.test(warning) && warning !== "digest_previous_receipt_unavailable" && warning !== "digest_new_count_unavailable" && !/^(github|exa)_mcp_retry_recovered:discover$/.test(warning);
+  return !/^digest_capped_at_\d+$/.test(warning) && warning !== "digest_previous_receipt_unavailable" && warning !== "digest_new_count_unavailable" && !/^(github|exa)_mcp_retry_recovered:discover$/.test(warning) && !/^(github|exa)_mcp_retry_prior_(502|503|504):discover:[a-f0-9]{16}$/.test(warning);
 }
 function coverage(d: DigestInput) {
   const full = Number.isInteger(d.activeProjectsAttempted) && d.activeProjectsAttempted > 0 && d.activeProjectsCompleted === d.activeProjectsAttempted && d.failedProjects.length === 0 && !d.warnings.some(isCoverageWarning);
