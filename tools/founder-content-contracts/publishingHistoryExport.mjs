@@ -67,5 +67,5 @@ export async function reconcileHistoryExport(bundle,{authorizedScopes}={}) {
       if(candidates.length===1000){state='PARTIAL_CANDIDATE_LIMIT';break outer;}
     }
   }
-  return {contract:'fcr/publishing-history-export-report@v1',reconciliation,nearMatch:{state,method:'word-trigram-jaccard',threshold:0.75,candidates,accuracy:'UNKNOWN'},authorizesPublication:false,authorizesDeletion:false};
+  return {contract:'fcr/publishing-history-export-report@v1',reconciliation,observations:scans,nearMatch:{state,method:'word-trigram-jaccard',threshold:0.75,candidates,accuracy:'UNKNOWN'},authorizesPublication:false,authorizesDeletion:false};
 }

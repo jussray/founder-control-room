@@ -133,11 +133,58 @@ export async function runFacebookHistoryPilot({owner,authorizedScopes,binding,fr
     authorizesPublication:false,authorizesDeletion:false,authorizesExternalSharing:false};
 }
 
+
+/** Reconcile explicitly selected, already encrypted receipts. The operator
+ * policy is the authorization boundary; no directory enumeration or provider
+ * calls occur. Legacy summaries cannot substitute for record observations. */
+export async function reconcileSavedHistoryReceipts({owner,authorizedScopes,receiptIds,store}){
+  const fields=['owner','provider','platform','account'];
+  const scopeKey=s=>{
+    if(!s||!fields.every(k=>typeof s[k]==='string'&&ID.test(s[k]))||s.owner!==owner)throw Error('receipt unavailable');
+    return JSON.stringify(fields.map(k=>s[k]));
+  };
+  if(!validOwner(owner)||!Array.isArray(authorizedScopes)||!authorizedScopes.length||authorizedScopes.length>100)throw Error('owner scope authorization required');
+  const allowed=new Set(authorizedScopes.map(scopeKey));
+  if(!Array.isArray(receiptIds)||receiptIds.length<2||receiptIds.length>20||new Set(receiptIds).size!==receiptIds.length||receiptIds.some(id=>typeof id!=='string'||!UUID.test(id)))throw Error('invalid receipt set');
+  if(!store||typeof store.read!=='function'||typeof store.save!=='function')throw Error('receipt persistence required');
+  const observations=[];
+  let records=0;
+  for(const receiptId of receiptIds){
+    const report=await store.read({owner,receiptId});
+    const coverage=report.reconciliation?.coverage;
+    if(!Array.isArray(coverage)||coverage.some(c=>!allowed.has(scopeKey(c.scope))))throw Error('receipt unavailable');
+    if(!Array.isArray(report.observations)||!report.observations.length||report.observations.length!==coverage.length)throw Error('observation evidence unavailable');
+    for(let i=0;i<report.observations.length;i++){
+      const scan=report.observations[i],c=coverage[i];
+      const k=scopeKey(scan.scope);
+      if(!allowed.has(k)||k!==scopeKey(c.scope))throw Error('receipt unavailable');
+      if(scan.contract!=='fcr/publishing-history-observation@v1'||!Array.isArray(scan.records)||!Array.isArray(scan.conflicts)||
+        !['EXHAUSTED','PARTIAL','UNKNOWN'].includes(scan.state)||scan.state!==c.state||scan.from!==c.from||scan.to!==c.to||
+        scan.providerCompleteness!=='UNKNOWN'||scan.records.some(r=>scopeKey(r.scope)!==k))throw Error('observation evidence unavailable');
+      records+=scan.records.length+scan.conflicts.length;
+      if(observations.length>=100||records>10000)throw Error('receipt set limit');
+      observations.push(scan);
+    }
+  }
+  const reconciliation=reconcilePublishingHistory(observations);
+  const inputState=observations.every(s=>s.state==='EXHAUSTED')?'ALL_SCANS_EXHAUSTED':'PARTIAL_OR_UNKNOWN';
+  const report={contract:'fcr/publishing-history-export-report@v1',evidenceSource:'SAVED_RECEIPT_RECONCILIATION',inputReceiptIds:[...receiptIds],observations,reconciliation,
+    nearMatch:{state:'NOT_EVALUATED_HASH_ONLY',candidates:[],accuracy:'UNKNOWN'},authorizesPublication:false,authorizesDeletion:false,authorizesExternalSharing:false};
+  let receiptId;
+  try{
+    receiptId=await store.save({owner,report});
+    if(typeof receiptId!=='string'||!UUID.test(receiptId))throw Error('invalid storage receipt');
+  }catch{throw Error('receipt persistence failed');}
+  return {contract:'fcr/publishing-history-receipt-reconciliation-summary@v1',status:'STORED_LOCAL',receiptId,inputReceiptCount:receiptIds.length,
+    observationCount:observations.length,inputState,exactCandidateGroups:reconciliation.candidateGroups.length,conflicts:reconciliation.conflictCount,
+    nearMatchState:report.nearMatch.state,providerCompleteness:'UNKNOWN',originalAuthor:'UNKNOWN',authorizesPublication:false,authorizesDeletion:false,authorizesExternalSharing:false};
+}
+
 /** CLI: the local policy is trusted operator configuration, never a
  * substitute for web session verification. All inputs must be private. */
 export async function runHistoryPilotCli({args,env,fetchImpl,now}){
   const [operation,policyPath,input,extra]=args;
-  if(extra!==undefined||!['import','inspect','scan-facebook'].includes(operation)||!policyPath||!input)throw Error('usage: import|inspect|scan-facebook policy.json export.json|receiptId|window.json');
+  if(extra!==undefined||!['import','inspect','scan-facebook','reconcile-receipts'].includes(operation)||!policyPath||!input)throw Error('usage: import|inspect|scan-facebook|reconcile-receipts policy.json input');
   if(typeof env.FCR_HISTORY_PILOT_KEY!=='string'||!/^[a-fA-F0-9]{64}$/.test(env.FCR_HISTORY_PILOT_KEY))throw Error('pilot key required');
   const policy=JSON.parse(await privateRead(policyPath,1024*1024));
   if(policy.contract!=='fcr/publishing-history-local-policy@v1'||!validOwner(policy.owner)||typeof policy.root!=='string'||!Array.isArray(policy.authorizedScopes)||!policy.authorizedScopes.length||policy.authorizedScopes.some(s=>s?.owner!==policy.owner))throw Error('invalid local policy');
@@ -155,6 +202,11 @@ export async function runHistoryPilotCli({args,env,fetchImpl,now}){
     return runFacebookHistoryPilot({owner:policy.owner,authorizedScopes:policy.authorizedScopes,
       binding:{owner:policy.owner,pageId:config.pageId,apiVersion:config.apiVersion,accessToken:env.FCR_HISTORY_FACEBOOK_READ_TOKEN},
       from:window.from,to:window.to,maxPages:window.maxPages??10,store,fetchImpl,now});
+  }
+  if(operation==='reconcile-receipts'){
+    const manifest=JSON.parse(await privateRead(input,16384));
+    if(manifest?.contract!=='fcr/publishing-history-receipt-set@v1'||Object.keys(manifest).some(k=>!['contract','receiptIds'].includes(k)))throw Error('invalid receipt set');
+    return reconcileSavedHistoryReceipts({owner:policy.owner,authorizedScopes:policy.authorizedScopes,receiptIds:manifest.receiptIds,store});
   }
   const report=await store.read({owner:policy.owner,receiptId:input});
   const allowed=new Set(policy.authorizedScopes.map(s=>JSON.stringify([s.owner,s.provider,s.platform,s.account])));
