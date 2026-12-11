@@ -49,6 +49,7 @@ interface ScanResult {
 interface DigestReservation {
   id: string;
   digestHour: string;
+  attemptCount: number;
 }
 
 interface ExistingDiscoveryRow {
@@ -508,7 +509,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
     started_at: startedAt,
     attempt_count: 1,
   });
-  if (!error) return { id, digestHour };
+  if (!error) return { id, digestHour, attemptCount: 1 };
   if (error.code !== "23505") {
     throw new Error(`external_use_digest_reservation_failed:${error.message}`);
   }
@@ -559,6 +560,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
   return {
     id: String(reclaimed.id),
     digestHour: String(reclaimed.digest_hour),
+    attemptCount: nextAttempt,
   };
 }
 
@@ -684,7 +686,7 @@ export async function runExternalUseHourlyCycle(
   const reservation = await reserveDigest(now);
   if (!reservation) return { status: "skipped" };
 
-  let sendAttemptedWithCloudflare = false;
+  let sendAttempted = false;
   try {
     const discovery = await runExternalUseDiscoveryCycle();
     const generatedAt = new Date().toISOString();
@@ -734,6 +736,7 @@ export async function runExternalUseHourlyCycle(
             completed_at: new Date().toISOString(),
           })
           .eq("id", reservation.id)
+          .eq("attempt_count", reservation.attemptCount)
           .eq("status", "running")
           .select("id")
           .maybeSingle();
@@ -771,13 +774,18 @@ export async function runExternalUseHourlyCycle(
       html: renderHtml(report),
       text: renderText(report),
     };
-    // Persist a no-automatic-retry marker BEFORE the Cloudflare email call.
+    // Validate deterministic Resend configuration before claiming the send.
+    if (!emailBinding && (!process.env.RESEND_API_KEY?.trim() || !process.env.EXTERNAL_USE_EMAIL_FROM?.trim())) {
+      throw new Error("external_use_resend_not_configured");
+    }
+    // Both transports require a fenced no-resend marker before any send.
     // A provider acceptance may be unknowable after a timeout or crash.
-    if (emailBinding) {
+    {
       const { data: sending, error: sendMarkError } = await supabase
         .from("external_code_use_digest_runs")
         .update({ error_code: EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN })
         .eq("id", reservation.id)
+        .eq("attempt_count", reservation.attemptCount)
         .eq("status", "running")
         .select("id")
         .maybeSingle();
@@ -785,7 +793,7 @@ export async function runExternalUseHourlyCycle(
         throw new Error(`external_use_send_marker_failed:${sendMarkError.message}`);
       }
       if (!sending) throw new Error("external_use_send_marker_missing_reservation");
-      sendAttemptedWithCloudflare = true;
+      sendAttempted = true;
     }
     const resendEmailId = emailBinding
       ? await sendExternalUseDigest(emailBinding, rendered)
@@ -814,6 +822,8 @@ export async function runExternalUseHourlyCycle(
         completed_at: new Date().toISOString(),
       })
       .eq("id", reservation.id)
+      .eq("attempt_count", reservation.attemptCount)
+      .eq("status", "running")
       .select("id")
       .maybeSingle();
     if (error) throw new Error(`external_use_digest_finalize_failed:${error.message}`);
@@ -825,12 +835,14 @@ export async function runExternalUseHourlyCycle(
       .from("external_code_use_digest_runs")
       .update({
         status: "failed",
-        error_code: sendAttemptedWithCloudflare
+        error_code: sendAttempted
           ? EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN
           : errorCode(error),
         completed_at: new Date().toISOString(),
       })
-      .eq("id", reservation.id);
+      .eq("id", reservation.id)
+      .eq("attempt_count", reservation.attemptCount)
+      .eq("status", "running");
     if (failedReceiptError) {
       throw new Error(`external_use_failure_receipt_failed:${failedReceiptError.message}`);
     }
