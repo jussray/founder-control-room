@@ -1,5 +1,7 @@
 # Founder Control Room
 
+The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
+
 ## Public attribution, licensing and billing
 
 **Public founder attribution:** Juss Rayy · Juss & Co. See the [company website](https://jussco.company) for public business information and licensing inquiries. Do not publish private founder or customer information, credentials, account verification documents, payment details or internal access material.
@@ -384,9 +386,9 @@ A successful render authorizes bounded byte production only. It does not grant t
 
 `src/governance/capitalControlArchitecture.ts` now defines the FCR-owned `fcr/capital-control-architecture@v1` contract for reasoning about future portfolio-level and project-level investment lanes while preserving founder control and project ownership boundaries. Its current architecture state is **`design_only`**. That means the source contract and tests exist, but FCR does not claim that a parent entity, project subsidiaries, share classes, cap table, valuation, securities terms, or a public offering have been legally formed or verified.
 
-The evaluator can require evidence for issuer identity, governing documents, cap table, security terms, post-change control, project ownership boundaries, asset ownership, transfer instruments, offering compliance, intermediaries when required, and disclosures. It hard-blocks automated surrender of founder control and investor operational authority, and it keeps economic ownership separate from repository, deployment, provider, credential, and product-execution authority.
+The evaluator can require evidence labels for issuer identity, legal-entity status, governing documents, cap table, security terms, post-change control, project ownership boundaries, asset ownership, transfer instruments, offering compliance, intermediaries when required, and disclosures. It hard-blocks automated surrender of founder control and investor operational authority, and it keeps economic ownership separate from repository, deployment, provider, credential, and product-execution authority.
 
-No security issuance, offering publication, core-IP transfer, or founder-control modification becomes authorized merely because this contract exists. Those actions remain denied while the architecture is `design_only` and require separately verified legal and founder evidence before the contract can return a stronger state. See [`docs/CAPITAL_CONTROL_ARCHITECTURE.md`](docs/CAPITAL_CONTROL_ARCHITECTURE.md).
+The v1 evaluator is advisory-only: it never returns `ALLOW`, always returns `executionAuthorized:false`, and cannot convert caller-supplied `legally_verified` state or evidence labels into legal truth or execution authority. Consequential capital actions remain `DENY` or `RECONFIRM` until a separate trusted evidence path verifies provenance and a separate founder/legal authority receipt permits the real-world action. Legal-state claims such as parent formation also remain `RECONFIRM` until trusted external evidence is bound. See [`docs/CAPITAL_CONTROL_ARCHITECTURE.md`](docs/CAPITAL_CONTROL_ARCHITECTURE.md).
 
 ### FCR and Chief product boundary
 
@@ -446,6 +448,8 @@ FCR can issue a separately approved, bounded product-build directive to a produc
 Source wiring and unit tests do **not** prove the current peer runtime is reachable or that the federation loop is green for the current FCR head. That requires exact-head runtime/browser evidence.
 
 The StoryEngine peer pin is an evidence identity, not a durable alias for “current StoryEngine.” If the separately versioned StoryEngine carrier moves, earlier FCR Playwright green remains historical for its pinned peer. FCR must bind a separately exact-head-proven StoryEngine successor and rerun the complete FCR → StoryEngine → receipt → FCR browser/runtime witness before making a current federation claim.
+
+Because `.github/workflows/playwright.yml` carries that peer evidence identity, changing `STORYENGINE_PEER_SHA` is itself a truth-sensitive transition. Review the successor peer's source and executed checks before updating the pin and structured documentation-truth receipt; the successor FCR/StoryEngine pair remains unproved until the complete exact-head federation witness passes.
 
 See [`docs/REPOSITORY_FEDERATION.md`](docs/REPOSITORY_FEDERATION.md).
 
@@ -568,7 +572,7 @@ The dedicated review-email Worker uses the same truth separation. `wrangler.emai
 
 `public-web-observation-v1` is an FCR-owned, provider-neutral product contract. FCR's governed research hub resolves a bounded read-only adapter at runtime, and adapter identity remains evidence rather than product authority. The capability itself requires no provider-specific runtime secret; provider configuration, adapter availability, source truth, and downstream outcomes remain separate proof planes.
 
-`OPENAI_API_KEY` follows the same split authority. The canonical Worker registry requires the provider-held runtime binding because live FCR OpenAI paths consume it. GitHub Actions may separately hold the same logical credential for CI-only consumers such as the bounded AI Failure Repair workflow, but the Actions copy is not runtime proof and must not be copied into the Worker during deploy. `Runtime Secret Proof` derives its complete required-name set from `wrangler.worker.toml`, asks Cloudflare only for secret names, fingerprints that registry, and never reads or prints secret values. If the Cloudflare observation credential is malformed or unusable before enumeration, every unobserved runtime-secret presence claim remains `UNKNOWN`/`BLOCKED`, not missing.
+`OPENAI_API_KEY` follows the same split authority. The canonical Worker registry requires the provider-held runtime binding because live FCR OpenAI paths consume it. GitHub Actions may separately hold the same logical credential for CI-only consumers such as the bounded AI Failure Repair workflow, but the Actions copy is not runtime proof and must not be copied into the Worker during deploy. `Runtime Secret Proof` derives its complete required-name set from `wrangler.worker.toml`, asks Cloudflare only for secret names, fingerprints that registry, and never reads or prints secret values. If the Cloudflare observation credential is malformed or unusable before enumeration, every unobserved runtime-secret presence claim remains `UNKNOWN`/`BLOCKED`, not missing. A failed deploy-plane job produces a names-only `rollback-receipt` with the attempted head SHA and job results, retained for 90 days. It records failure, not rollback execution or recovery; a reconcile-only failure may be masked by continue-on-error.
 
 The Worker-only reconciliation workflow must run the same canonical Cloudflare runtime-secret **name** check inside its authority gate, before its first secret write or deployment. It derives requirements from `wrangler.worker.toml [secrets].required` and may exclude only the fail-closed `FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON` that it itself writes afterward. A missing name or unavailable Cloudflare enumeration blocks reconciliation; source declarations or historical runtime receipts never satisfy the live gate. No values are read, and passing the gate does not prove credential validity, API identity, or permission to deploy.
 
@@ -1109,6 +1113,12 @@ Source review of Bip main `8f695e7004801d25ac03d1fc344d33deef210071` to `1a8d56b
 
 Source review of Bip main `1a8d56b485f31ff7ce8b94c1ba77b5a569032951` to `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` found exactly three changed audited contract blobs, all from Bip PR #1240 (web family gateway): `screens/WebWelcomeScreen.tsx` (`1e5f13f94a330bb925f03b16d2b59fe5d160c685` to `6c96455d1883086f06de6977df10d9ce257fff56`), `docs/FRONT_DOOR_VARIANTS.md` (`171db3a64822a46d052b290b55ebc890dc7a8d76` to `06fbb31f88d7f64a965a19f60d4fc480326eae78`), and `test/dual-front-door-contract.test.mjs` (`7fb144c8b707fa5ae7198ec904debe9ffab96c5a` to `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e`). The teen door now renders the founder-approved family poster via CanonCompanionShowcase, whose Enter hands back to the existing onboarding gate; Suhana spelling, teen and Bip Jr audience separation, and the no-private-route boundary are unchanged in the audited diff. The display-only fifth figure Ja remains preview-only and does not join the adapter canonical display names without a separate founder canon decision. All other four audited contract blobs match. Keep the Chief pins, read-only preview, founder review and fail-closed drift unchanged. Current exact-head checks, runtime proof and approval remain separate; no production, merge or deployment authority follows from this source review.
 
+The Deploy and Worker Reconcile authority gates run the focused proof-access tests and an unauthenticated, read-only preflight against the fixed canonical API `/health`, API `/version`, and public Pages `/version` endpoints. Explicit HTTP 401/403, redirects, and HTTP 200 without the canonical service identity stop promotion before mutation; transport failures and other response codes are `UNVERIFIED`, not runtime proof, and retain the existing approved recovery path. No credentials are forwarded, redirects followed, or response bodies retained. Mandatory post-deploy exact-SHA, health, identity, disabled-grant and approval checks remain unchanged. A preflight result is not deployment authority or proof that a historical 403 has been resolved.
+
+### Scheduled Worker failure diagnostics
+
+Scheduled Worker failures remain red and produce one bounded `scheduled-task-failures` diagnostic containing allowlisted task names, outcome state and stage only. Missing public-coverage search capability is a failed observation, not quiet success. Provider errors, raw warnings and message bodies are not included in the new receipt. This source change does not establish the cause of historical provider failures or runtime recovery.
+
 ### Exact-base CI preflight
 
 CI checks the exact candidate and its current live target base ancestry before starting parallel checks. A stale or unavailable base blocks the Required Gate; the Documentation Truth gate rechecks the base later to catch movement during CI. The regression suite uses synthetic Git histories. All implementation agents inherit the same fail-closed rule through GLOBAL_AI.md and AGENTS.md. No prior green receipt authorizes a new candidate.
@@ -1155,6 +1165,10 @@ The authenticated `plan_jpromptos_distribution` tool prepares free-preview outre
 
 The candidate adds only the exact Truth Compass protocol path to the Pages allowlist; the registered client endpoint remains on the API origin. Forwarding is not authorization: the API still requires the separate, project-bound read credential and does not expose writer tools. This candidate is not evidence of production routing or activation.
 
+## Founder Proof Audit and public information routes — source candidate
+
+The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
+
 ### Mobile distribution intent
 
 The portfolio registry records planned Apple App Store and Google Play distribution separately from repository status. It does not prove a signed build, device test, store approval, publication, or paid launch. Supabase registry entries are identity observations only and grant no provider mutation authority.
@@ -1162,6 +1176,10 @@ The portfolio registry records planned Apple App Store and Google Play distribut
 ## Required executed-test proof — #950 narrowed reconciliation
 
 The required CI test job now records Vitest JSON on the exact candidate SHA and fails closed when Vitest reports zero tests, skipped/pending/todo/failed assertions, non-passing suites, inconsistent totals, or missing assertion-level evidence. The machine-readable result is retained as a SHA-named artifact. This supplements the existing discovery ratchet; it does not convert conditional skipped workflows into passing proof and does not grant merge, deploy, provider, or production authority.
+
+### Alias preview template drift guard
+
+The alias Worker preview template is checked by the existing manual, exact-current-main Cloudflare authority audit using its dedicated read-only Builds user token. Missing provider evidence is UNVERIFIED; wrong repository identity, disabled previews, unexpected build commands or mismatched preview command/root are DRIFT. Only the canonical nested alias root or explicit config at repository root matches. The audit records bounded state and reason without copying provider command or credential data; no mutation authority or live runtime proof is granted. The local preflight runs the focused template regression tests. This checks the shared template, not each existing preview or automatic repair.
 
 ## SYNC Control Room current-telemetry truth
 
@@ -1206,3 +1224,61 @@ The earlier credential-audit proposal is superseded at source by the existing De
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+## December 7, 2026 — merge-time StoryEngine peer freshness (PR #1043 candidate)
+
+The existing FCR merge execution path is being hardened against an external-peer time-of-check/time-of-use gap. Before integrating an FCR merge, the server reads `.github/workflows/playwright.yml` from the exact reviewed candidate, requires exactly one valid nonzero `STORYENGINE_PEER_SHA` and one canonical `STORYENGINE_PEER_REF: refs/heads/main`, resolves the registered `jussray/StoryEngine` project through its configured repository provider, and fails closed if the peer is missing, unavailable, malformed, or no longer equals the candidate pin. After that remote read, the route re-reads the reviewed FCR base and head before calling the provider integration sink.
+
+This candidate selects StoryEngine `2d3e04218657c9c71ec963c5fd7a37db9ffbc760`, independently observed as `refs/heads/main` and 18 commits ahead / zero behind the previous recorded pin at the time of comparison. The pin is an identity selector, not federation/runtime proof. The candidate must earn fresh exact-head CI, immutable peer checkout, runtime identity, federation receipts, full Playwright, continuity, and founder-final evidence. No production deployment or provider mutation is implied.
+
+## Cross-runtime conversation coverage contract
+
+`skills/continuity-proof-ledger/SKILL.md` must project the same evidence-led conversation progress across authorized runtimes; changed proof requires revalidation and a non-destructive successor, and the existing independent-verifier checkpoint lifecycle must remain the only route to recorded closure. Disconnected or unregistered runtimes return NOT_PERSISTED handoffs without impersonating an operator; exported guidance is not installation or live execution proof.
+
+## Timed Council candidate
+
+`src/lib/councilRound.ts` must persist one 180-second default whole-round deadline, cap the decision budget, refuse deadline renewal on resume, and return a non-authorizing HOLD when a provider response remains uncertain. A local timeout does not establish provider cancellation or delivery; no automatic retry of uncertain work is permitted.
+
+`src/http/routes/missions.ts` must preserve HTTP 424 for interrupted Council rounds and return the non-authorizing HOLD handoff metadata; PREPARED_NOT_SENT is not delivery, approval or verified production evidence.
+
+## Conversation checkpoint progress candidate
+
+`src/lib/operatorExecutionContinuationStore.ts` projects reference-only weighted progress from a complete seven-step recorded checkpoint, never claims current evidence, and hides only an independently recorded complete CLOSED task from the active projection while retaining history. Invalidated or incomplete plans remain unknown and visible. The projection does not grant execution or write storage.
+
+`public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
+
+`docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### FCR front-door exact runtime witness
+
+Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
+
+### Gate 0 exact-base provider authority
+
+For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.
+
+Run the read-only Cloudflare Worker Git Authority Audit from `main`. Leave `expected_head_sha` blank to use the immutable FCR commit selected by GitHub at dispatch. An explicit pin must match that commit; a Chief or other repository SHA is rejected before checkout. The workflow still requires the checked-out commit to equal live FCR `main` and does not deploy or grant release authority.
+
+## Provider-backed Friend runtime (PR #776 source candidate)
+The deterministic Friend Intake remains under `/friend-intake` with separate default-off feature and persistence flags. The Friend runtime is a distinct founder-authenticated `/mirror/friend-intake` route with its own contract and page `/control-room/friend.html`. The shared deterministic first-slice validator is not relaxed. Provider-backed inference must have a verified interactive founder session, explicitly enabled provider, installed server-only credential and atomic bounded budget reservation; absent any gate, it fails closed. This proposed source integration sets `FRIEND_MODELS_ENABLED=false` and both request/daily budgets to zero. No paid model call, credential access, production schema apply, merge or deployment is authorized. Schema preview must run the actual SQL and check RLS; source publication is not live evidence.
+
+### Exact FCR release evidence and mobile provider preflight
+
+FCR readiness must independently observe the canonical main revision, its active GitHub required-check rules and matching exact-commit check runs from the assigned GitHub App, and the exact main-push release-provenance workflow attempt. Missing, ambiguous, skipped or incomplete evidence is not a successful release. The provider delegates these read-only observations through the registered repository; it does not grant merge or deployment authority. The trusted-main mobile readiness workflow installs the declared mobile package dependencies before read-only EAS project validation, clearing the Expo robot token during installation. The existing native source and bundle checks remain required. Installing dependencies and resolving configuration alone do not prove provider access, store readiness or a production deployment.
+
+### FCR active Worker proof
+
+The FCR tracker checks the active Cloudflare Worker version separately from GitHub checks. It verifies the canonical production route and a single version at 100% traffic tagged with the exact main SHA. A missing version tag leaves deployment evidence unknown; this is not live-browser proof.
+
+The live-version proof also requires the existing exact-main production Playwright witness and current identity from both the public proxy and API. A past pass is not reused after its one-hour freshness window or a rollback.
+
+Critical browser journeys use a separate protected production witness. Only designated synthetic founder and paid-member accounts may be used. Without the protected fixture or a current exact-SHA pass, the tracker cannot report this signal as verified.
+
+### Lovable external surface registry candidate (#829)
+
+Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.

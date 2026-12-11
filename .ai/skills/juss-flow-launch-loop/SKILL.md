@@ -12,6 +12,10 @@ owner: Juss
 
 # Juss Flow Launch Loop
 
+
+## Git bootstrap runner
+
+Keep the eleven Git bootstrap jobs on the same fixed Ubuntu 22.04 image as Playwright. A runner change does not waive exact-head CI, founder approval, or runtime verification.
 ## Merge-queue CI source and runtime gate
 
 The existing `.github/workflows/ci.yml` must accept `merge_group` `checks_requested`, verify the queue candidate's exact `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` as the comparison base only for merge-group events in Documentation Truth, Test Discovery, and Migration Lint. The full-SHA and ancestor validations remain mandatory; PR runs retain live-target resolution and pushes retain exact before-SHA scope. Never transfer green PR-head proof into a merge-group result. Before native queue integration is described as ready, observe the actual provider queue event, complete Required Gate and Playwright on that exact combined head, and compare required status names character-for-character against branch rules. No source-only edit grants founder approval, deployment permission, or provider mutation.
@@ -481,6 +485,8 @@ The load-bearing FCR `Test` job must prove that every Vitest test discovered by 
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
 
+When using Launch72, require an independently verified current-main preflight and native production approvals. Do not treat the temporary inventory or historical CI labels as a shipping decision, and never bypass unknown or post-deployment conditions.
+
 ## Launch72 evidence input
 
 When a Launch72 receipt is supplied to the launch loop, first run the repository-local verifier against the approved repository, exact candidate SHA, receipt kind, freshness window, and separately provisioned trusted public key. A valid signature only authenticates the envelope. It must remain non-authorizing and cannot replace GitHub effective-policy checks, exact-head CI, independent review, provider/runtime proof, or founder merge/release authority. Never expose the private receipt, signing material, or internal evidence inventory to a public plugin surface.
@@ -490,3 +496,16 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### Last-known canon in the launch loop
 
 Run the required exact-head canon test step (`node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs`) inside `.github/workflows/ci.yml` alongside the other load-bearing Test checks. Preserve failures and historical receipts; after base or head movement renew exact-head CI and current runtime evidence. Historical canon cannot grant permission to synchronize private notes, merge, deploy or invoke a provider.
+
+
+## External peer freshness before FCR merge
+
+When changing FCR merge authority, bind the exact reviewed candidate's StoryEngine peer pin to the registered `jussray/StoryEngine` repository and canonical `refs/heads/main`. Require one valid full SHA and one canonical ref, resolve through the trusted repository provider immediately before integration, and fail closed on missing/malformed identity, alternate refs, provider errors, or SHA mismatch. Re-read the reviewed FCR base and head after the external lookup before the integration sink. Then require fresh exact-head CI, immutable peer checkout, runtime identity, federation/receipt browser proof, deterministic review, and authenticated founder-final confirmation. A peer pin or green predecessor cannot authorize merge, deployment, provider mutation, or production claims.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### Gate 0 exact-base provider authority
+
+For a PR or merge-group candidate, obtain the existing Cloudflare Worker Git Authority Audit (`cloudflare-build-diagnostic.yml`) for the exact live-main SHA, then verify its latest successful run, matching non-expired attempt artifact, and provider-readback receipt through Gate 0 in CI. If main advances or evidence is absent, refresh the exact-base audit rather than replaying a stale candidate. A push-event Gate 0 skip is not a provider pass, and diagnostic evidence does not authorize deployment.

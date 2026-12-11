@@ -678,6 +678,12 @@ export async function runExternalUseHourlyCycle(
       listLimit: MAX_DIGEST_ITEMS,
       newItemCount,
       warnings,
+      scanActivity: {
+        candidates: discovery.discoveredCandidates,
+        inserted: discovery.inserted,
+        refreshed: discovery.refreshed,
+        sourceCounts: discovery.sourceCounts,
+      },
     };
     const rendered = {
       subject: renderSubject(report),

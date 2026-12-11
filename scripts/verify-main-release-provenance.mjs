@@ -70,16 +70,20 @@ export function classifyReviewedFirstParentSuccessors({
 
   const seen = new Set();
   const successors = [];
+  const blockers = [];
+  let observedTip = null;
   for (const successor of successorCommits) {
     const sha = String(successor?.sha || '').trim().toLowerCase();
     if (!FULL_SHA.test(sha) || sha === terminal || seen.has(sha)) {
       return { ok: false, reason: 'invalid_successor_chain', terminalRatifiedTip: terminal, targetSha: target, successorSha: sha || null };
     }
     seen.add(sha);
+    observedTip = sha;
 
     const matches = mergedMainPullsForCommit(successor?.associatedPulls, sha);
     if (matches === null) {
-      return { ok: false, reason: 'successor_pr_provenance_unavailable', terminalRatifiedTip: terminal, targetSha: target, successorSha: sha };
+      blockers.push({ reason: 'successor_pr_provenance_unavailable', successorSha: sha });
+      continue;
     }
     if (matches.length === 0) {
       if (sha === target && directTargetProvenance?.ok === true) {
@@ -90,17 +94,22 @@ export function classifyReviewedFirstParentSuccessors({
         successors.push({ sha, provenance: 'trusted_direct_main_run', workflowRunId: successor.trustedRun.workflowRunId });
         continue;
       }
-      return { ok: false, reason: 'unreviewed_first_parent_successor', terminalRatifiedTip: terminal, targetSha: target, successorSha: sha };
+      const evidence = successor?.trustedRun;
+      const trustedRunReason = evidence?.targetSha === sha && evidence.ok === false &&
+        ['trusted_run_unobserved', 'trusted_verifier_step_unobserved',
+          'missing_trusted_direct_main_provenance_receipt', 'provenance_runs_unavailable',
+          'invalid_trusted_run_identity'].includes(evidence.reason) ? evidence.reason : null;
+      blockers.push({ reason: 'unreviewed_first_parent_successor', successorSha: sha,
+        ...(trustedRunReason ? { trustedRunReason } : {}) });
+      continue;
     }
     if (matches.length !== 1) {
-      return {
-        ok: false,
+      blockers.push({
         reason: 'ambiguous_successor_pr_provenance',
-        terminalRatifiedTip: terminal,
-        targetSha: target,
         successorSha: sha,
         matchingPullRequestNumbers: matches.map((pull) => pull.number),
-      };
+      });
+      continue;
     }
 
     successors.push({
@@ -110,13 +119,26 @@ export function classifyReviewedFirstParentSuccessors({
     });
   }
 
-  if (successors.at(-1)?.sha !== target) {
+  if (observedTip !== target) {
     return {
       ok: false,
       reason: 'successor_chain_not_bound_to_target',
       terminalRatifiedTip: terminal,
       targetSha: target,
-      observedTip: successors.at(-1)?.sha ?? null,
+      observedTip,
+    };
+  }
+
+  if (blockers.length > 0) {
+    // Preserve the first failure's original reason and SHA for existing consumers.
+    // An inventory is diagnostic only: every unresolved successor blocks release.
+    return {
+      ok: false,
+      ...blockers[0],
+      terminalRatifiedTip: terminal,
+      targetSha: target,
+      blockerCount: blockers.length,
+      blockers,
     };
   }
 
@@ -220,10 +242,13 @@ export function classifyMainReleaseProvenance({
   return { ok: false, reason: 'direct_or_unproven_main_commit', targetSha: target };
 }
 
-export function readProvenanceInput(env, name) {
+function readJsonInput(fileEnvName, inlineEnvName) {
   try {
-    const file = env[`${name}_FILE`];
-    return JSON.parse(file ? readFileSync(file, 'utf8') : env[`${name}_JSON`] || 'null');
+    const filePath = process.env[fileEnvName]?.trim();
+    const source = filePath
+      ? readFileSync(filePath, 'utf8')
+      : process.env[inlineEnvName] || 'null';
+    return JSON.parse(source);
   } catch {
     return null;
   }
@@ -233,10 +258,10 @@ function cli() {
   const targetSha = process.env.TARGET_SHA;
   const currentMainSha = process.env.CURRENT_MAIN_SHA;
   const terminalRatifiedTip = process.env.TERMINAL_RATIFIED_TIP?.trim() || null;
-  const associatedPulls = readProvenanceInput(process.env, 'ASSOCIATED_PULLS');
-  const successorCommits = terminalRatifiedTip === null
-    ? null
-    : readProvenanceInput(process.env, 'SUCCESSOR_COMMITS');
+  const associatedPulls = readJsonInput('ASSOCIATED_PULLS_PATH', 'ASSOCIATED_PULLS_JSON');
+  const successorCommits = terminalRatifiedTip !== null
+    ? readJsonInput('SUCCESSOR_COMMITS_PATH', 'SUCCESSOR_COMMITS_JSON')
+    : null;
 
   const result = classifyMainReleaseProvenance({
     targetSha,
