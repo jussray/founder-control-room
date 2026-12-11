@@ -36,3 +36,45 @@ test('same external identity across overlapping scans does not create a duplicat
 test('missing terminal cursor is not empty-history proof',async()=>{
  const r=await scan(scope,[{scope,from,to,records:[]}]);assert.equal(r.state,'UNKNOWN');assert.equal(r.providerCompleteness,'UNKNOWN');
 });
+
+test('snapshots authorized scope before async reader can mutate caller identity',async()=>{
+ const input={...scope},original={...scope};
+ const result=await collectPublishingHistory({scope:input,from,to,readPage:async request=>{
+  input.account='foreign-account';
+  assert.equal(request.scope.account,original.account);
+  return page(original,[row(original)]);
+ }});
+ assert.equal(result.state,'EXHAUSTED');
+ assert.deepEqual(result.scope,original);
+ assert.deepEqual(result.records[0].scope,original);
+});
+test('deadline aborts hung first page and never claims empty history',async()=>{
+ let signal;
+ const result=await collectPublishingHistory({scope,from,to,pageTimeoutMs:25,readPage:async request=>{
+  signal=request.signal;
+  return new Promise(()=>{});
+ }});
+ assert.equal(result.state,'UNKNOWN');
+ assert.equal(result.reason,'reader_timeout');
+ assert.equal(result.pages,0);
+ assert.equal(signal.aborted,true);
+});
+test('deadline retains validated pages without admitting late records',async()=>{
+ let calls=0,signal,finish;
+ const result=await collectPublishingHistory({scope,from,to,pageTimeoutMs:25,readPage:async request=>{
+  if(calls++===0)return page(scope,[row()],'next');
+  signal=request.signal;
+  return new Promise(resolve=>{finish=resolve;});
+ }});
+ assert.equal(result.state,'PARTIAL');assert.equal(result.reason,'reader_timeout');assert.equal(result.pages,1);
+ assert.equal(signal.aborted,true);
+ finish(page(scope,[row(scope,'late')]));
+ await Promise.resolve();
+ assert.equal(result.records.length,1);
+ assert.equal(result.records[0].externalId,'one');
+});
+test('invalid reader deadline rejects before any provider call',async()=>{
+ let calls=0;
+ await assert.rejects(collectPublishingHistory({scope,from,to,pageTimeoutMs:0,readPage:async()=>{calls++;return page(scope,[]);}}),/invalid scan bounds/);
+ assert.equal(calls,0);
+});
