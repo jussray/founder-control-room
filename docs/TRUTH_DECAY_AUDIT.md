@@ -247,6 +247,14 @@ The provider write path binds the exact target application plus service-token id
 
 A green recovery check, a successful policy creation, and a green exact-head source suite are still different facts. Chief production runtime remains UNKNOWN/BLOCKED until the exact current Chief release is independently observed through production Playwright/runtime identity after Access recovery.
 
+## 2026-10 control correction: capital evidence labels versus legal authority
+
+The first capital-control v1 contract correctly kept the portfolio/project ownership model `design_only`, but its evaluator accepted caller-supplied `architectureState: legally_verified` and bare evidence-label arrays. With a complete label set, a consequential path could return `allow`, and a legal-state claim such as parent formation could also return `allow` without the evaluator independently proving the referenced documents. That was a truth-authority ambiguity even though no live securities executor consumed the result.
+
+The corrected boundary is stricter: `src/governance/capitalControlArchitecture.ts` is advisory-only and v1 has no `ALLOW` decision. Every verdict carries `executionAuthorized:false`. Missing evidence produces `RECONFIRM`; design-only consequential actions remain `DENY`; complete caller labels still produce `RECONFIRM` until a separate trusted verifier binds document provenance, issuer identity, freshness, and the applicable founder/legal authority. Founder-control surrender and investor operational authority remain hard blocked.
+
+This means source policy can describe the intended investment lanes and the evidence that would be required without laundering caller assertions into verified corporate state. A future trusted receipt path may record a legal-state transition only after independently verifying the external records. That future receipt remains separate from securities execution, offering publication, IP transfer, merge, deploy, provider mutation, spend, or publication authority.
+
 ## Root causes
 
 ### 1. Evidence lifetime was implicit
@@ -923,3 +931,7 @@ A previously archived 100% receipt is historical when its evidence or subject ch
 `public/control-room/app.js` must render founder-scoped checkpoint coverage as recorded history rather than verified current progress, hide archived records only from the active display, and show a client wait countdown without claiming server expiry or successful cancellation. HTTP 424 HOLD remains a non-authorizing ruling.
 
 `docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
+
+### Lovable external surface registry candidate (#829)
+
+Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.

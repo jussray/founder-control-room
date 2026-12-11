@@ -11,7 +11,8 @@
     "workflow-authority",
     "truth-governance",
     "capability-authority",
-    "founder-permission-authority"
+    "founder-permission-authority",
+    "external-surface-authority"
   ],
   "changes": [
     {
@@ -497,7 +498,9 @@
         "scripts/verify-documentation-truth.mjs must register the Jira live-probe client, authenticated ingress, CLI, and manual workflow as evidence-authority paths so changes cannot pass without substantive README, truth-decay, and path-bound receipt updates.",
         "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
         "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
-        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority."
+        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority.",
+        "The verifier classifies both Lovable surface artifacts as external-surface-authority and requires fresh path-bound documentation evidence for either changed artifact.",
+        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership."
       ]
     },
     {
@@ -2336,6 +2339,51 @@
         "`src/providers/providerFactory.ts` must delegate FCR required-check and main-provenance observations through the repository-scoped provider and return null for unsupported read methods rather than invent positive evidence.",
         "`src/providers/providerFactory.ts` must delegate the exact-main production browser witness only through the selected registered repository provider and leave the signal unavailable if unsupported.",
         "`src/providers/providerFactory.ts` must pass the critical journeys selector unchanged to the registered provider without granting new write or release authority."
+      ]
+    },
+    {
+      "path": "public/.well-known/lovable-project-surfaces.json",
+      "claims": [
+        "Historical Lovable provider candidates must reflect current canonical repository registry class but grant no truth, execution or external mutation authority; ownership and provider identity remain unverified until independent readback.",
+        "`public/.well-known/lovable-project-surfaces.json` must record Truth Weaver as active in the repository registry while retaining unverified-historical provider binding status and false truthAuthority, executionAllowed and externalMutationAllowed for every historical provider candidate."
+      ]
+    },
+    {
+      "path": "public/.well-known/lovable-project-surfaces.schema.json",
+      "claims": [
+        "The schema allows active, external and continuity-only descriptive registry classes but holds bindingStatus unverified-historical and every authority flag false.",
+        "`public/.well-known/lovable-project-surfaces.schema.json` must constrain registryClass to active, external or continuity-only, require unverified-historical bindingStatus, and reject any true value for truthAuthority, executionAllowed or externalMutationAllowed."
+      ]
+    },
+    {
+      "path": "src/governance/capitalControlArchitecture.ts",
+      "claims": [
+        "`src/governance/capitalControlArchitecture.ts` must remain advisory-only in v1: it cannot return ALLOW or execution authority, cannot treat caller-supplied architecture state or evidence labels as independently verified legal truth, and must require a separate trusted evidence verifier plus founder/legal authority before any consequential capital action.",
+        "`src/governance/capitalControlArchitecture.ts` must hard-block automated founder-control surrender and investor operational authority, require legal-entity evidence for securities issuance/offering review, and keep project ownership/economic rights separate from repository, deploy, provider, credential, and product-execution authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/cloudflare-build-diagnostic.yml",
+      "claims": [
+        "`.github/workflows/cloudflare-build-diagnostic.yml` must default a blank expected_head_sha to the immutable FCR main workflow dispatch SHA, reject non-main dispatches and explicit cross-repository or mismatched SHA assertions before checkout, and require the checked-out SHA to equal live FCR main before any provider reads. The read-only production-environment audit does not grant release or deployment authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/cloudflare-mcp-read-diagnostic.yml",
+      "claims": [
+        "`.github/workflows/cloudflare-mcp-read-diagnostic.yml` must bind the fixed GET-only probe to immutable FCR main dispatch identity via an optional same-SHA pin, reject wrong refs and mismatched pins before checkout, and stop before provider readback if live main has moved. Its separate MCP read credential and receipt do not replace the Workers Builds authority audit."
+      ]
+    },
+    {
+      "path": ".github/workflows/exact-sha-production-witness.yml",
+      "claims": [
+        "`.github/workflows/exact-sha-production-witness.yml` must default an omitted expected_sha to the immutable main dispatch commit, use the same resolved SHA for concurrency and evidence artifact identity, and reject mismatched explicit pins or checkout identity. Live main must be rechecked before and after browser proof. The witness remains read-only and grants no deployment or publication authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/exact-sha-production-journeys.yml",
+      "claims": [
+        "`.github/workflows/exact-sha-production-journeys.yml` must default an omitted expected_sha to the immutable main dispatch commit and reject any explicit mismatch, stale checkout or live-main drift. The protected production environment, synthetic-only fixtures, canonical repository restriction and post-browser exact-main check remain required."
       ]
     }
   ]
