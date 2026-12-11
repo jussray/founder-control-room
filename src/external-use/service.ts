@@ -9,6 +9,7 @@ import {
 export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
 import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
 import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
+import { verifyPublicRepository } from "./publicRepository.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -396,6 +397,16 @@ export async function runExternalUseDiscoveryCycle(
       repository: project.repository,
     };
     summary.scannedProjects += 1;
+
+    // Public visibility must be independently established before either provider
+    // receives a repository identifier. A 404 is not evidence of no usage.
+    if (await verifyPublicRepository(target.repository) !== "public") {
+      const warning = "project_public_visibility_unverified:" + project.slug;
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(warning, "project_incomplete:" + project.slug);
+      projectCoverage.push({ repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning] });
+      continue;
+    }
 
     const [github, exa] = await Promise.all([
       scanGitHubMcp(hub, target, retryBudget),
