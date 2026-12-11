@@ -287,6 +287,8 @@ This source change must not be described as a working Zapier → Buffer → HubS
 
 The public FCR entrance remains available without a session, while the internal `/control-room/` founder navigation dock starts `hidden` with `aria-hidden="true"` and becomes visible only after the existing authenticated `#root .shell` renders. Session/shell loss closes and hides the dock again. This is a UI privacy safeguard only; server-side authorization remains independently required.
 
+The focused mobile browser witness `e2e/conveyor-readiness-proof.mjs` exercises the signed-out → authenticated → signed-out dock transitions, opaque HttpOnly-cookie boundary, and mobile overflow checks with a synthetic fixture. The source and fixture cannot establish live authentication or deployed behavior; require fresh exact-candidate browser evidence.
+
 A fresh GitHub observation resolves StoryEngine `refs/heads/main` to `87501be2da31d12f421b0ed2da49df357fc9fcb1`, two commits strictly ahead and zero behind the prior FCR pin `3c46b3649088ac4c6e1775102ba49abf5c779abf`. All 16 observed exact-head checks completed successfully. Updating the peer selects the next federation evidence subject only. The successor FCR head must rerun live-ref equality, immutable checkout, runtime identity, directive/receipt, replay, and browser proof before federation is current. No merge, deploy, provider-mutation, publication, or production authority transfers with the pin.
 
 ## October 24, 2026 StoryEngine model-capability peer refresh
