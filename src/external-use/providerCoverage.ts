@@ -68,16 +68,17 @@ export async function runCoverageOperation<T>(
       const message = error instanceof Error ? error.message : String(error);
       const category = errorCategory(message);
       const reference = createHash("sha256").update(message).digest("hex").slice(0, 16);
-      warnings.push(`${provider}_mcp_unavailable:${reference}`);
-      warnings.push(`${provider}_mcp_operation_${category}:${operation}`);
       // Only retry capability discovery on explicit gateway/service failure. Never retry
       // provider searches, ambiguous timeouts, auth failures or rate limits here.
       if (!retried && operation === "discover" && retryBudget && !retryBudget.has(provider)
           && /^(502|503|504)$/.test(category)) {
         retryBudget.add(provider);
+        warnings.push(`${provider}_mcp_retry_prior_${category}:${operation}:${reference}`);
         retried = true;
         continue;
       }
+      warnings.push(`${provider}_mcp_unavailable:${reference}`);
+      warnings.push(`${provider}_mcp_operation_${category}:${operation}`);
       if (retried) warnings.push(`${provider}_mcp_retry_exhausted:${operation}`);
       return undefined;
     }
