@@ -9,7 +9,7 @@ export async function verifyPublicRepository(
   repository: string,
   request: PublicRepositoryRequest = fetch,
 ): Promise<"public" | "unverified"> {
-  if (!/^jussray\/[A-Za-z0-9_.-]+$/i.test(repository)) return "unverified";
+  if (!/^jussray\/[A-Za-z0-9_.-]+$/i.test(repository) || /\/\.{1,2}$/.test(repository)) return "unverified";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
