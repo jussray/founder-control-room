@@ -505,3 +505,7 @@ When changing FCR merge authority, bind the exact reviewed candidate's StoryEngi
 ## Asset Continuity — candidate structural gate
 
 For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### Gate 0 exact-base provider authority
+
+For a PR or merge-group candidate, obtain the existing Cloudflare Worker Git Authority Audit (`cloudflare-build-diagnostic.yml`) for the exact live-main SHA, then verify its latest successful run, matching non-expired attempt artifact, and provider-readback receipt through Gate 0 in CI. If main advances or evidence is absent, refresh the exact-base audit rather than replaying a stale candidate. A push-event Gate 0 skip is not a provider pass, and diagnostic evidence does not authorize deployment.
