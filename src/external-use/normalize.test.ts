@@ -189,3 +189,17 @@ describe("external code-use normalization", () => {
   });
 
 });
+
+describe("external-use evidence is not proof of intent", () => {
+  it("keeps a directory title separate from its unverified actor and purpose", () => {
+    const finding = normalizeExternalUse(project, {
+      ...outsideEvidence, source: "exa_mcp", sourceTool: "web_search_exa",
+      evidenceUrl: "https://example.org/listings/bip", externalOwner: undefined, externalRepository: undefined,
+      title: "Public skill directory listing", evidenceSummary: "Listing references jussray/Sekret-Bip.",
+    });
+    expect(finding.fiveWOneH.who).toContain("External actor not established");
+    expect(finding.fiveWOneH.what).toContain("Public skill directory listing");
+    expect(finding.fiveWOneH.why).toContain("not verified");
+    expect(finding.fiveWOneH.why).not.toBe(finding.evidenceSummary);
+  });
+});
