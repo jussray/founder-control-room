@@ -28,7 +28,7 @@ jobs:
           observed=$(git rev-parse HEAD)
           printf 'expected=%s\nobserved=%s\nscope=synthetic read-only fixtures\nprovider_history=UNKNOWN\nproduction=UNKNOWN\n' "$EXPECTED_HEAD" "$observed" > artifacts/publishing-history/scope.txt
           test "$observed" = "$EXPECTED_HEAD"
-          node --test --test-reporter=tap tools/founder-content-contracts/publishingHistory.test.mjs tools/founder-content-contracts/publishingHistoryExport.test.mjs tools/founder-content-contracts/publishingHistoryPilot.test.mjs tools/founder-content-contracts/publishingHistoryBenchmark.test.mjs | tee artifacts/publishing-history/results.tap
+          node --test --test-reporter=tap tools/founder-content-contracts/publishingHistory.test.mjs tools/founder-content-contracts/publishingHistoryExport.test.mjs tools/founder-content-contracts/publishingHistoryPilot.test.mjs tools/founder-content-contracts/publishingHistoryBenchmark.test.mjs tools/founder-content-contracts/publishingHistoryCoverage.test.mjs | tee artifacts/publishing-history/results.tap
       - name: Retain synthetic receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
@@ -37,3 +37,23 @@ jobs:
           path: artifacts/publishing-history/
           if-no-files-found: error
           retention-days: 30
+
+  lifecycle-route:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify exact-head route tests with repository dependencies
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+          npm ci --no-audit --no-fund
+          npx --no-install vitest run src/http/routes/__tests__/founderContentHistoryCoverage.integration.test.ts
