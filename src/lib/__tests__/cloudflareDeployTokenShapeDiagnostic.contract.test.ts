@@ -114,3 +114,30 @@ describe('read-only Worker secret proof uses repository Actions credentials', ()
     expect(runtimeProofWorkflow).not.toContain('wrangler deploy');
   });
 });
+
+describe('dedicated Builds credential scope diagnostics', () => {
+  const resolution = readFileSync(
+    new URL('../../../.github/workflows/cloudflare-credential-resolution.yml', import.meta.url),
+    'utf8',
+  );
+
+  it('separates repository resolution from production resolution and keeps both founder-bound', () => {
+    const repository = resolution.split('  builds-repository-scope:\n')[1]?.split('  builds-production-scope:\n')[0] ?? '';
+    const production = resolution.split('  builds-production-scope:\n')[1] ?? '';
+    expect(repository).not.toContain('environment: production');
+    expect(production).toContain('environment: production');
+    for (const scope of [repository, production]) {
+      expect(scope).toContain("github.actor_id == '286642846'");
+      expect(scope).toContain("github.triggering_actor == 'jussray'");
+      expect(scope).toContain("github.ref == 'refs/heads/main'");
+      expect(scope).toContain('test "$current_main" = "$EXPECTED_MAIN_SHA"');
+      expect(scope).toContain('FCR_CLOUDFLARE_BUILDS_USER_TOKEN: ${{ secrets.FCR_CLOUDFLARE_BUILDS_USER_TOKEN }}');
+      expect(scope).not.toContain('actions/checkout');
+      expect(scope).not.toContain('api.cloudflare.com');
+      expect(scope).not.toContain('createHash');
+      expect(scope).toContain('providerAuthenticationAttempted: false');
+      expect(scope).toContain('providerMutationAttempted: false');
+      expect(scope).toContain('effectiveSecretOrigin: "unobserved"');
+    }
+  });
+});
