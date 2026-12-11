@@ -1,5 +1,7 @@
 # Founder Merge Authority
 
+A fixed Ubuntu 22.04 image is required for the eleven jobs that invoke the pinned Git bootstrap. The runner choice does not substitute for an exact-candidate CI pass or founder release approval.
+
 ## Merge-queue candidate authority and evidence
 
 The load-bearing `.github/workflows/ci.yml` must trigger on `merge_group` `checks_requested` and bind its exact candidate to `github.event.merge_group.head_sha`; a prior PR-head check cannot prove the queued combined candidate. Documentation Truth, Test Discovery, and Migration Lint must evaluate the merge-group event's `base_sha` with the existing full-SHA and ancestor safeguards, without treating a historical PR base or push-before SHA as a merge-group base. The native queue may proceed only when the provider-observed required check names and exact queued candidate have completed successfully, including Required Gate and Playwright; source changes and earlier green PR checks do not authorize integration. Preserve the independent founder-final approval boundary for in-app merges and the existing founder-selected native auto-merge distinction. A missing or red queue check means blocked, not silently approved.
@@ -289,3 +291,7 @@ For FCR merges, `src/http/routes/approvals.ts` must read the exact candidate's `
 ## Asset Continuity — candidate structural gate
 
 For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### Gate 0 exact-base provider authority
+
+Gate 0 in `.github/workflows/ci.yml` is an additional exact-base evidence requirement for pull-request and merge-group Required Gate results. It requires the latest successful manual Cloudflare Worker Git Authority Audit against current `main`, a non-expired matching attempt artifact, and a valid provider-readback receipt. The final gate rechecks live-main identity; the receipt cannot replace native founder authorization, independently required checks, or production proof.

@@ -20,7 +20,7 @@ provider-backed PR truth
 -> merge
 ```
 
-The witness path does not accept a caller-supplied receipt, reviewer identity, verdict, check name, conclusion, head SHA, publisher object, or trusted App identity. It calls the deterministic producer internally, requires a clear/publishable result, re-reads PR identity before publication, publishes only the derived `Independent Review / <reviewer> / <hash-prefix>` signal, then re-reads provider evidence and PR identity after publication.
+The witness path does not accept a caller-supplied receipt, reviewer identity, verdict, check name, conclusion, publisher object, or trusted App identity. An optional founder-bound expected head SHA is an equality constraint on the provider-derived receipt, not a caller-selected publication target; a mismatch must fail before any witness write. It calls the deterministic producer internally, requires a clear/publishable result, re-reads PR identity before publication, publishes only the derived `Independent Review / <reviewer> / <hash-prefix>` signal, then re-reads provider evidence and PR identity after publication.
 
 The repository-provider write is deliberately narrow. `publishDeterministicReviewWitness(...)` is not a generic Check Run API. The GitHub implementation is restricted to `jussray/founder-control-room`, requires a full commit SHA, full SHA-256 review hash, exact name/hash binding, bounded non-empty summary, success-only Check Run shape, and records the full review hash as the provider `external_id`.
 
