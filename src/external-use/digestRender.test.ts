@@ -149,12 +149,15 @@ describe("founder-requested relationship taxonomy", () => {
     const finding = toUseFinding({ ...item, evidenceSummary: "Adapted from jussray/example" });
     const d = { ...base, findings: [finding], totalLedgerCount: 1, newItemCount: 1 };
     expect(finding.actorUrl).toBe("https://github.com/outside");
-    for (const body of [renderText(d), renderHtml(d)]) {
+    const text = renderText(d);
+    const html = renderHtml(d);
+    for (const body of [text, html]) {
       expect(body).toContain("Reported modified copy");
-      expect(body.replace(/<[^>]*>/g, "")).toContain("Original code path: not verified");
       expect(body).toContain("Similarity");
     }
-    expect(renderText(d).indexOf("EVIDENCE & FINDINGS")).toBeLessThan(renderText(d).indexOf("SCAN COVERAGE"));
-    expect(renderHtml(d).indexOf("Evidence &amp; findings")).toBeLessThan(renderHtml(d).indexOf("Scan coverage"));
+    expect(text).toContain("Original code path: not verified");
+    expect(html).toContain("<div><b>Original code path:</b> not verified</div>");
+    expect(text.indexOf("EVIDENCE & FINDINGS")).toBeLessThan(text.indexOf("SCAN COVERAGE"));
+    expect(html.indexOf("Evidence &amp; findings")).toBeLessThan(html.indexOf("Scan coverage"));
   });
 });
