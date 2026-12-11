@@ -1279,6 +1279,8 @@ The live-version proof also requires the existing exact-main production Playwrig
 
 Critical browser journeys use a separate protected production witness. Only designated synthetic founder and paid-member accounts may be used. Without the protected fixture or a current exact-SHA pass, the tracker cannot report this signal as verified.
 
+The ordinary exact-head Playwright job records the candidate SHA and explicitly reports production browser proof as `DEFERRED (not passed)` in its job summary. This is an applicability receipt, not a substitute for the protected production witness, which runs after a successful approved manual Deploy on main and must independently match the deployed SHA.
+
 ### Lovable external surface registry candidate (#829)
 
 Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
