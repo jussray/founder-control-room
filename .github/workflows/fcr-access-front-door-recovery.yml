@@ -309,6 +309,10 @@ jobs:
                   and (.founderShellVisible | type == "boolean")
                   and (.authMeStatus | status_or_null)
                   and (.founderAuthorityContained | type == "boolean")
+                  and (.publicHealthStatus | status_or_null)
+                  and (.publicHealthReachesCanonicalWorker | type == "boolean")
+                  and (.publicVersionStatus | status_or_null)
+                  and (.publicVersionMatchesExpectedSha | type == "boolean")
                   and (.apiVersionStatus | status_or_null)
                   and (.apiVersionMatchesExpectedSha | type == "boolean")
                   and (.state == "unknown" or .state == "proven" or .state == "failed")
@@ -337,6 +341,10 @@ jobs:
                 founderShellVisible,
                 authMeStatus,
                 founderAuthorityContained,
+                publicHealthStatus,
+                publicHealthReachesCanonicalWorker,
+                publicVersionStatus,
+                publicVersionMatchesExpectedSha,
                 apiVersionStatus,
                 apiVersionMatchesExpectedSha,
                 state,

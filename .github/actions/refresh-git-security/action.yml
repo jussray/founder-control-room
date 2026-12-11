@@ -1,0 +1,49 @@
+name: Install upstream Git security release
+description: Build and verify the official Git 2.56.1 release before repository checkout.
+runs:
+  using: composite
+  steps:
+    - name: Build and install checksum-pinned upstream Git
+      shell: bash
+      run: |
+        set -euo pipefail
+
+        # GitHub-hosted Ubuntu EC2 mirrors can stall package downloads.
+        # Rewrite only the regional Ubuntu archive URI; preserve suites, keyrings
+        # and other repositories, including the mirror+file list used by APT.
+        # This runs on the ephemeral hosted runner.
+        shopt -s nullglob
+        sources=(/etc/apt/sources.list /etc/apt/sources.list.d/*.list /etc/apt/sources.list.d/*.sources /etc/apt/apt-mirrors.txt)
+        for source in "${sources[@]}"; do
+          if [[ -f "$source" ]]; then
+            sudo sed -i -E 's#https?://([A-Za-z0-9-]+\.)*archive\.ubuntu\.com/ubuntu([/[:space:]]|$)#https://archive.ubuntu.com/ubuntu\2#g' "$source"
+          fi
+        done
+        apt_options=(-o Acquire::Retries=1 -o Acquire::http::Timeout=10 -o Acquire::https::Timeout=10)
+        sudo timeout 180s apt-get "${apt_options[@]}" -o APT::Update::Error-Mode=any update
+        sudo timeout 240s apt-get "${apt_options[@]}" install --yes --no-install-recommends \
+          build-essential curl gettext libcurl4-openssl-dev \
+          libexpat1-dev libpcre2-dev libssl-dev zlib1g-dev
+
+        archive="$RUNNER_TEMP/git-2.56.1.tar.xz"
+        source_dir="$RUNNER_TEMP/git-2.56.1"
+        curl --fail --silent --show-error --location \
+          --connect-timeout 10 --max-time 120 --retry 2 --retry-max-time 60 \
+          https://www.kernel.org/pub/software/scm/git/git-2.56.1.tar.xz \
+          --output "$archive"
+
+        printf '%s  %s\n' \
+          'f0b0bf89264b9bd2e1c640363e7529643989da76281600473c50745cd34a607f' \
+          "$archive" | sha256sum --check --status
+
+        mkdir -p "$source_dir"
+        tar -xJf "$archive" --strip-components=1 -C "$source_dir"
+        make -C "$source_dir" -j2 prefix=/usr/local all
+        sudo make -C "$source_dir" prefix=/usr/local install
+
+        echo /usr/local/bin >> "$GITHUB_PATH"
+        export PATH="/usr/local/bin:$PATH"
+        test "$(command -v git)" = "/usr/local/bin/git"
+        test "$(git --version)" = "git version 2.56.1"
+        printf 'verified_git=%s\n' "$(git --version)"
+        printf 'git_exec_path=%s\n' "$(git --exec-path)"

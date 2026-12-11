@@ -981,3 +981,31 @@ Current-main [CI run 46080099753](https://github.com/jussray/founder-control-roo
 | `e8caabf3b6381e085224bb8b62df527556c2f1b7` | Independent Review Contract Tests (advisory) (run 47428235822) | cancelled | UNKNOWN: cancellation cause not independently verified | UNKNOWN | Exact workflow outcome observed; remediation unverified | OPEN |
 | `e8caabf3b6381e085224bb8b62df527556c2f1b7` | Repo Reality Evidence (run 47428235771) | cancelled | UNKNOWN: cancellation cause not independently verified | UNKNOWN | Exact workflow outcome observed; remediation unverified | OPEN |
 | `e8caabf3b6381e085224bb8b62df527556c2f1b7` | Documentation Truth (run 47428235783) | failure | Documentation Truth rejected non-ancestor live base after PR merge | UNKNOWN | Historical candidate rejected; current main proof still required | EXPLAINED-NONDEFECT |
+
+
+## 2026-12-04 stale-candidate guard observations
+
+These failures are retained as red historical observations. They are classified as **EXPLAINED-NONDEFECT** because the guards correctly refused stale PR-head evidence; later merge commits do not rewrite the failed-run outcomes and require independent current-main proof.
+
+| Failed SHA | Check | Observed result | Root cause | Later repository event | Verification | Status |
+| --- | --- | --- | --- | --- | --- | --- |
+| `e5e96fe5562d74e5795cf9eb0033f5cbb14e3aa5` | Create/Delete Branch for Pull Request (run 47444149388) | failure | Exact PR head had not incorporated live `main@3d645a778b8a4ca93d589222e98c47a661303c68`; provider allocation stopped at scope classification before Neon/Supabase mutation | PR #1273 later merged as `3f292564a975d3339da95500b79bf83ae2216be7` | Failed run/job readback observed; merge identity is separate and does not green the failed candidate | EXPLAINED-NONDEFECT |
+| `7cfc6c6ea87355a097962da3df167ab2bbf7719d` | PR Continuity (run 47443272632) | failure | Continuity audit reported `STALE_BASE`: live `main@3d645a778b8a4ca93d589222e98c47a661303c68` was not an ancestor of the PR head | PR #1270 later merged as `a8eed23bf5f644c45188a6a0a9d3699b988bfdeb` | Contract tests passed before the audit; failed audit remains red; merge identity requires separate proof | EXPLAINED-NONDEFECT |
+
+## Release provenance recovery observation (2026-12-10)
+
+This observation is separate from the PR #1071 base-bound ledger above. On main
+`9198f6bcdc992e9d95221fcbc0048f2d4c35d8b1`, the
+[release provenance check](https://github.com/jussray/founder-control-room/actions/runs/48446923510/job/148820348180)
+failed even though the separate contract tests passed. The read-only recovery
+classified 554 historical successors without accepted provenance: 92 with
+historical CI passes, 122 with historical CI failures, and 340 without
+historical CI. These are evidence gaps, not 554 distinct current code bugs.
+The first missing successor is `9f0f604ad2ee9a4f908fb6d39eae2ff75312e110`.
+
+Use the [run's recovery artifact](https://github.com/jussray/founder-control-room/actions/runs/48446923510/artifacts/16355299998)
+before it expires on 2027-01-09. Archive digest:
+`sha256:472b5b9d9a5ec99d95b0805b94381bac84a62e2b6eb416f111ccefbec6e5137e`.
+Do not turn this inventory into verification, founder approval or deploy
+authority. Review each applicable historical record under the existing release
+policy; a later passing run cannot rewrite an earlier conclusion.

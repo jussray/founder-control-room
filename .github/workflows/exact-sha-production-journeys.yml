@@ -1,0 +1,59 @@
+name: Exact-SHA Production Critical Journeys
+
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exact current-main commit expected to be live in production
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fcr-production-critical-journeys
+  cancel-in-progress: false
+
+jobs:
+  witness:
+    if: github.repository == 'jussray/founder-control-room' && github.ref == 'refs/heads/main'
+    name: Production critical browser journeys
+    environment: production
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha }}
+    steps:
+      - name: Check out exact trusted main
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Bind production journey to current main
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          [[ "$EXPECTED_RELEASE_SHA" =~ ^[0-9a-f]{40}$ ]]
+          test "$EXPECTED_RELEASE_SHA" = "$GITHUB_SHA"
+          test "$(git rev-parse HEAD)" = "$EXPECTED_RELEASE_SHA"
+          test "$(gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_RELEASE_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install chromium --with-deps
+      - name: Verify production founder and member journeys
+        env:
+          FCR_PRODUCTION_QA_ACCOUNTS_JSON: ${{ secrets.FCR_PRODUCTION_QA_ACCOUNTS_JSON }}
+          EXPO_PUBLIC_SUPABASE_URL: ${{ vars.EXPO_PUBLIC_SUPABASE_URL }}
+          EXPO_PUBLIC_SUPABASE_ANON_KEY: ${{ vars.EXPO_PUBLIC_SUPABASE_ANON_KEY }}
+        run: node e2e/production-critical-journeys.mjs
+      - name: Confirm exact main after production browser
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api --method GET "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')" = "$EXPECTED_RELEASE_SHA"

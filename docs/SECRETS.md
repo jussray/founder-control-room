@@ -1,5 +1,11 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## FCR tracker proof credentials
+
+`FCR_PRODUCTION_QA_ACCOUNTS_JSON` is a GitHub Actions **production environment secret** used only by the protected manual exact-main critical-journeys test. It holds credentials for already-approved synthetic founder and paid-member fixtures, the member's seeded project ID, and an already-authorized QA-only Cloudflare Access credential for the private dashboard. It is not a personal founder or customer credential, general Access bypass, deploy credential, Worker binding, or PR secret. Never put its value in source, logs, browser captures, artifacts, or chat. See [Proof Engine V1](PROOF_ENGINE_V1.md) for the fixture fields and scope. Listing the name does not verify that the secret is present or that production journeys passed.
+
+`FCR_WORKER_DEPLOYMENT_READ_TOKEN` is a separate optional Cloudflare **Worker runtime secret** for the tracker’s read-only production deployment observation. It reads only the canonical domain, active deployment and version metadata. Do not reuse a Git Builds or deploy credential. Missing access or a missing exact version tag leaves deployment proof unverified.
+
 ## December 4, 2026 — isolated MCP reads and Cloudflare Access diagnostic
 
 `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` are **optional, server-held Worker secrets** for the dedicated read-only Truth Compass and SolContinuity bridges declared in `wrangler.worker.toml`. Each token is project-scoped and must not reuse the portfolio-wide `FCR_REMOTE_MCP_READ_TOKEN`. Declaring either secret name in source is desired state only; it does not prove the secret is provisioned, valid, accepted by the upstream service, or exercised by production.
@@ -244,6 +250,7 @@ be issued.
 | `FCR_CLOUDFLARE_BUILDS_USER_TOKEN` | `cloudflare-build-diagnostic.yml` | Dedicated user-scoped read credential for FCR Workers Builds/provider-authority diagnostics. Keep separate from deploy tokens. The current workflow maps this exact GitHub secret to `CF_API_TOKEN`. |
 | `FCR_CLOUDFLARE_MCP_READ_TOKEN` | `cloudflare-mcp-read-diagnostic.yml` | Dedicated least-privilege API token for the official Cloudflare API MCP bearer-auth proof. The standing probe performs only a fixed `GET /accounts/{account_id}` request. Do not grant Edit/Write permissions and do not reuse the deploy token. |
 | `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` | Cloudflare Access read-only verification workflows | Dedicated least-privilege workflow credential for non-mutating Cloudflare Access policy/application readback. This is an Actions-side verification credential, not a Worker runtime binding or deploy token; documenting the name does not prove the secret is configured, valid, or authorized. |
+| `LAUNCH72_POLICY_READ_TOKEN` | FCR production GitHub Actions environment only | Optional GitHub credential scoped to this repository. Allow only the reads for current main, check runs, active rulesets and classic branch protection (including repository Administration read where required). Never give it write access or reuse a provider deploy token. Keep `LAUNCH72_PREFLIGHT_ENABLED` off until an authorized live exact-main read succeeds. A documented name proves neither provisioning nor activation. |
 | `FCR_REMOTE_MCP_READ_TOKEN` | temporary `/mcp/read` compatibility lane | Dedicated static bearer used only while existing clients migrate to the canonical Supabase OAuth `/mcp` lane. It grants only the server-held project allowlist and the bounded compatibility catalog. Do not reuse a deploy token, provider credential, Supabase service-role key, or founder browser session. Remove this secret after all clients use OAuth. |
 | `FCR_TRUTH_COMPASS_READ_TOKEN` | `/mcp/portfolio/truth-compass` | Separate optional static bearer shared only between the FCR Worker and Truth Compass server runtime. It is fixed to the `truth-compass` project and four read-only tools; it never falls back to the portfolio-wide compatibility token. Do not reuse the general remote-read token or any write credential. |
 | `FCR_SOLCONTINUITY_READ_TOKEN` | `/mcp/portfolio/solcontinuity` | Separate optional static bearer shared only between the FCR Worker and SolContinuity server runtime. It is fixed to the `solcontinuity` project and the single `fcr_get_current_truth` read tool. It never falls back to the portfolio-wide compatibility token. |
@@ -455,6 +462,8 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 | `CLOUDFLARE_ACCESS_CLIENT_SECRET` | `chief-proofmode-runtime-witness.yml` | Backward-compatible protected alias used only if the Chief-specific client-secret name is absent. Never expose the value; alias presence alone is not runtime proof. |
 | `ANTHROPIC_API_KEY` | `ai-failure-repair.yml` | Required for the workflow's serialized Claude repair pass (`anthropics/claude-code-action`), which runs after Codex's candidate patch and is scoped by the workflow's own STRICT AUTHORITY block to source/product code only — it cannot touch `.github/`, docs, tests, migrations, env files, dependency manifests, provider/deploy authority, secrets, billing, DNS, or auth credentials. |
 
+| `JUSS_AND_CO_SYNC_TOKEN` | `juss-and-co-status-sync.yml` | Optional delivery credential for the bounded Juss & Co status-sync lane. When absent, the workflow is receipt-only and must perform no target-repository write. When configured, scope it only to the intended status target repository with the minimum contents + pull-request write permissions; never log or expose the value. Documentation proves the name/boundary only, not credential presence or delivery authority. |
+
 ### `MODEL_API_KEY`
 
 - Required by the canonical Founder Control Room Cloudflare Worker for the bounded Muse provider adapter.
@@ -495,3 +504,7 @@ All names below are optional provider-held Worker bindings, not evidence of inst
 - `GRANOLA_ALLOWED_FOLDER_ID`
 - `GRANOLA_API_KEY`
 - `GRANOLA_READ_ENABLED`
+
+### JBH receipt receiver credential — current integration boundary
+
+`JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.

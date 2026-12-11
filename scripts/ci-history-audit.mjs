@@ -73,19 +73,44 @@ export function auditLedger(rows, runs, expectedSha) {
   return errors;
 }
 
-async function githubGet(path, token) {
-  const response = await fetch(`https://api.github.com${path}`, {
-    headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' }
-  });
-  if (!response.ok) throw new Error(`GitHub API ${response.status} for ${path}`);
-  return response.json();
+export async function githubGet(path, token, {
+  fetchImpl = globalThis.fetch,
+  sleep = ms => new Promise(resolve => setTimeout(resolve, ms)),
+  budget = { remaining: 12 },
+  rateState = {},
+} = {}) {
+  const blocked = () => Object.assign(new Error('GitHub read blocked by provider rate limit'), { code: 'BLOCKED_PROVIDER_RATE_LIMIT' });
+  for (let attempt = 0; ; attempt++) {
+    if (rateState.exhausted) throw blocked();
+    const response = await fetchImpl(`https://api.github.com${path}`, {
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
+      redirect: 'error',
+      signal: AbortSignal.timeout(30000),
+    });
+    const quotaExhausted = response.headers.get('x-ratelimit-remaining') === '0';
+    if (quotaExhausted || response.status === 429 || (response.status === 403 && response.headers.has('retry-after'))) {
+      rateState.exhausted = true;
+      const reset = response.headers.get('x-ratelimit-reset');
+      const retry = response.headers.get('retry-after');
+      if (reset !== null && /^\d+$/.test(reset) && Number.isSafeInteger(Number(reset))) rateState.resetEpochSeconds = Number(reset);
+      if (retry !== null && /^\d+$/.test(retry) && Number.isSafeInteger(Number(retry))) rateState.retryAfterSeconds = Number(retry);
+      else if (retry && Number.isFinite(Date.parse(retry))) rateState.retryAfterEpochSeconds = Math.ceil(Date.parse(retry) / 1000);
+    }
+    if (response.ok) return response.json();
+    if (response.body) await response.body.cancel();
+    if (rateState.exhausted) throw blocked();
+    if (![502, 503, 504].includes(response.status) || attempt >= 2 || budget.remaining <= 0)
+      throw new Error(`GitHub API ${response.status} for ${path}`);
+    budget.remaining--;
+    await sleep(250 * 2 ** attempt);
+  }
 }
 
-async function allPages(path, token) {
+async function allPages(path, token, readOptions) {
   const results = [];
   for (let page = 1; page <= 30; page++) {
     const separator = path.includes('?') ? '&' : '?';
-    const response = await githubGet(`${path}${separator}per_page=100&page=${page}`, token);
+    const response = await githubGet(`${path}${separator}per_page=100&page=${page}`, token, readOptions);
     const batch = Array.isArray(response) ? response : response.workflow_runs;
     if (!Array.isArray(batch)) throw new Error('Expected GitHub array response');
     results.push(...batch);
@@ -195,16 +220,24 @@ async function main() {
   let report = [];
   let summary = { currentHeadSha: null, currentHeadObservation: 'UNKNOWN_NOT_OBSERVED', requiredCheckReadinessProven: false, productionReadinessProven: false };
   let errors = [...rowErrors];
-  {
-    const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token);
+  const readOptions = { budget: { remaining: 12 }, rateState: {} };
+  const history = [];
+  let expectedShas = [];
+  let observedHeadSha = null;
+  let observedBaseSha = null;
+  let blockedRead = null;
+  try {
+    const pull = await githubGet(`/repos/${repo}/pulls/${pr}`, token, readOptions);
+    observedHeadSha = pull.head?.sha ?? null;
+    observedBaseSha = pull.base?.sha ?? null;
     if (inScope) errors.push(...auditBase(parseLedgerBase(ledgerText), pull.base?.sha));
-    const commits = await allPages(`/repos/${repo}/pulls/${pr}/commits`, token);
+    const commits = await allPages(`/repos/${repo}/pulls/${pr}/commits`, token, readOptions);
     if (!commits.length) throw new Error('PR commit list empty; fail closed');
-    const history = [];
+    expectedShas = commits.map(commit => commit.sha);
     for (const commit of commits) {
       const sha = commit.sha;
       if (!/^[a-f0-9]{40}$/.test(sha)) throw new Error('Malformed PR commit SHA');
-      const runs = await allPages(`/repos/${repo}/actions/runs?head_sha=${sha}`, token);
+      const runs = await allPages(`/repos/${repo}/actions/runs?head_sha=${sha}`, token, readOptions);
       history.push({ sha, runs: runs.filter(r => r.head_sha === sha) });
     }
     // Other PRs receive live observations, never a borrowed historical ledger.
@@ -213,10 +246,35 @@ async function main() {
     report = observed.report;
     summary = observed.summary;
     errors.push(...observed.errors);
+  } catch (error) {
+    // Preserve only completed observations. A partial prefix cannot verify remediation
+    // or establish the current head's readiness.
+    blockedRead = {
+      code: error?.code === 'BLOCKED_PROVIDER_RATE_LIMIT' ? error.code : 'BLOCKED_AUDIT_READ',
+      rateLimit: { ...readOptions.rateState },
+    };
+    console.error('Historical audit interrupted:', error);
+    const partial = auditAllCommits(inScope ? rows : [], history);
+    report = partial.report.map(({ errors: _errors, ...entry }) => ({
+      ...entry, reconciliation: 'NOT_EVALUATED', errors: null,
+    }));
+    const historical = report.filter(entry => entry.sha !== observedHeadSha);
+    summary = {
+      ...partial.summary,
+      currentHeadSha: observedHeadSha,
+      currentHeadObservation: 'UNKNOWN_INCOMPLETE_READ',
+      historicalRedRuns: historical.flatMap(entry => entry.redRuns.map(run => ({ sha: entry.sha, ...run }))),
+      historicalRedCommitCount: historical.filter(entry => entry.redRuns.length).length,
+      unrecordedHistoricalRuns: historical.flatMap(({ sha, redRuns }) => redRuns.filter(run => !run.ledgerRecorded).map(run => ({ sha, ...run }))),
+      ledgerErrorCount: errors.length,
+      manualLedgerComplete: false,
+      requiredCheckReadinessProven: false,
+      productionReadinessProven: false,
+    };
   }
   const classification = classifyHistoricalCoverage(errors);
-  const state = !inScope && classification.state === 'RECONCILED_SNAPSHOT'
-    ? 'OBSERVATION_ONLY' : classification.state;
+  const state = blockedRead?.code ?? (!inScope && classification.state === 'RECONCILED_SNAPSHOT'
+    ? 'OBSERVATION_ONLY' : classification.state);
   const receipt = {
     contract: 'fcr/historical-ci-observation@v1',
     repository: repo,
@@ -225,7 +283,18 @@ async function main() {
     auditScope: inScope ? 'LEDGER_OWNER' : 'CURRENT_PR_OBSERVATION',
     recordedAt: new Date().toISOString(),
     status: state,
-    evidenceComplete: inScope && classification.complete,
+    evidenceComplete: !blockedRead && inScope && classification.complete,
+    blockedRead,
+    checkpoint: {
+      baseSha: observedBaseSha,
+      headSha: observedHeadSha,
+      expectedCommitShas: expectedShas,
+      completedCommitShas: history.map(entry => entry.sha),
+      nextCommitSha: expectedShas[history.length] ?? null,
+      // Run conclusions can change even for an immutable commit. This receipt is
+      // diagnostic, never an authorization to reuse stale outcomes across attempts.
+      reusableAsProof: false,
+    },
     authorizesMerge: false,
     authorizesDeployment: false,
     commitObservations: report,
@@ -256,6 +325,6 @@ async function main() {
       + '- Full immutable run observation: ci-historical-accountability artifact\n'
       + '- This audit never authorizes merge or deployment.\n');
   }
-  if (classification.integrityErrors.length) process.exitCode = 1;
+  if (blockedRead || classification.integrityErrors.length) process.exitCode = 1;
 }
 if (process.argv[1]?.endsWith('ci-history-audit.mjs')) main().catch(e => { console.error(e); process.exitCode = 1; });

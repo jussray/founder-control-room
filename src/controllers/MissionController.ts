@@ -18,7 +18,7 @@ import type {
   ProposedAction,
   EvidenceKind,
 } from '../reconciliation/types.js';
-import { WEBHOOK_ONLY_EVIDENCE_KINDS } from '../reconciliation/types.js';
+import { WEBHOOK_ONLY_EVIDENCE_KINDS, normalizeExactHeadSha } from '../reconciliation/types.js';
 import type { ProofEvidence } from '../proof-gate/types.js';
 
 type MissionStatus =
@@ -87,9 +87,10 @@ export class MissionController extends BaseController {
       return this.noOp('No required checks defined for mission');
     }
 
-    const expectedHeadSha = typeof mission.policy_snapshot?.expectedHeadSha === 'string'
-      ? mission.policy_snapshot.expectedHeadSha.toLowerCase()
-      : null;
+    const expectedHeadSha = normalizeExactHeadSha(mission.policy_snapshot?.expectedHeadSha);
+    if (!expectedHeadSha) {
+      return this.noOp('Exact candidate head is missing or invalid; evidence cannot advance this mission', 'blocked');
+    }
 
     const { data: evidenceRows } = await supabase
       .from('evidence')
@@ -142,6 +143,7 @@ export class MissionController extends BaseController {
     });
 
     let nextStatus: MissionStatus | null = null;
+    let proofGateRejected = false;
 
     // sandboxed → in_review means machine evidence is complete. It does not
     // mean the founder approved merge.
@@ -192,6 +194,7 @@ export class MissionController extends BaseController {
             },
           });
         } else {
+          proofGateRejected = true;
           proposedActions.push({
             actionType: 'proof_gate_failed',
             resourceType: 'mission',
@@ -204,7 +207,7 @@ export class MissionController extends BaseController {
               gateResult.timestamp,
             ),
             payload: {
-              failures: gateResult.evidence.failures,
+              failures: gateResult.allFailures,
               timestamp: gateResult.timestamp,
             },
           });
@@ -247,7 +250,7 @@ export class MissionController extends BaseController {
     }
 
     return {
-      status: allPass ? 'converged' : missing.length > 0 || wrongHead.length > 0 ? 'drifted' : 'blocked',
+      status: proofGateRejected ? 'blocked' : allPass ? 'converged' : missing.length > 0 || wrongHead.length > 0 ? 'drifted' : 'blocked',
       observedChanges,
       proposedActions,
       evidenceIds: [],
