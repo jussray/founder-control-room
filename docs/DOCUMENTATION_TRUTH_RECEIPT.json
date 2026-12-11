@@ -11,7 +11,8 @@
     "workflow-authority",
     "truth-governance",
     "capability-authority",
-    "founder-permission-authority"
+    "founder-permission-authority",
+    "external-surface-authority"
   ],
   "changes": [
     {
@@ -35,12 +36,14 @@
         "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
         "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
         "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority.",
-        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation."
+        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation.",
+        "`wrangler.worker.toml` must list FCR_WORKER_DEPLOYMENT_READ_TOKEN only as an optional server-held read credential for current Worker version proof. The application leaves proof unknown on denied or missing access. The binding cannot authorize a production change and must not reuse Builds or deployment credentials."
       ]
     },
     {
       "path": ".github/workflows/ci.yml",
       "claims": [
+        "`.github/workflows/ci.yml` must expose the verified live base from base-preflight, require Gate 0 for pull_request and merge_group Required Gate, select the latest completed successful manual Cloudflare Worker Git Authority Audit on that exact main SHA, verify the non-expired matching run-attempt artifact and its single provider-readback receipt, reject changed audit attempts or live-main movement, and require Gate 0 to be skipped on other events. A diagnostic receipt or a main-push skip cannot authorize merge, deploy, or prove production runtime.",
         "`.github/workflows/ci.yml` must run the runtime-kernel receipt checker tests (`systems/skills/local-runtime-kernel/scripts/test_check_receipt.py`) as a separate step in the `python-tests` job, because the checker's PERMIT-phase prospective-authority rule and its status-word actor rule are otherwise unexercised by CI; a passing run proves those tested rules only, not the validity of any real receipt or execution.",
         "`.github/workflows/ci.yml` must execute `verify:terminal-contract`, `verify:juss-flow`, `verify:production-authority` and `verify:ai-skills` in the load-bearing Test job before Required Gate, preserving protected main PR coverage after moving duplicate extended quality jobs to staging-only.",
         "`.github/workflows/ci.yml` must keep the existing crawler and public-work Playwright specs inside the load-bearing `Playwright e2e` job that feeds `Required Gate`; a separate advisory Pages workflow cannot substitute for required exact-head browser execution or grant merge authority.",
@@ -495,7 +498,9 @@
         "scripts/verify-documentation-truth.mjs must register the Jira live-probe client, authenticated ingress, CLI, and manual workflow as evidence-authority paths so changes cannot pass without substantive README, truth-decay, and path-bound receipt updates.",
         "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
         "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
-        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority."
+        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority.",
+        "The verifier classifies both Lovable surface artifacts as external-surface-authority and requires fresh path-bound documentation evidence for either changed artifact.",
+        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership."
       ]
     },
     {
@@ -2240,6 +2245,114 @@
       "path": ".github/workflows/fcr-access-front-door-recovery.yml",
       "claims": [
         "`.github/workflows/fcr-access-front-door-recovery.yml` must validate and project bounded public health and public version witnesses, while retaining separate exact API version evidence and the existing no-privilege stranger proof; raw responses and provider configuration must not be published."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must uphold this invariant: FRIEND_MODELS_ENABLED is false and Friend budgets are zero in source. Provider capability is opt-in and does not authorize provider spend or expose API keys."
+      ]
+    },
+    {
+      "path": "public/control-room/stack-router.js",
+      "claims": [
+        "`public/control-room/stack-router.js` must uphold this invariant: The Friend Intake link remains hidden by default and must be shown only when same-origin Friend Intake status reports explicit enablement inside the existing authenticated founder launch dock.",
+        "`public/control-room/stack-router.js` must uphold this invariant: The separate Friend runtime page navigation entry is installed only in authenticated founder UI and removed when the founder session is unavailable."
+      ]
+    },
+    {
+      "path": ".github/workflows/neon-pr-branches.yml",
+      "claims": [
+        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: Neon preview scope must classify canonical Supabase changes separately from explicitly fixture-backed Neon previews; all Supabase changes must run exact-head local Supabase full migration replay and schema lint, and Neon provider NOT_APPLICABLE may be asserted only after canonical proof succeeds without creating, deleting, or treating provider branch state as authorization.",
+        "`.github/workflows/neon-pr-branches.yml` must uphold this invariant: For the Friend runtime compatibility contract, run compatibility setup, the actual migration and postcondition verification in sequence, without replacing required local Supabase full migration replay or asserting production application."
+      ]
+    },
+    {
+      "path": "src/http/routes/friendRuntimeIntake.ts",
+      "claims": [
+        "`src/http/routes/friendRuntimeIntake.ts` must uphold this invariant: The provider-backed Friend route must remain independently mounted at /mirror/friend-intake and must not replace PR #774's deterministic /friend-intake route, its confirmed-identity and review-receipt privacy policy.",
+        "`src/http/routes/friendRuntimeIntake.ts` must uphold this invariant: Live model calls are permitted only for authenticated interactive founders with explicitly enabled providers, valid server-only credentials, and a successful atomic usage-budget reservation; no runtime, output or bearer token grants merge, publish, deploy, financial or external-action authority."
+      ]
+    },
+    {
+      "path": "src/chief/friendRuntimeContracts.ts",
+      "claims": [
+        "`src/chief/friendRuntimeContracts.ts` must uphold this invariant: Provider-backed first-slice validation is isolated from the strict deterministic first-slice contract. Sensitive inputs must remain on local protective/clarifying paths and runtime execution state must match the actual provider."
+      ]
+    },
+    {
+      "path": "src/http/middleware/requireFounder.ts",
+      "claims": [
+        "`src/http/middleware/requireFounder.ts` must uphold this invariant: Founder request auth channel is marked only after current immutable email-confirmed and user-id-bound allowlist identity verification, distinguishing bearer automation from interactive opaque-session authentication."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20260909033000_friend_intake_privacy_store.sql",
+      "claims": [
+        "`supabase/migrations/20260909033000_friend_intake_privacy_store.sql` must uphold this invariant: Friend runtime budget reservation and private summary/feedback migrations must enforce founder ownership, RLS and server-only RPC privileges. Raw transcripts, related memories, and credentials must not be stored."
+      ]
+    },
+    {
+      "path": "src/http/server.ts",
+      "claims": [
+        "`src/http/server.ts` must mount deterministic Friend Intake separately at `/friend-intake` without replacing `/mirror` or relaxing route-level founder authentication."
+      ]
+    },
+    {
+      "path": "supabase/preview-contracts/20260909033000_friend_intake_privacy_store.sql",
+      "claims": [
+        "The Friend Neon compatibility SQL is CI-only; a strict post-apply invocation rejects a missing migration, and cannot substitute for canonical Supabase migration proof."
+      ]
+    },
+    {
+      "path": "src/governance/friendNeonPreview.contract.test.ts",
+      "claims": [
+        "Friend-specific regression coverage must require real migration execution and strict post-apply proof without changing other migration preview contract semantics."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubProvider.ts",
+      "claims": [
+        "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release.",
+        "The existing two-membrane reconciler must remove legacy pre-merge required_deployments as owned migration debt because protected production deployment is authorized separately for exact current main after integration. The new reads do not alter those rules.",
+        "`src/providers/GitHubProvider.ts` must bind the production browser proof to the existing manual exact-main workflow, the selected GitHub run attempt, and successful identity and browser steps in the same job. Generic PR Playwright cannot supply this evidence.",
+        "`src/providers/GitHubProvider.ts` must recognize critical journeys only from the separate exact-main production workflow, including main verification before and after the actual authenticated test step. A public browser pass cannot satisfy critical journeys."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProvider.ts",
+      "claims": [
+        "`src/providers/RepositoryProvider.ts` must keep optional required-check and main-release-provenance observations read-only, distinguish verified, blocked and unknown evidence, and never infer integration authority from an observation.",
+        "`src/providers/RepositoryProvider.ts` must expose the production browser witness as an optional read returning the original run time and exact attempt identity; freshness and public endpoint checks remain separate.",
+        "`src/providers/RepositoryProvider.ts` must distinguish the critical production journeys selector from the public version witness without widening access or returning authenticated user data."
+      ]
+    },
+    {
+      "path": "src/providers/fcrRequiredChecksProof.ts",
+      "claims": [
+        "`src/providers/fcrRequiredChecksProof.ts` must require active rule contexts, assigned GitHub App identity and unique exact-SHA successful check runs; absent, duplicate or mismatched checks remain unverified and the fingerprint grants no release authority."
+      ]
+    },
+    {
+      "path": "src/providers/providerFactory.ts",
+      "claims": [
+        "`src/providers/providerFactory.ts` must delegate FCR required-check and main-provenance observations through the repository-scoped provider and return null for unsupported read methods rather than invent positive evidence.",
+        "`src/providers/providerFactory.ts` must delegate the exact-main production browser witness only through the selected registered repository provider and leave the signal unavailable if unsupported.",
+        "`src/providers/providerFactory.ts` must pass the critical journeys selector unchanged to the registered provider without granting new write or release authority."
+      ]
+    },
+    {
+      "path": "public/.well-known/lovable-project-surfaces.json",
+      "claims": [
+        "Historical Lovable provider candidates must reflect current canonical repository registry class but grant no truth, execution or external mutation authority; ownership and provider identity remain unverified until independent readback.",
+        "`public/.well-known/lovable-project-surfaces.json` must record Truth Weaver as active in the repository registry while retaining unverified-historical provider binding status and false truthAuthority, executionAllowed and externalMutationAllowed for every historical provider candidate."
+      ]
+    },
+    {
+      "path": "public/.well-known/lovable-project-surfaces.schema.json",
+      "claims": [
+        "The schema allows active, external and continuity-only descriptive registry classes but holds bindingStatus unverified-historical and every authority flag false.",
+        "`public/.well-known/lovable-project-surfaces.schema.json` must constrain registryClass to active, external or continuity-only, require unverified-historical bindingStatus, and reject any true value for truthAuthority, executionAllowed or externalMutationAllowed."
       ]
     },
     {

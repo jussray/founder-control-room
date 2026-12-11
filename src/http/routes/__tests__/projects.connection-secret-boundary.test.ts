@@ -134,4 +134,3 @@ describe('POST /projects/:slug/connections non-secret config boundary', () => {
     });
   });
 });
-
