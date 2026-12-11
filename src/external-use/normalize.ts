@@ -30,47 +30,52 @@ function firstText(
   return undefined;
 }
 
-function collectObjects(value: unknown): Record<string, unknown>[] {
+// Walk provider result envelopes, never arbitrary nested owner/link metadata.
+// For text search responses accept explicit result URL fields, not every URL in prose.
+function collectObjects(value: unknown, allowTextResults: boolean): Record<string, unknown>[] {
   const objects: Record<string, unknown>[] = [];
   const queue: unknown[] = [value];
   const seen = new Set<object>();
+  const envelopeKeys = ["items", "results", "repositories", "forks", "matches", "structuredContent", "result", "data", "content"];
 
   while (queue.length && objects.length < MAX_OBJECTS) {
     const current = queue.shift();
     if (!current) continue;
-
     if (typeof current === "string") {
       const text = current.trim();
       if (!text) continue;
       if ((text.startsWith("{") && text.endsWith("}")) || (text.startsWith("[") && text.endsWith("]"))) {
-        try {
-          queue.push(JSON.parse(text));
-        } catch {
-          // Keep processing the text as unstructured public evidence.
-        }
+        try { queue.push(JSON.parse(text)); continue; } catch { /* Explicit text fields only below. */ }
       }
-      const urls = text.match(/https?:\/\/[^\s<>\"']+/gi) ?? [];
-      for (const url of urls.slice(0, 25)) {
-        objects.push({ url, text: text.slice(0, 5_000) });
+      if (!allowTextResults) continue;
+      const blocks = text.split(/(?=^\s*Title\s*:)/im);
+      for (const block of blocks) {
+        const url = /^\s*URL\s*:\s*(https?:\/\/[^\s<>"']+)/im.exec(block)?.[1];
+        if (!url) continue;
+        const title = /^\s*Title\s*:\s*(.+)$/im.exec(block)?.[1];
+        const summary = /^\s*(?:Text|Summary|Snippet)\s*:\s*([\s\S]*)$/im.exec(block)?.[1];
+        objects.push({ url, title, text: summary ?? block.slice(0, 5_000) });
         if (objects.length >= MAX_OBJECTS) break;
       }
       continue;
     }
-
-    if (typeof current !== "object") continue;
-    if (seen.has(current)) continue;
+    if (typeof current !== "object" || seen.has(current)) continue;
     seen.add(current);
-
     if (Array.isArray(current)) {
       queue.push(...current);
       continue;
     }
-
     const object = current as Record<string, unknown>;
-    objects.push(object);
-    queue.push(...Object.values(object));
+    if (object.type === "text" && typeof object.text === "string") {
+      queue.push(object.text);
+      continue;
+    }
+    if (objectUrl(object)) {
+      objects.push(object);
+      continue;
+    }
+    for (const key of envelopeKeys) if (object[key] !== undefined) queue.push(object[key]);
   }
-
   return objects;
 }
 
@@ -137,9 +142,20 @@ export function extractExternalUseCandidates(options: {
   const canonical = options.project.repository.toLowerCase();
   const candidates = new Map<string, ExternalUseCandidate>();
 
-  for (const object of collectObjects(options.result)) {
+  const forkSearch = options.source === "github_mcp" && /(?:^|[_.])(?:list_forks|get_forks)$/.test(options.sourceTool);
+  for (const object of collectObjects(options.result, options.source === "exa_mcp")) {
     const evidenceUrl = objectUrl(object);
     if (!evidenceUrl) continue;
+    if (options.source === "github_mcp") {
+      const url = new URL(evidenceUrl);
+      const parsedRepo = parseGitHubRepository(evidenceUrl);
+      if (!parsedRepo) continue;
+      if (forkSearch) {
+        const declared = firstText(object, ["full_name", "repository_full_name", "repo"], 300);
+        if (!declared || declared.toLowerCase() !== parsedRepo.repository.toLowerCase() ||
+            url.pathname.split("/").filter(Boolean).length !== 2) continue;
+      }
+    }
 
     const repo = objectRepository(object, evidenceUrl);
     const externalRepository = repo?.repository;
@@ -198,7 +214,7 @@ function classify(
   const repository = project.repository.toLowerCase();
   const repositoryName = repository.split("/")[1] ?? repository;
 
-  if (/fork/i.test(candidate.sourceTool) && candidate.externalRepository) {
+  if (candidate.source === "github_mcp" && /(?:^|[_.])(?:list_forks|get_forks)$/.test(candidate.sourceTool) && candidate.externalRepository) {
     return { classification: "confirmed", confidence: 0.98 };
   }
   if (haystack.includes(repository) || haystack.includes(`github.com/${repository}`)) {
