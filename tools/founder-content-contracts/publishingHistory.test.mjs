@@ -78,3 +78,34 @@ test('invalid reader deadline rejects before any provider call',async()=>{
  await assert.rejects(collectPublishingHistory({scope,from,to,pageTimeoutMs:0,readPage:async()=>{calls++;return page(scope,[]);}}),/invalid scan bounds/);
  assert.equal(calls,0);
 });
+
+test('reconciliation validates stored observation metadata and record windows before matching',async()=>{
+ const a=await scan(scope,[page(scope,[row()])]);
+ for(const broken of [
+  {...a,state:'VERIFIED'},
+  {...a,providerCompleteness:'COMPLETE'},
+  {...a,pages:0},
+  {...a,reason:'arbitrary untrusted metadata'},
+  {...a,from:a.to},
+  {...a,records:[{...a.records[0],publishedAt:a.to}]},
+  {...a,records:[{...a.records[0],observedAt:a.from}]},
+  {...a,records:[{...a.records[0],evidenceRef:'https://example.invalid/?private=fixture'}]},
+  {...a,records:[{...a.records[0],textHash:''}]},
+  {...a,records:[{...a.records[0],textHash:123}],conflicts:['one']},
+ ]) assert.throws(()=>reconcilePublishingHistory([broken]),/invalid|boundary/);
+});
+test('reconciliation outputs only normalized scope fields rather than extra receipt metadata',async()=>{
+ const b={...scope,account:'second'};
+ const a=await scan(scope,[page(scope,[row()])]);
+ const other=await scan(b,[page(b,[row(b,'two')])]);
+ a.scope.extra='private fixture';
+ a.records[0].scope.extra='private fixture';
+ const r=reconcilePublishingHistory([a,other]);
+ assert.equal(r.candidateGroups.length,1);
+ assert.ok(!JSON.stringify(r).includes('private fixture'));
+ assert.deepEqual(r.coverage[0].scope,scope);
+});
+test('unknown zero-page receipt cannot supply match evidence',async()=>{
+ const a=await scan(scope,[page(scope,[row()])]);
+ assert.throws(()=>reconcilePublishingHistory([{...a,state:'UNKNOWN',pages:0,reason:'reader_or_validation_failure'}]),/invalid/);
+});
