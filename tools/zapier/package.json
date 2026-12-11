@@ -13,11 +13,11 @@
     "apps:raw": "zapier-sdk list-apps --json"
   },
   "dependencies": {
-    "@zapier/zapier-sdk": "0.89.0"
+    "@zapier/zapier-sdk": "0.122.0"
   },
   "devDependencies": {
     "@types/node": "22.5.4",
-    "@zapier/zapier-sdk-cli": "0.67.2",
+    "@zapier/zapier-sdk-cli": "0.90.1",
     "tsx": "4.19.0",
     "typescript": "5.8.3"
   },
