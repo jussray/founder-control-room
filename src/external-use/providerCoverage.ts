@@ -30,10 +30,13 @@ export function inspectSearchCoverage(result: unknown): Coverage {
     // Individual search hits are evidence, not protocol metadata.
     if (fromArray && ["html_url", "evidence_url", "source_url", "repository_url", "web_url", "url", "link", "full_name", "repository_full_name", "repo"].some(key => typeof obj[key] === "string")) continue;
     if (obj.isError === true) coverage.error = true;
+    // Named result lists can exceed the normalizer's 100-finding extraction limit.
+    const resultLists = ["items", "results", "repositories", "forks", "matches"].map(key => obj[key]).filter(Array.isArray);
+    const reportedTotal = obj.total_count;
     if (obj.incomplete_results === true || obj.incompleteResults === true ||
         obj.hasMore === true || obj.has_more === true ||
         (typeof obj.nextCursor === "string" && obj.nextCursor.length > 0) ||
-        (typeof obj.total_count === "number" && Array.isArray(obj.items) && obj.total_count > obj.items.length)) {
+        resultLists.some(items => items.length > 100 || (typeof reportedTotal === "number" && reportedTotal > items.length))) {
       coverage.partial = true;
     }
     for (const key of ["structuredContent", "result", "data"]) {

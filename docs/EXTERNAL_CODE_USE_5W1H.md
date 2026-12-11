@@ -40,6 +40,8 @@ sets the paid budget to zero, and denies people/contact/email/phone enrichment. 
 free path is rate-limited or unavailable, the scan records a warning and preserves the
 existing ledger rather than spending money or fabricating results.
 
+Named provider result lists (`items`, `results`, `repositories`, `forks`, `matches`) exceeding the 100-finding extraction limit, or a reported total larger than a returned list, produce an incomplete-coverage warning. This is a conservative truncation signal, not a count of omitted valid findings; individual search-hit fields are not treated as protocol metadata.
+
 ### Resend
 
 The hourly sender uses Resend's email API with the runtime secret `RESEND_API_KEY` and
