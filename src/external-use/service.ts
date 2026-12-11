@@ -12,6 +12,7 @@ import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.
 import { verifyPublicRepository } from "./publicRepository.js";
 import { scanPublicForks } from "./publicForks.js";
 import { planEvidenceRefresh } from "./evidenceRefresh.js";
+import { countNewListedFindings } from "./digestWindow.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -688,9 +689,7 @@ export async function runExternalUseHourlyCycle(
     const discovery = await runExternalUseDiscoveryCycle();
     const generatedAt = new Date().toISOString();
     const { items, totalLedgerCount } = await digestItems();
-    const newItemCount = items.filter(
-      (item) => item.firstSeenAt >= reservation.digestHour && item.firstSeenAt <= generatedAt,
-    ).length;
+    const newItemCount = countNewListedFindings(items, reservation.digestHour, generatedAt);
     const warnings = [...discovery.warnings];
     const { count: newCount, error: newCountError } = await supabase
       .from("external_code_use_discoveries")
