@@ -390,3 +390,11 @@ Deploying this source does not prove the SYNC service is current or healthy. Pro
 ### FCR front-door exact runtime witness
 
 Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
+
+## Friend provider-backed runtime — disabled by default (candidate)
+
+The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`, `FRIEND_LIVE_REQUEST_BUDGET_USD = "0"`, and `FRIEND_LIVE_DAILY_BUDGET_USD = "0"`. `FRIEND_RUNTIME_PROVIDERS` lists OpenAI, Anthropic and Perplexity; the optional Perplexity credential is a server-held secret name, not a public variable or a boot requirement. The source configuration does not authorize provider calls, spending or deployment. Separate founder approval and exact deployed runtime evidence are required before claiming activation.
+
+### FCR active Worker proof
+
+The FCR launch tracker can read the active production Worker through the optional server-only `FCR_WORKER_DEPLOYMENT_READ_TOKEN`. Scope it to read the canonical account and Worker verification endpoints only; do not reuse the Builds or release-deploy token. Keep public API and browser verification separate. Missing access leaves this tracker signal unknown; it is not a deployment prerequisite or authority.
