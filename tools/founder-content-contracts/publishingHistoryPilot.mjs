@@ -4,6 +4,7 @@ import { lstat, open, link, unlink, realpath } from 'node:fs/promises';
 import { resolve, join } from 'node:path';
 import { reconcileHistoryExport } from './publishingHistoryExport.mjs';
 import { scanFacebookPageHistory } from './publishingHistoryFacebook.mjs';
+import { scanXHistory } from './publishingHistoryX.mjs';
 import { reconcilePublishingHistory } from './publishingHistory.mjs';
 
 const UUID=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;
@@ -134,6 +135,37 @@ export async function runFacebookHistoryPilot({owner,authorizedScopes,binding,fr
 }
 
 
+
+/** Opt-in local X observation with separate operator scope, budget and
+ * retention gates. No automatic provider calls or external sharing. */
+export async function runXHistoryPilot({owner,authorizedScopes,binding,from,to,maxPages=10,store,fetchImpl,now}){
+  const scope={owner,provider:'x',platform:'x',account:binding?.userId};
+  const fields=['owner','provider','platform','account'];
+  if(!validOwner(owner)||binding?.owner!==owner||!Array.isArray(authorizedScopes)||!authorizedScopes.length||
+    authorizedScopes.length>100||authorizedScopes.some(s=>s?.owner!==owner)||
+    !authorizedScopes.some(s=>fields.every(k=>s?.[k]===scope[k])))throw Error('owner scope authorization required');
+  if(binding.readBudgetApproved!==true||binding.retentionApproved!==true)throw Error('X read budget and retention approval required');
+  if(!store||typeof store.save!=='function')throw Error('receipt persistence required');
+  const observation=await scanXHistory({binding,scope,from,to,maxPages,fetchImpl,now});
+  const reconciliation=reconcilePublishingHistory([observation]);
+  const report={
+    contract:'fcr/publishing-history-export-report@v1',
+    evidenceSource:'X_ACCOUNT_READ_OBSERVATION',reconciliation,observations:[observation],
+    nearMatch:{state:'NOT_EVALUATED_HASH_ONLY',candidates:[],accuracy:'UNKNOWN'},
+    authorizesPublication:false,authorizesDeletion:false,authorizesExternalSharing:false
+  };
+  let receiptId;
+  try{
+    receiptId=await store.save({owner,report});
+    if(typeof receiptId!=='string'||!UUID.test(receiptId))throw Error('invalid storage receipt');
+  }catch{throw Error('receipt persistence failed');}
+  return {contract:'fcr/publishing-history-pilot-summary@v1',status:'STORED_LOCAL',receiptId,
+    source:'X_ACCOUNT_READ_OBSERVATION',scanState:observation.state,
+    pages:observation.pages,observedRecords:observation.records.length,
+    providerCompleteness:'UNKNOWN',nearMatchState:report.nearMatch.state,
+    authorizesPublication:false,authorizesDeletion:false,authorizesExternalSharing:false};
+}
+
 /** Reconcile explicitly selected, already encrypted receipts. The operator
  * policy is the authorization boundary; no directory enumeration or provider
  * calls occur. Legacy summaries cannot substitute for record observations. */
@@ -184,7 +216,7 @@ export async function reconcileSavedHistoryReceipts({owner,authorizedScopes,rece
  * substitute for web session verification. All inputs must be private. */
 export async function runHistoryPilotCli({args,env,fetchImpl,now}){
   const [operation,policyPath,input,extra]=args;
-  if(extra!==undefined||!['import','inspect','scan-facebook','reconcile-receipts'].includes(operation)||!policyPath||!input)throw Error('usage: import|inspect|scan-facebook|reconcile-receipts policy.json input');
+  if(extra!==undefined||!['import','inspect','scan-facebook','scan-x','reconcile-receipts'].includes(operation)||!policyPath||!input)throw Error('usage: import|inspect|scan-facebook|scan-x|reconcile-receipts policy.json input');
   if(typeof env.FCR_HISTORY_PILOT_KEY!=='string'||!/^[a-fA-F0-9]{64}$/.test(env.FCR_HISTORY_PILOT_KEY))throw Error('pilot key required');
   const policy=JSON.parse(await privateRead(policyPath,1024*1024));
   if(policy.contract!=='fcr/publishing-history-local-policy@v1'||!validOwner(policy.owner)||typeof policy.root!=='string'||!Array.isArray(policy.authorizedScopes)||!policy.authorizedScopes.length||policy.authorizedScopes.some(s=>s?.owner!==policy.owner))throw Error('invalid local policy');
@@ -201,6 +233,16 @@ export async function runHistoryPilotCli({args,env,fetchImpl,now}){
       Object.keys(window).some(k=>!['contract','from','to','maxPages'].includes(k)))throw Error('invalid scan window');
     return runFacebookHistoryPilot({owner:policy.owner,authorizedScopes:policy.authorizedScopes,
       binding:{owner:policy.owner,pageId:config.pageId,apiVersion:config.apiVersion,accessToken:env.FCR_HISTORY_FACEBOOK_READ_TOKEN},
+      from:window.from,to:window.to,maxPages:window.maxPages??10,store,fetchImpl,now});
+  }
+  if(operation==='scan-x'){
+    const config=policy.xHistory;
+    if(config?.enabled!==true||typeof config.userId!=='string'||config.readBudgetApproved!==true||config.retentionApproved!==true)throw Error('X history binding or approval unavailable');
+    const window=JSON.parse(await privateRead(input,16384));
+    if(window?.contract!=='fcr/publishing-history-window@v1'||typeof window.from!=='string'||typeof window.to!=='string'||
+      Object.keys(window).some(k=>!['contract','from','to','maxPages'].includes(k)))throw Error('invalid scan window');
+    return runXHistoryPilot({owner:policy.owner,authorizedScopes:policy.authorizedScopes,
+      binding:{owner:policy.owner,userId:config.userId,readBudgetApproved:config.readBudgetApproved,retentionApproved:config.retentionApproved,accessToken:env.FCR_HISTORY_X_READ_TOKEN},
       from:window.from,to:window.to,maxPages:window.maxPages??10,store,fetchImpl,now});
   }
   if(operation==='reconcile-receipts'){
