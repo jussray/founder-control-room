@@ -22,6 +22,10 @@ infringement, ownership transfer, or damages.
 
 ## Discovery stack
 
+### Public visibility boundary
+
+Before either external discovery provider receives a repository identifier, the scanner requires matching public metadata from GitHub's repository endpoint using an unauthenticated, bounded GET without redirects. A private, internal, inaccessible, mismatched, malformed, rate-limited or otherwise unverified repository is withheld from external discovery and reported as incomplete. This is not a finding of zero external use. The check does not inspect private source or authorize broader project access.
+
 ### GitHub MCP
 
 GitHub MCP is the repository-native source. The scanner capability-detects and uses
@@ -84,7 +88,7 @@ Each claimed cycle:
 1. discovers public evidence through configured GitHub and Exa MCP tools;
 2. deduplicates by project plus evidence hash;
 3. inserts new evidence or refreshes `last_seen_at`;
-4. renders the complete current list and marks how many entries are new this hour;
+4. renders a capped evidence list, prioritizing newly observed findings, and reports the exact whole-ledger new count separately when available;
 5. sends through the existing founder-scoped Cloudflare email binding or the configured Resend fallback, unless the ledger is empty and a prior acknowledged empty digest with identical warnings was completed less than 24 hours ago;
 6. records the provider message ID, counts, warnings, and final status; an intentionally suppressed run records `suppressed` with no provider message ID and retains its hourly scan receipt;
 7. marks listed discoveries with `last_digest_at` only when an email was sent.
@@ -128,11 +132,11 @@ Never stored or sent to search providers:
 
 ## Report rendering and maintenance contract
 
-The scheduled path uses `src/external-use/digestRender.ts`. It reports the actual reservation ID, Eastern time, reservation window, attempted/completed active-project counts, incomplete projects, human-readable warnings, and exact non-dismissed ledger count independently of the capped list. Completion means configured provider calls returned without recorded warnings; it is not exhaustive public or private code coverage. New-item count refers to listed findings. Relationship, license, path, and detection-method claims require evidence; unknowns stay unknown. A code-search reference is not a confirmed copy.
+The scheduled path uses `src/external-use/digestRender.ts`. It reports the actual reservation ID, Eastern time, reservation window, attempted/completed active-project counts, incomplete projects, human-readable warnings, and exact non-dismissed ledger count independently of the capped list. Completion means configured provider calls returned without recorded warnings; it is not exhaustive public or private code coverage. The whole-ledger new count is separate from the displayed new count. Findings precede detailed diagnostics. Explicit public attribution can be labeled a reported copy, remix, dependency or reference, while a provider-confirmed fork remains distinct. Negated or speculative attribution is not a confirmed relationship. Unattributed similarity comparison, independent dependency-graph discovery and original-file/license verification are outstanding unless separately evidenced; the renderer explicitly discloses these limits. Unknown paths and licenses remain unknown.
 
 Apply the existing founder-authored [ULTRATHINK/DEVIL/GODMODE build loop](../skills/juss-authored/godmode-devil-ultrathink/SKILL.md), [GoalFix](../skills/juss-authored/goalfix/SKILL.md), and [token-efficient execution](../.agents/skills/control-room-token-efficient-execution/SKILL.md) to changes in this pipeline. Challenge false completion, false relationship attribution, unsafe links, capped counts and missing receipts before patching. Use focused regression tests, exact-head CI and independently observed delivery receipts. Reuse existing PRs, preserve historical failure evidence, and stop at unresolved external provider gates. These skills govern engineering and review; they do not invoke models during cron or grant new provider, mutation, publication, spending, or deployment authority.
 
-Focused check: `npx vitest run src/external-use/digestRender.test.ts src/external-use/normalize.test.ts src/external-use/digestHeartbeat.test.ts src/external-use/digestDelivery.test.ts`.
+Focused check: `npx vitest run src/external-use/digestRender.test.ts src/external-use/normalize.test.ts src/external-use/digestHeartbeat.test.ts src/external-use/digestDelivery.test.ts src/external-use/providerCoverage.test.ts src/external-use/publicRepository.test.ts`.
 
 ## Verification gates
 
