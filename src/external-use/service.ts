@@ -11,6 +11,7 @@ import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
 import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
 import { verifyPublicRepository } from "./publicRepository.js";
 import { scanPublicForks } from "./publicForks.js";
+import { planEvidenceRefresh } from "./evidenceRefresh.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -52,6 +53,10 @@ interface DigestReservation {
 interface ExistingDiscoveryRow {
   id: unknown;
   evidence_hash: unknown;
+  classification: unknown;
+  confidence: unknown;
+  source: unknown;
+  last_seen_at: unknown;
 }
 
 interface DigestDiscoveryRow {
@@ -296,7 +301,7 @@ async function persistCandidates(
   const hashes = normalized.map((candidate) => candidate.evidenceHash);
   const { data: existingRows, error: existingError } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,evidence_hash")
+    .select("id,evidence_hash,classification,confidence,source,last_seen_at")
     .eq("project_id", projectId)
     .in("evidence_hash", hashes);
   if (existingError) {
@@ -306,8 +311,8 @@ async function persistCandidates(
   const existingByHash = new Map(
     ((existingRows ?? []) as ExistingDiscoveryRow[]).map((row) => [
       String(row.evidence_hash),
-      String(row.id),
-    ]),
+      row,
+    ] as const),
   );
   const newRows = normalized
     .filter((candidate) => !existingByHash.has(candidate.evidenceHash))
@@ -342,10 +347,17 @@ async function persistCandidates(
 
   const refreshes = normalized.filter((candidate) => existingByHash.has(candidate.evidenceHash));
   const refreshResults = await Promise.all(refreshes.map(async (candidate) => {
-    const id = existingByHash.get(candidate.evidenceHash);
-    const { error } = await supabase
-      .from("external_code_use_discoveries")
-      .update({
+    const row = existingByHash.get(candidate.evidenceHash);
+    if (!row) return false;
+    const existing = {
+      classification: String(row.classification),
+      confidence: typeof row.confidence === "number" || typeof row.confidence === "string" && row.confidence.trim() !== "" ? Number(row.confidence) : NaN,
+      source: String(row.source),
+      lastSeenAt: String(row.last_seen_at),
+    };
+    const decision = planEvidenceRefresh(existing, candidate);
+    if (decision === "skip") return false;
+    const changes = decision === "touch" ? { last_seen_at: candidate.observedAt } : {
         source: candidate.source,
         source_tool: candidate.sourceTool,
         evidence_url: candidate.evidenceUrl,
@@ -363,14 +375,24 @@ async function persistCandidates(
         why_text: candidate.fiveWOneH.why,
         how_text: candidate.fiveWOneH.how,
         last_seen_at: candidate.observedAt,
-      })
-      .eq("id", id);
-    return error;
+    };
+    // Compare the observed row version before replacing evidence. Concurrent
+    // founder decisions or stronger observations must not be overwritten.
+    const { data, error } = await supabase
+      .from("external_code_use_discoveries")
+      .update(changes)
+      .eq("id", String(row.id))
+      .eq("classification", existing.classification)
+      .eq("source", existing.source)
+      .eq("confidence", existing.confidence)
+      .eq("last_seen_at", existing.lastSeenAt)
+      .select("id");
+    if (error) throw new Error(`external_use_refresh_failed:${error.message}`);
+    if (!data || data.length !== 1) throw new Error("external_use_refresh_conflict");
+    return true;
   }));
-  const refreshError = refreshResults.find(Boolean);
-  if (refreshError) throw new Error(`external_use_refresh_failed:${refreshError.message}`);
 
-  return { inserted: newRows.length, refreshed: refreshes.length };
+  return { inserted: newRows.length, refreshed: refreshResults.filter(Boolean).length };
 }
 
 export async function runExternalUseDiscoveryCycle(
