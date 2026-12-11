@@ -39,3 +39,15 @@ test('empty explicit count is an exhausted observation only; page limit stays pa
  const empty=await run([actor,{meta:{result_count:0}}]).promise;assert.equal(empty.state,'EXHAUSTED');assert.equal(empty.providerCompleteness,'UNKNOWN');
  const partial=await run([actor,page([row()],'next')],{maxPages:1}).promise;assert.equal(partial.state,'PARTIAL');
 });
+
+test('X binding remains fixed when the caller mutates it during identity readback',async()=>{
+ const mutable={...binding},calls=[];
+ const r=await scanXHistory({binding:mutable,scope,from:'2026-01-01T00:00:00Z',to:'2026-02-01T00:00:00Z',now:()=>new Date('2026-02-02T00:00:00Z'),fetchImpl:async(url,opts)=>{
+  calls.push(new URL(url).pathname);
+  if(calls.length===1){mutable.userId='999';mutable.owner='other-owner';mutable.accessToken='other-token';return {ok:true,json:async()=>actor};}
+  assert.equal(opts.headers.Authorization,'Bearer fixture-secret');
+  return {ok:true,json:async()=>page([row()])};
+ }});
+ assert.deepEqual(calls,['/2/users/me','/2/users/123/tweets']);
+ assert.equal(r.state,'EXHAUSTED');assert.equal(r.records.length,1);assert.deepEqual(r.scope,scope);
+});

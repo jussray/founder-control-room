@@ -35,3 +35,15 @@ test('missing continuation cursor is unknown, never a complete history',async()=
 test('filters second-granularity boundary spillover and caps continuation',async()=>{
  const x=run([response({id:'123'}),response({data:[row(),row('123_2',{created_time:'2026-02-01T00:00:00Z'})],paging:{next:'next',cursors:{after:'cursor'}}})],{maxPages:1});const r=await x.promise;assert.equal(r.state,'PARTIAL');assert.equal(r.records.length,1);
 });
+
+test('Page binding remains fixed when the caller mutates it during actor readback',async()=>{
+ const mutable={...binding},calls=[];
+ const r=await scanFacebookPageHistory({binding:mutable,scope,from:'2026-01-01T00:00:00Z',to:'2026-02-01T00:00:00Z',now:()=>new Date('2026-02-02T00:00:00Z'),fetchImpl:async(url,opts)=>{
+  calls.push(new URL(url).pathname);
+  if(calls.length===1){mutable.pageId='999';mutable.owner='other-owner';mutable.accessToken='other-token';return response({id:'123'});}
+  assert.equal(opts.headers.Authorization,'Bearer fixture-token');
+  return response({data:[row()]});
+ }});
+ assert.deepEqual(calls,['/v99.0/me','/v99.0/123/published_posts']);
+ assert.equal(r.state,'EXHAUSTED');assert.equal(r.records.length,1);assert.deepEqual(r.scope,scope);
+});
