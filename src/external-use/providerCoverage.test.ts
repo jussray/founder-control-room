@@ -46,7 +46,9 @@ describe("bounded discovery recovery", () => {
     }, budget);
     expect(result).toEqual(["tool"]);
     expect(calls).toBe(2);
-    expect(warnings).toContain("github_mcp_operation_503:discover");
+    expect(warnings.some(w => /^github_mcp_retry_prior_503:discover:[a-f0-9]{16}$/.test(w))).toBe(true);
+    expect(warnings).not.toContain("github_mcp_operation_503:discover");
+    expect(warnings.some(w => w.startsWith("github_mcp_unavailable:"))).toBe(false);
     expect(warnings).toContain("github_mcp_retry_recovered:discover");
     expect(await runCoverageOperation("github", "discover", warnings, async () => {
       calls++; throw new Error("MCP github returned HTTP 503");
