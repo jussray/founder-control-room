@@ -26,21 +26,6 @@
       ]
     },
     {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml [secrets].optional` must name `MCP_GITHUB_TOKEN` for the external code-use GitHub reader; it must not appear in [vars] or [secrets].required. Missing or rejected credentials degrade discovery coverage without becoming a Worker boot requirement. Verify deployed binding name/type and a fresh scheduled provider receipt separately from source CI.",
-        "`wrangler.worker.toml` must configure GitHub MCP at the read-only HTTPS endpoint, with the scoped GitHub credential supplied separately as a provider-held Worker secret; a source change or successful build does not prove credential presence, available tools, or completed production scans.",
-        "`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority.",
-        "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization.",
-        "`wrangler.worker.toml [vars]` must declare `FCR_DISTRIBUTION_EXPECTED_SHA` as a reviewed non-secret exact release pin; the route must reject missing or malformed pins and never derive that authority from request or upstream input.",
-        "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
-        "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
-        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority.",
-        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation.",
-        "`wrangler.worker.toml` must list FCR_WORKER_DEPLOYMENT_READ_TOKEN only as an optional server-held read credential for current Worker version proof. The application leaves proof unknown on denied or missing access. The binding cannot authorize a production change and must not reuse Builds or deployment credentials."
-      ]
-    },
-    {
       "path": ".github/workflows/ci.yml",
       "claims": [
         "`.github/workflows/ci.yml` must expose the verified live base from base-preflight, require Gate 0 for pull_request and merge_group Required Gate, select the latest completed successful manual Cloudflare Worker Git Authority Audit on that exact main SHA, verify the non-expired matching run-attempt artifact and its single provider-readback receipt, reject changed audit attempts or live-main movement, and require Gate 0 to be skipped on other events. A diagnostic receipt or a main-push skip cannot authorize merge, deploy, or prove production runtime.",
@@ -199,18 +184,6 @@
         "`.github/workflows/ci.yml` must explicitly verify that the exact-SHA migration scope step output is true or false; a missing, malformed, or unevaluated decision cannot skip every database lint step while leaving Required Gate green.",
         "`.github/workflows/ci.yml` must run `scripts/verify_workflow_yaml.py .` on the exact head inside the `python-tests` job, parsing every `.github/workflows/*.yml` and `*.yaml` file with `yaml.safe_load` and failing closed on any parse error, unreadable file, or empty workflow set; this is YAML syntax evidence only, not GitHub workflow acceptance, schema validation, or merge authority.",
         "`.github/workflows/ci.yml` must run the runtime-kernel receipt checker tests (`systems/skills/local-runtime-kernel/scripts/test_check_receipt.py`) as a separate step in the `python-tests` job, because the checker's PERMIT-phase prospective-authority rule and its status-word actor rule are otherwise unexercised by CI; a passing run proves those tested rules only, not the validity of any real receipt or execution."
-      ]
-    },
-    {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml` must list `FCR_SHOPIFY_WEBHOOK_SECRET` and `FCR_COMMERCE_HASH_SALT` under `[secrets].required`, so canonical exact-main Deploy rejects a missing FCR Shopify runtime binding before Worker mutation while never reading, logging, or re-uploading either provider-held value; this source boundary cannot prove webhook registration, production migration, runtime delivery, or collected revenue.",
-        "`wrangler.worker.toml` must declare `FCR_CLOUDFLARE_MCP_READ_TOKEN`, `OPENAI_API_KEY`, and Muse `MODEL_API_KEY` as provider-held required Worker secret names while keeping public-safe runtime configuration outside the secret plane; declaration proves required-name policy only, not provider presence, deployed runtime identity, or successful provider use.",
-        "A separate GitHub Actions copy of `OPENAI_API_KEY` may serve CI-only OpenAI consumers such as AI Failure Repair, but it is a distinct authority plane and does not prove or replace the provider-held Worker runtime binding.",
-        "`wrangler.worker.toml` must declare only the named FCR evidence gateway identity as a public configuration and must keep Google Search Console refresh credentials and Cloudflare AI Gateway authorization tokens in the optional secret registry; no source variable authorizes delivery or proves the provider configuration is live.",
-        "`wrangler.worker.toml [secrets].optional` may list FCR Gmail account/project/label and OAuth feature binding names for an on-demand metadata-only AI Inbox read. This declaration does not install credentials, attest Google OAuth consent, activate multi-account ingestion, permit automated replies/outreach, or prove Cloudflare production readback; production use still requires independently observed provider binding types and exact-current authorized release.",
-        "`wrangler.worker.toml` must gate canonical deployment only on the boot-essential provider-held secret names declared in [secrets].required, and the thirteen feature secret names declared in [secrets].optional must never block deployment or Worker boot; each optional name is required only before its named feature is activated on the Worker.",
-        "`wrangler.worker.toml` must publish only public-safe FCR OAuth resource, issuer, audience, and scope configuration while preserving server-held project authority and provider-held MCP secrets; a passing source build cannot be treated as proof of a deployed Cloudflare Worker, completed Supabase consent, ChatGPT client discovery, or persisted live tool-call evidence."
       ]
     },
     {
@@ -677,18 +650,6 @@
       "path": "supabase/migrations/20260919023000_founder_content_metric_observations.sql",
       "claims": [
         "`supabase/migrations/20260919023000_founder_content_metric_observations.sql` must keep founder-content metrics append-only and observation-only, deny direct browser/client access, deny direct service-role mutation of metric rows, allow only service-role execution of the atomic ingestion function, fail closed on post identity or conflicting evidence, and never persist raw CSV."
-      ]
-    },
-    {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml` must gate canonical deployment only on the boot-essential provider-held secret names declared in [secrets].required, and the thirteen feature secret names declared in [secrets].optional must never block deployment or Worker boot; each optional name is required only before its named feature is activated on the Worker.",
-        "`wrangler.worker.toml` must list `FCR_SHOPIFY_WEBHOOK_SECRET` and `FCR_COMMERCE_HASH_SALT` under `[secrets].required`, so canonical exact-main Deploy rejects a missing FCR Shopify runtime binding before Worker mutation while never reading, logging, or re-uploading either provider-held value; this source boundary cannot prove webhook registration, production migration, runtime delivery, or collected revenue.",
-        "`wrangler.worker.toml` must declare `FCR_CLOUDFLARE_MCP_READ_TOKEN`, `OPENAI_API_KEY`, and Muse `MODEL_API_KEY` as provider-held required Worker secret names while keeping public-safe runtime configuration outside the secret plane; declaration proves required-name policy only, not provider presence, deployed runtime identity, or successful provider use.",
-        "A separate GitHub Actions copy of `OPENAI_API_KEY` may serve CI-only OpenAI consumers such as AI Failure Repair, but it is a distinct authority plane and does not prove or replace the provider-held Worker runtime binding.",
-        "`wrangler.worker.toml` must publish only public-safe FCR OAuth resource, issuer, audience, and scope configuration while preserving server-held project authority and provider-held MCP secrets; a passing source build cannot be treated as proof of a deployed Cloudflare Worker, completed Supabase consent, ChatGPT client discovery, or persisted live tool-call evidence.",
-        "`wrangler.worker.toml` must declare only the named FCR evidence gateway identity as a public configuration and must keep Google Search Console refresh credentials and Cloudflare AI Gateway authorization tokens in the optional secret registry; no source variable authorizes delivery or proves the provider configuration is live.",
-        "`wrangler.worker.toml [secrets].optional` may list FCR Gmail account/project/label and OAuth feature binding names for an on-demand metadata-only AI Inbox read. This declaration does not install credentials, attest Google OAuth consent, activate multi-account ingestion, permit automated replies/outreach, or prove Cloudflare production readback; production use still requires independently observed provider binding types and exact-current authorized release."
       ]
     },
     {
@@ -1686,12 +1647,6 @@
       ]
     },
     {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
-      ]
-    },
-    {
       "path": "scripts/verify-production-deploy-authority.mjs",
       "claims": [
         "`scripts/verify-production-deploy-authority.mjs` must expect `FOUNDER_ALLOWED_ORIGINS` to equal `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, so production deploy-authority proof fails closed whenever the recognized browser origins drift from the canonical Worker configuration."
@@ -1992,12 +1947,6 @@
       ]
     },
     {
-      "path": "src/worker/cf-entry.ts",
-      "claims": [
-        "The canonical scheduled entry must surface portfolio-verification enqueue rejections through the same sanitized failure assertion without starting dependent tasks after a failed enqueue."
-      ]
-    },
-    {
       "path": "src/external-use/publicCoverageService.ts",
       "claims": [
         "The public coverage watch must report absent search capability as failed, preserve distinct discovery, search, persistence and notification stages, and never treat unobserved coverage as a quiet successful result."
@@ -2038,12 +1987,6 @@
       "path": "public/_worker.js",
       "claims": [
         "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
-      ]
-    },
-    {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml [secrets].optional` must keep `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as separate provider-held, project-scoped read credentials; neither may become a public `[vars]` value, a shared portfolio token, or deployment proof, and source declaration does not establish that either credential is installed or live."
       ]
     },
     {
@@ -2252,12 +2195,6 @@
       ]
     },
     {
-      "path": "wrangler.worker.toml",
-      "claims": [
-        "`wrangler.worker.toml` must uphold this invariant: FRIEND_MODELS_ENABLED is false and Friend budgets are zero in source. Provider capability is opt-in and does not authorize provider spend or expose API keys."
-      ]
-    },
-    {
       "path": "public/control-room/stack-router.js",
       "claims": [
         "`public/control-room/stack-router.js` must uphold this invariant: The Friend Intake link remains hidden by default and must be shown only when same-origin Friend Intake status reports explicit enablement inside the existing authenticated founder launch dock.",
@@ -2357,6 +2294,99 @@
       "claims": [
         "The schema allows active, external and continuity-only descriptive registry classes but holds bindingStatus unverified-historical and every authority flag false.",
         "`public/.well-known/lovable-project-surfaces.schema.json` must constrain registryClass to active, external or continuity-only, require unverified-historical bindingStatus, and reject any true value for truthAuthority, executionAllowed or externalMutationAllowed."
+      ]
+    },
+    {
+      "path": "src/ultrathink-core/governedActionAuthorization.ts",
+      "claims": [
+        "Per-action authorization must deny blank or whitespace-only targets and capabilities in either grant or attempt, even with matching approval receipts; no unbound consequential action may execute."
+      ]
+    },
+    {
+      "path": "src/ultrathink-core/governedExecution.ts",
+      "claims": [
+        "Governed execution must enforce project-shell, mission, credential, provider, founder-receipt and egress boundaries; bracketed private/local IPv6 literals are denied even on the allowlist, without claiming DNS, redirect, transport or production proof."
+      ]
+    },
+    {
+      "path": "src/lib/operatorRelayModelProviders.ts",
+      "claims": [
+        "`src/lib/operatorRelayModelProviders.ts` must preserve current-main semantic-review spending controls, provider adapters, a 64 KiB bound and suppression of provider/transport errors while retaining the explicit Anthropic workspace header."
+      ]
+    },
+    {
+      "path": ".ai-skills/skills/capability-mode-router.md",
+      "claims": [
+        "`.ai-skills/skills/capability-mode-router.md` must preserve the canonical strategic-lens and per-action authority restrictions; neither model capability, a reasoning mode nor approval of a high-level goal authorizes an unbound child effect."
+      ]
+    },
+    {
+      "path": "tools/founder-content-contracts/content-analytics-csv-ingest.cjs",
+      "claims": [
+        "`tools/founder-content-contracts/content-analytics-csv-ingest.cjs` must reject calendar-invalid UTC provenance rather than accept Date.parse normalization; input follower counts do not establish implemented follower aggregation or completeness."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml [secrets].optional` must name `MCP_GITHUB_TOKEN` for the external code-use GitHub reader; it must not appear in [vars] or [secrets].required. Missing or rejected credentials degrade discovery coverage without becoming a Worker boot requirement. Verify deployed binding name/type and a fresh scheduled provider receipt separately from source CI.",
+        "`wrangler.worker.toml` must configure GitHub MCP at the read-only HTTPS endpoint, with the scoped GitHub credential supplied separately as a provider-held Worker secret; a source change or successful build does not prove credential presence, available tools, or completed production scans.",
+        "`wrangler.worker.toml` must declare FCR_FIRECRAWL_API_KEY only in the optional server-held secret registry, keep FCR_FIRECRAWL_ENABLED and FCR_FIRECRAWL_MONITOR_ENABLED false until approved activation, and never treat configuration as proof of deployed credentials, receipt persistence, provider acceptance, or publication authority.",
+        "`wrangler.worker.toml [secrets].optional` must declare `FCR_DISTRIBUTION_READ_TOKEN` only as an optional server-held feature secret, never as a public [vars] binding or boot-required value. The `GET /founder-os/distribution/skills` founder-only route must fail closed if that secret is absent, and source declaration alone must never be claimed as a deployed credential, successful authenticated API response, or canonicalization.",
+        "`wrangler.worker.toml [vars]` must declare `FCR_DISTRIBUTION_EXPECTED_SHA` as a reviewed non-secret exact release pin; the route must reject missing or malformed pins and never derive that authority from request or upstream input.",
+        "`wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.",
+        "`wrangler.worker.toml [secrets].optional` must contain `JUSSPAY_RECEIPT_INGEST_KEY` as a server-held feature credential that is never a boot-essential binding or a public runtime variable.",
+        "`wrangler.worker.toml` must declare the 30 operations dashboard binding names only in [secrets].optional, not [secrets].required or plaintext assignments; the source contract verifies blank operations configuration templates and documented binding names. Each provider stays unconfigured until its authorized runtime scope is supplied. Neither declaration, synthetic test, preview build nor candidate CI proves installed credentials, live provider responses, authenticated production rendering, or release authority.",
+        "`wrangler.worker.toml` must list JBH_RECEIPT_INGEST_TOKEN in [secrets].optional, not required, until separately authorized receiver feature activation.",
+        "`wrangler.worker.toml` must list FCR_WORKER_DEPLOYMENT_READ_TOKEN only as an optional server-held read credential for current Worker version proof. The application leaves proof unknown on denied or missing access. The binding cannot authorize a production change and must not reuse Builds or deployment credentials."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must list `FCR_SHOPIFY_WEBHOOK_SECRET` and `FCR_COMMERCE_HASH_SALT` under `[secrets].required`, so canonical exact-main Deploy rejects a missing FCR Shopify runtime binding before Worker mutation while never reading, logging, or re-uploading either provider-held value; this source boundary cannot prove webhook registration, production migration, runtime delivery, or collected revenue.",
+        "`wrangler.worker.toml` must declare `FCR_CLOUDFLARE_MCP_READ_TOKEN`, `OPENAI_API_KEY`, and Muse `MODEL_API_KEY` as provider-held required Worker secret names while keeping public-safe runtime configuration outside the secret plane; declaration proves required-name policy only, not provider presence, deployed runtime identity, or successful provider use.",
+        "A separate GitHub Actions copy of `OPENAI_API_KEY` may serve CI-only OpenAI consumers such as AI Failure Repair, but it is a distinct authority plane and does not prove or replace the provider-held Worker runtime binding.",
+        "`wrangler.worker.toml` must declare only the named FCR evidence gateway identity as a public configuration and must keep Google Search Console refresh credentials and Cloudflare AI Gateway authorization tokens in the optional secret registry; no source variable authorizes delivery or proves the provider configuration is live.",
+        "`wrangler.worker.toml [secrets].optional` may list FCR Gmail account/project/label and OAuth feature binding names for an on-demand metadata-only AI Inbox read. This declaration does not install credentials, attest Google OAuth consent, activate multi-account ingestion, permit automated replies/outreach, or prove Cloudflare production readback; production use still requires independently observed provider binding types and exact-current authorized release.",
+        "`wrangler.worker.toml` must gate canonical deployment only on the boot-essential provider-held secret names declared in [secrets].required, and the thirteen feature secret names declared in [secrets].optional must never block deployment or Worker boot; each optional name is required only before its named feature is activated on the Worker.",
+        "`wrangler.worker.toml` must publish only public-safe FCR OAuth resource, issuer, audience, and scope configuration while preserving server-held project authority and provider-held MCP secrets; a passing source build cannot be treated as proof of a deployed Cloudflare Worker, completed Supabase consent, ChatGPT client discovery, or persisted live tool-call evidence."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must gate canonical deployment only on the boot-essential provider-held secret names declared in [secrets].required, and the thirteen feature secret names declared in [secrets].optional must never block deployment or Worker boot; each optional name is required only before its named feature is activated on the Worker.",
+        "`wrangler.worker.toml` must list `FCR_SHOPIFY_WEBHOOK_SECRET` and `FCR_COMMERCE_HASH_SALT` under `[secrets].required`, so canonical exact-main Deploy rejects a missing FCR Shopify runtime binding before Worker mutation while never reading, logging, or re-uploading either provider-held value; this source boundary cannot prove webhook registration, production migration, runtime delivery, or collected revenue.",
+        "`wrangler.worker.toml` must declare `FCR_CLOUDFLARE_MCP_READ_TOKEN`, `OPENAI_API_KEY`, and Muse `MODEL_API_KEY` as provider-held required Worker secret names while keeping public-safe runtime configuration outside the secret plane; declaration proves required-name policy only, not provider presence, deployed runtime identity, or successful provider use.",
+        "A separate GitHub Actions copy of `OPENAI_API_KEY` may serve CI-only OpenAI consumers such as AI Failure Repair, but it is a distinct authority plane and does not prove or replace the provider-held Worker runtime binding.",
+        "`wrangler.worker.toml` must publish only public-safe FCR OAuth resource, issuer, audience, and scope configuration while preserving server-held project authority and provider-held MCP secrets; a passing source build cannot be treated as proof of a deployed Cloudflare Worker, completed Supabase consent, ChatGPT client discovery, or persisted live tool-call evidence.",
+        "`wrangler.worker.toml` must declare only the named FCR evidence gateway identity as a public configuration and must keep Google Search Console refresh credentials and Cloudflare AI Gateway authorization tokens in the optional secret registry; no source variable authorizes delivery or proves the provider configuration is live.",
+        "`wrangler.worker.toml [secrets].optional` may list FCR Gmail account/project/label and OAuth feature binding names for an on-demand metadata-only AI Inbox read. This declaration does not install credentials, attest Google OAuth consent, activate multi-account ingestion, permit automated replies/outreach, or prove Cloudflare production readback; production use still requires independently observed provider binding types and exact-current authorized release."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must set `FOUNDER_ALLOWED_ORIGINS` to exactly `https://foundercontrolroom.org,https://checkout.foundercontrolroom.org`, recognizing the checkout subdomain as an allowed browser origin alongside the apex; this source configuration does not prove the value is deployed or that the checkout origin serves live production traffic."
+      ]
+    },
+    {
+      "path": "src/worker/cf-entry.ts",
+      "claims": [
+        "The canonical scheduled entry must surface portfolio-verification enqueue rejections through the same sanitized failure assertion without starting dependent tasks after a failed enqueue."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml [secrets].optional` must keep `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as separate provider-held, project-scoped read credentials; neither may become a public `[vars]` value, a shared portfolio token, or deployment proof, and source declaration does not establish that either credential is installed or live."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must uphold this invariant: FRIEND_MODELS_ENABLED is false and Friend budgets are zero in source. Provider capability is opt-in and does not authorize provider spend or expose API keys."
       ]
     },
     {

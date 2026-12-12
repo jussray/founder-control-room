@@ -51,7 +51,10 @@ describe('founder content analytics CSV ingestion', () => {
       expect.objectContaining({ snapshot_id: 'current-2026-09-03', import_kind: 'current_export' }),
     ]);
     expect(receipt.metric_schema.impressions).toEqual({ unit: 'count', nullable: true });
+    expect(receipt.metric_schema.engagements).toEqual({ unit: 'count', nullable: true });
+    expect(receipt.metric_schema.gross_new_followers).toEqual({ unit: 'count', nullable: true });
     expect(receipt.metric_schema.audience_share).toEqual({ unit: 'ratio_0_to_1', nullable: false });
+    expect(receipt.metric_schema.audience_delta).toEqual({ unit: 'percentage_points', nullable: true });
     const founder = receipt.audience_segments.find(
       (entry: Record<string, unknown>) => entry.audience_segment === 'Founder',
     );
@@ -112,6 +115,45 @@ describe('founder content analytics CSV ingestion', () => {
 
     expect(() => parseFounderContentAnalyticsCsv(duplicate, metadata))
       .toThrow(/duplicate daily date 2026-09-03/);
+  });
+
+  it('rejects duplicate snapshot provenance hidden behind a new snapshot id', () => {
+    const duplicateRows = safeCsv.trim().split('\n').filter(
+      (row) => row.startsWith('current-2026-09-03,'),
+    ).map((row) => row.replace('current-2026-09-03,', 'current-duplicate-id,'));
+    expect(duplicateRows.length).toBeGreaterThan(0);
+    const combined = `${safeCsv.trim()}\n${duplicateRows.join('\n')}\n`;
+
+    expect(() => parseFounderContentAnalyticsCsv(combined, metadata))
+      .toThrow(/must not share captured_at/);
+  });
+
+  it('rejects date-only provenance and invalid clock hours', () => {
+    expect(() => parseFounderContentAnalyticsCsv(safeCsv, {
+      ...metadata,
+      generated_at: '2026-09-04',
+    })).toThrow(/generated_at must be an offset-aware ISO timestamp/);
+
+    const dateOnlyCapture = safeCsv.replaceAll('2026-09-03T23:00:00.000Z', '2026-09-03');
+    expect(() => parseFounderContentAnalyticsCsv(dateOnlyCapture, metadata))
+      .toThrow(/captured_at must be an offset-aware ISO timestamp/);
+
+    expect(() => parseFounderContentAnalyticsCsv(safeCsv, {
+      ...metadata,
+      generated_at: '2026-09-04T24:00:00Z',
+    })).toThrow(/must be a real ISO timestamp/);
+
+    const invalidCapture = safeCsv.replaceAll('2026-09-03T23:00:00.000Z', '2026-09-03T24:00:00Z');
+    expect(() => parseFounderContentAnalyticsCsv(invalidCapture, metadata))
+      .toThrow(/must be a real ISO timestamp/);
+  });
+
+  it('accepts a valid leap-day timestamp after the captured snapshots', () => {
+    const receipt = parseFounderContentAnalyticsCsv(safeCsv, {
+      ...metadata,
+      generated_at: '2028-02-29T23:00:00Z',
+    });
+    expect(receipt.generated_at).toBe('2028-02-29T23:00:00.000Z');
   });
 
   it('rejects daily rows that fall outside the declared snapshot window', () => {
