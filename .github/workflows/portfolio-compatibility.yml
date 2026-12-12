@@ -53,6 +53,37 @@ jobs:
         id: digest
         run: echo "value=$(sha256sum releases/portfolio-v0.1.0.json | cut -d ' ' -f1)" >> "$GITHUB_OUTPUT"
 
+  advisory-bip-chief-source-contract:
+    name: Advisory real-source Bip FCR Chief relay contract
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Fetch independently pinned public comparison sources
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          mkdir -p advisory-sources
+          fetch_subject() {
+            git init -q "advisory-sources/$1"
+            git -C "advisory-sources/$1" remote add origin "$2"
+            git -C "advisory-sources/$1" fetch --no-tags --depth=1 --filter=blob:none origin "$3"
+            git -C "advisory-sources/$1" checkout --detach FETCH_HEAD
+            test "$(git -C "advisory-sources/$1" rev-parse HEAD)" = "$3"
+          }
+          fetch_subject bip https://github.com/jussray/Sekret-Bip.git 51836e805b55ee30aa3663a62c1758c874eee2e6
+          fetch_subject chief https://github.com/jussray/chief-ai-machine.git 381ff4f86900f4670e06fd299c3d09f4bab3e432
+      - name: Exercise real producer bridge and consumer locally (not release proof)
+        run: node --test scripts/portfolio_interface_candidate_v3/relay-contract.test.mjs
+
   exact-sources-and-peers:
     name: Exact SHAs, recovered ancestry and peer contract
     needs: manifest-preflight
