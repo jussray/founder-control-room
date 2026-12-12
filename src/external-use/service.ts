@@ -9,6 +9,10 @@ import {
 export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
 import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
 import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
+import { verifyPublicRepository } from "./publicRepository.js";
+import { scanPublicForks } from "./publicForks.js";
+import { planEvidenceRefresh } from "./evidenceRefresh.js";
+import { countNewListedFindings } from "./digestWindow.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -17,13 +21,14 @@ import {
   extractExternalUseCandidates,
   normalizeExternalUse,
 } from "./normalize.js";
-import { renderSubject, renderText, renderHtml, toUseFinding, type DigestInput } from "./digestRender.js";
+import { renderSubject, renderText, renderHtml, toUseFinding, isCoverageWarning, type DigestInput } from "./digestRender.js";
 import type {
   ExternalUseCandidate,
   ExternalUseClassification,
   ExternalUseDigestItem,
   ExternalUseDiscoverySummary,
   ExternalUseProject,
+  ExternalUseProjectCoverage,
   ExternalUseSource,
 } from "./types.js";
 
@@ -44,11 +49,16 @@ interface ScanResult {
 interface DigestReservation {
   id: string;
   digestHour: string;
+  attemptCount: number;
 }
 
 interface ExistingDiscoveryRow {
   id: unknown;
   evidence_hash: unknown;
+  classification: unknown;
+  confidence: unknown;
+  source: unknown;
+  last_seen_at: unknown;
 }
 
 interface DigestDiscoveryRow {
@@ -58,6 +68,7 @@ interface DigestDiscoveryRow {
   title: unknown;
   evidence_url: unknown;
   evidence_summary: unknown;
+  external_owner: unknown;
   classification: unknown;
   confidence: unknown;
   who_text: unknown;
@@ -216,7 +227,7 @@ async function scanGitHubMcp(
     }));
     if (found === undefined) return;
     candidates.push(...found);
-    sourceCounts[tool.name] = found.length;
+    sourceCounts[tool.name] = (sourceCounts[tool.name] ?? 0) + found.length;
   };
   if (forksTool) await search("forks", forksTool, `forks of ${project.repository}`, forkArguments(forksTool, project.repository));
   await search("code", codeTool, `"github.com/${project.repository}" -user:jussray`);
@@ -247,7 +258,8 @@ async function scanExaMcp(
   }
   const query = [
     "Find public repositories, packages, websites, deployments, documentation, or products",
-    `that explicitly reference, fork, copy, or derive from https://github.com/${project.repository}.`,
+    `that explicitly reference, fork, copy, adapt, remix, depend on, or derive from https://github.com/${project.repository}.`,
+    "Look for attributable uses in README files, package manifests, skill listings, product documentation and public source links. Report specific source paths or license statements only if the evidence provides them.",
     "Exclude the canonical repository and every jussray-owned result.",
     "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
   ].join(" ");
@@ -258,12 +270,12 @@ async function scanExaMcp(
   return { candidates: candidates ?? [], sourceCounts, warnings };
 }
 
-function mergeCandidates(candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
+function mergeCandidates(project: ExternalUseProject, candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
   const merged = new Map<string, ExternalUseCandidate>();
   for (const candidate of candidates) {
     const key = `${candidate.evidenceUrl.toLowerCase()}|${candidate.externalRepository?.toLowerCase() ?? ""}`;
     const previous = merged.get(key);
-    if (!previous || candidate.evidenceSummary.length > previous.evidenceSummary.length) {
+    if (!previous || normalizeExternalUse(project, candidate).confidence > normalizeExternalUse(project, previous).confidence || (normalizeExternalUse(project, candidate).confidence === normalizeExternalUse(project, previous).confidence && candidate.evidenceSummary.length > previous.evidenceSummary.length)) {
       merged.set(key, candidate);
     }
   }
@@ -291,7 +303,7 @@ async function persistCandidates(
   const hashes = normalized.map((candidate) => candidate.evidenceHash);
   const { data: existingRows, error: existingError } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,evidence_hash")
+    .select("id,evidence_hash,classification,confidence,source,last_seen_at")
     .eq("project_id", projectId)
     .in("evidence_hash", hashes);
   if (existingError) {
@@ -301,8 +313,8 @@ async function persistCandidates(
   const existingByHash = new Map(
     ((existingRows ?? []) as ExistingDiscoveryRow[]).map((row) => [
       String(row.evidence_hash),
-      String(row.id),
-    ]),
+      row,
+    ] as const),
   );
   const newRows = normalized
     .filter((candidate) => !existingByHash.has(candidate.evidenceHash))
@@ -337,10 +349,17 @@ async function persistCandidates(
 
   const refreshes = normalized.filter((candidate) => existingByHash.has(candidate.evidenceHash));
   const refreshResults = await Promise.all(refreshes.map(async (candidate) => {
-    const id = existingByHash.get(candidate.evidenceHash);
-    const { error } = await supabase
-      .from("external_code_use_discoveries")
-      .update({
+    const row = existingByHash.get(candidate.evidenceHash);
+    if (!row) return false;
+    const existing = {
+      classification: String(row.classification),
+      confidence: typeof row.confidence === "number" || typeof row.confidence === "string" && row.confidence.trim() !== "" ? Number(row.confidence) : NaN,
+      source: String(row.source),
+      lastSeenAt: String(row.last_seen_at),
+    };
+    const decision = planEvidenceRefresh(existing, candidate);
+    if (decision === "skip") return false;
+    const changes = decision === "touch" ? { last_seen_at: candidate.observedAt } : {
         source: candidate.source,
         source_tool: candidate.sourceTool,
         evidence_url: candidate.evidenceUrl,
@@ -358,21 +377,33 @@ async function persistCandidates(
         why_text: candidate.fiveWOneH.why,
         how_text: candidate.fiveWOneH.how,
         last_seen_at: candidate.observedAt,
-      })
-      .eq("id", id);
-    return error;
+    };
+    // Compare the observed row version before replacing evidence. Concurrent
+    // founder decisions or stronger observations must not be overwritten.
+    const { data, error } = await supabase
+      .from("external_code_use_discoveries")
+      .update(changes)
+      .eq("id", String(row.id))
+      .eq("classification", existing.classification)
+      .eq("source", existing.source)
+      .eq("confidence", existing.confidence)
+      .eq("last_seen_at", existing.lastSeenAt)
+      .select("id");
+    if (error) throw new Error(`external_use_refresh_failed:${error.message}`);
+    if (!data || data.length !== 1) throw new Error("external_use_refresh_conflict");
+    return true;
   }));
-  const refreshError = refreshResults.find(Boolean);
-  if (refreshError) throw new Error(`external_use_refresh_failed:${refreshError.message}`);
 
-  return { inserted: newRows.length, refreshed: refreshes.length };
+  return { inserted: newRows.length, refreshed: refreshResults.filter(Boolean).length };
 }
 
 export async function runExternalUseDiscoveryCycle(
   hub = new McpHub(),
 ): Promise<ExternalUseDiscoverySummary> {
   const retryBudget = new Set<"github" | "exa">();
+  const projectCoverage: ExternalUseProjectCoverage[] = [];
   const summary: ExternalUseDiscoverySummary = {
+    projectCoverage,
     scannedProjects: 0,
     completedProjects: 0,
     failedProjects: [],
@@ -392,18 +423,58 @@ export async function runExternalUseDiscoveryCycle(
     };
     summary.scannedProjects += 1;
 
+    // Public visibility must be independently established before either provider
+    // receives a repository identifier. A 404 is not evidence of no usage.
+    if (await verifyPublicRepository(target.repository) !== "public") {
+      const warning = "project_public_visibility_unverified:" + project.slug;
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(warning, "project_incomplete:" + project.slug);
+      projectCoverage.push({ repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning] });
+      continue;
+    }
+
     const [github, exa] = await Promise.all([
       scanGitHubMcp(hub, target, retryBudget),
       scanExaMcp(hub, target, retryBudget),
     ]);
-    const candidates = mergeCandidates([...github.candidates, ...exa.candidates]);
-    const persisted = await persistCandidates(target, candidates);
+    // The separate public REST route is opt-in only after its provenance schema
+    // migration and provider authorization are verified. It never clears MCP warnings.
+    const forkMcpAvailable = Object.keys(github.sourceCounts).some(tool => /(?:^|[_.])(?:list_forks|get_forks)$/.test(tool));
+    if (!forkMcpAvailable) {
+      if (process.env.EXTERNAL_USE_GITHUB_REST_FALLBACK === "true") {
+        const fallback = await scanPublicForks(target, true);
+        if (fallback.status === "complete" || fallback.status === "partial") {
+          github.candidates.push(...fallback.candidates);
+          github.sourceCounts.github_rest_list_forks = fallback.candidates.length;
+        }
+        if (fallback.status !== "complete") github.warnings.push(fallback.status === "partial" ? "github_rest_forks_partial" : "github_rest_forks_unavailable");
+      } else {
+        github.warnings.push("github_rest_forks_disabled");
+      }
+    }
+    const rawCandidates = [...github.candidates, ...exa.candidates];
+    const candidates = mergeCandidates(target, rawCandidates);
+    const warnings = [...github.warnings, ...exa.warnings];
+    if (rawCandidates.length > 150 && candidates.length === 150) warnings.push("project_candidate_cap:" + project.slug);
+    try {
+      const persisted = await persistCandidates(target, candidates);
+      summary.inserted += persisted.inserted;
+      summary.refreshed += persisted.refreshed;
+    } catch {
+      // A partial write may have occurred. Keep other repositories observable.
+      warnings.push("project_persist_failed:" + project.slug);
+    }
 
     summary.discoveredCandidates += candidates.length;
-    summary.inserted += persisted.inserted;
-    summary.refreshed += persisted.refreshed;
-    summary.warnings.push(...github.warnings, ...exa.warnings);
-    if (github.warnings.length || exa.warnings.length) {
+    summary.warnings.push(...warnings);
+    const completed = !warnings.some(isCoverageWarning);
+    projectCoverage.push({
+      repository: target.repository,
+      completed,
+      sourceCounts: { ...github.sourceCounts, ...exa.sourceCounts },
+      warnings,
+    });
+    if (!completed) {
       summary.failedProjects.push(project.slug);
       summary.warnings.push(`project_incomplete:${project.slug}`);
     } else {
@@ -438,7 +509,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
     started_at: startedAt,
     attempt_count: 1,
   });
-  if (!error) return { id, digestHour };
+  if (!error) return { id, digestHour, attemptCount: 1 };
   if (error.code !== "23505") {
     throw new Error(`external_use_digest_reservation_failed:${error.message}`);
   }
@@ -489,14 +560,16 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
   return {
     id: String(reclaimed.id),
     digestHour: String(reclaimed.digest_hour),
+    attemptCount: nextAttempt,
   };
 }
 
 async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLedgerCount: number }> {
   const { data: rows, error, count } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,project_id,source_tool,title,evidence_url,evidence_summary,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
+    .select("id,project_id,source_tool,title,evidence_url,evidence_summary,external_owner,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
     .neq("classification", "dismissed")
+    .order("first_seen_at", { ascending: false })
     .order("last_seen_at", { ascending: false })
     .limit(MAX_DIGEST_ITEMS);
   if (error) throw new Error(`external_use_digest_read_failed:${error.message}`);
@@ -531,6 +604,7 @@ async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLed
     return {
       id: String(row.id),
       sourceTool: typeof row.source_tool === "string" ? row.source_tool : undefined,
+      externalOwner: typeof row.external_owner === "string" ? row.external_owner : undefined,
       projectName: project.name,
       projectRepository: project.repository,
       title: String(row.title),
@@ -608,24 +682,33 @@ async function sendWithResend(options: {
 export async function runExternalUseHourlyCycle(
   now = new Date(),
   emailBinding?: ProjectEmailBinding,
+  mcpEnv?: NodeJS.ProcessEnv,
 ): Promise<{ status: "sent" | "skipped" | "failed"; itemCount?: number; newItemCount?: number }> {
   const reservation = await reserveDigest(now);
   if (!reservation) return { status: "skipped" };
 
-  let sendAttemptedWithCloudflare = false;
+  let sendAttempted = false;
   try {
-    const discovery = await runExternalUseDiscoveryCycle();
+    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv) : undefined);
+    const generatedAt = new Date().toISOString();
     const { items, totalLedgerCount } = await digestItems();
-    const newItemCount = items.filter(
-      (item) => item.firstSeenAt >= reservation.digestHour,
-    ).length;
+    const newItemCount = countNewListedFindings(items, reservation.digestHour, generatedAt);
     const warnings = [...discovery.warnings];
+    const { count: newCount, error: newCountError } = await supabase
+      .from("external_code_use_discoveries")
+      .select("id", { count: "exact", head: true })
+      .neq("classification", "dismissed")
+      .gte("first_seen_at", reservation.digestHour)
+      .lte("first_seen_at", generatedAt);
+    const newLedgerCount = !newCountError && newCount !== null && Number.isSafeInteger(newCount) && newCount >= newItemCount && newCount <= totalLedgerCount
+      ? newCount : null;
+    if (newLedgerCount === null) warnings.push("digest_new_count_unavailable");
     if (totalLedgerCount > items.length) {
       warnings.push(`digest_capped_at_${MAX_DIGEST_ITEMS}`);
     }
     // Keep hourly scans and durable receipts. Only repeated empty, unchanged
     // reports with recent acknowledged delivery may skip the email side effect.
-    if (totalLedgerCount === 0 && newItemCount === 0) {
+    if (totalLedgerCount === 0 && newItemCount === 0 && newLedgerCount === 0) {
       const { data: previous, error: previousError } = await supabase
         .from("external_code_use_digest_runs")
         .select("item_count,new_item_count,warnings,completed_at,resend_email_id")
@@ -654,6 +737,7 @@ export async function runExternalUseHourlyCycle(
             completed_at: new Date().toISOString(),
           })
           .eq("id", reservation.id)
+          .eq("attempt_count", reservation.attemptCount)
           .eq("status", "running")
           .select("id")
           .maybeSingle();
@@ -664,7 +748,6 @@ export async function runExternalUseHourlyCycle(
         return { status: "skipped", itemCount: 0, newItemCount: 0 };
       }
     }
-    const generatedAt = new Date().toISOString();
     const report: DigestInput = {
       generatedAt,
       windowStart: reservation.digestHour,
@@ -677,6 +760,8 @@ export async function runExternalUseHourlyCycle(
       totalLedgerCount,
       listLimit: MAX_DIGEST_ITEMS,
       newItemCount,
+      newLedgerCount,
+      projectCoverage: discovery.projectCoverage,
       warnings,
       scanActivity: {
         candidates: discovery.discoveredCandidates,
@@ -690,13 +775,18 @@ export async function runExternalUseHourlyCycle(
       html: renderHtml(report),
       text: renderText(report),
     };
-    // Persist a no-automatic-retry marker BEFORE the Cloudflare email call.
+    // Validate deterministic Resend configuration before claiming the send.
+    if (!emailBinding && (!process.env.RESEND_API_KEY?.trim() || !process.env.EXTERNAL_USE_EMAIL_FROM?.trim())) {
+      throw new Error("external_use_resend_not_configured");
+    }
+    // Both transports require a fenced no-resend marker before any send.
     // A provider acceptance may be unknowable after a timeout or crash.
-    if (emailBinding) {
+    {
       const { data: sending, error: sendMarkError } = await supabase
         .from("external_code_use_digest_runs")
         .update({ error_code: EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN })
         .eq("id", reservation.id)
+        .eq("attempt_count", reservation.attemptCount)
         .eq("status", "running")
         .select("id")
         .maybeSingle();
@@ -704,7 +794,7 @@ export async function runExternalUseHourlyCycle(
         throw new Error(`external_use_send_marker_failed:${sendMarkError.message}`);
       }
       if (!sending) throw new Error("external_use_send_marker_missing_reservation");
-      sendAttemptedWithCloudflare = true;
+      sendAttempted = true;
     }
     const resendEmailId = emailBinding
       ? await sendExternalUseDigest(emailBinding, rendered)
@@ -733,6 +823,8 @@ export async function runExternalUseHourlyCycle(
         completed_at: new Date().toISOString(),
       })
       .eq("id", reservation.id)
+      .eq("attempt_count", reservation.attemptCount)
+      .eq("status", "running")
       .select("id")
       .maybeSingle();
     if (error) throw new Error(`external_use_digest_finalize_failed:${error.message}`);
@@ -744,12 +836,14 @@ export async function runExternalUseHourlyCycle(
       .from("external_code_use_digest_runs")
       .update({
         status: "failed",
-        error_code: sendAttemptedWithCloudflare
+        error_code: sendAttempted
           ? EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN
           : errorCode(error),
         completed_at: new Date().toISOString(),
       })
-      .eq("id", reservation.id);
+      .eq("id", reservation.id)
+      .eq("attempt_count", reservation.attemptCount)
+      .eq("status", "running");
     if (failedReceiptError) {
       throw new Error(`external_use_failure_receipt_failed:${failedReceiptError.message}`);
     }

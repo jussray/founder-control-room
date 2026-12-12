@@ -84,3 +84,86 @@ describe("founder-first external use digest", () => {
     expect(renderHtml(d)).toContain("Review the new evidence");
   });
 });
+
+
+describe("external-use intelligence evidence preservation", () => {
+  it("keeps the source finding title, recorded what and how, and unknown purpose visible in both formats", () => {
+    const f = toUseFinding({
+      id: "evidence-1", projectName: "Example", projectRepository: "jussray/example",
+      title: "Example skill directory listing", evidenceUrl: "https://example.org/skills/example",
+      evidenceSummary: "Directory lists the public skill", classification: "probable", confidence: 0.82,
+      firstSeenAt: base.windowStart, lastSeenAt: base.windowEnd, sourceTool: "web_search_exa",
+      fiveWOneH: { who: "Directory publisher", what: "Public listing of Example skill", where: "https://example.org/skills/example", when: base.windowStart, why: "Purpose not verified", how: "Public listing search, not installation proof" },
+    });
+    const d = { ...base, findings: [f], totalLedgerCount: 1, newItemCount: 1 };
+    for (const rendered of [renderText(d), renderHtml(d)]) {
+      expect(rendered).toContain("Example skill directory listing");
+      expect(rendered).toContain("Public listing of Example skill");
+      expect(rendered).toContain("Public listing search, not installation proof");
+      expect(rendered).toContain("Purpose not verified");
+      expect(rendered).toContain("Directory lists the public skill");
+    }
+  });
+  it("separates a whole-ledger new count from the email display count", () => {
+    const d: DigestInput = { ...base, totalLedgerCount: 245, newItemCount: 1, newLedgerCount: 45 };
+    expect(renderSubject(d)).toContain("45 new tracked");
+    expect(renderText(d)).toContain("45 new tracked across the ledger");
+    expect(renderText(d)).toContain("New findings listed in this report: 1");
+    expect(renderHtml(d)).toContain("45 new tracked across the ledger");
+  });
+  it("shows actual per-repository provider results, including zero and unavailable separately", () => {
+    const d: DigestInput = { ...base, projectCoverage: [
+      { repository: "jussray/example", completed: false, sourceCounts: { search_code: 0 }, warnings: ["exa_mcp_operation_403:search"] },
+    ] };
+    for (const rendered of [renderText(d), renderHtml(d)]) {
+      expect(rendered).toContain("jussray/example");
+      expect(rendered).toContain("search_code: 0");
+      expect(rendered).toContain("Exa denied access");
+    }
+  });
+});
+
+describe("founder-requested relationship taxonomy", () => {
+  const item = {
+    id: "evidence-taxonomy", projectName: "Example", projectRepository: "jussray/example",
+    title: "Public evidence", evidenceUrl: "https://github.com/outside/example/blob/main/README.md",
+    classification: "probable" as const, confidence: 0.82, firstSeenAt: base.windowStart, lastSeenAt: base.windowEnd,
+    sourceTool: "search_code", externalOwner: "outside",
+    fiveWOneH: { who: "outside", what: "Recorded evidence", where: "https://github.com/outside/example/blob/main/README.md", when: base.windowStart, why: "Unknown", how: "Public search" },
+  };
+  it.each([
+    ["Adapted from jussray/example", "remix"],
+    ["Copied from jussray/example", "copy"],
+    ["Copied from jussray/example.", "copy"],
+    ["References https://github.com/jussray/example.", "reference"],
+    ["Copied from jussray/example.tools", "unknown"],
+    ["Copied from jussray/example-extra", "unknown"],
+    ["This isn't copied from jussray/example.", "reference"],
+    ["This wasn’t adapted from jussray/example", "reference"],
+    ["Not copied from jussray/example", "reference"],
+    ["Not adapted from jussray/example", "reference"],
+    ["No evidence that this was copied from jussray/example", "reference"],
+    ["May have been copied from jussray/example", "reference"],
+    ["Depends on jussray/example", "dependent"],
+    ["See jussray/example", "reference"],
+    ["We adapted a different project. See jussray/example", "reference"],
+    ["No relationship evidence", "unknown"],
+  ] as const)("labels the specific public evidence without declaring infringement: %s", (evidenceSummary, expected) => {
+    expect(toUseFinding({ ...item, evidenceSummary }).kind).toBe(expected);
+  });
+  it("keeps an attributed remix visible above diagnostics and labels missing original paths", () => {
+    const finding = toUseFinding({ ...item, evidenceSummary: "Adapted from jussray/example" });
+    const d = { ...base, findings: [finding], totalLedgerCount: 1, newItemCount: 1 };
+    expect(finding.actorUrl).toBe("https://github.com/outside");
+    const text = renderText(d);
+    const html = renderHtml(d);
+    for (const body of [text, html]) {
+      expect(body).toContain("Reported modified copy");
+      expect(body).toContain("Similarity");
+    }
+    expect(text).toContain("Original code path: not verified");
+    expect(html).toContain("<div><b>Original code path:</b> not verified</div>");
+    expect(text.indexOf("EVIDENCE & FINDINGS")).toBeLessThan(text.indexOf("SCAN COVERAGE"));
+    expect(html.indexOf("Evidence &amp; findings")).toBeLessThan(html.indexOf("Scan coverage"));
+  });
+});

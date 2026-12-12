@@ -46,7 +46,9 @@ describe("bounded discovery recovery", () => {
     }, budget);
     expect(result).toEqual(["tool"]);
     expect(calls).toBe(2);
-    expect(warnings).toContain("github_mcp_operation_503:discover");
+    expect(warnings.some(w => /^github_mcp_retry_prior_503:discover:[a-f0-9]{16}$/.test(w))).toBe(true);
+    expect(warnings).not.toContain("github_mcp_operation_503:discover");
+    expect(warnings.some(w => w.startsWith("github_mcp_unavailable:"))).toBe(false);
     expect(warnings).toContain("github_mcp_retry_recovered:discover");
     expect(await runCoverageOperation("github", "discover", warnings, async () => {
       calls++; throw new Error("MCP github returned HTTP 503");
@@ -81,5 +83,62 @@ describe("bounded discovery recovery", () => {
     for (let i = 0; i < 8; i++) deep = { result: deep };
     expect(inspectSearchCoverage(deep).partial).toBe(true);
     expect(inspectSearchCoverage({ content: Array.from({ length: 101 }, () => ({ type: "text", text: "plain text" })) }).partial).toBe(true);
+  });
+});
+
+describe("serialized provider envelope coverage", () => {
+  it("retains partial and error flags across JSON strings and envelope arrays", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: '[{"incomplete_results":true,"items":[]}]' }] })).toEqual({ partial: true, error: false });
+    expect(inspectSearchCoverage({ result: '{"isError":true}' })).toEqual({ partial: false, error: true });
+    expect(inspectSearchCoverage({ structuredContent: [{ isError: true }] })).toEqual({ partial: false, error: true });
+  });
+  it("treats malformed structured JSON and bounded array truncation as incomplete", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: '{"incomplete_results":' }] })).toEqual({ partial: true, error: false });
+    expect(inspectSearchCoverage({ result: Array.from({ length: 101 }, () => ({ url: "https://example.invalid" })) })).toEqual({ partial: true, error: false });
+  });
+  it("does not interpret individual search-hit fields or ordinary prose as protocol flags", () => {
+    expect(inspectSearchCoverage({ result: [{ url: "https://example.invalid", isError: true, incomplete_results: true }] })).toEqual({ partial: false, error: false });
+    expect(inspectSearchCoverage({ result: [] })).toEqual({ partial: false, error: false });
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: "A page discussing incomplete_results" }] })).toEqual({ partial: false, error: false });
+  });
+});
+
+describe("named provider result-list coverage", () => {
+  const keys = ["items", "results", "repositories", "forks", "matches"] as const;
+  const rows = (count: number) => Array.from({ length: count }, (_, i) => ({ url: `https://example.invalid/${i}` }));
+
+  it("marks named lists beyond the extraction limit as incomplete", () => {
+    for (const key of keys) {
+      expect(inspectSearchCoverage({ [key]: rows(101) })).toEqual({ partial: true, error: false });
+    }
+  });
+
+  it("honors a reported total for every supported named list", () => {
+    for (const key of keys) {
+      expect(inspectSearchCoverage({ total_count: 2, [key]: rows(1) })).toEqual({ partial: true, error: false });
+      expect(inspectSearchCoverage({ total_count: 100, [key]: rows(100) })).toEqual({ partial: false, error: false });
+    }
+  });
+
+  it("retains named-list limits across serialized envelopes without inspecting hit fields", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: JSON.stringify({ results: rows(101) }) }] })).toEqual({ partial: true, error: false });
+    expect(inspectSearchCoverage({ result: [{ url: "https://example.invalid", items: rows(101), total_count: 200, isError: true }] })).toEqual({ partial: false, error: false });
+  });
+});
+
+describe("combined named result-list coverage", () => {
+  const rows = (count: number, kind: string) => Array.from({ length: count }, (_, i) => ({ url: `https://example.invalid/${kind}/${i}` }));
+
+  it("marks combined named lists beyond the extraction limit as incomplete", () => {
+    expect(inspectSearchCoverage({ items: rows(60, "items"), results: rows(60, "results") })).toEqual({ partial: true, error: false });
+  });
+
+  it("does not mark combined named lists at the limit as incomplete", () => {
+    expect(inspectSearchCoverage({ items: rows(50, "items"), results: rows(50, "results") })).toEqual({ partial: false, error: false });
+  });
+
+  it("preserves combined-list incompleteness inside serialized envelopes", () => {
+    const text = JSON.stringify({ items: rows(60, "items"), results: rows(60, "results") });
+    expect(inspectSearchCoverage({ content: [{ type: "text", text }] })).toEqual({ partial: true, error: false });
   });
 });
