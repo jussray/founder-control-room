@@ -99,3 +99,31 @@ class SchemaBindingTests(unittest.TestCase):
                 self.request = raw({'$schema':'https://json-schema.org/draft/2020-12/schema','$id':identifier,'type':'object'})
                 self.install()
                 with self.assertRaises(ContractError): self.run_audit()
+
+    def test_canonical_release_description_and_checkout_layout(self):
+        f = self.fixture
+        f.manifest['description'] = 'Frozen candidate; no release authority.'
+        for key, name in {'storyengine':'StoryEngine','chiefAi':'chief-ai-machine','sekretBip':'Sekret-Bip'}.items():
+            (f.root/key).rename(f.root/name)
+        result = audit_with_schemas(raw(f.manifest), f.root, f.anchors,
+                                    {k:[] for k in REPOS}, checkout_layout='portfolio')
+        self.assertEqual(result['schemaArtifactsChecked'], 6)
+        self.assertEqual(result['matchedEdges'], 3)
+        self.assertFalse(result['authorizesPromotion'])
+        self.assertFalse(result['runtimeInteroperabilityTested'])
+
+    def test_invalid_release_description_rejected(self):
+        for description in (False, {}, 'x' * 4097):
+            with self.subTest(description=type(description).__name__):
+                self.fixture.manifest['description'] = description
+                with self.assertRaises(ContractError): self.run_audit()
+
+    def test_unknown_layout_rejected(self):
+        f = self.fixture
+        with self.assertRaises(ContractError):
+            audit_with_schemas(raw(f.manifest), f.root, f.anchors,
+                               {k:[] for k in REPOS}, checkout_layout='guess')
+
+    def test_manifest_unknown_fields_rejected(self):
+        self.fixture.manifest['authorizesPromotion'] = True
+        with self.assertRaises(ContractError): self.run_audit()

@@ -1,12 +1,11 @@
 """Candidate-only schema and recovery checks. No release or runtime authority."""
-from pathlib import Path
 from urllib.parse import urlsplit
 import re
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from source_binding import (
     ContractError, REPOS, audit, committed_file, digest, exact_keys,
-    git, matches, need, strict_json,
+    git, matches, need, strict_json, source_directory,
 )
 
 DIALECT = 'https://json-schema.org/draft/2020-12/schema'
@@ -49,13 +48,13 @@ def verify_schema(data, expected_digest):
         raise ContractError('Invalid JSON Schema artifact') from None
 
 
-def audit_with_schemas(manifest_bytes, sources, approved_anchors, required_recovery_ancestors):
+def audit_with_schemas(manifest_bytes, sources, approved_anchors, required_recovery_ancestors, *, checkout_layout='keys'):
     need(exact_keys(required_recovery_ancestors, REPOS), 'Recovery policy must cover each repository')
-    result = audit(manifest_bytes, sources, approved_anchors)
+    result = audit(manifest_bytes, sources, approved_anchors, checkout_layout=checkout_layout)
     manifest = strict_json(manifest_bytes)
     schema_count = recovery_count = 0
     for key in REPOS:
-        path = Path(sources) / key
+        path = source_directory(sources, key, checkout_layout)
         sha = manifest['repositories'][key]['commit']
         ancestors = required_recovery_ancestors[key]
         need(isinstance(ancestors, list) and len(ancestors) <= 256 and

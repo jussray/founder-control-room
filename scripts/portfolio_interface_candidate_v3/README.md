@@ -15,3 +15,7 @@ Call `schema_binding.audit_with_schemas(manifest_bytes, sources, approved_anchor
 ## Remaining integration
 
 Define real operations and producer/consumer contracts using actual product code; independently review policy and required recovery ancestors; retain the frozen release tuple; wire advisory tests into a reviewed branch; validate actual exact-commit schema artifacts and cross-application runtime behavior; obtain exact-head CI and founder approval before any production promotion. Do not replace the existing mandatory gate prematurely.
+
+## Portfolio checkout integration (candidate only)
+
+Pass `checkout_layout='portfolio'` to `audit_with_schemas` for the existing FCR checkout names (`StoryEngine`, `chief-ai-machine`, `Sekret-Bip`). The default `keys` layout remains available for isolated fixtures. The canonical release manifest's optional bounded description is accepted as informational text only; extra fields remain rejected. 37 local regression tests passed, including four additional format/layout cases. Real product manifests, hosted successor checks and behavioral interoperability remain unverified; promotion policy is unchanged.

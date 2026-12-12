@@ -9,6 +9,8 @@ from portfolio_interface_candidate import validate, ContractError, REQUIRED
 
 REPOS = {'storyengine': 'jussray/StoryEngine', 'chiefAi': 'jussray/chief-ai-machine', 'sekretBip': 'jussray/Sekret-Bip'}
 EDGES = {key: REQUIRED.get(key, set()) for key in REPOS}
+CHECKOUT_NAMES = {'keys': {key: key for key in REPOS},
+                  'portfolio': {'storyengine': 'StoryEngine', 'chiefAi': 'chief-ai-machine', 'sekretBip': 'Sekret-Bip'}}
 LIMIT = 256 * 1024
 
 
@@ -85,9 +87,17 @@ def verify_interface(raw, project):
     return val['version']
 
 
-def audit(manifest_bytes, sources, approved_anchors):
+def source_directory(sources, key, checkout_layout):
+    need(isinstance(checkout_layout, str) and checkout_layout in CHECKOUT_NAMES, 'Unsupported checkout layout')
+    return Path(sources) / CHECKOUT_NAMES[checkout_layout][key]
+
+
+def audit(manifest_bytes, sources, approved_anchors, *, checkout_layout='keys'):
     manifest = strict_json(manifest_bytes)
-    need(exact_keys(manifest, {'schemaVersion','release','repositories'}), 'Invalid release manifest fields')
+    fields = {'schemaVersion','release','repositories'}
+    need(isinstance(manifest, dict) and set(manifest) in (fields, fields | {'description'}), 'Invalid release manifest fields')
+    if 'description' in manifest:
+        need(isinstance(manifest['description'], str) and len(manifest['description']) <= 4096, 'Invalid release description')
     need(type(manifest['schemaVersion']) is int and manifest['schemaVersion'] == 1, 'Invalid release manifest version')
     need(matches(r'[A-Za-z0-9][A-Za-z0-9._-]{0,127}', manifest['release']), 'Invalid release ID')
     need(exact_keys(manifest['repositories'], REPOS) and exact_keys(approved_anchors, REPOS), 'Missing or unknown repository/anchor')
@@ -97,7 +107,7 @@ def audit(manifest_bytes, sources, approved_anchors):
         need(exact_keys(pin, {'repository','commit'}) and pin['repository'] == repo, 'Invalid repository identity')
         sha, anchor = pin['commit'], approved_anchors[key]
         need(all(matches(r'[0-9a-f]{40}', v) for v in (sha, anchor)), 'Full commit SHAs required')
-        path = Path(sources) / key
+        path = source_directory(sources, key, checkout_layout)
         need(path.is_dir() and not path.is_symlink(), 'Missing or symlinked source checkout')
         need(git(path, 'rev-parse', '--is-shallow-repository').strip() == b'false', 'Shallow history rejected')
         # This validates configured origin only, not live provider identity.
