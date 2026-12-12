@@ -32,6 +32,10 @@ GitHub MCP is the repository-native source. The scanner capability-detects and u
 read-only fork, code-search, and repository-search tools when advertised. It excludes
 the canonical repository and `jussray`-owned results.
 
+### Public GitHub REST fork fallback (candidate, disabled by default)
+
+`EXTERNAL_USE_GITHUB_REST_FALLBACK=true` opts in to a bounded, unauthenticated GitHub REST fork scan only after fresh public repository visibility verification. Leave it unset or false until provider use is separately approved and the database provenance constraint accepts `github_rest` through a reviewed, verified migration. The [SQL review candidate](schema-candidates/external_use_github_rest_provenance.sql) is not an applied migration. No private repositories, authenticated calls, redirects, arbitrary endpoints or private source are permitted. The first page is capped at 100 forks; pagination or invalid records mark coverage partial. Unavailable or disabled fallback is not proof of zero findings, and a successful fork scan does not clear MCP discovery warnings or prove complete code-use coverage. Runtime binding, migration, scan and delivery receipts remain required before claiming live operation.
+
 ### Exa Deep Search MCP
 
 Exa is the public-web deep-search source. The committed endpoint is
