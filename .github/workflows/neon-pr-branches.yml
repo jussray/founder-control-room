@@ -37,6 +37,8 @@ jobs:
         env:
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
@@ -49,6 +51,25 @@ jobs:
 
           git fetch --no-tags origin "$live_base_sha"
           if ! git merge-base --is-ancestor "$live_base_sha" "$EXPECTED_HEAD_SHA"; then
+            # Prove that a queued run belongs to the exact PR head GitHub already
+            # merged into this live base. Missing or mismatched evidence stays red.
+            if [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] &&
+               readback="$(curl --fail --silent --show-error --max-time 15 \
+                 -H "Authorization: Bearer $GH_TOKEN" -H 'Accept: application/vnd.github+json' \
+                 "${GITHUB_API_URL}/repos/${GITHUB_REPOSITORY}/pulls/${PR_NUMBER}")" &&
+               landed_sha="$(jq -er --argjson pr "$PR_NUMBER" --arg repo "$GITHUB_REPOSITORY" \
+                 --arg head "$EXPECTED_HEAD_SHA" --arg base "$BASE_REF" '
+                   select(.number == $pr and .state == "closed" and .merged == true
+                     and .head.sha == $head and .head.repo.full_name == $repo
+                     and .base.ref == $base and .base.repo.full_name == $repo)
+                   | .merge_commit_sha | strings | select(test("^[0-9a-f]{40}$"))
+                 ' <<< "$readback")" &&
+               git merge-base --is-ancestor "$landed_sha" "$live_base_sha"; then
+              echo 'scope_status=SUPERSEDED_MERGED_PR' >> "$GITHUB_OUTPUT"
+              echo 'SUPERSEDED_MERGED_PR: No preview was created or verified by this run.' >> "$GITHUB_STEP_SUMMARY"
+              echo 'SUPERSEDED_MERGED_PR: exact PR head already landed; database proof not attempted.'
+              exit 0
+            fi
             echo "::error title=Stale PR ancestry::Exact PR head has not incorporated live ${BASE_REF}@${live_base_sha}."
             exit 1
           fi
@@ -419,7 +440,11 @@ jobs:
                 fi
                 if [ -f "$PREVIEW_CONTRACT" ]; then
                   echo "Re-running migration preview contract on exact candidate: $PREVIEW_CONTRACT"
-                  psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
+                  if [ "$migration" = "supabase/migrations/20260909033000_friend_intake_privacy_store.sql" ]; then
+                    psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -v friend_require_applied=1 -f "$PREVIEW_CONTRACT"
+                  else
+                    psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
+                  fi
                 fi
                 if [ -f "$PREVIEW_ASSERT" ]; then
                   echo "Re-running isolated preview postconditions: $PREVIEW_ASSERT"
@@ -435,6 +460,15 @@ jobs:
               # This acts only on the ephemeral Neon branch, never on Supabase.
               echo "Applying original SQL with isolated Neon-only fixture: $migration"
               psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$PREVIEW_FIXTURE" -f "$migration"
+            elif [ "$migration" = "supabase/migrations/20260909033000_friend_intake_privacy_store.sql" ]; then
+              # Friend's compatibility contract prepares a CI-only schema, not a substitute migration.
+              test -f "$PREVIEW_CONTRACT"
+              echo "Running Friend compatibility setup: $PREVIEW_CONTRACT"
+              psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
+              echo "Applying actual Friend migration atomically: $migration"
+              psql "$NEON_DB_URL" -X -1 -v ON_ERROR_STOP=1 -f "$migration"
+              echo "Verifying applied Friend migration: $PREVIEW_CONTRACT"
+              psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -v friend_require_applied=1 -f "$PREVIEW_CONTRACT"
             elif [ -f "$PREVIEW_CONTRACT" ]; then
               echo "Running migration preview contract: $PREVIEW_CONTRACT"
               psql "$NEON_DB_URL" -X -v ON_ERROR_STOP=1 -f "$PREVIEW_CONTRACT"
