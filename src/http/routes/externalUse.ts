@@ -18,7 +18,7 @@ async function projectIdForSlug(slug: string): Promise<string | undefined> {
     .select("id")
     .eq("slug", slug)
     .maybeSingle();
-  if (error) throw new Error(`external_use_project_lookup_failed:${error.message}`);
+  if (error) throw new Error("external_use_project_lookup_failed");
   return data ? String(data.id) : undefined;
 }
 
@@ -47,11 +47,10 @@ externalUseRouter.get("/discoveries", requireFounder, async (req: Request, res: 
     if (classification) query = query.eq("classification", classification);
 
     const { data, error } = await query;
-    if (error) throw new Error(`external_use_list_failed:${error.message}`);
+    if (error) throw new Error("external_use_list_failed");
     return res.json({ discoveries: data ?? [] });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return res.status(500).json({ error: message });
+  } catch {
+    return res.status(500).json({ error: "external_use_list_failed" });
   }
 });
 
@@ -61,7 +60,7 @@ externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Res
       .from("external_code_use_discoveries")
       .select("source,classification,first_seen_at,last_seen_at")
       .limit(5_000);
-    if (error) throw new Error(`external_use_summary_failed:${error.message}`);
+    if (error) throw new Error("external_use_summary_failed");
 
     const byClassification: Record<string, number> = {};
     const bySource: Record<string, number> = {};
@@ -83,9 +82,8 @@ externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Res
       digestRecipient: "sekretbip@gmail.com",
       cadence: "hourly",
     });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return res.status(500).json({ error: message });
+  } catch {
+    return res.status(500).json({ error: "external_use_summary_failed" });
   }
 });
 
@@ -96,10 +94,9 @@ externalUseRouter.get("/digests", requireFounder, async (req: Request, res: Resp
       .select("id,digest_hour,recipient,status,attempt_count,item_count,new_item_count,source_counts,warnings,resend_email_id,error_code,started_at,completed_at")
       .order("digest_hour", { ascending: false })
       .limit(boundedLimit(req.query.limit, 48));
-    if (error) throw new Error(`external_use_digest_list_failed:${error.message}`);
+    if (error) throw new Error("external_use_digest_list_failed");
     return res.json({ digests: data ?? [] });
-  } catch (error) {
-    const message = error instanceof Error ? error.message : String(error);
-    return res.status(500).json({ error: message });
+  } catch {
+    return res.status(500).json({ error: "external_use_digest_list_failed" });
   }
 });
