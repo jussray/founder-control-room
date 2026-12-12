@@ -1,3 +1,5 @@
+import { parseObservationInstant } from "./digestWindow.js";
+
 export interface ExistingEvidence {
   classification: string;
   confidence: number;
@@ -30,11 +32,16 @@ function validConfidence(value: number): boolean {
 export function planEvidenceRefresh(existing: ExistingEvidence, incoming: IncomingEvidence): EvidenceRefresh {
   const previousRank = rank(existing.classification);
   const incomingRank = rank(incoming.classification);
-  const previousTime = Date.parse(existing.lastSeenAt);
-  const nextTime = Date.parse(incoming.observedAt);
+  let previousTime: bigint;
+  let nextTime: bigint;
+  try {
+    previousTime = parseObservationInstant(existing.lastSeenAt);
+    nextTime = parseObservationInstant(incoming.observedAt);
+  } catch {
+    return "skip";
+  }
   if (!previousRank || !incomingRank || !validConfidence(existing.confidence) ||
-      !validConfidence(incoming.confidence) || !Number.isFinite(previousTime) ||
-      !Number.isFinite(nextTime) || nextTime <= previousTime ||
+      !validConfidence(incoming.confidence) || nextTime <= previousTime ||
       !["github_mcp", "github_rest", "exa_mcp", "manual"].includes(existing.source)) return "skip";
   if (existing.source === "manual") return "touch";
   return incomingRank > previousRank ||
