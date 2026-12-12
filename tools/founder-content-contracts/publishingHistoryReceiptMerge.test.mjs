@@ -20,7 +20,8 @@ async function fixture(t){
  await writeFile(policyPath,JSON.stringify(policy),{mode:0o600});
  const load=(scope,records,exhausted)=>runPublishingHistoryPilot({owner,authorizedScopes:[a,b],bundle:bundle(scope,records,exhausted),store});
  const merge=async ids=>{await writeFile(manifestPath,JSON.stringify({contract:'fcr/publishing-history-receipt-set@v1',receiptIds:ids}),{mode:0o600});return runHistoryPilotCli({args:['reconcile-receipts',policyPath,manifestPath],env:{FCR_HISTORY_PILOT_KEY:key.toString('hex')}});};
- return {store,load,merge,policy,policyPath};
+ const inspect=receiptId=>runHistoryPilotCli({args:['inspect',policyPath,receiptId],env:{FCR_HISTORY_PILOT_KEY:key.toString('hex')}});
+ return {store,load,merge,inspect,policy,policyPath};
 }
 test('cross-receipt comparison retains unmatched fingerprints and matches a separate provider observation',async t=>{
  const {load,merge,store}=await fixture(t);
@@ -51,4 +52,37 @@ test('scope revocation blocks entire receipt set and partial input remains parti
  const result=await merge([x.receiptId,y.receiptId]);assert.equal(result.inputState,'PARTIAL_OR_UNKNOWN');
  await writeFile(policyPath,JSON.stringify({...policy,authorizedScopes:[a]}),{mode:0o600});
  await assert.rejects(merge([x.receiptId,y.receiptId]),/receipt unavailable/);
+});
+
+test('combined receipt inspection includes every scan and counts occurrences, not unique posts',async t=>{
+ const {load,merge,inspect}=await fixture(t);
+ const first=await load(a,[row('same'),row('different','different text')]);
+ const second=await load(a,[row('same')]);
+ const combined=await merge([first.receiptId,second.receiptId]);
+ const result=await inspect(combined.receiptId);
+ assert.equal(result.coverageCount,2);
+ assert.equal(result.scanState,'ALL_SCANS_EXHAUSTED');
+ assert.equal(result.observedRecords,3);
+ assert.equal(result.observedRecordCountMeaning,'SCAN_RECORD_OCCURRENCES_NOT_UNIQUE_POSTS');
+ assert.equal(result.providerCompleteness,'UNKNOWN');
+});
+test('a later partial scan is visible when inspecting a combined receipt',async t=>{
+ const {load,merge,inspect}=await fixture(t);
+ const first=await load(a,[row('one')]);
+ const second=await load(b,[row('two'),row('three')],false);
+ const combined=await merge([first.receiptId,second.receiptId]);
+ const result=await inspect(combined.receiptId);
+ assert.equal(result.scanState,'PARTIAL_OR_UNKNOWN');
+ assert.equal(result.observedRecords,3);
+ assert.equal(result.providerCompleteness,'UNKNOWN');
+});
+test('receipt inspection rejects observations that disagree with authorized coverage',async t=>{
+ const {store,load,inspect}=await fixture(t);
+ const first=await load(a,[row('one')]);
+ const report=await store.read({owner,receiptId:first.receiptId});
+ const revoked={...a,account:'not-authorized'};
+ report.observations[0].scope=revoked;
+ report.observations[0].records[0].scope=revoked;
+ const receiptId=await store.save({owner,report});
+ await assert.rejects(inspect(receiptId),/receipt unavailable/);
 });
