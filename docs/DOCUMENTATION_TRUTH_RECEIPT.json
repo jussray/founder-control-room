@@ -2424,6 +2424,13 @@
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
       ]
+    },
+    {
+      "path": "src/providers/githubAsyncMerge.ts",
+      "claims": [
+        "`src/providers/githubAsyncMerge.ts` must bind asynchronous merge requests to the exact approved head, explicitly prohibit repository-rule bypass, reject unproven pending options or request identity, and never treat a queued result as a completed merge; the helper remains unmounted pending exact-base and stack authority reconciliation.",
+        "`src/providers/githubAsyncMerge.ts` must reject invalid polling bounds before constructing the provider client or submitting any asynchronous merge request; a malformed caller configuration must have no provider side effect."
+      ]
     }
   ]
 }
