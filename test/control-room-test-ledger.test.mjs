@@ -486,3 +486,14 @@ test('incomplete or wrong-head workflow enumeration invalidates current check ev
         ? {total_count: 1, check_runs: [check()]} : workflowPayload}), /Incomplete, duplicate or mismatched/);
   }
 });
+
+test('preserves startup failures on distinct branches of the same exact SHA', () => {
+  const first = {id: 1, workflow_id: 10, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/first', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const pending = {...first, id: 2, head_branch: 'fix/second', status: 'queued', conclusion: null, run_attempt: 2};
+  const checks = selectLatestChecks(workflowStartupFailureChecks([first, pending], SHA, 'jussray/founder-control-room'), SHA);
+  assert.equal(checks.length, 2);
+  assert.deepEqual(checks.map(row => row.state).sort(), ['failed', 'queued']);
+  assert.equal(aggregateTestLedger(checks).counts.failed, 1);
+  assert.equal(new Set(checks.map(row => row.name)).size, 2);
+});
