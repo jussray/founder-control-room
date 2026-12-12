@@ -123,9 +123,18 @@ def write_peer_evidence(manifest, policy, sources, context, destination):
     try:
         details = peer_checks(manifest, policy, sources)
     except PeerConflict as exc:
+        # Only classify mutual mismatches from validated repository identities.
+        # This is diagnostic metadata, never a replacement for exact peer pins.
+        by_repository = {item["repository"].lower(): key
+                         for key, item in manifest["repositories"].items()}
+        edges = {(item["source"], by_repository[item["repository"]])
+                 for item in exc.conflicts}
+        reciprocal = sorted([source, target] for source, target in edges
+                            if source < target and (target, source) in edges)
         persist_evidence({**context, "status": "blocked",
                           "reason": "EXACT_PEER_CONFLICT",
                           "conflicts": exc.conflicts,
+                          "reciprocalConflicts": reciprocal,
                           "authorizesPromotion": False}, destination)
         raise
     except (OSError, ValueError, TypeError, KeyError):

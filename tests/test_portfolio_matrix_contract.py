@@ -82,6 +82,17 @@ class MatrixContractTests(unittest.TestCase):
         self.assertEqual(len(result["conflicts"]), 2)
         self.assertEqual(result["conflicts"][0]["selectedCommit"], "b" * 40)
         self.assertEqual(result["conflicts"][0]["expectedCommit"], "d" * 7)
+        self.assertEqual(result["reciprocalConflicts"], [["chiefAi", "storyengine"]])
+        self.assertFalse(result["authorizesPromotion"])
+
+    def test_one_way_conflict_is_not_reported_as_mutual_mismatch(self):
+        from portfolio_matrix_contract import write_peer_evidence
+        self.write_peer("StoryEngine", "jussray/chief-ai-machine", "d" * 7)
+        evidence = self.root / "peers.json"
+        with self.assertRaisesRegex(ValueError, "EXACT PEER CONFLICT"):
+            write_peer_evidence(self.manifest, POLICY, self.root, {}, evidence)
+        result = json.loads(evidence.read_text())
+        self.assertEqual(result["reciprocalConflicts"], [])
         self.assertFalse(result["authorizesPromotion"])
 
     def test_empty_required_peer_manifest_is_not_a_pass(self):
