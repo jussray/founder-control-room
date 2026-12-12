@@ -1290,3 +1290,7 @@ Critical browser journeys use a separate protected production witness. Only desi
 ### Lovable external surface registry candidate (#829)
 
 Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
+
+## Trusted review-witness live ancestry (source reconciliation)
+
+The founder-only trusted-review command must bind the requested SHA to provider-observed live `main` and reject a candidate whose GitHub compare result is behind that live base or whose merge-base is not exactly live `main`. The PR base SHA remains diagnostic evidence, not authorization. This check grants no merge, deployment, or privileged execution authority; exact-head CI and founder-final review remain separate gates.
