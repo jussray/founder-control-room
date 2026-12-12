@@ -22,6 +22,16 @@ describe("external-use evidence refresh", () => {
   it("never moves the last-seen timestamp backwards", () => {
     expect(planEvidenceRefresh(old, { ...newer, observedAt: "2026-12-11T06:00:00Z", confidence: 1 })).toBe("skip");
   });
+  it("preserves microsecond ordering across explicit offsets", () => {
+    const existing = { ...old, classification: "probable", confidence: 0.8,
+      lastSeenAt: "2026-12-11T08:00:00.123001+00:00" };
+    const incoming = { classification: "confirmed", confidence: 0.9,
+      observedAt: "2026-12-11T03:00:00.123002-05:00" };
+    expect(planEvidenceRefresh(existing, incoming)).toBe("replace");
+    expect(planEvidenceRefresh(existing, { ...incoming, observedAt: "2026-12-11T08:00:00.123001Z" })).toBe("skip");
+    expect(planEvidenceRefresh(existing, { ...incoming, observedAt: "2026-12-11T08:00:00.123000Z" })).toBe("skip");
+    expect(planEvidenceRefresh(existing, { ...incoming, observedAt: "2026-12-11T09:00:00" })).toBe("skip");
+  });
   it("fails closed on malformed evidence", () => {
     expect(planEvidenceRefresh({ ...old, confidence: NaN }, newer)).toBe("skip");
     expect(planEvidenceRefresh(old, { ...newer, observedAt: "invalid" })).toBe("skip");
