@@ -2100,13 +2100,13 @@
     {
       "path": ".github/workflows/control-room-test-ledger.yml",
       "claims": [
-        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, and never turn missing provider evidence into passing proof."
+        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, grant read-only Actions access for exact-head workflow-run observation, and never turn missing provider evidence into passing proof."
       ]
     },
     {
       "path": "scripts/control-room-test-ledger.mjs",
       "claims": [
-        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false."
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false. It must also observe exact-head workflow runs, distinguish startup failures and pending retries from native check IDs, retain failures until same-lane success, and invalidate incomplete workflow snapshots."
       ]
     },
     {
