@@ -58,6 +58,19 @@ jobs:
             fi
           fi
 
+      - name: Record production witness applicability
+        shell: bash
+        run: |
+          set -euo pipefail
+          {
+            echo '## Production browser proof status'
+            echo
+            printf 'Candidate SHA: %s\n' "$EXPECTED_HEAD_SHA"
+            echo 'Production witness: DEFERRED (not passed).'
+            echo 'Requires a successful approved Deploy on main and exact deployed SHA verification.'
+            echo 'Pre-merge Playwright results do not establish production readiness.'
+          } >> "$GITHUB_STEP_SUMMARY"
+
       - name: Set up Node
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:

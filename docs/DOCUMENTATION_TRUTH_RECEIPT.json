@@ -2100,13 +2100,13 @@
     {
       "path": ".github/workflows/control-room-test-ledger.yml",
       "claims": [
-        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, and never turn missing provider evidence into passing proof."
+        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, grant read-only Actions access for exact-head workflow-run observation, and never turn missing provider evidence into passing proof."
       ]
     },
     {
       "path": "scripts/control-room-test-ledger.mjs",
       "claims": [
-        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false."
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false. It must also observe exact-head workflow runs, distinguish startup failures and pending retries from native check IDs, retain failures until same-lane success, and invalidate incomplete workflow snapshots."
       ]
     },
     {
@@ -2423,6 +2423,30 @@
       "path": "src/lib/__tests__/trustedReviewWitnessCommand.contract.test.ts",
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
+      ]
+    },
+    {
+      "path": ".github/workflows/prompt-workflow-router-runtime-proof.yml",
+      "claims": [
+        "The protected main-only runtime proof selects Chromium through the browser CLI rather than a nonexistent project, explicitly requires the founder-router witness, and disables Playwright traces for both credential-bearing proof steps."
+      ]
+    },
+    {
+      "path": "e2e/builder-prompt-workflow-runtime.spec.ts",
+      "claims": [
+        "An explicitly required founder runtime witness fails on absent runtime URL or founder credential, and compares the deployed gitSha to the exact requested release SHA rather than accepting any SHA-shaped value. Ordinary non-opted-in discovery remains non-authorizing."
+      ]
+    },
+    {
+      "path": "scripts/verify-served-mcp-contract.mjs",
+      "claims": [
+        "The served MCP contract guards both live Chromium commands, mandatory founder witness execution, trace disablement and exact deployed SHA equality; source assertions do not certify an authenticated live call."
+      ]
+    },
+    {
+      "path": ".github/workflows/playwright.yml",
+      "claims": [
+        "`.github/workflows/playwright.yml` must record the candidate SHA and explicitly mark production browser proof DEFERRED (not passed) in the normal PR/main-push job summary. The protected production witness must remain restricted to a successful approved manual Deploy on main, and only a matching deployed exact-SHA browser result can establish production proof. A deferred or skipped witness grants no release or deployment authority."
       ]
     }
   ]

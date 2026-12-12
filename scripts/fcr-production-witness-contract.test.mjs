@@ -21,3 +21,11 @@ test('deploy remains manual with exact head and approval reference', () => {
   assert.match(deploy, /test "\$ACTUAL_HEAD_SHA" = "\$EXPECTED_HEAD_SHA"/);
   assert.match(deploy, /test "\$CURRENT_MAIN_SHA" = "\$EXPECTED_HEAD_SHA"/);
 });
+
+test('pre-merge E2E explicitly reports production proof as deferred, not passed', () => {
+  const premerge = playwright.split('  production-release-witness:')[0];
+  assert.match(premerge, /name: Record production witness applicability/);
+  assert.match(premerge, /Production witness: DEFERRED \(not passed\)\./);
+  assert.match(premerge, /Requires a successful approved Deploy on main and exact deployed SHA verification\./);
+  assert.match(premerge, /GITHUB_STEP_SUMMARY/);
+});
