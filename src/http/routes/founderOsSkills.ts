@@ -1,4 +1,7 @@
+import { compareBenchmarks, type BenchmarkCase, type BenchmarkRun } from '../../compete/benchmark.js';
 import { Router } from 'express';
+import { externalSecuritySkillCatalog } from '../../founder-os-lab/externalSecuritySkillCatalog.js';
+import { listExternalSkills } from '../../lib/externalSkillIntake.js';
 import type { FirstPartySocialPostInput } from '../../lib/firstPartySocialPublisher.js';
 import {
   type FounderOsLabAction,
@@ -22,6 +25,7 @@ import {
   FOUNDER_OS_LAB_PROVIDERS,
 } from '../../founder-os-lab/registry.js';
 import { runFounderOsSandbox } from '../../founder-os-lab/sandbox.js';
+import { installFounderCapitalDecisionRoute } from './founderCapitalDecision.js';
 import {
   UNTRUSTED_ARTIFACT_SOURCES,
   untrustedArtifactContentHash,
@@ -32,6 +36,29 @@ import { requireFounder } from '../middleware/requireFounder.js';
 
 export const founderOsSkillsRouter = Router();
 founderOsSkillsRouter.use(requireFounder);
+
+// Static, metadata-only snapshot. The existing server-side founder gate runs first.
+founderOsSkillsRouter.get('/security-skills/catalog', (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(externalSecuritySkillCatalog);
+});
+
+// Discovery only: no external code, secrets, execution or approval operations.
+founderOsSkillsRouter.get('/external-skills', (req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const destination = req.query.destination;
+  if (destination !== undefined && destination !== 'fcr' && destination !== 'chief'
+      && destination !== 'promptos' && destination !== 'skills-library' && destination !== 'medusa') {
+    res.status(400).json({ error: 'invalid_destination' });
+    return;
+  }
+  res.json({
+    contract: 'juss/external-skill-discovery/v1',
+    executionAllowed: false,
+    skills: listExternalSkills(destination),
+  });
+});
+
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SHA256 = /^[0-9a-f]{64}$/i;
@@ -405,3 +432,127 @@ founderOsSkillsRouter.post('/preview', (req, res) => {
   res.set('Cache-Control', 'no-store');
   return res.status(result.status === 'simulated' ? 200 : 422).json(result);
 });
+
+
+// Server-side, founder-only read receipt. Never publish provider credentials or skill bodies.
+// This exact source pin is a governance gate, not a claim of founder canonicalization.
+const DISTRIBUTION_SKILLS_URL = 'https://juss-distribution.mcgill-raylene.workers.dev/api/v1/skills';
+const DISTRIBUTION_REPO = 'jussray/ULTRATHINK-';
+
+founderOsSkillsRouter.get('/distribution/skills', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const token = process.env.FCR_DISTRIBUTION_READ_TOKEN?.trim() ?? '';
+  if (token.length < 24 || /\s/.test(token)) {
+    return res.status(503).json({ status: 'blocked', reason: 'distribution_client_not_configured' });
+  }
+  // Deployment-owned exact SHA: never derive authority from a caller or upstream response.
+  const expectedSha = process.env.FCR_DISTRIBUTION_EXPECTED_SHA ?? '';
+  if (!/^[0-9a-f]{40}$/.test(expectedSha)) {
+    return res.status(503).json({ status: 'blocked', reason: 'distribution_release_pin_not_configured' });
+  }
+
+  try {
+    const upstream = await fetch(DISTRIBUTION_SKILLS_URL, {
+      method: 'GET',
+      headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' },
+      redirect: 'error',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(5_000),
+    });
+    if (upstream.status !== 200
+      || upstream.headers.get('X-Distribution-State') !== 'current'
+      || !/^application\/json\b/i.test(upstream.headers.get('content-type') ?? '')) {
+      return res.status(502).json({ status: 'blocked', reason: 'distribution_unverified' });
+    }
+    const length = Number(upstream.headers.get('content-length') ?? 0);
+    if (!Number.isSafeInteger(length) || length > 64_000) {
+      return res.status(502).json({ status: 'blocked', reason: 'distribution_unverified' });
+    }
+    const raw = await upstream.text();
+    if (new TextEncoder().encode(raw).length > 64_000) {
+      return res.status(502).json({ status: 'blocked', reason: 'distribution_unverified' });
+    }
+    const payload: unknown = JSON.parse(raw);
+    if (!isRecord(payload)
+      || payload.repo !== DISTRIBUTION_REPO
+      || payload.repo_sha !== expectedSha
+      || typeof payload.kernel_status !== 'string'
+      || payload.kernel_status.length > 64
+      || !Array.isArray(payload.skills)
+      || payload.skills.length < 1
+      || payload.skills.length > 32
+      || !payload.skills.every((item: unknown) =>
+        isRecord(item)
+        && typeof item.name === 'string'
+        && /^[a-z0-9]+(?:-[a-z0-9]+)*$/.test(item.name)
+        && typeof item.version === 'string'
+        && item.version.length > 0
+        && item.version.length <= 64
+        && item.repo_sha === expectedSha
+      )
+      || !payload.skills.some((item: { name: string }) => item.name === 'juss-os')
+      || new Set(payload.skills.map((item: { name: string }) => item.name)).size !== payload.skills.length) {
+      return res.status(502).json({ status: 'blocked', reason: 'distribution_unverified' });
+    }
+    // Return only provenance and skill names. Skill content never leaves this server endpoint.
+    return res.status(200).json({
+      contract: 'juss/fcr-distribution-read@v1',
+      status: 'source_observed',
+      executionAllowed: false,
+      canonicalizationGranted: false,
+      repo: DISTRIBUTION_REPO,
+      repo_sha: expectedSha,
+      kernel_status: payload.kernel_status,
+      skill_names: payload.skills.map((item: { name: string }) => item.name),
+    });
+  } catch {
+    return res.status(502).json({ status: 'blocked', reason: 'distribution_unverified' });
+  }
+});
+
+
+// Comparison of caller-supplied measurements only. The router's existing
+// requireFounder middleware applies; this endpoint never invokes providers.
+const COMPETE_COMPARE_FIELDS = new Set(['baseline', 'candidate']);
+const COMPETE_RUN_FIELDS = new Set(['workloadHash', 'cases']);
+const COMPETE_CASE_FIELDS = new Set(['id', 'passed', 'durationMs', 'costMicros']);
+
+function parseCompeteRun(value: unknown): BenchmarkRun | null {
+  if (!isRecord(value) || !hasOnlyFields(value, COMPETE_RUN_FIELDS)
+      || typeof value.workloadHash !== 'string' || !/^[a-f0-9]{64}$/.test(value.workloadHash)
+      || !Array.isArray(value.cases) || value.cases.length < 1 || value.cases.length > 100) return null;
+  const cases: BenchmarkCase[] = [];
+  const ids = new Set<string>();
+  for (const item of value.cases as unknown[]) {
+    if (!isRecord(item) || !hasOnlyFields(item, COMPETE_CASE_FIELDS)
+        || typeof item.id !== 'string' || !/^[a-zA-Z0-9_-]{1,80}$/.test(item.id)
+        || ids.has(item.id) || typeof item.passed !== 'boolean'
+        || typeof item.durationMs !== 'number' || !Number.isFinite(item.durationMs)
+        || item.durationMs < 0 || item.durationMs > 3_600_000
+        || typeof item.costMicros !== 'number' || !Number.isSafeInteger(item.costMicros)
+        || item.costMicros < 0 || item.costMicros > 1_000_000_000_000) return null;
+    ids.add(item.id);
+    cases.push({ id: item.id, passed: item.passed, durationMs: item.durationMs, costMicros: item.costMicros });
+  }
+  return { workloadHash: value.workloadHash, cases };
+}
+
+founderOsSkillsRouter.post('/compete/compare', (req, res) => {
+  res.set('Cache-Control', 'no-store');
+  const body: unknown = req.body;
+  if (!isRecord(body) || !hasOnlyFields(body, COMPETE_COMPARE_FIELDS)) {
+    return res.status(400).json({ error: 'invalid_comparison_request' });
+  }
+  const baseline = parseCompeteRun(body.baseline);
+  const candidate = parseCompeteRun(body.candidate);
+  if (!baseline || !candidate) {
+    return res.status(400).json({ error: 'invalid_benchmark_run' });
+  }
+  try {
+    return res.json(compareBenchmarks(baseline, candidate));
+  } catch {
+    return res.status(400).json({ error: 'incomparable_benchmark_runs' });
+  }
+});
+
+installFounderCapitalDecisionRoute(founderOsSkillsRouter);

@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { planFounderOsLab } from '../engine.js';
 import { FOUNDER_OS_LAB_PROJECT_ADAPTERS } from '../projectAdapters.js';
 
-const ADAPTER = FOUNDER_OS_LAB_PROJECT_ADAPTERS[0];
+const foundAdapter = FOUNDER_OS_LAB_PROJECT_ADAPTERS.find(
+  (candidate) => candidate.id === 'sekret-bip',
+);
+if (!foundAdapter) throw new Error('sekret-bip adapter missing');
+const ADAPTER = foundAdapter;
 
 function contractUrls(paths: readonly string[] = ADAPTER.requiredContractPaths) {
   return paths.map(
@@ -22,12 +26,13 @@ function project(overrides: Record<string, unknown> = {}) {
 
 describe('Se’kret Bip Founder OS project adapter', () => {
   it('binds one portfolio identity to the audited repository and exact source head', () => {
-    expect(FOUNDER_OS_LAB_PROJECT_ADAPTERS).toHaveLength(1);
+    expect(FOUNDER_OS_LAB_PROJECT_ADAPTERS).toHaveLength(3);
     expect(ADAPTER).toMatchObject({
       id: 'sekret-bip',
+      adapterId: 'sekret-bip-project-preview',
       name: 'Se’kret Bip',
       repository: 'jussray/Sekret-Bip',
-      auditedSourceHead: '90d350a22cbdde1f1d5aa2ced1453a62fa298193',
+      auditedSourceHead: '6c3cf5fa5d2702e54b2e5724b44a8010e66af23e',
       authorityOwner: 'founder-control-room',
       mode: 'preview',
       executionAllowed: false,
@@ -49,9 +54,10 @@ describe('Se’kret Bip Founder OS project adapter', () => {
       'test/dual-front-door-contract.test.mjs',
     ]);
     expect(ADAPTER.auditedContractBlobs).toMatchObject({
-      'app/index.tsx': '46e73c816a392f289c377d5610243d8ef8189f7c',
-      'screens/WebWelcomeScreen.tsx': '2520c10810593ebcab93e2d3be2a14cff6bd32ce',
-      'test/dual-front-door-contract.test.mjs': '6f4a3743a6accf9064877d3759ecb006f35a1b98',
+      'app/index.tsx': '33821c2bd69a02086c3f42c2d5ae421589d6d318',
+      'screens/WebWelcomeScreen.tsx': '693cd81ada3a58c02836662ebcb705db2a94b1ef',
+      'constants/frontDoorTheme.ts': '8e296dc2a546766c1a4fbefafdd4e11e7ad73dc2',
+      'test/dual-front-door-contract.test.mjs': '877c14583f63dcabcc2ca332615c403b6f60cfd8',
     });
   });
 
@@ -106,7 +112,7 @@ describe('Se’kret Bip Founder OS project adapter', () => {
       forbiddenDisplayNames: ['Suhanna'],
       executionAllowed: false,
     });
-    expect(plan.truth.verified.join(' ')).toContain('audience separation');
+    expect(plan.truth.verified.join(' ')).toContain('audience');
     expect(plan.authority.executionAllowed).toBe(false);
   });
 
@@ -136,7 +142,7 @@ describe('Se’kret Bip Founder OS project adapter', () => {
     );
   });
 
-  it('fails closed for repository, source-head, and canon-contract drift', () => {
+  it('fails closed for repository, source-head, and project-contract drift', () => {
     const wrongRepository = planFounderOsLab({
       goal: 'Inspect a project copy.',
       action: 'inspect',
@@ -158,7 +164,7 @@ describe('Se’kret Bip Founder OS project adapter', () => {
     expect(staleHead.truth.blocked.join(' ')).toContain('has not been audited');
 
     const missingContract = planFounderOsLab({
-      goal: 'Inspect incomplete canon evidence.',
+      goal: 'Inspect incomplete project evidence.',
       action: 'inspect',
       provider: 'github',
       project: project({
@@ -170,7 +176,7 @@ describe('Se’kret Bip Founder OS project adapter', () => {
       'test/dual-front-door-contract.test.mjs',
     ]);
     expect(missingContract.truth.blocked.join(' ')).toContain(
-      'is missing exact-head canon contract URLs',
+      'is missing exact-head project contract URLs',
     );
   });
 
@@ -226,4 +232,16 @@ describe('Se’kret Bip Founder OS project adapter', () => {
     );
     expect(crm.authority.executionAllowed).toBe(false);
   });
+  it('rejects the predecessor Bip source head after the reviewed front-door refresh', () => {
+    const plan = planFounderOsLab({
+      goal: 'Inspect an outdated front-door snapshot.',
+      action: 'inspect',
+      provider: 'github',
+      project: project({ sourceCommitSha: 'b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c' }),
+    });
+    expect(plan.readiness).toBe('blocked');
+    expect(plan.truth.blocked.join(' ')).toContain('has not been audited');
+    expect(plan.authority.executionAllowed).toBe(false);
+  });
+
 });

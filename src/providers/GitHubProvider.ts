@@ -1,3 +1,6 @@
+import { verifyCodexRepairArtifact, type CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
+import { verifyCodexFinding, type CodexFindingSubject, type CodexFindingObservation } from '../review/codexRepairProposal.js';
+import { evaluateFcrRequiredChecks } from "./fcrRequiredChecksProof.js";
 import { Octokit } from "@octokit/rest";
 import type { RestEndpointMethodTypes } from "@octokit/rest";
 import type {
@@ -7,15 +10,43 @@ import type {
   RepositoryRef,
   VerificationSignal,
   VerificationSignalStatus,
+  WorkflowAttemptObservation,
+  MainReleaseProvenanceObservation,
+  FcrBrowserWitnessObservation,
+  FcrBrowserWitnessKind,
+  RequiredChecksObservation,
   ReviewSignal,
   ReviewSignalState,
   PullRequestReviewContext,
+  PullRequestObservation,
   Diff,
   DiffFile,
   Patch,
   RulesetConfig,
   RulesetResult,
 } from "./RepositoryProvider.js";
+
+const FCR_CODE_SCANNING_TOOL = "CodeQL";
+const FCR_CODE_SCANNING_SECURITY_THRESHOLD = "high_or_higher";
+const FCR_CODE_SCANNING_ALERTS_THRESHOLD = "all";
+const FCR_REVIEW_OWNED_RULE_TYPES = new Set([
+  "pull_request",
+  "required_status_checks",
+  "code_scanning",
+  "non_fast_forward",
+  "deletion",
+  // Legacy pre-merge deployment gates are FCR-owned policy. They must not be
+  // carried into the canonical review membrane because production deployment
+  // is authorized only for exact current main after merge.
+  "required_deployments",
+]);
+const FCR_REVIEW_PRESERVABLE_RULE_TYPES = new Set([
+  "required_linear_history",
+  "code_quality",
+  "copilot_code_review",
+  // Keep signed-commit enforcement already active in the provider ruleset.
+  "required_signatures",
+]);
 
 export interface GitHubProviderConfig {
   token: string;
@@ -156,10 +187,216 @@ export class GitHubProvider implements RepositoryProvider {
       status: mapCheckStatus(run.status, run.conclusion),
       commitSha: run.head_sha,
       provider: this.name,
+      issuer: run.app?.id != null
+        ? {
+            kind: "app" as const,
+            id: String(run.app.id),
+            name: run.app.slug ?? undefined,
+          }
+        : undefined,
       startedAt: run.started_at ?? undefined,
       completedAt: run.completed_at ?? undefined,
       detailsUrl: run.details_url ?? undefined,
     }));
+  }
+
+  async readCodexReviewFinding(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation> {
+    const {owner,repo}=this.locate(projectId);
+    const [pr,review,comment]=await Promise.all([
+      this.octokit.pulls.get({owner,repo,pull_number:subject.pullRequest}),
+      this.octokit.pulls.getReview({owner,repo,pull_number:subject.pullRequest,review_id:subject.reviewId}),
+      this.octokit.pulls.getReviewComment({owner,repo,comment_id:subject.commentId}),
+    ]);
+    const [liveBase,liveHead]=await Promise.all([
+      this.octokit.repos.getBranch({owner,repo,branch:'main'}),
+      this.octokit.repos.getBranch({owner,repo,branch:pr.data.head.ref}),
+    ]);
+    return verifyCodexFinding(owner+'/'+repo,subject,pr.data,review.data,comment.data,liveBase.data.commit.sha,liveHead.data.commit.sha);
+  }
+
+  async readCodexRepairArtifact(projectId:string,finding:CodexFindingObservation,runId:number):Promise<CodexRepairArtifactWitness>{
+    const {owner,repo}=this.locate(projectId);
+    if(finding.repository!==owner+'/'+repo||!Number.isSafeInteger(runId)||runId<=0)throw Error('codex_artifact_subject_invalid');
+    const [run,jobs,artifacts]=await Promise.all([
+      this.octokit.actions.getWorkflowRun({owner,repo,run_id:runId}),
+      this.octokit.actions.listJobsForWorkflowRun({owner,repo,run_id:runId,per_page:100}),
+      this.octokit.actions.listWorkflowRunArtifacts({owner,repo,run_id:runId,per_page:100}),
+    ]);
+    return verifyCodexRepairArtifact(finding,runId,run.data,jobs.data,artifacts.data);
+  }
+
+  async readFcrRequiredChecks(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== "jussray/founder-control-room" ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+    const [rules, first] = await Promise.all([
+      this.octokit.repos.getBranchRules({ owner, repo, branch: "main", per_page: 100 }),
+      this.octokit.checks.listForRef({ owner, repo, ref: commitSha, filter: "latest", per_page: 100 }),
+    ]);
+    if (rules.headers.link?.includes('rel="next"') || rules.data.length >= 100) return null;
+    const expected = first.data.total_count;
+    if (!Number.isSafeInteger(expected) || expected < 0 || expected > 400) return null;
+    const checks = [...first.data.check_runs];
+    for (let page = 2; page <= Math.ceil(expected / 100); page++) {
+      const next = await this.octokit.checks.listForRef({ owner, repo, ref: commitSha, filter: "latest", per_page: 100, page });
+      if (next.data.total_count !== expected) return null;
+      checks.push(...next.data.check_runs);
+    }
+    if (checks.length !== expected || new Set(checks.map(check => check.id)).size !== expected) return null;
+    return evaluateFcrRequiredChecks(rules.data.filter(rule => rule.type === "required_status_checks"), checks, commitSha);
+  }
+
+  async readFcrBrowserWitness(projectId: string, commitSha: string, kind: FcrBrowserWitnessKind = "version"): Promise<FcrBrowserWitnessObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    const canonical = "jussray/founder-control-room";
+    const journeys = kind === "critical-journeys";
+    const workflow = journeys ? "exact-sha-production-journeys.yml" : "exact-sha-production-witness.yml";
+    const expectedJob = journeys ? "Production critical browser journeys" : "Read-only production exact-SHA witness";
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+
+    const { data } = await this.octokit.actions.listWorkflowRuns({
+      owner, repo, workflow_id: workflow, head_sha: commitSha,
+      branch: "main", event: "workflow_dispatch", per_page: 1,
+    });
+    const run = data.workflow_runs[0];
+    if (!run || run.head_sha !== commitSha || run.event !== "workflow_dispatch" || run.head_branch !== "main" ||
+        run.path !== `.github/workflows/${workflow}` ||
+        run.repository?.full_name?.toLowerCase() !== canonical ||
+        run.head_repository?.full_name?.toLowerCase() !== canonical ||
+        !Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) ||
+        !run.run_attempt || run.run_attempt < 1 || !run.run_started_at) return null;
+    const identity = { runId: String(run.id), attempt: run.run_attempt, startedAt: run.run_started_at };
+    if (run.status !== "completed" || (run.conclusion !== "success" && run.conclusion !== "failure")) {
+      return { ...identity, status: "unknown" };
+    }
+    const attempt = await this.readWorkflowAttempt(projectId, identity.runId, identity.attempt);
+    if (attempt.runId !== identity.runId || attempt.runAttempt !== identity.attempt ||
+        attempt.headSha !== commitSha || attempt.headBranch !== "main" || attempt.event !== "workflow_dispatch" ||
+        attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
+      return { ...identity, status: "unknown" };
+    }
+    const jobs = attempt.jobs.filter(job => job.name === expectedJob);
+    const job = jobs.length === 1 ? jobs[0] : undefined;
+    if (job?.status !== "completed" || !/^[1-9][0-9]*$/.test(job.id)) return { ...identity, status: "unknown" };
+    const stepsRequired = journeys ? [
+      "Bind production journey to current main",
+      "Verify production founder and member journeys",
+      "Confirm exact main after production browser",
+    ] : [
+      "Bind requested release identity to current main",
+      "Prove Worker, public proxy, and browser share current-main SHA",
+    ];
+    const proved = stepsRequired.every(name => {
+      const steps = job.steps.filter(step => step.name === name);
+      return steps.length === 1 && steps[0].status === "completed" && steps[0].conclusion === "success";
+    });
+    if (proved && job.conclusion === "success" && run.conclusion === "success") {
+      return { ...identity, jobId: job.id, status: "verified" };
+    }
+    return { ...identity, jobId: job.id, status: run.conclusion === "failure" && job.conclusion === "failure" ? "blocked" : "unknown" };
+  }
+
+  async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {
+    const { owner, repo } = this.locate(projectId);
+    const canonical = "jussray/founder-control-room";
+    const workflow = "main-release-provenance.yml";
+    if (projectId !== "founder-control-room" || `${owner}/${repo}`.toLowerCase() !== canonical ||
+        !/^[0-9a-f]{40}$/.test(commitSha)) return null;
+
+    const { data } = await this.octokit.actions.listWorkflowRuns({
+      owner, repo, workflow_id: workflow, head_sha: commitSha, branch: "main", event: "push", per_page: 1,
+    });
+    const run = data.workflow_runs[0];
+    if (!run || run.head_sha !== commitSha || run.event !== "push" || run.head_branch !== "main" ||
+        run.path !== `.github/workflows/${workflow}` ||
+        run.repository?.full_name?.toLowerCase() !== canonical ||
+        run.head_repository?.full_name?.toLowerCase() !== canonical ||
+        !Number.isSafeInteger(run.id) || run.id < 1 || !Number.isSafeInteger(run.run_attempt) ||
+        !run.run_attempt || run.run_attempt < 1) return null;
+    const identity = { runId: String(run.id), attempt: run.run_attempt };
+    if (run.status !== "completed" || (run.conclusion !== "success" && run.conclusion !== "failure")) {
+      return { ...identity, status: "unknown" };
+    }
+    const attempt = await this.readWorkflowAttempt(projectId, identity.runId, identity.attempt);
+    if (attempt.runId !== identity.runId || attempt.runAttempt !== identity.attempt ||
+        attempt.headSha !== commitSha || attempt.headBranch !== "main" || attempt.event !== "push" ||
+        attempt.status !== "completed" || attempt.conclusion !== run.conclusion || !attempt.jobEvidenceComplete) {
+      return { ...identity, status: "unknown" };
+    }
+    const jobs = attempt.jobs.filter(job => job.name === "Main release provenance");
+    const job = jobs.length === 1 ? jobs[0] : undefined;
+    const steps = job?.steps.filter(step => step.name === "Verify release provenance against live GitHub state");
+    const verifier = steps?.length === 1 ? steps[0] : undefined;
+    if (job?.status === "completed" && verifier?.status === "completed" &&
+        job.conclusion === "success" && verifier.conclusion === "success" && run.conclusion === "success") {
+      return { ...identity, jobId: job.id, status: "verified" };
+    }
+    if (run.conclusion === "failure") {
+      return { ...identity, ...(job?.conclusion === "failure" ? { jobId: job.id } : {}), status: "blocked" };
+    }
+    return { ...identity, status: "unknown" };
+  }
+
+  async readWorkflowAttempt(
+    projectId: string,
+    runId: string,
+    runAttempt: number,
+  ): Promise<WorkflowAttemptObservation> {
+    const { owner, repo } = this.locate(projectId);
+    if (!/^[1-9]\d*$/.test(runId)) {
+      throw new Error('GitHubProvider: workflow run id must be a positive integer');
+    }
+    if (!Number.isSafeInteger(runAttempt) || runAttempt <= 0) {
+      throw new Error('GitHubProvider: workflow run attempt must be a positive integer');
+    }
+    const numericRunId = Number(runId);
+    if (!Number.isSafeInteger(numericRunId)) {
+      throw new Error('GitHubProvider: workflow run id exceeds the safe integer range');
+    }
+
+    const [{ data: run }, { data: jobsPage }] = await Promise.all([
+      this.octokit.actions.getWorkflowRunAttempt({
+        owner,
+        repo,
+        run_id: numericRunId,
+        attempt_number: runAttempt,
+      }),
+      this.octokit.actions.listJobsForWorkflowRunAttempt({
+        owner,
+        repo,
+        run_id: numericRunId,
+        attempt_number: runAttempt,
+        per_page: 100,
+        filter: 'all',
+      }),
+    ]);
+
+    const jobs = jobsPage.jobs.map((job) => ({
+      id: String(job.id),
+      name: String(job.name ?? '').slice(0, 255),
+      status: String(job.status ?? 'unknown').slice(0, 64),
+      conclusion: job.conclusion == null ? null : String(job.conclusion).slice(0, 64),
+      steps: (job.steps ?? []).map((step) => ({
+        number: Number(step.number),
+        name: String(step.name ?? '').slice(0, 255),
+        status: String(step.status ?? 'unknown').slice(0, 64),
+        conclusion: step.conclusion == null ? null : String(step.conclusion).slice(0, 64),
+      })),
+    }));
+
+    return {
+      runId: String(run.id),
+      runAttempt: Number(run.run_attempt ?? runAttempt),
+      name: String(run.name ?? '').slice(0, 255),
+      event: String(run.event ?? '').slice(0, 64),
+      status: String(run.status ?? 'unknown').slice(0, 64),
+      conclusion: run.conclusion == null ? null : String(run.conclusion).slice(0, 64),
+      headSha: String(run.head_sha ?? '').toLowerCase(),
+      headBranch: run.head_branch == null ? null : String(run.head_branch).slice(0, 255),
+      jobEvidenceComplete: Number(jobsPage.total_count ?? jobs.length) === jobs.length,
+      jobs,
+    };
   }
 
   async listReviewSignals(
@@ -188,6 +425,43 @@ export class GitHubProvider implements RepositoryProvider {
       submittedAt: review.submitted_at ?? undefined,
       detailsUrl: review._links?.html?.href ?? undefined,
     }));
+  }
+
+  /**
+   * Diagnostic read does not enforce review readiness and does not populate
+   * pullRequestContextByProject. Merge gates continue to use their own strict
+   * getPullRequestReviewContext method.
+   */
+  async observePullRequest(
+    projectId: string,
+    pullRequestNumber: number,
+  ): Promise<PullRequestObservation> {
+    const { owner, repo } = this.locate(projectId);
+    if (!Number.isInteger(pullRequestNumber) || pullRequestNumber <= 0) {
+      throw new Error("GitHubProvider: pullRequestNumber must be a positive integer");
+    }
+
+    const { data } = await this.octokit.pulls.get({
+      owner,
+      repo,
+      pull_number: pullRequestNumber,
+    });
+    if (data.state !== "open" && data.state !== "closed") {
+      throw new Error("GitHubProvider: unsupported pull request state");
+    }
+    return {
+      number: data.number,
+      repository: owner + "/" + repo,
+      headRepository: data.head.repo?.full_name ?? "",
+      baseRef: data.base.ref,
+      headRef: data.head.ref,
+      baseSha: data.base.sha,
+      headSha: data.head.sha,
+      authorIdentity: data.user?.login ?? "",
+      state: data.state,
+      draft: data.draft === true,
+      merged: data.merged === true,
+    };
   }
 
   async getPullRequestReviewContext(
@@ -231,16 +505,23 @@ export class GitHubProvider implements RepositoryProvider {
     name: string,
   ): Promise<string> {
     const { owner, repo } = this.locate(projectId);
-    const base = await this.octokit.repos.getBranch({
-      owner,
-      repo,
-      branch: baseRef,
-    });
+    let baseSha: string;
+    if (/^[0-9a-f]{40}$/i.test(baseRef)) {
+      const expected = baseRef.toLowerCase();
+      const { data } = await this.octokit.repos.getCommit({ owner, repo, ref: expected });
+      if (/^0{40}$/.test(expected) || data.sha.toLowerCase() !== expected) {
+        throw new Error("GitHubProvider: exact base commit could not be verified");
+      }
+      baseSha = expected;
+    } else {
+      const base = await this.octokit.repos.getBranch({ owner, repo, branch: baseRef });
+      baseSha = base.data.commit.sha;
+    }
     await this.octokit.git.createRef({
       owner,
       repo,
       ref: `refs/heads/${name}`,
-      sha: base.data.commit.sha,
+      sha: baseSha,
     });
     return name;
   }
@@ -259,6 +540,12 @@ export class GitHubProvider implements RepositoryProvider {
     });
     const baseTreeSha = branchData.data.commit.commit.tree.sha;
     const parentSha = branchData.data.commit.sha;
+    if (patch.expectedHeadSha && (
+      !/^[0-9a-f]{40}$/i.test(patch.expectedHeadSha)
+      || parentSha.toLowerCase() !== patch.expectedHeadSha.toLowerCase()
+    )) {
+      throw new Error('GitHubProvider: staged patch exact branch head changed before commit');
+    }
 
     const treeEntries = await Promise.all(
       patch.changes.map(async (change) => {
@@ -433,6 +720,8 @@ export class GitHubProvider implements RepositoryProvider {
       projectId === "founder-control-room"
       && config.enforcement === "active"
       && config.targetRefs.includes("main");
+    const requireNativeHumanReview =
+      hardenFounderControlRoomMainReview && config.requiredApprovingReviewCount > 0;
 
     if (hardenFounderControlRoomMainReview) {
       const errors = fcrMainRulesetConfigErrors(config);
@@ -453,10 +742,22 @@ export class GitHubProvider implements RepositoryProvider {
         type: "pull_request",
         parameters: {
           dismiss_stale_reviews_on_push: hardenFounderControlRoomMainReview,
-          require_code_owner_review: false,
-          require_last_push_approval: hardenFounderControlRoomMainReview,
+          require_code_owner_review: requireNativeHumanReview,
+          require_last_push_approval: requireNativeHumanReview,
           required_approving_review_count: config.requiredApprovingReviewCount,
           required_review_thread_resolution: true,
+        },
+      });
+    }
+    if (hardenFounderControlRoomMainReview) {
+      reviewRules.push({
+        type: "code_scanning",
+        parameters: {
+          code_scanning_tools: [{
+            tool: FCR_CODE_SCANNING_TOOL,
+            security_alerts_threshold: FCR_CODE_SCANNING_SECURITY_THRESHOLD,
+            alerts_threshold: FCR_CODE_SCANNING_ALERTS_THRESHOLD,
+          }],
         },
       });
     }
@@ -487,6 +788,41 @@ export class GitHubProvider implements RepositoryProvider {
       throw new Error(`GitHubProvider: unsupported bypass actor kind "${actor.kind}"`);
     });
 
+    const { data: existing } = await this.octokit.repos.getRepoRulesets({ owner, repo, per_page: 100 });
+    const reviewMatch = existing.find((ruleset) => ruleset.name === config.name);
+    let preservedReviewRuleSnapshot: NonNullable<RulesetReadback["rules"]> = [];
+
+    if (hardenFounderControlRoomMainReview && reviewMatch) {
+      // The governance reconciler owns PR/review, CodeQL, force-push/deletion,
+      // strict-status freshness, and legacy pre-merge deployment gates.
+      // Required deployments are intentionally removed because FCR production
+      // release authority is exact-current-main/post-merge. Other known live
+      // security policy survives the topology split byte-for-byte.
+      const { data: existingReviewReadback } = await this.octokit.repos.getRepoRuleset({
+        owner,
+        repo,
+        ruleset_id: reviewMatch.id,
+      });
+      const existingReviewRules = Array.isArray(existingReviewReadback.rules)
+        ? existingReviewReadback.rules
+        : [];
+      const unsupportedUnowned = existingReviewRules
+        .map((rule) => String(rule.type ?? ""))
+        .filter((type) => type && !FCR_REVIEW_OWNED_RULE_TYPES.has(type) && !FCR_REVIEW_PRESERVABLE_RULE_TYPES.has(type));
+      if (unsupportedUnowned.length > 0) {
+        throw new Error(
+          `GitHubProvider: FCR review ruleset contains unowned rule types that cannot be safely preserved: ${unsupportedUnowned.sort().join(", ")}`,
+        );
+      }
+      preservedReviewRuleSnapshot = existingReviewRules
+        .filter((rule) => FCR_REVIEW_PRESERVABLE_RULE_TYPES.has(String(rule.type ?? "")))
+        .map((rule) => ({
+          type: String(rule.type ?? ""),
+          ...("parameters" in rule && rule.parameters != null ? { parameters: structuredClone(rule.parameters) } : {}),
+        }));
+      reviewRules.push(...(preservedReviewRuleSnapshot as RepoRule[]));
+    }
+
     const payload = {
       owner,
       repo,
@@ -503,7 +839,6 @@ export class GitHubProvider implements RepositoryProvider {
       rules: reviewRules,
     };
 
-    const { data: existing } = await this.octokit.repos.getRepoRulesets({ owner, repo, per_page: 100 });
     let freshnessComponent: NonNullable<RulesetResult["components"]>[number] | undefined;
     let reviewComponent: NonNullable<RulesetResult["components"]>[number] | undefined;
 
@@ -543,6 +878,11 @@ export class GitHubProvider implements RepositoryProvider {
         owner,
         repo,
         ruleset_id: freshnessData.id,
+      }).catch((error: unknown) => {
+        throw new Error(
+          `GitHubProvider: FCR strict-freshness ruleset ${freshnessName} (${freshnessData.id}) was mutated but readback failed; reconciliation required before review mutation`,
+          { cause: error },
+        );
       });
       const freshnessErrors = fcrMainFreshnessRulesetReadbackErrors(
         config,
@@ -563,9 +903,8 @@ export class GitHubProvider implements RepositoryProvider {
     }
 
     const applyReviewMembrane = async () => {
-      const match = existing.find((ruleset) => ruleset.name === config.name);
-      const { data } = match
-        ? await this.octokit.repos.updateRepoRuleset({ ...payload, ruleset_id: match.id })
+      const { data } = reviewMatch
+        ? await this.octokit.repos.updateRepoRuleset({ ...payload, ruleset_id: reviewMatch.id })
         : await this.octokit.repos.createRepoRuleset(payload);
 
       reviewComponent = {
@@ -581,7 +920,7 @@ export class GitHubProvider implements RepositoryProvider {
           repo,
           ruleset_id: data.id,
         });
-        const errors = fcrMainReviewRulesetReadbackErrors(config, readback);
+        const errors = fcrMainReviewRulesetReadbackErrors(config, readback, preservedReviewRuleSnapshot);
         if (errors.length > 0) {
           throw new Error(`GitHubProvider: FCR review ruleset ${data.id} read-back mismatch: ${errors.join("; ")}`);
         }
@@ -643,8 +982,8 @@ type RulesetReadback = {
 function fcrMainRulesetConfigErrors(config: RulesetConfig): string[] {
   const errors: string[] = [];
   if (!config.requirePullRequest) errors.push("pull requests must be required");
-  if (!Number.isInteger(config.requiredApprovingReviewCount) || config.requiredApprovingReviewCount < 1) {
-    errors.push("at least one approving review is required");
+  if (!Number.isInteger(config.requiredApprovingReviewCount) || config.requiredApprovingReviewCount < 0) {
+    errors.push("approving review count must be a non-negative integer");
   }
   const requiredChecks = config.requiredStatusCheckNames.map((name) => name.trim());
   if (requiredChecks.length === 0) {
@@ -700,7 +1039,26 @@ function observedStatusCheckNames(readback: RulesetReadback): string[] {
     .sort();
 }
 
-function fcrMainReviewRulesetReadbackErrors(config: RulesetConfig, value: unknown): string[] {
+function stableRuleJson(value: unknown): string {
+  const normalize = (input: unknown): unknown => {
+    if (Array.isArray(input)) return input.map(normalize);
+    if (input && typeof input === "object") {
+      return Object.fromEntries(
+        Object.entries(input as Record<string, unknown>)
+          .sort(([left], [right]) => left.localeCompare(right))
+          .map(([key, nested]) => [key, normalize(nested)]),
+      );
+    }
+    return input;
+  };
+  return JSON.stringify(normalize(value));
+}
+
+function fcrMainReviewRulesetReadbackErrors(
+  config: RulesetConfig,
+  value: unknown,
+  preservedRules: NonNullable<RulesetReadback["rules"]> = [],
+): string[] {
   const readback = (value && typeof value === "object" && !Array.isArray(value))
     ? value as RulesetReadback
     : {};
@@ -723,15 +1081,39 @@ function fcrMainReviewRulesetReadbackErrors(config: RulesetConfig, value: unknow
   const rules = Array.isArray(readback.rules) ? readback.rules : [];
   const pullRequest = rules.find((rule) => rule.type === "pull_request");
   const pullParameters = pullRequest?.parameters ?? {};
+  const requireNativeHumanReview = config.requiredApprovingReviewCount > 0;
   if (!pullRequest) errors.push("pull request rule is missing");
   if (pullParameters.required_approving_review_count !== config.requiredApprovingReviewCount) {
     errors.push("approving review count does not match requested policy");
   }
   if (pullParameters.dismiss_stale_reviews_on_push !== true) errors.push("stale approvals are not dismissed on push");
-  if (pullParameters.require_last_push_approval !== true) errors.push("last-push approval is not required");
+  if (pullParameters.require_code_owner_review !== requireNativeHumanReview) {
+    errors.push("Code Owner review requirement does not match the requested native-review phase");
+  }
+  if (pullParameters.require_last_push_approval !== requireNativeHumanReview) {
+    errors.push("last-push approval requirement does not match the requested native-review phase");
+  }
   if (pullParameters.required_review_thread_resolution !== true) errors.push("review-thread resolution is not required");
   if (rules.some((rule) => rule.type === "required_status_checks")) {
     errors.push("review membrane must not own bypassable required-status freshness");
+  }
+
+  const codeScanningRules = rules.filter((rule) => rule.type === "code_scanning");
+  if (codeScanningRules.length !== 1) {
+    errors.push("review membrane must contain exactly one CodeQL code-scanning rule");
+  } else {
+    const codeScanningTools = Array.isArray(codeScanningRules[0]?.parameters?.code_scanning_tools)
+      ? codeScanningRules[0].parameters.code_scanning_tools
+      : [];
+    const exactCodeQL = codeScanningTools.length === 1
+      && codeScanningTools[0]
+      && typeof codeScanningTools[0] === "object"
+      && (codeScanningTools[0] as { tool?: unknown }).tool === FCR_CODE_SCANNING_TOOL
+      && (codeScanningTools[0] as { security_alerts_threshold?: unknown }).security_alerts_threshold
+        === FCR_CODE_SCANNING_SECURITY_THRESHOLD
+      && (codeScanningTools[0] as { alerts_threshold?: unknown }).alerts_threshold
+        === FCR_CODE_SCANNING_ALERTS_THRESHOLD;
+    if (!exactCodeQL) errors.push("CodeQL code-scanning thresholds do not match the constitutional floor");
   }
 
   if (config.blockForcePushes && !rules.some((rule) => rule.type === "non_fast_forward")) {
@@ -739,6 +1121,30 @@ function fcrMainReviewRulesetReadbackErrors(config: RulesetConfig, value: unknow
   }
   if (config.blockDeletion && !rules.some((rule) => rule.type === "deletion")) {
     errors.push("deletion protection is missing");
+  }
+
+  for (const preserved of preservedRules) {
+    const preservedType = String(preserved.type ?? "");
+    const matches = rules.filter((rule) => rule.type === preservedType);
+    if (matches.length !== 1) {
+      errors.push(`preserved review rule ${preservedType} did not round-trip exactly once`);
+      continue;
+    }
+    if (stableRuleJson(matches[0]?.parameters ?? {}) !== stableRuleJson(preserved.parameters ?? {})) {
+      errors.push(`preserved review rule ${preservedType} parameters changed during reconciliation`);
+    }
+  }
+
+  const expectedRuleTypes = [
+    "pull_request",
+    "code_scanning",
+    ...(config.blockForcePushes ? ["non_fast_forward"] : []),
+    ...(config.blockDeletion ? ["deletion"] : []),
+    ...preservedRules.map((rule) => String(rule.type ?? "")).filter(Boolean),
+  ].sort();
+  const observedRuleTypes = rules.map((rule) => String(rule.type ?? "")).filter(Boolean).sort();
+  if (JSON.stringify(observedRuleTypes) !== JSON.stringify(expectedRuleTypes)) {
+    errors.push("review membrane contains unexpected or missing rule types");
   }
   return errors;
 }
