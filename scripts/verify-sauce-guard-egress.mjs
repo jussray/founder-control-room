@@ -42,7 +42,7 @@ function changedLines(diff) {
   return result;
 }
 
-function loggerTarget(expr) {
+function loggerTarget(expr, filename) {
   // Include constant bracket access such as console['table'] and split calls.
   let name, owner;
   if (ts.isPropertyAccessExpression(expr)) {
@@ -54,6 +54,10 @@ function loggerTarget(expr) {
     owner = expr.expression;
   } else {
     return null;
+  }
+  if (name === 'log' && owner.kind === ts.SyntaxKind.ThisKeyword
+    && filename.startsWith('src/controllers/')) {
+    return { fixedEventAllowed: true, controllerLevel: true };
   }
   if (ts.isIdentifier(owner)) {
     if (owner.text === 'console' && CONSOLE_OUTPUT_METHODS.has(name)) {
@@ -79,22 +83,26 @@ function inspectSource(filename, text, added) {
     /\.tsx$|\.jsx$/.test(filename) ? ts.ScriptKind.TSX : /\.tsx?$|\.mts$|\.cts$/.test(filename) ? ts.ScriptKind.TS : ts.ScriptKind.JS);
   const findings = [];
   function visit(node) {
-    const target = ts.isCallExpression(node) ? loggerTarget(node.expression) : null;
+    const target = ts.isCallExpression(node) ? loggerTarget(node.expression, filename) : null;
     if (target) {
       const from = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       const to = source.getLineAndCharacterOfPosition(node.getEnd()).line + 1;
       const affected = [...added.keys()].some(x => x >= from && x <= to);
       if (affected) {
-        const arg = node.arguments[0];
+        const [level, event] = node.arguments;
+        const arg = target.controllerLevel ? event : level;
+        const fixedLevel = !target.controllerLevel
+          || (level && ts.isStringLiteralLike(level) && ['info', 'warn', 'error'].includes(level.text));
         const safe = target.fixedEventAllowed
-          && node.arguments.length === 1
+          && fixedLevel
+          && node.arguments.length === (target.controllerLevel ? 2 : 1)
           && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
           && EVENT.test(arg.text);
         if (!safe) findings.push({ path: filename, line: from, reason: 'SAUCE_GUARD_DYNAMIC_LOG' });
       }
     }
     // Passing a sink directly as a callback exposes values supplied by the caller.
-    if (loggerTarget(node) && ts.isCallExpression(node.parent)
+    if (loggerTarget(node, filename) && ts.isCallExpression(node.parent)
       && node.parent.arguments.includes(node)) {
       const from = source.getLineAndCharacterOfPosition(node.getStart(source)).line + 1;
       const to = source.getLineAndCharacterOfPosition(node.getEnd()).line + 1;

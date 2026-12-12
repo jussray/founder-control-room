@@ -122,3 +122,20 @@ test('merge-group Sauce Guard uses the exact queue base and fails closed', () =>
   assert.ok(guard.includes('SAUCE_GUARD_BASE_SHA="$MERGE_GROUP_BASE_SHA"'));
   assert.ok(guard.includes('git merge-base --is-ancestor "$SAUCE_GUARD_BASE_SHA" "$EXPECTED_HEAD_SHA"'));
 });
+
+test('changed controller logs require a fixed level and event with no metadata', () => {
+  const file = 'src/controllers/fixture.ts';
+  const scan = source => scanAddedLines(
+    '+++ b/' + file + '\n@@ -1,0 +1,1 @@\n+' + source + '\n', { [file]: source });
+  assert.deepEqual(scan("this.log('info', 'CHECK_COMPLETE');"), []);
+  assert.deepEqual(scan("this['log']('warn', 'CHECK_RETRY');"), []);
+  for (const source of [
+    "this.log('error', message);",
+    "this['log']('error', 'CHECK_FAILED', { detail });",
+    "this.log(level, 'CHECK_FAILED');",
+  ]) assert.deepEqual(scan(source), [{ path: file, line: 1, reason: 'SAUCE_GUARD_DYNAMIC_LOG' }]);
+  assert.deepEqual(scanAddedLines(
+    '+++ b/' + file + '\n@@ -3,0 +3,1 @@\n+next();\n',
+    { [file]: "this.log('error', message);\n\nnext();" },
+  ), []);
+});
