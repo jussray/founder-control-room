@@ -11,9 +11,11 @@ const expectedServerNames = [
   'context7',
   'figma',
   'github',
+  'microsoft-learn',
   'playwright',
   'supabase',
 ];
+const expectedEditorServerNames = [...expectedServerNames, 'bright-data'].sort();
 const expectedCloudflareServerNames = [
   'cloudflare',
   'cloudflare-bindings',
@@ -26,6 +28,7 @@ const expectedRemoteUrls = {
   github: 'https://api.githubcopilot.com/mcp/',
   context7: 'https://mcp.context7.com/mcp',
   figma: 'https://mcp.figma.com/mcp',
+  'microsoft-learn': 'https://learn.microsoft.com/api/mcp',
   cloudflare: 'https://mcp.cloudflare.com/mcp',
   'cloudflare-docs': 'https://docs.mcp.cloudflare.com/mcp',
   'cloudflare-bindings': 'https://bindings.mcp.cloudflare.com/mcp',
@@ -35,7 +38,7 @@ const expectedRemoteUrls = {
 
 const expectedGithubToolsets =
   'repos,issues,pull_requests,actions,code_security,secret_protection';
-const expectedPlaywrightArgs = ['-y', '@playwright/mcp@latest'];
+const expectedPlaywrightArgs = ['-y', '@playwright/mcp@0.0.78', '--isolated', '--browser', 'chromium'];
 
 function fail(message) {
   throw new Error(`[verify:mcp] ${message}`);
@@ -53,10 +56,10 @@ function readJson(relativePath) {
   }
 }
 
-function validateServerSet(relativePath, servers) {
+function validateServerSet(relativePath, servers, expected = expectedServerNames) {
   assert(
-    JSON.stringify(Object.keys(servers ?? {}).sort()) === JSON.stringify(expectedServerNames),
-    `${relativePath} must contain exactly: ${expectedServerNames.join(', ')}`,
+    JSON.stringify(Object.keys(servers ?? {}).sort()) === JSON.stringify(expected),
+    `${relativePath} must contain exactly: ${expected.join(', ')}`,
   );
 }
 
@@ -78,6 +81,9 @@ function validateRemoteServers(relativePath, servers) {
     githubHeaders['X-MCP-Toolsets'] === expectedGithubToolsets,
     `${relativePath}:github toolsets drifted`,
   );
+  assert(githubHeaders['X-MCP-Lockdown'] === 'true', `${relativePath}:GitHub lockdown must remain enabled`);
+  assert(Object.keys(githubHeaders).every((key) => ['X-MCP-Toolsets', 'X-MCP-Lockdown'].includes(key)), `${relativePath}:unexpected GitHub header`);
+  assert(!servers['microsoft-learn'].headers && !servers['microsoft-learn'].env, `${relativePath}:Microsoft Learn must remain credential-free`);
   assert(!githubHeaders.Authorization, `${relativePath}:GitHub Authorization headers must not be committed`);
   assert(
     githubHeaders['X-MCP-Insiders'] !== 'true',
@@ -86,6 +92,16 @@ function validateRemoteServers(relativePath, servers) {
 
   assert(!servers.figma?.headers, `${relativePath}:figma must authenticate through the supported client`);
   assert(!servers.figma?.env, `${relativePath}:figma must not commit environment credentials`);
+}
+
+function validateEditorMetadata(config) {
+  const server = config.servers?.['bright-data'];
+  assert(server?.type === 'stdio' && server?.command === 'npx', 'Bright Data must remain an editor-only stdio connection');
+  assert(JSON.stringify(server.args) === JSON.stringify(['-y', '@brightdata/mcp']), 'Bright Data command drifted');
+  assert(JSON.stringify(Object.keys(server.env ?? {}).sort()) === JSON.stringify(['API_TOKEN', 'GROUPS']), 'Bright Data env allowlist drifted');
+  assert(server.env.API_TOKEN === '${input:brightdata_api_token}' && server.env.GROUPS === 'code', 'Bright Data must use runtime token prompt and code metadata only');
+  assert(Array.isArray(config.inputs) && config.inputs.length === 1 && config.inputs[0].id === 'brightdata_api_token' && config.inputs[0].type === 'promptString' && config.inputs[0].password === true && !('default' in config.inputs[0]), 'Bright Data password prompt must not contain a stored default');
+  assert(Object.keys(server).every((key) => ['type', 'command', 'args', 'env'].includes(key)), 'Bright Data contains unexpected configuration');
 }
 
 function validatePlaywright(relativePath, server, expectedType, requireTools) {
@@ -175,7 +191,7 @@ function validateSkillRouting(routing) {
 
   const routedServers = routing.servers ?? {};
   assert(
-    JSON.stringify(Object.keys(routedServers).sort()) === JSON.stringify(expectedServerNames),
+    JSON.stringify(Object.keys(routedServers).sort()) === JSON.stringify(expectedEditorServerNames),
     'MCP skill routing must cover every configured server exactly once',
   );
 
@@ -237,7 +253,8 @@ const windsurfServers = windsurfConfig.mcpServers;
 
 validateServerSet('.mcp.json', projectServers);
 validateServerSet('.mcp.example.json', exampleServers);
-validateServerSet('.vscode/mcp.json', vscodeServers);
+validateServerSet('.vscode/mcp.json', vscodeServers, expectedEditorServerNames);
+validateEditorMetadata(vscodeConfig);
 validateCloudflareServerSet('.cursor/mcp.json', cursorServers);
 validateCloudflareServerSet('config/agent-fleet/opencode.jsonc', openCodeServers);
 validateCloudflareServerSet('config/agent-fleet/windsurf-mcp_config.json', windsurfServers);
