@@ -595,7 +595,8 @@
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
         "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
-        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name.",
+        "`src/providers/GitHubProvider.ts` must retain the returned strict-freshness ruleset identity and original error cause when post-write readback rejects, without claiming verification or proceeding to review mutation; create and update regression tests cover this fail-closed path."
       ]
     },
     {
@@ -2423,6 +2424,12 @@
       "path": "src/lib/__tests__/trustedReviewWitnessCommand.contract.test.ts",
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
+      ]
+    },
+    {
+      "path": "src/providers/__tests__/githubProvider.fcrRulesetPartialFailure.test.ts",
+      "claims": [
+        "Regression coverage requires rejected post-write freshness readback to preserve the mutated component identity and stop before a review write, for both creation and update. Mock proof does not establish live provider state."
       ]
     }
   ]

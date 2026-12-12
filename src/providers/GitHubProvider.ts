@@ -878,6 +878,11 @@ export class GitHubProvider implements RepositoryProvider {
         owner,
         repo,
         ruleset_id: freshnessData.id,
+      }).catch((error: unknown) => {
+        throw new Error(
+          `GitHubProvider: FCR strict-freshness ruleset ${freshnessName} (${freshnessData.id}) was mutated but readback failed; reconciliation required before review mutation`,
+          { cause: error },
+        );
       });
       const freshnessErrors = fcrMainFreshnessRulesetReadbackErrors(
         config,
