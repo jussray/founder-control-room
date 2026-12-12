@@ -20,23 +20,31 @@ import { supabase } from '../lib/supabaseClient.js';
 import { BaseController } from '../controllers/base.js';
 import { CheckRunController } from '../controllers/CheckRunController.js';
 import { ChangeProposalController } from '../controllers/ChangeProposalController.js';
+import { ManifestController } from '../controllers/ManifestController.js';
+import { MergeIntentController } from '../controllers/MergeIntentController.js';
 import { MissionController } from '../controllers/MissionController.js';
 import { ProjectController } from '../controllers/ProjectController.js';
 import { ReleaseController } from '../controllers/ReleaseController.js';
 import { ProofGateController } from '../controllers/ProofGateController.js';
+import { StripeSyncWitnessController } from '../controllers/StripeSyncWitnessController.js';
+import { WorkflowRunEvidenceController } from '../controllers/WorkflowRunEvidenceController.js';
 import type { ReconcileReason, ReconcileResult } from '../reconciliation/types.js';
 
 const CONTROLLERS = new Map<string, BaseController>([
-  ['CheckRunController',        new CheckRunController()],
-  ['ChangeProposalController',  new ChangeProposalController()],
-  ['MissionController',         new MissionController()],
-  ['ProjectController',         new ProjectController()],
-  ['ReleaseController',         new ReleaseController()],
-  ['ProofGateController',       new ProofGateController()],
-  // ManifestController added in Milestone C
+  ["CheckRunController", new CheckRunController()],
+  ["ChangeProposalController", new ChangeProposalController()],
+  ["ManifestController", new ManifestController()],
+  ["MergeIntentController", new MergeIntentController()],
+  ["MissionController", new MissionController()],
+  ["ProjectController", new ProjectController()],
+  ["ReleaseController", new ReleaseController()],
+  ["ProofGateController", new ProofGateController()],
+  ["StripeSyncWitnessController", new StripeSyncWitnessController()],
+  ["WorkflowRunEvidenceController", new WorkflowRunEvidenceController()],
 ]);
 
 const MAX_ATTEMPTS = 5;
+
 let running = false;
 
 async function writeReconciliationRun(
@@ -45,7 +53,7 @@ async function writeReconciliationRun(
   startedAt: Date,
 ): Promise<void> {
   try {
-    await supabase.from('reconciliation_runs').insert({
+    await supabase.from("reconciliation_runs").insert({
       project_id: item.projectId,
       controller: item.controller,
       resource_id: item.resourceId,
@@ -86,7 +94,7 @@ async function abandonTerminally(
 ): Promise<void> {
   const finalMessage = `Terminal reconciliation failure after ${item.attemptCount + 1} attempt(s): ${message}`;
   await writeReconciliationRun(item, terminalResult(finalMessage), startedAt);
-  await abandonWork(item.id, item.sourceEventId, finalMessage);
+  await abandonWork(item.id, item.claimToken, item.sourceEventId, finalMessage);
 }
 
 export async function runReconcilerCycle(): Promise<void> {
@@ -122,13 +130,13 @@ export async function runReconcilerCycle(): Promise<void> {
               await abandonTerminally(item, retryMessage, startedAt);
             } else {
               await writeReconciliationRun(item, result, startedAt);
-              await failWork(item.id, retryMessage);
+              await failWork(item.id, item.claimToken, retryMessage);
             }
             return;
           }
 
           await writeReconciliationRun(item, result, startedAt);
-          await completeWork(item.id, item.sourceEventId);
+          await completeWork(item.id, item.claimToken, item.sourceEventId);
         } catch (err) {
           const message = err instanceof Error ? err.message : String(err);
 
@@ -147,7 +155,7 @@ export async function runReconcilerCycle(): Promise<void> {
               },
               startedAt,
             );
-            await failWork(item.id, message);
+            await failWork(item.id, item.claimToken, message);
           }
         }
       }),

@@ -1,0 +1,127 @@
+name: Codex Review Focused Repair (founder dispatch)
+
+on:
+  workflow_dispatch:
+    inputs:
+      pr_number:
+        description: Exact open same-repository PR number
+        required: true
+        type: string
+      review_id:
+        description: Provider Codex review ID
+        required: true
+        type: string
+      comment_id:
+        description: One inline review finding ID
+        required: true
+        type: string
+      expected_base:
+        description: Exact current main SHA
+        required: true
+        type: string
+      expected_head:
+        description: Exact reviewed PR head SHA
+        required: true
+        type: string
+  pull_request:
+    paths:
+      - '.github/workflows/codex-review-repair.yml'
+      - 'scripts/codex-review-repair.mjs'
+      - 'scripts/codex-review-repair.test.mjs'
+      - 'scripts/codex-review-intake.mjs'
+      - 'scripts/codex-review-intake.test.mjs'
+      - 'src/review/codexRepairProposal*.ts'
+      - 'src/review/codexRepairArtifact*.ts'
+      - 'src/http/routes/repositoryVerification.ts'
+      - 'src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts'
+      - 'src/http/routes/__tests__/codexReviewProposal.integration.test.ts'
+      - 'scripts/*codex_review_archive.py'
+      - 'scripts/codex_review_isolation.py'
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: codex-review-repair-${{ github.event_name }}-${{ inputs.expected_head || github.event.pull_request.head.sha }}-${{ inputs.comment_id || github.event.pull_request.number }}
+  cancel-in-progress: false
+
+env:
+  PR_NUMBER: ${{ inputs.pr_number }}
+  REVIEW_ID: ${{ inputs.review_id }}
+  COMMENT_ID: ${{ inputs.comment_id }}
+  EXPECTED_BASE: ${{ inputs.expected_base }}
+  EXPECTED_HEAD: ${{ inputs.expected_head }}
+
+jobs:
+  contract:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify exact candidate checkout
+        env:
+          CONTRACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CONTRACT_HEAD"
+      - run: node --test scripts/codex-review-repair.test.mjs scripts/codex-review-intake.test.mjs
+      - run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py
+      - run: npm ci --no-audit --no-fund
+      - run: npx --no-install vitest run src/review/codexRepairProposal.test.ts src/review/codexRepairArtifact.test.ts src/http/routes/__tests__/repositoryRepairReservation.integration.test.ts src/http/routes/__tests__/codexReviewProposal.integration.test.ts
+
+  isolation-proof:
+    # Synthetic diagnostic only. A candidate-owned proof cannot grant repair authority.
+    if: github.event_name == 'pull_request'
+    name: Codex synthetic isolation proof
+    runs-on: ubuntu-22.04
+    timeout-minutes: 3
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - name: Verify exact candidate checkout
+        env:
+          CONTRACT_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$CONTRACT_HEAD"
+      - name: Verify synthetic isolation without candidate execution
+        run: python3 -I -B scripts/codex_review_isolation.py
+
+  prepare:
+    if: >-
+      github.event_name == 'workflow_dispatch' &&
+      github.ref == 'refs/heads/main' &&
+      github.actor_id == '286642846' &&
+      github.run_attempt == '1'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Bind current finding without executing candidate
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/codex-review-repair.mjs prepare "$RUNNER_TEMP/subject.json"
+      - name: Record execution hold
+        run: |
+          set -euo pipefail
+          jq '. + {state:"CODEX_REPAIR_EXECUTION_HELD",repairExecuted:false,focusedRegressionVerified:false,artifactBytesVerified:false,councilApproved:false,executiveApproved:false,nextGate:"INDEPENDENT_ISOLATED_RUNNER_REQUIRED"}' "$RUNNER_TEMP/subject.json" > "$RUNNER_TEMP/repair-request.json"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: codex-review-repair-request-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/repair-request.json
+          if-no-files-found: error
+          retention-days: 7

@@ -1,3 +1,4 @@
+import { boundFounderRow } from './founderAuthFixture.js';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { mockGetUser, supabaseMock } = vi.hoisted(() => ({
@@ -26,12 +27,12 @@ function buildApp() {
 }
 
 function authSuccess() {
-  mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', email: FOUNDER_EMAIL } }, error: null });
+  mockGetUser.mockResolvedValue({ data: { user: { id: 'u1', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } }, error: null });
 }
 
 function founderUsersRow() {
   return {
-    select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }) }) }),
+    ...boundFounderRow(FOUNDER_EMAIL, 'u1'),
   };
 }
 
@@ -265,11 +266,24 @@ describe('POST /projects/:slug/connections/:connectionId/check', () => {
           update: (payload: Record<string, unknown>) => {
             updatePayload = payload;
             return {
-              eq: () => ({
-                select: () => ({
-                  single: () => Promise.resolve({ data: { id: 'conn-1', status: 'active', ...payload }, error: null }),
-                }),
-              }),
+              eq: (field: string, value: unknown) => {
+                expect(field).toBe('id');
+                expect(value).toBe('conn-1');
+                return {
+                  eq: (projectField: string, projectValue: unknown) => {
+                    expect(projectField).toBe('project_id');
+                    expect(projectValue).toBe('project-1');
+                    return {
+                      select: () => ({
+                        single: () => Promise.resolve({
+                          data: { id: 'conn-1', project_id: 'project-1', status: 'active', ...payload },
+                          error: null,
+                        }),
+                      }),
+                    };
+                  },
+                };
+              },
             };
           },
         };

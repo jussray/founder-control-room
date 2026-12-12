@@ -1,3 +1,5 @@
+> **Historical dependency record — FCR PR #58.** The original planning text below is retained for provenance, not a current implementation or authorization claim. The canonical book-to-social creation pipeline and artifact contract belong to [StoryEngine](https://github.com/jussray/StoryEngine/blob/d138b81b2f725250e7fcec3933af3d3fc175f2b1/story-engine/BOOK_TO_SOCIAL_GATE_NOTES.md); [Se'kret Bip](https://github.com/jussray/Sekret-Bip/blob/d7a1a0da8908b84b907b69b272f799ef424b035e/docs/integrations/PLAYGROUND_MODEL_API.md) owns its product setup and Circle privacy boundaries. FCR may track sanitized dependency status only. Current main's approval and deployment rules remain authoritative. No production integration, publishing, or credential access is asserted or authorized.
+
 # Story Engine Meta app tracking
 
 Story Engine is the Meta developer app container for Se'kret Bip's Facebook and Instagram social integration setup.

@@ -1,0 +1,129 @@
+name: Portfolio Design OS Contract
+
+on:
+  push:
+    branches:
+      - main
+      - agent/design-os-registry-refresh
+    paths:
+      - '.github/workflows/design-os-contract.yml'
+      - '.agents/skills/control-room-design-implementation/SKILL.md'
+      - 'src/design-os/**'
+      - 'src/http/routes/designOs.ts'
+      - 'src/http/routes/designOs.test.ts'
+      - 'src/http/server.ts'
+      - 'src/lib/fcrSkillRouter.ts'
+      - 'src/lib/__tests__/fcrSkillRouter.test.ts'
+      - 'public/control-room/index.html'
+      - 'public/control-room/design-commands.html'
+      - 'e2e/design-commands-proof.ts'
+      - 'scripts/verify-design-os-contract.mjs'
+      - 'docs/PORTFOLIO_DESIGN_OS.md'
+      - 'artifacts/truthmode/PORTFOLIO_DESIGN_OS_PROOF.md'
+      - 'vitest.design-os.config.ts'
+      - 'tsconfig.design-os.json'
+      - 'package.json'
+      - 'package-lock.json'
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: design-os-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  exact-head-design-os:
+    name: Exact-head Design OS proof
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+
+    steps:
+      - name: Checkout exact event head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          fetch-depth: 1
+
+      - name: Record exact head
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p logs
+          git rev-parse HEAD | tee logs/exact-head.txt
+          test "$(git rev-parse HEAD)" = "${{ github.event.pull_request.head.sha || github.sha }}"
+
+      - name: Set up Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify Portfolio Design OS contract
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run verify:design-os 2>&1 | tee logs/verify-design-os.log
+
+      - name: Typecheck Portfolio Design OS
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run typecheck:design-os 2>&1 | tee logs/typecheck-design-os.log
+
+      - name: Lint Portfolio Design OS
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run lint:design-os 2>&1 | tee logs/lint-design-os.log
+
+      - name: Verify design command skill routing
+        shell: bash
+        run: |
+          set -o pipefail
+          npx vitest run src/lib/__tests__/fcrSkillRouter.test.ts 2>&1 | tee logs/design-command-routing.log
+
+      - name: Install Playwright Chromium
+        run: npx playwright install --with-deps chromium
+
+      - name: Prove project Design Commands in Chromium
+        shell: bash
+        run: |
+          set -o pipefail
+          npx tsx e2e/design-commands-proof.ts 2>&1 | tee logs/design-commands-playwright.log
+
+      - name: Repository typecheck diagnostic
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run typecheck 2>&1 | tee logs/repository-typecheck-diagnostic.log
+
+      - name: Repository lint diagnostic
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run lint 2>&1 | tee logs/repository-lint-diagnostic.log
+
+      - name: Repository build diagnostic
+        continue-on-error: true
+        shell: bash
+        run: |
+          set -o pipefail
+          npm run build 2>&1 | tee logs/repository-build-diagnostic.log
+
+      - name: Upload Design OS proof logs
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: design-os-proof-${{ github.event.pull_request.head.sha || github.sha }}
+          path: logs/
+          if-no-files-found: error
+          retention-days: 14
