@@ -1,3 +1,5 @@
+# Historical synthetic fixture only: GitHub Models retired 2026-07-30.
+# Not an executable provider contract; see docs/AI_TOOLING.md.
 name: Founder Control Room synthetic proof review
 description: Reviews invented proof-gate evidence without granting authority or exposing managed-project data.
 model: openai/gpt-4.1

@@ -1,6 +1,6 @@
 # Founder Control Room
 
-> GitHub Models smoke verification is manual and synthetic only. See [AI tooling boundaries](docs/AI_TOOLING.md) for the unchanged MCP contract and deferred optional connectors.
+> GitHub Models was retired on July 30, 2026. Its retained manual status workflow fails closed without provider calls; replacement provider access is not configured or verified. See [AI tooling boundaries](docs/AI_TOOLING.md).
 
 The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
 

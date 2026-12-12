@@ -1,47 +1,19 @@
-name: GitHub Models synthetic smoke test
+name: GitHub Models retirement status
 
 on:
   workflow_dispatch:
 
-permissions:
-  contents: read
-  models: read
+permissions: {}
 
 jobs:
-  synthetic-smoke:
+  retired-provider:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 2
     steps:
-      - name: Call GitHub Models with synthetic input
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
+      - name: Report retired provider without credentials or network calls
         shell: bash
         run: |
           set -euo pipefail
-          if ! response="$(curl --fail --silent --max-time 30 \
-              -X POST \
-              -H "Accept: application/vnd.github+json" \
-              -H "Authorization: Bearer ${GITHUB_TOKEN}" \
-              -H "X-GitHub-Api-Version: 2026-03-10" \
-              -H "Content-Type: application/json" \
-              https://models.github.ai/inference/chat/completions \
-              -d '{"model":"openai/gpt-4.1","temperature":0,"max_tokens":20,"messages":[{"role":"system","content":"Return exactly MODEL_OK FOUNDER_CONTROL_ROOM."},{"role":"user","content":"This is a fixed synthetic connectivity test."}]}'
-          )"; then
-            echo '::error::MODEL_SMOKE_TRANSPORT_FAILED'
-            exit 1
-          fi
-          RESPONSE="$response" node --input-type=module - <<'NODE'
-          let parsed;
-          try {
-            parsed = JSON.parse(process.env.RESPONSE ?? '{}');
-          } catch {
-            console.error('::error::MODEL_SMOKE_INVALID_RESPONSE');
-            process.exit(1);
-          }
-          const content = parsed?.choices?.[0]?.message?.content;
-          if (typeof content !== 'string' || content.trim() !== 'MODEL_OK FOUNDER_CONTROL_ROOM') {
-            console.error('::error::MODEL_SMOKE_UNEXPECTED_RESULT');
-            process.exit(1);
-          }
-          console.log('[github-models] synthetic smoke test passed');
-          NODE
+          printf '%s\n' 'BLOCKED: GITHUB_MODELS_RETIRED' 'GitHub Models retired on 2026-07-30. No live model call was attempted.' >> "$GITHUB_STEP_SUMMARY"
+          echo '::error::GITHUB_MODELS_RETIRED: select a separately approved supported provider'
+          exit 1
