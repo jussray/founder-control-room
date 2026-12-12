@@ -107,6 +107,35 @@ class MatrixContractTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "unknown or self"):
             peer_checks(self.manifest, POLICY, self.root)
 
+    def test_invalid_peer_manifests_retain_sanitized_blocked_evidence(self):
+        from portfolio_matrix_contract import write_peer_evidence
+        path = self.root / "StoryEngine" / ".peer-dependencies.json"
+        evidence = self.root / "evidence" / "peers.json"
+        context = {"contract": "juss/portfolio-candidate-evidence@v1",
+                   "mode": "peers", "manifestSha256": "f" * 64,
+                   "validatorCommit": "a" * 40, "workflowRunId": "123"}
+        fixtures = (
+            None,
+            "[]",
+            '{"schema":"juss/peer-dependencies@v1","peers":[]}',
+            '{"private synthetic marker":0,"private synthetic marker":1}',
+            '{"schema":"juss/peer-dependencies@v1","peers":["private synthetic marker"]}',
+            "{broken",
+        )
+        for raw in fixtures:
+            with self.subTest(raw=raw):
+                path.unlink(missing_ok=True)
+                evidence.unlink(missing_ok=True)
+                if raw is not None:
+                    path.write_text(raw)
+                with self.assertRaisesRegex(ValueError, "PEER VALIDATION FAILED") as failure:
+                    write_peer_evidence(self.manifest, POLICY, self.root, context, evidence)
+                self.assertNotIn("private synthetic marker", str(failure.exception))
+                self.assertEqual(json.loads(evidence.read_text()), {
+                    **context, "status": "blocked",
+                    "reason": "PEER_VALIDATION_FAILED", "authorizesPromotion": False,
+                })
+
     def test_federation_has_private_boundary(self):
         self.assertFalse(federation_checks(self.manifest, self.root)["runtimeInteroperabilityTested"])
 

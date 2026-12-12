@@ -88,7 +88,8 @@ def peer_checks(manifest, policy, sources):
             summary.append({"key": key, "declaredPeers": 0, "manifestPresent": False})
             continue
         data = read_json(path)
-        if data.get("schema") != "juss/peer-dependencies@v1" or not isinstance(data.get("peers"), list):
+        if (not isinstance(data, dict) or data.get("schema") != "juss/peer-dependencies@v1"
+                or not isinstance(data.get("peers"), list)):
             raise ValueError("invalid peer manifest: " + key)
         if required and not data["peers"]:
             raise ValueError("empty required peer manifest: " + key)
@@ -127,6 +128,12 @@ def write_peer_evidence(manifest, policy, sources, context, destination):
                           "conflicts": exc.conflicts,
                           "authorizesPromotion": False}, destination)
         raise
+    except (OSError, ValueError, TypeError, KeyError):
+        # Never include raw parser errors, untrusted manifest content, or filesystem paths.
+        persist_evidence({**context, "status": "blocked",
+                          "reason": "PEER_VALIDATION_FAILED",
+                          "authorizesPromotion": False}, destination)
+        raise ValueError("PEER VALIDATION FAILED: peer evidence is absent or invalid") from None
     return details
 
 def federation_checks(manifest, sources):
