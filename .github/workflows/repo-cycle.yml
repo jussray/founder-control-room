@@ -122,7 +122,21 @@ jobs:
           ACTUAL_HEAD_SHA="$(git rev-parse HEAD)"
           printf 'local_head_sha=%s\n' "$ACTUAL_HEAD_SHA" >> "$GITHUB_OUTPUT"
           git check-ref-format "refs/heads/${TARGET_BRANCH}"
-          git fetch --no-tags origin "refs/heads/${TARGET_BRANCH}"
+          if ! git fetch --no-tags origin "refs/heads/${TARGET_BRANCH}"; then
+            if git ls-remote --exit-code --refs origin "refs/heads/${TARGET_BRANCH}" >/dev/null; then
+              classification=TARGET_REF_READBACK_FAILED
+            else
+              readback_status=$?
+              if [ "$readback_status" -eq 2 ]; then
+                classification=TARGET_REF_MISSING
+              else
+                classification=TARGET_REF_READBACK_FAILED
+              fi
+            fi
+            printf 'classification=%s\n' "$classification" >> "$GITHUB_OUTPUT"
+            echo "::error title=Target ref readback blocked::${classification}: ${TARGET_BRANCH}"
+            exit 1
+          fi
           TARGET_TIP_SHA="$(git rev-parse FETCH_HEAD)"
           printf 'target_tip_sha=%s\n' "$TARGET_TIP_SHA" >> "$GITHUB_OUTPUT"
           echo "Target branch:      ${TARGET_BRANCH}"
@@ -174,7 +188,21 @@ jobs:
           ACTUAL_HEAD_SHA="$(git rev-parse HEAD)"
           printf 'local_head_sha=%s\n' "$ACTUAL_HEAD_SHA" >> "$GITHUB_OUTPUT"
           git check-ref-format "refs/heads/${TARGET_BRANCH}"
-          git fetch --no-tags origin "refs/heads/${TARGET_BRANCH}"
+          if ! git fetch --no-tags origin "refs/heads/${TARGET_BRANCH}"; then
+            if git ls-remote --exit-code --refs origin "refs/heads/${TARGET_BRANCH}" >/dev/null; then
+              classification=TARGET_REF_READBACK_FAILED
+            else
+              readback_status=$?
+              if [ "$readback_status" -eq 2 ]; then
+                classification=TARGET_REF_MISSING
+              else
+                classification=TARGET_REF_READBACK_FAILED
+              fi
+            fi
+            printf 'classification=%s\n' "$classification" >> "$GITHUB_OUTPUT"
+            echo "::error title=Target ref readback blocked::${classification}: ${TARGET_BRANCH}"
+            exit 1
+          fi
           TARGET_TIP_SHA="$(git rev-parse FETCH_HEAD)"
           printf 'target_tip_sha=%s\n' "$TARGET_TIP_SHA" >> "$GITHUB_OUTPUT"
           echo "Target branch:      ${TARGET_BRANCH}"
@@ -223,6 +251,12 @@ jobs:
             STALE_DISPATCH|STALE_EXACT_HEAD)
               reverify=true
               blocker="Exact-head proof is historical. Read the live branch head and request fresh verification."
+              ;;
+            TARGET_REF_MISSING)
+              blocker="Target ref is absent. Confirm PR state and merge ancestry before treating this run as historical; do not retry the absent ref."
+              ;;
+            TARGET_REF_READBACK_FAILED)
+              blocker="Target ref readback failed or was inconsistent. Inspect provider access and retry only after a fresh authorized read."
               ;;
             CHECKOUT_HEAD_MISMATCH)
               blocker="Checked-out SHA differs from expected SHA."
