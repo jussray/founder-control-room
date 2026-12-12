@@ -4,8 +4,8 @@ on:
   workflow_dispatch:
     inputs:
       expected_sha:
-        description: Exact current-main commit expected to be live in production
-        required: true
+        description: Optional same-SHA pin; blank uses the immutable main dispatch commit
+        required: false
         type: string
 
 permissions:
@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-22.04
     timeout-minutes: 15
     env:
-      EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha }}
+      EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha || github.sha }}
     steps:
       - name: Check out exact trusted main
         uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262

@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 
 const scriptUrl = new URL('../scripts/cloudflare-build-verification-only.mjs', import.meta.url);
+const scriptPath = fileURLToPath(scriptUrl);
 const source = readFileSync(scriptUrl, 'utf8');
 
 const validEnv = {
@@ -22,7 +24,7 @@ test('Cloudflare verification-only lane cannot mutate Worker state', () => {
 });
 
 test('Cloudflare verification-only lane emits an exact-SHA receipt', () => {
-  const result = spawnSync(process.execPath, [scriptUrl], {
+  const result = spawnSync(process.execPath, [scriptPath], {
     env: validEnv,
     encoding: 'utf8',
   });
@@ -37,7 +39,7 @@ test('Cloudflare verification-only lane emits an exact-SHA receipt', () => {
 });
 
 test('Cloudflare verification-only lane fails outside Workers Builds', () => {
-  const result = spawnSync(process.execPath, [scriptUrl], {
+  const result = spawnSync(process.execPath, [scriptPath], {
     env: { ...validEnv, WORKERS_CI: '0' },
     encoding: 'utf8',
   });
