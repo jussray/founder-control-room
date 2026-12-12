@@ -84,6 +84,33 @@ jobs:
       - name: Exercise real producer bridge and consumer locally (not release proof)
         run: node --test scripts/portfolio_interface_candidate_v3/relay-contract.test.mjs
 
+  advisory-storyengine-source-contract:
+    name: Advisory real-source FCR StoryEngine directive and receipt
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: '24'
+      - name: Fetch pinned public StoryEngine comparison source
+        shell: bash
+        env:
+          GIT_TERMINAL_PROMPT: '0'
+        run: |
+          set -euo pipefail
+          mkdir -p advisory-sources
+          git init -q advisory-sources/story
+          git -C advisory-sources/story remote add origin https://github.com/jussray/StoryEngine.git
+          git -C advisory-sources/story fetch --no-tags --depth=1 --filter=blob:none origin 12fc6e832e8882bf5063ede5abb09c95d91e9b96
+          git -C advisory-sources/story checkout --detach FETCH_HEAD
+          test "$(git -C advisory-sources/story rev-parse HEAD)" = 12fc6e832e8882bf5063ede5abb09c95d91e9b96
+      - name: Run real directive and receipt modules in an isolated in-memory database
+        run: node --test scripts/portfolio_interface_candidate_v3/storyengine-contract.test.mjs
+
   exact-sources-and-peers:
     name: Exact SHAs, recovered ancestry and peer contract
     needs: manifest-preflight
