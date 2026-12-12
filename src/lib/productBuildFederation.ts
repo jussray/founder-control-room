@@ -238,11 +238,17 @@ async function readBoundedJson(response: { text(): Promise<string> }, label: str
 
 async function withDeadline<T>(timeoutMs: number, operation: (signal: AbortSignal) => Promise<T>): Promise<T> {
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new ProductBuildFederationError('PRODUCT_BUILD_DEADLINE_EXCEEDED', 'StoryEngine response deadline exceeded.'));
+    }, timeoutMs);
+  });
   try {
-    return await operation(controller.signal);
+    return await Promise.race([operation(controller.signal), deadline]);
   } finally {
-    clearTimeout(timer);
+    if (timer !== undefined) clearTimeout(timer);
   }
 }
 
@@ -255,24 +261,26 @@ async function fetchStoryEngineRuntimeIdentity(
   fetchImpl: FetchLike,
   timeoutMs: number,
 ): Promise<StoryEngineRuntimeIdentity> {
-  let response;
+  let parsed: StoryEngineRuntimeIdentity | null;
   try {
-    response = await withDeadline(timeoutMs, (signal) => fetchImpl(`${baseUrl}/runtime-identity`, {
-      method: 'GET',
-      headers: { Accept: 'application/json' },
-      signal,
-    }));
+    parsed = await withDeadline(timeoutMs, async (signal) => {
+      const response = await fetchImpl(`${baseUrl}/runtime-identity`, {
+        method: 'GET',
+        headers: { Accept: 'application/json' },
+        signal,
+      });
+      if (!response.ok) {
+        throw new ProductBuildFederationError(
+          'PRODUCT_BUILD_RUNTIME_UNAVAILABLE',
+          `StoryEngine runtime identity returned HTTP ${response.status}.`,
+        );
+      }
+      return runtimeIdentity(await readBoundedJson(response, 'StoryEngine runtime identity'));
+    });
   } catch (error) {
-    if (error instanceof ProductBuildFederationError) throw error;
+    if (error instanceof ProductBuildFederationError && error.code !== 'PRODUCT_BUILD_DEADLINE_EXCEEDED') throw error;
     throw new ProductBuildFederationError('PRODUCT_BUILD_RUNTIME_UNAVAILABLE', 'StoryEngine runtime identity could not be read.');
   }
-  if (!response.ok) {
-    throw new ProductBuildFederationError(
-      'PRODUCT_BUILD_RUNTIME_UNAVAILABLE',
-      `StoryEngine runtime identity returned HTTP ${response.status}.`,
-    );
-  }
-  const parsed = runtimeIdentity(await readBoundedJson(response, 'StoryEngine runtime identity'));
   if (!parsed) {
     throw new ProductBuildFederationError(
       'PRODUCT_BUILD_RUNTIME_IDENTITY_INVALID',
@@ -369,18 +377,25 @@ export async function dispatchStoryEngineProductBuildDirective(
   // capability choice, model quality, and earlier validation cannot bypass this gate.
   requireStoryEngineActionAuthorization(directive, options.actionAuthorization);
 
-  let response;
+  let response: { ok: boolean; status: number; payload: unknown };
   try {
-    response = await withDeadline(timeoutMs, (signal) => fetchImpl(`${baseUrl}/api/control-room/product-build/execute`, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        'X-API-Key': apiKey,
-      },
-      body: JSON.stringify(directive),
-      signal,
-    }));
+    response = await withDeadline(timeoutMs, async (signal) => {
+      const result = await fetchImpl(`${baseUrl}/api/control-room/product-build/execute`, {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'X-API-Key': apiKey,
+        },
+        body: JSON.stringify(directive),
+        signal,
+      });
+      const payload = result.status >= 500 ? null
+        : result.ok
+          ? await readBoundedJson(result, 'StoryEngine product-build response')
+          : await readBoundedJson(result, 'StoryEngine product-build response').catch(() => null);
+      return { ok: result.ok, status: result.status, payload };
+    });
   } catch {
     throw new ProductBuildFederationError(
       'PRODUCT_BUILD_EXECUTION_UNKNOWN',
@@ -397,8 +412,7 @@ export async function dispatchStoryEngineProductBuildDirective(
         true,
       );
     }
-    const body = await readBoundedJson(response, 'StoryEngine product-build response').catch(() => null);
-    const detail = record(body);
+    const detail = record(response.payload);
     throw new ProductBuildFederationError(
       'PRODUCT_BUILD_EXECUTION_REJECTED',
       text(detail?.error) || `StoryEngine rejected product-build execution with HTTP ${response.status}.`,
@@ -406,17 +420,7 @@ export async function dispatchStoryEngineProductBuildDirective(
     );
   }
 
-  let payload: JsonRecord | null;
-  try {
-    payload = record(await readBoundedJson(response, 'StoryEngine product-build response'));
-  } catch {
-    throw new ProductBuildFederationError(
-      'PRODUCT_BUILD_EXECUTION_UNKNOWN',
-      'StoryEngine returned an unreadable or invalid product-build response after dispatch; do not blind-retry without independent reconciliation.',
-      true,
-    );
-  }
-  const receipt = receiptFromUnknown(payload?.receipt);
+  const receipt = receiptFromUnknown(record(response.payload)?.receipt);
   if (!receipt) {
     throw new ProductBuildFederationError(
       'PRODUCT_BUILD_EXECUTION_UNKNOWN',

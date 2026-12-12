@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   createFounderControlDecision,
   type FounderControlProposalBinding,
@@ -314,6 +314,41 @@ describe('StoryEngine product-build federation', () => {
       mayHaveExecuted: true,
     });
     expect(calls).toBe(3);
+  });
+
+  it.each([1, 2, 3])('bounds a stalled response body on request %i', async (stalledRequest) => {
+    vi.useFakeTimers();
+    try {
+      const buildDirective = directive();
+      const signals: Array<AbortSignal | undefined> = [];
+      let calls = 0;
+      const fetchImpl = async (_url: string, init?: { signal?: AbortSignal }) => {
+        calls += 1;
+        signals.push(init?.signal);
+        if (calls === stalledRequest) {
+          return { ok: true, status: 200, text: () => new Promise<string>(() => {}) };
+        }
+        if (calls === 2) return response({ receipt: receiptFor(buildDirective.directiveHash) });
+        return response({
+          service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
+          persistence_contract: 'repo-local', started_at: STARTED_AT,
+        });
+      };
+      const result = dispatchStoryEngineProductBuildDirective(buildDirective, {
+        baseUrl: 'http://127.0.0.1:3901', apiKey: 'scoped-fcr-key',
+        actionAuthorization: actionAuthorization(buildDirective), fetchImpl, timeoutMs: 1000,
+      });
+      const assertion = expect(result).rejects.toMatchObject({
+        code: stalledRequest === 1 ? 'PRODUCT_BUILD_RUNTIME_UNAVAILABLE' : 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+        mayHaveExecuted: stalledRequest !== 1,
+      });
+      await vi.advanceTimersByTimeAsync(1001);
+      await assertion;
+      expect(calls).toBe(stalledRequest);
+      expect(signals[stalledRequest - 1]?.aborted).toBe(true);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 
   it('keeps explicit client rejection distinct from ambiguous execution', async () => {

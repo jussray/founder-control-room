@@ -18,7 +18,7 @@ const subjects = { fcr: FCR, story: STORY };
 const modules = [
   ['fcr', 'src/lib/founderControlDecision.ts', 'f7e67d9e6d2b75b66475f1533b180593fd7f663d'],
   ['fcr', 'src/lib/productBuildDirective.ts', '3b2b2239785ee7da72902a0a3cc7382db8760f7c'],
-  ['fcr', 'src/lib/productBuildFederation.ts', '58cdfce5f13ba3c1e18771cdabf04c7f70c35204'],
+  ['fcr', 'src/lib/productBuildFederation.ts', '9529a6520f36a8bb62dc9e8c46d56f528b3292bf'],
   ['fcr', 'src/ultrathink-core/governedActionAuthorization.ts', 'e0f1fe693c23596b6eb73c8c79207af34b7b70c1'],
   ['story', 'story-engine/lib/productBuildControl.js', '57cf874a6c725f0bfcc766b7d95988e667392cb3'],
   ['story', 'story-engine/lib/securityContext.js', '0a3e94e559b5d05da2f02456dfb2c7aa2dc06e59'],
