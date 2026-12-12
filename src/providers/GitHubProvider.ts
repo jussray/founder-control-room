@@ -936,6 +936,7 @@ export class GitHubProvider implements RepositoryProvider {
         : "";
       throw new Error(
         `GitHubProvider: FCR review membrane failed after verified strict-freshness ruleset ${freshnessComponent.name} (${freshnessComponent.id})${reviewMutation}: ${message}`,
+        { cause: error },
       );
     });
 
