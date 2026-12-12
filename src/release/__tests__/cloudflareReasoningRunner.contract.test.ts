@@ -8,7 +8,7 @@ const workflow = readFileSync(
 
 describe('Cloudflare reasoning Playwright runner contract', () => {
   it('pins the supported runner used by the other repository browser lanes', () => {
-    expect(workflow).toMatch(/verify-cloudflare-reasoning:\n    runs-on: ubuntu-22\.04\n/);
+    expect(workflow).toMatch(/^  verify-cloudflare-reasoning:\n(?:[ \t]*(?:#[^\n]*)?\n)*    runs-on: ubuntu-22\.04\n/m);
     expect(workflow).not.toContain('runs-on: ubuntu-latest');
   });
 
