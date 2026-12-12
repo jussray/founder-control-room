@@ -1,0 +1,68 @@
+"""Candidate-only schema and recovery checks. No release or runtime authority."""
+from pathlib import Path
+from jsonschema import Draft202012Validator
+from jsonschema.exceptions import SchemaError
+from source_binding import (
+    ContractError, REPOS, audit, committed_file, digest, exact_keys,
+    git, matches, need, strict_json,
+)
+
+DIALECT = 'https://json-schema.org/draft/2020-12/schema'
+
+
+def verify_schema(data, expected_digest):
+    need(digest(data) == expected_digest, 'Schema artifact digest mismatch')
+    document = strict_json(data)
+    need(isinstance(document, dict) and document.get('$schema') == DIALECT,
+         'Explicit supported JSON Schema dialect required')
+    # Candidate supports self-contained schemas only; reference resolution must
+    # never load an untrusted resource or silently substitute another schema.
+    pending = [document]
+    while pending:
+        node = pending.pop()
+        if isinstance(node, dict):
+            need(not ({'$ref', '$dynamicRef', '$recursiveRef', '$id', '$vocabulary'} & set(node)),
+                 'Schema references or custom vocabularies are unsupported')
+            if '$schema' in node:
+                need(node['$schema'] == DIALECT, 'Unsupported nested dialect')
+            pending.extend(node.values())
+        elif isinstance(node, list):
+            pending.extend(node)
+    try:
+        Draft202012Validator.check_schema(document)
+    except (SchemaError, RecursionError):
+        raise ContractError('Invalid JSON Schema artifact') from None
+
+
+def audit_with_schemas(manifest_bytes, sources, approved_anchors, required_recovery_ancestors):
+    need(exact_keys(required_recovery_ancestors, REPOS), 'Recovery policy must cover each repository')
+    result = audit(manifest_bytes, sources, approved_anchors)
+    manifest = strict_json(manifest_bytes)
+    schema_count = recovery_count = 0
+    for key in REPOS:
+        path = Path(sources) / key
+        sha = manifest['repositories'][key]['commit']
+        ancestors = required_recovery_ancestors[key]
+        need(isinstance(ancestors, list) and len(ancestors) <= 256 and
+             all(matches(r'[0-9a-f]{40}', item) for item in ancestors) and
+             len(set(ancestors)) == len(ancestors), 'Invalid required recovery ancestor list')
+        for ancestor in ancestors:
+            need(git(path, 'cat-file', '-t', ancestor).strip() == b'commit',
+                 'Recovery ancestor must be a commit')
+            git(path, 'merge-base', '--is-ancestor', ancestor, sha)
+            recovery_count += 1
+        interface = strict_json(committed_file(path, sha, 'interface.json'))
+        checked = set()
+        for operation in interface['operations']:
+            for field in ('requestSchemaSha256', 'responseSchemaSha256'):
+                fingerprint = operation[field]
+                if fingerprint in checked:
+                    continue
+                artifact = committed_file(path, sha, 'schemas/' + fingerprint + '.json')
+                verify_schema(artifact, fingerprint)
+                checked.add(fingerprint)
+        schema_count += len(checked)
+    return {**result, 'schema':'portfolio/offline-source-audit@v2',
+            'schemaArtifactsIndependentlyVerified':True,
+            'schemaArtifactsChecked':schema_count, 'recoveryAncestorsChecked':recovery_count,
+            'recoveryPolicyIndependentlyVerified':False}
