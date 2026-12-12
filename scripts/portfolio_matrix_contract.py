@@ -65,10 +65,20 @@ def checkout_checks(manifest, policy, sources):
                             policy.get("requiredRecoveryAncestors", {}).get(key, []))})
     return {"verified": checked}
 
+class PeerConflict(ValueError):
+    def __init__(self, conflicts):
+        self.conflicts = conflicts
+        super().__init__("\n".join(
+            "EXACT PEER CONFLICT: " + item["source"] + " expects " +
+            item["repository"] + "@" + item["expectedCommit"] +
+            " but selected " + item["selectedCommit"] for item in conflicts
+        ))
+
 def peer_checks(manifest, policy, sources):
     expected = {value["repository"].lower(): value["commit"]
                 for value in manifest["repositories"].values()}
     summary = []
+    conflicts = []
     for key in KEYS:
         path = sources / SOURCE_NAMES[key] / ".peer-dependencies.json"
         required = policy.get("peerManifestRequired", {}).get(key, False)
@@ -78,12 +88,17 @@ def peer_checks(manifest, policy, sources):
             summary.append({"key": key, "declaredPeers": 0, "manifestPresent": False})
             continue
         data = read_json(path)
-        if data.get("schema") != "juss/peer-dependencies@v1" or not isinstance(data.get("peers"), list):
+        if (not isinstance(data, dict) or data.get("schema") != "juss/peer-dependencies@v1"
+                or not isinstance(data.get("peers"), list)):
             raise ValueError("invalid peer manifest: " + key)
+        if required and not data["peers"]:
+            raise ValueError("empty required peer manifest: " + key)
         seen = set()
         for entry in data["peers"]:
-            peer_name = entry.get("repository", "").lower()
-            advertised = entry.get("expectedCommit", "")
+            if not isinstance(entry, dict) or not isinstance(entry.get("repository"), str) or not isinstance(entry.get("expectedCommit"), str):
+                raise ValueError("invalid peer entry: " + key)
+            peer_name = entry["repository"].lower()
+            advertised = entry["expectedCommit"]
             if peer_name in seen:
                 raise ValueError("duplicate peer entry in " + key)
             seen.add(peer_name)
@@ -92,10 +107,34 @@ def peer_checks(manifest, policy, sources):
             if not re.fullmatch(r"[0-9a-f]{7,40}", advertised):
                 raise ValueError("invalid expectedCommit in " + key)
             if not expected[peer_name].startswith(advertised):
-                raise ValueError("EXACT PEER CONFLICT: " + key + " expects " +
-                    peer_name + "@" + advertised + " but selected " + expected[peer_name])
+                conflicts.append({"source": key, "repository": peer_name,
+                    "expectedCommit": advertised, "selectedCommit": expected[peer_name]})
         summary.append({"key": key, "declaredPeers": len(seen), "manifestPresent": True})
+    if conflicts:
+        raise PeerConflict(conflicts)
     return {"peerConstraints": summary}
+
+def persist_evidence(evidence, destination):
+    if destination:
+        destination.parent.mkdir(parents=True, exist_ok=True)
+        destination.write_text(json.dumps(evidence, indent=2) + "\n")
+
+def write_peer_evidence(manifest, policy, sources, context, destination):
+    try:
+        details = peer_checks(manifest, policy, sources)
+    except PeerConflict as exc:
+        persist_evidence({**context, "status": "blocked",
+                          "reason": "EXACT_PEER_CONFLICT",
+                          "conflicts": exc.conflicts,
+                          "authorizesPromotion": False}, destination)
+        raise
+    except (OSError, ValueError, TypeError, KeyError):
+        # Never include raw parser errors, untrusted manifest content, or filesystem paths.
+        persist_evidence({**context, "status": "blocked",
+                          "reason": "PEER_VALIDATION_FAILED",
+                          "authorizesPromotion": False}, destination)
+        raise ValueError("PEER VALIDATION FAILED: peer evidence is absent or invalid") from None
+    return details
 
 def federation_checks(manifest, sources):
     result = []
@@ -133,20 +172,18 @@ def main():
         actual_coordinator = run_git(root, "rev-parse", "HEAD").stdout.strip()
         if actual_coordinator != expected_coordinator:
             raise ValueError("coordinator checkout changed")
+    context = {"contract": "juss/portfolio-candidate-evidence@v1",
+        "release": manifest["release"], "manifestSha256": digest,
+        "mode": args.mode, "workflowRunId": os.environ.get("GITHUB_RUN_ID"),
+        "validatorCommit": expected_coordinator}
     if args.mode == "sources":
         details = checkout_checks(manifest, policy, args.sources)
     elif args.mode == "peers":
-        details = peer_checks(manifest, policy, args.sources)
+        details = write_peer_evidence(manifest, policy, args.sources, context, args.evidence)
     else:
         details = federation_checks(manifest, args.sources)
-    evidence = {"contract": "juss/portfolio-candidate-evidence@v1",
-        "release": manifest["release"], "manifestSha256": digest,
-        "mode": args.mode, "status": "pass", "workflowRunId": os.environ.get("GITHUB_RUN_ID"),
-        "validatorCommit": expected_coordinator,
-        **details}
-    if args.evidence:
-        args.evidence.parent.mkdir(parents=True, exist_ok=True)
-        args.evidence.write_text(json.dumps(evidence, indent=2) + "\n")
+    evidence = {**context, "status": "pass", **details}
+    persist_evidence(evidence, args.evidence)
     print(json.dumps(evidence, indent=2))
 
 if __name__ == "__main__":
