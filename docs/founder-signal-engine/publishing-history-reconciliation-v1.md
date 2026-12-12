@@ -55,3 +55,7 @@ The Facebook and X readers also snapshot the server-owned binding before any asy
 ### Reconciliation input validation and repository-wide preflight
 
 Stored observations are validated again before matching: UTC windows, timestamps, identities, allowed states and reasons, page/record bounds, evidence references, and every fingerprint (including quarantined records). Unknown observations cannot contribute records. Only normalized scope fields are copied into reconciliation output. The candidate is capped at 100,000 aggregate record/conflict entries per reconciliation. A branch-only CI job also invokes the repository's existing locked-dependency build, lint, MCP-boundary verification and full test commands with no-skip validation. This is pre-review evidence; it does not replace the independent PR checks or authorize a merge/deploy.
+
+### Combined receipt inspection
+
+Inspect validates all stored observations against the current authorized scope list and their recorded coverage. It recomputes exact candidate counts, reports `ALL_SCANS_EXHAUSTED` only if every scan exhausted its reader, and reports `PARTIAL_OR_UNKNOWN` if any of several scans was partial or unknown. A single scan keeps its existing state. `observedRecords` counts scan-record occurrences, not unique provider posts; overlapping receipts can count the same record more than once. Legacy receipts without observations retain unknown record totals. Provider completeness and external sharing authority are not established by inspection.

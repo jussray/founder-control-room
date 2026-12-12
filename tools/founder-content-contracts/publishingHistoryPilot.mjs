@@ -253,5 +253,24 @@ export async function runHistoryPilotCli({args,env,fetchImpl,now}){
   const report=await store.read({owner:policy.owner,receiptId:input});
   const allowed=new Set(policy.authorizedScopes.map(s=>JSON.stringify([s.owner,s.provider,s.platform,s.account])));
   if(report.reconciliation.coverage.some(c=>!allowed.has(JSON.stringify([c.scope.owner,c.scope.provider,c.scope.platform,c.scope.account]))))throw Error('receipt unavailable');
-  return {status:'READBACK_LOCAL',receiptId:input,coverageCount:report.reconciliation.coverage.length,scanState:report.observations?.[0]?.state??'NOT_PROVIDER_SCAN',observedRecords:report.observations?.[0]?.records?.length??null,exactCandidateGroups:report.reconciliation.candidateGroups.length,nearCandidates:report.nearMatch.candidates.length,providerCompleteness:'UNKNOWN',authorizesPublication:false,authorizesDeletion:false};
+  const coverage=report.reconciliation.coverage;
+  let scanState='NOT_PROVIDER_SCAN', observedRecords=null, exactCandidateGroups=report.reconciliation.candidateGroups.length;
+  if(report.observations!==undefined){
+    const observations=report.observations;
+    const identity=s=>JSON.stringify([s?.owner,s?.provider,s?.platform,s?.account]);
+    if(!Array.isArray(observations)||!observations.length||observations.length!==coverage.length||
+      observations.some((scan,i)=>!allowed.has(identity(scan?.scope))||identity(scan?.scope)!==identity(coverage[i]?.scope)))throw Error('receipt unavailable');
+    let recomputed;
+    try{recomputed=reconcilePublishingHistory(observations);}catch{throw Error('receipt unavailable');}
+    const fields=['from','to','pages','state','reason','providerCompleteness'];
+    if(recomputed.coverage.some((c,i)=>fields.some(k=>c[k]!==coverage[i]?.[k])))throw Error('receipt unavailable');
+    scanState=observations.length===1?observations[0].state:
+      observations.every(scan=>scan.state==='EXHAUSTED')?'ALL_SCANS_EXHAUSTED':'PARTIAL_OR_UNKNOWN';
+    observedRecords=observations.reduce((total,scan)=>total+scan.records.length,0);
+    exactCandidateGroups=recomputed.candidateGroups.length;
+  }
+  return {status:'READBACK_LOCAL',receiptId:input,coverageCount:coverage.length,scanState,observedRecords,
+    observedRecordCountMeaning:observedRecords===null?'UNKNOWN':'SCAN_RECORD_OCCURRENCES_NOT_UNIQUE_POSTS',
+    exactCandidateGroups,nearCandidates:report.nearMatch.candidates.length,providerCompleteness:'UNKNOWN',
+    authorizesPublication:false,authorizesDeletion:false,authorizesExternalSharing:false};
 }
