@@ -55,6 +55,18 @@ class EvidenceGateTests(unittest.TestCase):
     def test_complete_receipts_do_not_grant_promotion(self):
         self.assertIn('"promotionAuthorized": false', self.run_gate())
 
+    def test_numeric_suite_pass_rejected(self):
+        self.files["storyengine-suite.json"]["passed"] = 1
+        with self.assertRaises(ValueError): self.run_gate()
+
+    def test_numeric_suite_runtime_claim_rejected(self):
+        self.files["chiefAi-suite.json"]["fullRuntimeCompatibilityProven"] = 0
+        with self.assertRaises(ValueError): self.run_gate()
+
+    def test_numeric_contract_run_id_rejected(self):
+        self.files["sources.json"]["workflowRunId"] = int(self.run_id)
+        with self.assertRaises(ValueError): self.run_gate()
+
     def test_missing_source_details(self):
         del self.files["sources.json"]["verified"]
         with self.assertRaises(ValueError): self.run_gate()

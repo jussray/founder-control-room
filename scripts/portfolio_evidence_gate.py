@@ -84,7 +84,9 @@ def main():
             "passed": True,
             "fullRuntimeCompatibilityProven": False,
         }
-        expect(receipt == expected, "invalid or stale test receipt for " + key)
+        expect(isinstance(receipt, dict) and receipt.get("passed") is True and
+               receipt.get("fullRuntimeCompatibilityProven") is False and receipt == expected,
+               "invalid or stale test receipt for " + key)
     for mode in ("sources", "peers", "federation"):
         receipt, _ = load_unique(args.evidence / (mode + ".json"))
         expect(isinstance(receipt, dict), "invalid contract receipt: " + mode)
@@ -95,7 +97,7 @@ def main():
         expect(receipt.get("release") == manifest["release"] and
             receipt.get("manifestSha256") == digest,
             "wrong release or digest: " + mode)
-        expect(str(receipt.get("workflowRunId")) == run_id, "wrong workflow run: " + mode)
+        expect(receipt.get("workflowRunId") == run_id, "wrong workflow run: " + mode)
         expect(receipt.get("validatorCommit") == head, "wrong validator head: " + mode)
         validate_contract_details(mode, receipt, manifest, policy)
     print(json.dumps({"manifestSha256": digest, "workflowRunId": run_id,
