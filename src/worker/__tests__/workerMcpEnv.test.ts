@@ -1,5 +1,6 @@
 import { it as test } from 'vitest';
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { workerMcpEnv } from '../workerMcpEnv.js';
 test('uses explicit worker bindings without ambient environment', () => {
   assert.deepEqual(workerMcpEnv({ MCP_GITHUB_URL: 'https://github.example/mcp', MCP_GITHUB_TOKEN: 'test-only', MCP_EXA_URL: 'https://exa.example/mcp' }), { NODE_ENV: 'production', MCP_GITHUB_URL: 'https://github.example/mcp', MCP_GITHUB_TOKEN: 'test-only', MCP_EXA_URL: 'https://exa.example/mcp' });
@@ -10,4 +11,12 @@ test('does not substitute unrelated or ambient credentials', () => {
 });
 test('retains only nonempty allowlisted string bindings', () => {
   assert.deepEqual(workerMcpEnv({ MCP_GITHUB_URL: 42, MCP_EXA_URL: ' https://exa.example/mcp ', MCP_REQUEST_TIMEOUT_MS: '5000' }), { NODE_ENV: 'production', MCP_EXA_URL: 'https://exa.example/mcp', MCP_REQUEST_TIMEOUT_MS: '5000' });
+});
+
+// Both scheduled MCP entrypoints must receive explicit Worker bindings.
+test('wires scoped bindings into both scheduled MCP discovery paths', () => {
+  const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
+  assert.match(source, /runExternalUseHourlyCycle\(new Date\(\), \(env as unknown as ControlRoomWorkerEnv\)\.FCR_EMAIL, workerMcpEnv\(env\)\)/);
+  assert.match(source, /runPublicCoverageWatchCycle\(new Date\(\), new McpHub\(undefined, workerMcpEnv\(env\)\)\)/);
+  assert.match(source, /import\('\.\.\/mcp\/hub\.js'\)/);
 });
