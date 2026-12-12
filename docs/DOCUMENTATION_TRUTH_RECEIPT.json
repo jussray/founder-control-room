@@ -545,7 +545,8 @@
         "`skills/urlfix/SKILL.md` must keep live-site repair evidence-bound: ownership and runtime identity are prerequisites to source mutation, external or unowned URLs remain observation-only, the same failing browser path must be rerun after a repair, and URLFIX itself never grants merge, deploy, provider-write, payment, publication, credential, or production-mutation authority.",
         "`skills/urlfix/SKILL.md` requires DNS-resolved public-address checks before every browser request (including redirects and sub-resources) and artifact hygiene: synthetic identities only, no persisted cookies, headers, bodies or private text, and BLOCKED when redaction cannot be verified. `scripts/external-site-snapshot.mjs` enforces the same destination guard in code and fails closed.",
         "`scripts/external-site-snapshot.mjs` walks the top-level redirect chain one hop at a time with redirect handling disabled, validating each Location (literal and DNS public-address checks) before navigating to the validated final URL. Sub-resource redirects and DNS rebinding between the check and the browser connection remain documented limitations, not covered guarantees.",
-        "Set-Cookie values from validated redirect hops are sent back to later validated hops on the same host during the walk, then carried into the ephemeral browser context; they are host-bound, never widened by Domain attributes, scoped to the response URL's directory when Path is absent (RFC 6265 default-path), path-matched only at '/' boundaries and sent longest path first, dropped when expired by Max-Age or Expires with Max-Age taking precedence, and never written to reports or artifacts."
+        "Set-Cookie values from validated redirect hops are sent back to later validated hops on the same host during the walk, then carried into the ephemeral browser context; they are host-bound, never widened by Domain attributes, scoped to the response URL's directory when Path is absent (RFC 6265 default-path), path-matched only at '/' boundaries and sent longest path first, dropped when expired by Max-Age or Expires with Max-Age taking precedence, and never written to reports or artifacts.",
+        "`skills/urlfix/SKILL.md` must retain active version 1.0.0 and classify the v0.2 proof contract as a subordinate candidate annex that never grants merge authority."
       ]
     },
     {
@@ -2384,6 +2385,36 @@
       "path": ".github/workflows/exact-sha-production-journeys.yml",
       "claims": [
         "`.github/workflows/exact-sha-production-journeys.yml` must default an omitted expected_sha to the immutable main dispatch commit and reject any explicit mismatch, stale checkout or live-main drift. The protected production environment, synthetic-only fixtures, canonical repository restriction and post-browser exact-main check remain required."
+      ]
+    },
+    {
+      "path": ".github/workflows/urlfix-candidate-proof.yml",
+      "claims": [
+        "`.github/workflows/urlfix-candidate-proof.yml` must bind synthetic proof to the exact candidate head and require separately supplied expected live source SHA before anonymous first-party observation, never promoting local evidence to production truth."
+      ]
+    },
+    {
+      "path": "scripts/urlfix-live-guard.mjs",
+      "claims": [
+        "`scripts/urlfix-live-guard.mjs` must restrict requests to fixed first-party HTTPS origins and read methods, reject unsafe DNS destinations, and block proof classification on runtime marker drift."
+      ]
+    },
+    {
+      "path": "package.json",
+      "claims": [
+        "`package.json` must run the URLFix contract and regression tests through verify:urlfix without removing preexisting test commands."
+      ]
+    },
+    {
+      "path": ".ai/skills/urlfix/SKILL.md",
+      "claims": [
+        "`.ai/skills/urlfix/SKILL.md` must point to active URLFIX 1.0.0 and treat the older merge-review annex as non-authorizing."
+      ]
+    },
+    {
+      "path": ".claude/skills/urlfix/SKILL.md",
+      "claims": [
+        "`.claude/skills/urlfix/SKILL.md` must require exact tuple-bound proof and treat its handoff as review-only."
       ]
     }
   ]

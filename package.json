@@ -80,7 +80,9 @@
     "verify:free-buffer-video": "node --test scripts/test_free_buffer_video.mjs",
     "buffer:preflight": "node tools/buffer/buffer-cli-preflight.mjs",
     "verify:buffer-cli": "node --test tools/buffer/buffer-cli-preflight.test.mjs",
-    "verify:asset-continuity": "node --test --test-isolation=none scripts/verify-asset-continuity.test.mjs && node scripts/verify-asset-continuity.mjs"
+    "verify:asset-continuity": "node --test --test-isolation=none scripts/verify-asset-continuity.test.mjs && node scripts/verify-asset-continuity.mjs",
+    "verify:urlfix": "node scripts/verify-urlfix-skill.mjs && node --test test/urlfix-live-guard.test.mjs && vitest run src/lib/__tests__/urlfix.test.ts",
+    "proof:urlfix": "npm run verify:urlfix && tsx e2e/urlfix-proof.ts"
   },
   "dependencies": {
     "@octokit/rest": "^21.0.2",
