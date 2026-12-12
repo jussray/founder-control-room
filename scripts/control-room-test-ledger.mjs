@@ -374,11 +374,14 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
     if (newest.status === 'completed' && newest.conclusion === 'success') return [];
     // GitHub may return only the newer state of the same run ID on a rerun.
     // A rerun pending before its first job must not vanish from the ledger.
-    const pendingRetry = Number.isSafeInteger(newest.run_attempt) && newest.run_attempt > 1 &&
-      ['queued', 'running'].includes(mapCheckState(newest));
-    const run = latestStartupFailure.get(key) ?? (pendingRetry ? newest : null);
-    if (!run) return [];
-    return [{
+    const failure = latestStartupFailure.get(key);
+    const pendingRecovery = ['queued', 'running'].includes(mapCheckState(newest)) &&
+      (failure || (Number.isSafeInteger(newest.run_attempt) && newest.run_attempt > 1));
+    // Preserve the failed attempt as history, while the newer pending run
+    // occupies the current lane and prevents premature terminal observation.
+    const selected = failure ? [failure] : [];
+    if (pendingRecovery) selected.push(newest);
+    return selected.map(run => ({
       id: String(run.id),
       name: `Workflow startup: ${run.name} (${run.event}, workflow ${run.workflow_id}, branch ${JSON.stringify(run.head_branch)})`,
       app: {slug: 'github-actions-workflow'},
@@ -389,7 +392,7 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
       started_at: run.created_at,
       completed_at: run.updated_at,
       details_url: `https://github.com/${repository}/actions/runs/${run.id}`,
-    }];
+    }));
   });
 }
 

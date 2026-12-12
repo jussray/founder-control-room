@@ -497,3 +497,45 @@ test('preserves startup failures on distinct branches of the same exact SHA', ()
   assert.equal(aggregateTestLedger(checks).counts.failed, 1);
   assert.equal(new Set(checks.map(row => row.name)).size, 2);
 });
+
+test('jobless startup failure retains history while a newer recovery is pending', () => {
+  const startup = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  for (const status of ['queued', 'in_progress']) {
+    for (const run_attempt of [1, 2]) {
+      const pending = {...startup, id: 11, status, conclusion: null, run_attempt};
+      for (const inputs of [[startup, pending], [pending, startup]]) {
+        const rows = workflowStartupFailureChecks(inputs, SHA, 'jussray/founder-control-room');
+        const current = selectLatestChecks(rows, SHA);
+        const history = selectCheckAttemptHistory(rows, SHA);
+        assert.equal(current.length, 1);
+        assert.equal(current[0].workflowRunId, '11');
+        assert.equal(current[0].state, status === 'queued' ? 'queued' : 'running');
+        assert.equal(history.length, 2);
+        assert.ok(history.some(row => row.workflowRunId === '10' && row.state === 'failed'));
+        assert.equal(history.find(row => row.workflowRunId === '11').workflowRunAttempt, run_attempt);
+      }
+    }
+  }
+});
+
+test('observer waits for jobless startup recovery before stabilizing', async () => {
+  const startup = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const pending = {...startup, id: 11, status: 'queued', conclusion: null};
+  const recovered = {...pending, status: 'completed', conclusion: 'success'};
+  let clock = 0, reads = 0;
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock, sleepImpl: async ms => { clock += ms; },
+    readRequiredRule: async () => null, writeLedgerImpl: () => {},
+    fetchRuns: async () => [check(), ...workflowStartupFailureChecks([startup, ++reads <= 3 ? pending : recovered], SHA, 'jussray/founder-control-room')],
+  });
+  assert.ok(reads >= 5, 'must observe recovery and a stable successor snapshot');
+  assert.equal(result.runner.observerState, 'stable');
+  assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '10' && row.state === 'failed'));
+  assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '11' && row.state === 'queued'));
+});
