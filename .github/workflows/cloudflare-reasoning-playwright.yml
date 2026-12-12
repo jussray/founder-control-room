@@ -25,7 +25,8 @@ env:
 
 jobs:
   verify-cloudflare-reasoning:
-    runs-on: ubuntu-latest
+    # Match the established CI/Playwright runner; avoid rolling-image apt feed drift.
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
     env:
       EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
