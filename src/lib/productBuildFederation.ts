@@ -406,7 +406,16 @@ export async function dispatchStoryEngineProductBuildDirective(
     );
   }
 
-  const payload = record(await readBoundedJson(response, 'StoryEngine product-build response'));
+  let payload: JsonRecord | null;
+  try {
+    payload = record(await readBoundedJson(response, 'StoryEngine product-build response'));
+  } catch {
+    throw new ProductBuildFederationError(
+      'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+      'StoryEngine returned an unreadable or invalid product-build response after dispatch; do not blind-retry without independent reconciliation.',
+      true,
+    );
+  }
   const receipt = receiptFromUnknown(payload?.receipt);
   if (!receipt) {
     throw new ProductBuildFederationError(
@@ -417,10 +426,13 @@ export async function dispatchStoryEngineProductBuildDirective(
   }
 
   const runtimeIdentityAfter = await fetchStoryEngineRuntimeIdentity(baseUrl, fetchImpl, timeoutMs).catch((error) => {
-    if (error instanceof ProductBuildFederationError) {
-      throw new ProductBuildFederationError('PRODUCT_BUILD_EXECUTION_UNKNOWN', error.message, true);
-    }
-    throw error;
+    throw new ProductBuildFederationError(
+      'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+      error instanceof ProductBuildFederationError
+        ? error.message
+        : 'StoryEngine runtime identity could not be read after dispatch; do not blind-retry without independent reconciliation.',
+      true,
+    );
   });
 
   return reconcileStoryEngineProductBuild({

@@ -265,6 +265,57 @@ describe('StoryEngine product-build federation', () => {
     } satisfies Partial<ProductBuildFederationError>);
   });
 
+  it.each([
+    { name: 'malformed JSON', read: async () => '{' },
+    { name: 'oversized response', read: async () => 'x'.repeat(64 * 1024 + 1) },
+    { name: 'body stream failure', read: async () => { throw new Error('synthetic stream failure'); } },
+  ])('marks $name after dispatch as ambiguous execution', async ({ read }) => {
+    const buildDirective = directive();
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls += 1;
+      if (calls === 1) return response({
+        service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
+        persistence_contract: 'repo-local', started_at: STARTED_AT,
+      });
+      return { ok: true, status: 200, text: read };
+    };
+    await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
+      baseUrl: 'http://127.0.0.1:3901',
+      apiKey: 'scoped-fcr-key',
+      actionAuthorization: actionAuthorization(buildDirective),
+      fetchImpl,
+    })).rejects.toMatchObject({
+      code: 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+      mayHaveExecuted: true,
+    });
+    expect(calls).toBe(2);
+  });
+
+  it('marks an unreadable post-dispatch runtime identity as ambiguous execution', async () => {
+    const buildDirective = directive();
+    let calls = 0;
+    const fetchImpl = async () => {
+      calls += 1;
+      if (calls === 1) return response({
+        service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
+        persistence_contract: 'repo-local', started_at: STARTED_AT,
+      });
+      if (calls === 2) return response({ receipt: receiptFor(buildDirective.directiveHash) });
+      return { ok: true, status: 200, text: async () => { throw new Error('synthetic read failure'); } };
+    };
+    await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
+      baseUrl: 'http://127.0.0.1:3901',
+      apiKey: 'scoped-fcr-key',
+      actionAuthorization: actionAuthorization(buildDirective),
+      fetchImpl,
+    })).rejects.toMatchObject({
+      code: 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+      mayHaveExecuted: true,
+    });
+    expect(calls).toBe(3);
+  });
+
   it('keeps explicit client rejection distinct from ambiguous execution', async () => {
     const buildDirective = directive();
     let call = 0;
