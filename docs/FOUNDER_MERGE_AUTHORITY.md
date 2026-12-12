@@ -295,3 +295,8 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 ### Gate 0 exact-base provider authority
 
 Gate 0 in `.github/workflows/ci.yml` is an additional exact-base evidence requirement for pull-request and merge-group Required Gate results. It requires the latest successful manual Cloudflare Worker Git Authority Audit against current `main`, a non-expired matching attempt artifact, and a valid provider-readback receipt. The final gate rechecks live-main identity; the receipt cannot replace native founder authorization, independently required checks, or production proof.
+
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.

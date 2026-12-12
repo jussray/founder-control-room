@@ -151,3 +151,8 @@ FCR readiness must independently observe the canonical main revision, its active
 The production browser identity signal uses the existing manual exact-main production witness on GitHub and rereads the canonical public proxy and API. PR browser jobs, ordinary green workflow conclusions and Cloudflare traffic evidence cannot replace the exact production witness.
 
 The critical-journeys check is separate from the public exact-version witness. Its protected manual workflow tests real synthetic founder/member sessions, reloads, a pre-seeded member project and logout on one exact production revision. The tracker reads only the run and job identity, not session or account data.
+
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.
