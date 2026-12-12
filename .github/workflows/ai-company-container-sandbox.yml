@@ -1,0 +1,61 @@
+name: AI Company Container Sandbox
+
+on:
+  pull_request:
+    paths:
+      - 'labs/ai-company/process-sandbox/**'
+      - 'src/founder-os-lab/**'
+      - 'test/founder-os-container-bridge.test.ts'
+      - 'vitest.founder-os-container-bridge.config.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/ai-company-container-sandbox.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ai-company-container-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+jobs:
+  verify-container-sandbox:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+    steps:
+      - name: Check out exact candidate head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.TARGET_SHA }}
+          fetch-depth: 1
+          persist-credentials: false
+
+      - name: Verify exact candidate head
+        run: |
+          actual_sha="$(git rev-parse HEAD)"
+          test "$actual_sha" = "$TARGET_SHA" || {
+            echo "Expected $TARGET_SHA but checked out $actual_sha" >&2
+            exit 1
+          }
+          echo "Verified exact candidate head: $actual_sha"
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+
+      - name: Install locked dependencies
+        run: npm ci
+
+      - name: Verify Docker engine
+        run: docker version
+
+      - name: Prove container sandbox
+        run: npm run verify:ai-company-container

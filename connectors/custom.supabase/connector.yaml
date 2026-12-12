@@ -1,0 +1,6 @@
+id: "custom.supabase"
+title: "Supabase"
+description: "Use Supabase projects through the hosted Supabase MCP server. Not yet registered, so no operation is available until the founder connects the account."
+include_in_prompt: false
+require_auth: true
+aliases: ["Supabase MCP"]

@@ -15,6 +15,8 @@ The Control Room MCP connection must never point at Se'kret Bip's Supabase proje
 
 The committed root `.mcp.json` remains credential-free. MCP hosts other than VS Code/Codespaces must configure Bright Data locally and keep the API token outside the repository. Bright Data Pro Mode and broad browser or web-data groups are intentionally disabled.
 
+The current-main Context7, Figma, general Cloudflare, and Cloudflare Bindings connections remain present. Their availability is not permission to mutate any resource; existing repository and provider authorization still applies.
+
 ## GitHub Models
 
 GitHub Models is not an MCP server. It is used for synthetic reasoning and proof-gate evaluation.
