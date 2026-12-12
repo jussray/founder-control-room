@@ -26,7 +26,7 @@ function fixture(t, overrides = {}) {
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   const bin = join(cwd, 'bin');
   mkdirSync(bin);
-  writeFileSync(join(bin, 'git'), '#!/bin/bash\ncase "$1 $2" in\n  "rev-parse HEAD") echo "$TEST_LOCAL_HEAD";;\n  "rev-parse FETCH_HEAD") echo "$TEST_TARGET_TIP";;\n  "check-ref-format "*) exit 0;;\n  "fetch --no-tags") [[ "$4" == "refs/heads/$TARGET_BRANCH" ]];;\n  *) exit 2;;\nesac\n', { mode: 0o755 });
+  writeFileSync(join(bin, 'git'), '#!/bin/bash\ncase "$1 $2" in\n  "rev-parse HEAD") echo "$TEST_LOCAL_HEAD";;\n  "rev-parse FETCH_HEAD") echo "$TEST_TARGET_TIP";;\n  "check-ref-format "*) exit 0;;\n  "fetch --no-tags") [[ "$4" == "refs/heads/$TARGET_BRANCH" ]] || exit 2; exit "${TEST_FETCH_STATUS:-0}";;\n  "ls-remote --exit-code") [[ "$5" == "refs/heads/$TARGET_BRANCH" ]] || exit 1; exit "${TEST_READBACK_STATUS:-0}";;\n  *) exit 2;;\nesac\n', { mode: 0o755 });
   const output = join(cwd, 'outputs');
   writeFileSync(output, '');
   const env = { ...process.env, PATH: `${bin}:${process.env.PATH}`, GITHUB_OUTPUT: output,
@@ -154,3 +154,19 @@ test('recovery dispatch is isolated, bounded and verify-only', () => {
   assert.match(job, /-F recovery_attempt=true/);
   assert.match(job, /repos\/\$GITHUB_REPOSITORY\/git\/ref\/heads\/main/);
 });
+
+for (const [status, classification] of [[2, 'TARGET_REF_MISSING'], [128, 'TARGET_REF_READBACK_FAILED'], [0, 'TARGET_REF_READBACK_FAILED']]) {
+  for (const final of [false, true]) {
+    test(`ref fetch failure ${status} is fail-closed (${final ? 'final' : 'initial'} guard)`, t => {
+      const f = fixture(t, { TEST_FETCH_STATUS: '128', TEST_READBACK_STATUS: String(status), CYCLE_OUTCOME: final ? 'success' : 'skipped' });
+      if (final) writeFileSync(join(f.cwd, 'repo-cycle-result.json'), JSON.stringify({ ok: true, merge_authorized: true }));
+      assert.equal(f.run(final ? 'Revalidate exact head after repository cycle' : guard).status, 1);
+      const outputs = f.outputs();
+      assert.equal(outputs.classification, classification);
+      assert.equal(f.run(receipt, final ? { FINAL_CLASSIFICATION: classification, FINAL_GUARD_OUTCOME: 'failure', FINAL_LOCAL_HEAD_SHA: outputs.local_head_sha } : { HEAD_CLASSIFICATION: classification, LOCAL_HEAD_SHA: outputs.local_head_sha }).status, final ? 1 : 0);
+      assertBlocked(f.result(), classification, false);
+      assert.equal(f.result().target_tip_sha, null);
+      assert.equal(f.result().reverify_request, null);
+    });
+  }
+}
