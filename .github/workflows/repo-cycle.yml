@@ -80,7 +80,7 @@ env:
 jobs:
   repo-cycle:
     name: ${{ inputs.operation || 'verify' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 45
     outputs:
       classification: ${{ steps.receipt.outputs.classification }}
