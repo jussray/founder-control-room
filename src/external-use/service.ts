@@ -832,7 +832,7 @@ export async function runExternalUseHourlyCycle(
 
     return { status: "sent", itemCount: items.length, newItemCount };
   } catch (error) {
-    const { error: failedReceiptError } = await supabase
+    const { data: failedReceipt, error: failedReceiptError } = await supabase
       .from("external_code_use_digest_runs")
       .update({
         status: "failed",
@@ -843,10 +843,13 @@ export async function runExternalUseHourlyCycle(
       })
       .eq("id", reservation.id)
       .eq("attempt_count", reservation.attemptCount)
-      .eq("status", "running");
+      .eq("status", "running")
+      .select("id")
+      .maybeSingle();
     if (failedReceiptError) {
       throw new Error(`external_use_failure_receipt_failed:${failedReceiptError.message}`);
     }
+    if (!failedReceipt) throw new Error("external_use_failure_receipt_missing_reservation");
     return { status: "failed" };
   }
 }

@@ -10,6 +10,14 @@ describe("hourly digest claim fencing", () => {
     expect(writes).toHaveLength(4);
     expect(fenced).toHaveLength(writes.length);
   });
+  it("does not report a failure receipt unless the fenced update matched a row", () => {
+    const failure = cycle.slice(cycle.lastIndexOf("} catch (error) {"));
+    expect(failure).toContain("const { data: failedReceipt, error: failedReceiptError }");
+    expect(failure).toMatch(/\.eq\("id", reservation\.id\)\s*\.eq\("attempt_count", reservation\.attemptCount\)\s*\.eq\("status", "running"\)\s*\.select\("id"\)\s*\.maybeSingle\(\)/);
+    expect(failure).toMatch(/if \(!failedReceipt\) throw new Error\("external_use_failure_receipt_missing_reservation"\);\s*return \{ status: "failed" \};/);
+    expect(failure).toContain("EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN");
+    expect(failure).toContain("external_use_failure_receipt_failed:");
+  });
   it("retains the attempt from the initial and reclaimed reservation", () => {
     expect(source).toContain("return { id, digestHour, attemptCount: 1 }");
     expect(source).toContain("attemptCount: nextAttempt");
