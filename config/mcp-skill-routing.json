@@ -70,18 +70,6 @@
         "control-room-design-implementation"
       ],
       "boundary": "Canonical design creation, inspection, and implementation handoff only. Figma cannot authorize code changes, migrations, integration, deployment, spending, or external action."
-    },
-    "microsoft-learn": {
-      "skills": [
-        "control-room-repo-contract"
-      ],
-      "boundary": "Public Microsoft documentation and code samples only; no private inputs, provider authority, or production proof."
-    },
-    "bright-data": {
-      "skills": [
-        "control-room-repo-contract"
-      ],
-      "boundary": "VS Code opt-in public package metadata only; code group and runtime password prompt; no private inputs, broad browsing, or release authority."
     }
   }
 }

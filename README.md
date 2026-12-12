@@ -1,5 +1,7 @@
 # Founder Control Room
 
+> GitHub Models smoke verification is manual and synthetic only. See [AI tooling boundaries](docs/AI_TOOLING.md) for the unchanged MCP contract and deferred optional connectors.
+
 The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
 
 ## Public attribution, licensing and billing

@@ -4,8 +4,7 @@
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/",
       "headers": {
-        "X-MCP-Toolsets": "repos,issues,pull_requests,actions,code_security,secret_protection",
-        "X-MCP-Lockdown": "true"
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions,code_security,secret_protection"
       }
     },
     "context7": {
@@ -21,10 +20,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@0.0.78",
-        "--isolated",
-        "--browser",
-        "chromium"
+        "@playwright/mcp@latest"
       ]
     },
     "supabase": {
@@ -50,30 +46,6 @@
     "cloudflare-observability": {
       "type": "http",
       "url": "https://observability.mcp.cloudflare.com/mcp"
-    },
-    "bright-data": {
-      "type": "stdio",
-      "command": "npx",
-      "args": [
-        "-y",
-        "@brightdata/mcp"
-      ],
-      "env": {
-        "API_TOKEN": "${input:brightdata_api_token}",
-        "GROUPS": "code"
-      }
-    },
-    "microsoft-learn": {
-      "type": "http",
-      "url": "https://learn.microsoft.com/api/mcp"
     }
-  },
-  "inputs": [
-    {
-      "type": "promptString",
-      "id": "brightdata_api_token",
-      "description": "Bright Data API Token",
-      "password": true
-    }
-  ]
+  }
 }

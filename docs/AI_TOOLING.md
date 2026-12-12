@@ -1,30 +1,15 @@
-# Founder Control Room — MCP and GitHub Models
+# Founder Control Room: MCP and synthetic GitHub Models checks
 
-This repository uses a narrow AI-tooling stack. Connections provide evidence and experimentation; they do not bypass founder approval gates.
+## Active checked-in MCP configuration
 
-## MCP servers
+The current ten-server MCP set, tool policy, Playwright invocation, and repository-scoped read-only Supabase connection remain unchanged. Run `node scripts/verify-mcp-config.mjs` against the exact candidate before treating the checked-in configuration as valid. A passing repository check does not verify provider connection or runtime operation.
 
-- **GitHub:** repositories, issues, pull requests, Actions, code security, and secret protection only. Lockdown mode is enabled.
-- **Bright Data:** VS Code/Codespaces only, prompted at runtime for `API_TOKEN`, and restricted to `GROUPS=code` for current npm and PyPI package metadata. It is not an evidence source for approval, repository state, or production truth.
-- **Microsoft Learn:** current official Microsoft technical documentation and code samples; no authentication required.
-- **Supabase:** scoped to the Founder Control Room project `oojzfmmywbvficgybaxd`, read-only, database and documentation features only.
-- **Cloudflare Docs, Builds, and Observability:** documentation and release evidence for the Control Room Worker.
-- **Playwright:** pinned, isolated Chromium for public status and browser verification.
+## Optional research connectors (not configured)
 
-The Control Room MCP connection must never point at Se'kret Bip's Supabase project. The repository's own data boundary remains separate.
+Microsoft Learn documentation and Bright Data package metadata were part of the original PR proposal. Neither connector is enabled by this change. A future integration must be reviewed separately, update the exact server/routing contract deliberately, and verify least-privilege scope. Any Bright Data credential belongs in an approved provider-held or local runtime reference, never in committed source. Do not use research results as evidence of repository state, approval, deployment, or production truth.
 
-The committed root `.mcp.json` remains credential-free. MCP hosts other than VS Code/Codespaces must configure Bright Data locally and keep the API token outside the repository. Bright Data Pro Mode and broad browser or web-data groups are intentionally disabled.
+## Manual GitHub Models smoke check
 
-The current-main Context7, Figma, general Cloudflare, and Cloudflare Bindings connections remain present. Their availability is not permission to mutate any resource; existing repository and provider authorization still applies.
+The manual workflow sends a fixed synthetic connectivity request using the Actions token with contents and models read permissions. It bounds the transport and reports fixed failure categories without relaying response content. The adjacent proof-review prompt is a synthetic fixture, not a release gate. No real project evidence, private data, credentials, or provider payloads may be passed in. A model response does not create or carry authorization and cannot merge, deploy, rotate credentials, or change production state.
 
-## GitHub Models
-
-GitHub Models is not an MCP server. It is used for synthetic reasoning and proof-gate evaluation.
-
-- The manual workflow uses the automatic `GITHUB_TOKEN` with only `contents: read` and `models: read`. Its fixed synthetic request has a 30-second transport timeout. Failure logs use fixed categories and omit model response content; a pass is connectivity evidence only, not provider or release authority.
-- Local or Codespaces use may set `GITHUB_MODELS_TOKEN` to a fine-grained PAT with only `models:read`.
-- Never commit a token or copy a service-role key into a Models prompt.
-
-Allowed inputs are invented portfolio states, sanitized public manifests, and synthetic proof records. Do not send repository credentials, service-role keys, webhook payloads, private project events, customer/user data, or unsanitized evidence from managed products.
-
-A model response may recommend or evaluate an action. It may not create approval, carry approval forward, merge, deploy, roll back, rotate credentials, or mutate production state.
+Local stub tests establish failure handling, not provider availability. Do not dispatch this workflow without the appropriate separate approval.

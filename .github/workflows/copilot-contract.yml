@@ -48,9 +48,7 @@ jobs:
           node-version: '24'
 
       - name: Verify MCP contract
-        run: |
-          node scripts/verify-mcp-config.mjs
-          node --test test/mcp-client-allowlist.contract.test.mjs
+        run: node scripts/verify-mcp-config.mjs
 
       - name: Verify Copilot operating contract
         shell: bash

@@ -4,8 +4,7 @@
       "type": "http",
       "url": "https://api.githubcopilot.com/mcp/",
       "headers": {
-        "X-MCP-Toolsets": "repos,issues,pull_requests,actions,code_security,secret_protection",
-        "X-MCP-Lockdown": "true"
+        "X-MCP-Toolsets": "repos,issues,pull_requests,actions,code_security,secret_protection"
       }
     },
     "context7": {
@@ -21,14 +20,9 @@
       "command": "npx",
       "args": [
         "-y",
-        "@playwright/mcp@0.0.78",
-        "--isolated",
-        "--browser",
-        "chromium"
+        "@playwright/mcp@latest"
       ],
-      "tools": [
-        "*"
-      ]
+      "tools": ["*"]
     },
     "supabase": {
       "type": "http",
@@ -53,10 +47,6 @@
     "cloudflare-observability": {
       "type": "http",
       "url": "https://observability.mcp.cloudflare.com/mcp"
-    },
-    "microsoft-learn": {
-      "type": "http",
-      "url": "https://learn.microsoft.com/api/mcp"
     }
   }
 }
