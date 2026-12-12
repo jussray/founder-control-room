@@ -1,5 +1,7 @@
 """Candidate-only schema and recovery checks. No release or runtime authority."""
 from pathlib import Path
+from urllib.parse import urlsplit
+import re
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
 from source_binding import (
@@ -8,6 +10,16 @@ from source_binding import (
 )
 
 DIALECT = 'https://json-schema.org/draft/2020-12/schema'
+
+
+def valid_root_identifier(value):
+    if not isinstance(value, str) or not re.fullmatch(r'https://[A-Za-z0-9.-]+(?::[0-9]+)?/[A-Za-z0-9._~/-]+', value):
+        return False
+    try:
+        parts = urlsplit(value)
+        return bool(parts.hostname) and (parts.port is None or 0 < parts.port <= 65535)
+    except ValueError:
+        return False
 
 
 def verify_schema(data, expected_digest):
@@ -21,8 +33,11 @@ def verify_schema(data, expected_digest):
     while pending:
         node = pending.pop()
         if isinstance(node, dict):
-            need(not ({'$ref', '$dynamicRef', '$recursiveRef', '$id', '$vocabulary'} & set(node)),
+            need(not ({'$ref', '$dynamicRef', '$recursiveRef', '$vocabulary'} & set(node)),
                  'Schema references or custom vocabularies are unsupported')
+            if '$id' in node:
+                need(node is document and valid_root_identifier(node['$id']),
+                     'Only inert absolute HTTPS root schema identifiers are supported')
             if '$schema' in node:
                 need(node['$schema'] == DIALECT, 'Unsupported nested dialect')
             pending.extend(node.values())

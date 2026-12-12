@@ -77,3 +77,25 @@ class SchemaBindingTests(unittest.TestCase):
 
     def test_missing_recovery_policy_rejected(self):
         with self.assertRaises(ContractError): self.run_audit({})
+
+    def test_accepts_inert_root_identifier_used_by_storyengine(self):
+        self.request = raw({'$schema':'https://json-schema.org/draft/2020-12/schema', '$id':'https://l99.local/schemas/shared_event_bus_schema.json', 'type':'object','additionalProperties':False})
+        self.install()
+        self.assertEqual(self.run_audit()['schemaArtifactsChecked'], 6)
+
+    def test_root_identifier_does_not_enable_external_resolution(self):
+        self.request = raw({'$schema':'https://json-schema.org/draft/2020-12/schema', '$id':'https://l99.local/schemas/shared_event_bus_schema.json', '$ref':'https://example.invalid/schema'})
+        self.install()
+        with self.assertRaises(ContractError): self.run_audit()
+
+    def test_nested_identifiers_still_rejected(self):
+        self.request = raw({'$schema':'https://json-schema.org/draft/2020-12/schema','type':'object','properties':{'id':{'$id':'https://example.invalid/schema','type':'string'}}})
+        self.install()
+        with self.assertRaises(ContractError): self.run_audit()
+
+    def test_unsafe_root_identifiers_rejected(self):
+        for identifier in ('relative.json','file:///etc/passwd','https://user:pass@example.invalid/schema','https://example.invalid/schema#fragment','https://example.invalid/schema?query=1','https://example.invalid:bad/schema','https://example.invalid/schema\n'):
+            with self.subTest(identifier=identifier):
+                self.request = raw({'$schema':'https://json-schema.org/draft/2020-12/schema','$id':identifier,'type':'object'})
+                self.install()
+                with self.assertRaises(ContractError): self.run_audit()
