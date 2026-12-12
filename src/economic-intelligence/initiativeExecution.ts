@@ -205,12 +205,14 @@ function asIsoDate(value: Date): string {
 
 function materializeReceipts(asOf: Date): InitiativeEvidenceReceipt[] {
   const observationDate = asIsoDate(asOf);
-  return johnstownAiCenterReceipts.map((receipt) => ({
-    ...receipt,
-    freshness: receipt.freshness === 'CURRENT' && observationDate > receipt.validThrough
-      ? 'STALE'
-      : receipt.freshness,
-  }));
+  return johnstownAiCenterReceipts
+    .filter((receipt) => receipt.observedAt <= observationDate)
+    .map((receipt) => ({
+      ...receipt,
+      freshness: receipt.freshness === 'CURRENT' && observationDate > receipt.validThrough
+        ? 'STALE'
+        : receipt.freshness,
+    }));
 }
 
 function materializeGates(
