@@ -2424,6 +2424,12 @@
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
       ]
+    },
+    {
+      "path": ".github/workflows/external-site-snapshot.yml",
+      "claims": [
+        "The manual snapshot workflow must keep explicit per-run opt-in and public-target validation, preserve independent run-tagged dispatches, and publish only when an attempted capture produced a report; a failed capture remains failed and canceled runs do not publish."
+      ]
     }
   ]
 }

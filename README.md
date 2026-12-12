@@ -1300,3 +1300,7 @@ Historical Lovable identifiers and source commits remain unverified provider can
 ## Trusted review-witness live ancestry (source reconciliation)
 
 The founder-only trusted-review command must bind the requested SHA to provider-observed live `main` and reject a candidate whose GitHub compare result is behind that live base or whose merge-base is not exactly live `main`. The PR base SHA remains diagnostic evidence, not authorization. This check grants no merge, deployment, or privileged execution authority; exact-head CI and founder-final review remain separate gates.
+
+### External site snapshot failure evidence (candidate)
+
+Manual public snapshot dispatches retain independent run-scoped tags rather than sharing a queue that can discard older pending runs. The existing explicit public-publication opt-in remains mandatory. If the capture step fails after writing its sanitized report, the workflow can publish that evidence without turning the capture green; canceled runs and missing reports publish nothing. This is source wiring, not confirmation of a hosted capture or publication.

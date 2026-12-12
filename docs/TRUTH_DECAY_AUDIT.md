@@ -948,3 +948,7 @@ Historical Lovable identifiers and source commits remain unverified provider can
 ### Trusted-review command: PR #808 exact-main ancestry reconciliation
 
 Source-level guard requires the candidate head to descend from provider-resolved current `main`: GitHub compare `behind_by` must be zero and `merge_base_commit.sha` must equal the exact live-main SHA. Historical PR base snapshots are not authority. This source change is not a production witness, check pass, merge approval, or deployment.
+
+## External snapshot dispatch and failure evidence (candidate)
+
+PR #907 retains current public-target validation, per-dispatch publication consent, and run-scoped orphan tags. The prior shared concurrency group could silently cancel queued dispatches. Failed captures may leave a sanitized report; publishing that report neither changes the failure outcome nor proves a successful capture. Cancelled captures and runs without a report do not publish. Historical StoryEngine notes remain in the predecessor branch history and are not evidence for the current release.

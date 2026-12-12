@@ -363,3 +363,16 @@ test('every snapshot browser context blocks service workers before public destin
     assert.match(options, /serviceWorkers:\s*'block'/, 'service workers can bypass request routing');
   }
 });
+
+test('snapshot dispatches preserve failed report evidence without loosening publication consent', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/external-site-snapshot.yml', import.meta.url), 'utf8');
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  assert.match(workflow, /publish_public_artifacts:[\s\S]+?default: false/);
+  assert.match(workflow, /needs: authorize-public-artifacts\s+if: \$\{\{ inputs\.publish_public_artifacts == true \}\}/);
+  assert.match(workflow, /name: Capture snapshot\s+id: capture/);
+  assert.match(workflow, /!cancelled\(\) && \(steps\.capture\.outcome == 'success' \|\| steps\.capture\.outcome == 'failure'\)/);
+  assert.doesNotMatch(workflow, /^\s*continue-on-error:/m);
+  assert.match(workflow, /Successful capture did not produce report\.json/);
+  assert.match(workflow, /if \[\[ "\$CAPTURE_OUTCOME" == failure \]\]; then\s+for report in "\$\{reports\[@\]\}"; do/);
+  assert.match(workflow, /tag\+="\-attempt\-\$\{GITHUB_RUN_ATTEMPT\}"/);
+});
