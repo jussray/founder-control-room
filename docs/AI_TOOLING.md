@@ -19,7 +19,7 @@ The committed root `.mcp.json` remains credential-free. MCP hosts other than VS 
 
 GitHub Models is not an MCP server. It is used for synthetic reasoning and proof-gate evaluation.
 
-- The manual workflow uses the automatic `GITHUB_TOKEN` with only `contents: read` and `models: read`.
+- The manual workflow uses the automatic `GITHUB_TOKEN` with only `contents: read` and `models: read`. Its fixed synthetic request has a 30-second transport timeout. Failure logs use fixed categories and omit model response content; a pass is connectivity evidence only, not provider or release authority.
 - Local or Codespaces use may set `GITHUB_MODELS_TOKEN` to a fine-grained PAT with only `models:read`.
 - Never commit a token or copy a service-role key into a Models prompt.
 
