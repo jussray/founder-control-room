@@ -172,6 +172,25 @@ describe("GitHubProvider FCR composite ruleset partial-failure receipts", () => 
     expect(mockUpdateRepoRuleset).not.toHaveBeenCalled();
   });
 
+  it("preserves the original review readback error after both component writes", async () => {
+    const failure = new Error("review readback transport failed");
+    mockGetRepoRuleset.mockResolvedValueOnce({ data: freshnessReadback() });
+    mockGetRepoRuleset.mockRejectedValueOnce(failure);
+
+    let thrown: unknown;
+    try {
+      await buildProvider().applyBranchRuleset("founder-control-room", config);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).cause).toBe(failure);
+    expect((thrown as Error).message).toContain("mutated review ruleset protect-main (1)");
+    expect(mockCreateRepoRuleset).toHaveBeenCalledTimes(2);
+    expect(mockGetRepoRuleset.mock.calls.map((call) => call[0].ruleset_id)).toEqual([2, 1]);
+  });
+
   it("does not claim a review mutation when the review write itself fails", async () => {
     mockCreateRepoRuleset.mockImplementation(async (payload: { name: string; enforcement: string }) => {
       if (payload.name.endsWith("[strict freshness]")) {
