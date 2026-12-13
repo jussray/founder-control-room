@@ -2424,6 +2424,12 @@
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
       ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must keep only the supported required secret registry as an active Wrangler configuration key; optional feature names must remain in the comment-only optional metadata block and be restored solely by repository validators through `scripts/worker-optional-secret-metadata.mjs`. Malformed metadata fails closed, duplicate names and required/optional overlap remain rejected, and optional names never become boot requirements or public values. Source metadata cannot prove provisioned secrets, provider authorization, or a deployed Worker."
+      ]
     }
   ]
 }
