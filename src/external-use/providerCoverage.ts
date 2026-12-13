@@ -15,8 +15,14 @@ export function inspectSearchCoverage(result: unknown): Coverage {
     if (depth > 6) { coverage.partial = true; continue; }
     if (typeof value === "string") {
       const text = value.trim();
-      if (!text.startsWith("{") && !text.startsWith("[")) continue;
       if (text.length > 1_000_000) { coverage.partial = true; continue; }
+      if (!text.startsWith("{") && !text.startsWith("[")) {
+        // The text-result extractor accepts explicit URL fields. Count these
+        // conservatively alongside named lists, without interpreting prose flags.
+        namedResultCount += (text.match(/^\s*URL\s*:\s*https?:\/\/[^\s<>"']+/gim) ?? []).length;
+        if (namedResultCount > 100) coverage.partial = true;
+        continue;
+      }
       try { pending.push({ value: JSON.parse(text), depth: depth + 1, fromArray }); }
       catch { coverage.partial = true; }
       continue;
