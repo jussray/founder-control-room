@@ -2448,6 +2448,27 @@
       "claims": [
         "`.github/workflows/playwright.yml` must record the candidate SHA and explicitly mark production browser proof DEFERRED (not passed) in the normal PR/main-push job summary. The protected production witness must remain restricted to a successful approved manual Deploy on main, and only a matching deployed exact-SHA browser result can establish production proof. A deferred or skipped witness grants no release or deployment authority."
       ]
+    },
+    {
+      "path": "config/portfolio-commercial-architecture.json",
+      "claims": [
+        "`config/portfolio-commercial-architecture.json` must keep the introductory paid month a sandbox-only eligibility description, with no live checkout authorization and categorical exclusion of Juss Beautiful Hair physical products and payment accounts.",
+        "The company policy must deny separately governed family products; no family merchant verification is established."
+      ]
+    },
+    {
+      "path": "src/lib/introductoryPaidMonth.ts",
+      "claims": [
+        "`src/lib/introductoryPaidMonth.ts` must reject unverified product, payer or Stripe identities, prevent cross-brand or JBH account donation, and never authorize a live charge, checkout, recurring billing or merchant mutation.",
+        "The policy must deny Se’kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/introductoryPaidMonth.test.ts",
+      "claims": [
+        "`src/lib/__tests__/introductoryPaidMonth.test.ts` must verify fail-closed offer eligibility and the JBH carve-out, without substituting unit tests for real Stripe receipts.",
+        "Regression cases must preserve the family merchant boundary and reject spoofed product identities."
+      ]
     }
   ]
 }
