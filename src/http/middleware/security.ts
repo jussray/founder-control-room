@@ -29,7 +29,6 @@
 
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { FounderRequest } from './requireFounder.js';
 
 const IS_PRODUCTION = process.env['NODE_ENV'] === 'production';
 
