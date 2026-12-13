@@ -1,0 +1,464 @@
+[
+  {
+    "repo": "founder-control-room",
+    "observed_run_sha_prefix": "48181579",
+    "status": "skipped",
+    "proposed_required_workflows": [
+      "Portfolio Project Adapter Freshness"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "Sekret-Bip",
+    "observed_run_sha_prefix": "87d563bb",
+    "status": "pass",
+    "proposed_required_workflows": [
+      "Production Smoke",
+      "Control Room Test Ledger"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "StoryEngine",
+    "observed_run_sha_prefix": "d2f84e5b",
+    "status": "skipped",
+    "proposed_required_workflows": [
+      "Control Room Test Ledger",
+      "Agent Contract v1"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "JussPay",
+    "observed_run_sha_prefix": "28de1a58",
+    "status": "pass",
+    "proposed_required_workflows": [
+      "Verify JussPay"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "chief-ai-machine",
+    "observed_run_sha_prefix": "fedf9c4d",
+    "status": "pass",
+    "proposed_required_workflows": [
+      "Chief AI Control Room Contracts",
+      "Control Room Test Ledger",
+      "ProofMode Production Playwright"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "promptos",
+    "observed_run_sha_prefix": "840592cc",
+    "status": "fail",
+    "proposed_required_workflows": [
+      "PromptOS Provider Configuration Readiness",
+      "Deployment Candidate Contract",
+      "PromptOS Pages Authority Proof"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "solcontinuity",
+    "observed_run_sha_prefix": "00f350d2",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "jussbeautifulhair-site",
+    "observed_run_sha_prefix": "42b96e02",
+    "status": "fail",
+    "proposed_required_workflows": [
+      "Checkout Payment Truth Exact-Head Gate",
+      "Paid Order Reconciliation Exact-Head Gate",
+      "Checkout Redirect Exact-Head Gate",
+      "Public Vendor Privacy Exact-Head Gate",
+      "Quality Gate"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "jbh-private",
+    "observed_run_sha_prefix": "51e7440c",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "THINK-TANK",
+    "observed_run_sha_prefix": "aca38a26",
+    "status": "fail",
+    "proposed_required_workflows": [
+      "Think Tank Access Boundary (read-only)",
+      "Playwright proof"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "sync-party-game",
+    "observed_run_sha_prefix": "1906a2a2",
+    "status": "fail",
+    "proposed_required_workflows": [
+      "Merge Review"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "Sekret-Bip-Parents",
+    "observed_run_sha_prefix": "d0a166b5",
+    "status": "pass",
+    "proposed_required_workflows": [
+      "Parent Portal checks",
+      "Parent entry checks"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "Sekret-Bip-Bridge",
+    "observed_run_sha_prefix": "84348b55",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "jussbeautifulhair1",
+    "observed_run_sha_prefix": "0d4205eb",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "untold-stories-storefront",
+    "observed_run_sha_prefix": "77928cc8",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "jussray",
+    "observed_run_sha_prefix": "5e1caaf4",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "alexa-commerce-engine-",
+    "observed_run_sha_prefix": "d9113816",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "truth-compass",
+    "observed_run_sha_prefix": "05dbf18b",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Living-Truth",
+    "observed_run_sha_prefix": "62f71e89",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Entitled",
+    "observed_run_sha_prefix": "16832368",
+    "status": "fail",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "jussray-bip-and-seek",
+    "observed_run_sha_prefix": "c3c8777f",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "demo-repository",
+    "observed_run_sha_prefix": "56061ab7",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "truth-weaver",
+    "observed_run_sha_prefix": "2bf6cd8a",
+    "status": "pass",
+    "proposed_required_workflows": [
+      "verify",
+      "Agent Contract v1"
+    ],
+    "release_authorized": false
+  },
+  {
+    "repo": "SleepWealth-Agent",
+    "observed_run_sha_prefix": "15341fb5",
+    "status": "skipped",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Bip-Jr",
+    "observed_run_sha_prefix": "1a78cce1",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "sekret-bip-companions",
+    "observed_run_sha_prefix": "c9d8bc86",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Sweats",
+    "observed_run_sha_prefix": "7b80955d",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Ayure",
+    "observed_run_sha_prefix": "29ca777c",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "juss-protect-me",
+    "observed_run_sha_prefix": "6c49bc67",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "juss-protect-me-2",
+    "observed_run_sha_prefix": "b36983cc",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "exact-match-engine-",
+    "observed_run_sha_prefix": null,
+    "status": "none",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "exact-match-engine",
+    "observed_run_sha_prefix": "0152f682",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "SolWealth-Meteora-",
+    "observed_run_sha_prefix": "60619876",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "ULTRATHINK-",
+    "observed_run_sha_prefix": "751236e5",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "sync-playtest",
+    "observed_run_sha_prefix": "27b6dc35",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "water-truth",
+    "observed_run_sha_prefix": "e4eeea6b",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "juss-content-engine-",
+    "observed_run_sha_prefix": "dc3abae9",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Loveable-Sync",
+    "observed_run_sha_prefix": "ab5622ed",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Chat-Sync",
+    "observed_run_sha_prefix": "d0ab0988",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "make-video-",
+    "observed_run_sha_prefix": "59406f5c",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "make-image",
+    "observed_run_sha_prefix": "ec56aca2",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Sekret-Bip-Gov",
+    "observed_run_sha_prefix": "33268179",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "signal-loop",
+    "observed_run_sha_prefix": "932b417a",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Council-Bus",
+    "observed_run_sha_prefix": "c05c0089",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "LUMORA",
+    "observed_run_sha_prefix": "84d1d556",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "chatQuest",
+    "observed_run_sha_prefix": "607a5dbc",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "jungle-jinx",
+    "observed_run_sha_prefix": "240208df",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "ULTRATHINK-COUNCIL",
+    "observed_run_sha_prefix": "7dec070f",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "sideshift-Juss-bridge-",
+    "observed_run_sha_prefix": "e19aeda7",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "Bleeding-Ink",
+    "observed_run_sha_prefix": "fcd14453",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "LAST-LAUGH-CITY-OF-DREAMS",
+    "observed_run_sha_prefix": null,
+    "status": "none",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "steel-city",
+    "observed_run_sha_prefix": "819fcf31",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "ImInYoCity",
+    "observed_run_sha_prefix": "886d3787",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "ProofPrint",
+    "observed_run_sha_prefix": "32d82b28",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "visual-makeover",
+    "observed_run_sha_prefix": "fc7d9d59",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "sarissa",
+    "observed_run_sha_prefix": "fc2da723",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "aegis",
+    "observed_run_sha_prefix": "6bad824d",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "medusa",
+    "observed_run_sha_prefix": "6a35ea63",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "moodboard-to-mockup-magic",
+    "observed_run_sha_prefix": null,
+    "status": "none",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "juss-co-ai-studio",
+    "observed_run_sha_prefix": "e98dece7",
+    "status": "pass",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  },
+  {
+    "repo": "fastlane",
+    "observed_run_sha_prefix": null,
+    "status": "none",
+    "proposed_required_workflows": [],
+    "release_authorized": false
+  }
+]

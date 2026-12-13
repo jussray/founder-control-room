@@ -6,6 +6,7 @@
  * Returns the persisted row id for outbox linkage.
  */
 
+import { isDeepStrictEqual } from 'node:util';
 import { supabase } from '../lib/supabaseClient.js';
 import type { ProviderKind } from '../reconciliation/types.js';
 
@@ -77,17 +78,22 @@ function operationalError(value: string): string {
 export async function persistProviderEvent(
   event: RawProviderEvent,
 ): Promise<InboxResult> {
+  // Compare retries against the exact persisted JSON envelope, not just the
+  // provider delivery identifier. Snapshot before the first asynchronous read.
+  const envelope = {
+    provider: event.provider,
+    project_id: event.projectId,
+    provider_event_id: event.providerEventId,
+    event_type: event.eventType,
+    resource_type: event.resourceType,
+    resource_id: event.resourceId,
+    payload: JSON.parse(JSON.stringify(event.payload)) as Record<string, unknown>,
+  };
   const { data, error } = await supabase
     .from('provider_events')
     .upsert(
       {
-        provider: event.provider,
-        project_id: event.projectId,
-        provider_event_id: event.providerEventId,
-        event_type: event.eventType,
-        resource_type: event.resourceType,
-        resource_id: event.resourceId,
-        payload: event.payload,
+        ...envelope,
         received_at: new Date().toISOString(),
         processing_status: 'pending',
         attempt_count: 0,
@@ -107,9 +113,9 @@ export async function persistProviderEvent(
     if (error.code === 'PGRST116') {
       const { data: existing, error: existingError } = await supabase
         .from('provider_events')
-        .select('id')
-        .eq('provider', event.provider)
-        .eq('provider_event_id', event.providerEventId)
+        .select('id,provider,project_id,provider_event_id,event_type,resource_type,resource_id,payload')
+        .eq('provider', envelope.provider)
+        .eq('provider_event_id', envelope.provider_event_id)
         .maybeSingle();
 
       if (existingError) {
@@ -118,10 +124,12 @@ export async function persistProviderEvent(
         );
       }
 
-      return {
-        id: requiredRowId(existing, 'Failed to resolve duplicate provider event'),
-        isDuplicate: true,
-      };
+      const id = requiredRowId(existing, 'Failed to resolve duplicate provider event');
+      const stored = existing as Record<string, unknown>;
+      if (Object.entries(envelope).some(([key, value]) => !isDeepStrictEqual(stored[key], value))) {
+        throw new Error('conflicting provider delivery identity');
+      }
+      return { id, isDuplicate: true };
     }
     throw new Error(`Failed to persist provider event: ${error.message}`);
   }

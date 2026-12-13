@@ -16,19 +16,41 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: cloudflare-reasoning-playwright-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
 jobs:
   verify-cloudflare-reasoning:
-    runs-on: ubuntu-latest
+    # Match the established CI/Playwright runner; avoid rolling-image apt feed drift.
+    runs-on: ubuntu-22.04
     timeout-minutes: 15
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
     steps:
       - name: Check out current PR head
-        uses: actions/checkout@v4
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify exact head
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_HEAD_SHA"
+          printf 'Verified exact head: %s\n' "$actual"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
-          node-version: '22'
+          node-version: '24'
           cache: npm
 
       - name: Install repository dependencies
@@ -48,9 +70,6 @@ jobs:
       - name: Lint
         run: npm run lint
 
-      - name: Install Playwright without changing the lockfile
-        run: npm install --no-save --package-lock=false @playwright/test@1.61.1
-
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
 
@@ -65,9 +84,9 @@ jobs:
 
       - name: Upload Playwright report
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: cloudflare-reasoning-playwright-report
+          name: cloudflare-reasoning-playwright-${{ env.EXPECTED_HEAD_SHA }}
           path: playwright-report/
           if-no-files-found: ignore
           retention-days: 7

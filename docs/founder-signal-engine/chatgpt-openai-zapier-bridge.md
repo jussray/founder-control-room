@@ -1,89 +1,64 @@
 # ChatGPT → OpenAI Developers → Zapier Bridge
 
-## Founder intent
+## Purpose
 
-ChatGPT does not currently have a native Zapier connector in this environment. For the Founder Signal Engine, ChatGPT and any approved agent without a native Zapier connector must use the existing `@OpenAI Developers` credential path to call a preconfigured Zapier bridge.
+Document the operating path for ChatGPT and any approved agent that does not have a native Zapier connector in the current environment.
 
-The canonical key reference is:
+## Current operating reality
+
+- Claude may have a direct Zapier connector in some environments.
+- ChatGPT does not currently have a directly invokable Zapier connector here.
+- The existing OpenAI Platform connection named `zapier-founder-signal-engine` is the approved bridge for the Founder Signal Engine workflow.
+- The raw API key must never appear in GitHub, HubSpot, Founder Control Room, logs, screenshots, prompts, or chat-visible documentation.
+
+## ChatGPT path
 
 ```text
-zapier-founder-signal-engine
-```
-
-The raw key must never be copied into chat, GitHub, HubSpot, Buffer, screenshots, logs, or Founder Control Room evidence.
-
-## Canonical path
-
-```text
-ChatGPT or approved agent
-→ @OpenAI Developers secure key reference
-→ preconfigured authenticated bridge request
-→ named Founder Signal Engine Zapier workflow
-→ OpenAI 5W1H step
-→ Buffer review/schedule/publish route
+ChatGPT
+→ @OpenAI Developers / OpenAI Platform connector
+→ existing `zapier-founder-signal-engine` key reference
+→ preconfigured Zapier OpenAI connection
+→ Founder Signal Engine Zap
+→ OpenAI 5W1H
+→ Buffer review queue or approved publish action
 → HubSpot deal-associated task or note
 → Founder Control Room evidence
 ```
 
-## What the key does
+## Agent rule
 
-The existing OpenAI key is the authenticated credential used by this ChatGPT fallback path and by the OpenAI action inside the configured Zapier workflow.
+When an approved agent has a native Zapier connector, use that connector for Zap inspection, run history, step repair, testing, and controlled execution.
 
-It does **not** expose the raw secret to the acting agent. The agent calls the approved bridge or tool surface; the provider-held connection supplies the credential.
+When an approved agent does not have a native Zapier connector:
 
-## What must already exist
+1. Discover whether an OpenAI Developers, OpenAI Platform, automation, browser-control, MCP, or equivalent bridge is available.
+2. Use the existing `zapier-founder-signal-engine` key reference through the secure provider-held Zapier/OpenAI connection.
+3. Never create or rotate another key unless Ray explicitly requests it.
+4. Never ask Ray to paste the raw key into chat, GitHub, HubSpot, or evidence records.
+5. Treat the key reference as the OpenAI execution bridge for the preconfigured Zapier workflow.
+6. Do not claim direct Zapier control unless the environment exposes a control surface that can inspect or operate the Zap.
+7. If direct control is unavailable, continue the proof loop through observable artifacts: GitHub trigger, Zapier run ID, OpenAI 5W1H output, Buffer artifact, HubSpot association, and Founder Control Room record.
 
-A key reference by itself is not an HTTP endpoint. The ChatGPT fallback works only when the Founder Signal Engine has a preconfigured callable bridge, such as an authenticated Zapier webhook, Zapier API action, MCP action, or equivalent provider-held control surface.
+## Important distinction
 
-Required configuration:
-
-```text
-Bridge identifier or endpoint: provider-held, not committed
-Named Zap: Founder Signal Engine
-OpenAI connection: zapier-founder-signal-engine
-Audit destination: Founder Control Room
-Founder approval gate: required for publish/send, CRM writes outside prior scope, credential changes, billing, or destructive actions
-```
-
-## Agent decision rule
-
-1. Discover a native Zapier connector first.
-2. When a native Zapier connector exists, use it within its declared scope.
-3. When no native Zapier connector exists but the approved ChatGPT bridge exists, call the bridge through `@OpenAI Developers` using the existing secure key reference.
-4. When neither exists, record the blocked control path and provide the exact manual Zapier step. Do not create or rotate another key merely because the connector is absent.
-
-## Allowed fallback actions
-
-With the named bridge, steering grant, audit path, and required approval receipt, an approved agent may:
-
-- trigger or test the named Founder Signal Engine Zap;
-- submit verified GitHub evidence and the source SHA;
-- request the OpenAI 5W1H output;
-- request review-first Buffer routing;
-- request HubSpot logging associated with deal `337185466050`;
-- retrieve and record run identifiers and statuses.
-
-## Separate approval gates
-
-The bridge does not grant blanket authority. Exact founder approval remains required for:
-
-- publishing or sending external content;
-- enabling blind auto-publishing;
-- changing credentials, keys, provider connections, or billing;
-- CRM mutations not already explicitly approved;
-- deleting Zaps, runs, drafts, CRM records, or evidence.
+The existing key reference is the approved ChatGPT bridge into the OpenAI step used by Zapier. It is not permission to expose the secret, alter billing, widen workflow scope, publish blindly, or mutate CRM without the required approval gate.
 
 ## Day 3 proof target
 
-For Se’kret Bip PR #599 and merge commit `f4573d360a8fea99b301f33a2a21192525725f7b`, a full pass still requires:
+For PR `jussray/Sekret-Bip#599` and merge commit `f4573d360a8fea99b301f33a2a21192525725f7b`, collect:
 
-1. matching Zapier run ID and status;
-2. complete OpenAI 5W1H output and send decision;
-3. Buffer draft, queued, scheduled, or published artifact;
-4. HubSpot task or note associated with the Founder Signal Engine deal;
-5. Founder Control Room evidence linking every artifact to the source SHA;
-6. no raw credential in retained evidence.
+- Zapier run ID and status;
+- OpenAI 5W1H output and send decision;
+- Buffer draft, queue, schedule, or publish result;
+- targeted channels;
+- HubSpot task or note associated with deal `337185466050`;
+- Founder Control Room evidence link;
+- confirmation that no raw secret appears anywhere.
 
-## Truth boundary
+## Product Design boundary
 
-Do not claim the bridge exists, ran, or passed merely because the key exists. The key is the credential path. The configured bridge is the callable path. The Zapier run is the execution proof.
+Product Design may create or review social graphics, launch visuals, carousels, banners, screenshots, and landing-page presentation once the 5W1H output is available. Product Design evidence does not prove the Zap ran, the OpenAI key worked, Buffer accepted content, or HubSpot logged the result.
+
+## Rollback
+
+Disable the affected Zap or provider-held connection, remove unsafe queued content before publication, preserve the evidence trail, and restore the last verified workflow version. Never delete founder evidence merely to make a failed run look clean.

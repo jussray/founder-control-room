@@ -1,5 +1,8 @@
+import { prepareCodexCouncilInput } from '../../review/codexRepairArtifact.js';
+import { buildCodexProposal, parseCodexFindingSubject } from '../../review/codexRepairProposal.js';
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { Router, type Request, type Response } from "express";
+import { rateLimit } from "express-rate-limit";
 import { supabase } from "../../lib/supabaseClient.js";
 import { providerForProject } from "../../providers/providerFactory.js";
 import {
@@ -17,6 +20,8 @@ import {
 import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
 
 export const repositoryVerificationRouter = Router();
+// A shared process-local budget runs before founder authorization or provider reads.
+const codexReviewRateLimit = rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: true, legacyHeaders: false, message: { error: 'codex_review_rate_limited' } });
 
 async function loadProject(slug: string): Promise<RegisteredProjectRow | null> {
   const { data, error } = await supabase
@@ -128,118 +133,206 @@ repositoryVerificationRouter.post(
         });
       }
 
-      const requestedIds = Array.isArray(req.body?.findingIds)
-        ? req.body.findingIds.filter(
-            (id: unknown): id is string => typeof id === "string",
-          )
-        : null;
+      const userId = req.founder?.userId;
+      if (!userId) return res.status(403).json({ error: "founder_identity_required" });
 
-      let query = supabase
-        .from("repository_findings")
-        .select("id,fingerprint,title,detail,suggested_action,severity,mission_id")
-        .eq("project_id", project.id)
-        .eq("status", "open")
-        .is("mission_id", null);
-      if (requestedIds && requestedIds.length > 0) {
-        query = query.in("id", requestedIds);
+      const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+      const input: unknown = req.body?.findingIds;
+      let requestedIds: string[] | null = null;
+      if (input !== undefined) {
+        if (!Array.isArray(input) || input.length < 1 || input.length > 100
+          || !input.every((id: unknown) => typeof id === "string" && uuid.test(id))) {
+          return res.status(400).json({ error: "invalid_repair_finding_ids" });
+        }
+        requestedIds = input.map((id: string) => id.toLowerCase());
+        if (new Set(requestedIds).size !== requestedIds.length) {
+          return res.status(400).json({ error: "duplicate_repair_finding_ids" });
+        }
       }
 
-      const { data: findings, error: findingError } = await query;
-      if (findingError) throw new Error(findingError.message);
-      if (!findings || findings.length === 0) {
-        return res.status(409).json({ error: "no_open_unassigned_findings" });
-      }
-
-      const { data: latestRun } = await supabase
+      const { data: latestRun, error: runError } = await supabase
         .from("repository_verification_runs")
-        .select("branch,commit_sha")
+        .select("id,branch,commit_sha,signature_verified,overall_status")
         .eq("project_id", project.id)
         .order("received_at", { ascending: false })
+        .order("id", { ascending: false })
         .limit(1)
         .maybeSingle();
-      const { data: manifest } = await supabase
-        .from("project_manifests")
-        .select("parsed_manifest")
-        .eq("project_id", project.id)
-        .is("superseded_at", null)
-        .order("observed_at", { ascending: false })
-        .limit(1)
-        .maybeSingle();
-
-      const buildAssist = manifest?.parsed_manifest?.buildAssist;
-      const highestRisk = findings.some((finding) =>
-        ["critical", "high"].includes(String(finding.severity)))
-        ? "high"
-        : "medium";
-      const description = [
-        "Repository verification found evidence drift. This mission is a proposal only.",
-        "No branch, integration, deployment, rollback, secret, or destructive action is authorized.",
-        "",
-        ...findings.map((finding) => (
-          `- ${finding.title}: ${finding.detail ?? "no detail"}\n  Suggested: ${finding.suggested_action ?? "inspect and prepare a bounded repair"}`
-        )),
-      ].join("\n");
-
-      const { data: mission, error: missionError } = await supabase
-        .from("missions")
-        .insert({
-          project_id: project.id,
-          title: `Repair repository verification drift (${findings.length})`,
-          description,
-          status: "proposed",
-          base_ref: latestRun?.branch ?? "main",
-          builder_agent: buildAssist?.enabled
-            ? buildAssist.preferredBuilder ?? null
-            : null,
-          risk_level: buildAssist?.riskLevel ?? highestRisk,
-          required_checks: findings.map((finding) => finding.fingerprint),
-          policy_snapshot: {
-            source: "repository_verification",
-            source_commit: latestRun?.commit_sha ?? null,
-            finding_ids: findings.map((finding) => finding.id),
-            requested_by_user_id: req.founder?.userId ?? null,
-            approvals_required: [
-              "create_sandbox_workspace",
-              "create_branch",
-              "integrate",
-              "deploy",
-              "rollback",
-            ],
-          },
-        })
-        .select("*")
-        .single();
-      if (missionError || !mission) {
-        throw new Error(missionError?.message ?? "mission_insert_failed");
+      if (runError) throw new Error("repair_evidence_read_failed");
+      if (!latestRun || latestRun.signature_verified !== true
+        || !["warning", "failed"].includes(latestRun.overall_status)
+        || !/^[a-f0-9]{40}$/.test(latestRun.commit_sha ?? "")
+        || /^0{40}$/.test(latestRun.commit_sha)) {
+        return res.status(409).json({ error: "repair_evidence_not_authoritative" });
       }
 
-      const { error: assignError } = await supabase
-        .from("repository_findings")
-        .update({ mission_id: mission.id })
-        .in("id", findings.map((finding) => finding.id));
-      if (assignError) throw new Error(assignError.message);
+      if (requestedIds === null) {
+        const { data: candidates, error: candidateError } = await supabase
+          .from("repository_findings")
+          .select("id")
+          .eq("project_id", project.id)
+          .eq("verification_run_id", latestRun.id)
+          .eq("status", "open")
+          .is("mission_id", null)
+          .order("id", { ascending: true })
+          .limit(101);
+        if (candidateError) throw new Error("repair_findings_read_failed");
+        if (!candidates?.length) {
+          return res.status(409).json({ error: "no_open_unassigned_findings" });
+        }
+        if (candidates.length > 100) {
+          return res.status(409).json({ error: "explicit_bounded_finding_selection_required" });
+        }
+        requestedIds = candidates.map((finding) => String(finding.id));
+      }
 
-      const { error: eventError } = await supabase.from("project_events").insert({
-        project_id: project.id,
-        event_type: "repository_repair_mission_proposed",
-        severity: "warning",
-        decision: "founder_review_required",
-        metadata: {
-          mission_id: mission.id,
-          finding_ids: findings.map((finding) => finding.id),
-          source_commit: latestRun?.commit_sha ?? null,
-          requested_by_user_id: req.founder?.userId ?? null,
+      // One database transaction owns the mission, findings and event. Never
+      // fall back to the predecessor's separate inserts if the RPC is missing.
+      const { data: reservation, error: reservationError } = await supabase.rpc(
+        "reserve_repository_repair_mission", {
+          p_project_id: project.id,
+          p_run_id: latestRun.id,
+          p_finding_ids: requestedIds,
+          p_requested_by_user_id: userId,
         },
-      });
-      if (eventError) throw new Error(eventError.message);
+      );
+      if (reservationError) {
+        if (["PGRST202", "42883"].includes(reservationError.code)) {
+          return res.status(503).json({ error: "atomic_repair_reservation_unavailable" });
+        }
+        if (["40001", "22023", "P0002"].includes(reservationError.code)) {
+          return res.status(409).json({ error: "repair_reservation_conflict_or_stale_evidence" });
+        }
+        throw new Error("repair_reservation_failed");
+      }
+      if (!reservation || typeof reservation.mission_id !== "string"
+        || !uuid.test(reservation.mission_id)
+        || typeof reservation.created !== "boolean"
+        || reservation.authority !== "proposal_only" || reservation.mutation_authorized !== false) {
+        throw new Error("repair_reservation_receipt_invalid");
+      }
 
-      return res.status(201).json({ mission, findings });
+      const [{ data: mission, error: missionError }, { data: findings, error: findingError }] =
+        await Promise.all([
+          supabase.from("missions").select("*").eq("project_id", project.id)
+            .eq("id", reservation.mission_id).maybeSingle(),
+          supabase.from("repository_findings")
+            .select("id,fingerprint,title,detail,suggested_action,severity,mission_id")
+            .eq("project_id", project.id).eq("mission_id", reservation.mission_id)
+            .in("id", requestedIds),
+        ]);
+      if (missionError || findingError || !mission || findings?.length !== requestedIds.length) {
+        return res.status(503).json({ error: "repair_reservation_readback_unavailable",
+          retryWithFindingIds: requestedIds });
+      }
+      return res.status(reservation.created ? 201 : 200).json({
+        mission, findings, created: reservation.created, authority: "proposal_only",
+        mutationAuthorized: false,
+      });
     } catch (error) {
       return res.status(500).json({
         error: "repository_mission_proposal_failed",
         detail: error instanceof Error ? error.message : String(error),
       });
     }
+  },
+);
+
+// Separate PR proposal intake: never reuse default-branch signed-scan authority.
+repositoryVerificationRouter.post(
+  '/:slug/verification/codex-propose-mission',
+  codexReviewRateLimit,
+  requireFounder,
+  async (req: FounderRequest, res) => {
+    if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
+    let subject;
+    try{subject=parseCodexFindingSubject(req.body);}catch{return res.status(400).json({error:'invalid_codex_subject'});}
+    try{
+      const project=await loadProject(req.params.slug);
+      if(!project||project.repo_provider!=='github')return res.status(404).json({error:'github_project_not_registered'});
+      const provider=providerForProject(project);
+      if(!provider.readCodexReviewFinding)return res.status(503).json({error:'codex_provider_readback_unavailable'});
+      const finding=await provider.readCodexReviewFinding(project.slug,subject);
+      if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
+      const proposal=buildCodexProposal(project.id,finding);
+      // The database owns the mission and founder-attributed creation event in one transaction.
+      const { data: reservation, error: reservationError } = await supabase.rpc('reserve_codex_review_proposal', {
+        p_proposal: proposal, p_requested_by_user_id: req.founder.userId,
+      });
+      if (reservationError?.code === '40001') return res.status(409).json({error:'codex_proposal_readback_conflict'});
+      if (reservationError || reservation?.mission_id !== proposal.id || typeof reservation.created !== 'boolean') {
+        return res.status(503).json({error:'codex_proposal_reservation_unavailable'});
+      }
+      const {data:mission,error:readError}=await supabase.from('missions')
+        .select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
+      const saved=mission?.policy_snapshot;
+      if(readError||!mission||!saved||Object.entries(proposal.policy_snapshot).some(([key,value])=>saved[key]!==value))
+        return res.status(409).json({error:'codex_proposal_readback_conflict'});
+      const {data:prior,error:historyError}=await supabase.from('missions').select('id')
+        .eq('project_id',project.id).contains('policy_snapshot',{source:'codex_pr_review',recurrence_fingerprint:finding.recurrenceFingerprint})
+        .neq('id',proposal.id).limit(1);
+      return res.status(reservation.created ? 201 : 200).json({
+        missionId:mission.id,missionStatus:mission.status,created:reservation.created,
+        recurrenceFingerprint:finding.recurrenceFingerprint,priorOccurrenceObserved:historyError?null:!!prior?.length,
+        authority:'proposal_only',mutationAuthorized:false,repairVerified:false,councilApproved:false,executiveApproved:false,
+        nextGate:'INDEPENDENT_ISOLATED_RUNNER_REQUIRED',
+      });
+    }catch{return res.status(503).json({error:'codex_finding_or_proposal_unverified'});}
+  },
+);
+
+// Founder-only Council preparation: no external model invocation or approval.
+repositoryVerificationRouter.post(
+  '/:slug/verification/codex-prepare-council',
+  codexReviewRateLimit,
+  requireFounder,
+  async(req:FounderRequest,res)=>{
+    if(!req.founder?.userId)return res.status(403).json({error:'founder_identity_required'});
+    const raw:unknown=req.body;
+    if(!raw||typeof raw!=='object'||Array.isArray(raw))return res.status(400).json({error:'invalid_codex_handoff'});
+    const {runId,...fields}=raw as Record<string,unknown>;
+    if(typeof runId!=='number'||!Number.isSafeInteger(runId)||runId<=0)return res.status(400).json({error:'invalid_codex_run_id'});
+    let subject;
+    try{subject=parseCodexFindingSubject(fields);}catch{return res.status(400).json({error:'invalid_codex_subject'});}
+    try{
+      const project=await loadProject(req.params.slug);
+      if(!project||project.repo_provider!=='github'||project.repo_identifier!=='jussray/founder-control-room')return res.status(404).json({error:'codex_repair_pilot_not_registered'});
+      const provider=providerForProject(project);
+      if(!provider.readCodexReviewFinding||!provider.readCodexRepairArtifact)return res.status(503).json({error:'codex_provider_readback_unavailable'});
+      const finding=await provider.readCodexReviewFinding(project.slug,subject);
+      if(finding.repository!==project.repo_identifier)return res.status(409).json({error:'codex_project_identity_mismatch'});
+      const proposal=buildCodexProposal(project.id,finding);
+      const {data:mission,error}=await supabase.from('missions').select('id,project_id,status,policy_snapshot').eq('id',proposal.id).eq('project_id',project.id).maybeSingle();
+      if(error||!mission||!['proposed','sandboxed','in_review'].includes(mission.status)||!mission.policy_snapshot||
+        Object.entries(proposal.policy_snapshot).some(([key,value])=>mission.policy_snapshot[key]!==value))
+        return res.status(409).json({error:'codex_mission_not_current'});
+      const witness=await provider.readCodexRepairArtifact(project.slug,finding,runId);
+      const fresh=await provider.readCodexReviewFinding(project.slug,subject);
+      if(fresh.repository!==project.repo_identifier||fresh.recurrenceFingerprint!==finding.recurrenceFingerprint||fresh.headRef!==finding.headRef)throw Error('codex_finding_moved');
+      if(witness.runId!==runId)throw Error('codex_run_identity_mismatch');
+      const handoff=prepareCodexCouncilInput(mission.id,fresh,witness);
+      // This receipt records preparation only; it cannot promote the mission or grant execution.
+      const sourceEventId='codex-council-prepared:'+mission.id+':'+runId;
+      const metadata={
+        missionId:mission.id,repository:fresh.repository,pullRequest:fresh.pullRequest,
+        reviewId:fresh.reviewId,commentId:fresh.commentId,baseSha:fresh.baseSha,headSha:fresh.headSha,
+        recurrenceFingerprint:fresh.recurrenceFingerprint,runId,artifactId:witness.artifactId,
+        artifactDigest:witness.artifactDigest,executionState:handoff.executionState,
+        artifactBytesVerified:false,councilApproved:false,executiveApproved:false,
+        authorizesMerge:false,authorizesDeploy:false,nextGate:handoff.nextGate,
+      };
+      const receipt={project_id:project.id,source_event_id:sourceEventId,event_type:'codex_council_prepared',
+        severity:'info',decision:'HOLD',metadata};
+      const {error:writeError}=await supabase.from('project_events').insert(receipt);
+      if(writeError&&writeError.code!=='23505')return res.status(503).json({error:'codex_council_receipt_unavailable'});
+      const {data:stored,error:receiptError}=await supabase.from('project_events')
+        .select('id,event_type,decision,metadata').eq('project_id',project.id).eq('source_event_id',sourceEventId).maybeSingle();
+      if(receiptError||!stored||typeof stored.id!=='string'||stored.event_type!==receipt.event_type
+        ||stored.decision!==receipt.decision||!stored.metadata||Object.keys(stored.metadata).length!==Object.keys(metadata).length
+        ||Object.entries(metadata).some(([key,value])=>stored.metadata[key]!==value))
+        return res.status(409).json({error:'codex_council_receipt_readback_conflict'});
+      return res.set('Cache-Control','no-store').json({...handoff,receiptId:stored.id,receiptPersisted:true,receiptCreated:!writeError});
+    }catch{return res.status(503).json({error:'codex_council_evidence_unverified'});}
   },
 );
 
