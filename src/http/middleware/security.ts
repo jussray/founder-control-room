@@ -353,20 +353,8 @@ export function requestAudit(
   res: Response,
   next: NextFunction,
 ): void {
-  const start = Date.now();
-
   res.on('finish', () => {
-    console.log(
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        method: req.method,
-        path: req.path,
-        status: res.statusCode,
-        durationMs: Date.now() - start,
-        // The limiter may use req.ip, but generic audit logs must not
-        // persist raw addresses, founder identity, or auth state.
-      }),
-    );
+    console.log('HTTP_REQUEST_COMPLETED');
   });
 
   rateLimitGeneral(req, res, next);
