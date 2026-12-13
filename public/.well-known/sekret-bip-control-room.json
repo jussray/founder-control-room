@@ -10,11 +10,11 @@
   },
   "peer": {
     "projectId": "sekret-bip",
-    "runtimeOrigin": "https://sekret-bip-audit.p9s5nbwqyt.chatgpt.site",
+    "runtimeOrigin": "https://sekret-bip-audit.jussco.chatgpt.site",
     "role": "audit-mirror",
-    "auditView": "https://sekret-bip-audit.p9s5nbwqyt.chatgpt.site/control-room",
+    "auditView": "https://sekret-bip-audit.jussco.chatgpt.site/control-room",
     "legacyRouteAlias": "/control-room",
-    "manifest": "https://sekret-bip-audit.p9s5nbwqyt.chatgpt.site/api/control-room-link"
+    "manifest": "https://sekret-bip-audit.jussco.chatgpt.site/api/control-room-link"
   },
   "canonicalBipControlRoom": {
     "repository": "jussray/Sekret-Bip",
