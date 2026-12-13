@@ -36,4 +36,4 @@ async function main(){
   const result=await publishScheduledFailureReceipt({eventRun:event.workflow_run,classification,classifierSha:process.env.GITHUB_SHA,requestUrl:process.env.ACTIONS_ID_TOKEN_REQUEST_URL,requestToken:process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN});
   console.log(JSON.stringify(result));
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){main().catch(error=>{console.error(error instanceof Error?error.message:String(error));process.exitCode=1;});}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){main().catch(()=>{console.error('SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED');process.exitCode=1;});}
