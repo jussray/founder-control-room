@@ -66,13 +66,19 @@ function payload() {
 }
 
 function founderUsersRow() {
-  return {
-    select: () => ({
-      eq: () => ({
-        maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }),
-      }),
+  let requestedUserId = '';
+  const query = {
+    eq: (field: string, value: unknown) => {
+      if (field === 'user_id') requestedUserId = String(value);
+      return query;
+    },
+    maybeSingle: () => Promise.resolve({
+      data: requestedUserId === 'founder-user-1'
+        ? { user_id: 'founder-user-1' } : null,
+      error: null,
     }),
   };
+  return { select: () => query };
 }
 
 function projectsRow() {
@@ -96,7 +102,7 @@ function projectsRow() {
 
 function signal(
   name: string,
-  status: 'passed' | 'failed' | 'running',
+  status: 'passed' | 'failed' | 'running' | 'cancelled',
   options: { id?: string; startedAt?: string; completedAt?: string } = {},
 ) {
   return {
@@ -113,7 +119,7 @@ function signal(
 beforeEach(() => {
   vi.clearAllMocks();
   mockGetUser.mockResolvedValue({
-    data: { user: { id: 'founder-user-1', email: FOUNDER_EMAIL } },
+    data: { user: { id: 'founder-user-1', email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } },
     error: null,
   });
   providerForProjectMock.mockReturnValue(providerMock);
@@ -187,6 +193,20 @@ describe('Goalfix live exact-head refresh', () => {
     expect(response.body.readiness).toBe('waiting_for_evidence');
     expect(response.body.skillRuntime.stagnation.stagnant).toBe(false);
     expect(response.body.evidence.unknown).toContain(`Playwright: running at ${SHA}`);
+  });
+
+  it('reopens evidence recovery when a current check was cancelled', async () => {
+    providerMock.listVerificationSignals.mockResolvedValue([
+      signal('Typecheck', 'passed'),
+      signal('Playwright', 'cancelled'),
+    ]);
+    const response = await request(buildApp())
+      .post('/goalfix/inspect').set('Authorization', BEARER).send(payload());
+    expect(response.status).toBe(200);
+    expect(response.body.readiness).toBe('waiting_for_evidence');
+    expect(response.body.skillRuntime.stagnation.stagnant).toBe(false);
+    expect(response.body.evidence.unknown).toContain(`Playwright: cancelled at ${SHA}`);
+    expect(response.body.authority.mutationAllowed).toBe(false);
   });
 
   it('still blocks after two completed inspections when the live check remains failed', async () => {

@@ -164,6 +164,20 @@
       "challengeStackCarrier": "workflows/ultrathink.workflow.json",
       "challengeStackEvidence": "Re-read from current main on 2026-09-10; ULTRATHINK v1.2 contains the exact engineering stack ultrathink → redteam-1 → lindymode → l99 → redteam-2 → ooda → proofmode, and the mission-compiler verifier enforces order plus registry/workflow version agreement.",
       "challengeStackNextGate": "Any workflow or registry version movement must keep the ordered stack, registration authority, evidence planes, and no-self-expansion rule synchronized."
+    },
+    {
+      "slug": "truth-weaver",
+      "repository": "jussray/truth-weaver",
+      "role": "plain-language legal navigation and notice analysis education",
+      "entrypoint": "AGENTS_FOUNDER_INTELLIGENCE.md",
+      "constitution": "docs/FOUNDER_INTELLIGENCE_CONSTITUTION.md",
+      "primaryAgentContract": "AGENTS.md",
+      "status": "missing",
+      "nextAction": "Resolve the inheritance posture with a focused truth-weaver PR: the repository deliberately carries its executable Founder Intelligence contract in AGENTS.md and keeps AGENTS_FOUNDER_INTELLIGENCE.md as a provenance-only compatibility carrier, but it has no local constitution, so either land the canonical local constitution and entrypoint loading or record the divergence in the registry model before this status can move.",
+      "challengeStackStatus": "on-main",
+      "challengeStackCarrier": "AGENTS.md",
+      "challengeStackEvidence": "Re-read from current main ca77bf15c80104c98f54a519fa2a5cfa9ca7d921 on 2026-12-02; AGENTS.md carries the exact ordered stack (ULTRATHINK, Red Team 1 — premise, Lindy mode, L99, Red Team 2 — implementation, OODA, Proof, Rollback / Next Gate) as the canonical executable contract, AGENTS_FOUNDER_INTELLIGENCE.md is a provenance-only compatibility carrier pointing to it, and scripts/verify-founder-intelligence.mjs enforces the contract from AGENTS.md.",
+      "challengeStackNextGate": "Any truth-weaver main movement must be re-observed before this entry is refreshed; the expired 2026-09-26 external-promotion receipt (observed 6110c06de4) no longer governs truth-weaver now that it is an active portfolio project."
     }
   ],
   "externalChallengeStackCoverage": [

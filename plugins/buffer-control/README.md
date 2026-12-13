@@ -56,6 +56,8 @@ Source implementation alone is not runtime proof. Before calling this plugin liv
 Do not treat a request being sent as proof that Buffer accepted, scheduled, or published it.
 
 
-## Buffer CLI (additional operator transport)
+## Buffer CLI (operator diagnostics only)
 
-Buffer's official `@bufferapp/cli` can inspect account/channel connectivity with `npm run buffer:preflight` from the repository root. Its implementation is in `tools/buffer/buffer-cli-preflight.mjs`. Only four fixed read-only commands are allowed; output is reduced to pass/fail state to avoid leaking tokens or channel identifiers. Do **not** use its general `posts create` terminal command as a shortcut around FCR's publication authority, idempotency, content firewall, or provider evidence flow. The existing FCR governed publisher remains responsible for actual provider mutations. See `docs/founder-signal-engine/buffer-cli-signal-loop-integration.md`.
+See the [SignalLoop and Buffer handoff boundary](../../docs/founder-signal-engine/buffer-cli-signal-loop-integration.md).
+
+The official `@bufferapp/cli` may be used on a trusted Node operator machine for read-only account/channel preflight. It is not a second publishing authority and must not bypass the plugin's founder approval, campaign canon, idempotency, media checks, provider readback, or receipts. Actual scheduling and publishing remain on the existing governed Buffer MCP/provider path. Never place `BUFFER_API_KEY` in source control, browser code, or logs.

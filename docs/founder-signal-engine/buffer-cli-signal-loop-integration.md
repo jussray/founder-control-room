@@ -1,10 +1,10 @@
 # SignalLoop ↔ FCR Buffer CLI Integration
 
-Status: source integration candidate; no provider write or deployment proven by this change.
+Status: review-handoff design and operator diagnostics. This document does not prove a live SignalLoop connection, provider write, or deployment.
 
 ## System ownership
 
-- SignalLoop (JussAndCo/signal-loop) owns content intelligence and a non-authorizing, fingerprinted review handoff. Its public MCP remains read-only.
+- In the proposed handoff, SignalLoop owns content intelligence and a non-authorizing, fingerprinted review request. Any SignalLoop MCP access used for this handoff must be read-only. Verify the service identity and access before integration.
 - Founder Control Room owns founder authority, security/content firewalls, exact-source validation, provider execution, ledger receipts, scheduling and evidence.
 - Buffer owns destination account/channel connectivity and queue/scheduled delivery. CLI and MCP are transports, never approval authorities.
 
@@ -15,13 +15,13 @@ Do not route every post through SignalLoop. FCR may initiate and deliver its own
 
 ## Node operator CLI preflight
 
-Install Buffer CLI only on a trusted Node 20+ operator machine, not inside the Cloudflare Worker:
+Use the existing, approved [Buffer CLI](https://developers.buffer.com/guides/cli.html) only on a trusted Node operator machine, not inside the Cloudflare Worker. From this repository:
 
-    npm install -g @bufferapp/cli
-    npm run buffer:preflight
     npm run verify:buffer-cli
 
-The preflight executes exactly: version, doctor, account, channels list. It returns only per-check status and discards all output from Buffer (including potentially sensitive account and token data). An unset API token or disconnected account must remain a failed/unproven result.
+An authorized operator with the intended Buffer account can separately run `npm run buffer:preflight`. The test command uses fixtures and does not contact Buffer.
+
+The preflight executes exactly: version, doctor, account, channels list. It returns only per-check status and discards all output from Buffer (including potentially sensitive account and token data). Execution alone does not prove the account is authenticated or approved. Verify only the intended authorized account separately.
 
 Provider secrets stay in protected runtime secrets or Buffer OAuth, never git, generated payloads, or logs.
 
@@ -41,4 +41,4 @@ SignalLoop's handoff fingerprint is content identity only, never an approval. FC
 
 ## Rollback
 
-Revert the FCR branch commit to remove only the CLI preflight and docs. Existing publisher code remains unchanged. Do not delete provider or approval history.
+Revert this documentation update to remove the handoff note and its links. The existing CLI and publisher remain unchanged. Do not delete provider or approval history.

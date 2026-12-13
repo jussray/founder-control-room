@@ -3,6 +3,8 @@ import { Script } from 'node:vm';
 import { extractSingleInlineScript } from './extract-single-inline-script.mjs';
 
 const files = {
+  claudeSettings: await readFile(new URL('../.claude/settings.json', import.meta.url), 'utf8'),
+  claudeTemporaryPermissions: await readFile(new URL('../.claude/temporary-permissions.json', import.meta.url), 'utf8'),
   mission: await readFile(new URL('../src/controllers/MissionController.ts', import.meta.url), 'utf8'),
   approvals: await readFile(new URL('../src/http/routes/approvals.ts', import.meta.url), 'utf8'),
   terminalRoute: await readFile(new URL('../src/http/routes/terminal.ts', import.meta.url), 'utf8'),
@@ -43,6 +45,61 @@ function forbidText(label, source, forbidden) {
   if (source.includes(forbidden)) {
     failures.push(`${label}: forbidden stale or unsafe text ${JSON.stringify(forbidden)}`);
   }
+}
+
+function checkClaudePermissionExpiry(settings, ledger, now) {
+  const problems = [];
+  const {allow, deny} = settings?.permissions ?? {};
+  const isRuleList = (value) => Array.isArray(value) && value.every((rule) => typeof rule === 'string' && rule.trim());
+  if (!isRuleList(allow) || !isRuleList(deny)) {
+    return ['Claude settings: malformed allow or deny rule list'];
+  }
+  const directMainPush = 'Bash(git push origin main)';
+  if (allow.includes(directMainPush) || !deny.includes(directMainPush)) {
+    problems.push('Claude settings: direct push to main must be denied and never allowed');
+  }
+  if (!Array.isArray(ledger?.temporaryPermissions)) {
+    return [...problems, 'Claude temporary permissions: missing or malformed ledger'];
+  }
+  for (const [index, permission] of ledger.temporaryPermissions.entries()) {
+    const {toolRule, expiresAt} = permission ?? {};
+    const expiresMs = typeof expiresAt === 'string' ? Date.parse(expiresAt) : NaN;
+    if (typeof toolRule !== 'string' || !toolRule.trim() ||
+        !Number.isFinite(expiresMs) || new Date(expiresMs).toISOString().replace('.000Z', 'Z') !== expiresAt.replace('.000Z', 'Z')) {
+      problems.push('Claude temporary permissions: malformed rule or noncanonical UTC expiry');
+      continue;
+    }
+    if (expiresMs <= now && allow.includes(toolRule)) {
+      problems.push(`Claude settings: expired temporary permission remains allowed at ledger entry ${index + 1}`);
+    }
+  }
+  return problems;
+}
+
+try {
+  failures.push(...checkClaudePermissionExpiry(
+    JSON.parse(files.claudeSettings),
+    JSON.parse(files.claudeTemporaryPermissions),
+    Date.now(),
+  ));
+} catch {
+  failures.push('Claude permission settings or ledger is not parseable JSON');
+}
+
+// Exercise the same gate in this existing check, without adding a duplicate job.
+const permissionFixture = {
+  temporaryPermissions: [{toolRule: 'synthetic fixture rule', expiresAt: '2026-07-20T18:50:00Z'}],
+};
+const beforeFixtureExpiry = Date.parse('2026-07-20T18:49:59Z');
+const atFixtureExpiry = beforeFixtureExpiry + 1000;
+const fixtureSettings = {permissions: {allow: ['synthetic fixture rule'], deny: ['Bash(git push origin main)']}};
+if (checkClaudePermissionExpiry(fixtureSettings, permissionFixture, beforeFixtureExpiry).length !== 0 ||
+    !checkClaudePermissionExpiry(fixtureSettings, permissionFixture, atFixtureExpiry).some((problem) =>
+      problem.includes('expired temporary permission remains allowed')) ||
+    !checkClaudePermissionExpiry(fixtureSettings, {temporaryPermissions: [{toolRule: 'synthetic fixture rule', expiresAt: 'not a date'}]}, atFixtureExpiry).length ||
+    !checkClaudePermissionExpiry(fixtureSettings, {}, atFixtureExpiry).length ||
+    !checkClaudePermissionExpiry({permissions: {allow: [], deny: []}}, permissionFixture, atFixtureExpiry).length) {
+  failures.push('Claude permission expiry regression fixtures did not enforce the contract');
 }
 
 requireText('MissionController', files.mission, 'branch_ref');

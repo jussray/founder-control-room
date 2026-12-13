@@ -195,6 +195,40 @@ describe('visual wonder contract', () => {
     })).toThrow(/rendered_artifact.sha256/);
   });
 
+  it('rejects malformed digest suffixes and whitespace before canonicalization', () => {
+    const input = artifactInput();
+    for (const suffix of ['z', '\n', ' ']) {
+      expect(() => evaluateVisualWonderArtifact({
+        ...input,
+        originating_brief_sha256: input.originating_brief_sha256 + suffix,
+      })).toThrow(/originating_brief_sha256 must be a SHA-256 digest/);
+      expect(() => evaluateVisualWonderArtifact({
+        ...input,
+        rendered_artifact: { ...input.rendered_artifact, sha256: input.rendered_artifact.sha256 + suffix },
+      })).toThrow(/rendered_artifact.sha256 must be a SHA-256 digest/);
+      expect(() => buildVisualWonderBrief({
+        ...baseBrief,
+        creative_mode: 'character-story',
+        canon: {
+          profile_id: 'test:canon',
+          profile_sha256: 'b'.repeat(64) + suffix,
+          concept_stage_verdict: 'PASSED',
+        },
+      })).toThrow(/canon.profile_sha256/);
+    }
+  });
+
+  it('accepts exact uppercase hex digests and normalizes them to lowercase', () => {
+    const input = artifactInput();
+    const verdict = evaluateVisualWonderArtifact({
+      ...input,
+      originating_brief_sha256: input.originating_brief_sha256.toUpperCase(),
+      rendered_artifact: { ...input.rendered_artifact, sha256: input.rendered_artifact.sha256.toUpperCase() },
+    });
+    expect(verdict.originating_brief_sha256).toBe(input.originating_brief_sha256);
+    expect(verdict.rendered_artifact.sha256).toBe(input.rendered_artifact.sha256);
+  });
+
   it('requires beauty and wonder even when the other six soft gates pass', () => {
     const input = artifactInput({
       checks: {

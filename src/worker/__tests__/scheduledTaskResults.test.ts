@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { assertScheduledTaskResults } from '../scheduledTaskResults.js';
 
 describe('scheduled task result propagation', () => {
@@ -15,7 +15,7 @@ describe('scheduled task result propagation', () => {
     expect(() => assertScheduledTaskResults([
       { name: 'reconciler', result: { status: 'fulfilled', value: undefined } },
       { name: 'external-use', result: { status: 'rejected', reason: externalUseFailure } },
-    ])).toThrow(externalUseFailure);
+    ])).toThrow('scheduled_task_rejected:external-use');
   });
 
   it('surfaces a fulfilled task that reports a failed outcome', () => {
@@ -23,5 +23,44 @@ describe('scheduled task result propagation', () => {
       { name: 'reconciler', result: { status: 'fulfilled', value: undefined } },
       { name: 'external-use', result: { status: 'fulfilled', value: { status: 'failed' } } },
     ])).toThrow('scheduled_task_reported_failed:external-use');
+  });
+});
+
+describe('scheduled failure diagnostics', () => {
+  it('reports all failures without exposing raw provider messages', () => {
+    const report = vi.fn();
+    const secret = 'synthetic-secret-should-not-leak';
+    expect(() => assertScheduledTaskResults([
+      { name: 'ai-provider-change-watch', result: { status: 'fulfilled', value: { status: 'failed', warnings: ['exa_capability_discovery_failed'] } } },
+      { name: 'public-coverage', result: { status: 'fulfilled', value: { status: 'failed', warnings: ['public_coverage_stage_failed:notification'] } } },
+      { name: 'external-use', result: { status: 'rejected', reason: new Error(secret) } },
+      { name: secret, result: { status: 'rejected', reason: secret } },
+    ], report)).toThrow('scheduled_task_reported_failed:ai-provider-change-watch');
+    expect(report).toHaveBeenCalledExactlyOnceWith({ event: 'scheduled-task-failures', failures: [
+      { task: 'ai-provider-change-watch', state: 'reported_failed', stage: 'discovery' },
+      { task: 'public-coverage', state: 'reported_failed', stage: 'notification' },
+      { task: 'external-use', state: 'rejected', stage: 'unknown' },
+      { task: 'unknown', state: 'rejected', stage: 'unknown' },
+    ] });
+    expect(JSON.stringify(report.mock.calls)).not.toContain(secret);
+  });
+  it('distinguishes search capability absence, search, and persistence', () => {
+    const report = vi.fn();
+    expect(() => assertScheduledTaskResults([
+      { name: 'public-coverage', result: { status: 'fulfilled', value: { status: 'failed', warnings: ['public_coverage_stage_failed:search_tool_unavailable'] } } },
+      { name: 'ai-provider-change-watch', result: { status: 'fulfilled', value: { status: 'failed', warnings: ['openai_search_failed:synthetic-private-detail'] } } },
+      { name: 'ai-provider-change-watch', result: { status: 'rejected', reason: new Error('ai_provider_change_coverage_write_failed:synthetic-private-detail') } },
+    ], report)).toThrow();
+    expect(report.mock.calls[0]?.[0].failures.map((f: { stage: string }) => f.stage)).toEqual(['search_tool_unavailable', 'search', 'persistence']);
+    expect(JSON.stringify(report.mock.calls)).not.toContain('synthetic-private-detail');
+  });
+  it('does not emit failure diagnostics for successful or skipped tasks', () => {
+    const report = vi.fn();
+    expect(() => assertScheduledTaskResults([
+      { name: 'reconciler', result: { status: 'fulfilled', value: undefined } },
+      { name: 'public-coverage', result: { status: 'fulfilled', value: { status: 'quiet' } } },
+      { name: 'ai-provider-change-watch', result: { status: 'fulfilled', value: { status: 'skipped' } } },
+    ], report)).not.toThrow();
+    expect(report).not.toHaveBeenCalled();
   });
 });

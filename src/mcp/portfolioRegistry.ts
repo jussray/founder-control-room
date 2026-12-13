@@ -7,12 +7,14 @@ const FCR_API_ORIGIN = "https://api.foundercontrolroom.org";
 export const PORTFOLIO_MCP_REGISTRY_PROJECTS = [
   "founder-control-room",
   "chief-ai-machine",
+  "truth-compass",
   "solcontinuity",
   "promptos",
 ] as const;
 
 export const PORTFOLIO_MCP_BRIDGE_PROJECTS = [
   "founder-control-room",
+  "truth-compass",
   "solcontinuity",
   "promptos",
 ] as const;
@@ -23,6 +25,7 @@ export type PortfolioMcpRegistryProjectSlug =
 const registryNames: Record<PortfolioMcpRegistryProjectSlug, string> = {
   "founder-control-room": "org.foundercontrolroom/fcr",
   "chief-ai-machine": "org.foundercontrolroom/chief",
+  "truth-compass": "org.foundercontrolroom/truth-compass",
   solcontinuity: "org.foundercontrolroom/sol",
   promptos: "org.foundercontrolroom/promptos",
 };
@@ -30,6 +33,7 @@ const registryNames: Record<PortfolioMcpRegistryProjectSlug, string> = {
 const registryTitles: Record<PortfolioMcpRegistryProjectSlug, string> = {
   "founder-control-room": "Founder Control Room",
   "chief-ai-machine": "Chief AI Machine ProofMode",
+  "truth-compass": "Truth Compass",
   solcontinuity: "SolContinuity",
   promptos: "PromptOS",
 };
@@ -37,6 +41,7 @@ const registryTitles: Record<PortfolioMcpRegistryProjectSlug, string> = {
 const registryDescriptions: Record<PortfolioMcpRegistryProjectSlug, string> = {
   "founder-control-room": "Governed FCR read and preview tools scoped to Founder Control Room.",
   "chief-ai-machine": "Chief ProofMode read-only repository evidence audit server.",
+  "truth-compass": "Truth Compass read-only FCR truth and minimized TruthWeaver world-evidence receipts.",
   solcontinuity: "Governed FCR read bridge scoped only to SolContinuity continuity evidence.",
   promptos: "Governed FCR read bridge scoped only to PromptOS prompt and workflow evidence.",
 };
@@ -48,7 +53,11 @@ function bridgeRemote(slug: (typeof PORTFOLIO_MCP_BRIDGE_PROJECTS)[number]) {
     headers: [
       {
         name: "Authorization",
-        description: "Enter the server credential as: Bearer <FCR remote read token>.",
+        description: slug === "truth-compass"
+          ? "Enter the dedicated project credential as: Bearer <FCR_TRUTH_COMPASS_READ_TOKEN>."
+          : slug === "solcontinuity"
+            ? "Enter the dedicated project credential as: Bearer <FCR_SOLCONTINUITY_READ_TOKEN>."
+            : "Enter the server credential as: Bearer <FCR remote read token>.",
         isRequired: true,
         isSecret: true,
       },

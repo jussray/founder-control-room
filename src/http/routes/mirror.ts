@@ -10,6 +10,7 @@ import type {
   MirrorRunInput,
   MirrorRunResponse,
 } from '../../mirror/types.js';
+import { friendRuntimeIntakeRouter } from './friendRuntimeIntake.js';
 import { requireFounder, type FounderRequest } from '../middleware/requireFounder.js';
 
 type DbRecord = Record<string, unknown>;
@@ -59,6 +60,10 @@ function providerErrorCode(error: unknown): string {
   return error instanceof MirrorProviderError ? error.code : 'MIRROR_ENGINE_FAILED';
 }
 
+function providerConfigurationMissing(code: string): boolean {
+  return code === 'MODEL_PROVIDER_NOT_CONFIGURED' || code.endsWith('_NOT_CONFIGURED');
+}
+
 async function defaultResolveProjectId(): Promise<string> {
   const { data, error } = await supabase
     .from('projects')
@@ -94,6 +99,9 @@ export function createMirrorRouter(dependencies: MirrorRouteDependencies = {}) {
   const runMirror = dependencies.runMirror ?? createOpenAiMirrorRunner();
   const resolveProjectId = dependencies.resolveProjectId ?? defaultResolveProjectId;
   const writeAuditEvent = dependencies.writeAuditEvent ?? defaultWriteAuditEvent;
+
+  // Provider-backed Friend is isolated from the default-off deterministic Friend Intake.
+  router.use('/friend-intake', friendRuntimeIntakeRouter);
 
   router.use(requireFounder);
 
@@ -175,8 +183,9 @@ export function createMirrorRouter(dependencies: MirrorRouteDependencies = {}) {
       }
 
       const code = providerErrorCode(error);
-      return res.status(code === 'OPENAI_NOT_CONFIGURED' ? 503 : 502).json({
-        error: code === 'OPENAI_NOT_CONFIGURED'
+      const configurationMissing = providerConfigurationMissing(code);
+      return res.status(configurationMissing ? 503 : 502).json({
+        error: configurationMissing
           ? 'Mirror Engine model provider is not configured'
           : 'Mirror Engine model provider failed',
         code,

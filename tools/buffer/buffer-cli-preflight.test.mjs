@@ -19,7 +19,7 @@ test('preflight runs only four fixed read-only commands and redacts output', () 
 });
 
 test('absent binary or failed token checks are reported as failure not proof', () => {
-  const r = inspectBufferCli(() => ({ error: new Error('ENOENT'), status: null, stdout: 'secret' }));
-  assert.equal(r.checks.every((x) => x.ok === false), true);
-  assert.equal(r.providerAuthenticated, 'not-proven-by-execution-alone');
+  const result = inspectBufferCli(() => ({ error: new Error('ENOENT'), status: null, stdout: 'secret' }));
+  assert.equal(result.checks.every((check) => check.ok === false), true);
+  assert.equal(result.providerAuthenticated, 'not-proven-by-execution-alone');
 });

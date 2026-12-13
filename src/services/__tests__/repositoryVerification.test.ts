@@ -210,6 +210,15 @@ describe("repository manifest contract", () => {
     expect(unsafeWorkflow.errors.join(" ")).toContain("safe repository-relative path");
   });
 
+  it("rejects control characters and drive-qualified paths across evidence fields", () => {
+    for (const unsafe of ["src/\u0000file", "src/file\n", "C:/outside", "C:relative", "src/\tfile", "src/\u007ffile", "src/\u2028file"]) {
+      expect(parseRepositoryManifest(manifest([unsafe]), project).valid).toBe(false);
+      expect(parseRepositoryManifest(manifest(["src/index.ts"], [{ id: "wired", path: unsafe, marker: "ready" }]), project).valid).toBe(false);
+      expect(parseRepositoryManifest(manifest(["src/index.ts"], [], [{ ...defaultTestCatalog[0], workflow: unsafe }]), project).valid).toBe(false);
+      expect(parseRepositoryManifest(manifest(["src/index.ts"], [], [{ ...defaultTestCatalog[0], artifactPaths: [unsafe] }]), project).valid).toBe(false);
+    }
+  });
+
   it("rejects a manifest that tries to identify as another repository", () => {
     const decoded = JSON.parse(manifest());
     decoded.repository.identifier = "attacker/other-repo";

@@ -1,3 +1,6 @@
+import type { CodexRepairArtifactWitness } from '../review/codexRepairArtifact.js';
+import type { CodexFindingSubject, CodexFindingObservation } from '../review/codexRepairProposal.js';
+
 /**
  * Provider-agnostic repository interface.
  *
@@ -68,6 +71,60 @@ export interface VerificationSignal {
   completedAt?: string;
   detailsUrl?: string;
 }
+/** Bounded provider-neutral step evidence for one exact workflow attempt. */
+export interface WorkflowStepObservation {
+  number: number;
+  name: string;
+  status: string;
+  conclusion: string | null;
+}
+
+/** Bounded provider-neutral job evidence for one exact workflow attempt. */
+export interface WorkflowJobObservation {
+  id: string;
+  name: string;
+  status: string;
+  conclusion: string | null;
+  steps: WorkflowStepObservation[];
+}
+
+export interface RequiredChecksObservation {
+  status: "verified" | "blocked" | "unknown";
+  passed: number;
+  failed: number;
+  total: number;
+  references: string[];
+}
+
+export type FcrBrowserWitnessKind = "version" | "critical-journeys";
+
+export type FcrBrowserWitnessObservation = MainReleaseProvenanceObservation & { startedAt: string };
+
+export interface MainReleaseProvenanceObservation {
+  status: "verified" | "blocked" | "unknown";
+  runId: string;
+  attempt: number;
+  jobId?: string;
+}
+
+/**
+ * Exact workflow-attempt observation. It is read-only evidence, never repair,
+ * retry, merge, or deployment authority. jobEvidenceComplete=false means a
+ * provider page limit prevented complete classification and consumers must
+ * fail closed rather than infer the missing jobs.
+ */
+export interface WorkflowAttemptObservation {
+  runId: string;
+  runAttempt: number;
+  name: string;
+  event: string;
+  status: string;
+  conclusion: string | null;
+  headSha: string;
+  headBranch: string | null;
+  jobEvidenceComplete: boolean;
+  jobs: WorkflowJobObservation[];
+}
 
 /**
  * Narrow provider write used only to publish one already-produced deterministic
@@ -123,6 +180,17 @@ export interface PullRequestReviewContext {
   authorIdentity: string;
 }
 
+/**
+ * Diagnostic PR identity, deliberately distinct from review/merge eligibility.
+ * Includes drafts and closed PRs to explain failures without granting authority.
+ * Never sets the provider's review context used by integration gates.
+ */
+export interface PullRequestObservation extends PullRequestReviewContext {
+  state: 'open' | 'closed';
+  draft: boolean;
+  merged: boolean;
+}
+
 export interface ChangeGenealogyReadInput {
   limit?: number;
   includeComments?: boolean;
@@ -155,6 +223,8 @@ export interface PatchFileChange {
 export interface Patch {
   message: string;
   changes: PatchFileChange[];
+  /** Optional stale-head guard; supplied only for externally staged branch edits. */
+  expectedHeadSha?: string;
   /** Who/what authored this patch — an agent name, not a human identity. */
   authorName: string;
   authorEmail?: string;
@@ -252,8 +322,26 @@ export interface RepositoryProvider {
   /** Resolves a branch/tag/ref to the exact commit being verified. */
   getRef(projectId: string, ref: string): Promise<RepositoryRef>;
 
+  /** Read-only exact-main checks against the active branch rules. */
+  readFcrRequiredChecks?(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null>;
+
+  /** Read-only exact-main release provenance; distinct from generic check signals. */
+  readMainReleaseProvenance?(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null>;
+
+  /** Read-only manual production browser witness for exact current main. */
+  readFcrBrowserWitness?(projectId: string, commitSha: string, kind?: FcrBrowserWitnessKind): Promise<FcrBrowserWitnessObservation | null>;
+
   /** Returns provider CI/check evidence for the exact ref/commit. */
   listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]>;
+  /**
+   * Optional exact workflow-attempt evidence. Providers without a workflow/job
+   * concept omit this capability; callers must feature-detect and fail closed.
+   */
+  readWorkflowAttempt?(
+    projectId: string,
+    runId: string,
+    runAttempt: number,
+  ): Promise<WorkflowAttemptObservation>;
 
   /**
    * Publishes one deterministic-review verification witness. Optional because
@@ -281,6 +369,17 @@ export interface RepositoryProvider {
     projectId: string,
     pullRequestNumber: number,
   ): Promise<PullRequestReviewContext>;
+
+  /** Exact provider-bound Codex finding; read-only, no approval or write authority. */
+  readCodexReviewFinding?(projectId: string, subject: CodexFindingSubject): Promise<CodexFindingObservation>;
+  /** Advisory Actions metadata only; no artifact bytes or release authority. */
+  readCodexRepairArtifact?(projectId: string, finding: CodexFindingObservation, runId: number): Promise<CodexRepairArtifactWitness>;
+
+  /** Read-only observation. Draft/closed PRs are diagnostic data, not review approval. */
+  observePullRequest?(
+    projectId: string,
+    pullRequestNumber: number,
+  ): Promise<PullRequestObservation>;
 
   /** Creates a new branch from `baseRef`. Returns the created branch name. */
   createBranch(projectId: string, baseRef: string, name: string): Promise<string>;

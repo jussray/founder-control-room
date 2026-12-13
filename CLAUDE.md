@@ -1,17 +1,32 @@
 # Claude Operating Contract — founder-control-room
 
+## Mandatory founder Sauce Guard (all contributors and agents)
+
+**Always read and apply the canonical founder-owned skill** `jussray/founder-control-room/.agents/skills/sauce-guard/SKILL.md` before any externally visible update, publication, outreach, progress claim, shared screenshot, link, evidence summary, or outgoing content derived from internal product work. This repository owns the skill; keep its source canonical. All humans, coding agents, reviewers, and automated contributors inherit this rule, including delegated subagents.
+
+**Public egress:** verify proof for CURRENT claims; mark historical evidence accurately; hold STALE / UNKNOWN assertions; omit proprietary prompts, internal mechanics, unapproved metrics, private user/teen/customer data, secrets, raw diffs, and provider payloads. **Current You** must approve the exact executable copy; FCR revalidates and **provider readback** is required before claiming it was published. Missing skill, approval, or evidence means HOLD.
+
+**Log egress:** use fixed uppercase event codes rather than untrusted exception messages, user IDs, credentials, raw response bodies or payloads at logger sinks. `scripts/verify-sauce-guard-egress.mjs` rejects newly added dynamic logs in CI. This changed-line scanner does not certify all inherited logs or replace Sauce Guard publication approval; do not bypass either gate to turn CI green.
+
+
+## Token-efficient execution
+
+For material repository, research, review, design, data, or delegated work, apply [Control Room Token-Efficient Execution](.agents/skills/control-room-token-efficient-execution/SKILL.md). Read once per unchanged task/head; load its measurement reference only when needed. Preserve all mandatory governance and evidence gates.
+
 This file governs Claude (claude.ai, Claude Code, Cowork, MCP-connected sessions) when working in `jussray/founder-control-room`.
 
 Before nontrivial work Claude must also read:
 
 - [`GLOBAL_AI.md`](GLOBAL_AI.md) — shared founder constitution and truth order.
 - [`AGENTS.md`](AGENTS.md) — repository entry contract.
+- [`Outcome-First`](skills/outcome-first/SKILL.md) — shared completion and delegation discipline without new authorization.
 - [`.control-room/COUNCIL.md`](.control-room/COUNCIL.md) — shared Council membership, GitHub-source, and mutation discipline.
 - [`docs/AI_CHANGE_GENEALOGY_CONTRACT.md`](docs/AI_CHANGE_GENEALOGY_CONTRACT.md) — recent-PR, commit-lineage, direct-branch, receipt, and freshness audit contract.
 - [`.ai/skills/juss-flow-launch-loop/SKILL.md`](.ai/skills/juss-flow-launch-loop/SKILL.md) — bounded implementation/review/merge loop.
 - [`docs/FOUNDER_MERGE_AUTHORITY.md`](docs/FOUNDER_MERGE_AUTHORITY.md) — current repository integration authority.
 - [`docs/TRUTH_DECAY_AUDIT.md`](docs/TRUTH_DECAY_AUDIT.md) — once-true/current-truth failure model.
 - [`docs/PUBLIC_COMMUNICATION_TRUTH_CONTRACT.md`](docs/PUBLIC_COMMUNICATION_TRUTH_CONTRACT.md) — publication and Sauce Guard boundary.
+- [`.claude/skills/founder-end-to-end/SKILL.md`](.claude/skills/founder-end-to-end/SKILL.md) — the end-to-end founder loop (observe → labeled council → smallest exact fix on a fix branch → proof → commit, never merge → memory → REALITY/FIX/PROOF/RISK/ROLLBACK/NEXT GATE).
 
 Repository/provider/runtime evidence inspected now outranks old PR bodies, older provider-routing prose, prior model context, and chat memory. Preserve old evidence as history, but never promote it back into present-tense authority without re-observation.
 

@@ -9,7 +9,7 @@ const SAFE_READS = Object.freeze([
   { id: 'channels', args: ['channels', 'list', '--output', 'json'] },
 ]);
 
-/** Read-only Buffer CLI diagnostic. No mutation arguments, no secret output. */
+/** Read-only Buffer CLI diagnostic. Never forward provider output. */
 export function inspectBufferCli(run = spawnSync) {
   return {
     contract: 'fcr/buffer-cli-readonly-preflight@v1',
@@ -25,7 +25,6 @@ export function inspectBufferCli(run = spawnSync) {
         check: id,
         ok: !response.error && response.status === 0,
         exitCode: response.error ? null : response.status,
-        // Never forward token, account, channel, or doctor stdout/stderr.
       };
     }),
     providerAuthenticated: 'not-proven-by-execution-alone',

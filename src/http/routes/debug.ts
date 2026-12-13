@@ -12,8 +12,12 @@
  * - Safe to call from Playwright in CI with real secrets wired
  */
 import { Router } from 'express';
+import { requireFounder } from '../middleware/requireFounder.js';
 
 export const debugRouter = Router();
+
+// Provider configuration is operational metadata; keep it behind founder auth.
+debugRouter.use(requireFounder);
 
 debugRouter.get('/provider', (_req, res) => {
   const openaiKeyPresent = typeof process.env.OPENAI_API_KEY === 'string' &&
