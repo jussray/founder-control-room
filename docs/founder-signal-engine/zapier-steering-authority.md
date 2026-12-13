@@ -2,119 +2,154 @@
 
 ## Founder intent
 
-OpenAI Developers, ChatGPT, Codex, Claude, and other approved agents may steer the Founder Signal Engine Zap through the strongest available scoped path.
+OpenAI Developers, ChatGPT, Codex, Claude, and other approved agents may steer the Founder Signal Engine Zap when the environment exposes a usable Zapier, automation, browser-control, MCP, Catch Hook, webhook bridge, or equivalent workflow-control path.
 
-- Agents with a native Zapier connector should use it.
-- ChatGPT or another agent without a native Zapier connector must use the approved OpenAI Developers bridge when it is bound to the named Zapier target.
-- The existing dedicated key reference is `zapier-founder-signal-engine`.
-- The raw key must never be exposed.
+Claude-specific direct Zapier MCP behavior is defined in [`claude-zapier-operator.md`](./claude-zapier-operator.md).
 
-Do not create a replacement key merely because an agent cannot see the raw value. Provider-held key access is the intended security boundary.
+Agents with access to the dedicated OpenAI Platform key reference may use that credential through a connected Zap to execute an OpenAI analysis step. The raw key must never be exposed.
 
-## The three-capability rule
+Claude with a direct Zapier MCP may use Claude as the configured analysis worker without routing through the OpenAI Developers bridge. That does not invalidate or replace the existing OpenAI path. It is a separate provider path with the same evidence, review, and founder-approval gates.
+
+ChatGPT-specific fallback behavior is defined in [`chatgpt-openai-developers-zapier-fallback.md`](./chatgpt-openai-developers-zapier-fallback.md).
+
+## The two-capability rule
 
 Zapier steering is not a single skeleton key.
 
-### 1. Native workflow-control capability
+### 1. Workflow-control or invocation capability
 
-A Zapier or equivalent control connector provides the path to:
+A Zapier connector, Catch Hook, webhook bridge, secure Zapier UI path, MCP action, browser-control path, or equivalent connector provides the path to:
 
-- inspect Zap structure and run history;
-- test a scoped workflow;
-- repair mappings, filters, paths, and associations;
-- edit a named Zap under an explicit steering grant;
-- reconnect apps when separately authorized;
+- inspect Zap structure and run history when supported;
+- invoke or test a scoped workflow;
+- repair mappings, filters, paths, and associations when supported;
+- edit a named Zap under an explicit steering grant when supported;
+- inspect or update a saved Zapier MCP skill when supported;
 - retain before/after evidence.
 
-This is the preferred path whenever the acting environment exposes it.
+Without an invocation or control path, possession of an OpenAI API key or access to a language model does not prove that Zapier received or ran a request.
 
-### 2. OpenAI execution capability
+### 2. Analysis execution capability
 
-A dedicated active OpenAI key reference allows:
+The configured analysis worker may be OpenAI, Claude, or another founder-approved provider exposed by the named workflow.
 
-- the connected Zap to run Founder Signal Engine 5W1H analysis;
-- the approved OpenAI Developers bridge to authenticate its OpenAI-backed invocation path;
-- review-first draft generation;
-- routing decisions;
-- HubSpot review-task content generation.
+An active analysis connection may:
 
-The key authenticates OpenAI API calls. It is not a Zapier administrator token, publication authority, CRM authority, billing authority, or approval authority.
+- run the Founder Signal Engine 5W1H analysis;
+- cross-reference connected source evidence;
+- generate review-first drafts;
+- produce routing decisions;
+- generate HubSpot review-task or result-note content.
 
-### 3. OpenAI Developers bridge capability
+Provider authentication is not Zapier administrator authority, publication authority, CRM authority, billing authority, deletion authority, or approval authority.
 
-When no native Zapier connector exists, an agent may invoke the named workflow through the OpenAI Developers bridge only when:
+When the named workflow uses OpenAI, the dedicated provider-held key reference remains required by the OpenAI bridge contract.
 
-- the bridge is available in the acting environment;
-- the bridge target is already bound to the named Founder Signal Engine Zapier workflow, Catch Hook, API Request, Custom Action, or equivalent secure target;
-- the existing dedicated OpenAI key reference is active;
-- the request includes a named Zap ID, steering grant, audit path, source evidence, and rollback step.
+When Claude uses a direct Zapier MCP connection, Claude must follow the Claude operator contract and prove the actual MCP or Zap execution path. A successful Claude conversation alone does not prove an always-on event Zap exists.
 
-The bridge may invoke approved workflow actions and return evidence. It does not grant general Zapier inspection or administration.
+## Claude direct authority
+
+When Claude has a direct Zapier MCP or equivalent control connection, it is the preferred execution path for tasks that connection can actually perform.
+
+Within a scoped Founder Signal Engine request, Claude may:
+
+- inspect the named Zap and run history when exposed;
+- inspect and update the existing `founder rundown` skill rather than creating a duplicate;
+- cross-reference Gmail, GitHub, HubSpot, Buffer, and other connected sources;
+- repair trigger scope, filters, mappings, validation, and same-deal writeback when exposed;
+- test review-only actions;
+- return and record exact proof.
+
+Claude must distinguish:
+
+```text
+conversational Zapier MCP run
+from
+published event-triggered Zap
+```
+
+Conversational MCP proves a requested tool run. It does not prove that the workflow will wake up automatically after the conversation closes.
+
+## ChatGPT fallback authority
+
+When ChatGPT has no native Zapier connector, the approved fallback is:
+
+```text
+ChatGPT request
+-> @OpenAI Developers secure key/model path
+-> existing zapier-founder-signal-engine key reference
+-> approved Catch Hook or webhook bridge
+-> named Founder Signal Engine Zap
+```
+
+This fallback allows ChatGPT to invoke the preconfigured workflow only through the approved bridge. It does not grant arbitrary Zap inspection or editing unless the bridge explicitly provides those capabilities.
+
+If no approved bridge or Catch Hook is available, ChatGPT must record a blocked invocation path rather than create another key or claim the Zap ran.
 
 ## Required steering envelope
 
-Every write or execution request must name:
+Every write, invocation, or execution request must name:
 
 ```text
-Zap ID:
+Zap ID or workflow name:
 Requested action:
-Source repository:
-Source PR:
-Source SHA:
-Steering grant ID:
-Native Zapier control connected: yes/no
-OpenAI Developers bridge available: yes/no
-Bridge target bound: yes/no
-OpenAI key reference available: yes/no
+Steering grant ID or founder-approved scope:
+Invocation path, MCP server, or bridge identifier:
+Configured analysis provider:
+Provider connection available: yes/no
 Audit path available: yes/no
 Separate founder approval ID, when required:
 Rollback or disable step:
 ```
 
-Unscoped steering is forbidden. No raw secret value may appear in the envelope.
+Unscoped steering is forbidden.
 
 ## Standing scoped authority
 
-For the Founder Signal Engine workflow, an approved agent may use an available native control connector to:
+For the Founder Signal Engine workflow, an approved agent may use an available control or invocation path to:
 
-- inspect the named Zap;
-- inspect run history;
-- repair the GitHub trigger scope;
-- test workflow structure;
-- test the OpenAI step when the dedicated key reference is active;
-- repair 5W1H field mappings;
-- repair Buffer review, scheduling, or approved-publish routing;
-- repair HubSpot deal association;
+- inspect the named Zap when supported;
+- inspect run history when supported;
+- inspect and update an existing saved Zapier skill when supported;
+- repair the GitHub or HubSpot trigger scope when supported;
+- invoke or test workflow structure;
+- test the configured analysis worker;
+- repair 5W1H field mappings when supported;
+- repair validation and loop-prevention filters when supported;
+- repair Buffer review-draft routing when supported;
+- repair HubSpot same-deal association when supported;
 - collect evidence and record the result in Founder Control Room.
 
-When no native connector exists, the same agent may use the approved OpenAI Developers bridge to:
+This standing steering authority does not carry forward to unrelated Zaps, accounts, projects, providers, saved skills, or records.
 
-- invoke a controlled workflow test;
-- run the OpenAI 5W1H step;
-- queue a review draft;
-- perform an exact approved publish/send action;
-- perform an exact approved HubSpot write;
-- return the run ID and downstream evidence.
+## Evidence discipline
 
-This standing authority does not carry forward to unrelated Zaps, accounts, projects, providers, or bridge targets.
-
-## ChatGPT-specific fallback
-
-ChatGPT currently uses `@OpenAI Developers` as its OpenAI-side connector. When ChatGPT has no native Zapier connector, it must:
+Every cross-source conclusion must separate:
 
 ```text
-@OpenAI Developers
--> resolve the existing zapier-founder-signal-engine key reference
--> invoke the approved bridge bound to the named Founder Signal Engine Zapier target
--> receive and verify the Zapier run result
--> continue through OpenAI 5W1H, Buffer, HubSpot, and Founder Control Room evidence
+VERIFIED
+INFERRED
+UNKNOWN
 ```
 
-If the OpenAI Developers connector cannot resolve the target or the bridge is not bound, ChatGPT must record that exact blocker. It must not repeatedly start new key-creation flows, ask Ray to paste a key into chat, or claim that key existence alone ran Zapier.
+A closed pull request does not prove that a workflow-failure notification is stale.
+
+For incident investigations, use one primary classification:
+
+```text
+ACTIVE_FAILURE
+HISTORICAL_FAILURE
+STALE_NOTIFICATION
+INFRASTRUCTURE_FAILURE
+RESOLVED
+UNRESOLVED
+```
+
+Follow exact identifiers such as repository, PR number, workflow, branch, SHA, run ID, job ID, and timestamps. Similar titles are not sufficient proof.
 
 ## Separate founder gates
 
-Even with a connector, bridge, key reference, steering grant, and audit path, the following require approval for the exact action:
+Even with a connector, bridge, provider connection, steering grant, and audit path, the following require approval for the exact action:
 
 - publishing or sending external content;
 - creating or updating HubSpot records when no approved CRM write is already in scope;
@@ -122,21 +157,8 @@ Even with a connector, bridge, key reference, steering grant, and audit path, th
 - changing billing or paid plans;
 - enabling blind auto-publishing;
 - changing account ownership, users, or provider connections;
-- deleting Zaps, runs, drafts, records, or evidence.
-
-## HubSpot evidence requirement
-
-A Founder Signal Engine HubSpot task or note must be associated with deal `337185466050` and include:
-
-- source repository, PR, and SHA;
-- Zapier run ID;
-- OpenAI 5W1H result or artifact reference;
-- Buffer status and targeted channels;
-- approval state;
-- blocker or outcome;
-- Founder Control Room evidence link.
-
-A floating HubSpot task or a manually created note without a matching Zapier run does not prove the automation passed.
+- contacting vendors, customers, partners, officials, sponsors, or investors;
+- deleting Zaps, runs, saved skills, drafts, records, or evidence.
 
 ## Secret boundary
 
@@ -150,31 +172,59 @@ Never place a raw key in:
 
 Use a provider-held connection or secret reference only.
 
-## Runtime decision contract
+## Runtime decision contracts
 
-The code-owned evaluator is:
+The code-owned OpenAI bridge evaluator is:
 
 ```text
 src/lib/zapierSteeringAuthority.ts
 ```
 
-Its tests prove:
+Its tests prove the OpenAI bridge rules:
 
-- a raw or referenced key without a native connector or bound bridge cannot steer Zapier;
-- a native connector can inspect a scoped workflow;
-- ChatGPT can invoke bridge-safe actions through a bound OpenAI Developers bridge;
-- the bridge cannot inspect or administer Zapier;
+- a key alone cannot prove Zapier invocation;
+- a connector or approved bridge is required for invocation or control;
 - edits and execution require a steering grant;
-- OpenAI execution requires the existing dedicated key reference;
+- OpenAI execution requires the dedicated key reference;
 - all steering requires audit;
 - publication, CRM mutation, credentials, and billing require separate founder approval.
 
+The Claude direct Zapier MCP path is governed by this document and [`claude-zapier-operator.md`](./claude-zapier-operator.md). It must not be represented as passing the OpenAI bridge evaluator unless the workflow actually uses that bridge.
+
+## HubSpot closed-loop rule
+
+For a HubSpot-triggered Claude analysis loop:
+
+```text
+FOUNDER_SIGNAL_REQUEST note
+-> event Zap trigger
+-> Claude structured analysis
+-> required-field validation
+-> FOUNDER_SIGNAL_RESULT note
+-> same SIGNAL_ID
+-> same HubSpot deal association
+-> PUBLISH_ALLOWED: false
+```
+
+The result event must be excluded from the trigger filter to prevent recursion.
+
+A Claude response without same-deal HubSpot writeback does not prove the closed loop.
+
+## Buffer proof rule
+
+When Buffer exposes creation but not reliable Find/Get reads:
+
+- do not report an empty queue as a verified result;
+- retain the item ID, status, channel, and timestamp returned by the creation action;
+- write that artifact to HubSpot immediately;
+- use HubSpot and Founder Control Room as the proof ledger.
+
 ## Current environment truth
 
-At the time of this update, the active ChatGPT environment exposes OpenAI Developers but no directly invokable native Zapier plugin. The approved fallback is therefore the OpenAI Developers bridge, but only after a named Zapier target binding is verifiably present.
+At the time the original OpenAI bridge contract was updated, no directly invokable Zapier plugin was exposed in the active ChatGPT connector set. ChatGPT therefore used `@OpenAI Developers` for the secure OpenAI key/model path and required an approved Zapier Catch Hook, webhook bridge, secure UI path, MCP action, browser-control path, or equivalent invocation mechanism.
 
-If the target binding is absent, the next technical task is to create or expose that secure bridge target. Manual Zapier UI handoff remains the fallback for inspection, editing, and run-history access.
+Claude may expose a direct Zapier MCP connection and should use it when available. That path can perform the Founder Signal Engine work the MCP actually exposes, including cross-app investigation, saved-skill maintenance, Zap inspection or repair, and review-only writeback.
 
-## Rollback
+Agents must continue tool discovery in each environment because connector availability can change.
 
-Disable the named bridge target or Zap, restore the prior Zap version, and mark affected Buffer or HubSpot artifacts as invalidated. Rotate or replace the existing key only with explicit founder approval. Never delete founder evidence merely to make the run look clean.
+When no usable invocation or control path exists, record the exact missing bridge identifier or setup action. Manual handoff is the fallback, not proof of completion.

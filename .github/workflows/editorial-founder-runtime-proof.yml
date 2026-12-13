@@ -1,0 +1,30 @@
+name: Editorial founder runtime proof
+on:
+  push:
+    branches: [build/audience-publishing-persistence-proof]
+    paths:
+      - 'src/http/routes/founderEditorialGrants.ts'
+      - 'src/http/routes/__tests__/founderEditorialGrants.test.ts'
+      - 'src/http/server.ts'
+      - '.github/workflows/editorial-founder-runtime-proof.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  runtime:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npm run typecheck
+      - run: npx vitest run src/http/routes/__tests__/founderEditorialGrants.test.ts
+        env:
+          NODE_ENV: test
+      - run: npx eslint src/http/routes/founderEditorialGrants.ts src/http/routes/__tests__/founderEditorialGrants.test.ts

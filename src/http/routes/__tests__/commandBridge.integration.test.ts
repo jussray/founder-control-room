@@ -32,19 +32,24 @@ function buildApp() {
 
 function authSuccess() {
   mockGetUser.mockResolvedValue({
-    data: { user: { id: FOUNDER_USER_ID, email: FOUNDER_EMAIL } },
+    data: { user: { id: FOUNDER_USER_ID, email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } },
     error: null,
   });
 }
 
 function founderUsersRow() {
-  return {
-    select: () => ({
-      eq: () => ({
-        maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }),
-      }),
+  let requestedUserId = '';
+  const chain = {
+    eq: (field: string, value: unknown) => {
+      if (field === 'user_id') requestedUserId = String(value);
+      return chain;
+    },
+    maybeSingle: () => Promise.resolve({
+      data: requestedUserId === FOUNDER_USER_ID ? { user_id: FOUNDER_USER_ID } : null,
+      error: null,
     }),
   };
+  return { select: () => chain };
 }
 
 function requestRow(overrides: Record<string, unknown> = {}) {
@@ -176,7 +181,7 @@ describe('POST /command-bridge/requests', () => {
 });
 
 describe('POST /command-bridge/requests/:requestId/approve', () => {
-  it('approves a requested command card and returns the exact guarded terminal payload', async () => {
+  it('approves a verification card without returning runnable terminal authority', async () => {
     authSuccess();
     const approved = requestRow({ status: 'approved', approved_by: FOUNDER_EMAIL, approved_at: new Date().toISOString() });
     supabaseMock.from.mockImplementation((table: string) => {
@@ -207,13 +212,14 @@ describe('POST /command-bridge/requests/:requestId/approve', () => {
     expect(res.status).toBe(200);
     expect(res.body.request.status).toBe('approved');
     expect(res.body.execution).toMatchObject({
-      endpoint: `/terminal/${PROJECT_SLUG}/run`,
+      endpoint: null,
       method: 'POST',
       body: {
         missionId: MISSION_ID,
         commandId: 'verify.typecheck',
         expectedCommitSha: HEAD,
       },
+      authorityRequired: 'L99_APPROVAL_RECEIPT',
     });
   });
 });
