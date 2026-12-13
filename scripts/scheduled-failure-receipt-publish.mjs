@@ -27,7 +27,7 @@ export async function publishScheduledFailureReceipt({eventRun,classification,cl
   if(!envelope)return {persisted:false,reason:'non_persistable_disposition'};
   const token=await requestGitHubOidcToken({requestUrl,requestToken,fetchImpl});
   const response=await fetchImpl(SCHEDULED_FAILURE_INGEST_URL,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json','user-agent':'fcr-scheduled-failure-classification'},body:JSON.stringify(envelope),redirect:'error',signal:AbortSignal.timeout(15000)});
-  const body=await response.json().catch(()=>null);if(!response.ok||body?.accepted!==true)throw Error('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED');
+  const body=await response.json().catch(()=>null);if(!response.ok||body?.accepted!==true||body.contract!==SCHEDULED_FAILURE_RECEIPT_CONTRACT||body.mutationAuthorized!==false||body.mergeAuthorized!==false||body.deployAuthorized!==false||!((response.status===201&&body.storage==='stored'&&body.duplicate===false)||(response.status===200&&body.storage==='duplicate'&&body.duplicate===true)))throw Error('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED');
   return {persisted:true,duplicate:body.duplicate===true,storage:body.storage??null};
 }
 async function main(){
