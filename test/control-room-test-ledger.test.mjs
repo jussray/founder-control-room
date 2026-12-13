@@ -581,3 +581,26 @@ test('startup recovery uses attempt chronology rather than original run ID', () 
   assert.deepEqual(workflowStartupFailureChecks([startup, early, later], SHA, repo).map(r => r.id), ['11']);
   assert.deepEqual(workflowStartupFailureChecks([startup, recovery, {...later, conclusion: 'startup_failure'}], SHA, repo).map(r => r.id), ['12']);
 });
+
+test('first exact-head snapshot retains all recovered startup failures only in history', async () => {
+  const repository = 'jussray/founder-control-room';
+  const failed = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const laterFailure = {...failed, id: 11};
+  const recovered = {...failed, id: 12, conclusion: 'success'};
+  for (const workflow_runs of [[failed, laterFailure, recovered], [recovered, laterFailure, failed], [failed, laterFailure]]) {
+    const evidence = await fetchExactHeadEvidence({repository, sha: SHA, token: 'fixture',
+      getJson: async url => url.pathname.endsWith('/check-runs')
+        ? {total_count: 1, check_runs: [check()]}
+        : {total_count: workflow_runs.length, workflow_runs}});
+    const history = selectCheckAttemptHistory(evidence, SHA);
+    const checks = selectLatestChecks(evidence, SHA);
+    assert.deepEqual(history.filter(row => row.evidenceKind === 'workflow-startup').map(row => row.workflowRunId).sort(), ['10', '11']);
+    assert.deepEqual(checks.filter(row => row.evidenceKind === 'workflow-startup').map(row => row.workflowRunId),
+      workflow_runs.length === 2 ? ['11'] : []);
+    assert.equal(aggregateTestLedger(checks).counts.failed, workflow_runs.length === 2 ? 1 : 0);
+    const ledger = buildTestLedger({repository, sha: SHA, checks, checkAttempts: history, observerState: 'stable'});
+    assert.equal(ledger.remediation.lanes.filter(row => row.workflowRunId).length, workflow_runs.length === 2 ? 1 : 0);
+    assert.equal(ledger.checkAttemptHistory.attempts.filter(row => row.evidenceKind === 'workflow-startup').length, 2);
+  }
+});

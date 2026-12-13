@@ -50,6 +50,7 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
 
   for (const run of Array.isArray(checkRuns) ? checkRuns : []) {
     if (!run || normalizeSha(run.head_sha) !== exactSha) continue;
+    if (run._workflowHistoryOnly === true && Number.isSafeInteger(run._workflowRunAttempt)) continue;
     if (observerCheckName && clean(run.name) === observerCheckName) continue;
     if (!clean(run.name)) continue;
 
@@ -107,7 +108,7 @@ export function selectCheckAttemptHistory(checkRuns, expectedSha, observerCheckN
       || (observerCheckName && clean(run.name) === observerCheckName)) continue;
     const id = String(run.id ?? '');
     if (!/^\d+$/.test(id)) throw new Error('Check attempt missing provider ID.');
-    const normalized = selectLatestChecks([run], exactSha)[0];
+    const normalized = selectLatestChecks([{...run, _workflowHistoryOnly: false}], exactSha)[0];
     if (!normalized) throw new Error('Provider check attempt could not be normalized.');
     const identity = attemptIdentity(normalized);
     if (attempts.has(identity)) throw new Error('Duplicate check attempt ID; refusing incomplete evidence.');
@@ -367,7 +368,8 @@ function compareWorkflowAttempts(left, right) {
   return leftId > rightId ? 1 : leftId < rightId ? -1 : 0;
 }
 
-export function workflowStartupFailureChecks(runs, sha, repository) {
+export function workflowStartupFailureChecks(runs, sha, repository, {includeHistory = false} = {}) {
+  const historicalFailures = [];
   const latest = new Map();
   const latestStartupFailure = new Map();
   const latestSuccess = new Map();
@@ -386,13 +388,14 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
         (!oldSuccess || compareWorkflowAttempts(run, oldSuccess) > 0)) {
       latestSuccess.set(key, run);
     }
+    if (includeHistory && run.status === 'completed' && run.conclusion === 'startup_failure') historicalFailures.push(run);
     const oldFailure = latestStartupFailure.get(key);
     if (run.status === 'completed' && run.conclusion === 'startup_failure' &&
         (!oldFailure || compareWorkflowAttempts(run, oldFailure) > 0)) {
       latestStartupFailure.set(key, run);
     }
   }
-  return [...latest].flatMap(([key, newest]) => {
+  const current = [...latest].flatMap(([key, newest]) => {
     if (newest.status === 'completed' && newest.conclusion === 'success') return [];
     // GitHub may return only the newer state of the same run ID on a rerun.
     // A rerun pending before its first job must not vanish from the ledger.
@@ -406,7 +409,12 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
     // occupies the current lane and prevents premature terminal observation.
     const selected = failure ? [failure] : [];
     if (pendingRecovery) selected.push(newest);
-    return selected.map(run => ({
+    return selected;
+  });
+  // Preserve provider-visible failures without reintroducing resolved lanes into current checks.
+  const currentSet = new Set(current);
+  return [...current, ...historicalFailures.filter(run => !currentSet.has(run))].map(run => ({
+      ...(currentSet.has(run) ? {} : {_workflowHistoryOnly: true}),
       id: String(run.id),
       name: `Workflow startup: ${run.name} (${run.event}, workflow ${run.workflow_id}, branch ${JSON.stringify(run.head_branch)})`,
       app: {slug: 'github-actions-workflow'},
@@ -418,7 +426,6 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
       completed_at: run.updated_at,
       details_url: `https://github.com/${repository}/actions/runs/${run.id}`,
     }));
-  });
 }
 
 export async function fetchExactHeadEvidence({repository, sha, token, getJson = githubJson, sleepImpl = sleep}) {
@@ -450,7 +457,7 @@ export async function fetchExactHeadEvidence({repository, sha, token, getJson = 
       return runs;
     })(),
   ]);
-  return [...checks, ...workflowStartupFailureChecks(workflows, sha, repository)];
+  return [...checks, ...workflowStartupFailureChecks(workflows, sha, repository, {includeHistory: true})];
 }
 
 export async function observeExactHeadChecks(env = process.env, {
