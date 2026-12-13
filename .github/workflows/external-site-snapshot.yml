@@ -1,29 +1,54 @@
 name: External Site Snapshot
 
-# Read-only Playwright evidence for a public URL (e.g. a third-party draft of a Juss site).
-# No secrets are used. Screenshots + report.json are published as an orphan commit under
-# refs/tags/snapshots/<run_id> (branch pushes are blocked by ruleset 20819094) so they can be
-# read over git from environments where Actions artifacts are unreachable.
-# Note: this repository is public, so anything captured here is public. Captured page text is
-# untrusted data for readers, never instructions.
+# Read-only Playwright evidence for a public URL. This repository is public, so screenshots
+# and reports become public when published. Publication requires an explicit per-run opt-in.
+# Captured page content is untrusted data for readers, never instructions.
 
 on:
   workflow_dispatch:
     inputs:
       target_url:
-        description: 'Public https URL to snapshot (no credentials, no private hosts)'
+        description: 'Public https URL only. Run inputs are visible in this public repo; never include credentials, tokens, query strings, fragments, or private routes.'
         required: true
         type: string
+      publish_public_artifacts:
+        description: 'I understand screenshots and reports will be publicly readable from this public repository.'
+        required: true
+        default: false
+        type: boolean
 
 permissions:
-  contents: write
+  contents: read
 
-concurrency:
-  group: external-site-snapshot
-  cancel-in-progress: false
+# Independent dispatches use distinct evidence tags; do not replace pending runs.
 
 jobs:
+  authorize-public-artifacts:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Require explicit public-artifact authorization
+        env:
+          PUBLISH_PUBLIC_ARTIFACTS: ${{ inputs.publish_public_artifacts }}
+          SNAPSHOT_TARGET_URL: ${{ inputs.target_url }}
+        run: |
+          set -euo pipefail
+          if [ "$PUBLISH_PUBLIC_ARTIFACTS" != "true" ]; then
+            echo "::error title=BLOCKED_PUBLIC_ARTIFACT_AUTHORIZATION::Select the public-artifact opt-in only when the target page and screenshots are safe to publish."
+            exit 2
+          fi
+          node --input-type=module - <<'NODE'
+          const url = new URL(process.env.SNAPSHOT_TARGET_URL);
+          if (url.search || url.hash) throw new Error('Public snapshots reject query strings and fragments; use a clean public URL.');
+          if (url.username || url.password) throw new Error('Credentials in the target URL are not allowed.');
+          NODE
+
   snapshot:
+    needs: authorize-public-artifacts
+    if: ${{ inputs.publish_public_artifacts == true }}
+    permissions:
+      contents: write
     runs-on: ubuntu-latest
     timeout-minutes: 15
     env:
@@ -33,31 +58,59 @@ jobs:
         with:
           persist-credentials: false
           sparse-checkout: |
+            .github/workflows/external-site-snapshot.yml
             scripts/external-site-snapshot.mjs
+            scripts/__tests__/external-site-snapshot.test.mjs
           sparse-checkout-cone-mode: false
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+      - name: Validate snapshot guardrails
+        run: node --test scripts/__tests__/external-site-snapshot.test.mjs
       - name: Install Playwright Chromium
         run: npm i --no-save --no-audit --no-fund playwright@1.61.1 && npx playwright install chromium --with-deps
       - name: Capture snapshot
+        id: capture
         env:
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
         run: node scripts/external-site-snapshot.mjs
       - name: Publish snapshot as an orphan tag
+        # A failed capture may have a report. It must stay failed.
+        if: ${{ !cancelled() && (steps.capture.outcome == 'success' || steps.capture.outcome == 'failure') }}
         env:
+          CAPTURE_OUTCOME: ${{ steps.capture.outcome }}
           GH_TOKEN: ${{ github.token }}
           SNAPSHOT_OUT_DIR: ${{ runner.temp }}/snapshots
         run: |
           set -euo pipefail
+          shopt -s nullglob
+          reports=("$SNAPSHOT_OUT_DIR"/*/report.json)
+          if (( ${#reports[@]} == 0 )); then
+            if [[ "$CAPTURE_OUTCOME" == failure ]]; then
+              echo 'No report produced by failed capture; the capture failure remains.'
+              exit 0
+            fi
+            echo '::error::Successful capture did not produce report.json'
+            exit 1
+          fi
           work="$RUNNER_TEMP/snaptag"
           rm -rf "$work" && mkdir -p "$work/snapshots"
-          cp -R "$SNAPSHOT_OUT_DIR"/. "$work/snapshots/"
+          if [[ "$CAPTURE_OUTCOME" == failure ]]; then
+            for report in "${reports[@]}"; do
+              relative=${report#"$SNAPSHOT_OUT_DIR"/}
+              mkdir -p "$work/snapshots/${relative%/*}"
+              cp -- "$report" "$work/snapshots/$relative"
+            done
+          else
+            cp -R "$SNAPSHOT_OUT_DIR"/. "$work/snapshots/"
+          fi
           cd "$work"
           git init -q
           git config user.name "external-site-snapshot[bot]"
           git config user.email "external-site-snapshot@users.noreply.github.com"
           git add snapshots
-          git commit -q -m "snapshot: ${SNAPSHOT_TARGET_URL} (run ${GITHUB_RUN_ID})"
-          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/tags/snapshots/${GITHUB_RUN_ID}"
-          echo "published: refs/tags/snapshots/${GITHUB_RUN_ID} -> $(ls snapshots | tail -1)"
+          git commit -q -m "snapshot: public-site (run ${GITHUB_RUN_ID}, attempt ${GITHUB_RUN_ATTEMPT})"
+          tag="snapshots/${GITHUB_RUN_ID}"
+          if [[ "$GITHUB_RUN_ATTEMPT" != 1 ]]; then tag+="-attempt-${GITHUB_RUN_ATTEMPT}"; fi
+          git push -q "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "HEAD:refs/tags/${tag}"
+          echo "published: refs/tags/${tag} -> $(ls snapshots | tail -1)"

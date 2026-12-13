@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createPrivateKey, sign } from 'node:crypto';
-import { mkdir, writeFile, chmod } from 'node:fs/promises';
+import { mkdir, writeFile, chmod, appendFile } from 'node:fs/promises';
 import { dirname } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
@@ -80,6 +80,30 @@ function rewrapCollapsedPem(value) {
   return `-----BEGIN ${match[1]}-----\n${wrapped}\n-----END ${match[1]}-----`;
 }
 
+// Does a decoded payload form a well-formed ASN.1 SEQUENCE whose declared
+// length matches its own size? Every DER-encoded private key does. This is one
+// structural bit, derived and discarded: it separates "a key, misencoded" from
+// "not a key at all" without revealing the value or its length.
+function looksLikeDerEnvelope(bytes) {
+  if (!bytes || bytes.length < 2 || bytes[0] !== 0x30) return false;
+  const first = bytes[1];
+  let declared;
+  let headerLength;
+  if (first < 0x80) {
+    declared = first;
+    headerLength = 2;
+  } else {
+    const lengthBytes = first & 0x7f;
+    if (lengthBytes === 0 || lengthBytes > 4 || bytes.length < 2 + lengthBytes) return false;
+    declared = 0;
+    for (let index = 0; index < lengthBytes; index += 1) {
+      declared = declared * 256 + bytes[2 + index];
+    }
+    headerLength = 2 + lengthBytes;
+  }
+  return headerLength + declared === bytes.length;
+}
+
 // Boolean shape facts only, so a rejected secret stays debuggable without being
 // re-pasted. Emits no substring, hash, length, or other reconstructable metadata.
 function shapeDiagnostics(trimmed) {
@@ -90,6 +114,7 @@ function shapeDiagnostics(trimmed) {
     `b64charset=${compact !== '' && /^[A-Za-z0-9+/_-]+={0,2}$/.test(compact)}`,
     `escapedNewlines=${trimmed.includes('\\n')}`,
     `multiline=${trimmed.includes('\n')}`,
+    `derEnvelope=${looksLikeDerEnvelope(base64Bytes(trimmed))}`,
   ].join(' ');
 }
 
@@ -258,7 +283,7 @@ async function request(jwt, path, { method = 'GET', body } = {}) {
 
 const TOKEN_PROFILES = Object.freeze({
   'portfolio-sync': Object.freeze({ contents: 'read', pull_requests: 'read', checks: 'read' }),
-  'actions-audit-read-only': Object.freeze({ contents: 'read', actions: 'read' }),
+  'actions-audit-read-only': Object.freeze({ contents: 'read', actions: 'read', pull_requests: 'read' }),
 });
 
 function tokenPermissions(profile) {
@@ -266,13 +291,26 @@ function tokenPermissions(profile) {
   return { ...TOKEN_PROFILES[profile] };
 }
 
+function auditInstallationSelection(installation, owner) {
+  if (typeof installation?.account?.login !== 'string' ||
+      installation.account.login.toLowerCase() !== owner.toLowerCase() ||
+      !['all', 'selected'].includes(installation.repository_selection)) {
+    throw new Error('PORTFOLIO_INSTALLATION_SCOPE_UNVERIFIED');
+  }
+  return installation.repository_selection;
+}
+
 function selfTestTokenProfiles() {
-  assert.deepEqual(tokenPermissions('actions-audit-read-only'), { contents: 'read', actions: 'read' });
+  assert.equal(auditInstallationSelection({ account: { login: 'Jussray' }, repository_selection: 'all' }, 'jussray'), 'all');
+  assert.equal(auditInstallationSelection({ account: { login: 'jussray' }, repository_selection: 'selected' }, 'jussray'), 'selected');
+  assert.throws(() => auditInstallationSelection({ account: { login: 'other' }, repository_selection: 'all' }, 'jussray'), /SCOPE_UNVERIFIED/);
+  assert.throws(() => auditInstallationSelection({ account: { login: 'jussray' } }, 'jussray'), /SCOPE_UNVERIFIED/);
+  assert.deepEqual(tokenPermissions('actions-audit-read-only'), { contents: 'read', actions: 'read', pull_requests: 'read' });
   assert.ok(Object.values(tokenPermissions('actions-audit-read-only')).every((permission) => permission === 'read'));
   assert.deepEqual(tokenPermissions('portfolio-sync'), { contents: 'read', pull_requests: 'read', checks: 'read' });
   assert.ok(Object.values(tokenPermissions('portfolio-sync')).every((permission) => permission === 'read'));
   assert.throws(() => tokenPermissions('unknown'), /UNSUPPORTED_PORTFOLIO_TOKEN_PROFILE/);
-  console.log('Portfolio token profiles: 4 assertions passed; no token minted');
+  console.log('Portfolio token and scope checks passed; no token minted');
 }
 
 async function main() {
@@ -286,6 +324,8 @@ async function main() {
   const jwt = appJwt(appId, key);
   const installation = await request(jwt, `/users/${encodeURIComponent(owner)}/installation`);
   if (!installation?.id) throw new Error('GITHUB_APP_INSTALLATION_NOT_FOUND');
+  const selection = tokenProfile === 'actions-audit-read-only'
+    ? auditInstallationSelection(installation, owner) : null;
   const tokenResponse = await request(jwt, `/app/installations/${installation.id}/access_tokens`, {
     method: 'POST',
     body: {
@@ -296,6 +336,10 @@ async function main() {
   await mkdir(dirname(tokenFile), { recursive: true });
   await writeFile(tokenFile, `${tokenResponse.token}\n`, { encoding: 'utf8', mode: 0o600 });
   await chmod(tokenFile, 0o600);
+  if (selection && process.env.GITHUB_ENV) {
+    // Only a validated enum crosses the trusted runner step boundary.
+    await appendFile(process.env.GITHUB_ENV, 'PORTFOLIO_AUDIT_INSTALLATION_SELECTION=' + selection + '\n');
+  }
   console.log(`token_profile=${tokenProfile}`);
   console.log(`transport_class=${transportClass}`);
   console.log(`installation_id=${installation.id}`);

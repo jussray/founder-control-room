@@ -7,7 +7,10 @@ import {
   SCHEMA,
   isCurrentCompareStatus,
   classifyCompareStatus,
+  classifyTerminalPull,
+  terminalAuditEvidence,
   assertExpectedHead,
+  assertRolloverGeneration,
   isStackedUpdateUnsupported,
   classifyUpdateBranchFailure,
   replaceManagedBlock,
@@ -300,4 +303,82 @@ test('CI-SKIP FCR06 reject unconditional and widened metadata expressions', () =
       /Unsafe or missing job-level if/,
     );
   }
+});
+
+test('CI-SKIP FCR07 Slack credential readiness stays manual-main only', () => {
+  const source = skipPolicyWorkflow('sauce-source-guard.yml');
+  const expected = "${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' }}";
+  assertExactJobSkipGuard(source, 'slack-agent-readiness', expected);
+  for (const replacement of ['always()', expected.replace('workflow_dispatch', 'pull_request')]) {
+    assert.throws(() => assertExactJobSkipGuard(source.replace(expected, replacement), 'slack-agent-readiness', expected), /Unsafe or missing job-level if/);
+  }
+});
+
+function assertExactMultilineSkipGuard(source, name, expected) {
+  const job = skipPolicyJob(source, name);
+  const matches = [...job.matchAll(/^    if: \|\n((?:^      [^\n]*\n)+)/gm)];
+  assert.equal(matches.length, 1, 'Missing multiline guard on ' + name);
+  assert.equal(matches[0][1], expected, 'Unsafe or widened multiline guard on ' + name);
+}
+test('CI-SKIP FCR08 Neon creation and cleanup keep exact event boundaries', () => {
+  const source = skipPolicyWorkflow('neon-pr-branches.yml');
+  const create = "      github.event_name == 'pull_request' &&\n      github.event.pull_request.head.repo.full_name == github.repository &&\n      (github.event.action == 'opened' ||\n       github.event.action == 'reopened' ||\n       github.event.action == 'synchronize')\n";
+  const cleanup = "      github.event_name == 'pull_request' &&\n      github.event.action == 'closed' &&\n      github.event.pull_request.head.repo.full_name == github.repository\n";
+  assertExactMultilineSkipGuard(source, 'create_neon_branch', create);
+  assertExactMultilineSkipGuard(source, 'delete_neon_branch', cleanup);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(create, create.replace("github.event.action == 'synchronize'", "github.event.action == 'synchronize' || true")), 'create_neon_branch', create), /Unsafe or widened multiline guard/);
+  assert.throws(() => assertExactMultilineSkipGuard(source.replace(cleanup, cleanup.replace("github.event.action == 'closed'", "github.event.action == 'opened'")), 'delete_neon_branch', cleanup), /Unsafe or widened multiline guard/);
+});
+
+const generationA = 'a'.repeat(40), generationB = 'b'.repeat(40);
+test('rollover generation requires exact stable root', () => assert.equal(assertRolloverGeneration(generationA, generationA), generationA));
+test('rollover generation movement stops execution', () => assert.throws(() => assertRolloverGeneration(generationA, generationB), /ROLLOVER_GENERATION_MOVED/));
+test('rollover generation rejects missing and malformed identities', () => {
+  for (const value of ['', undefined, 'main', '0'.repeat(40)]) assert.throws(() => assertRolloverGeneration(generationA, value), /ROLLOVER_GENERATION_UNVERIFIED/);
+});
+test('rollover checks the generation immediately before branch mutation and does not mark an incomplete pass clear', () => {
+  // PUT remains immediately guarded after refactor to try/catch ambiguous provider writes.
+  assert.match(continuitySource, /const before = pr\.head\.sha;\n  await assertGeneration\(\);\n  let update;\n  try \{\n    update = await github\(/);
+  assert.match(continuitySource, /method: 'PUT',\n      body: \{ expected_head_sha: before \}/);
+  assert.match(continuitySource, /rolloverState: 'INCOMPLETE'/);
+  assert.match(skipPolicyWorkflow('pr-continuity.yml'), /EXPECTED_ROLLOVER_ROOT_SHA:.*github\.sha/);
+});
+
+test('repository rule receipt separates linear history and production deployment blockers', () => {
+  const failure = classifyUpdateBranchFailure(422, 'Repository rule violations found\nThis branch must not contain merge commits.\nMissing successful active production deployment.\nChanges must be made through a pull request.');
+  assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
+  assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), [
+    'CHANGES_REQUIRE_PULL_REQUEST',
+    'LINEAR_HISTORY_REQUIRED',
+    'ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED',
+  ]);
+});
+test('individual deployment blocker remains fail closed', () => {
+  const failure = classifyUpdateBranchFailure(403, 'Repository rule violations found\nMissing successful active production deployment.');
+  assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
+  assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), ['ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED']);
+});
+
+test('merged terminal observation requires a valid provider merge SHA reachable from live base', () => {
+  const merged = { state: 'closed', merged: true, merge_commit_sha: 'a'.repeat(40) };
+  assert.equal(classifyTerminalPull(merged, 'ahead'), 'TERMINAL_MERGED');
+  assert.equal(classifyTerminalPull(merged, 'identical'), 'TERMINAL_MERGED');
+  for (const status of ['behind', 'diverged', undefined]) {
+    assert.equal(classifyTerminalPull(merged, status), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+  }
+  for (const sha of [null, 'main', '0'.repeat(40)]) {
+    assert.equal(classifyTerminalPull({ ...merged, merge_commit_sha: sha }, 'ahead'), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+  }
+  assert.equal(classifyTerminalPull({ ...merged, state: 'open' }, 'ahead'), null);
+  assert.equal(classifyTerminalPull({ ...merged, merged: false }, 'ahead'), 'TERMINAL_CLOSED_UNMERGED');
+  assert.equal(classifyTerminalPull({ state: 'closed' }, 'ahead'), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+});
+test('terminal audit receipt never claims current candidate proof or release authority', () => {
+  const receipt = terminalAuditEvidence('TERMINAL_MERGED', 'a'.repeat(40), 'ahead');
+  assert.equal(receipt.state, 'TERMINAL_MERGED');
+  assert.equal(receipt.proofSubjectSha, null);
+  assert.equal(receipt.candidateProofCurrent, false);
+  assert.equal(receipt.mergeCommitSha, 'a'.repeat(40));
+  assert.equal(receipt.authorizesMerge, false);
+  assert.equal(receipt.authorizesDeploy, false);
 });

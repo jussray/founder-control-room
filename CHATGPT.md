@@ -1,5 +1,14 @@
 # ChatGPT Operating Contract — founder-control-room
 
+## Mandatory founder Sauce Guard (all contributors and agents)
+
+**Always read and apply the canonical founder-owned skill** `jussray/founder-control-room/.agents/skills/sauce-guard/SKILL.md` before any externally visible update, publication, outreach, progress claim, shared screenshot, link, evidence summary, or outgoing content derived from internal product work. This repository owns the skill; keep its source canonical. All humans, coding agents, reviewers, and automated contributors inherit this rule, including delegated subagents.
+
+**Public egress:** verify proof for CURRENT claims; mark historical evidence accurately; hold STALE / UNKNOWN assertions; omit proprietary prompts, internal mechanics, unapproved metrics, private user/teen/customer data, secrets, raw diffs, and provider payloads. **Current You** must approve the exact executable copy; FCR revalidates and **provider readback** is required before claiming it was published. Missing skill, approval, or evidence means HOLD.
+
+**Log egress:** use fixed uppercase event codes rather than untrusted exception messages, user IDs, credentials, raw response bodies or payloads at logger sinks. `scripts/verify-sauce-guard-egress.mjs` rejects newly added dynamic logs in CI. This changed-line scanner does not certify all inherited logs or replace Sauce Guard publication approval; do not bypass either gate to turn CI green.
+
+
 This file governs ChatGPT (ChatGPT, API, Codex tasks, and connector-backed sessions) when working in `jussray/founder-control-room`.
 
 Before nontrivial work, also read:
@@ -203,3 +212,8 @@ Do not claim launch merely because the merge loop is moving quickly.
 ## Output format
 
 Return: REALITY · GENEALOGY · FIX · PROOF · RISK · ROLLBACK · NEXT GATE, including exact repo/branch/SHA, files touched, checks actually run, preserved work/history, truth age/superseded state, documentation state, and blocked evidence.
+
+
+### Founder browser operator preview and explicit execution gate (#1006)
+
+The browser operator may preview a bounded test plan but a preview is never browser execution, provider access, merge or deploy authority. Only synthetic owned-site journeys with explicit founder approval and exact target/actor proof may be run. Existing private sessions, payment methods and customer accounts are outside the test lane. Live workflows are manual only; code authorship does not prove any browser journey ran.

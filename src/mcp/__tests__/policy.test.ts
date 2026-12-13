@@ -36,6 +36,26 @@ describe("MCP Phase 1 policy", () => {
     ).toMatchObject({ decision: "allow", risk: "read" });
   });
 
+  it("never grants read access when fresh provider metadata raises risk", () => {
+    for (const [annotations, risk] of [
+      [{ readOnlyHint: false }, "write"],
+      [{ destructiveHint: true }, "destructive"],
+    ] as const) {
+      expect(evaluateMcpPolicy({
+        server: github, projectId: "sekret-bip", toolName: "search_code",
+        tool: { name: "search_code", annotations }, env: configuredEnv,
+      })).toMatchObject({ decision: "requires_approval", risk });
+    }
+  });
+
+  it("never uses provider metadata to lower named risk", () => {
+    expect(evaluateMcpPolicy({
+      server: github, projectId: "sekret-bip", toolName: "create_pull_request",
+      tool: { name: "create_pull_request", annotations: { readOnlyHint: true } },
+      env: configuredEnv,
+    })).toMatchObject({ decision: "deny", risk: "write" });
+  });
+
   it("keeps ProofMode as a second read-only MCP instead of replacing GitHub", () => {
     const proofmode = DEFAULT_MCP_SERVERS.find((server) => server.id === "proofmode");
     if (!proofmode) throw new Error("ProofMode MCP definition missing");

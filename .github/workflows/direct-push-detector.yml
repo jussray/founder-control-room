@@ -1,25 +1,44 @@
 name: Direct Push Detector
 
-# Flags commits that reach main without a merged pull request. Prevention is the
-# GitHub ruleset (pull request required, no direct-push bypass); this workflow is
-# the readback that proves it, and makes any break-glass push visible.
+# Verifies merge provenance for the pushed main head. GitHub branch rules
+# remain authoritative for prevention; incomplete provenance is an alert.
 
 on:
   push:
     branches: [main]
+  pull_request:
+    paths:
+      - '.github/workflows/direct-push-detector.yml'
+      - 'scripts/direct-push-provenance*.mjs'
 
 permissions:
   contents: read
-  pull-requests: read
-  issues: write
 
 jobs:
+  contract:
+    name: Direct push provenance regression
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - run: node --test scripts/direct-push-provenance.test.mjs
   detect:
+    if: github.event_name == 'push'
+    needs: contract
+    permissions:
+      contents: read
+      pull-requests: read
+      issues: write
     name: Direct push detector
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:
-      - name: Require a merged pull request for every pushed commit
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - name: Verify merge attribution for the pushed head
         env:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
@@ -28,18 +47,22 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          # The commit-to-PR association can lag a merge by a few seconds.
-          for attempt in 1 2 3 4; do
-            merged=$(gh api "repos/$REPO/commits/$HEAD_SHA/pulls" --jq '[.[] | select(.merged_at != null)] | length')
-            if [[ "$merged" -gt 0 ]]; then
-              echo "Commit $HEAD_SHA landed through a merged pull request."
-              exit 0
-            fi
-            sleep $((attempt * 15))
-          done
-          title="Direct push to main: ${HEAD_SHA:0:12}"
-          body="Commit \`$HEAD_SHA\` reached \`main\` without a merged pull request (pushed by @$PUSHER). If this was a deliberate break-glass fix, record why here and close this issue; otherwise tighten the main ruleset so direct pushes are rejected."
-          gh label create direct-push-to-main --repo "$REPO" --color B60205 --description "Commit reached main without a PR" 2>/dev/null || true
-          gh issue create --repo "$REPO" --title "$title" --body "$body" --label direct-push-to-main
-          echo "::error title=Direct push to main::$HEAD_SHA has no merged pull request"
+          status=$(node scripts/direct-push-provenance-cli.mjs)
+          case "$status" in
+            MERGED) echo "Commit $HEAD_SHA has a provider-verified PR merge."; exit 0 ;;
+            PROVIDER_UNAVAILABLE)
+              echo "::error title=Merge provenance unavailable::GitHub could not verify the pushed head; no direct push is asserted."
+              exit 1 ;;
+            NOT_VERIFIED) ;;
+            *) exit 1 ;;
+          esac
+          title="Unverified main push: ${HEAD_SHA:0:12}"
+          body="Commit \`$HEAD_SHA\` reached \`main\` (actor @$PUSHER). The detector could not verify a matching merged pull request. Review the source and provider records before classifying this as a direct push."
+          gh label create direct-push-to-main --repo "$REPO" --color B60205 --description "Main push merge attribution needs review" 2>/dev/null || true
+          existing=$(gh api --paginate "repos/$REPO/issues?state=all&labels=direct-push-to-main&per_page=100" |
+            jq --slurp -r --arg sha "$HEAD_SHA" 'any(.[][]; .pull_request == null and ((.body // "") | startswith("Commit \u0060" + $sha + "\u0060")))')
+          if [[ "$existing" == false ]]; then
+            gh issue create --repo "$REPO" --title "$title" --body "$body" --label direct-push-to-main
+          fi
+          echo "::error title=Unverified main push::$HEAD_SHA has no merged pull request"
           exit 1

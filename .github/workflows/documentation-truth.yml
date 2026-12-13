@@ -77,6 +77,18 @@ jobs:
       - name: Verify current documentation truth
         run: node scripts/verify-documentation-truth.mjs
 
+      - name: Retain blocked receipt when verification did not finish
+        if: failure()
+        shell: bash
+        run: |
+          set -euo pipefail
+          report=artifacts/documentation-truth-report.json
+          if [ -e "$report" ]; then exit 0; fi
+          mkdir -p artifacts
+          head="$EXPECTED_HEAD_SHA"
+          if ! [[ "$head" =~ ^[0-9a-f]{40}$ ]]; then head=unknown; fi
+          printf '{"contract":"fcr/documentation-truth-blocked@v1","status":"BLOCKED","expectedHeadSha":"%s","verificationCompleted":false,"failureCount":1,"failures":["DOCUMENTATION_TRUTH_RECEIPT_MISSING_AFTER_FAILED_STEP"]}\n' "$head" > "$report"
+
       - name: Upload documentation truth receipt
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02

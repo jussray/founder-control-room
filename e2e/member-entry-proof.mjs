@@ -8,6 +8,9 @@ const outputDir = resolve('test-results/fcr-member-entry');
 const staticPaths = new Map([
   ['/', 'index.html'],
   ['/fcr-public-tabs.js', 'fcr-public-tabs.js'],
+  ['/cinematic-direction.css', 'cinematic-direction.css'],
+  ['/assets/front-door-auth.js', 'assets/front-door-auth.js'],
+  ['/assets/front-door/hero-peak.jpg', 'assets/front-door/hero-peak.jpg'],
   ['/welcome', 'welcome.html'],
   ['/assets/welcome-door.js', 'assets/welcome-door.js'],
   ['/member/', 'member/index.html'],
@@ -15,13 +18,14 @@ const staticPaths = new Map([
   ['/member/projects.js', 'member/projects.js'],
   ['/member/styles.css', 'member/styles.css'],
 ]);
-const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8' };
+const contentTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.jpg': 'image/jpeg' };
 const founderPaths = [];
 let lastMemberEmail = '';
 let failLogout = false;
 let memberPresent = false;
 let fixtureProjects = [];
 let failProjectSave = false;
+let paidAccess = 'active';
 function json(res, status, body, headers = {}) {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store', ...headers });
   res.end(JSON.stringify(body));
@@ -36,6 +40,7 @@ const server = createServer(async (req, res) => {
   // Browser fixture only: backend ownership is exercised by memberProjects.integration.test.ts.
   if (url.pathname === '/auth/member/projects' || url.pathname.startsWith('/auth/member/projects/')) {
     if (!/(?:^|;\s*)member_fixture=1(?:;|$)/.test(req.headers.cookie ?? '')) return json(res, 401, { success: false });
+    if (paidAccess !== 'active') return json(res, paidAccess === 'inactive' ? 402 : 503, { success: false, error: { code: paidAccess === 'inactive' ? 'SUBSCRIPTION_REQUIRED' : 'BILLING_UNAVAILABLE' } });
     const id = url.pathname.slice('/auth/member/projects/'.length);
     if (req.method === 'GET') return json(res, 200, { success: true, data: url.pathname === '/auth/member/projects'
       ? { projects: fixtureProjects } : { project: fixtureProjects.find(project => project.id === id) } });
@@ -82,9 +87,21 @@ try {
     ['desktop', { width: 1440, height: 900 }],
     ['mobile', { width: 390, height: 844 }],
   ]) {
-    fixtureProjects = []; failProjectSave = false;
+    fixtureProjects = []; failProjectSave = false; paidAccess = 'inactive';
     const publicPage = await browser.newPage({ viewport });
     await publicPage.goto(origin + '/', { waitUntil: 'domcontentloaded' });
+    await publicPage.locator('body[data-fcr-entry="public"]').waitFor();
+    await publicPage.getByRole('link', { name: 'Get started' }).click();
+    await publicPage.getByRole('dialog').waitFor();
+    await publicPage.keyboard.press('Escape');
+    if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).objectFit) !== 'contain') throw Error('Public scenery must not crop');
+    if (!await publicPage.locator('.hero-art img').evaluate(el => {
+      const style = getComputedStyle(el);
+      return style.objectPosition === '50% 50%' &&
+        el.getAnimations().every(animation => animation.effect.getKeyframes().every(frame => !frame.transform || frame.transform === 'none'));
+    })) throw Error('Scenery must remain centered and uncropped during motion');
+    await publicPage.emulateMedia({ reducedMotion: 'reduce' });
+    if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
     await publicPage.getByRole('tab', { name: 'Founder View' }).click();
     await publicPage.locator('#view-founder:not([hidden])').waitFor();
     const publicProjects = publicPage.locator('#view-founder #projects');
@@ -97,6 +114,18 @@ try {
     await signedOut.waitForURL('**/welcome');
     await signedOut.getByRole('heading', { name: 'Welcome to Founder Control Room' }).waitFor();
     await signedOut.getByRole('heading', { name: 'Your personal workspace' }).waitFor();
+    await signedOut.locator('body[data-fcr-entry="welcome"]').waitFor();
+    await signedOut.waitForFunction(() => getComputedStyle(document.body).backgroundImage.includes('hero-peak.jpg'));
+    if (!await signedOut.evaluate(() => {
+      const style = getComputedStyle(document.body);
+      return style.backgroundSize.split(',').map(v => v.trim()).includes('contain') &&
+        style.backgroundRepeat.split(',').map(v => v.trim()).includes('no-repeat') &&
+        !style.backgroundSize.split(',').map(v => v.trim()).includes('cover');
+    })) throw Error('Welcome scenery must fit without crop or tiling');
+    await signedOut.getByRole('link', { name: 'Explore Founder Control Room' }).waitFor();
+    if (await signedOut.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) throw Error('Welcome horizontal overflow: ' + label);
+    await signedOut.emulateMedia({ reducedMotion: 'reduce' });
+    if (await signedOut.locator('.ambient').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on welcome');
     await signedOut.locator('#member-email').fill('member@example.com');
     await signedOut.getByRole('button', { name: 'Email me a sign-in link' }).click();
     await signedOut.getByRole('button', { name: 'Check your inbox' }).waitFor();
@@ -109,6 +138,14 @@ try {
     await context.addCookies([{ name: 'member_fixture', value: '1', url: origin }]);
     const member = await context.newPage();
     await member.goto(origin + '/member/', { waitUntil: 'domcontentloaded' });
+    await member.getByRole('heading', { name: 'Subscription required' }).waitFor();
+    if (!await member.locator('#new-project').isDisabled()) throw Error('Unpaid member can create a project');
+    if (await member.locator('#project-start').isVisible()) throw Error('Unpaid member sees active project entry');
+    paidAccess = 'unavailable';
+    await member.getByRole('button', { name: 'Reload projects' }).click();
+    await member.getByRole('heading', { name: 'Subscription verification unavailable' }).waitFor();
+    paidAccess = 'active';
+    await member.getByRole('button', { name: 'Reload projects' }).click();
     await member.getByRole('heading', { name: 'Your workspace is empty' }).waitFor();
     if (await member.locator('#workspace[hidden]').count()) throw Error('Authenticated member stayed hidden');
     if (await member.locator('.founder-email,.launch-dock').count()) throw Error('Founder controls leaked into member workspace');
@@ -124,6 +161,15 @@ try {
     await member.reload({ waitUntil: 'domcontentloaded' });
     await member.waitForFunction(() => document.getElementById('project-goal').value === 'Talk to one customer');
     await member.getByLabel('What do you want to move forward?').fill('Keep this unsaved outcome');
+    paidAccess = 'inactive';
+    await member.getByRole('button', { name: 'Save project' }).click();
+    await member.getByRole('heading', { name: 'Subscription required' }).waitFor();
+    if (await member.getByLabel('What do you want to move forward?').inputValue() !== 'Keep this unsaved outcome') throw Error('Entitlement loss erased draft');
+    if (!await member.locator('#project-save').isDisabled()) throw Error('Unpaid member save remains enabled');
+    paidAccess = 'active';
+    await member.getByRole('button', { name: 'Reload projects' }).click();
+    await member.waitForFunction(() => !document.getElementById('project-save').disabled);
+    if (await member.getByLabel('What do you want to move forward?').inputValue() !== 'Keep this unsaved outcome') throw Error('Billing retry erased draft');
     failProjectSave = true;
     await member.getByRole('button', { name: 'Save project' }).click();
     await member.getByText(/Your changes remain in this form/).waitFor();

@@ -119,11 +119,11 @@ describe('external FCR operator relay authority boundary', () => {
     expect(inputSchema.properties?.capability?.enum).toEqual([
       'research',
       'propose',
-      'review',
       'implement',
     ]);
     expect(String(tool?.description)).toContain('canonical peer operator');
     expect(String(tool?.description)).toContain('zero mutation authority');
+    expect(String(tool?.description)).toContain('Semantic peer review is paused');
   });
 
   it('relays implement work through OAuth identity while execution and mutation authority remain false', async () => {

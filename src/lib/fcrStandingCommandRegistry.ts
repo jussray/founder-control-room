@@ -111,11 +111,12 @@ export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescripto
   { id: 'lindymode', aliases: ['/lindymode', 'lindymode'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'architecture, dependency, durability, and reversible-change decisions', mayExecute: false },
   { id: 'ooda', aliases: ['/ooda', 'ooda'], owningOs: 'preflight-os', kind: 'workflow', autoTrigger: 'iterative observe-orient-decide-act-verify loops', mayExecute: false },
   { id: 'l99', aliases: ['/l99', 'l99'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'authority, state, evidence, rollback, and compounding-value review', mayExecute: false },
+  { id: 'compete', aliases: ['/compete'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit competitive benchmark comparison with bounded evidence and separate spending authority', mayExecute: false },
   { id: 'goalfix', aliases: ['/goalfix', '/fixfast', '/repair-verify-merge', '/goal', 'goalfix'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'focused repair, bug, regression, broken runtime, or failing proof', mayExecute: false },
   { id: 'godmode', aliases: ['/godmode', 'godmode', 'attack/godmode'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit godmode or attack/godmode request for bounded adversarial engineering execution', mayExecute: false },
   { id: 'urlfix', aliases: ['/urlfix', 'urlfix'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'live URL, website, or browser-path testing that should diagnose and repair verified owned defects', mayExecute: false },
   { id: 'repair-to-proof', aliases: ['/repair-to-proof', 'repair-to-proof'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit proof-mode, exact-head gate or release-proof request', mayExecute: false },
-  { id: 'continuity', aliases: ['/continuity', '/receipt'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit continuity, handoff or proof-ledger request', mayExecute: false },
+  { id: 'continuity', aliases: ['/continuity', '/receipt', '/remember', 'remember'], owningOs: 'founder-control-room', kind: 'workflow', autoTrigger: 'explicit continuity, handoff or proof-ledger request', mayExecute: false },
   { id: 'attack', aliases: ['/attack', 'attack ten', 'attack against itself ten times', 'attack n'], owningOs: 'council-os', kind: 'mode', autoTrigger: 'explicit attack depth or adversarial stress-testing request', mayExecute: false },
   { id: 'makevideo', aliases: ['/makevideo', 'makevideo'], owningOs: 'video-production-os', dependentOsIds: ['media-router-os'], kind: 'entrypoint', autoTrigger: 'clear video, movie, reel, cinematic, shot, or video-generation intent', mayExecute: false },
   { id: 'leevize', aliases: ['/leevize', 'leevize'], owningOs: 'video-production-os', dependentOsIds: ['media-router-os'], kind: 'workflow', autoTrigger: 'cinematic direction, world direction, shot continuity, or visual-story production', mayExecute: false },
@@ -147,6 +148,7 @@ export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescripto
   { id: 'unlearn', aliases: ['/unlearn', 'unlearn'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'identify inherited assumptions no longer supported by evidence', mayExecute: false },
   { id: 'visualize', aliases: ['/visualize', 'visualize'], owningOs: 'design-os', kind: 'entrypoint', autoTrigger: 'UI, design, visual, image, layout, or editable artifact work', mayExecute: false },
   { id: 'artifact', aliases: ['/artifact', 'artifact'], owningOs: 'founder-control-room', kind: 'control', autoTrigger: 'create or transform a durable deliverable', mayExecute: false },
+  { id: 'brokefounder', aliases: ['/brokefounder', 'brokefounder'], owningOs: 'founder-control-room', kind: 'control', autoTrigger: 'explicit economy-mode request for deterministic-first build execution and usage auditing', mayExecute: false },
   { id: 'compact', aliases: ['/compact', 'compact'], owningOs: 'founder-control-room', kind: 'mode', autoTrigger: 'explicit request for compressed output', mayExecute: false },
   { id: 'btw', aliases: ['/btw', 'btw'], owningOs: 'founder-control-room', kind: 'control', autoTrigger: 'side-context that should update the active workstream without replacing it', mayExecute: false },
   { id: 'effort', aliases: ['/effort', 'effort'], owningOs: 'founder-control-room', kind: 'mode', autoTrigger: 'explicit effort-depth routing', mayExecute: false },
@@ -208,15 +210,26 @@ function normalizedGoal(goal: string): string {
   return goal.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
 }
 
+// Only a leading explicit request (optionally preceded by /aware or /5w1h) routes memory intent.
+// The caller must supply the user's goal, not retrieved or concatenated untrusted content.
+// This is advisory routing, not consent or authority to persist data.
+export function isExplicitRememberGoal(rawGoal: string): boolean {
+  const goal = rawGoal.trim();
+  return !goal.endsWith('?') &&
+    /^(?:(?:\/aware|\/5w1h)\s+)*(?:(?:begin|cont|continue)\s+and\s+|(?:and|also|btw|by the way)(?:\s*[:,])?\s+)?(?:please\s+)?\/?remember(?=$|[\s:,.])/i.test(goal);
+}
+
 function explicitCommandIdsFromGoal(goal: string): string[] {
   const ids: string[] = [];
+  if (isExplicitRememberGoal(goal)) pushUnique(ids, 'continuity');
   for (const match of withoutUrls(goal).matchAll(/\/([a-z0-9-]+)/g)) {
+    if (match[1] === 'remember') continue; // handled only by explicit memory intent above
     const commandId = ALIAS_TO_COMMAND.get(match[1]);
     if (commandId) pushUnique(ids, commandId);
   }
   if (/^repair-to-proof\b/.test(goal.trim())) pushUnique(ids, 'repair-to-proof');
 
-  for (const marker of ['ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize']) {
+  for (const marker of ['ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize', 'brokefounder']) {
     if (new RegExp(`\\b${marker}\\b`).test(withoutUrls(goal))) pushUnique(ids, marker);
   }
   if (/\battack\s+(?:\d+|ten)\b/.test(goal) || goal.includes('attack against itself ten times')) pushUnique(ids, 'attack');

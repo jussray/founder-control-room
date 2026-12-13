@@ -4,12 +4,15 @@ import {
   type JsonWebKey,
 } from 'node:crypto';
 import { describe, expect, it, vi } from 'vitest';
+import { validateFederatedProofReceipt } from '../../proofFederation/contract.js';
 import type { ControlRoomWorkerEnv } from '../handler.js';
 import {
   BIP_PROOF_OIDC_AUDIENCE,
   aggregateGitHubChecks,
+  reconcileBipActionsChecks,
   handleBipControlRoomProofIngress,
   verifyGitHubActionsOidc,
+  verifyBipProofAgainstGitHub,
 } from '../bipChiefEvidenceIngress.js';
 
 const SHA = '579342699fc7fb394cf9684643756cdc8c9342a8';
@@ -268,6 +271,103 @@ describe('Bip Control Room proof ingress', () => {
     });
 
     expect(response.status).toBe(409);
+    expect(ingestBipEvidence).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Bip federation observation parity', () => {
+  const passed = { state: 'passed' as const, counts: { total: 2, passed: 2, failed: 0, queued: 0, running: 0, skipped: 0, unknown: 0 } };
+  function conservativeProof() {
+    const source = proof();
+    return validateFederatedProofReceipt({
+      ...source, state: 'unknown',
+      evidence: source.evidence.map(item => ({ ...item, state: 'unknown' })),
+    });
+  }
+
+  it('selects the newer queued retry over a completed predecessor regardless of input order', () => {
+    const old = { id: '9007199254740992', name: 'Unit Tests', head_sha: SHA, status: 'completed', conclusion: 'success', completed_at: '2026-09-23T04:19:00Z', app: { slug: 'github-actions' } };
+    const next = { ...old, id: '9007199254740993', status: 'queued', conclusion: null, completed_at: null, started_at: null };
+    for (const runs of [[old, next], [next, old]]) {
+      expect(aggregateGitHubChecks(runs, SHA)).toMatchObject({ state: 'pending', counts: { total: 1, passed: 0, queued: 1 } });
+    }
+  });
+
+  it('relays a conservative unknown receipt without promoting it to verified', async () => {
+    const { env, ingestBipEvidence } = fakeEnv();
+    const request = new Request('https://api.foundercontrolroom.org/ingest/bip-control-room-proof', {
+      method: 'POST', headers: { Authorization: 'Bearer oidc-token' }, body: JSON.stringify(conservativeProof()),
+    });
+    const response = await handleBipControlRoomProofIngress(request, env, {
+      now: () => NOW, verifyOidc: vi.fn().mockResolvedValue(undefined), observeGitHub: vi.fn().mockResolvedValue(passed),
+    });
+    expect(response.status).toBe(202);
+    expect(ingestBipEvidence.mock.calls[0]?.[0]).toMatchObject({ state: 'unknown', authority: { permitsExecution: false, permitsApproval: false } });
+  });
+
+  it('still rejects conservative unknown when independent counts differ', () => {
+    expect(() => verifyBipProofAgainstGitHub(conservativeProof(), { ...passed, counts: { ...passed.counts, total: 3, passed: 3 } })).toThrow('bip_proof_count_drift');
+  });
+
+  it('rejects unknown when independent evidence contains failures', () => {
+    expect(() => verifyBipProofAgainstGitHub(conservativeProof(), { state: 'failed', counts: { ...passed.counts, passed: 1, failed: 1 } })).toThrow('bip_proof_state_drift');
+  });
+
+  it('does not permit embedded positive evidence in a conservative unknown receipt', () => {
+    const source = validateFederatedProofReceipt({ ...proof(), state: 'unknown' });
+    expect(() => verifyBipProofAgainstGitHub(source, passed)).toThrow('bip_proof_evidence_state_drift');
+  });
+});
+
+describe('Bip Actions job observation parity', () => {
+  const check = {
+    id: 7, name: 'CI', head_sha: SHA, status: 'pending',
+    app: { slug: 'github-actions' },
+    details_url: 'https://github.com/jussray/Sekret-Bip/actions/runs/12/job/34',
+  };
+  const job = { id: 34, run_id: 12, head_sha: SHA, status: 'completed', conclusion: 'success' };
+
+  it('reconciles delayed check status against a bound completed job', async () => {
+    const rows = await reconcileBipActionsChecks([check], SHA, async () => job);
+    expect(aggregateGitHubChecks(rows, SHA)).toMatchObject({ state: 'passed', counts: { passed: 1 } });
+  });
+
+  it('preserves independently observed job failure', async () => {
+    const rows = await reconcileBipActionsChecks([check], SHA, async () => ({ ...job, conclusion: 'failure' }));
+    expect(aggregateGitHubChecks(rows, SHA)).toMatchObject({ state: 'failed', counts: { failed: 1 } });
+  });
+
+  it('refuses completion when the SHA, run, or job identity differs', async () => {
+    for (const override of [{ head_sha: 'b'.repeat(40) }, { id: 35 }, { run_id: 13 }]) {
+      const rows = await reconcileBipActionsChecks([check], SHA, async () => ({ ...job, ...override }));
+      expect(aggregateGitHubChecks(rows, SHA)).toMatchObject({ state: 'pending', counts: { running: 1 } });
+    }
+  });
+
+  it('does not trust a foreign URL, overwrite completed checks, or promote a failed lookup', async () => {
+    const foreign = { ...check, details_url: 'https://github.com/another/repo/actions/runs/12/job/34' };
+    const completed = { ...check, status: 'completed', conclusion: 'failure' };
+    const lookup = vi.fn().mockResolvedValue(job);
+    expect(await reconcileBipActionsChecks([foreign, completed], SHA, lookup)).toEqual([foreign, completed]);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await reconcileBipActionsChecks([check], SHA, async () => { throw new Error('offline'); })).toEqual([check]);
+  });
+});
+
+describe('Bip ingress diagnostic privacy', () => {
+  it('returns a fixed failure category without exposing provider exception details', async () => {
+    const { env, ingestBipEvidence } = fakeEnv();
+    const request = new Request('https://api.foundercontrolroom.org/ingest/bip-control-room-proof', {
+      method: 'POST', headers: { Authorization: 'Bearer oidc-token' }, body: JSON.stringify(proof()),
+    });
+    const response = await handleBipControlRoomProofIngress(request, env, {
+      now: () => NOW,
+      verifyOidc: vi.fn().mockResolvedValue(undefined),
+      observeGitHub: vi.fn().mockRejectedValue(new Error('synthetic-private-provider-diagnostic')),
+    });
+    expect(response.status).toBe(422);
+    await expect(response.json()).resolves.toEqual({ error: 'bip_evidence_relay_failed' });
     expect(ingestBipEvidence).not.toHaveBeenCalled();
   });
 });

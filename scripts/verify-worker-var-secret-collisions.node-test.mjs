@@ -93,6 +93,8 @@ test('checked-in wrangler.worker.toml has no static [vars]/[secrets] collision',
   const parsed = parseWorkerConfigNames(readFileSync('wrangler.worker.toml', 'utf8'));
   assert.ok(parsed.vars.includes('SUPABASE_URL'));
   assert.ok(parsed.secrets.required.includes('FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON'));
+  assert.ok(parsed.secrets.optional.includes('TRUTHWEAVER_FCR_SERVICE_TOKEN'));
+  assert.ok(!parsed.secrets.required.includes('TRUTHWEAVER_FCR_SERVICE_TOKEN'));
   assert.deepEqual(findStaticVarSecretCollisions(parsed), []);
 });
 

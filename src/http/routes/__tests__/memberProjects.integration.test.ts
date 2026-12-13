@@ -1,8 +1,8 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
 import request from 'supertest';
 
-const state = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], founder: false, fail: false, queries: [] as string[] }));
+const state = vi.hoisted(() => ({ rows: [] as Record<string, unknown>[], founder: false, fail: false, queries: [] as string[], paid: 'active', billingCalls: 0 }));
 vi.mock('../../../auth/memberSession.js', () => ({
   readMemberSession: async (req: express.Request) => req.get('Cookie') === 'member=A'
     ? { userId: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', email: 'a@example.com' }
@@ -46,8 +46,39 @@ function app() { const api = express(); api.use(express.json()); api.use('/auth/
 function create(cookie = 'member=A', body: Record<string, unknown> = { title: 'First product', goal: 'Test one outcome' }) {
   return request(app()).post('/auth/member/projects').set('Cookie', cookie).set('Origin', 'http://localhost:8787').send(body);
 }
-beforeEach(() => { state.rows = []; state.queries = []; state.founder = false; state.fail = false; });
+beforeEach(() => {
+  state.rows = []; state.queries = []; state.founder = false; state.fail = false; state.paid = 'active'; state.billingCalls = 0;
+  vi.stubEnv('SUPABASE_URL', 'https://fixture.supabase.co');
+  vi.stubEnv('FCR_ENTITLEMENT_CODE', 'fcr.fixture_access');
+  vi.stubEnv('FCR_ENTITLEMENT_BRIDGE_KEY', 'fixture_only_not_a_real_secret_0123456789abcdefghij');
+  vi.stubEnv('FCR_JUSSPAY_ACCESS_CLIENT_ID', '');
+  vi.stubEnv('FCR_JUSSPAY_ACCESS_CLIENT_SECRET', '');
+  vi.stubGlobal('fetch', vi.fn(async (input: string | URL | Request, options?: RequestInit) => {
+    state.billingCalls++;
+    expect(String(input)).toBe('https://jusspay.jussco.company/entitlements/fcr');
+    expect(options?.redirect).toBe('error');
+    const body = JSON.parse(String(options?.body));
+    if (state.paid === 'unavailable') return new Response(null, { status: 503 });
+    return Response.json({ issuer: body.issuer, userId: state.paid === 'wrong-user' ? 'different' : body.userId,
+      product: state.paid === 'wrong-product' ? 'chief' : 'fcr',
+      entitlement: 'fcr.fixture_access', mode: 'live',
+      status: state.paid === 'inactive' ? 'inactive' : 'active',
+      ...(state.paid === 'inactive' ? {} : { paidThrough: state.paid === 'expired' ? 1 : Math.floor(Date.now()/1000)+3600 }) });
+  }));
+});
+afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 describe('member-owned project draft lifecycle', () => {
+  it('denies unpaid, expired, mismatched and unavailable entitlements before project storage', async () => {
+    for (const [status, expected] of [['inactive',402],['expired',402],['wrong-user',503],['wrong-product',503],['unavailable',503]] as const) {
+      state.paid = status;
+      const result = await request(app()).get('/auth/member/projects').set('Cookie','member=A');
+      expect(result.status).toBe(expected);
+      expect(state.queries).not.toContain('fcr_member_projects');
+    }
+    vi.stubEnv('FCR_ENTITLEMENT_BRIDGE_KEY','');
+    expect((await create()).status).toBe(503);
+    expect(state.rows).toEqual([]);
+  });
   it('creates, lists, resumes and saves only the authenticated member project', async () => {
     const created = await create(); expect(created.status).toBe(201);
     expect(state.rows[0].owner_user_id).toBe('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');

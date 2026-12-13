@@ -124,6 +124,15 @@ export const PROJECT_SHELLS: readonly ProjectShellDefinition[] = [
     projectSpecificViews: ['prompt-registry', 'skills', 'policy', 'ooda', 'redteam', 'l99', 'lindymode', 'behavior-proof'],
     inheritedFcrContracts,
   },
+  {
+    projectSlug: 'truth-weaver',
+    shellName: 'Truth Weaver Counsel Project Shell',
+    identity: 'legal-navigation education product that turns a saved notice into a plain-words explanation and next steps; education, not legal advice',
+    primaryOutcome: 'move each saved notice analysis toward a verified, honestly deliverable report without presenting product output as legal advice or verified law',
+    emphasis: ['truth', 'intent', 'lifecycle'],
+    projectSpecificViews: ['notice-analysis', 'plain-words', 'next-steps', 'report-delivery', 'shopify', 'playwright-proof'],
+    inheritedFcrContracts,
+  },
 ] as const;
 
 export function getProjectShell(projectSlug: string): ProjectShellDefinition | undefined {

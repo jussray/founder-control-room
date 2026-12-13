@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { validateTargetUrl, snapshotDirName } from '../external-site-snapshot.mjs';
+import { readFileSync } from 'node:fs';
+import { validateTargetUrl, snapshotDirName, sanitizeUrlForReport, sanitizeSnapshotFacts, classifyCaptureStatus, buildSnapshotReport, bindCaptureProof } from '../external-site-snapshot.mjs';
 
 test('accepts a public https URL', () => {
   const r = validateTargetUrl('https://juss-and-co.p9s5nbwqyt.chatgpt.site');
@@ -230,4 +231,135 @@ test('a redirect without a fragment keeps the original fragment; an explicit one
   const walk = await walkRedirects('https://example.com/#/checkout', { fetchFn, lookupFn: publicLookup });
   assert.equal(walk.ok, true);
   assert.equal(walk.finalUrl, 'https://www.example.com/#/checkout');
+});
+
+test('snapshot report strips query strings, fragments, and all page copy', () => {
+  assert.equal(
+    sanitizeUrlForReport('https://example.com/cart?session=secret#private-fragment'),
+    'https://example.com/cart',
+  );
+  assert.equal(
+    sanitizeUrlForReport('/account?token=secret#profile', 'https://example.com/start'),
+    'https://example.com/account',
+  );
+
+  const safe = sanitizeSnapshotFacts({
+    titlePresent: true,
+    h1Count: 1,
+    h2Count: 2,
+    navLinks: ['/account?email=person@example.com', 'https://outside.example/path?token=secret'],
+    externalLinks: ['https://outside.example/offer?session=secret#details'],
+    overflowX: 12,
+    brokenImages: ['https://cdn.example/image.png?signature=secret'],
+    bodyTextHead: 'PRIVATE PAGE CONTENT MUST NOT BE COPIED',
+    title: 'PRIVATE TITLE',
+  }, 'https://example.com/');
+
+  assert.deepEqual(safe, {
+    titlePresent: true,
+    h1Count: 1,
+    h2Count: 2,
+    navLinkCount: 2,
+    navLinkPaths: ['https://example.com/account', 'https://outside.example/path'],
+    externalLinkCount: 1,
+    externalLinkPaths: ['https://outside.example/offer'],
+    overflowX: 12,
+    brokenImageCount: 1,
+    brokenImagePaths: ['https://cdn.example/image.png'],
+  });
+  const serialized = JSON.stringify(safe);
+  assert.equal(serialized.includes('PRIVATE PAGE CONTENT'), false);
+  assert.equal(serialized.includes('person@example.com'), false);
+  assert.equal(serialized.includes('secret'), false);
+});
+
+test('snapshot evidence binds collector identity without upgrading runtime equivalence', () => {
+  const report = buildSnapshotReport({
+    targetUrl: 'https://example.com/path?secret=redacted#fragment',
+    host: 'example.com',
+    capturedAt: '2026-12-04T23:30:00.000Z',
+    env: {
+      GITHUB_REPOSITORY: 'jussray/founder-control-room',
+      GITHUB_SHA: 'a'.repeat(40),
+      GITHUB_REF: 'refs/heads/main',
+      GITHUB_RUN_ID: '123',
+      GITHUB_RUN_ATTEMPT: '2',
+    },
+  });
+  assert.equal(report.schema, 'juss/external-site-snapshot@v3');
+  assert.deepEqual(report.collector, {
+    repository: 'jussray/founder-control-room',
+    commitSha: 'a'.repeat(40),
+    ref: 'refs/heads/main',
+    runId: '123',
+    runAttempt: '2',
+  });
+  assert.equal(report.target.publicUrl, 'https://example.com/path');
+  assert.equal(report.proofBoundary.runtimeReadback, 'UNKNOWN');
+  assert.equal(report.proofBoundary.repositoryToRuntimeEquivalence, 'UNKNOWN');
+});
+
+test('invalid collector identifiers stay unknown rather than looking verified', () => {
+  const report = buildSnapshotReport({
+    targetUrl: 'https://example.com/',
+    host: 'example.com',
+    env: { GITHUB_SHA: 'main', GITHUB_RUN_ID: '0', GITHUB_RUN_ATTEMPT: '-1' },
+  });
+  assert.equal(report.collector.commitSha, null);
+  assert.equal(report.collector.runId, null);
+  assert.equal(report.collector.runAttempt, null);
+});
+
+test('capture status never promotes partial or failed runtime evidence', () => {
+  assert.equal(classifyCaptureStatus({
+    desktop: { status: 200 }, tablet: { status: 204 }, mobile: { status: 302 },
+  }), 'OBSERVED');
+  assert.equal(classifyCaptureStatus({
+    desktop: { status: 200 }, tablet: { status: 500 }, mobile: { navigationFailed: true },
+  }), 'PARTIAL');
+  assert.equal(classifyCaptureStatus({
+    desktop: { navigationFailed: true }, tablet: { navigationFailed: true }, mobile: { navigationFailed: true },
+  }), 'FAILED');
+});
+
+test('workflow publishes reruns under unique run-attempt tags and validates guardrails first', () => {
+  const workflow = readFileSync(new URL('../../.github/workflows/external-site-snapshot.yml', import.meta.url), 'utf8');
+  assert.match(workflow, /Validate snapshot guardrails/);
+  assert.match(workflow, /node --test scripts\/__tests__\/external-site-snapshot\.test\.mjs/);
+  assert.match(workflow, /tag="snapshots\/\$\{GITHUB_RUN_ID\}"/);
+  assert.match(workflow, /-attempt-\$\{GITHUB_RUN_ATTEMPT\}/);
+  assert.doesNotMatch(workflow, /^concurrency:/m);
+  assert.match(workflow, /!cancelled\(\).*steps\.capture\.outcome == 'failure'/);
+  assert.match(workflow, /Successful capture did not produce report\.json/);
+  assert.match(workflow, /run \$\{GITHUB_RUN_ID\}, attempt \$\{GITHUB_RUN_ATTEMPT\}/);
+});
+
+test('missing browser responses cannot promote runtime readback', () => {
+  const report = buildSnapshotReport({ targetUrl: 'https://example.com/', host: 'example.com' });
+  report.viewports = { desktop: null, tablet: { status: null }, mobile: { status: 999 } };
+  assert.equal(classifyCaptureStatus(report.viewports), 'FAILED');
+  assert.equal(bindCaptureProof(report).proofBoundary.runtimeReadback, 'UNKNOWN');
+});
+
+test('partial HTTP capture stays partial; complete capture still does not prove deployment', () => {
+  const report = buildSnapshotReport({ targetUrl: 'https://example.com/', host: 'example.com' });
+  report.viewports = { desktop: { status: 200 }, tablet: { status: 500 }, mobile: { status: null } };
+  let result = bindCaptureProof(report);
+  assert.equal(result.captureStatus, 'PARTIAL');
+  assert.equal(result.proofBoundary.runtimeReadback, 'PARTIAL');
+  assert.equal(result.proofBoundary.repositoryToRuntimeEquivalence, 'UNKNOWN');
+  report.viewports = { desktop: { status: 200 }, tablet: { status: 200 }, mobile: { status: 200 } };
+  result = bindCaptureProof(report);
+  assert.equal(result.captureStatus, 'OBSERVED');
+  assert.equal(result.proofBoundary.runtimeReadback, 'OBSERVED');
+  assert.equal(result.proofBoundary.repositoryToRuntimeEquivalence, 'UNKNOWN');
+});
+
+test('every snapshot browser context blocks service workers before public destination routing', () => {
+  const source = readFileSync(new URL('../external-site-snapshot.mjs', import.meta.url), 'utf8');
+  const contexts = [...source.matchAll(/await browser\.newContext\(\{([^\n]*)\}\)/g)];
+  assert.ok(contexts.length > 0, 'no browser context found');
+  for (const [, options] of contexts) {
+    assert.match(options, /serviceWorkers:\s*'block'/, 'service workers can bypass request routing');
+  }
 });

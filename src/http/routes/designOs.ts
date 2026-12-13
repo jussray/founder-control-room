@@ -12,10 +12,16 @@ import {
   validateDesignOsRegistry,
 } from "../../design-os/registry.js";
 import { requireFounder } from "../middleware/requireFounder.js";
+import { PRODUCT_DESIGNER_TEAM, validateProductDesignerTeam } from "../../design-os/team.js";
 
 export const designOsRouter = Router();
 
 designOsRouter.use(requireFounder);
+
+designOsRouter.use((_req, res, next) => {
+  if (!validateProductDesignerTeam()) return res.status(500).json({ error: "DESIGN_TEAM_INVALID" });
+  next();
+});
 
 const DESIGN_COMMAND_CONTRACT = {
   contract: DESIGN_COMMAND_DECK_CONTRACT,
@@ -50,6 +56,7 @@ designOsRouter.get("/", (_req, res) => {
     summary: buildDesignOsSummary(),
     projects: PORTFOLIO_DESIGN_REGISTRY,
     commands: DESIGN_COMMANDS,
+    team: PRODUCT_DESIGNER_TEAM,
     commandContract: DESIGN_COMMAND_CONTRACT,
     truthBoundaries: {
       figmaIsNotRuntimeProof: true,
@@ -71,8 +78,12 @@ designOsRouter.get("/commands", (_req, res) => {
   return res.json({
     commandContract: DESIGN_COMMAND_CONTRACT,
     commands: DESIGN_COMMANDS,
+    team: PRODUCT_DESIGNER_TEAM,
   });
 });
+
+/** Read-only founder-authenticated team registry. */
+designOsRouter.get("/team", (_req, res) => res.json({ team: PRODUCT_DESIGNER_TEAM }));
 
 /** GET /design-os/commands/:id — one bounded design operation. */
 designOsRouter.get("/commands/:id", (req, res) => {
@@ -114,6 +125,7 @@ designOsRouter.get("/:slug", (req, res) => {
   return res.json({
     project,
     commands: DESIGN_COMMANDS,
+    team: PRODUCT_DESIGNER_TEAM,
     commandContract: DESIGN_COMMAND_CONTRACT,
   });
 });

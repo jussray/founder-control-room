@@ -150,6 +150,7 @@ interface ExecuteOptions {
   evidenceRows?: Array<{ kind: string; status: string; commit_sha: string; provider?: string; created_at: string }>;
   requiredChecks?: string[];
   currentHead?: string;
+  repairSource?: { branch: string; sha: string };
   integrateError?: Error | null;
 }
 
@@ -166,10 +167,12 @@ function executeStack(options: ExecuteOptions = {}) {
     project_id: PROJECT_ID,
     status: missionStatus,
     branch_ref: 'codex/test',
+    base_ref: options.repairSource?.branch ?? 'main',
     required_checks: options.requiredChecks ?? ['typecheck', 'browser_test'],
     policy_snapshot: {
       expectedHeadSha: EXPECTED_SHA,
       rollbackPath: 'Revert merge commit.',
+      ...(options.repairSource ? { source: 'repository_verification', source_commit: options.repairSource.sha } : {}),
     },
   };
 
@@ -711,6 +714,27 @@ describe('reservation-first exact-head execution', () => {
     expect(auditUpdate).toHaveBeenCalledWith(expect.objectContaining({ status: 'failed' }));
   });
 
+  it.each([
+    { requestedBase: 'main', observed: EXPECTED_SHA, status: 200 },
+    { requestedBase: 'main', observed: 'b'.repeat(40), status: 409 },
+    { requestedBase: 'other', observed: EXPECTED_SHA, status: 409 },
+  ])('binds repair branch execution to its verified source ($requestedBase/$status)', async ({ requestedBase, observed, status }) => {
+    const { reservationInsert } = executeStack({ missionStatus: 'proposed', repairSource: { branch: 'main', sha: EXPECTED_SHA }, currentHead: observed });
+    const response = await request(buildApp()).post(`/approvals/${MISSION_ID}/execute`)
+      .set('Authorization', BEARER).send({
+        actionType: 'create_branch', idempotencyKey: 'repair-source-binding',
+        payload: { branchName: 'mission/test', baseRef: requestedBase },
+      });
+    expect(response.status).toBe(status);
+    if (status === 200) {
+      expect(mockCreateBranch).toHaveBeenCalledWith('test-project', EXPECTED_SHA, 'mission/test');
+    } else {
+      expect(response.body.code).toBe('REPAIR_SOURCE_STALE');
+      expect(reservationInsert).not.toHaveBeenCalled();
+      expect(mockCreateBranch).not.toHaveBeenCalled();
+    }
+  });
+
   it('creates a branch only after reserving a proposed mission action', async () => {
     const { reservationInsert, auditUpdate } = executeStack({ missionStatus: 'proposed' });
     const response = await request(buildApp())
@@ -964,6 +988,8 @@ describe('POST /:missionId/patch — founder read/write/edit on a sandbox branch
       });
 
     expect(res.status).toBe(201);
+    // The provider write is reachable only through a completed idempotency reservation.
+    expect(supabaseMock.from).toHaveBeenCalledWith('approval_executions');
     expect(mockCommitPatch).toHaveBeenCalledWith(
       'test-project',
       'mission/test',
@@ -1123,5 +1149,31 @@ describe('POST /:missionId/patch — founder read/write/edit on a sandbox branch
     expect(res.status).toBe(201);
     expect(res.body.ok).toBe(true);
     expect(res.body.warning).toMatch(/could not be re-pinned/);
+  });
+});
+
+describe('Codex proposal-only approval boundary', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    authSuccess();
+    supabaseMock.from.mockImplementation((table:string) => {
+      if (table === 'founder_users') return founderUsersRow();
+      if (table === 'missions') return {select:()=>({eq:()=>({single:()=>Promise.resolve({data:{id:MISSION_ID,project_id:PROJECT_ID,status:'in_review',branch_ref:'mission/test',policy_snapshot:{source:'codex_pr_review', authority:'proposal_only', mutation_authorized:false}},error:null})})})};
+      throw new Error('unexpected post-hold table '+table);
+    });
+  });
+  it.each([
+    ['run-proof-gate',{gateId:'merge',evidence:validEvidence}],
+    ['execute',{actionType:'create_branch',idempotencyKey:'proposal-branch'}],
+    ['execute',{actionType:'merge',idempotencyKey:'proposal-merge'}],
+    ['patch',{message:'patch',changes:[{path:'src/example.ts',content:'example'}],idempotencyKey:'proposal-patch'}],
+  ] as const)('holds %s before proof or repository mutation', async (suffix,body) => {
+    const response=await request(buildApp()).post(`/approvals/${MISSION_ID}/${suffix}`).set('Authorization',BEARER).send(body);
+    expect(response.status).toBe(409);
+    expect(response.body.code).toBe('CODEX_PROPOSAL_EVIDENCE_REQUIRED');
+    expect(mockControllerRun).not.toHaveBeenCalled();
+    expect(mockCreateBranch).not.toHaveBeenCalled();
+    expect(mockCommitPatch).not.toHaveBeenCalled();
+    expect(mockIntegrate).not.toHaveBeenCalled();
   });
 });

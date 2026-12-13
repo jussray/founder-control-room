@@ -70,3 +70,5 @@ Founder Control Room remains the authority/evidence boundary. Continuity may rol
 ## Attack 20
 
 `test/pr-continuity.attack20.test.mjs` attacks ancestry, divergence, unknown state, TOCTOU, forks, machine-truth ordering, human-body preservation, malformed markers, proof-subject binding, authority/approval separation, stacked propagation, unrelated stacks, cycles, and provider-failure separation before any write step. `test/pr-continuity.rollover-observation.test.mjs` separately verifies that known, receipted PR debt can be reported without disguising operational failures or weakening strict per-PR continuity.
+
+Rollover generation fence: trusted main binds each graph pass to its event SHA, rechecks that root before each PR and immediately before update-branch, and rechecks after traversal. Root movement or unknown identity stops the pass and cannot be called clear. The partial receipt preserves completed observations. This is not an atomic lock across GitHub writers: provider expected-head CAS and downstream live-base checks remain required, and merge/deploy authority is unchanged.

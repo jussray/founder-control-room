@@ -127,6 +127,8 @@ test('rejects plaintext credential version aliases and backups', () => {
 test('fails closed on MCP read tokens and generic secret credential names', () => {
   for (const name of [
     'FCR_REMOTE_MCP_READ_TOKEN',
+    'FCR_TRUTH_COMPASS_READ_TOKEN',
+    'FCR_SOLCONTINUITY_READ_TOKEN',
     'FCR_SESSION_SIGNING_CREDENTIAL',
     'FCR_ROTATION_TOKEN',
     'FCR_CSRF_HMAC',

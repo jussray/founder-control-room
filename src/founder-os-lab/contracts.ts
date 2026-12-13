@@ -62,7 +62,7 @@ export type FounderOsLabProviderId =
   | 'openai-platform'
   | 'hubspot';
 
-export type FounderOsLabProjectAdapterId = 'sekret-bip' | 'chief-ai-machine';
+export type FounderOsLabProjectAdapterId = 'sekret-bip' | 'chief-ai-machine' | 'truth-weaver';
 export type FounderOsLabProjectAudience = 'teen' | 'bip-jr';
 
 export type FounderOsLabCapabilityId =
@@ -91,7 +91,8 @@ export type FounderOsLabAdapterId =
   | 'deployment-preview'
   | 'email-preview'
   | 'sekret-bip-project-preview'
-  | 'chief-ai-machine-project-preview';
+  | 'chief-ai-machine-project-preview'
+  | 'truth-weaver-project-preview';
 
 export type FounderOsLabReadiness =
   | 'ready_for_review'

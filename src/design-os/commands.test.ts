@@ -6,6 +6,8 @@ import {
   getDesignCommand,
 } from "./commands.js";
 
+import { PRODUCT_DESIGNER_TEAM } from "./team.js";
+
 const EXPECTED_IDS = [
   "intent",
   "critique",
@@ -67,5 +69,15 @@ describe("Project design command deck", () => {
     expect(getDesignCommand("/layout")?.id).toBe("layout");
     expect(getDesignCommand(" /RESPONSIVE ")?.id).toBe("responsive");
     expect(getDesignCommand("make-it-pretty")).toBeUndefined();
+  });
+});
+
+describe("Product designer team command ownership", () => {
+  it("assigns all existing commands exactly once, without adding authority", () => {
+    const owned = PRODUCT_DESIGNER_TEAM.roles.flatMap(role => [...role.commandIds]);
+    expect([...owned].sort()).toEqual([...EXPECTED_IDS].sort());
+    expect(new Set(PRODUCT_DESIGNER_TEAM.roles.map(role => role.id)).size).toBe(PRODUCT_DESIGNER_TEAM.roles.length);
+    expect(PRODUCT_DESIGNER_TEAM.executionAllowed).toBe(false);
+    expect(PRODUCT_DESIGNER_TEAM.liveAgentExecutionProven).toBe(false);
   });
 });
