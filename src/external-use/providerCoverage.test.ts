@@ -186,3 +186,27 @@ describe("aggregate result coverage across provider packets", () => {
     expect(inspectSearchCoverage(packets(50, 50))).toEqual({ partial: false, error: false });
   });
 });
+
+describe("plain-text provider packet coverage", () => {
+  const packet = (count: number, offset = 0) => ({
+    type: "text",
+    text: Array.from({ length: count }, (_, i) =>
+      `Title: Result ${i + offset}\nURL: https://example.invalid/${i + offset}\nText: Public reference`).join("\n"),
+  });
+  it("discloses text results beyond extraction capacity", () => {
+    expect(inspectSearchCoverage({ content: [packet(501)] })).toEqual({ partial: true, error: false });
+  });
+  it("counts text and structured results toward the shared coverage limit", () => {
+    const results = Array.from({ length: 41 }, (_, i) => ({ url: `https://example.invalid/structured/${i}` }));
+    expect(inspectSearchCoverage({ content: [packet(60)], structuredContent: { results } })).toEqual({ partial: true, error: false });
+  });
+  it("does not flag exactly the limit across text packets", () => {
+    expect(inspectSearchCoverage({ content: [packet(60), packet(40, 60)] })).toEqual({ partial: false, error: false });
+  });
+  it("does not count ordinary prose links as explicit result fields", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: "A page about https://example.invalid" }] })).toEqual({ partial: false, error: false });
+  });
+  it("marks oversized text packets incomplete without parsing their contents", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: "x".repeat(1_000_001) }] }).partial).toBe(true);
+  });
+});
