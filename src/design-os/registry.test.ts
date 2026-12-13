@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { L99_REPOSITORY_IDENTIFIER } from "../config/l99Repository.js";
 import {
   buildDesignOsSummary,
   getDesignOsProject,
@@ -19,6 +20,37 @@ describe("Portfolio Design OS registry", () => {
     expect(PORTFOLIO_DESIGN_REGISTRY).toHaveLength(7);
     expect(new Set(PORTFOLIO_DESIGN_REGISTRY.map((project) => project.slug)).size).toBe(7);
     expect(new Set(PORTFOLIO_DESIGN_REGISTRY.map((project) => project.repoIdentifier)).size).toBe(7);
+  });
+
+  it("tracks the renamed StoryEngine repository without changing the stable design slug", () => {
+    const project = getDesignOsProject("l99-story-engine");
+
+    expect(project?.repoIdentifier).toBe(L99_REPOSITORY_IDENTIFIER);
+    expect(project?.capabilityPrUrl).toBe(
+      `https://github.com/${L99_REPOSITORY_IDENTIFIER}/pull/28`,
+    );
+    expect(project?.verification[0]?.url).toBe(
+      `https://github.com/${L99_REPOSITORY_IDENTIFIER}/pull/28`,
+    );
+  });
+
+  it("tracks current runtime profiles without converting runtime existence into design proof", () => {
+    const bip = getDesignOsProject("sekret-bip");
+    const storyEngine = getDesignOsProject("l99-story-engine");
+    const chief = getDesignOsProject("chief-ai-machine");
+    const jbh = getDesignOsProject("juss-beautiful-hair-public");
+
+    expect(bip?.runtimeProfile).toContain("React Native Web");
+    expect(bip?.runtimeProfile).toContain("Python/FastAPI Piper TTS");
+    expect(storyEngine?.runtimeProfile).toContain("Node.js 24");
+    expect(storyEngine?.runtimeProfile).toContain("node:sqlite");
+    expect(chief?.runtimeProfile).toContain("Cloudflare Worker backend/runtime");
+    expect(chief?.runtimeProfile).not.toContain("remain planned");
+    expect(jbh?.runtimeProfile).toContain("React, TypeScript, and Vite");
+    expect(bip?.implementationState).toBe("not_started");
+    expect(storyEngine?.implementationState).toBe("not_started");
+    expect(chief?.implementationState).toBe("not_started");
+    expect(jbh?.implementationState).toBe("not_started");
   });
 
   it("registers the Command Center Figma file without claiming implementation proof", () => {

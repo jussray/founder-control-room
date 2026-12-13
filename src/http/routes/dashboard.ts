@@ -1,3 +1,4 @@
+import { collectOperations, makeReaders } from '../../operations/operationsSnapshot.js';
 /**
  * Founder dashboard — read model + manual-analysis trigger.
  *
@@ -15,12 +16,34 @@ import { randomUUID } from 'node:crypto';
 import { supabase } from '../../lib/supabaseClient.js';
 import { requireFounder, type FounderRequest } from '../middleware/requireFounder.js';
 import { ProjectController } from '../../controllers/ProjectController.js';
+import {
+  buildProofEngineSnapshot,
+  type ProofSignal,
+  type ProofStatus,
+} from '../../proof-engine/readiness.js';
+import {
+  readSyncPartyGrowthOutcome,
+  resolveSyncPartyGrowthRuntimeConfig,
+} from '../../lib/syncPartyGrowthOutcome.js';
+import { truthConsoleRouter } from './truthConsole.js';
+import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservationSummary.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
 
+// On-demand founder-only provider reads. Never treat an unavailable source as zero.
+dashboardRouter.get('/operations', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  return res.json(await collectOperations(makeReaders(process.env, fetch, async () => {
+    const { data, error } = await supabase.rpc('stripe_sync_witness_v1');
+    if (error) throw new Error('Stripe witness unavailable');
+    return data;
+  })));
+});
+
 const TASKS_LIMIT = 200;
 const ACTIVITY_LIMIT = 100;
+const PROOF_EVENT_LIMIT = 200;
 
 async function auditEvent(
   projectId: string,
@@ -54,6 +77,35 @@ async function withProjectLabels<T extends { project_id: string }>(
   return rows.map((row) => ({ ...row, project: bySlug.get(row.project_id) ?? null }));
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+function readProofSignal(metadata: unknown): ProofSignal | null {
+  if (!isRecord(metadata)) return null;
+  const provider = metadata.provider;
+  const status = metadata.status;
+  const label = metadata.label;
+  const evidence = metadata.evidence;
+
+  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal', 'atlassian'].includes(String(provider))) return null;
+  if (!['verified', 'warning', 'blocked', 'unknown'].includes(String(status))) return null;
+  if (typeof label !== 'string' || !label.trim()) return null;
+
+  return {
+    id: typeof metadata.id === 'string' && metadata.id.trim()
+      ? metadata.id
+      : `${String(provider)}:${label}`,
+    provider: provider as ProofSignal['provider'],
+    label: label.trim(),
+    status: status as ProofStatus,
+    evidence: Array.isArray(evidence)
+      ? evidence.filter((item): item is string => typeof item === 'string')
+      : [],
+    checkedAt: typeof metadata.checkedAt === 'string' ? metadata.checkedAt : null,
+  };
+}
+
 // ─── GET /dashboard/tasks ────────────────────────────────────────────────────
 /** Founder task board — reads `missions`, the existing issues/PR-equivalent table. */
 dashboardRouter.get('/tasks', async (req: FounderRequest, res) => {
@@ -84,6 +136,83 @@ dashboardRouter.get('/activity', async (req: FounderRequest, res) => {
   const activity = await withProjectLabels(events ?? []);
 
   return res.json({ activity });
+});
+
+// ─── GET /dashboard/proof-engine ─────────────────────────────────────────────
+/**
+ * Founder-only launch readiness read model.
+ *
+ * Provider adapters publish sanitized `proof_signal` events into the existing
+ * project event stream. This route selects the newest signal per provider and
+ * label, then computes readiness without inventing a second evidence store.
+ */
+dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
+  const projectSlug = typeof req.query.projectSlug === 'string' ? req.query.projectSlug.trim() : '';
+  if (!projectSlug) return res.status(400).json({ error: 'projectSlug is required' });
+
+  const { data: project, error: projectError } = await supabase
+    .from('projects')
+    .select('id, slug, name')
+    .eq('slug', projectSlug)
+    .maybeSingle();
+
+  if (projectError) return res.status(500).json({ error: projectError.message });
+  if (!project) return res.status(404).json({ error: `No project registered with slug "${projectSlug}"` });
+
+  const { data: events, error } = await supabase
+    .from('project_events')
+    .select('metadata, created_at')
+    .eq('project_id', project.id)
+    .eq('event_type', 'proof_signal')
+    .order('created_at', { ascending: false })
+    .limit(PROOF_EVENT_LIMIT);
+
+  if (error) return res.status(500).json({ error: error.message });
+
+  const newest = new Map<string, ProofSignal>();
+  for (const event of events ?? []) {
+    const signal = readProofSignal(event.metadata);
+    if (!signal) continue;
+    const key = ['sekret-bip', 'founder-control-room'].includes(project.slug) ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
+    if (!newest.has(key)) {
+      // An event's ingestion timestamp is not a verifier readback timestamp.
+      // Preserve missing verification time so the proof engine fails closed.
+      newest.set(key, signal);
+    }
+  }
+
+  return res.json({
+    project: { slug: project.slug, name: project.name },
+    snapshot: buildProofEngineSnapshot(project.slug, [...newest.values()]),
+  });
+});
+
+// ─── GET /dashboard/sync-party-growth ───────────────────────────────────────
+/**
+ * Founder-only, observation-only read of SYNC's first-party growth ledger.
+ *
+ * The read key remains provider-held. Each successful snapshot is bracketed by
+ * two SYNC /api/version reads so a stable URL cannot silently donate identity
+ * across a moving runtime. Product-native event counts are returned as-is;
+ * this route does not manufacture signups, returning users, referrals, or
+ * revenue semantics from room/rematch events.
+ */
+dashboardRouter.get('/sync-party-growth', async (req: FounderRequest, res) => {
+  const campaign = typeof req.query.campaign === 'string' ? req.query.campaign.trim() : '';
+  if (!campaign) return res.status(400).json({ error: 'campaign is required' });
+
+  const outcome = await readSyncPartyGrowthOutcome({
+    campaignId: campaign,
+    config: resolveSyncPartyGrowthRuntimeConfig(process.env),
+  });
+
+  res.setHeader('Cache-Control', 'no-store');
+  if (outcome.status === 'UNKNOWN') {
+    const status = outcome.reason === 'INVALID_CAMPAIGN' ? 400 : 503;
+    return res.status(status).json({ project: 'sync-party-game', outcome });
+  }
+
+  return res.status(200).json({ project: 'sync-party-game', outcome });
 });
 
 const COSTS_LIMIT = 1000;
@@ -168,4 +297,23 @@ dashboardRouter.post('/manual-analysis', async (req: FounderRequest, res) => {
 
   const status = result.status === 'converged' ? 200 : result.status === 'retry' ? 202 : 422;
   return res.status(status).json({ project: { slug: project.slug, name: project.name }, result });
+});
+
+// Seven-screen truth console: founder-authenticated and backed by the existing
+// evidence/reconciliation/truth/continuity spine rather than a parallel proof system.
+dashboardRouter.use('/truth', truthConsoleRouter);
+
+// Founder-only, read-only bounded ledger summary. This is not Stripe settlement.
+dashboardRouter.get('/jusspay-observations', async (_req: FounderRequest, res) => {
+  res.set('Cache-Control','no-store');
+  const unavailable=()=>res.status(503).json({state:'unavailable',error:'receipt_ledger_unavailable'});
+  try {
+    const {data:project,error:projectError}=await supabase.from('projects').select('id').eq('slug','jusspay').eq('status','active').maybeSingle();
+    if(projectError||!project?.id)return unavailable();
+    const {data,count,error}=await supabase.from('provider_events').select('payload',{count:'exact'})
+      .eq('project_id',project.id).eq('provider','system').eq('event_type','jusspay_commerce_receipt')
+      .eq('processing_status','processed').order('received_at',{ascending:false}).order('id',{ascending:false}).limit(500);
+    if(error||!Array.isArray(data)||typeof count!=='number')return unavailable();
+    return res.json(summarizeJussPayObservations(data.map(row=>row.payload),count));
+  }catch{return unavailable();}
 });

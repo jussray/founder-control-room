@@ -16,25 +16,40 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: economic-intelligence-playwright-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
 jobs:
   city-agnostic-proof:
     runs-on: ubuntu-latest
     timeout-minutes: 15
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
     steps:
-      - name: Checkout exact head
-        uses: actions/checkout@v4
+      - name: Check out exact head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+          fetch-depth: 1
+
+      - name: Verify exact head
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          test "$actual" = "$EXPECTED_HEAD_SHA"
+          printf 'Verified exact head: %s\n' "$actual"
 
       - name: Set up Node
-        uses: actions/setup-node@v4
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           cache: npm
 
       - name: Install locked repository dependencies
         run: npm ci
-
-      - name: Install pinned Playwright proof dependency
-        run: npm install --no-save --package-lock=false @playwright/test@1.61.1
 
       - name: Install Chromium
         run: npx playwright install --with-deps chromium
@@ -47,9 +62,9 @@ jobs:
 
       - name: Upload Playwright evidence
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: economic-intelligence-playwright-${{ github.sha }}
+          name: economic-intelligence-playwright-${{ env.EXPECTED_HEAD_SHA }}
           path: |
             playwright-report/economic-intelligence/
             test-results/

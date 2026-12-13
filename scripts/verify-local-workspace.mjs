@@ -1,6 +1,6 @@
 import {access, readdir, realpath} from 'node:fs/promises';
 import {constants} from 'node:fs';
-import {join, relative, resolve, sep} from 'node:path';
+import {isAbsolute, join, relative, sep} from 'node:path';
 import {spawn} from 'node:child_process';
 
 const expected = [
@@ -14,21 +14,21 @@ const expected = [
     slug: 'juss-beautiful-hair-private',
     directory: 'jbh-private',
     remote: 'jussray/jbh-private',
-    head: 'a77bdcd4314eb9753da6354ffd35d17df5ba6927',
+    head: 'a8a4c4fd892f78ba8d6f239598fbe93cef80b7ca',
     allowDirty: false,
   },
   {
     slug: 'juss-beautiful-hair',
     directory: 'jussbeautifulhair-site',
     remote: 'jussray/jussbeautifulhair-site',
-    head: '9444483d63d1d10823b80323f3b4c796b444be0c',
+    head: '3a9f67c810fab470f4158b5f847b19a25a5b021f',
     allowDirty: false,
   },
   {
     slug: 'untold-stories',
     directory: 'untold-stories-storefront',
     remote: 'jussray/untold-stories-storefront',
-    head: 'eb23d6e364a483b28e0ea8d6577d050b293b9930',
+    head: 'ce86a74d7d6e3bc8238d1131d79d5b57c3911518',
     allowDirty: false,
   },
 ];
@@ -68,7 +68,7 @@ function runGit(cwd, args) {
 
 function isInside(parent, child) {
   const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && rel !== '..' && !rel.startsWith(`..${sep}`) && !resolve(rel).startsWith(sep));
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 function containsOwnerRepo(remoteOutput, ownerRepo) {
@@ -82,7 +82,7 @@ const rootInput = process.env.CONTROL_ROOM_WORKSPACE_ROOT;
 if (!rootInput) {
   failures.push('CONTROL_ROOM_WORKSPACE_ROOT is not set.');
   printUsage();
-} else if (!resolve(rootInput).startsWith(sep)) {
+} else if (!isAbsolute(rootInput)) {
   failures.push('CONTROL_ROOM_WORKSPACE_ROOT must be an absolute path.');
 }
 

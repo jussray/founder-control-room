@@ -2,54 +2,60 @@
 
 ## Goal
 
-Allow connected ChatGPT, Codex, Claude, and other approved agents to inspect, repair, test, and run the Founder Signal Engine Zapier workflow through explicit, least-privilege control paths.
+Allow connected ChatGPT, Codex, Claude, and OpenAI-backed agents to inspect, repair, test, and run the Founder Signal Engine through explicit, least-privilege paths without confusing GitHub metadata with workflow runtime.
 
-## Founder-selected operating model
+The ChatGPT-specific fallback is defined in [`chatgpt-openai-developers-zapier-fallback.md`](./chatgpt-openai-developers-zapier-fallback.md).
 
-Claude may have a direct Zapier connector in some environments. ChatGPT does not always have one. When ChatGPT lacks a direct Zapier connector, it must use the named `@OpenAI Developers` bridge path backed by the existing provider-held key reference:
-
-```text
-zapier-founder-signal-engine
-```
-
-Canonical fallback:
-
-```text
-ChatGPT
--> @OpenAI Developers / OpenAI Platform secure key reference
--> named Founder Signal Engine Zapier bridge target
--> Zapier workflow
-```
-
-The raw key is never displayed or copied. “Call the key” means invoke the provider-held key reference through the configured bridge target.
-
-Read the detailed runbook: [`chatgpt-openai-developers-zapier-bridge.md`](./chatgpt-openai-developers-zapier-bridge.md).
+The GitHub integration boundary is defined in [`zapier-github-metadata-contract.md`](./zapier-github-metadata-contract.md).
 
 ## Core distinction
 
-Zapier steering has three related capabilities:
+Zapier steering has three separate planes:
 
 1. **Credential plane:** the dedicated OpenAI Platform key lets the OpenAI step inside Zapier call an approved model.
-2. **Direct control plane:** a native Zapier, browser-control, MCP, or equivalent connector lets an acting agent inspect or operate the Zapier workflow directly.
-3. **ChatGPT bridge plane:** when no direct Zapier connector exists, a named OpenAI Developers bridge target provides the workflow-control route while the provider-held key reference authenticates the OpenAI side.
+2. **Control plane:** a Zapier, automation, browser-control, MCP, Catch Hook, webhook bridge, or equivalent connector lets an acting agent inspect, invoke, or operate the named Zapier workflow.
+3. **GitHub metadata plane:** Zapier's GitHub app can perform only the repository reads and writes exposed by its current actions, such as deterministic repository, file, issue, pull-request, branch, comment, and metadata operations.
 
-A configured Zapier OpenAI connection may use the dedicated key without exposing the raw key to the acting agent. **A key reference without either a direct connector or a configured bridge target is not a Zapier control surface.** A bridge response without a Zapier run ID is not end-to-end proof.
+A configured Zapier OpenAI connection may use the dedicated key without exposing the raw key to the acting agent. **Key possession alone is not a Zapier control surface or administration surface.** A connector alone does not prove that the OpenAI action is authenticated.
+
+A GitHub metadata action is not a GitHub Actions runtime action. Repository, file, PR, issue, or branch metadata does not prove workflow jobs, logs, artifacts, checks, or reruns.
+
+## ChatGPT fallback rule
+
+ChatGPT currently has no native Zapier connector in this environment. Therefore ChatGPT must:
+
+1. use `@OpenAI Developers` as the secure OpenAI key/model path;
+2. reference the existing `zapier-founder-signal-engine` key rather than create a replacement;
+3. invoke the named Founder Signal Engine Zap through an approved Catch Hook, webhook bridge, secure Zapier UI path, MCP action, browser-control path, or equivalent authorized trigger;
+4. retain the Zapier run ID and downstream evidence before claiming success.
+
+```text
+ChatGPT
+-> @OpenAI Developers
+-> existing zapier-founder-signal-engine key reference
+-> approved Zapier trigger or bridge
+-> Founder Signal Engine Zap
+```
+
+The OpenAI key is the credential connection used by Zapier for OpenAI execution. It is not, by itself, proof that Zapier received or ran the request.
 
 ## Steering authority matrix
 
 | Available path | Allowed steering | Proof limit |
 |---|---|---|
-| Scoped direct Zapier/control connector plus an active dedicated OpenAI connection | Inspect, edit, test, and run the controlled Founder Signal Engine Zap; repair trigger scope and mappings; verify OpenAI output; create review-first Buffer and deal-associated HubSpot evidence. | Retain exact run evidence and obey the 5W1H send gate. |
-| Named OpenAI Developers bridge target plus the active `zapier-founder-signal-engine` key reference | ChatGPT and approved non-native agents may inspect, test, run the OpenAI step, and queue review-first output through the named bridge. | The request must name the Zap, source SHA, steering grant, audit path, and rollback. A run ID is required before claiming execution. |
-| Direct control connector without an active OpenAI connection | Inspect and repair non-OpenAI workflow structure and mappings. | Cannot claim the OpenAI step or full workflow passed. |
-| OpenAI Developers connector and key reference without a configured bridge target | Validate OpenAI Platform target and key-reference status only. | Cannot inspect, edit, test, or run Zapier directly. Record the missing bridge target. |
-| Neither direct connector nor configured bridge target | Provide exact manual UI steps and create a blocked-evidence record. | No direct-control or end-to-end claim. |
+| Scoped Zapier/control connector plus an active dedicated OpenAI connection | Inspect, edit, test, and run the controlled Zap; repair mappings; verify OpenAI output; create review-first Buffer and deal-associated HubSpot evidence. | Retain exact Zapier run evidence and obey the 5W1H send gate. |
+| Zapier GitHub app with deterministic Find/Get actions | Read repository, branch, file, issue, and pull-request metadata; retain file SHA; perform only exposed bounded metadata writes such as issue/comment creation. | Cannot claim Actions logs, artifacts, checks, reruns, merge safety, or full workflow execution. |
+| ChatGPT `@OpenAI Developers` key path plus an approved Catch Hook or webhook bridge | Invoke the preconfigured Founder Signal Engine workflow and verify the OpenAI action through retained Zapier evidence. | Cannot inspect or edit arbitrary Zap structure unless the bridge explicitly exposes those capabilities. |
+| Scoped Zapier/control connector without an active OpenAI connection | Inspect and repair non-OpenAI workflow structure and mappings. | Cannot claim the OpenAI step or full workflow passed. |
+| Authorized dedicated OpenAI key access plus secure Zapier UI/control access | Configure or repair the Zapier OpenAI connection, then test through Zapier. | Raw key remains outside logs, chat, screenshots, GitHub, HubSpot, and Control Room records. |
+| Dedicated OpenAI key without Zapier connector, bridge, Catch Hook, or secure Zapier UI/control access | Validate OpenAI Platform target and key status only. | Cannot claim Zapier ran. Record the missing invocation path. |
+| Neither connector nor authorized key path | Provide exact manual UI steps and create a blocked-evidence record. | No direct-control or end-to-end claim. |
 
-## Canonical Founder Signal Engine path
+## Canonical Day 3 path
 
 ```text
-GitHub evidence
--> Zapier trigger
+Deterministic GitHub metadata lookup
+-> approved Zapier trigger or bridge
 -> dedicated OpenAI connection
 -> OpenAI 5W1H send gate
 -> Buffer draft, queue, schedule, or approved publish action
@@ -57,34 +63,34 @@ GitHub evidence
 -> Founder Control Room evidence record
 ```
 
-## Agent behavior
-
-- Discover direct Zapier, OpenAI Developers bridge, automation, browser-control, MCP, and equivalent connectors before falling back to manual instructions.
-- If a direct Zapier connector exists, use it within its declared capabilities and project boundary.
-- If ChatGPT lacks a direct Zapier connector, use the named OpenAI Developers bridge target backed by `zapier-founder-signal-engine`.
-- Do not start a new key-setup flow when the existing key reference is already established. Do not rotate or duplicate the key without explicit founder approval.
-- An agent does not need to see the raw key when Zapier or the bridge already holds a working dedicated connection.
-- An agent authorized to configure the key must place it only into the secure Zapier/OpenAI connection surface.
-- Do not reuse, reveal, copy, log, commit, screenshot, or place the raw key in CRM or evidence content.
-- Do not treat successful OpenAI authentication as proof that the GitHub trigger, Buffer mapping, HubSpot association, or full Zap passed.
-- Do not treat connector or bridge availability as permission to publish, send outreach, spend funds, alter commercial terms, or widen scopes.
-
-## Required ChatGPT bridge envelope
+For GitHub Actions failure handling when the active Zapier GitHub action set lacks logs or rerun controls:
 
 ```text
-Bridge target: Founder Signal Engine Zapier bridge
-Key reference: zapier-founder-signal-engine
-Zap ID or workflow name:
-Requested action:
-Source repository:
-Source PR / commit SHA:
-Steering grant ID:
-Audit path:
-Founder approval ID, when required:
-Rollback or disable step:
+GitHub Actions/deploy failure email
+-> Gmail
+-> ChatGPT summary
+-> deterministic GitHub repository/PR lookup
+-> Create Issue or Create Comment
+-> Founder Control Room evidence
 ```
 
-If any required field is missing, ChatGPT must not claim the Zap was called.
+## Agent behavior
+
+- Discover Zapier, OpenAI Developers, automation, browser-control, MCP, Catch Hook, webhook, and equivalent connectors before falling back to manual instructions.
+- Agents with a native Zapier connector should use it directly within the connector's declared scope.
+- Treat Zapier's GitHub app as a read/write metadata layer, not a workflow-runtime layer.
+- Use `Find Repository`, `Get File Contents`, `Find Issue`, `Find Pull Request`, and `Find Branch` for deterministic one-shot reads when those actions are exposed.
+- Use polling `New ...` triggers only for live automation. Deduplication means they are not reliable one-shot lookup tools.
+- Use `Create Issue`, `Create Comment`, or another explicitly exposed bounded metadata write for failure triage.
+- Use GitHub Actions APIs, an Actions-capable GitHub connector, or GitHub's Actions UI for jobs, step logs, artifacts, checks, and reruns.
+- ChatGPT and any agent without a native Zapier connector must use the existing `@OpenAI Developers` key path together with the approved Zapier trigger or bridge.
+- An agent does not need to see the raw key when Zapier already holds a working dedicated OpenAI connection.
+- An agent authorized to configure the key must place it only into the secure Zapier/OpenAI connection surface.
+- Prefer the dedicated `zapier-founder-signal-engine` key over a local Codex key.
+- Do not create or rotate the key merely because a Zapier run is missing.
+- Do not reuse, reveal, copy, log, commit, screenshot, or place the raw key in CRM or evidence content.
+- Do not treat successful OpenAI authentication as proof that the GitHub trigger, Buffer mapping, HubSpot association, or full Zap passed.
+- Do not treat connector availability as permission to publish, send outreach, spend funds, alter commercial terms, merge, or widen scopes.
 
 ## 5W1H send gate
 
@@ -107,28 +113,24 @@ If any field is incomplete, the workflow must not publish or send. It should cre
 
 A full pass requires:
 
-1. exact GitHub source evidence;
-2. Zapier run ID and status;
-3. OpenAI 5W1H output without credentials;
-4. Buffer draft, queue, schedule, or publish evidence when the send decision permits it;
-5. HubSpot task or note associated with deal `337185466050`;
-6. Founder Control Room evidence linking the run to the source SHA;
-7. no raw key in any retained artifact.
+1. exact GitHub source evidence from deterministic metadata lookup;
+2. file content and SHA when repository contents support the decision;
+3. Zapier run ID and status;
+4. OpenAI 5W1H output without credentials;
+5. Buffer draft, queue, schedule, or publish evidence when the send decision permits it;
+6. HubSpot task or note associated with deal `337185466050`;
+7. Founder Control Room evidence linking the run to the source SHA;
+8. GitHub Actions job/log evidence from an Actions-capable path when runtime failure is part of the claim;
+9. no raw key in any retained artifact.
 
-## Current Day 3 source
+## Sensitive repository boundary
 
-```text
-Repository: jussray/Sekret-Bip
-PR: #599
-Merge commit: f4573d360a8fea99b301f33a2a21192525725f7b
-```
-
-The GitHub trigger is complete. Day 3 remains blocked until the Zapier, OpenAI, Buffer, HubSpot, and Founder Control Room proof is captured.
+Teen wellness, family, journal, voice, media, and other sensitive repositories remain GitHub/Gmail/ChatGPT evidence-only unless a separate privacy-safe marketing contract is explicitly approved. Do not route private content into HubSpot, Buffer, or public promotion.
 
 ## Non-authority
 
-This contract does not authorize blind publication, external outreach, key disclosure, credential reuse, billing changes, deployment, database migration, auth changes, deletion, or destructive provider actions.
+This contract does not authorize blind publication, external outreach, key disclosure, credential reuse, billing changes, deployment, database migration, auth changes, auto-merge, deletion, or destructive provider actions.
 
 ## Rollback
 
-Disable the Zap or bridge target, disconnect or rotate the dedicated OpenAI connection only with explicit approval, restore the prior Zap version, and mark downstream Buffer or HubSpot artifacts as invalidated. Never delete founder evidence merely to make the run look clean.
+Disable the Zap or bridge, correct or close bounded metadata writes without deleting evidence, disconnect or rotate the dedicated OpenAI connection only with explicit authorization, restore the prior Zap version, and mark downstream Buffer or HubSpot artifacts as invalidated. Never delete founder evidence merely to make the run look clean.
