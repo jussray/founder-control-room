@@ -79,3 +79,27 @@ test('rejects removal of the operator activation or decision boundary', () => {
 test('rejects loss of bounded continuation and self-approval restrictions', () => {
   for (const phrase of ['Do not repeat resolved questions','no unattended monitoring','self-approve']) assert.ok(operatorContractFailures(validOperator.replace(phrase,''),validAgents).some(x => x.includes(phrase)));
 });
+
+import {spawnSync} from 'node:child_process';
+
+function invokeLegacyVerifier(fail) {
+  const root = mkdtempSync(join(tmpdir(), 'ai-skills-legacy-cli-'));
+  try {
+    writeFileSync(join(root, 'verify-ai-skills.mjs'), readFileSync(new URL('../scripts/verify-ai-skills.mjs', import.meta.url)));
+    writeFileSync(join(root, 'verify-ai-skill-contract.mjs'), `import { operatorContractFailures } from './verify-ai-skills.mjs';\nif (typeof operatorContractFailures !== 'function') throw new Error('Missing export');\nif (process.env.TEST_FAIL === '1') throw new Error('test verification failure');\nconsole.log('fixture verifier executed');\n`);
+    return spawnSync(process.execPath, ['verify-ai-skills.mjs'], {cwd:root, encoding:'utf8', timeout:5000, env:{...process.env, TEST_FAIL:fail?'1':'0'}});
+  } finally {
+    rmSync(root, {recursive:true, force:true});
+  }
+}
+
+test('legacy CLI completes the canonical verifier without a circular module wait', () => {
+  const result = invokeLegacyVerifier(false);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /fixture verifier executed/);
+});
+test('legacy CLI propagates canonical verifier failure', () => {
+  const result = invokeLegacyVerifier(true);
+  assert.equal(result.status, 1, result.stderr);
+  assert.match(result.stderr, /test verification failure/);
+});

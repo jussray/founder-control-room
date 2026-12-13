@@ -1,5 +1,6 @@
 // Compatibility entry point for the historical 5W1H / Sales / Devil contract.
-import { pathToFileURL } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 export function operatorContractFailures(operator, agents) {
   const failures = [];
@@ -12,5 +13,8 @@ export function operatorContractFailures(operator, agents) {
 }
 
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
-  await import('./verify-ai-skill-contract.mjs');
+  // Run in a separate module graph: the canonical verifier imports this helper.
+  const result = spawnSync(process.execPath, [fileURLToPath(new URL('./verify-ai-skill-contract.mjs', import.meta.url))], {stdio:'inherit'});
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
 }
