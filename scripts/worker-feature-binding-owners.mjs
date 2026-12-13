@@ -144,6 +144,12 @@ export function auditWorkerFeatureBindingOwners(wranglerSource, owners = FEATURE
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const source = readFileSync(new URL('../wrangler.worker.toml', import.meta.url), 'utf8');
   const report = auditWorkerFeatureBindingOwners(source);
-  console.log(JSON.stringify(report)); // Only name and count metadata, never values.
-  if (!report.ok) process.exitCode = 1;
+  // Keep structured audit details available through the exported function.
+  // CLI logs must contain fixed opaque event codes only.
+  if (report.ok) {
+    console.log('WORKER_FEATURE_BINDING_OWNERS_OK');
+  } else {
+    console.error('WORKER_FEATURE_BINDING_OWNERS_BLOCKED');
+    process.exitCode = 1;
+  }
 }
