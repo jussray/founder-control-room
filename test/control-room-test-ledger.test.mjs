@@ -539,3 +539,19 @@ test('observer waits for jobless startup recovery before stabilizing', async () 
   assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '10' && row.state === 'failed'));
   assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '11' && row.state === 'queued'));
 });
+
+test('successful same-lane recovery cannot be undone by later non-startup outcomes', () => {
+  const repo = 'jussray/founder-control-room';
+  const startup = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const success = {...startup, id: 11, conclusion: 'success'};
+  for (const conclusion of ['cancelled', 'skipped', 'failure']) {
+    const later = {...startup, id: 12, conclusion};
+    for (const rows of [[startup, success, later], [later, success, startup]]) {
+      assert.deepEqual(workflowStartupFailureChecks(rows, SHA, repo), []);
+    }
+  }
+  assert.deepEqual(workflowStartupFailureChecks([startup, success, {...startup, id: 12}], SHA, repo).map(x => x.id), ['12']);
+  assert.deepEqual(workflowStartupFailureChecks([startup, success, {...startup, id: 12, status: 'queued', conclusion: null, run_attempt: 2}], SHA, repo).map(x => x.id), ['12']);
+  assert.deepEqual(workflowStartupFailureChecks([startup, {...success, head_branch: 'other'}], SHA, repo).map(x => x.id), ['10']);
+});

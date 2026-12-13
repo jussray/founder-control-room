@@ -2106,7 +2106,7 @@
     {
       "path": "scripts/control-room-test-ledger.mjs",
       "claims": [
-        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false. It must also observe exact-head workflow runs, distinguish startup failures and pending retries from native check IDs, retain failures until same-lane success, and invalidate incomplete workflow snapshots."
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false. It must also observe exact-head workflow runs, distinguish startup failures and pending retries from native check IDs, retain unresolved failures until same-lane success without resurrecting older startup failures after later non-startup outcomes, and invalidate incomplete workflow snapshots."
       ]
     },
     {

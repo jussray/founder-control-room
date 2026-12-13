@@ -354,6 +354,7 @@ function writeLedger(outputPath, ledger) {
 export function workflowStartupFailureChecks(runs, sha, repository) {
   const latest = new Map();
   const latestStartupFailure = new Map();
+  const latestSuccess = new Map();
   for (const run of runs) {
     if (run?.head_sha !== sha) continue;
     if (String(run.path ?? '').split('@')[0] === '.github/workflows/control-room-test-ledger.yml') continue;
@@ -364,6 +365,11 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
     const key = JSON.stringify([String(run.workflow_id), run.event, run.head_branch]);
     const old = latest.get(key);
     if (!old || BigInt(run.id) > BigInt(old.id)) latest.set(key, run);
+    const oldSuccess = latestSuccess.get(key);
+    if (run.status === 'completed' && run.conclusion === 'success' &&
+        (!oldSuccess || BigInt(run.id) > BigInt(oldSuccess.id))) {
+      latestSuccess.set(key, run);
+    }
     const oldFailure = latestStartupFailure.get(key);
     if (run.status === 'completed' && run.conclusion === 'startup_failure' &&
         (!oldFailure || BigInt(run.id) > BigInt(oldFailure.id))) {
@@ -374,7 +380,10 @@ export function workflowStartupFailureChecks(runs, sha, repository) {
     if (newest.status === 'completed' && newest.conclusion === 'success') return [];
     // GitHub may return only the newer state of the same run ID on a rerun.
     // A rerun pending before its first job must not vanish from the ledger.
-    const failure = latestStartupFailure.get(key);
+    const lastFailure = latestStartupFailure.get(key);
+    const recovery = latestSuccess.get(key);
+    const failure = lastFailure && (!recovery || BigInt(lastFailure.id) > BigInt(recovery.id))
+      ? lastFailure : undefined;
     const pendingRecovery = ['queued', 'running'].includes(mapCheckState(newest)) &&
       (failure || (Number.isSafeInteger(newest.run_attempt) && newest.run_attempt > 1));
     // Preserve the failed attempt as history, while the newer pending run
