@@ -89,3 +89,7 @@ Cloudflare remains a separate provider truth surface. Before any production fire
 ### Protect Me / attack evidence workflow
 
 The ATTACK-48000 security workflow is a candidate plan; no attack results or live vendor observations were executed by this source reconciliation. HMAC-signed security events and protection coverage evidence must fail closed on invalid signatures, replay, stale timestamps or unverified source identity. The actual release gate retains independent runtime/browser proof and founder authorization.
+
+## ATTACK-48000: approved defensive verification protocol
+
+ATTACK-48000 is a policy-only, bounded defensive review protocol. The label denotes a reasoning budget, not a request count or permission to run attacks. Confirm ownership, exact scope and separate founder approval before provider action; retain a rollback path and verify compatibility. Code-level workflow verification is not provider activation. For user-interface claims, require independent Playwright browser evidence tied to the exact deployed release, or record the blocker. No production action, merge or deployment is authorized by this document.
