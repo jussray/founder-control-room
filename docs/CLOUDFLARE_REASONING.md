@@ -264,6 +264,8 @@ Observe the contradiction
 
 The manual `Cloudflare Worker Git Authority Audit` has a bounded provider-observation lane for FCR hostnames. Its primary Worker Git authority readback depends only on the dedicated read-only Workers Builds user token. DNS inventory and Request Trace credentials are optional enrichment: when either is unavailable, hostname/trace enrichment is skipped and remains `UNKNOWN`, but that absence must not suppress the core Worker Git authority receipt. If optional enrichment is attempted and then fails because credentials are malformed, provider reads are rejected, the request method is unsafe, or the returned provider evidence is invalid, that failure remains visible inside the bounded `requestTrace` evidence lane but cannot downgrade or upgrade the snapshotted core Worker Git authority verdict.
 
+The manual audit targets the immutable FCR `main` dispatch SHA by default. A supplied pin is an assertion rather than an alternate target. Wrong-ref, wrong-event and mismatched pins stop before checkout; if live `main` advances, the existing post-checkout comparison stops provider reads. A new dispatch must resolve the new head. The separate Cloudflare API MCP Read Diagnostic applies the same targeting rule with its own dedicated MCP read credential. Its fixed GET-only probe is not a substitute for the Workers Builds authority receipt.
+
 Its source contract:
 
 - resolves the reviewed `foundercontrolroom.org` zone through a dedicated read-only DNS inventory authority when that enrichment credential is available;
@@ -369,6 +371,10 @@ The browser/API suite verifies the public-safe contract, founder protection, abs
 The canonical manual `Deploy` workflow has one `authority-gate`. Its bounded preflight writes a credential-shape classification to `$RUNNER_TEMP/fcr-deploy-credential-shape.json` before attempting a provider-held Worker secret-name readback at `$RUNNER_TEMP/fcr-worker-secret-names.json`. The latter is a Cloudflare-provided list of names only; neither artifact should include credential values. The gate's unconditional artifact-upload step retains files that exist for 90 days, including when preflight exits unsuccessfully. If there are no files because execution stopped earlier, GitHub emits a missing-file warning rather than claiming successful evidence capture.
 
 A credential-transport failure is not proof that a provider secret is absent. Names-only readback, workflow YAML validity, preview deployment, and exact-head CI each establish different evidence. Only a separately authorized manual production dispatch and observed artifact readback can prove this upload occurred in a real authority run. This observability change does not add a second deploy path, mutate Cloudflare configuration, or authorize secret rotation.
+
+## Governed execution carrier candidate
+
+The staged `src/workflows/governedExecutionWorkflowV1.ts` remains the sole Workflow implementation. This change adds per-action authorization checks only and does not register or activate a Worker Workflow binding.
 
 ## OAuth consent browser-origin boundary
 
