@@ -555,3 +555,29 @@ test('successful same-lane recovery cannot be undone by later non-startup outcom
   assert.deepEqual(workflowStartupFailureChecks([startup, success, {...startup, id: 12, status: 'queued', conclusion: null, run_attempt: 2}], SHA, repo).map(x => x.id), ['12']);
   assert.deepEqual(workflowStartupFailureChecks([startup, {...success, head_branch: 'other'}], SHA, repo).map(x => x.id), ['10']);
 });
+
+test('startup recovery uses attempt chronology rather than original run ID', () => {
+  const repo = 'jussray/founder-control-room';
+  const at = minute => `2026-12-12T00:${String(minute).padStart(2, '0')}:00Z`;
+  const startup = {id: 11, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure',
+    run_attempt: 1, created_at: at(10), run_started_at: at(10), updated_at: at(11)};
+  const recovery = {...startup, id: 10, run_attempt: 2, created_at: at(1), run_started_at: at(20),
+    updated_at: at(21), conclusion: 'success'};
+  const later = {...startup, id: 12, created_at: at(30), run_started_at: at(30), updated_at: at(31),
+    conclusion: 'cancelled'};
+  for (const rows of [[startup, recovery, later], [later, recovery, startup]]) {
+    assert.deepEqual(workflowStartupFailureChecks(rows, SHA, repo), []);
+  }
+  const pending = {...recovery, status: 'queued', conclusion: null};
+  for (const rows of [[startup, pending], [pending, startup]]) {
+    const evidence = workflowStartupFailureChecks(rows, SHA, repo);
+    assert.equal(evidence.length, 2);
+    assert.equal(selectLatestChecks(evidence, SHA)[0].workflowRunId, '10');
+    assert.equal(selectLatestChecks(evidence, SHA)[0].state, 'queued');
+    assert.ok(selectCheckAttemptHistory(evidence, SHA).some(row => row.workflowRunId === '11' && row.state === 'failed'));
+  }
+  const early = {...recovery, run_started_at: at(5), updated_at: at(25)};
+  assert.deepEqual(workflowStartupFailureChecks([startup, early, later], SHA, repo).map(r => r.id), ['11']);
+  assert.deepEqual(workflowStartupFailureChecks([startup, recovery, {...later, conclusion: 'startup_failure'}], SHA, repo).map(r => r.id), ['12']);
+});
