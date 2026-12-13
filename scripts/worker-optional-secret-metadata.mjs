@@ -12,7 +12,10 @@ export function restoreCommentedOptionalSecretMetadata(source) {
   let found = false;
   let completed = false;
 
-  const normalized = lines.map((line) => {
+  const normalized = lines.map((line, index) => {
+    // A final newline is not an unexpected un-commented entry. Let the
+    // unterminated-block assertion produce the deterministic failure.
+    if (inBlock && index === lines.length - 1 && line === '') return line;
     if (!inBlock) {
       if (!/^\s*#\s*optional\s*=\s*\[\s*$/.test(line)) return line;
       if (found) throw new Error('duplicate commented optional secret registry');
