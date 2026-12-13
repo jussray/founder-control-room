@@ -16,6 +16,8 @@ on:
       - 'scripts/portfolio_matrix_contract.py'
       - 'scripts/portfolio_interface_candidate_v3/**'
       - 'tests/test_portfolio_candidate_decision.py'
+      - 'tests/test_portfolio_builds_scope.py'
+      - '.github/workflows/cloudflare-builds-credential-scope.yml'
       - 'tests/test_portfolio_matrix_contract.py'
       - 'tests/test_portfolio_evidence_gate.py'
       - 'tests/test_portfolio_hotfix.py'
