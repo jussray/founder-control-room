@@ -90,7 +90,11 @@ const composed = composeWorkerHandler(
 
     return {
       runReconcilerCycle: async () => {
-        await enqueueDuePortfolioVerification();
+        try {
+          await enqueueDuePortfolioVerification();
+        } catch (reason) {
+          assertScheduledTaskResults([{ name: 'portfolio-verification-enqueue', result: { status: 'rejected', reason } }]);
+        }
         const [
           reconcilerResult,
           externalUseResult,
