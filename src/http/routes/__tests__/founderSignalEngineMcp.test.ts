@@ -1,3 +1,4 @@
+import { once } from 'node:events';
 import express from 'express';
 import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
@@ -130,13 +131,21 @@ beforeEach(() => {
 
 describe('Founder Signal Engine remote MCP', () => {
   it('caps repeated unauthenticated MCP requests before any handler or provider work', async () => {
-    const app = buildApp();
-    for (let attempt = 0; attempt < 60; attempt += 1) {
-      const denied = await request(app).post(ENDPOINT).send(rpc('ping'));
-      expect(denied.status).toBe(401);
+    const server = buildApp().listen(0, '127.0.0.1');
+    try {
+      await once(server, 'listening');
+      const client = request(server);
+      for (let attempt = 0; attempt < 60; attempt += 1) {
+        const denied = await client.post(ENDPOINT).send(rpc('ping'));
+        expect(denied.status).toBe(401);
+      }
+      const limited = await client.post(ENDPOINT).send(rpc('ping'));
+      expect(limited.status).toBe(429);
+    } finally {
+      await new Promise<void>((resolve, reject) =>
+        server.close(error => error ? reject(error) : resolve()),
+      );
     }
-    const limited = await request(app).post(ENDPOINT).send(rpc('ping'));
-    expect(limited.status).toBe(429);
   });
 
   it('rejects requests without the dedicated MCP bearer token', async () => {

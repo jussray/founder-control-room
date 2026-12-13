@@ -133,8 +133,8 @@ export interface BuildGoalfixReportInput {
   observedAt?: Date;
 }
 
-const TERMINAL_FAILURES = new Set<VerificationSignal['status']>(['failed', 'cancelled']);
-const INCOMPLETE_SIGNALS = new Set<VerificationSignal['status']>(['queued', 'running', 'skipped', 'unknown']);
+const TERMINAL_FAILURES = new Set<VerificationSignal['status']>(['failed']);
+const INCOMPLETE_SIGNALS = new Set<VerificationSignal['status']>(['queued', 'running', 'skipped', 'unknown', 'cancelled']);
 
 function describeSignal(signal: VerificationSignal): string {
   return `${signal.name || 'Unnamed verification signal'}: ${signal.status} at ${signal.commitSha}`;
@@ -470,7 +470,7 @@ export function buildGoalfixReport(input: BuildGoalfixReportInput): GoalfixRepor
   ];
 
   const nextGate = readiness === 'blocked'
-    ? 'Inspect the first exact-head failed or cancelled signal, repair only its verified root cause, then rerun the focused check.'
+    ? 'Inspect the first exact-head failed signal, repair only its verified root cause, then rerun the focused check.'
     : readiness === 'waiting_for_evidence'
       ? 'Run or finish every named required exact-head verification, retain its logs or artifact, and inspect the result before any mutation that depends on that proof.'
       : 'Founder reviews the complete named proof set and explicitly approves one bounded mutation, or closes the goal with no change.';
@@ -527,7 +527,7 @@ export function buildGoalfixReport(input: BuildGoalfixReportInput): GoalfixRepor
       'Passing repository checks prove only the checks that actually ran, not production behavior or the founder outcome.',
       'Technical green may support bounded implementation feasibility, but it never proves customer value, usability, business viability, revenue, profit, cash, or leverage.',
       'Decision-kernel gaps never upgrade or downgrade technical readiness automatically; each evidence plane keeps its own state.',
-      'Missing named checks, skipped, running, unknown, or mismatched-head evidence must not be presented as green.',
+      'Missing named checks, cancelled, skipped, running, unknown, or mismatched-head evidence must not be presented as green.',
       'A bottleneck may block the dependent claim or action without freezing unrelated capabilities that already have current authority and proof.',
       'The proof cookie is a non-secret evidence marker in the report, not a browser cookie, founder session, approval token, merge token, or mutation authority.',
     ],

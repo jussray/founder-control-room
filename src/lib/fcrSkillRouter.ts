@@ -17,6 +17,8 @@ import {
   routeFcrStandingCommands,
 } from './fcrStandingCommandRegistry.js';
 
+import { planFounderExecutionBudget, type FounderExecutionBudget } from './founderExecutionBudget.js';
+
 export const FCR_SKILL_ROUTER_CONTRACT = 'juss/fcr-skill-router@v1' as const;
 
 /**
@@ -80,6 +82,7 @@ export interface FcrSkillRoutingDecision {
   standingCommandIds: string[];
   operatingSystemIds: string[];
   attackIntensity: number | null;
+  executionBudget: FounderExecutionBudget;
   contentFoundry: ContentFoundryCouncilDecision;
   requiredTools: string[];
   /** Advisory discovery only; never evidence that a plugin is connected or executable. */
@@ -134,6 +137,7 @@ const EXPLICIT_SKILL_ALIASES: Readonly<Record<string, string>> = {
   'control-room-skill-router': 'control-room-skill-router',
   sales: 'sales',
   devil: 'devil',
+  compete: 'compete',
   ...DESIGN_COMMAND_ALIASES,
 };
 
@@ -199,6 +203,9 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   if (/\bgodmode\b/.test(withoutUrls(goal))) pushUnique(policyRequiredCapabilityIds, 'ultrathink-attack-godmode');
   const designCommandIds = explicitDesignCommandsFromGoal(goal);
   const standingCommands = routeFcrStandingCommands(input.goal, input.action);
+  const executionBudget = planFounderExecutionBudget(standingCommands.explicitCommandIds, input.action);
+  pushUnique(requiredProof, 'Usage audit: record provider-reported counters, distinguish missing telemetry from zero, and include retries in scope when observable.');
+  if (executionBudget.mode === 'economy') pushUnique(requiredProof, 'BROKEFOUNDER: deterministic-first execution, no recommended new paid model passes without a separate budget decision; retain all mandatory verification and independent review.');
   const rememberGoal = isExplicitRememberGoal(input.goal);
   if (rememberGoal) {
     pushUnique(policyRequiredCapabilityIds, 'continuity-proof-ledger');
@@ -251,6 +258,11 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
       requiredProof,
       `design command scope bound to ${designCommandIds.map((id) => `/${id}`).join(', ')}; only command-owned dimensions may change without another explicit design command`,
     );
+  }
+
+  if (policyRequiredCapabilityIds.includes('compete')) {
+    pushUnique(requiredProof, 'Compare identical workload hashes and case identities, counting failed attempts and incomplete runs; injected or supplied evidence is not independently verified');
+    pushUnique(requiredProof, 'Require separate spending authority, provider identity, actual billing evidence and independently validated receipts before claiming competitive performance');
   }
 
   if (commercialGoal) {
@@ -364,6 +376,7 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     standingCommandIds: standingCommands.standingCommandIds,
     operatingSystemIds: standingCommands.operatingSystemIds,
     attackIntensity: standingCommands.attackIntensity,
+    executionBudget,
     contentFoundry,
     requiredTools,
     suggestedToolIds,

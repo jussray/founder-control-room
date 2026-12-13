@@ -80,6 +80,12 @@ jobs:
         with:
           node-version: '24'
 
+      - name: Install mobile config dependencies
+        working-directory: mobile
+        env:
+          EXPO_TOKEN: ''
+        run: npm install --no-audit --no-fund
+
       - name: Configure EAS CLI with robot token
         uses: expo/expo-github-action@v8
         with:

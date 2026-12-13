@@ -131,7 +131,7 @@ export interface MediaAttackFlowRecordV1 {
 
 export const MEDIA_REQUIRED_FOUNDER_SKILLS = Object.freeze([
   { id: 'juss-founder-os', version: '1.0', sourcePath: '.ai/skills/juss-founder-os/SKILL.md' },
-  { id: 'ultrathink-devil', version: '1.0.0', sourcePath: 'skills/ultrathink-devil/SKILL.md' },
+  { id: 'ultrathink-devil', version: '1.1.0', sourcePath: 'skills/ultrathink-devil/SKILL.md' },
   { id: 'goalfix', version: '2.2', sourcePath: '.ai/skills/goalfix/SKILL.md' },
   { id: 'juss-flow-launch-loop', version: '1.2', sourcePath: '.ai/skills/juss-flow-launch-loop/SKILL.md' },
   { id: 'outcome-first', version: '1.0.0', sourcePath: 'skills/outcome-first/SKILL.md' },

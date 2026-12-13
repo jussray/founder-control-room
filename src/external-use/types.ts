@@ -42,6 +42,8 @@ export interface NormalizedExternalUse extends ExternalUseCandidate {
 
 export interface ExternalUseDiscoverySummary {
   scannedProjects: number;
+  completedProjects: number;
+  failedProjects: string[];
   discoveredCandidates: number;
   inserted: number;
   refreshed: number;
@@ -50,6 +52,7 @@ export interface ExternalUseDiscoverySummary {
 }
 
 export interface ExternalUseDigestItem {
+  sourceTool?: string;
   id: string;
   projectName: string;
   projectRepository: string;

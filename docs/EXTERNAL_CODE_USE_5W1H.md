@@ -126,6 +126,14 @@ Never stored or sent to search providers:
 - teen, journal, voice, media, family, parent, customer, payment, or vendor data;
 - raw MCP request or response payloads.
 
+## Report rendering and maintenance contract
+
+The scheduled path uses `src/external-use/digestRender.ts`. It reports the actual reservation ID, Eastern time, reservation window, attempted/completed active-project counts, incomplete projects, human-readable warnings, and exact non-dismissed ledger count independently of the capped list. Completion means configured provider calls returned without recorded warnings; it is not exhaustive public or private code coverage. New-item count refers to listed findings. Relationship, license, path, and detection-method claims require evidence; unknowns stay unknown. A code-search reference is not a confirmed copy.
+
+Apply the existing founder-authored [ULTRATHINK/DEVIL/GODMODE build loop](../skills/juss-authored/godmode-devil-ultrathink/SKILL.md), [GoalFix](../skills/juss-authored/goalfix/SKILL.md), and [token-efficient execution](../.agents/skills/control-room-token-efficient-execution/SKILL.md) to changes in this pipeline. Challenge false completion, false relationship attribution, unsafe links, capped counts and missing receipts before patching. Use focused regression tests, exact-head CI and independently observed delivery receipts. Reuse existing PRs, preserve historical failure evidence, and stop at unresolved external provider gates. These skills govern engineering and review; they do not invoke models during cron or grant new provider, mutation, publication, spending, or deployment authority.
+
+Focused check: `npx vitest run src/external-use/digestRender.test.ts src/external-use/normalize.test.ts src/external-use/digestHeartbeat.test.ts src/external-use/digestDelivery.test.ts`.
+
 ## Verification gates
 
 Before merge:

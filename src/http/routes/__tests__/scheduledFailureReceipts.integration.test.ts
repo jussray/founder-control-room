@@ -15,7 +15,7 @@ function appWith(result:'stored'|'duplicate'='stored',storeError?:Error){
   app.post('/ingest/scheduled-failure-receipts',express.json(),createScheduledFailureReceiptIngestHandler({store,verifyOidc,now:()=>new Date('2026-12-05T02:30:00Z')}));
   return {app,insertOnce,verifyOidc};
 }
-function post(app:express.Express,payload:unknown=body,token='oidc-token'){
+function post(app:express.Express,payload:Record<string,unknown>=body,token='oidc-token'){
   return request(app).post('/ingest/scheduled-failure-receipts').set('authorization','Bearer '+token).send(payload);
 }
 

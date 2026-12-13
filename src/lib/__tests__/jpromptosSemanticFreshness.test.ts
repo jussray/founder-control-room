@@ -24,3 +24,22 @@ describe('JPromptOS advisory semantic freshness',()=>{
     expect(()=>reviewJPromptOSSemanticFreshness(thesis,history,{...evidence,prior:[]})).toThrow(/history/);
   });
 });
+
+describe('rejects incomplete semantic arrays from in-process callers', () => {
+  it('rejects missing prior entries even when array length matches', () => {
+    expect(() => reviewJPromptOSSemanticFreshness(thesis, history, { ...evidence, prior: new Array(1) })).toThrow(/coverage/);
+  });
+  it('rejects sparse candidate vectors', () => {
+    const sparse = new Array<number>(2);
+    sparse[0] = 1;
+    expect(() => reviewJPromptOSSemanticFreshness(thesis, history, { ...evidence, candidate: { ...evidence.candidate, vector: sparse } })).toThrow(/vector/);
+  });
+  it('rejects sparse historical vectors', () => {
+    const sparse = new Array<number>(2);
+    sparse[0] = 1;
+    expect(() => reviewJPromptOSSemanticFreshness(thesis, history, { ...evidence, prior: [{ ...evidence.prior[0], vector: sparse }] })).toThrow(/vector/);
+  });
+  it('rejects sparse historical records', () => {
+    expect(() => reviewJPromptOSSemanticFreshness(thesis, new Array(1), evidence)).toThrow(/history/);
+  });
+});

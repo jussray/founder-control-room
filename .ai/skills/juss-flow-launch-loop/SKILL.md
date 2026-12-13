@@ -12,6 +12,10 @@ owner: Juss
 
 # Juss Flow Launch Loop
 
+
+## Git bootstrap runner
+
+Keep the eleven Git bootstrap jobs on the same fixed Ubuntu 22.04 image as Playwright. A runner change does not waive exact-head CI, founder approval, or runtime verification.
 ## Merge-queue CI source and runtime gate
 
 The existing `.github/workflows/ci.yml` must accept `merge_group` `checks_requested`, verify the queue candidate's exact `github.event.merge_group.head_sha`, and use `github.event.merge_group.base_sha` as the comparison base only for merge-group events in Documentation Truth, Test Discovery, and Migration Lint. The full-SHA and ancestor validations remain mandatory; PR runs retain live-target resolution and pushes retain exact before-SHA scope. Never transfer green PR-head proof into a merge-group result. Before native queue integration is described as ready, observe the actual provider queue event, complete Required Gate and Playwright on that exact combined head, and compare required status names character-for-character against branch rules. No source-only edit grants founder approval, deployment permission, or provider mutation.
@@ -429,6 +433,10 @@ For runtime-kernel receipts, `.github/workflows/ci.yml` must keep the `test_chec
 
 For public crawler and work-directory behavior, `.github/workflows/ci.yml` must keep `e2e/pages-api-recovery.spec.ts` and `e2e/public-work-directory.spec.ts` inside the load-bearing `Playwright e2e` job that feeds `Required Gate`. The specialized Pages workflow remains useful evidence, but it cannot substitute for this required exact-head browser execution or authorize merge by itself.
 
+## Sauce Guard agent inheritance and log-egress stop condition
+
+Always load the founder-owned `.agents/skills/sauce-guard/SKILL.md` before public posts, outreach, status summaries, release announcements, or any external communication derived from product work. Chief proposes; Current You approves exact copy; FCR revalidates temporal claims and executes only within approved authority; provider readback proves the result. CI must block new dynamic logger sinks through `scripts/verify-sauce-guard-egress.mjs`. Never print raw errors, private user records, prompts, keys, or provider payloads to defeat a failing check. The narrow changed-line audit cannot prove older logs are safe and never grants merge, publish, deploy, or production authority.
+
 
 ## CI lockfile determinism — current exact-head source contract
 
@@ -457,8 +465,51 @@ For user-facing implementation and release review, use Product Design and Font P
 ### Public entrance and private site separation (#1002)
 
 Protect public landing, signup and intentionally open routes without gifting private founder access. The Command Center Site bridge is an independently authenticated, read-only resource API. It does not accept owner cookies or authorize provider actions. Exact origin and tenant scope must be verified before any response. Live Cloudflare Access changes require founder approval, identity-aware policies and provider readback; source code alone does not prove live public availability.
+### Git security before checkout
+
+For Git client vulnerabilities, the bootstrap must execute before the first actions/checkout step, not after checkout. Prefer a pinned upstream fixed release with checksum verification when the operating-system tracker has not confirmed a backport. Assert the actual executable and version used by subsequent checkout steps. Scope claims to the workflows and runner classes actually verified; do not extend one CI result to other workflows, repositories, containers, self-hosted runners, or bundled Git copies.
 
 ### Live-base gate before parallel execution
 
 Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
 Run independent checks in parallel only after the exact candidate/base pair is verified. Re-read before integration and preserve the Required Gate.
+
+### Codex remediation pilot
+
+Treat Codex findings as repair candidates, not merge approval. For the isolated pilot branch only, resolve live main for the canonical CI base. Keep all required jobs and preserve BLOCKED_STALE_BASE when ancestry cannot be established. Archive integrity and the model's local regression receipt are not independent regression execution. Advance to an independently reviewed exact candidate, actual Council receipt and authenticated Founder Final before integration; no automatic release is granted by a diagnostic branch run.
+
+The Codex default-branch dispatch currently stops at a verified intake receipt with execution held. Do not advance to Council execution or Founder Final on that receipt alone. Require independently isolated candidate execution and exact-head evidence first.
+
+Codex-source proposal missions are explicitly held at the generic Council log/run, proof gate, execute and patch routes. The source discriminator is read from the stored policy, not caller input or apparent approval flags. No generic route may promote them while a dedicated independently verified evidence and authority transition is absent. Existing non-Codex mission policy and required merge checks remain unchanged; source tests do not establish deployed enforcement.
+
+
+## Exact-head required-test execution truth
+
+The load-bearing FCR `Test` job must prove that every Vitest test discovered by the approved configuration actually executed on the exact candidate SHA. The machine-readable Vitest report fails closed when it is missing, malformed, empty, reports failed/skipped/pending/todo assertions, contains a non-passing suite, or has inconsistent totals. Test discovery is not execution proof, and a conditional provider `skipped`, `neutral`, queued, running, or unknown check never becomes passing evidence.
+
+The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
+
+When using Launch72, require an independently verified current-main preflight and native production approvals. Do not treat the temporary inventory or historical CI labels as a shipping decision, and never bypass unknown or post-deployment conditions.
+
+## Launch72 evidence input
+
+When a Launch72 receipt is supplied to the launch loop, first run the repository-local verifier against the approved repository, exact candidate SHA, receipt kind, freshness window, and separately provisioned trusted public key. A valid signature only authenticates the envelope. It must remain non-authorizing and cannot replace GitHub effective-policy checks, exact-head CI, independent review, provider/runtime proof, or founder merge/release authority. Never expose the private receipt, signing material, or internal evidence inventory to a public plugin surface.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+### Last-known canon in the launch loop
+
+Run the required exact-head canon test step (`node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs`) inside `.github/workflows/ci.yml` alongside the other load-bearing Test checks. Preserve failures and historical receipts; after base or head movement renew exact-head CI and current runtime evidence. Historical canon cannot grant permission to synchronize private notes, merge, deploy or invoke a provider.
+
+
+## External peer freshness before FCR merge
+
+When changing FCR merge authority, bind the exact reviewed candidate's StoryEngine peer pin to the registered `jussray/StoryEngine` repository and canonical `refs/heads/main`. Require one valid full SHA and one canonical ref, resolve through the trusted repository provider immediately before integration, and fail closed on missing/malformed identity, alternate refs, provider errors, or SHA mismatch. Re-read the reviewed FCR base and head after the external lookup before the integration sink. Then require fresh exact-head CI, immutable peer checkout, runtime identity, federation/receipt browser proof, deterministic review, and authenticated founder-final confirmation. A peer pin or green predecessor cannot authorize merge, deployment, provider mutation, or production claims.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### Gate 0 exact-base provider authority
+
+For a PR or merge-group candidate, obtain the existing Cloudflare Worker Git Authority Audit (`cloudflare-build-diagnostic.yml`) for the exact live-main SHA, then verify its latest successful run, matching non-expired attempt artifact, and provider-readback receipt through Gate 0 in CI. If main advances or evidence is absent, refresh the exact-base audit rather than replaying a stale candidate. A push-event Gate 0 skip is not a provider pass, and diagnostic evidence does not authorize deployment.
