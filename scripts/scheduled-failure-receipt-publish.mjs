@@ -34,6 +34,8 @@ async function main(){
   const event=JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH,'utf8'));
   const classification=JSON.parse(readFileSync(process.env.CLASSIFICATION_RECEIPT_PATH,'utf8'));
   const result=await publishScheduledFailureReceipt({eventRun:event.workflow_run,classification,classifierSha:process.env.GITHUB_SHA,requestUrl:process.env.ACTIONS_ID_TOKEN_REQUEST_URL,requestToken:process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN});
-  console.log(JSON.stringify(result));
+  if(!result.persisted)console.log('SCHEDULED_FAILURE_RECEIPT_SKIPPED');
+  else if(result.duplicate)console.log('SCHEDULED_FAILURE_RECEIPT_DUPLICATE');
+  else console.log('SCHEDULED_FAILURE_RECEIPT_STORED');
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){main().catch(()=>{console.error('SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED');process.exitCode=1;});}
