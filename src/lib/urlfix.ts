@@ -342,7 +342,15 @@ export function evaluateUrlFixUrlBinding(
     projectSlug: project?.slug ?? null,
     canonicalRepository: project?.repository ?? null,
     sourceMutationAllowed,
-    runtimeIdentityKnown: Boolean(binding.runtimeIdentity?.trim()),
+    runtimeIdentityKnown: Boolean(
+      project && project.repository === binding.repository
+        && binding.ownership === 'OWNED_CONFIRMED'
+        && final && final.protocol === 'https:' && !final.username && !final.password
+        && originBindingVerified(final.origin, binding, trust)
+        && binding.runtimeIdentity?.trim()
+        && trust.verifiedRuntimeEvidence.some((receipt) =>
+          receipt.ref.trim() && receipt.origin === final.origin && receipt.runtimeIdentity === binding.runtimeIdentity),
+    ),
     errors,
   };
 }
