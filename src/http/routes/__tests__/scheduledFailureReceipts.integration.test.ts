@@ -1,4 +1,5 @@
 import express from 'express';
+import {rateLimit} from 'express-rate-limit';
 import request from 'supertest';
 import {describe,expect,it,vi} from 'vitest';
 import {SCHEDULED_FAILURE_RECEIPT_CONTRACT,createScheduledFailureReceiptIngestHandler} from '../scheduledFailureReceipts.js';
@@ -12,7 +13,8 @@ function appWith(result:'stored'|'duplicate'='stored',storeError?:Error){
   const store:ScheduledFailureReceiptStore={insertOnce};
   const verifyOidc=vi.fn(async()=>undefined);
   const app=express();
-  app.post('/ingest/scheduled-failure-receipts',express.json(),createScheduledFailureReceiptIngestHandler({store,verifyOidc,now:()=>new Date('2026-12-05T02:30:00Z')}));
+  const ingressRateLimit=rateLimit({windowMs:60_000,limit:60,standardHeaders:true,legacyHeaders:false});
+  app.post('/ingest/scheduled-failure-receipts',ingressRateLimit,express.json(),createScheduledFailureReceiptIngestHandler({store,verifyOidc,now:()=>new Date('2026-12-05T02:30:00Z')}));
   return {app,insertOnce,verifyOidc};
 }
 function post(app:express.Express,payload:Record<string,unknown>=body,token='oidc-token'){
