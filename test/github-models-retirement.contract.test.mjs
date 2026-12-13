@@ -7,10 +7,24 @@ import test from 'node:test';
 
 const source = readFileSync(new URL('../.github/workflows/github-models-smoke.yml', import.meta.url), 'utf8');
 
+function verifyRetirementWorkflow(workflow) {
+  assert.match(workflow, /^permissions: \{\}$/m);
+  assert.doesNotMatch(workflow, /\b(?:curl|wget|gh|node|npx|GITHUB_TOKEN|secrets)\b|models\.github\.ai|\$\{\{/i);
+  assert.doesNotMatch(workflow, /^\s*(?:-\s*)?(?:models|uses)\s*:/mi);
+  assert.match(workflow, /^  workflow_dispatch:$/m);
+}
+
 test('retired provider has no credential, checkout, network or model invocation', () => {
-  assert.match(source, /^permissions: \{\}$/m);
-  assert.doesNotMatch(source, /\b(?:curl|wget|gh|node|npx|GITHUB_TOKEN|secrets|models:|uses:)\b|models\.github\.ai|\$\{\{/i);
-  assert.match(source, /^  workflow_dispatch:$/m);
+  verifyRetirementWorkflow(source);
+});
+
+test('retirement contract rejects action steps and Models permissions', () => {
+  assert.throws(() => verifyRetirementWorkflow(source.replace(
+    '      - name:', '      - uses: fixture-only\n      - name:',
+  )), /uses: fixture-only/);
+  assert.throws(() => verifyRetirementWorkflow(source.replace(
+    '    runs-on:', '    permissions:\n      models: read\n    runs-on:',
+  )), /models: read/);
 });
 
 test('manual retirement status fails closed and records no runtime proof', () => {
