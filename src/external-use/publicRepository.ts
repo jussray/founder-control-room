@@ -1,5 +1,7 @@
 export type PublicRepositoryRequest = (url: string, init: RequestInit) => Promise<Response>;
 
+const MAX_METADATA_BYTES = 2_000_000;
+
 /**
  * Public GitHub metadata is the visibility witness. Never send a private or
  * unverified repository identifier to an external search provider.
@@ -19,8 +21,27 @@ export async function verifyPublicRepository(
       headers: { Accept: "application/vnd.github+json", "User-Agent": "Founder-Control-Room" },
       signal: controller.signal,
     });
-    if (!response.ok) return "unverified";
-    const value: unknown = await response.json();
+    if (!response.ok || !response.body) return "unverified";
+    const reader = response.body.getReader();
+    const decoder = new TextDecoder();
+    let bytes = 0;
+    let text = "";
+    try {
+      for (;;) {
+        const part = await reader.read();
+        if (part.done) break;
+        bytes += part.value.byteLength;
+        if (bytes > MAX_METADATA_BYTES) {
+          void reader.cancel().catch(() => undefined);
+          return "unverified";
+        }
+        text += decoder.decode(part.value, { stream: true });
+      }
+      text += decoder.decode();
+    } finally {
+      reader.releaseLock();
+    }
+    const value: unknown = JSON.parse(text);
     if (!value || typeof value !== "object" || Array.isArray(value)) return "unverified";
     const metadata = value as Record<string, unknown>;
     return typeof metadata.full_name === "string" &&

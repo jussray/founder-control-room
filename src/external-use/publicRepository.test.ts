@@ -28,4 +28,28 @@ describe("external-use public repository boundary", () => {
   it("keeps a network failure unverified", async () => {
     expect(await verifyPublicRepository("jussray/example", async () => { throw new Error("unavailable"); })).toBe("unverified");
   });
+
+  it("rejects oversized otherwise-valid metadata even with a small content-length header", async () => {
+    const metadata = { full_name: "jussray/example", private: false, visibility: "public", description: "x".repeat(2_000_000) };
+    expect(await verifyPublicRepository("jussray/example", async () => Response.json(metadata, { headers: { "content-length": "1" } }))).toBe("unverified");
+  });
+  it("rejects and cancels oversized chunked metadata without a content-length header", async () => {
+    const metadata = { full_name: "jussray/example", private: false, visibility: "public" };
+    const encoder = new TextEncoder();
+    let sent = 0, cancelled = false;
+    const response = new Response(new ReadableStream<Uint8Array>({
+      pull(controller) {
+        if (sent === 0) controller.enqueue(encoder.encode(JSON.stringify(metadata).slice(0, -1) + ',"description":"'));
+        else if (sent <= 5) controller.enqueue(encoder.encode("x".repeat(700_000)));
+        else {
+          controller.enqueue(encoder.encode('"}'));
+          controller.close();
+        }
+        sent++;
+      },
+      cancel() { cancelled = true; },
+    }));
+    expect(await verifyPublicRepository("jussray/example", async () => response)).toBe("unverified");
+    expect(cancelled).toBe(true);
+  });
 });
