@@ -138,8 +138,9 @@ if (auditStart < 0 || auditEnd <= auditStart) {
 } else {
   const auditCode = security.slice(auditStart, auditEnd);
   requireContains('requestAudit rate limiter', auditCode, 'rateLimitGeneral(req, res, next);');
-  if (/ip:\s*req\.ip|founder:\s*founder\.email|founder\.email|founderAuthenticated|FounderRequest\)\.founder/.test(auditCode)) {
-    failures.push('requestAudit must not persist raw IP, founder identity, or founder auth state');
+  requireContains('requestAudit opaque event', auditCode, "console.log('HTTP_REQUEST_COMPLETED');");
+  if (/JSON\.stringify|req\.method|req\.path|res\.statusCode|Date\.now|ip:\s*req\.ip|founder:\s*founder\.email|founder\.email|founderAuthenticated|FounderRequest\)\.founder/.test(auditCode)) {
+    failures.push('requestAudit must emit only the fixed opaque event and no request/founder metadata');
   }
 }
 if (!/const generalRateLimitCore = createRateLimiter\(\s*60 \* 1_000,\s*120,/s.test(security)) failures.push('application general rate limiter drifted from 120 requests per 60 seconds');
