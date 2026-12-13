@@ -135,4 +135,35 @@ describe('project adapter freshness', () => {
     expect(result.blocker).toContain('current repository head is invalid');
     expect(result.promotionAllowed).toBe(false);
   });
+
+  it('blocks TruthWeaver report-catalog drift until its exact source contract is re-audited', () => {
+    const truthWeaver = FOUNDER_OS_LAB_PROJECT_ADAPTERS.find(
+      (candidate) => candidate.id === 'truth-weaver',
+    );
+    if (!truthWeaver) throw new Error('truth-weaver adapter missing');
+
+    const catalogPath = 'src/lib/commerce/report-catalog.ts';
+    // Provider-observed December 13 snapshot: public preview copy added; paid-order authority unchanged.
+    expect(truthWeaver.auditedSourceHead).toBe('b714a9f2ae3d2ce1740babc086a4d08e6c5e7b8d');
+    expect(truthWeaver.auditedContractBlobs[catalogPath]).toBe(
+      '42e503d3a1a02724359980ed7447ca2249a55a60',
+    );
+
+    const result = assessProjectAdapterFreshness({
+      repository: truthWeaver.repository,
+      auditedHead: truthWeaver.auditedSourceHead,
+      currentHead: truthWeaver.auditedSourceHead,
+      auditedContractBlobs: truthWeaver.auditedContractBlobs,
+      observedContractBlobs: {
+        ...truthWeaver.auditedContractBlobs,
+        [catalogPath]: 'ffffffffffffffffffffffffffffffffffffffff',
+      },
+    });
+
+    expect(result.state).toBe('attention');
+    expect(result.contractPathsDrifted).toEqual([catalogPath]);
+    expect(result.promotionAllowed).toBe(false);
+    expect(result.mutationAuthorized).toBe(false);
+  });
+
 });
