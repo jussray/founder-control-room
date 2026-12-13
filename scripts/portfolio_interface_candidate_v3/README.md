@@ -19,3 +19,7 @@ Define real operations and producer/consumer contracts using actual product code
 ## Portfolio checkout integration (candidate only)
 
 Pass `checkout_layout='portfolio'` to `audit_with_schemas` for the existing FCR checkout names (`StoryEngine`, `chief-ai-machine`, `Sekret-Bip`). The default `keys` layout remains available for isolated fixtures. The canonical release manifest's optional bounded description is accepted as informational text only; extra fields remain rejected. 37 local regression tests passed, including four additional format/layout cases. Real product manifests, hosted successor checks and behavioral interoperability remain unverified; promotion policy is unchanged.
+
+## Exact-checkout advisory readiness
+
+The existing portfolio compatibility workflow also runs `checkout_audit.py` against its exact selected checkouts. It records missing committed interface/requirements artifacts across all three repositories, checks the local source snapshots and recovery ancestry, and invokes V3 when the required files exist. A completed advisory step does not mean compatibility passed. Its separate artifact reports blocked or offline-only verification, never promotion or runtime authorization. The mandatory peer and release gates, frozen tuple and provider verification remain unchanged. Nine new synthetic Git regression tests cover missing, uncommitted, stale, mismatched and invalid source/contract inputs plus the complete offline path.

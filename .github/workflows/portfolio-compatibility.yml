@@ -137,6 +137,19 @@ jobs:
       - name: Check private/public federation boundaries
         if: always()
         run: python scripts/portfolio_matrix_contract.py --mode federation --sources sources --evidence evidence/federation.json
+      - name: Record advisory V3 contract readiness (not promotion proof)
+        if: ${{ !cancelled() }}
+        run: |
+          python -m pip install -r scripts/portfolio_interface_candidate_v3/requirements.txt
+          python scripts/portfolio_interface_candidate_v3/checkout_audit.py --sources sources --evidence candidate-evidence/checkout-audit.json
+      - name: Preserve separate advisory V3 readiness receipt
+        if: ${{ !cancelled() }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: portfolio-v3-advisory-readiness-${{ github.run_id }}
+          path: candidate-evidence/checkout-audit.json
+          if-no-files-found: warn
+          retention-days: 14
       - name: Preserve sanitized exact-tuple evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
