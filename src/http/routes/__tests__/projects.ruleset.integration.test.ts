@@ -1,3 +1,4 @@
+import { boundFounderRow } from './founderAuthFixture.js';
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const { mockGetUser, supabaseMock, mockApplyBranchRuleset, mockProviderForProject } = vi.hoisted(() => ({
@@ -22,6 +23,7 @@ import { projectsRouter } from "../projects.js";
 const FOUNDER_EMAIL = "founder@example.com";
 const BEARER = "Bearer test-token";
 const PROJECT_SLUG = "founder-control-room";
+const PROJECT_ID = "project-1";
 const EXECUTION_ID = "execution-uuid-001";
 
 function buildApp() {
@@ -32,12 +34,12 @@ function buildApp() {
 }
 
 function authSuccess() {
-  mockGetUser.mockResolvedValue({ data: { user: { id: "u1", email: FOUNDER_EMAIL } }, error: null });
+  mockGetUser.mockResolvedValue({ data: { user: { id: "u1", email: FOUNDER_EMAIL, email_confirmed_at: '2026-11-15T00:00:00Z' } }, error: null });
 }
 
 function founderUsersRow() {
   return {
-    select: () => ({ eq: () => ({ maybeSingle: () => Promise.resolve({ data: { email: FOUNDER_EMAIL }, error: null }) }) }),
+    ...boundFounderRow(FOUNDER_EMAIL, "u1"),
   };
 }
 
@@ -54,9 +56,23 @@ const validBody = {
   bypassActors: [{ kind: "app", id: "123456" }],
 };
 
+interface ExistingExecution {
+  id: string;
+  mission_id?: string | null;
+  project_id?: string;
+  action_type?: string;
+  status: "pending" | "succeeded" | "failed";
+  result: Record<string, unknown>;
+}
+
 interface RouteOptions {
-  existingExecution?: { status: "pending" | "succeeded" | "failed"; result: Record<string, unknown>; id: string } | null;
-  applyResult?: { id: string; name: string; enforcement: string };
+  existingExecution?: ExistingExecution | null;
+  applyResult?: {
+    id: string;
+    name: string;
+    enforcement: string;
+    components?: Array<{ purpose: string; id: string; name: string; enforcement: string }>;
+  };
   applyError?: Error;
   providerSupportsRuleset?: boolean;
 }
@@ -77,7 +93,7 @@ function stubRoute(options: RouteOptions = {}) {
         select: () => ({
           eq: () => ({
             maybeSingle: () => Promise.resolve({
-              data: { id: "project-1", slug: PROJECT_SLUG, repo_provider: "github", repo_identifier: "jussray/founder-control-room" },
+              data: { id: PROJECT_ID, slug: PROJECT_SLUG, repo_provider: "github", repo_identifier: "jussray/founder-control-room" },
               error: null,
             }),
           }),
@@ -88,7 +104,17 @@ function stubRoute(options: RouteOptions = {}) {
       return {
         select: () => ({
           eq: () => ({
-            maybeSingle: () => Promise.resolve({ data: options.existingExecution ?? null, error: null }),
+            maybeSingle: () => Promise.resolve({
+              data: options.existingExecution
+                ? {
+                    mission_id: null,
+                    project_id: PROJECT_ID,
+                    action_type: "apply_ruleset",
+                    ...options.existingExecution,
+                  }
+                : null,
+              error: null,
+            }),
           }),
         }),
         insert: insertExecutionMock,
@@ -175,6 +201,30 @@ describe("POST /projects/:slug/ruleset", () => {
     );
     expect(updateMock).toHaveBeenCalledWith(
       expect.objectContaining({ status: "succeeded", success: true }),
+    );
+  });
+
+  it("persists composite provider component receipts in the execution result", async () => {
+    const components = [
+      { purpose: "review", id: "1", name: "protect-main", enforcement: "active" },
+      { purpose: "strict_freshness", id: "2", name: "protect-main [strict freshness]", enforcement: "active" },
+    ];
+    const { updateMock } = stubRoute({
+      applyResult: { id: "1", name: "protect-main", enforcement: "active", components },
+    });
+    const res = await request(buildApp())
+      .post(`/projects/${PROJECT_SLUG}/ruleset`)
+      .set("Authorization", BEARER)
+      .send(validBody);
+
+    expect(res.status).toBe(200);
+    expect(res.body.result.components).toEqual(components);
+    expect(updateMock).toHaveBeenCalledWith(
+      expect.objectContaining({
+        status: "succeeded",
+        result: expect.objectContaining({ components }),
+        success: true,
+      }),
     );
   });
 

@@ -5,10 +5,30 @@ const ALL_ACTIVE_PROJECTS = [...ACTIVE_PROJECT_SLUGS];
 
 /**
  * Phase 1 is deliberately read-only. A server is unavailable until its URL is
- * supplied locally through the declared environment variable. Tokens are never
- * stored in this registry or returned by the API.
+ * supplied through its declared authority boundary. Tokens are never stored in
+ * this registry or returned by the API.
  */
 export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
+  // Local opt-in connector. The credential and both Obsidian vaults stay
+  // outside GitHub. policy.ts requires the exact loopback URL, development
+  // runtime, and a configured reader secret; no production use.
+  {
+    id: "obsidian-approved-knowledge",
+    label: "Obsidian — Approved Knowledge",
+    role: "founder-reviewed-read-only-reference",
+    endpointEnv: "MCP_OBSIDIAN_BRAIN_URL",
+    authTokenEnv: "JUSS_BRAIN_READ_TOKEN",
+    enabledProjects: ["founder-control-room", "chief-ai-machine", "promptos"],
+    allowedToolPatterns: ["get_approved_knowledge", "search_approved_knowledge"],
+    deniedToolPatterns: [
+      "*create*", "*update*", "*delete*", "*write*", "*apply*",
+      "approve_*", "*publish*", "*deploy*", "*merge*", "*execute*",
+      "*revoke*", "*remove*", "*upload*",
+    ],
+    defaultRisk: "read",
+    developmentOnly: true,
+    monthlyBudgetUsd: 0,
+  },
   {
     id: "github",
     label: "GitHub MCP",
@@ -55,6 +75,41 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
     monthlyBudgetUsd: 0,
   },
   {
+    id: "proofmode",
+    label: "ProofMode MCP",
+    role: "federated-repository-evidence",
+    endpointEnv: "MCP_PROOFMODE_URL",
+    endpointAuthority: "connection-vault",
+    enabledProjects: ALL_ACTIVE_PROJECTS,
+    allowedToolPatterns: ["audit_repository"],
+    deniedToolPatterns: [
+      "*create*",
+      "*update*",
+      "*delete*",
+      "*merge*",
+      "*push*",
+      "*dispatch*",
+      "*rerun*",
+      "*cancel*",
+      "*submit*",
+      "*write*",
+      "*commit*",
+      "*approve*",
+      "*close*",
+      "*reopen*",
+      "*lock*",
+      "*unlock*",
+      "*add*",
+      "*remove*",
+    ],
+    defaultRisk: "read",
+    monthlyBudgetUsd: 0,
+    federatedProof: {
+      provider: "github",
+      allowedScopes: ["repository"],
+    },
+  },
+  {
     id: "exa",
     label: "Exa Deep Search MCP",
     role: "public-web-external-code-use-discovery",
@@ -75,6 +130,39 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
       "*update*",
       "*delete*",
       "*write*",
+    ],
+    defaultRisk: "read",
+    monthlyBudgetUsd: 0,
+  },
+  {
+    id: "componecat",
+    label: "Componecat MCP",
+    role: "portfolio-architecture-context",
+    endpointEnv: "MCP_COMPONECAT_URL",
+    authTokenEnv: "COMPONECAT_MCP_TOKEN",
+    enabledProjects: ALL_ACTIVE_PROJECTS,
+    allowedToolPatterns: [
+      "search_catalog",
+      "get_*",
+      "list_*",
+      "read_*",
+      "inspect_*",
+    ],
+    deniedToolPatterns: [
+      "*create*",
+      "*update*",
+      "*delete*",
+      "*write*",
+      "*apply*",
+      "*publish*",
+      "*execute*",
+      "*add*",
+      "*remove*",
+      "*connect*",
+      "*approve*",
+      "*submit*",
+      "*merge*",
+      "*deploy*",
     ],
     defaultRisk: "read",
     monthlyBudgetUsd: 0,
@@ -121,6 +209,18 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
       "browser_tabs",
     ],
     deniedToolPatterns: ["browser_*click*", "browser_*type*", "browser_*fill*", "browser_*upload*", "browser_*navigate*", "browser_*press*", "browser_*select*", "browser_*drag*"],
+    defaultRisk: "read",
+    monthlyBudgetUsd: 0,
+  },
+  {
+    id: "cloudflare-api",
+    label: "Cloudflare API MCP",
+    role: "cloudflare-provider-schema-discovery",
+    endpointEnv: "MCP_CLOUDFLARE_API_URL",
+    authTokenEnv: "FCR_CLOUDFLARE_MCP_READ_TOKEN",
+    enabledProjects: ALL_ACTIVE_PROJECTS,
+    allowedToolPatterns: ["search"],
+    deniedToolPatterns: ["execute"],
     defaultRisk: "read",
     monthlyBudgetUsd: 0,
   },
