@@ -191,8 +191,7 @@ requireContains('attack48000.docs.truth', firewallDocs, 'Code-level workflow ver
 requireContains('attack48000.docs.playwright', firewallDocs, 'Playwright');
 
 if (failures.length) {
-  console.error('Firewall v10 policy failed verification:');
-  for (const failure of failures) console.error(`- ${failure}`);
+  console.error('FIREWALL_V10_POLICY_VERIFICATION_FAILED');
   process.exit(1);
 }
 
@@ -201,8 +200,7 @@ const githubSha = process.env.GITHUB_SHA?.trim() || null;
 const headSha = expectedSha || githubSha;
 const receiptShaSource = expectedSha ? 'EXPECTED_SHA' : githubSha ? 'GITHUB_SHA' : 'none';
 if (process.env.GITHUB_ACTIONS === 'true' && !/^[0-9a-f]{40}$/i.test(headSha ?? '')) {
-  console.error('Firewall v10 policy failed verification:');
-  console.error('- EXPECTED_SHA or GITHUB_SHA must provide an exact 40-character commit SHA in CI');
+  console.error('FIREWALL_V10_EXACT_SHA_REQUIRED');
   process.exit(1);
 }
 
@@ -220,4 +218,4 @@ writeFileSync('artifacts/firewall-v10-proof.json', `${JSON.stringify({
   status: 'verified',
 }, null, 2)}\n`);
 
-console.log(`Firewall v10 policy verified for ${policy.repository}${headSha ? ` at ${headSha}` : ''}`);
+console.log('FIREWALL_V10_POLICY_VERIFIED');
