@@ -45,3 +45,15 @@ test('Worker persistence uses explicit Supabase bindings instead of ambient Node
   assert.match(server,/createScheduledFailureReceiptIngestHandler\(\{[\s\S]*store:\s*options\.scheduledFailureReceiptStore/);
   assert.match(store,/export function createScheduledFailureReceiptStore/);
 });
+
+test('publisher failure path emits only a fixed event code',()=>{
+  const source=readFileSync(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url),'utf8');
+  assert.match(source,/console\.error\('SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED'\)/);
+  assert.doesNotMatch(source,/console\.error\(error|error\.message|String\(error\)/);
+});
+test('server preserves action-cost ingress and explicitly rate-limits scheduled receipt ingress',()=>{
+  const server=readFileSync(new URL('../src/http/server.ts',import.meta.url),'utf8');
+  assert.match(server,/\/ingest\/action-cost-receipts\/:slug[\s\S]*?handleActionCostReceiptIngest/);
+  assert.match(server,/const rateLimitScheduledFailureReceiptIngress = rateLimit\(/);
+  assert.match(server,/\/ingest\/scheduled-failure-receipts[\s\S]*?rateLimitScheduledFailureReceiptIngress[\s\S]*?scheduledFailureReceiptIngest/);
+});
