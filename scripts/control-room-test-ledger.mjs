@@ -428,7 +428,32 @@ export function workflowStartupFailureChecks(runs, sha, repository, {includeHist
     }));
 }
 
-export async function fetchExactHeadEvidence({repository, sha, token, getJson = githubJson, sleepImpl = sleep}) {
+// Retain terminal startup and recovery evidence when the provider replaces a
+// run ID with a later attempt. Never retain obsolete pending rows as current.
+function reconcileWorkflowAttempts(workflows, history, sha) {
+  const attemptKey = run => `${run.id}:${Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 ? run.run_attempt : 1}`;
+  const rows = new Map(history);
+  for (const run of workflows) {
+    const key = attemptKey(run);
+    const prior = rows.get(key);
+    if (prior && (run.head_sha !== prior.head_sha || run.workflow_id !== prior.workflow_id ||
+        run.event !== prior.event || run.head_branch !== prior.head_branch ||
+        run.status !== prior.status || run.conclusion !== prior.conclusion)) {
+      throw new CheckSnapshotUnstableError('Previously observed terminal workflow attempt changed.');
+    }
+    rows.set(key, run);
+  }
+  const evidence = [...rows.values()];
+  if (evidence.some(run => run.head_sha !== sha)) {
+    throw new CheckSnapshotUnstableError('Workflow attempt history has mismatched head.');
+  }
+  for (const [key, run] of rows) {
+    if (run.status === 'completed' && ['startup_failure', 'success'].includes(run.conclusion)) history.set(key, run);
+  }
+  return evidence;
+}
+
+export async function fetchExactHeadEvidence({repository, sha, token, getJson = githubJson, sleepImpl = sleep, workflowAttemptHistory = new Map()}) {
   const [owner, repo] = repository.split('/');
   const [checks, workflows] = await Promise.all([
     fetchAllCheckRuns({repository, sha, token, getJson, sleepImpl}),
@@ -457,7 +482,8 @@ export async function fetchExactHeadEvidence({repository, sha, token, getJson = 
       return runs;
     })(),
   ]);
-  return [...checks, ...workflowStartupFailureChecks(workflows, sha, repository, {includeHistory: true})];
+  const reconciled = reconcileWorkflowAttempts(workflows, workflowAttemptHistory, sha);
+  return [...checks, ...workflowStartupFailureChecks(reconciled, sha, repository, {includeHistory: true})];
 }
 
 export async function observeExactHeadChecks(env = process.env, {
@@ -501,12 +527,14 @@ export async function observeExactHeadChecks(env = process.env, {
   let previousFingerprint = '';
   let checks = [];
   const observedAttempts = new Map();
+  let workflowAttemptHistory = new Map();
   let reachedStableTerminal = false;
   let snapshotComplete = false;
 
   while (now() - startedAt < timeoutMs) {
     try {
-      const runs = await fetchRuns({repository, sha, token});
+      const nextWorkflowAttemptHistory = new Map(workflowAttemptHistory);
+      const runs = await fetchRuns({repository, sha, token, workflowAttemptHistory: nextWorkflowAttemptHistory});
       if (!Array.isArray(runs)) throw new Error('CONTROL_ROOM_CHECK_SNAPSHOT_INVALID');
       const nextChecks = selectLatestChecks(runs, sha, observerCheckName);
       const attempts = selectCheckAttemptHistory(runs, sha, observerCheckName);
@@ -518,6 +546,7 @@ export async function observeExactHeadChecks(env = process.env, {
         }
       }
       for (const attempt of attempts) observedAttempts.set(attemptIdentity(attempt), attempt);
+      workflowAttemptHistory = nextWorkflowAttemptHistory;
       checks = nextChecks;
     } catch (error) {
       // Invalid polls are never current evidence. Retain history separately.
