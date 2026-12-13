@@ -70,12 +70,12 @@ const CHIEF_AI_AUDITED_CONTRACT_BLOBS = {
   'e2e/chief-capability-plan.pw.mjs': '4b8046510ad67643972fc51bc5c703e076dc4e80',
 } as const;
 const TRUTH_WEAVER_REPOSITORY = 'jussray/truth-weaver';
-const TRUTH_WEAVER_AUDITED_HEAD = 'ca77bf15c80104c98f54a519fa2a5cfa9ca7d921';
+const TRUTH_WEAVER_AUDITED_HEAD = 'b714a9f2ae3d2ce1740babc086a4d08e6c5e7b8d';
 const TRUTH_WEAVER_AUDITED_CONTRACT_BLOBS = {
   'AGENTS_FOUNDER_INTELLIGENCE.md': '6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435',
   'src/lib/notice-analyzer.server.ts': '01a314cffc923f42fdf6f2a48083bd1532f2add3',
   'src/lib/notice-offers.ts': '3d300d28c8bcaa45285dba9dc5cd76feb6931bbd',
-  'src/lib/commerce/report-catalog.ts': '2f1cbeaeca77e67569216ffc01314d25399ce43a',
+  'src/lib/commerce/report-catalog.ts': '42e503d3a1a02724359980ed7447ca2249a55a60',
 } as const;
 
 export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapterDescriptor[] = [
