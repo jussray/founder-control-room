@@ -2,6 +2,10 @@
 
 The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
 
+## Worker optional-secret contract (candidate source)
+
+`wrangler.worker.toml` keeps `[secrets].required` active and records feature-only secret names in a commented `# optional = [` block; Wrangler must not receive an unsupported active `secrets.optional` field. The source-owned secret-registry and variable-collision validators still inspect the exact commented inventory and fail closed on malformed metadata. This is source configuration evidence, not credential readback or production deployment proof.
+
 ## Public attribution, licensing and billing
 
 **Public founder attribution:** Juss Rayy · Juss & Co. See the [company website](https://jussco.company) for public business information and licensing inquiries. Do not publish private founder or customer information, credentials, account verification documents, payment details or internal access material.

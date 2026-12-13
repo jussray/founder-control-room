@@ -1,5 +1,9 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## December 13, 2026 — Wrangler-safe optional feature inventory (candidate)
+
+Cloudflare Wrangler validates `[secrets].required` in `wrangler.worker.toml`, but rejects an active `[secrets].optional` key. This candidate keeps optional, name-only feature metadata as **commented TOML lines** (starting `# optional = [`). Repository-owned registry and var/secret collision checkers explicitly restore those comments for validation. They continue to treat every feature credential as optional and never read its value. Nothing here proves provider provisioning, a passing production deployment, or feature activation.
+
 ## FCR tracker proof credentials
 
 `FCR_PRODUCTION_QA_ACCOUNTS_JSON` is a GitHub Actions **production environment secret** used only by the protected manual exact-main critical-journeys test. It holds credentials for already-approved synthetic founder and paid-member fixtures, the member's seeded project ID, and an already-authorized QA-only Cloudflare Access credential for the private dashboard. It is not a personal founder or customer credential, general Access bypass, deploy credential, Worker binding, or PR secret. Never put its value in source, logs, browser captures, artifacts, or chat. See [Proof Engine V1](PROOF_ENGINE_V1.md) for the fixture fields and scope. Listing the name does not verify that the secret is present or that production journeys passed.
