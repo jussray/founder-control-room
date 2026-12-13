@@ -338,6 +338,18 @@ describe('urlfix FCR URL binding', () => {
     expect(result.errors).toEqual([]);
   });
 
+  it('does not mark caller-supplied runtime identity as known without trusted origin-bound evidence', () => {
+    const supplied = { ...binding, runtimeIdentity: 'runtime-new' };
+    const absent = { ...FULL_TRUST, verifiedRuntimeEvidence: [] };
+    expect(evaluateUrlFixUrlBinding(supplied, absent).runtimeIdentityKnown).toBe(false);
+    expect(evaluateUrlFixUrlBinding(supplied, FULL_TRUST).runtimeIdentityKnown).toBe(true);
+    const wrongOrigin = { ...FULL_TRUST, verifiedRuntimeEvidence: [{ ref: 'runtime:wrong', runtimeIdentity: 'runtime-new', origin: 'https://example.invalid' }] };
+    expect(evaluateUrlFixUrlBinding(supplied, wrongOrigin).runtimeIdentityKnown).toBe(false);
+    const emptyRef = { ...FULL_TRUST, verifiedRuntimeEvidence: [{ ref: '', runtimeIdentity: 'runtime-new', origin: 'https://app.sekretbip.net' }] };
+    expect(evaluateUrlFixUrlBinding(supplied, emptyRef).runtimeIdentityKnown).toBe(false);
+    expect(evaluateUrlFixUrlBinding({ ...supplied, ownership: 'OWNED_AMBIGUOUS' }, FULL_TRUST).runtimeIdentityKnown).toBe(false);
+  });
+
   it('rejects forged ownership or repair-authority strings', () => {
     const result = evaluateUrlFixUrlBinding({
       ...binding,
