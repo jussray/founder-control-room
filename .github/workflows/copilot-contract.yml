@@ -10,6 +10,8 @@ on:
       - 'config/mcp-skill-routing.json'
       - 'scripts/verify-mcp-config.mjs'
       - '.github/workflows/copilot-contract.yml'
+      - '.github/workflows/github-models-smoke.yml'
+      - 'test/github-models-retirement.contract.test.mjs'
   push:
     branches:
       - main
@@ -21,6 +23,8 @@ on:
       - 'config/mcp-skill-routing.json'
       - 'scripts/verify-mcp-config.mjs'
       - '.github/workflows/copilot-contract.yml'
+      - '.github/workflows/github-models-smoke.yml'
+      - 'test/github-models-retirement.contract.test.mjs'
 
 permissions:
   contents: read
@@ -49,6 +53,9 @@ jobs:
 
       - name: Verify MCP contract
         run: node scripts/verify-mcp-config.mjs
+
+      - name: Verify retired model provider contract
+        run: node --test test/github-models-retirement.contract.test.mjs
 
       - name: Verify Copilot operating contract
         shell: bash
