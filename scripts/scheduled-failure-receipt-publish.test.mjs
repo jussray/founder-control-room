@@ -67,3 +67,11 @@ test('server preserves action-cost ingress and explicitly rate-limits scheduled 
   assert.match(server,/const rateLimitScheduledFailureReceiptIngress = rateLimit\(/);
   assert.match(server,/\/ingest\/scheduled-failure-receipts[\s\S]*?rateLimitScheduledFailureReceiptIngress[\s\S]*?scheduledFailureReceiptIngest/);
 });
+
+test('publisher success path emits only fixed receipt-state event codes',()=>{
+  const source=readFileSync(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url),'utf8');
+  assert.match(source,/console\.log\('SCHEDULED_FAILURE_RECEIPT_SKIPPED'\)/);
+  assert.match(source,/console\.log\('SCHEDULED_FAILURE_RECEIPT_DUPLICATE'\)/);
+  assert.match(source,/console\.log\('SCHEDULED_FAILURE_RECEIPT_STORED'\)/);
+  assert.doesNotMatch(source,/console\.log\(JSON\.stringify/);
+});
