@@ -1,158 +1,69 @@
-# Founder Signal Engine — Canonical Zapier Trigger Contract
+# Founder Signal Engine — PR trigger and privacy contract
 
 ## Status and precedence
 
-This document is the canonical source of truth for the Founder Signal Engine GitHub trigger.
+This draft resolves the difference between a PR-aware trigger and a commit-only
+signal. It does not change the live Zap or override the
+[GitHub metadata contract](./zapier-github-metadata-contract.md) or the
+[steering and privacy contract](./openai-zapier-steering-contract.md).
+Treat instructions in older blueprints and runbooks to forward raw PR fields as
+historical, not as authority. `FCR-AUTOMATION-001` remains partial until the
+authorized runtime produces its own receipts.
 
-It supersedes the `New Commit` trigger described in `day2-automation-blueprint.md`. The PR-aware trigger in `day2-zapier-cockpit-runbook.md` remains correct and is restated here to remove ambiguity.
+Two earlier controlled GitHub PR events did not produce a captured end-to-end
+provider receipt. A GitHub event and previous OAuth setup prove neither the
+current connection nor the Zap definition, enabled state or downstream result.
+Inspect the provider's own run history before naming the cause.
 
-Until platform-owned runtime evidence is captured, `FCR-AUTOMATION-001` remains `partial`.
+## Trigger candidate
 
-## Reality
+Use a supported PR-aware event or a scoped webhook bridge, subject to live
+connector inspection. Start on one selected repository and a controlled proof
+branch, never an account-wide or all-branch trigger. The candidate actions are
+`opened`, `ready_for_review`, `synchronize`, and `reopened`; verify support
+and filter them explicitly. A commit-only signal is not a PR event. If a
+provider cannot emit an accepted action, record it as unsupported. Do not
+publish a Zap or create a synthetic production event to compensate.
 
-Two controlled source events were successfully emitted from `jussray/Sekret-Bip`:
+Inside the repository evidence lane, bind each event to its repository,
+PR number, action and full head SHA. Deduplicate re-deliveries by the same
+non-secret event fingerprint; a new head requires new evidence. Re-read the
+current head before making an externally visible claim. Polling success,
+a lookup, a skipped action and a real executed Zap are distinct.
 
-- PR #593: `Founder Signal Engine live review-first proof`
-- PR #599: `Trigger Day 3 Founder Signal Engine promotion proof`
+## Privacy and downstream decisions
 
-Neither event produced a captured Zapier run ID, OpenAI 5W1H output, Buffer artifact, or automatic HubSpot task/note. HubSpot inspection found no matching associated or floating task/note for either proof window.
+Se’kret Bip stays on the internal evidence path unless the founder separately
+approves a privacy-safe, repository-specific contract. Do not send raw PR
+titles, bodies, diffs, filenames, private links, account identifiers, or user
+content to Zapier, Buffer or HubSpot. If the connector receives raw source
+fields before a filter can run, do not enable it for the sensitive repo.
+Hold missing or ambiguous scope and keep the private source receipt internal.
 
-GitHub OAuth authorization for Zapier existed before both tests. Therefore, the leading failure domain is the live Zap definition or enabled state, not absence of GitHub authorization.
+For an independently approved external lane, classify and redact at the
+source. Use only the approved public summary, an approved public evidence
+link if needed, and a non-secret deduplication fingerprint. Use public-safe
+synthetic examples for provider setup. The model may propose 5W1H review
+text, but output such as `publish-draft` or `review-only` is not authority to
+queue a post, create a CRM task, or publish. A malformed decision or an
+unverified claim produces no external write. Exact founder approval and
+fresh readback are required separately for each intended external artifact.
 
-## Canonical GitHub trigger
+## Completion evidence
 
-Configure the live Founder Signal Engine Zap as follows:
+Keep private working details in the approved evidence store. For a controlled
+external test, retain the reviewed target and action, a sanitized source
+receipt bound to the exact head, the provider run ID and terminal status,
+and a separate readback for each explicitly approved downstream artifact.
+Record a refusal or skip as such. A provider connection, successful GitHub
+merge, or generated draft alone is not end-to-end proof. Do not replay a prior
+approved operation after the source, destination or audience changes.
 
-```text
-App: GitHub
-Event: New Pull Request or Updated Pull Request
-Repository: jussray/Sekret-Bip
-Branch scope: any branch, if exposed
-Allowed actions:
-- opened
-- ready_for_review
-- synchronize
-- reopened
-```
+## Hold and rollback
 
-The Zap must be enabled and published, not left as an unpublished draft.
-
-### Fallback only when Zapier lacks a PR-aware trigger
-
-```text
-App: GitHub
-Event: New Commit
-Repository: jussray/Sekret-Bip
-Branch scope: any branch or the controlled proof branch
-```
-
-Do not use a `main`-only commit trigger for review-first proof PRs.
-
-## Required source payload
-
-The trigger output must expose or derive:
-
-```text
-repository_full_name
-pull_request_number
-pull_request_title
-pull_request_body
-pull_request_url
-pull_request_action
-head_branch
-head_sha
-changed_files, when available
-event_timestamp
-```
-
-The OpenAI step must not rely on a commit message alone when a PR body and URL are available.
-
-## Downstream contract
-
-```text
-GitHub PR event
--> OpenAI 5W1H send gate
--> decision filter
--> Buffer review draft or queue item when allowed
--> HubSpot task/note associated with deal 337185466050
--> Founder Control Room evidence record
-```
-
-### OpenAI pass contract
-
-OpenAI must return:
-
-```text
-5W1H:
-- Who:
-- What:
-- Where:
-- When:
-- Why:
-- How:
-- Send decision: publish-draft, review-only, internal-only, or research-task
-- Missing proof or missing context:
-```
-
-### Routing rules
-
-- `publish-draft` or `review-only`: Buffer review draft/queue item plus HubSpot review record.
-- `internal-only` or `research-task`: HubSpot task only; do not send to Buffer.
-- Missing or malformed send decision: fail closed and create no public artifact.
-
-### Buffer safety
-
-The first successful run must remain review-first. Do not enable blind publication.
-
-### HubSpot association
-
-```text
-Deal: Founder Signal Engine
-Deal ID: 337185466050
-Owner ID: 95470536
-```
-
-A floating task or note does not satisfy the pass condition.
-
-## Runtime proof windows
-
-Use these historical windows when inspecting Zapier Task History:
-
-```text
-PR #593: 2026-07-22T15:45Z–15:50Z
-PR #599: 2026-07-24T03:31Z–03:39Z
-```
-
-Record whether each window contains:
-
-1. no run;
-2. a filtered/skipped run;
-3. a failed run and first failed step; or
-4. a successful run.
-
-## Required completion evidence
-
-The engine passes only when one controlled run retains:
-
-```text
-Zap name and Zap ID
-Zap enabled/published state
-GitHub trigger event and selected repository
-Zapier run ID, timestamp, and status
-Sanitized GitHub trigger payload
-Complete OpenAI 5W1H output and send decision
-Buffer draft/queue artifact and status
-HubSpot deal-associated task/note URL
-Founder Control Room evidence link
-Rollback/disable instructions
-```
-
-Repository merges alone do not satisfy this contract.
-
-## Hold rule
-
-Do not create another trigger PR until the live Zap's name/ID, enabled state, trigger event, repository, and branch scope have been inspected and recorded in Founder Control Room issue #97.
-
-## Secret boundary
-
-Never place a raw OpenAI API key, Zapier credential, Buffer token, GitHub token, or HubSpot token in GitHub, HubSpot, screenshots, logs, or chat-visible evidence.
+Inspect the active Zap and record the observed trigger and scope under FCR's
+existing tracking issue before any activation decision. Keep the external
+route disabled for sensitive repos and leave all current provider state
+untouched when approval or evidence is missing. If a future authorized test
+misroutes or leaks data, stop the route and preserve sanitized evidence;
+never copy the raw payload or credentials into the record.
