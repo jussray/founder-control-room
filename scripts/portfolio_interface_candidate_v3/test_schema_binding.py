@@ -67,6 +67,32 @@ class SchemaBindingTests(unittest.TestCase):
         self.request = b'{"$schema":"https://json-schema.org/draft/2020-12/schema","type":"object","type":"string"}'; self.install()
         with self.assertRaises(ContractError): self.run_audit()
 
+    def test_literal_ref_property_names_and_const_data_are_not_schema_refs(self):
+        self.request = raw({
+            '$schema':'https://json-schema.org/draft/2020-12/schema',
+            'type':'object',
+            'properties':{
+                '$ref':{'type':'string'},
+                '$id':{'type':'string'},
+                'literal':{'const':{'$ref':'literal data', '$id':'literal data'}}
+            },
+            'additionalProperties':False
+        })
+        self.install()
+        result = self.run_audit()
+        self.assertEqual(result['schemaArtifactsChecked'], 6)
+        self.assertFalse(result['authorizesPromotion'])
+
+    def test_actual_refs_in_definitions_still_fail_closed(self):
+        self.request = raw({
+            '$schema':'https://json-schema.org/draft/2020-12/schema',
+            'type':'object',
+            '$defs':{'external':{'$ref':'https://example.invalid/schema'}},
+            'properties':{'x':{'type':'string'}}
+        })
+        self.install()
+        with self.assertRaises(ContractError): self.run_audit()
+
     def test_recovery_ancestor_checked(self):
         f = self.fixture; old = f.anchors['storyengine']; (f.root/'storyengine'/'witness').write_text('new'); f.commit('storyengine')
         r = self.run_audit({**{k:[] for k in REPOS},'storyengine':[old]})
