@@ -357,7 +357,6 @@ export function requestAudit(
   const start = Date.now();
 
   res.on('finish', () => {
-    const founder = (req as FounderRequest).founder;
     console.log(
       JSON.stringify({
         ts: new Date().toISOString(),
@@ -365,9 +364,8 @@ export function requestAudit(
         path: req.path,
         status: res.statusCode,
         durationMs: Date.now() - start,
-        founderAuthenticated: Boolean(founder),
         // The limiter may use req.ip, but generic audit logs must not
-        // persist raw addresses or founder identity.
+        // persist raw addresses, founder identity, or auth state.
       }),
     );
   });
