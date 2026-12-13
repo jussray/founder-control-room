@@ -8,6 +8,7 @@ export function inspectSearchCoverage(result: unknown): Coverage {
   const coverage: Coverage = { partial: false, error: false };
   const pending: Array<{ value: unknown; depth: number; fromArray?: boolean }> = [{ value: result, depth: 0 }];
   let inspected = 0;
+  let namedResultCount = 0;
   while (pending.length && inspected++ < 100) {
     const entry = pending.shift()!;
     const { value, depth, fromArray } = entry;
@@ -30,13 +31,15 @@ export function inspectSearchCoverage(result: unknown): Coverage {
     // Individual search hits are evidence, not protocol metadata.
     if (fromArray && ["html_url", "evidence_url", "source_url", "repository_url", "web_url", "url", "link", "full_name", "repository_full_name", "repo"].some(key => typeof obj[key] === "string")) continue;
     if (obj.isError === true) coverage.error = true;
-    // Named result lists can exceed the normalizer's 100-finding extraction limit.
+    // Count across envelopes, not just within one packet. This is a conservative
+    // upper bound: mirrored or duplicate results may also trigger a partial warning.
     const resultLists = ["items", "results", "repositories", "forks", "matches"].map(key => obj[key]).filter(Array.isArray);
+    namedResultCount += resultLists.reduce((count, items) => count + items.length, 0);
     const reportedTotal = obj.total_count;
     if (obj.incomplete_results === true || obj.incompleteResults === true ||
         obj.hasMore === true || obj.has_more === true ||
         ["nextCursor", "next_cursor", "nextPageToken", "next_page_token"].some(key => typeof obj[key] === "string" && obj[key].length > 0) ||
-        resultLists.reduce((count, items) => count + items.length, 0) > 100 ||
+        namedResultCount > 100 ||
         resultLists.some(items => typeof reportedTotal === "number" && reportedTotal > items.length)) {
       coverage.partial = true;
     }

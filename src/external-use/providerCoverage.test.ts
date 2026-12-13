@@ -162,3 +162,27 @@ describe("provider pagination marker coverage", () => {
     expect(inspectSearchCoverage({ result: [{ url: "https://example.invalid", next_page_token: "opaque" }] })).toEqual({ partial: false, error: false });
   });
 });
+
+
+describe("aggregate result coverage across provider packets", () => {
+  const rows = (count: number, kind: string) =>
+    Array.from({ length: count }, (_, i) => ({ url: `https://example.invalid/${kind}/${i}` }));
+  const packets = (a: number, b: number) => ({
+    content: [
+      { type: "text", text: JSON.stringify({ items: rows(a, "a") }) },
+      { type: "text", text: JSON.stringify({ results: rows(b, "b") }) },
+    ],
+  });
+
+  it("discloses aggregate truncation across structured envelopes", () => {
+    expect(inspectSearchCoverage({ structuredContent: { items: rows(60, "a") }, result: { results: rows(60, "b") } })).toEqual({ partial: true, error: false });
+  });
+
+  it("discloses aggregate truncation across serialized packets", () => {
+    expect(inspectSearchCoverage(packets(60, 60))).toEqual({ partial: true, error: false });
+  });
+
+  it("does not flag the aggregate limit itself", () => {
+    expect(inspectSearchCoverage(packets(50, 50))).toEqual({ partial: false, error: false });
+  });
+});
