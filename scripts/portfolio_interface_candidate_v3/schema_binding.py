@@ -3,6 +3,7 @@ from urllib.parse import urlsplit
 import re
 from jsonschema import Draft202012Validator
 from jsonschema.exceptions import SchemaError
+from referencing.jsonschema import DRAFT202012
 from source_binding import (
     ContractError, REPOS, audit, committed_file, digest, exact_keys,
     git, matches, need, strict_json, source_directory,
@@ -26,6 +27,10 @@ def verify_schema(data, expected_digest):
     document = strict_json(data)
     need(isinstance(document, dict) and document.get('$schema') == DIALECT,
          'Explicit supported JSON Schema dialect required')
+    try:
+        Draft202012Validator.check_schema(document)
+    except (SchemaError, RecursionError):
+        raise ContractError('Invalid JSON Schema artifact') from None
     # Candidate supports self-contained schemas only; reference resolution must
     # never load an untrusted resource or silently substitute another schema.
     pending = [document]
@@ -39,13 +44,8 @@ def verify_schema(data, expected_digest):
                      'Only inert absolute HTTPS root schema identifiers are supported')
             if '$schema' in node:
                 need(node['$schema'] == DIALECT, 'Unsupported nested dialect')
-            pending.extend(node.values())
-        elif isinstance(node, list):
-            pending.extend(node)
-    try:
-        Draft202012Validator.check_schema(document)
-    except (SchemaError, RecursionError):
-        raise ContractError('Invalid JSON Schema artifact') from None
+            # Follow schema-bearing positions, not property-name maps or literal data.
+            pending.extend(DRAFT202012.subresources_of(node))
 
 
 def audit_with_schemas(manifest_bytes, sources, approved_anchors, required_recovery_ancestors, *, checkout_layout='keys'):
