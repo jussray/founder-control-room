@@ -12,8 +12,8 @@ import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
+import { handleActionCostReceiptIngest } from './routes/actionCostReceipts.js';
 import { createScheduledFailureReceiptIngestHandler } from './routes/scheduledFailureReceipts.js';
-import type { ScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
 import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
@@ -100,6 +100,7 @@ import { requireFounderSignalEngineMcpToken } from './middleware/founderSignalEn
 import { requireFounderSignalReadMcpToken } from './middleware/founderSignalReadMcpAuth.js';
 import { requireFounderSignalEngineReviewOnly } from './middleware/founderSignalEngineWriteGate.js';
 import type { ChiefAiEvidenceServiceBinding } from '../worker/handler.js';
+import type { ScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SUPABASE_PROJECT_REF = /^[a-z0-9]{20}$/;
@@ -110,6 +111,13 @@ const rateLimitJiraWorkAutomationIngress = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded.' },
+});
+const rateLimitScheduledFailureReceiptIngress = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { accepted: false, error: 'rate_limit_exceeded' },
 });
 const rateLimitWebchatMessages = rateLimit({
   windowMs: 60 * 1_000,
@@ -231,6 +239,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/ingest/scheduled-failure-receipts',
+    rateLimitScheduledFailureReceiptIngress,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '8kb' }),
     scheduledFailureReceiptIngest,
@@ -240,6 +249,12 @@ export function createServer(options: CreateServerOptions = {}) {
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '8kb' }),
     handleJussPayReceiptIngest,
+  );
+  app.post(
+    '/ingest/action-cost-receipts/:slug',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '32kb' }),
+    handleActionCostReceiptIngest,
   );
   app.post(
     '/ingest/hair-commerce-receipts',
