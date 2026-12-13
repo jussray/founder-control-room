@@ -10,18 +10,14 @@ export type ZapierSteeringAction =
   | 'change_billing';
 
 export type ZapierSteeringDecisionStatus = 'allowed' | 'blocked' | 'founder_gate_required';
-export type ZapierWorkflowControlPath =
-  | 'direct_zapier_connector'
-  | 'openai_developers_bridge'
-  | null;
+export type ZapierSteeringControlPath = 'direct_connector' | 'openai_developers_bridge' | 'none';
 
 export interface ZapierSteeringRequest {
   action: ZapierSteeringAction;
   zapId: string | null;
   zapierControlConnected: boolean;
-  openAIDevelopersBridgeConnected?: boolean;
-  bridgeTargetConfigured?: boolean;
-  bridgeAllowedActions?: readonly ZapierSteeringAction[];
+  openAIDevelopersBridgeAvailable?: boolean;
+  bridgeTargetBound?: boolean;
   openAIKeyReferenceAvailable: boolean;
   steeringGrantId: string | null;
   auditEnabled: boolean;
@@ -33,8 +29,8 @@ export interface ZapierSteeringDecision {
   reason: string;
   zapId: string | null;
   action: ZapierSteeringAction;
-  connectorRequired: true;
-  controlPath: ZapierWorkflowControlPath;
+  controlPath: ZapierSteeringControlPath;
+  connectorRequired: boolean;
   openAIKeyRequired: boolean;
   auditRequired: true;
   separateFounderGate: boolean;
@@ -44,14 +40,13 @@ export const ZAPIER_STEERING_AUTHORITY = Object.freeze({
   id: 'founder-signal-engine-zapier-steering',
   version: '1.1.0',
   purpose:
-    'Allow scoped agents to steer a named Zap through either a direct Zapier control connector or an approved OpenAI Developers invocation bridge while keeping raw credentials, external effects, audit, and founder approvals separate.',
+    'Allow scoped agents to steer a named Zap through either a native Zapier control connector or the approved OpenAI Developers bridge, while keeping credentials, external effects, audit, and founder approvals separate.',
   principles: Object.freeze([
-    'An OpenAI API key authenticates the OpenAI action; the raw key is never a Zapier control token or blanket authority.',
-    'ChatGPT without a native Zapier connector must use an approved Catch Hook, webhook, or named OpenAI Developers bridge backed by the provider-held zapier-founder-signal-engine key reference.',
-    'A direct Zapier connector or configured invocation bridge is required before an agent may call the named Zap.',
-    'A bridge may perform only the actions it explicitly exposes; invocation access does not silently grant arbitrary inspection or editing.',
+    'The dedicated OpenAI key authenticates OpenAI-backed bridge calls and the OpenAI step inside Zapier; the raw key is never exposed to the acting agent.',
+    'A native Zapier connector is the preferred control path for inspection, editing, and run-history access.',
+    'When an agent has no native Zapier connector, it must use the approved OpenAI Developers bridge only when that bridge is already bound to the named Zapier workflow target.',
+    'An API key by itself is not a Zapier administrator token; the key must be used through an authorized bridge or provider-held connection.',
     'Write steering requires a named Zap, an explicit steering grant, and audit evidence.',
-    'A dedicated OpenAI key reference is required before the Zap may execute an OpenAI step, generate a review draft, or use the OpenAI Developers bridge path.',
     'Publishing, sending, CRM mutation, credential changes, and billing changes always require a separate founder approval for that exact action.',
     'Raw key values never enter repository files, CRM records, logs, screenshots, prompts, or public evidence.',
   ]),
@@ -67,6 +62,25 @@ const STEERING_GRANT_ACTIONS: ReadonlySet<ZapierSteeringAction> = new Set([
   'edit_workflow',
   'run_openai_step',
   'queue_review_draft',
+  'publish_or_send',
+  'write_crm',
+  'change_credentials',
+  'change_billing',
+]);
+
+const DIRECT_CONNECTOR_ONLY_ACTIONS: ReadonlySet<ZapierSteeringAction> = new Set([
+  'inspect_workflow',
+  'edit_workflow',
+  'change_credentials',
+  'change_billing',
+]);
+
+const BRIDGE_EXECUTION_ACTIONS: ReadonlySet<ZapierSteeringAction> = new Set([
+  'test_workflow',
+  'run_openai_step',
+  'queue_review_draft',
+  'publish_or_send',
+  'write_crm',
 ]);
 
 const SEPARATE_FOUNDER_GATE_ACTIONS: ReadonlySet<ZapierSteeringAction> = new Set([
@@ -80,43 +94,37 @@ function hasValue(value: string | null | undefined): value is string {
   return typeof value === 'string' && value.trim().length > 0;
 }
 
-function resolveControlPath(request: ZapierSteeringRequest): ZapierWorkflowControlPath {
+function resolveControlPath(request: ZapierSteeringRequest): ZapierSteeringControlPath {
   if (request.zapierControlConnected) {
-    return 'direct_zapier_connector';
+    return 'direct_connector';
   }
 
-  if (request.openAIDevelopersBridgeConnected && request.bridgeTargetConfigured) {
+  if (
+    request.openAIDevelopersBridgeAvailable === true
+    && request.bridgeTargetBound === true
+    && request.openAIKeyReferenceAvailable
+  ) {
     return 'openai_developers_bridge';
   }
 
-  return null;
-}
-
-function requiresOpenAIKey(
-  request: ZapierSteeringRequest,
-  controlPath: ZapierWorkflowControlPath,
-): boolean {
-  return OPENAI_KEY_ACTIONS.has(request.action) || controlPath === 'openai_developers_bridge';
-}
-
-function bridgeAllowsAction(request: ZapierSteeringRequest): boolean {
-  return request.bridgeAllowedActions?.includes(request.action) ?? false;
+  return 'none';
 }
 
 function decision(
   request: ZapierSteeringRequest,
   status: ZapierSteeringDecisionStatus,
   reason: string,
-  controlPath: ZapierWorkflowControlPath = resolveControlPath(request),
+  controlPath: ZapierSteeringControlPath = resolveControlPath(request),
 ): ZapierSteeringDecision {
   return {
     status,
     reason,
     zapId: request.zapId,
     action: request.action,
-    connectorRequired: true,
     controlPath,
-    openAIKeyRequired: requiresOpenAIKey(request, controlPath),
+    connectorRequired: controlPath === 'direct_connector' || DIRECT_CONNECTOR_ONLY_ACTIONS.has(request.action),
+    openAIKeyRequired:
+      OPENAI_KEY_ACTIONS.has(request.action) || controlPath === 'openai_developers_bridge',
     auditRequired: true,
     separateFounderGate: SEPARATE_FOUNDER_GATE_ACTIONS.has(request.action),
   };
@@ -132,40 +140,67 @@ export function evaluateZapierSteering(request: ZapierSteeringRequest): ZapierSt
   }
 
   const controlPath = resolveControlPath(request);
-  if (!controlPath) {
-    if (request.openAIDevelopersBridgeConnected && !request.bridgeTargetConfigured) {
+
+  if (controlPath === 'none') {
+    if (
+      request.openAIDevelopersBridgeAvailable === true
+      && request.bridgeTargetBound !== true
+    ) {
       return decision(
         request,
         'blocked',
-        'The OpenAI Developers connector is present, but no approved Founder Signal Engine Catch Hook, webhook, or named bridge target is configured.',
-        null,
+        'The OpenAI Developers bridge is available, but it is not bound to the named Zapier workflow target.',
+        controlPath,
+      );
+    }
+
+    if (
+      request.openAIDevelopersBridgeAvailable === true
+      && !request.openAIKeyReferenceAvailable
+    ) {
+      return decision(
+        request,
+        'blocked',
+        'The OpenAI Developers bridge cannot run without the existing dedicated OpenAI key reference.',
+        controlPath,
       );
     }
 
     return decision(
       request,
       'blocked',
-      'No Zapier invocation or control path is available. Use either a direct Zapier connector or an approved OpenAI Developers bridge; a key reference by itself cannot call, inspect, test, or edit Zapier.',
-      null,
-    );
-  }
-
-  if (controlPath === 'openai_developers_bridge' && !bridgeAllowsAction(request)) {
-    return decision(
-      request,
-      'blocked',
-      `The configured OpenAI Developers bridge does not explicitly expose the requested action: ${request.action}.`,
+      'No native Zapier connector or ready OpenAI Developers bridge is available for the named workflow.',
       controlPath,
     );
   }
 
-  if (requiresOpenAIKey(request, controlPath) && !request.openAIKeyReferenceAvailable) {
+  if (controlPath === 'openai_developers_bridge' && DIRECT_CONNECTOR_ONLY_ACTIONS.has(request.action)) {
     return decision(
       request,
       'blocked',
-      controlPath === 'openai_developers_bridge'
-        ? 'The ChatGPT bridge path requires the active provider-held zapier-founder-signal-engine key reference.'
-        : 'The Zap may be inspected or edited, but its OpenAI step cannot run without a dedicated active key reference.',
+      'This action requires direct Zapier control. The OpenAI Developers bridge may invoke the named workflow but cannot inspect or administer Zapier.',
+      controlPath,
+    );
+  }
+
+  if (controlPath === 'openai_developers_bridge' && !BRIDGE_EXECUTION_ACTIONS.has(request.action)) {
+    return decision(
+      request,
+      'blocked',
+      'The requested action is outside the approved OpenAI Developers bridge execution scope.',
+      controlPath,
+    );
+  }
+
+  if (STEERING_GRANT_ACTIONS.has(request.action) && !hasValue(request.steeringGrantId)) {
+    return decision(request, 'blocked', 'Write or execution steering requires an explicit scoped steering grant.', controlPath);
+  }
+
+  if (OPENAI_KEY_ACTIONS.has(request.action) && !request.openAIKeyReferenceAvailable) {
+    return decision(
+      request,
+      'blocked',
+      'The Zap may be inspected or edited, but its OpenAI step cannot run without the existing dedicated active key reference.',
       controlPath,
     );
   }
@@ -183,16 +218,7 @@ export function evaluateZapierSteering(request: ZapierSteeringRequest): ZapierSt
     return decision(
       request,
       'allowed',
-      'The scoped invocation path, audit trail, key requirements, and exact founder approval are present.',
-      controlPath,
-    );
-  }
-
-  if (STEERING_GRANT_ACTIONS.has(request.action) && !hasValue(request.steeringGrantId)) {
-    return decision(
-      request,
-      'blocked',
-      'Write or execution steering requires an explicit scoped steering grant.',
+      'The scoped control path, audit trail, steering grant, and exact founder approval are present.',
       controlPath,
     );
   }
@@ -201,7 +227,7 @@ export function evaluateZapierSteering(request: ZapierSteeringRequest): ZapierSt
     request,
     'allowed',
     controlPath === 'openai_developers_bridge'
-      ? 'The approved ChatGPT OpenAI Developers invocation path is configured, the provider-held key reference is active, and the requested bridge capability is scoped and auditable.'
+      ? 'The named Zap may be invoked through the approved OpenAI Developers bridge using the existing key reference and audit path.'
       : 'The request is scoped, connected, auditable, and within the declared steering grant.',
     controlPath,
   );

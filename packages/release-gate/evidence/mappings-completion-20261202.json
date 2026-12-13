@@ -1,0 +1,1140 @@
+{
+ "establishedFrom": "live GitHub search_repositories read, 2026-12-02 (this lane)",
+ "liveInventoryReturned": 60,
+ "activeRepos": 59,
+ "archivedRepos": [
+  "Juss-beautiful-hair-"
+ ],
+ "auditClaim": "61 active + 1 archived",
+ "discrepancy": "live search read returns 60 total (59 active + 1 archived); 2 active repositories named by the audit are NOT established by this read — search indexing is a partial source; the authoritative inventory must be established at validation time from the provider directly",
+ "githubLeg": "completable for every active repo from this read (resourceId + verifiedAt + evidenceSource filled by completeMappings)",
+ "completedCount": 0,
+ "stillPartialCount": 59,
+ "stillPartial": [
+  {
+   "repo": "chief-ai-machine",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "juss-protect-me-2",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Bip-Jr",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "juss-protect-me",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "make-video-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "jussray",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "truth-weaver",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "jbh-private",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Sekret-Bip-Gov",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "SleepWealth-Agent",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "SolWealth-Meteora-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "ULTRATHINK-COUNCIL",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "promptos",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "medusa",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Ayure",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "jussbeautifulhair-site",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Council-Bus",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "alexa-commerce-engine-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "solcontinuity",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "founder-control-room",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "sarissa",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "THINK-TANK",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "aegis",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "StoryEngine",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "make-image",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "exact-match-engine-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "demo-repository",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "JussPay",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Sweats",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Chat-Sync",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "juss-content-engine-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "jussbeautifulhair1",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "moodboard-to-mockup-magic",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Bleeding-Ink",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Loveable-Sync",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Sekret-Bip-Bridge",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "jungle-jinx",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "sekret-bip-companions",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "sync-playtest",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "LAST-LAUGH-CITY-OF-DREAMS",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "fastlane",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Living-Truth",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "sideshift-Juss-bridge-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "water-truth",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "chatQuest",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Sekret-Bip",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Entitled",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "exact-match-engine",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "jussray-bip-and-seek",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "untold-stories-storefront",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "truth-compass",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "signal-loop",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "LUMORA",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "Sekret-Bip-Parents",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "ImInYoCity",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "sync-party-game",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "juss-co-ai-studio",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "steel-city",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  },
+  {
+   "repo": "ULTRATHINK-",
+   "missing": [
+    "cloudflare.workerName (no Worker associated with this repository in any live read)",
+    "supabase.projectRef (requires a live Supabase project read binding this repository, or a founder-confirmed binding)"
+   ]
+  }
+ ],
+ "filledRegistry": {
+  "repositories": [
+   {
+    "name": "chief-ai-machine",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1294766948",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "juss-protect-me-2",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1391437659",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Bip-Jr",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1248933222",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "juss-protect-me",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1391436986",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "make-video-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406921080",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "jussray",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1305344952",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "truth-weaver",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1379326184",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "jbh-private",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1262424709",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Sekret-Bip-Gov",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1407043285",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "SleepWealth-Agent",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1332322387",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "SolWealth-Meteora-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1400865776",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "ULTRATHINK-COUNCIL",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1422328871",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "promptos",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1299823134",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "medusa",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1469693726",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Ayure",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1390100885",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "jussbeautifulhair-site",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1262424675",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Council-Bus",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1410873883",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "alexa-commerce-engine-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1373587664",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "solcontinuity",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1314784402",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "founder-control-room",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1297073630",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "sarissa",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1469459826",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "THINK-TANK",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1348137422",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "aegis",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1469462828",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "StoryEngine",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1292370402",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "make-image",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406921642",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "exact-match-engine-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1399090154",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "demo-repository",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1467233868",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "JussPay",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1438617543",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Sweats",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1335797532",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Chat-Sync",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406629812",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "juss-content-engine-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406605207",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "jussbeautifulhair1",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1262205040",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "moodboard-to-mockup-magic",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1475048132",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Bleeding-Ink",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1437610600",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Loveable-Sync",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406628718",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Sekret-Bip-Bridge",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1248871850",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "jungle-jinx",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1414940895",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "sekret-bip-companions",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1273837207",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "sync-playtest",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1405650996",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "LAST-LAUGH-CITY-OF-DREAMS",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1442481884",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "fastlane",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1480412665",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Living-Truth",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406476112",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "sideshift-Juss-bridge-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1426787388",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "water-truth",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406604244",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "chatQuest",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1414110507",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Sekret-Bip",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1251880174",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Entitled",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406519361",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "exact-match-engine",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1399091422",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "jussray-bip-and-seek",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1406744555",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "untold-stories-storefront",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1295065170",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "truth-compass",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1379127424",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "signal-loop",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1407221426",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "LUMORA",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1414091088",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "Sekret-Bip-Parents",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1246557167",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "ImInYoCity",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1459233318",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "sync-party-game",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1386202903",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "juss-co-ai-studio",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1475057935",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "steel-city",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1442510778",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   },
+   {
+    "name": "ULTRATHINK-",
+    "serviceBindings": [],
+    "release": {},
+    "providerMapping": {
+     "github": {
+      "resourceId": "1405075468",
+      "verifiedAt": "2026-12-02T12:22:40.931Z",
+      "evidenceSource": "live-github-inventory"
+     }
+    }
+   }
+  ]
+ }
+}

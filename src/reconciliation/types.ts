@@ -59,6 +59,7 @@ export type EvidenceKind =
   | 'security_scan'
   | 'integration_test'
   | 'artifact_provenance'
+  | 'media_continuity'
   | 'deployment_result'
   | 'manual_attestation';
 
@@ -72,6 +73,18 @@ export type EvidenceKind =
  * never a self-reported 'custom' row.
  */
 export const WEBHOOK_ONLY_EVIDENCE_KINDS: ReadonlySet<EvidenceKind> = new Set(['deployment_result']);
+
+/** A missing, malformed or zero SHA is never exact-candidate evidence. */
+export function normalizeExactHeadSha(value: unknown): string | null {
+  return typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value) && !/^0{40}$/.test(value)
+    ? value.toLowerCase()
+    : null;
+}
+
+export function matchesExactHead(expected: unknown, observed: unknown): boolean {
+  const expectedSha = normalizeExactHeadSha(expected);
+  return expectedSha !== null && expectedSha === normalizeExactHeadSha(observed);
+}
 
 export type EvidenceStatus = 'pass' | 'fail' | 'warn' | 'pending';
 

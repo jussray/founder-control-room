@@ -54,6 +54,11 @@ vi.mock('../../controllers/ReleaseController.js', () => ({
     run = mockControllerRun;
   },
 }));
+vi.mock('../../controllers/WorkflowRunEvidenceController.js', () => ({
+  WorkflowRunEvidenceController: class MockWorkflowRunEvidenceController {
+    run = mockControllerRun;
+  },
+}));
 vi.mock('../../controllers/ProofGateController.js', () => ({
   ProofGateController: class MockProofGateController {
     run = mockControllerRun;

@@ -28,6 +28,7 @@
  */
 
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
+import { rateLimit } from 'express-rate-limit';
 import type { FounderRequest } from './requireFounder.js';
 
 const IS_PRODUCTION = process.env['NODE_ENV'] === 'production';
@@ -115,11 +116,69 @@ function appendVary(res: Response, value: string): void {
 // CORS
 // ---------------------------------------------------------------------------
 
+/**
+ * Routes meant to be called directly from a visitor's browser on a
+ * third-party brand site, not the founder admin frontend. These carry no
+ * cookies/credentials and are already project-allowlisted and rate-limited
+ * at the route; the founder-origin allowlist below does not apply to them,
+ * or the advertised "public, cross-origin" ingress could never be reached
+ * from any real browser.
+ */
+const PUBLIC_CROSS_ORIGIN_PATHS = new Set(['/webchat/messages']);
+
 export const corsMiddleware: RequestHandler = (req, res, next): void => {
   const origin = req.get('Origin');
 
   // Server-to-server requests do not carry an Origin header.
   if (!origin) {
+    next();
+    return;
+  }
+
+  if (PUBLIC_CROSS_ORIGIN_PATHS.has(req.path)) {
+    // Literal '*', not a reflected Origin: this path takes no cookies/credentials
+    // and the CORS spec forbids combining '*' with Access-Control-Allow-Credentials,
+    // so this cannot be widened into a credentialed cross-origin hole later.
+    res.setHeader('Access-Control-Allow-Origin', '*');
+    res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
+    next();
+    return;
+  }
+
+  // A separately hosted Site must not inherit the founder dashboard's
+  // cross-origin cookie privileges. Its one endpoint is bearer-only and GET.
+  const siteOriginRaw = process.env.FCR_COMMAND_CENTER_SITE_ORIGIN?.trim() ?? '';
+  if (siteOriginRaw && origin === siteOriginRaw) {
+    let siteOriginValid = false;
+    try {
+      const url = new URL(siteOriginRaw);
+      siteOriginValid = url.protocol === 'https:' && url.origin === siteOriginRaw
+        && url.username === '' && url.password === '';
+    } catch { /* invalid configuration fails closed */ }
+    const siteRequest = req.path === '/site/command-center/bootstrap'
+      && (req.method === 'GET' || req.method === 'OPTIONS')
+      && (req.method !== 'OPTIONS' || !req.get('Access-Control-Request-Method')
+        || req.get('Access-Control-Request-Method') === 'GET');
+    if (process.env.FCR_COMMAND_CENTER_SITE_ENABLED !== 'true' || !siteOriginValid || !siteRequest) {
+      next(new Error(`CORS: origin not allowed: ${origin}`));
+      return;
+    }
+    appendVary(res, 'Origin');
+    res.setHeader('Access-Control-Allow-Origin', origin);
+    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+    res.setHeader('Access-Control-Allow-Headers', 'Authorization');
+    // Deliberately never set Access-Control-Allow-Credentials for Site calls.
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
     next();
     return;
   }
@@ -218,12 +277,73 @@ export const rateLimitMagicLink = createRateLimiter(
   { error: 'Too many magic-link requests, please try again later.' },
 );
 
-/** 60 requests per minute per process/IP for general API routes. */
-export const rateLimitGeneral = createRateLimiter(
+/**
+ * 120 dynamic/API requests per minute per process/IP.
+ *
+ * The broad baseline must leave headroom for a normal founder workflow, which
+ * can combine UI navigation, dashboard refreshes, and signed server ingress in
+ * one minute. Static Control Room GET/HEAD documents and assets are still
+ * audited, but they do not consume this API security budget; otherwise a
+ * legitimate browser load can spend the bucket on HTML/JS/CSS and fail to
+ * render the cockpit. Sensitive or expensive routes keep stricter local limits.
+ * Some routes also reference rateLimitGeneral explicitly, so the wrapper is
+ * idempotent for the lifetime of a single Express Request and counts it once.
+ */
+const generalRateLimitCore = createRateLimiter(
   60 * 1_000,
-  60,
+  120,
   { error: 'Rate limit exceeded.' },
 );
+
+const CONTROL_ROOM_STATIC_READ_PATH =
+  /^\/control-room\/(?:$|[^?#]*\.(?:css|html|js|mjs|svg|webmanifest))$/i;
+
+export function shouldApplyGeneralRateLimit(
+  req: Pick<Request, 'method' | 'path'>,
+): boolean {
+  const method = req.method.toUpperCase();
+  const isRead = method === 'GET' || method === 'HEAD';
+  const staticControlRoomRead = isRead && (
+    req.path === '/control-room'
+    || CONTROL_ROOM_STATIC_READ_PATH.test(req.path)
+  );
+
+  return !staticControlRoomRead;
+}
+
+const generalRateLimitedRequests = new WeakSet<Request>();
+
+export const rateLimitGeneral: RequestHandler = (req, res, next): void => {
+  if (!shouldApplyGeneralRateLimit(req)) {
+    next();
+    return;
+  }
+
+  if (generalRateLimitedRequests.has(req)) {
+    next();
+    return;
+  }
+
+  generalRateLimitedRequests.add(req);
+  generalRateLimitCore(req, res, next);
+};
+
+/**
+ * 60 founder-permission requests per minute per process/IP.
+ *
+ * This route-local limiter intentionally owns a store separate from the global
+ * rateLimitGeneral middleware. It uses the repository's existing
+ * express-rate-limit dependency so security analysis can recognize the
+ * authorization routes as explicitly rate-limited without double-counting the
+ * global limiter's in-memory bucket.
+ */
+export const rateLimitFounderPermissions = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
+});
 
 // ---------------------------------------------------------------------------
 // Request audit log
@@ -251,11 +371,11 @@ export function requestAudit(
     );
   });
 
-  next();
+  rateLimitGeneral(req, res, next);
 }
 
 // ---------------------------------------------------------------------------
-// Centralized error handler — must be last in server.ts
+// Centralized error handler - must be last in server.ts
 // ---------------------------------------------------------------------------
 export function errorHandler(
   err: unknown,
