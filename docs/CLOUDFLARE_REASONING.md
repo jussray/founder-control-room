@@ -372,6 +372,10 @@ The canonical manual `Deploy` workflow has one `authority-gate`. Its bounded pre
 
 A credential-transport failure is not proof that a provider secret is absent. Names-only readback, workflow YAML validity, preview deployment, and exact-head CI each establish different evidence. Only a separately authorized manual production dispatch and observed artifact readback can prove this upload occurred in a real authority run. This observability change does not add a second deploy path, mutate Cloudflare configuration, or authorize secret rotation.
 
+## Governed execution carrier candidate
+
+The staged `src/workflows/governedExecutionWorkflowV1.ts` remains the sole Workflow implementation. This change adds per-action authorization checks only and does not register or activate a Worker Workflow binding.
+
 ## OAuth consent browser-origin boundary
 
 For an external connector's authorization request, the Pages edge redirects only www consent GET navigation to canonical `https://foundercontrolroom.org/oauth/consent`, preserving the query string. On the apex, Pages forwards the consent GET, API-owned assets, and protected consent POST through its existing `FCR_API` service binding without changing the browser origin. The browser's host-only founder cookie and same-tab authorization ID therefore remain on the configured Pages origin; the API service still performs authentication, CSRF enforcement, and the server-to-Supabase consent request. Pages must never serve the consent assets from public `ASSETS` or mint its own founder authority. Full acceptance requires current Supabase OAuth settings, Access routing readback, a real authenticated consent decision, and a subsequent scoped MCP tool receipt; source testing is not deployment proof.

@@ -12,6 +12,7 @@ import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
+import { handleActionCostReceiptIngest } from './routes/actionCostReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
 import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
@@ -227,6 +228,12 @@ export function createServer(options: CreateServerOptions = {}) {
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '8kb' }),
     handleJussPayReceiptIngest,
+  );
+  app.post(
+    '/ingest/action-cost-receipts/:slug',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '32kb' }),
+    handleActionCostReceiptIngest,
   );
   app.post(
     '/ingest/hair-commerce-receipts',
