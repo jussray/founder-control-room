@@ -1,0 +1,17 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { validateInventory } from '../src/validator.mjs';
+const row = name => ({name});
+const registry = (...names) => ({repositories:names.map(row)});
+const live = (...names) => ({inventory:names.map(row)});
+const codes = (r,l) => validateInventory(r,l).map(e=>e.code);
+test('nonempty exact inventories pass without a hardcoded count',()=>assert.deepEqual(codes(registry('alpha','beta'),live('beta','alpha')),[]));
+test('empty live inventory cannot establish complete coverage',()=>assert.ok(codes(registry(),live()).includes('LIVE_INVENTORY_INVALID')));
+test('absent live inventory cannot establish complete coverage',()=>assert.ok(codes(registry(),{}).includes('LIVE_INVENTORY_INVALID')));
+test('duplicate live rows are rejected',()=>assert.ok(codes(registry('alpha'),live('alpha','alpha')).includes('LIVE_REPO_DUPLICATE')));
+test('duplicate registry rows are rejected',()=>assert.ok(codes(registry('alpha','alpha'),live('alpha')).includes('REGISTRY_REPO_DUPLICATE')));
+test('malformed names cannot be silently matched',()=>assert.ok(codes(registry(' '),live(' ')).includes('LIVE_REPO_INVALID')));
+test('malformed row returns an error rather than throwing',()=>assert.ok(codes(registry('alpha'),{inventory:[null]}).includes('LIVE_REPO_INVALID')));
+test('invalid registry collection fails closed',()=>assert.ok(codes({repositories:{}},live('alpha')).includes('REGISTRY_INVENTORY_INVALID')));
+test('missing and extra names are still reported',()=>{const c=codes(registry('ghost'),live('alpha'));assert.ok(c.includes('REPO_MISSING_FROM_REGISTRY'));assert.ok(c.includes('REPO_NOT_LIVE'));});
+test('empty registry cannot be admitted',()=>assert.ok(codes(registry(),live('alpha')).includes('REGISTRY_INVENTORY_INVALID')));

@@ -2,32 +2,14 @@
 
 ## Platform thesis
 
-Treat sales intelligence as reusable infrastructure, not isolated copywriting. One versioned contract should let every project answer:
-
-- who has the problem and authority;
-- what outcome is offered;
-- what proof supports it;
-- what boundaries and disqualifiers apply;
-- what reversible commitment comes next;
-- what evidence determines continuation, expansion, or shutdown.
+Treat sales intelligence as reusable infrastructure, not isolated copywriting. Every project should answer who has the problem and authority, what outcome is offered, what proof supports it, what disqualifiers apply, what reversible commitment comes next, and what evidence determines continuation or shutdown.
 
 ## Shared leverage
 
-Founder Control Room can standardize offer versions, evidence freshness, qualification, objections, approvals, outcomes, retention, and rollback while each project preserves its own catalog, customer data, credentials, fulfillment, pricing authority, and brand voice.
+Founder Control Room can standardize offer versions, evidence freshness, qualification, objections, approvals, outcomes, retention, and rollback while every project preserves its own catalog, customer data, vendors, credentials, fulfillment, pricing authority, and voice.
 
-The reusable layer should remain provider-neutral:
+The reusable layer remains provider-neutral through CRM and commerce adapters, versioned schemas, project-scoped permissions, immutable decisions, aggregate portfolio metrics without raw customer-content centralization, and explicit communication, spend, pricing, checkout, and deployment gates.
 
-- CRM and commerce adapters;
-- versioned offer and evidence schemas;
-- project-scoped permissions;
-- immutable decision records;
-- aggregate portfolio metrics without raw customer-content centralization;
-- explicit communication, spend, pricing, checkout, and deployment gates.
+## Ten-year rule
 
-## Compounding advantage
-
-Every completed cycle improves the portfolio only when evidence is reusable without crossing privacy or product boundaries. Aggregate lessons may transfer; customer records, vendor secrets, credentials, and repository-specific proof may not.
-
-## Ten-year design rule
-
-Optimize for simple contracts, portable data, replaceable providers, documented deprecations, auditability, and human-controlled execution. Models and channels will change. Verified need, honest proof, operational reliability, and earned trust remain.
+Optimize for simple contracts, portable data, replaceable providers, documented deprecations, auditability, and human-controlled execution. Models and channels change. Verified need, honest proof, operational reliability, and earned trust remain.

@@ -1,0 +1,54 @@
+name: Friend Runtime Branch Advisory
+
+# Branch-only execution evidence. Never substitutes for merge-candidate or production proof.
+on:
+  push:
+    branches: [feat/friend-runtime-models-v1-r2]
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  EXPECTED_HEAD_SHA: ${{ github.sha }}
+
+jobs:
+  friend-intake:
+    name: Friend Runtime branch advisory (not integration proof)
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    steps:
+      - name: Check out exact candidate
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Verify exact candidate
+        shell: bash
+        run: |
+          set -euo pipefail
+          actual="$(git rev-parse HEAD)"
+          printf 'expected=%s\nactual=%s\n' "$EXPECTED_HEAD_SHA" "$actual"
+          test "$actual" = "$EXPECTED_HEAD_SHA"
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Typecheck
+        run: npm run typecheck
+
+      - name: Focused Friend tests
+        run: npx vitest run src/auth/__tests__/founderSession.integrity.test.ts src/http/middleware/__tests__/requireFounder.test.ts src/mirror/__tests__/friendRuntime.test.ts src/http/routes/__tests__/friendRuntimeIntake.integration.test.ts src/http/routes/__tests__/friendRuntimeIntake.attack5000.test.ts src/implant/__tests__/selfAttackContracts.test.ts
+
+      - name: Install Chromium
+        run: npx playwright install chromium --with-deps
+
+      - name: Friend desktop and mobile Playwright
+        run: npx playwright test e2e/friend-runtime.spec.ts --reporter=list

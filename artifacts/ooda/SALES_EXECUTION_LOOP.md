@@ -1,21 +1,11 @@
 # OODA Sales Execution Loop
 
-## Observe
+**Observe:** exact offer, audience, catalog, pricing authority, proof, funnel, fulfillment capacity, support load, retention, refund and complaint signals, market conditions, and current repository/runtime state.
 
-Inspect the exact offer, audience, catalog, pricing authority, proof, funnel, fulfillment capacity, support load, retention, refund/complaint signals, market conditions, and current repository/runtime state.
+**Orient:** separate fact, inference, and unknown; complete 5W1H; apply `/devil` premise attack, Lindy durability, L99 authority, and project-specific privacy and catalog boundaries.
 
-## Orient
+**Decide:** choose one measurable hypothesis and the smallest reversible next commitment. Define success, failure, kill criteria, owner, evidence deadline, and rollback.
 
-Separate fact, inference, and unknown. Complete 5W1H. Apply `/devil` premise attack, Lindy durability screen, L99 authority map, and project-specific privacy/catalog boundaries.
+**Act:** draft or execute only the specifically approved action. Analysis approval does not authorize outreach, pricing, spending, publishing, checkout, or deployment.
 
-## Decide
-
-Choose one measurable hypothesis and the smallest reversible next commitment. Define success, failure, kill criteria, owner, evidence deadline, and rollback before execution.
-
-## Act
-
-Draft or execute only the specifically approved action. Preserve idempotency and audit records. Do not let analysis approval authorize outreach, pricing, spending, publishing, checkout, or deployment.
-
-## Loop
-
-Re-observe customer response, delivery quality, margin, complaints, refunds, retention, and unintended effects. Update the evidence packet; do not rewrite history. Continue, revise, pause, or terminate based on current proof.
+**Loop:** re-observe customer response, delivery quality, margin, complaints, refunds, retention, and unintended effects. Continue, revise, pause, or terminate based on current proof.
