@@ -142,3 +142,23 @@ describe("combined named result-list coverage", () => {
     expect(inspectSearchCoverage({ content: [{ type: "text", text }] })).toEqual({ partial: true, error: false });
   });
 });
+
+
+describe("provider pagination marker coverage", () => {
+  for (const key of ["next_cursor", "next_page_token", "nextPageToken", "nextCursor"]) {
+    it(`${key} marks a paginated response incomplete`, () => {
+      expect(inspectSearchCoverage({ items: [], [key]: "opaque-token" })).toEqual({ partial: true, error: false });
+    });
+    it(`${key} empty does not imply continuation`, () => {
+      expect(inspectSearchCoverage({ items: [], [key]: "" })).toEqual({ partial: false, error: false });
+    });
+  }
+
+  it("retains continuation metadata in serialized MCP envelopes", () => {
+    expect(inspectSearchCoverage({ content: [{ type: "text", text: '{"next_page_token":"opaque","results":[]}' }] })).toEqual({ partial: true, error: false });
+  });
+
+  it("does not treat individual search-hit fields as continuation metadata", () => {
+    expect(inspectSearchCoverage({ result: [{ url: "https://example.invalid", next_page_token: "opaque" }] })).toEqual({ partial: false, error: false });
+  });
+});
