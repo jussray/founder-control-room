@@ -16,7 +16,7 @@
     "test": "vitest run",
     "test:e2e": "npm run build && node e2e/run.mjs",
     "verify:mcp": "node scripts/verify-mcp-config.mjs",
-    "verify:terminal-contract": "node scripts/verify-guarded-terminal-contract.mjs",
+    "verify:terminal-contract": "node --test scripts/local-workspace-remote.test.mjs && node scripts/verify-guarded-terminal-contract.mjs",
     "verify:ai-skills": "node scripts/verify-ai-skill-contract.mjs",
     "verify:cookies": "node scripts/verify-cookie-contract.mjs",
     "verify:local-workspace": "node scripts/verify-local-workspace.mjs",
