@@ -20,6 +20,14 @@ Copy: `Private hosted runners have not produced executable evidence yet. This is
 
 Disabled actions: merge, deploy, mark in review, record manual pass.
 
+### `workflow_no_runs`
+
+A pull request has no workflow runs for the current exact head.
+
+Copy: `No workflow run exists for this head. This is not proof and cannot be merged as verified.`
+
+Disabled actions: merge, deploy, mark in review.
+
 ### `workspace_missing`
 
 No reviewed `CONTROL_ROOM_WORKSPACE_ROOT` has passed preflight.
@@ -92,44 +100,34 @@ Never label `steps: null` as a code failure.
 
 ### Workspace preflight card
 
-Show root status without exposing secret-bearing path segments, required checkout directories, expected SHA per checkout, clean tree status, and private-source containment status.
+Show root status without exposing secret-bearing paths in public screenshots. Display check names, pass/fail state, and the exact checkout directory names. Show `private repos are siblings` as its own row.
 
-Preflight pass badge: `Workspace ready, proof not started`.
+### Evidence matrix
 
-### Command plan card
+Rows are evidence kinds. Columns are required, latest status, exact SHA, source, run ID, output truncation, and last checked. A row cannot pass when `output_truncated=true`.
 
-Show fixed order:
+### Action rail
 
-1. `git.head`
-2. `git.status`
-3. `deps.install`
-4. `deps.playwright-package`
-5. `deps.playwright-browser`
-6. `verify.ai-skills`
-7. repository-specific security/type/lint/unit/build/browser commands
+Separate actions into setup, verification, review, merge, and deploy. Only one rail can be active at a time. Do not style disabled merge/deploy buttons as available.
 
-Write-risk commands must show: `Separate approval required`.
+## Copy rules
 
-### Evidence ledger card
-
-Each row shows evidence kind, status, command ID, terminal run ID, expected SHA, observed SHA, output truncated yes/no, start time, and finish time.
-
-A row is proof-eligible only when status is pass, expected SHA equals observed SHA, output is not truncated, command kind matches a required evidence kind, and row belongs to the same mission.
-
-### Non-authorizations card
-
-Always show:
-
-`This flow does not authorize merge, deployment, pricing, outreach, spending, checkout changes, refunds, customer communication, vendor access, customer data access, credential access, or making private repositories public.`
+Use `not proof` anywhere workspace-ready is shown. Use `not a code failure` anywhere `steps: null` is shown. Use `separate founder gate` on merge and deploy surfaces.
 
 ## Accessibility rules
 
-- Do not use color alone for proof state.
-- Every disabled action needs visible reason text.
-- Copy buttons must never include secrets or service-role keys.
-- Terminal output previews must be redacted and bounded.
-- Use plain labels: missing, blocked, running, failed, passed, stale, warning.
+- Status changes use `aria-live="polite"`.
+- Do not rely on color alone for blocked, warning, or passed states.
+- Keyboard focus order must follow identity, runner status, workspace status, evidence, then actions.
+- Error summaries link to the failed row or command.
+- Reduced-motion users should not receive animated progress spinners without a static status label.
 
-## Done
+## Done contract
 
-This product design layer is complete when the Control Room UI can explain the local workspace fallback without overclaiming proof, hiding privacy risks, or collapsing founder gates.
+The mission UI is done only when it prevents these false conclusions:
+
+1. preflight passed, therefore mission is proved;
+2. GitHub `steps: null`, therefore code failed;
+3. exact-head evidence complete, therefore deploy is approved;
+4. founder login, therefore execution is authorized;
+5. one storefront mission passed, therefore every storefront passed.

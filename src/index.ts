@@ -1,4 +1,6 @@
 import 'dotenv/config';
+import express from 'express';
+import { mountFcrCommerceIngress } from './http/fcrCommerceIngress.js';
 import { createServer } from './http/server.js';
 import { startScheduler } from './worker/scheduler.js';
 import { startReconciliationConsumer } from './reconciliation/consumer.js';
@@ -7,7 +9,9 @@ import { getOutbox } from './events/outbox.js';
 import { getDb } from './lib/db.js';
 
 const port = Number(process.env.PORT ?? 8787);
-const app = createServer({ serveStatic: true });
+const app = express();
+mountFcrCommerceIngress(app);
+app.use(createServer({ serveStatic: true }));
 
 app.listen(port, () => {
   console.log(`founder-control-room API listening on :${port}`);
@@ -26,6 +30,7 @@ app.listen(port, () => {
   console.log(`  POST /projects/:slug/connections`);
   console.log(`  POST /projects/:slug/connections/:connectionId/check`);
   console.log(`  POST /webhooks/github`);
+  console.log(`  POST /webhooks/shopify/fcr/orders-paid`);
   console.log(`  POST /approvals/:missionId/execute`);
   console.log(`  POST /approvals/:missionId/patch`);
   console.log(`  PATCH /missions/:missionId          (assign builder/reviewer agent)`);
@@ -40,6 +45,9 @@ app.listen(port, () => {
   console.log(`  POST /promptos`);
   console.log(`  GET  /promptos/:id`);
   console.log(`  PATCH /promptos/:id`);
+  console.log(`  POST /goalfix/inspect       (read-only proof-first inspection)`);
+  console.log(`  POST /founder-os/preview    (founder-only L0 skill/provider preview)`);
+  console.log(`  POST /mirror/run            (founder-only draft Mirror Engine)`);
   console.log(`  GET  /terminal/:projectSlug/commands`);
   console.log(`  POST /terminal/:projectSlug/run`);
   console.log(`  POST /terminal/runs/:runId/cancel`);
@@ -48,6 +56,10 @@ app.listen(port, () => {
   console.log(`  GET  /dashboard/costs`);
   console.log(`  POST /dashboard/manual-analysis`);
   console.log(`  POST /api/reconcile             (inbound drift reports)`);
+  console.log(`  GET  /mcp/servers`);
+  console.log(`  GET  /mcp/servers/:serverId/capabilities`);
+  console.log(`  POST /mcp/servers/:serverId/tools/:toolName/preview`);
+  console.log(`  POST /mcp/servers/:serverId/tools/:toolName/invoke`);
 
   // Start the outbox worker and all periodic safety resyncs
   startScheduler();

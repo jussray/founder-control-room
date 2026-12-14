@@ -2,7 +2,7 @@
 
 ## Decision
 
-Founder Control Room already had the guarded terminal engine and `CONTROL_ROOM_WORKSPACE_ROOT` environment hook, but it did not have a dedicated reviewed-workspace runbook or deterministic preflight. Private storefront verification needs that contract because private GitHub-hosted runners currently fail before checkout.
+Founder Control Room already had the guarded terminal engine and `CONTROL_ROOM_WORKSPACE_ROOT` environment hook, but it did not have a dedicated reviewed-workspace runbook or deterministic preflight. Private storefront verification needs that contract because private GitHub-hosted runners can fail before checkout.
 
 This change adds a local-workspace verifier and runbook without copying private repository source into the public Control Room repository.
 
@@ -14,7 +14,7 @@ This change adds a local-workspace verifier and runbook without copying private 
 - The guarded terminal runner requires exact checkout HEADs and path confinement.
 - The repository lacked `docs/LOCAL_WORKSPACE.md`.
 - The repository lacked `scripts/verify-local-workspace.mjs`.
-- Private storefront CI still returns `steps:null`, so local verification needs a crisp setup gate.
+- Private storefront CI has returned `steps:null`, so local verification needs a crisp setup gate.
 
 ### Orient
 
@@ -28,7 +28,8 @@ Add:
 - `scripts/verify-local-workspace.mjs` for exact checkout preflight;
 - `npm run verify:local-workspace`;
 - static terminal-contract checks so the preflight cannot disappear silently;
-- README links from the guarded terminal section.
+- README links from the guarded terminal section;
+- a Product Design mission UX spec so the UI cannot imply setup is proof.
 
 ### Act
 
@@ -87,7 +88,7 @@ Controls:
 
 ## Rollback
 
-Revert the documentation, npm script, preflight script, and static-contract additions. Existing missions remain sandboxed. Existing terminal and evidence rows are immutable and must not be deleted.
+Revert the documentation, npm script, preflight script, Product Design spec, and static-contract additions. Existing missions remain sandboxed. Existing terminal and evidence rows are immutable and must not be deleted.
 
 ## Definition of done
 

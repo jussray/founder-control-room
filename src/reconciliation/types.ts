@@ -59,8 +59,32 @@ export type EvidenceKind =
   | 'security_scan'
   | 'integration_test'
   | 'artifact_provenance'
+  | 'media_continuity'
   | 'deployment_result'
   | 'manual_attestation';
+
+/**
+ * Evidence kinds only GitHub's own systems can attest to — a founder running
+ * a guarded-terminal command cannot make a deployment happen on GitHub's
+ * infrastructure, so unlike typecheck/lint/unit_test/browser_test/etc.
+ * (which the guarded terminal legitimately proves exact-head, as an
+ * independently-audited alternative to CI), this kind must come from the
+ * signature-verified GitHub webhook path (evidence.provider === 'github'),
+ * never a self-reported 'custom' row.
+ */
+export const WEBHOOK_ONLY_EVIDENCE_KINDS: ReadonlySet<EvidenceKind> = new Set(['deployment_result']);
+
+/** A missing, malformed or zero SHA is never exact-candidate evidence. */
+export function normalizeExactHeadSha(value: unknown): string | null {
+  return typeof value === 'string' && /^[0-9a-f]{40}$/i.test(value) && !/^0{40}$/.test(value)
+    ? value.toLowerCase()
+    : null;
+}
+
+export function matchesExactHead(expected: unknown, observed: unknown): boolean {
+  const expectedSha = normalizeExactHeadSha(expected);
+  return expectedSha !== null && expectedSha === normalizeExactHeadSha(observed);
+}
 
 export type EvidenceStatus = 'pass' | 'fail' | 'warn' | 'pending';
 

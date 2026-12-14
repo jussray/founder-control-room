@@ -18,6 +18,7 @@ import type {
   ProposedAction,
   EvidenceKind,
 } from '../reconciliation/types.js';
+import { WEBHOOK_ONLY_EVIDENCE_KINDS, normalizeExactHeadSha } from '../reconciliation/types.js';
 import type { ProofEvidence } from '../proof-gate/types.js';
 
 type MissionStatus =
@@ -33,6 +34,7 @@ type MissionStatus =
 interface LatestEvidence {
   status: string;
   commitSha: string | null;
+  provider: string | null;
 }
 
 export class MissionController extends BaseController {
@@ -85,13 +87,14 @@ export class MissionController extends BaseController {
       return this.noOp('No required checks defined for mission');
     }
 
-    const expectedHeadSha = typeof mission.policy_snapshot?.expectedHeadSha === 'string'
-      ? mission.policy_snapshot.expectedHeadSha.toLowerCase()
-      : null;
+    const expectedHeadSha = normalizeExactHeadSha(mission.policy_snapshot?.expectedHeadSha);
+    if (!expectedHeadSha) {
+      return this.noOp('Exact candidate head is missing or invalid; evidence cannot advance this mission', 'blocked');
+    }
 
     const { data: evidenceRows } = await supabase
       .from('evidence')
-      .select('kind, status, commit_sha, created_at')
+      .select('kind, status, commit_sha, provider, created_at')
       .eq('mission_id', missionId)
       .order('created_at', { ascending: false });
 
@@ -101,6 +104,7 @@ export class MissionController extends BaseController {
       latestByKind.set(row.kind, {
         status: row.status,
         commitSha: row.commit_sha ? String(row.commit_sha).toLowerCase() : null,
+        provider: row.provider ?? null,
       });
     }
 
@@ -111,10 +115,19 @@ export class MissionController extends BaseController {
           return evidence && evidence.commitSha !== expectedHeadSha;
         })
       : [];
+    const wrongProvider = requiredChecks.filter((kind) => {
+      if (!WEBHOOK_ONLY_EVIDENCE_KINDS.has(kind)) return false;
+      const evidence = latestByKind.get(kind);
+      return evidence !== undefined && evidence.provider !== 'github';
+    });
     const failing = requiredChecks.filter((kind) => latestByKind.get(kind)?.status === 'fail');
     const passing = requiredChecks.filter((kind) => {
       const evidence = latestByKind.get(kind);
-      return evidence?.status === 'pass' && (!expectedHeadSha || evidence.commitSha === expectedHeadSha);
+      if (!evidence) return false;
+      if (evidence.status !== 'pass') return false;
+      if (expectedHeadSha && evidence.commitSha !== expectedHeadSha) return false;
+      if (WEBHOOK_ONLY_EVIDENCE_KINDS.has(kind) && evidence.provider !== 'github') return false;
+      return true;
     });
     const allPass = passing.length === requiredChecks.length;
 
@@ -126,9 +139,11 @@ export class MissionController extends BaseController {
       failing: failing.length,
       missing: missing.length,
       wrongHead: wrongHead.length,
+      wrongProvider: wrongProvider.length,
     });
 
     let nextStatus: MissionStatus | null = null;
+    let proofGateRejected = false;
 
     // sandboxed → in_review means machine evidence is complete. It does not
     // mean the founder approved merge.
@@ -167,7 +182,10 @@ export class MissionController extends BaseController {
             payload: {
               expectedHeadSha,
               evidenceSummary: Object.fromEntries(
-                [...latestByKind.entries()].map(([kind, value]) => [kind, value.status]),
+                [...latestByKind.entries()].map(([kind, value]) => [
+                  kind,
+                  { status: value.status, provider: value.provider },
+                ]),
               ),
               proofGate: {
                 status: gateResult.status,
@@ -176,6 +194,7 @@ export class MissionController extends BaseController {
             },
           });
         } else {
+          proofGateRejected = true;
           proposedActions.push({
             actionType: 'proof_gate_failed',
             resourceType: 'mission',
@@ -188,12 +207,12 @@ export class MissionController extends BaseController {
               gateResult.timestamp,
             ),
             payload: {
-              failures: gateResult.evidence.failures,
+              failures: gateResult.allFailures,
               timestamp: gateResult.timestamp,
             },
           });
         }
-      } else if (failing.length > 0 || wrongHead.length > 0) {
+      } else if (failing.length > 0 || wrongHead.length > 0 || wrongProvider.length > 0) {
         proposedActions.push({
           actionType: 'flag_failing_checks',
           resourceType: 'mission',
@@ -203,9 +222,9 @@ export class MissionController extends BaseController {
             projectId,
             missionId,
             'flag_failing',
-            [...failing, ...wrongHead].join(','),
+            [...failing, ...wrongHead, ...wrongProvider].join(','),
           ),
-          payload: { failing, missing, wrongHead, expectedHeadSha },
+          payload: { failing, missing, wrongHead, wrongProvider, expectedHeadSha },
         });
       }
     }
@@ -231,7 +250,7 @@ export class MissionController extends BaseController {
     }
 
     return {
-      status: allPass ? 'converged' : missing.length > 0 || wrongHead.length > 0 ? 'drifted' : 'blocked',
+      status: proofGateRejected ? 'blocked' : allPass ? 'converged' : missing.length > 0 || wrongHead.length > 0 ? 'drifted' : 'blocked',
       observedChanges,
       proposedActions,
       evidenceIds: [],

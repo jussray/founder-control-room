@@ -2,8 +2,10 @@
  * GitHub webhook endpoint.
  *
  * Validates HMAC-SHA256 signature → parses the verified raw body → persists to
- * inbox → enqueues targeted reconciliation. Responds 200 immediately; all
- * reconciliation processing is async.
+ * inbox → projects a curated build-memory receipt → enqueues targeted
+ * reconciliation for every controller the event routes to. Product code is
+ * never included in Founder Control Room state; only bounded operational
+ * envelopes are retained.
  *
  * Supported events:
  *   check_run, pull_request, push, workflow_run, deployment, deployment_status
@@ -11,11 +13,15 @@
 
 import { createHmac, timingSafeEqual } from 'crypto';
 import type { Request, Response } from 'express';
+import { githubWebhookToBuildEvent } from '../../buildEvents/githubBuildEvent.js';
 import { persistProviderEvent } from '../../events/inbox.js';
 import { enqueueReconcile } from '../../events/outbox.js';
 import { supabase } from '../../lib/supabaseClient.js';
 import type { ProviderKind } from '../../reconciliation/types.js';
+import { storeBuildEvent, type BuildEventStoreDisposition } from '../../services/buildEventStore.js';
 import { sanitizeWebhookPayload } from './sanitize.js';
+import { githubNotificationIntent, recoverWorkflowIntent } from '../../buildEvents/founderNotificationIntent.js';
+import { notificationEventRow } from '../../services/founderNotificationQueue.js';
 
 const SUPPORTED_EVENTS = new Set([
   'check_run',
@@ -26,10 +32,15 @@ const SUPPORTED_EVENTS = new Set([
   'deployment_status',
 ]);
 
-function verifySignature(secret: string, body: Buffer, sig: string): boolean {
+interface ControllerRoute {
+  controller: string;
+  resourceId: string;
+}
+
+function verifySignature(secret: string, body: Buffer, signature: string): boolean {
   const expected = `sha256=${createHmac('sha256', secret).update(body).digest('hex')}`;
   try {
-    return timingSafeEqual(Buffer.from(sig), Buffer.from(expected));
+    return timingSafeEqual(Buffer.from(signature), Buffer.from(expected));
   } catch {
     return false;
   }
@@ -46,9 +57,32 @@ function parseVerifiedPayload(body: Buffer): Record<string, unknown> | null {
   }
 }
 
-/** Resolve project_id from the live project_connections schema. */
+/**
+ * Resolve a project for a GitHub repository.
+ *
+ * Exact repository connections remain authoritative when present. The
+ * portfolio connection is an explicit, non-secret owner-scoped fallback:
+ * it covers future repositories without silently treating every GitHub
+ * installation as trusted.
+ */
+function matchesAllOwnedRepositoryScope(config: unknown, repoFullName: string): boolean {
+  const [owner, repo, extra] = repoFullName.split('/');
+  if (!owner || !repo || extra) return false;
+
+  const configRecord = config && typeof config === 'object'
+    ? config as Record<string, unknown>
+    : null;
+  const scope = configRecord?.repositoryScope;
+  if (!scope || typeof scope !== 'object') return false;
+
+  const scopeRecord = scope as Record<string, unknown>;
+  return scopeRecord.mode === 'all_owned'
+    && typeof scopeRecord.owner === 'string'
+    && scopeRecord.owner.toLowerCase() === owner.toLowerCase();
+}
+
 async function resolveProject(repoFullName: string): Promise<string | null> {
-  const { data, error } = await supabase
+  const { data: directConnection, error: directError } = await supabase
     .from('project_connections')
     .select('project_id')
     .eq('connection_type', 'git')
@@ -57,42 +91,103 @@ async function resolveProject(repoFullName: string): Promise<string | null> {
     .limit(1)
     .maybeSingle();
 
-  if (error) {
-    console.error('Project connection lookup failed', error);
-    return null;
+  if (directError) {
+    throw new Error(`webhook_project_lookup_failed:${directError.message}`);
+  }
+  if (directConnection?.project_id) {
+    return directConnection.project_id;
   }
 
-  return data?.project_id ?? null;
+  const { data: scopedConnections, error: scopedError } = await supabase
+    .from('project_connections')
+    .select('project_id, config')
+    .eq('connection_type', 'git')
+    .eq('status', 'active');
+
+  if (scopedError) {
+    throw new Error(`webhook_portfolio_scope_lookup_failed:${scopedError.message}`);
+  }
+
+  return (scopedConnections ?? [])
+    .find((connection) => matchesAllOwnedRepositoryScope(connection.config, repoFullName))
+    ?.project_id ?? null;
 }
 
-function routeToController(
+function routeToControllers(
   eventType: string,
   payload: Record<string, unknown>,
-): { controller: string; resourceId: string } | null {
+  repoFullName: string,
+): ControllerRoute[] {
   switch (eventType) {
     case 'check_run': {
-      const cr = payload['check_run'] as Record<string, unknown>;
-      return { controller: 'CheckRunController', resourceId: String(cr?.['id'] ?? '') };
+      const checkRun = payload.check_run as Record<string, unknown> | undefined;
+      return [{
+        controller: 'CheckRunController',
+        resourceId: String(checkRun?.id ?? repoFullName),
+      }, ...(repoFullName.toLowerCase() === 'jussray/sekret-bip'
+        ? [{ controller: 'ProjectController', resourceId: repoFullName }]
+        : [])];
     }
     case 'pull_request': {
-      const pr = payload['pull_request'] as Record<string, unknown>;
-      return { controller: 'ChangeProposalController', resourceId: String(pr?.['number'] ?? '') };
+      const pullRequest = payload.pull_request as Record<string, unknown> | undefined;
+      return [{
+        controller: 'ChangeProposalController',
+        resourceId: String(pullRequest?.number ?? repoFullName),
+      }];
     }
     case 'push':
-    case 'workflow_run':
-      return { controller: 'ProjectController', resourceId: '' };
+      return [
+        { controller: 'ProjectController', resourceId: repoFullName },
+        { controller: 'ManifestController', resourceId: repoFullName },
+      ];
+    case 'workflow_run': {
+      const workflowRun = payload.workflow_run as Record<string, unknown> | undefined;
+      return [
+        { controller: 'ProjectController', resourceId: repoFullName },
+        { controller: 'ManifestController', resourceId: repoFullName },
+        {
+          controller: 'WorkflowRunEvidenceController',
+          resourceId: String(workflowRun?.id ?? repoFullName),
+        },
+      ];
+    }
     case 'deployment':
     case 'deployment_status': {
-      const dep = (payload['deployment'] ?? payload['deployment_status']) as Record<string, unknown>;
-      return { controller: 'ReleaseController', resourceId: String(dep?.['id'] ?? '') };
+      const deployment = (payload.deployment ?? payload.deployment_status) as Record<string, unknown> | undefined;
+      return [{
+        controller: 'ReleaseController',
+        resourceId: String(deployment?.id ?? repoFullName),
+      }];
     }
     default:
-      return null;
+      return [];
+  }
+}
+
+async function projectBuildMemory(
+  projectId: string,
+  eventType: string,
+  deliveryId: string,
+  sanitizedPayload: Record<string, unknown>,
+): Promise<BuildEventStoreDisposition | 'not-projectable' | 'error'> {
+  try {
+    const event = githubWebhookToBuildEvent(
+      eventType,
+      deliveryId,
+      sanitizedPayload,
+    );
+    if (!event) return 'not-projectable';
+    return await storeBuildEvent(projectId, event);
+  } catch {
+    // The durable provider inbox remains the source receipt and can be replayed.
+    // Build-memory projection must never turn an accepted GitHub delivery into
+    // a provider retry storm or hide that the source event was safely retained.
+    return 'error';
   }
 }
 
 export async function handleGitHubWebhook(req: Request, res: Response): Promise<void> {
-  const secret = process.env['GITHUB_WEBHOOK_SECRET'];
+  const secret = process.env.GITHUB_WEBHOOK_SECRET;
   if (!secret) {
     res.status(500).json({ error: 'Webhook secret not configured' });
     return;
@@ -129,26 +224,34 @@ export async function handleGitHubWebhook(req: Request, res: Response): Promise<
     return;
   }
 
-  const repo = payload['repository'] as Record<string, unknown> | undefined;
-  const repoFullName = repo?.['full_name'] as string | undefined;
-
+  const repository = payload.repository as Record<string, unknown> | undefined;
+  const repoFullName = typeof repository?.full_name === 'string' ? repository.full_name : null;
   if (!repoFullName) {
     res.status(200).json({ accepted: false, reason: 'no repository in payload' });
     return;
   }
 
-  const projectId = await resolveProject(repoFullName);
+  let projectId: string | null;
+  try {
+    projectId = await resolveProject(repoFullName);
+  } catch (error) {
+    console.error('Project resolution failed', error);
+    res.status(500).json({ error: 'Failed to resolve project' });
+    return;
+  }
   if (!projectId) {
     // Not a registered project – silently accept to avoid GitHub retries.
     res.status(200).json({ accepted: false, reason: 'unregistered repository' });
     return;
   }
 
-  const resourceInfo = routeToController(eventType, payload);
-  if (!resourceInfo) {
+  const routes = routeToControllers(eventType, payload, repoFullName);
+  if (routes.length === 0) {
     res.status(200).json({ accepted: false, reason: 'no controller for event' });
     return;
   }
+
+  const sanitizedPayload = sanitizeWebhookPayload(eventType, payload);
 
   // 1. Persist to inbox (dedup on provider + deliveryId). Only the
   // allowlisted envelope is stored — never the raw provider payload.
@@ -160,36 +263,102 @@ export async function handleGitHubWebhook(req: Request, res: Response): Promise<
       providerEventId: deliveryId,
       eventType,
       resourceType: eventType,
-      resourceId: resourceInfo.resourceId,
-      payload: sanitizeWebhookPayload(eventType, payload),
+      resourceId: routes[0]?.resourceId ?? repoFullName,
+      payload: sanitizedPayload,
     });
-  } catch (err) {
-    console.error('Inbox persist failed', err);
+  } catch (error) {
+    console.error('Inbox persist failed', error);
     res.status(500).json({ error: 'Failed to persist event' });
     return;
   }
 
+  // 2. Project the same sanitized receipt into founder-readable build memory.
+  // This is intentionally retried for duplicate GitHub deliveries because the
+  // provider inbox may have succeeded while a previous projection failed.
+  const buildMemory = await projectBuildMemory(
+    projectId,
+    eventType,
+    deliveryId,
+    sanitizedPayload,
+  );
+
+  if (buildMemory === 'error' || buildMemory === 'conflict') {
+    console.error('Ambient build-memory projection failed', {
+      projectId,
+      eventType,
+      deliveryId,
+      disposition: buildMemory,
+    });
+  }
+
+  // Queue completed workflow receipts from authenticated, registered, sanitized events.
+  // Duplicate deliveries are safe because project_events has a stable source identity.
+  // Keep the existing reconciliation and failure-alert paths independent.
+  try {
+    let notification = githubNotificationIntent(eventType, sanitizedPayload);
+    if (notification?.kind === 'workflow_passed') {
+      const run = sanitizedPayload.workflow_run as Record<string, unknown>;
+      const attempt = run.run_attempt as number;
+      if (attempt > 1) {
+        // Read only a prior authenticated attempt of this same project, run and SHA.
+        const { data: prior, error: priorError } = await supabase.from('provider_events')
+          .select('payload').eq('project_id', projectId).eq('provider', 'github')
+          .eq('event_type', 'workflow_run')
+          .contains('payload', { repository: { full_name: notification.repository }, action: 'completed',
+            workflow_run: { id: run.id, run_attempt: attempt - 1, head_sha: notification.commitSha, status: 'completed' } })
+          .order('received_at', { ascending: false }).limit(1).maybeSingle();
+        if (!priorError && prior?.payload) notification = recoverWorkflowIntent(notification, prior.payload as Record<string, unknown>);
+      }
+    }
+    if (notification) {
+      const { error } = await supabase.from('project_events').insert(notificationEventRow(projectId, notification));
+      if (error && error.code !== '23505') throw new Error('founder_notification_queue_failed');
+    }
+  } catch {
+    console.error('Founder notification queue failed', { projectId, deliveryId });
+    // The provider inbox remains the source receipt for later replay.
+  }
+
   if (inboxResult.isDuplicate) {
-    res.status(200).json({ accepted: true, duplicate: true });
+    res.status(200).json({
+      accepted: true,
+      duplicate: true,
+      buildMemory,
+    });
     return;
   }
 
-  // 2. Enqueue targeted reconciliation (with 500ms debounce for burst events).
-  try {
-    await enqueueReconcile(
+  // 3. Enqueue targeted reconciliation for every controller this event
+  // routes to (with 500ms debounce for burst events).
+  const availableAt = new Date(Date.now() + 500).toISOString();
+  const results = await Promise.allSettled(
+    routes.map((route) => enqueueReconcile(
       {
         projectId,
-        controller: resourceInfo.controller,
-        resourceId: resourceInfo.resourceId || undefined,
+        controller: route.controller,
+        resourceId: route.resourceId,
         reason: 'provider_event',
         sourceEventId: inboxResult.id,
       },
-      { availableAt: new Date(Date.now() + 500).toISOString() },
-    );
-  } catch (err) {
-    console.error('Outbox enqueue failed', err);
-    // Still 200 – event is safely in inbox and can be replayed.
+      { availableAt },
+    )),
+  );
+  const failedRoutes = results
+    .map((result, index) => ({ result, route: routes[index] }))
+    .filter((entry) => entry.result.status === 'rejected')
+    .map((entry) => entry.route?.controller)
+    .filter(Boolean);
+
+  if (failedRoutes.length > 0) {
+    console.error('Outbox enqueue failed', { projectId, failedRoutes });
+    // Event remains safely in the inbox and can be replayed.
   }
 
-  res.status(200).json({ accepted: true, eventId: inboxResult.id });
+  res.status(200).json({
+    accepted: true,
+    eventId: inboxResult.id,
+    controllers: routes.map((route) => route.controller),
+    enqueueFailures: failedRoutes,
+    buildMemory,
+  });
 }

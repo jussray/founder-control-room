@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   mockPersistProviderEvent,
   mockEnqueueReconcile,
+  mockStoreBuildEvent,
   mockFrom,
   mockSelect,
   mockEq,
@@ -14,6 +15,7 @@ const {
 } = vi.hoisted(() => ({
   mockPersistProviderEvent: vi.fn(),
   mockEnqueueReconcile: vi.fn(),
+  mockStoreBuildEvent: vi.fn(),
   mockFrom: vi.fn(),
   mockSelect: vi.fn(),
   mockEq: vi.fn(),
@@ -28,6 +30,10 @@ vi.mock('../../../events/inbox.js', () => ({
 
 vi.mock('../../../events/outbox.js', () => ({
   enqueueReconcile: mockEnqueueReconcile,
+}));
+
+vi.mock('../../../services/buildEventStore.js', () => ({
+  storeBuildEvent: mockStoreBuildEvent,
 }));
 
 vi.mock('../../../lib/supabaseClient.js', () => ({
@@ -86,6 +92,7 @@ beforeEach(() => {
     id: 'event-123',
     isDuplicate: false,
   });
+  mockStoreBuildEvent.mockResolvedValue('stored');
   mockEnqueueReconcile.mockResolvedValue(undefined);
 });
 
@@ -138,7 +145,64 @@ describe('GitHub webhook ingestion', () => {
       { availableAt: expect.any(String) },
     );
     expect(res.status).toHaveBeenCalledWith(200);
-    expect(res.json).toHaveBeenCalledWith({ accepted: true, eventId: 'event-123' });
+    expect(res.json).toHaveBeenCalledWith({
+      accepted: true,
+      eventId: 'event-123',
+      controllers: ['ChangeProposalController'],
+      enqueueFailures: [],
+      buildMemory: 'not-projectable',
+    });
+  });
+
+  it('routes a future repository through the explicit all-owned portfolio connection', async () => {
+    const directChain = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      filter: vi.fn().mockReturnThis(),
+      limit: vi.fn().mockReturnThis(),
+      maybeSingle: vi.fn().mockResolvedValue({ data: null, error: null }),
+    };
+    const portfolioQuery = {
+      select: vi.fn().mockReturnThis(),
+      eq: vi.fn().mockReturnThis(),
+      then: (
+        resolve: (value: { data: Array<{ project_id: string; config: unknown }>; error: null }) => unknown,
+        reject: (reason: unknown) => unknown,
+      ) => Promise.resolve({
+        data: [{
+          project_id: 'portfolio-123',
+          config: {
+            repositoryScope: { mode: 'all_owned', owner: 'jussray' },
+          },
+        }],
+        error: null,
+      }).then(resolve, reject),
+    };
+
+    mockFrom.mockReset();
+    mockFrom
+      .mockReturnValueOnce(directChain)
+      .mockReturnValueOnce(portfolioQuery);
+
+    const payload = {
+      repository: { full_name: 'jussray/brand-new-repo' },
+      pull_request: { number: 481 },
+    };
+    const req = signedRequest(payload);
+    const res = makeResponse();
+
+    await handleGitHubWebhook(req, res as unknown as Response);
+
+    expect(mockPersistProviderEvent).toHaveBeenCalledWith(expect.objectContaining({
+      projectId: 'portfolio-123',
+      providerEventId: 'delivery-123',
+      eventType: 'pull_request',
+      resourceId: '481',
+    }));
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({
+      accepted: true,
+      controllers: ['ChangeProposalController'],
+    }));
   });
 
   it('strips fields the controllers never read — sender, organization, installation, review bodies', async () => {
@@ -191,6 +255,77 @@ describe('GitHub webhook ingestion', () => {
     expect(storedPayload.pull_request.body).toBeUndefined();
     expect(storedPayload.pull_request.user.avatar_url).toBeUndefined();
     expect(storedPayload.pull_request.requested_reviewers).toBeUndefined();
+    expect(mockStoreBuildEvent).toHaveBeenCalledWith(
+      'project-123',
+      expect.objectContaining({
+        source: 'github',
+        category: 'source',
+        truth: 'verified',
+        repository: expect.objectContaining({
+          name: 'jussray/Sekret-Bip',
+          branch: 'feature/x',
+          commitSha: 'a'.repeat(40),
+        }),
+      }),
+    );
+  });
+
+  it('retries build-memory projection on a duplicate provider delivery without re-enqueueing work', async () => {
+    mockPersistProviderEvent.mockResolvedValue({
+      id: 'event-123',
+      isDuplicate: true,
+    });
+    mockStoreBuildEvent.mockResolvedValue('duplicate');
+
+    const payload = {
+      repository: { full_name: 'jussray/founder-control-room' },
+      ref: 'refs/heads/main',
+      after: 'b'.repeat(40),
+      compare: `https://github.com/jussray/founder-control-room/compare/${'a'.repeat(40)}...${'b'.repeat(40)}`,
+    };
+    const req = signedRequest(payload, 'push');
+    const res = makeResponse();
+
+    await handleGitHubWebhook(req, res as unknown as Response);
+
+    expect(mockStoreBuildEvent).toHaveBeenCalledTimes(1);
+    expect(mockEnqueueReconcile).not.toHaveBeenCalled();
+    expect(res.json).toHaveBeenCalledWith({
+      accepted: true,
+      duplicate: true,
+      buildMemory: 'duplicate',
+    });
+  });
+
+  it.each([['success', 'workflow_passed'], ['failure', 'workflow_failed']])('queues a stable receipt for an authenticated %s workflow without interrupting reconciliation', async (conclusion, kind) => {
+    const insert = vi.fn().mockResolvedValue({ error: null });
+    mockFrom.mockReturnValueOnce({
+      select: mockSelect, eq: mockEq, filter: mockFilter, limit: mockLimit, maybeSingle: mockMaybeSingle,
+    }).mockReturnValueOnce({ insert });
+    const req = signedRequest({
+      repository: { full_name: 'jussray/founder-control-room' },
+      action: 'completed',
+      workflow_run: { id: 42, run_attempt: 1, name: 'CI', status: 'completed', conclusion,
+        head_sha: 'a'.repeat(40), head_branch: 'main', updated_at: '2026-11-24T12:00:00Z' },
+    }, 'workflow_run');
+    const res = makeResponse();
+    await handleGitHubWebhook(req, res as unknown as Response);
+    expect(insert).toHaveBeenCalledWith(expect.objectContaining({
+      project_id: 'project-123', event_type: 'founder_notification_intent',
+      metadata: expect.objectContaining({ delivery: 'queued', intent: expect.objectContaining({ kind, commitSha: 'a'.repeat(40) }) }),
+    }));
+    expect(mockEnqueueReconcile).toHaveBeenCalledTimes(3);
+    expect(mockEnqueueReconcile).toHaveBeenCalledWith(
+      {
+        projectId: 'project-123',
+        controller: 'WorkflowRunEvidenceController',
+        resourceId: '42',
+        reason: 'provider_event',
+        sourceEventId: 'event-123',
+      },
+      { availableAt: expect.any(String) },
+    );
+    expect(res.status).toHaveBeenCalledWith(200);
   });
 
   it('rejects invalid JSON only after the raw-body signature passes', async () => {
@@ -214,6 +349,7 @@ describe('GitHub webhook ingestion', () => {
     expect(res.json).toHaveBeenCalledWith({ error: 'Invalid JSON payload' });
     expect(mockFrom).not.toHaveBeenCalled();
     expect(mockPersistProviderEvent).not.toHaveBeenCalled();
+    expect(mockStoreBuildEvent).not.toHaveBeenCalled();
     expect(mockEnqueueReconcile).not.toHaveBeenCalled();
   });
 });
