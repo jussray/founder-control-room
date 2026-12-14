@@ -66,7 +66,8 @@ function collectObjects(value: unknown, allowTextResults: boolean): Record<strin
       continue;
     }
     const object = current as Record<string, unknown>;
-    if (object.type === "text" && typeof object.text === "string") {
+    if (typeof object.text === "string" && (object.type === "text" ||
+        (allowTextResults && Object.keys(object).length === 1))) {
       queue.push(object.text);
       continue;
     }
