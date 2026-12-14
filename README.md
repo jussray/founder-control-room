@@ -1,5 +1,7 @@
 # Founder Control Room
 
+> GitHub Models was retired on July 30, 2026. Its retained manual status workflow fails closed without provider calls; replacement provider access is not configured or verified. See [AI tooling boundaries](docs/AI_TOOLING.md).
+
 The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
 
 ## Worker optional-secret contract (candidate source)
@@ -1306,6 +1308,10 @@ Critical browser journeys use a separate protected production witness. Only desi
 ### Lovable external surface registry candidate (#829)
 
 Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
+
+### Source-only introductory paid month eligibility (#977)
+
+The $1 Juss & Co introductory paid-month policy is a sandbox-only classification guard. It does not activate live Stripe, schedule recurring payments, present checkout or place a charge. Juss Beautiful Hair and its separate merchant/payment identity remain excluded. Se’kret Bip, Bip Jr and Parent Bridge are also denied under this company policy, including when guardian consent is present; their separate merchant configuration is not verified by this change. Any real offer requires independent authorized adult account-owner review. The source module and tests provide no production payment proof.
 
 ## Trusted review-witness live ancestry (source reconciliation)
 
