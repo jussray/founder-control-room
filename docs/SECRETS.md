@@ -1,5 +1,9 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## Builds credential scope diagnostic (candidate)
+
+The read-only Builds credential-scope diagnostic rechecks the immutable dispatch SHA inside each credential-classification step (repository/organization and production environment). The GitHub ref lookup excludes the Builds token from its environment; stale or unreadable refs stop classification. This does not verify or replace a provider credential or authorize deployment.
+
 ## December 13, 2026 — Wrangler-safe optional feature inventory (candidate)
 
 Cloudflare Wrangler validates `[secrets].required` in `wrangler.worker.toml`, but rejects an active `[secrets].optional` key. This candidate keeps optional, name-only feature metadata as **commented TOML lines** (starting `# optional = [`). Repository-owned registry and var/secret collision checkers explicitly restore those comments for validation. They continue to treat every feature credential as optional and never read its value. Nothing here proves provider provisioning, a passing production deployment, or feature activation.
