@@ -118,9 +118,9 @@ N8N_FOUNDER_CONTENT_EXPECTED_RUNTIME_VERSION = "2.32.6"
 # production Worker, and the Worker's startup bindings
 # (src/worker/handler.ts REQUIRED_STRING_BINDINGS) are fully satisfied by
 # these secrets plus the [vars] above. The feature names under
-# [secrets].optional are NOT required to deploy or boot; each must be
+# Comment-only optional feature names are NOT a Wrangler secrets key; they must be
 # installed on the Worker before its named feature is activated, and the
-# feature stays dark until then.
+# feature stays dark until then. The project parsers recover these comments for safety checks.
 [secrets]
 required = [
   "SUPABASE_SERVICE_ROLE_KEY",
@@ -136,78 +136,79 @@ required = [
 # Feature secrets: required before enabling the named feature, not required
 # to deploy or boot. Install on the founder-control-room Worker first, then
 # move the name into [secrets].required in the feature's activation change.
-optional = [
-  "JBH_RECEIPT_INGEST_TOKEN",
-  # External code-use GitHub read-only discovery; never a boot requirement.
-  "MCP_GITHUB_TOKEN",
-  "FCR_FIRECRAWL_API_KEY",
-  "GITHUB_PRIVATE_KEY",
-  "FCR_REMOTE_MCP_READ_TOKEN",
-  "FCR_DISTRIBUTION_READ_TOKEN",
-  "FCR_GMAIL_EXPECTED_EMAIL",
-  "FCR_GMAIL_FROM_EMAIL",
-  "FCR_GMAIL_INBOX_LABEL_ID",
-  "FCR_GMAIL_INBOX_PROJECT_SLUG",
-  "FCR_GMAIL_ACCESS_TOKEN",
-  "FCR_GMAIL_REFRESH_TOKEN",
-  "FCR_GMAIL_CLIENT_ID",
-  "FCR_GMAIL_CLIENT_SECRET",
-  "FCR_GSC_OAUTH_JSON",
-  "FCR_EVIDENCE_GATEWAY_TOKEN",
-  # Provision only after founder-approved TruthWeaver runtime activation.
-  "TRUTHWEAVER_FCR_SERVICE_TOKEN",
-  # Dedicated read-only project grant for Truth Compass; never reuse the portfolio-wide token.
-  "FCR_TRUTH_COMPASS_READ_TOKEN",
-  # Dedicated read-only project grant for SolContinuity.
-  "FCR_SOLCONTINUITY_READ_TOKEN",
-  "FCR_SHOPIFY_WEBHOOK_SECRET",
-  "FCR_COMMERCE_HASH_SALT",
-  "JUSSPAY_RECEIPT_INGEST_KEY",
-  "FCR_CLOUDFLARE_MCP_READ_TOKEN",
-  # Isolated server-side read of the active production Worker deployment only.
-  "FCR_WORKER_DEPLOYMENT_READ_TOKEN",
-  "ANTHROPIC_API_KEY",
-  "PERPLEXITY_API_KEY",
-  "MODEL_API_KEY",
-  "ZAPIER_FOUNDER_SIGNAL_ENGINE_HOOK_URL",
-  "FOUNDER_REVIEW_EMAIL_INGRESS_SECRET",
-  "N8N_FOUNDER_CONTENT_WEBHOOK_URL",
-  "N8N_FOUNDER_CONTENT_BEARER_TOKEN",
-  "N8N_FOUNDER_CONTENT_EXPECTED_WORKFLOW_FINGERPRINT",
-  "N8N_FOUNDER_CONTENT_IDENTITY_HMAC_SECRET",
-
-  # Founder-only operations reads: optional; provision before activation.
-  "FCR_OPERATIONS_CALENDAR_ID",
-  "FCR_OPERATIONS_CALENDAR_OAUTH_JSON",
-  "FCR_OPERATIONS_CF_LOGS_DATASET",
-  "FCR_OPERATIONS_CF_LOGS_TOKEN",
-  "FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID",
-  "FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN",
-  "FCR_OPERATIONS_CLOUDFLARE_TOKEN",
-  "FCR_OPERATIONS_CLOUDFLARE_WORKERS",
-  "FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION",
-  "FCR_OPERATIONS_FACEBOOK_PAGE_ID",
-  "FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN",
-  "FCR_OPERATIONS_GA4_OAUTH_JSON",
-  "FCR_OPERATIONS_GA4_PROPERTY_ID",
-  "FCR_OPERATIONS_GITHUB_READ_TOKEN",
-  "FCR_OPERATIONS_GRANOLA_ENABLED",
-  "FCR_OPERATIONS_LINEAR_KEY",
-  "FCR_OPERATIONS_LINEAR_PROJECT_ID",
-  "FCR_OPERATIONS_LINEAR_USER_ID",
-  "FCR_OPERATIONS_MEETINGS_CALENDAR_ID",
-  "FCR_OPERATIONS_MEETINGS_ENABLED",
-  "FCR_OPERATIONS_MEETINGS_OAUTH_JSON",
-  "FCR_OPERATIONS_STRIPE_WITNESS_ENABLED",
-  "FCR_OPERATIONS_VERCEL_PROJECT_ID",
-  "FCR_OPERATIONS_VERCEL_TEAM_ID",
-  "FCR_OPERATIONS_VERCEL_TOKEN",
-  "FCR_OPERATIONS_YOUTUBE_CHANNEL_ID",
-  "FCR_OPERATIONS_YOUTUBE_OAUTH_JSON",
-  "GRANOLA_ALLOWED_FOLDER_ID",
-  "GRANOLA_API_KEY",
-  "GRANOLA_READ_ENABLED",
-]
+# The next block is name-only metadata, commented out for Wrangler schema validity.
+# optional = [
+#   "JBH_RECEIPT_INGEST_TOKEN",
+#   # External code-use GitHub read-only discovery; never a boot requirement.
+#   "MCP_GITHUB_TOKEN",
+#   "FCR_FIRECRAWL_API_KEY",
+#   "GITHUB_PRIVATE_KEY",
+#   "FCR_REMOTE_MCP_READ_TOKEN",
+#   "FCR_DISTRIBUTION_READ_TOKEN",
+#   "FCR_GMAIL_EXPECTED_EMAIL",
+#   "FCR_GMAIL_FROM_EMAIL",
+#   "FCR_GMAIL_INBOX_LABEL_ID",
+#   "FCR_GMAIL_INBOX_PROJECT_SLUG",
+#   "FCR_GMAIL_ACCESS_TOKEN",
+#   "FCR_GMAIL_REFRESH_TOKEN",
+#   "FCR_GMAIL_CLIENT_ID",
+#   "FCR_GMAIL_CLIENT_SECRET",
+#   "FCR_GSC_OAUTH_JSON",
+#   "FCR_EVIDENCE_GATEWAY_TOKEN",
+#   # Provision only after founder-approved TruthWeaver runtime activation.
+#   "TRUTHWEAVER_FCR_SERVICE_TOKEN",
+#   # Dedicated read-only project grant for Truth Compass; never reuse the portfolio-wide token.
+#   "FCR_TRUTH_COMPASS_READ_TOKEN",
+#   # Dedicated read-only project grant for SolContinuity.
+#   "FCR_SOLCONTINUITY_READ_TOKEN",
+#   "FCR_SHOPIFY_WEBHOOK_SECRET",
+#   "FCR_COMMERCE_HASH_SALT",
+#   "JUSSPAY_RECEIPT_INGEST_KEY",
+#   "FCR_CLOUDFLARE_MCP_READ_TOKEN",
+#   # Isolated server-side read of the active production Worker deployment only.
+#   "FCR_WORKER_DEPLOYMENT_READ_TOKEN",
+#   "ANTHROPIC_API_KEY",
+#   "PERPLEXITY_API_KEY",
+#   "MODEL_API_KEY",
+#   "ZAPIER_FOUNDER_SIGNAL_ENGINE_HOOK_URL",
+#   "FOUNDER_REVIEW_EMAIL_INGRESS_SECRET",
+#   "N8N_FOUNDER_CONTENT_WEBHOOK_URL",
+#   "N8N_FOUNDER_CONTENT_BEARER_TOKEN",
+#   "N8N_FOUNDER_CONTENT_EXPECTED_WORKFLOW_FINGERPRINT",
+#   "N8N_FOUNDER_CONTENT_IDENTITY_HMAC_SECRET",
+# 
+#   # Founder-only operations reads: optional; provision before activation.
+#   "FCR_OPERATIONS_CALENDAR_ID",
+#   "FCR_OPERATIONS_CALENDAR_OAUTH_JSON",
+#   "FCR_OPERATIONS_CF_LOGS_DATASET",
+#   "FCR_OPERATIONS_CF_LOGS_TOKEN",
+#   "FCR_OPERATIONS_CLOUDFLARE_ACCOUNT_ID",
+#   "FCR_OPERATIONS_CLOUDFLARE_ANALYTICS_TOKEN",
+#   "FCR_OPERATIONS_CLOUDFLARE_TOKEN",
+#   "FCR_OPERATIONS_CLOUDFLARE_WORKERS",
+#   "FCR_OPERATIONS_FACEBOOK_GRAPH_VERSION",
+#   "FCR_OPERATIONS_FACEBOOK_PAGE_ID",
+#   "FCR_OPERATIONS_FACEBOOK_PAGE_TOKEN",
+#   "FCR_OPERATIONS_GA4_OAUTH_JSON",
+#   "FCR_OPERATIONS_GA4_PROPERTY_ID",
+#   "FCR_OPERATIONS_GITHUB_READ_TOKEN",
+#   "FCR_OPERATIONS_GRANOLA_ENABLED",
+#   "FCR_OPERATIONS_LINEAR_KEY",
+#   "FCR_OPERATIONS_LINEAR_PROJECT_ID",
+#   "FCR_OPERATIONS_LINEAR_USER_ID",
+#   "FCR_OPERATIONS_MEETINGS_CALENDAR_ID",
+#   "FCR_OPERATIONS_MEETINGS_ENABLED",
+#   "FCR_OPERATIONS_MEETINGS_OAUTH_JSON",
+#   "FCR_OPERATIONS_STRIPE_WITNESS_ENABLED",
+#   "FCR_OPERATIONS_VERCEL_PROJECT_ID",
+#   "FCR_OPERATIONS_VERCEL_TEAM_ID",
+#   "FCR_OPERATIONS_VERCEL_TOKEN",
+#   "FCR_OPERATIONS_YOUTUBE_CHANNEL_ID",
+#   "FCR_OPERATIONS_YOUTUBE_OAUTH_JSON",
+#   "GRANOLA_ALLOWED_FOLDER_ID",
+#   "GRANOLA_API_KEY",
+#   "GRANOLA_READ_ENABLED",
+# ]
 
 # With the duplicate API Worker deleted, this Worker is also the sole owner of
 # the reconciliation schedule. Keeping the cron here prevents silent loss of

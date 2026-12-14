@@ -2430,6 +2430,33 @@
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
       ]
+    },
+    {
+      "path": "config/portfolio-commercial-architecture.json",
+      "claims": [
+        "`config/portfolio-commercial-architecture.json` must keep the introductory paid month a sandbox-only eligibility description, with no live checkout authorization and categorical exclusion of Juss Beautiful Hair physical products and payment accounts.",
+        "The company policy must deny separately governed family products; no family merchant verification is established."
+      ]
+    },
+    {
+      "path": "src/lib/introductoryPaidMonth.ts",
+      "claims": [
+        "`src/lib/introductoryPaidMonth.ts` must reject unverified product, payer or Stripe identities, prevent cross-brand or JBH account donation, and never authorize a live charge, checkout, recurring billing or merchant mutation.",
+        "The policy must deny Se’kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
+      ]
+    },
+    {
+      "path": "src/lib/__tests__/introductoryPaidMonth.test.ts",
+      "claims": [
+        "`src/lib/__tests__/introductoryPaidMonth.test.ts` must verify fail-closed offer eligibility and the JBH carve-out, without substituting unit tests for real Stripe receipts.",
+        "Regression cases must preserve the family merchant boundary and reject spoofed product identities."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must keep only the supported required secret registry as an active Wrangler configuration key; optional feature names must remain in the comment-only optional metadata block and be restored solely by repository validators through `scripts/worker-optional-secret-metadata.mjs`. Malformed metadata fails closed, duplicate names and required/optional overlap remain rejected, and optional names never become boot requirements or public values. Source metadata cannot prove provisioned secrets, provider authorization, or a deployed Worker."
+      ]
     }
   ]
 }
