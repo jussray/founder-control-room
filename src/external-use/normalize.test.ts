@@ -246,3 +246,15 @@ describe("external-use provider evidence boundaries", () => {
     expect(candidates.map(c => c.evidenceUrl)).toEqual(["https://example.org/listing"]);
   });
 });
+
+
+describe("untyped Exa text envelopes", () => {
+  const base = { project, source: "exa_mcp" as const, sourceTool: "web_search_exa", discoveryQuery: "external public reference" };
+  const text = "Title: Public reference\nURL: https://example.invalid/evidence\nSummary: References jussray/Sekret-Bip.";
+  it("extracts explicit results from a text-only provider envelope", () => {
+    expect(extractExternalUseCandidates({ ...base, result: { text } }).map(c => c.evidenceUrl)).toEqual(["https://example.invalid/evidence"]);
+  });
+  it("does not mine a search hit's prose for additional evidence URLs", () => {
+    expect(extractExternalUseCandidates({ ...base, result: { url: "https://example.invalid/original", text } }).map(c => c.evidenceUrl)).toEqual(["https://example.invalid/original"]);
+  });
+});
