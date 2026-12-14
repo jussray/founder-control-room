@@ -49,6 +49,9 @@ export function inspectSearchCoverage(result: unknown): Coverage {
         resultLists.some(items => typeof reportedTotal === "number" && reportedTotal > items.length)) {
       coverage.partial = true;
     }
+    if (typeof obj.text === "string" && Object.keys(obj).length === 1) {
+      pending.push({ value: obj.text, depth: depth + 1 });
+    }
     for (const key of ["structuredContent", "result", "data"]) {
       if (obj[key] && (typeof obj[key] === "object" || typeof obj[key] === "string")) pending.push({ value: obj[key], depth: depth + 1 });
     }
