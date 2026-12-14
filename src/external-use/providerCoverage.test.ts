@@ -210,3 +210,14 @@ describe("plain-text provider packet coverage", () => {
     expect(inspectSearchCoverage({ content: [{ type: "text", text: "x".repeat(1_000_001) }] }).partial).toBe(true);
   });
 });
+
+
+describe("untyped provider text envelopes", () => {
+  it("counts explicit result URLs in a plain text-only provider envelope", () => {
+    const text = Array.from({ length: 101 }, (_, i) => `Title: Result ${i}\nURL: https://example.invalid/${i}`).join("\n");
+    expect(inspectSearchCoverage({ text })).toEqual({ partial: true, error: false });
+  });
+  it("does not interpret an individual result's text as an envelope", () => {
+    expect(inspectSearchCoverage({ url: "https://example.invalid", text: '{"isError":true}' })).toEqual({ partial: false, error: false });
+  });
+});
