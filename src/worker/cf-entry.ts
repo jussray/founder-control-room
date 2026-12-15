@@ -33,6 +33,7 @@ import {
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
 import { makeSupabaseClient } from '../lib/supabaseClient.js';
 import { createScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
+import { workerMcpEnv } from './workerMcpEnv.js';
 
 export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
@@ -65,6 +66,7 @@ const composed = composeWorkerHandler(
       { enqueueDuePortfolioVerification },
       { runExternalUseHourlyCycle },
       { runPublicCoverageWatchCycle },
+      { McpHub },
       { runMondayPortfolioOrientationCycle },
       { publishCloudflareRuntimeSignal },
       { runAiProviderChangeWatchCycle },
@@ -78,6 +80,7 @@ const composed = composeWorkerHandler(
       import('../services/portfolioVerificationScheduler.js'),
       import('../external-use/service.js'),
       import('../external-use/publicCoverageService.js'),
+      import('../mcp/hub.js'),
       import('../services/mondayPortfolioOrientation.js'),
       import('./cloudflareRuntimeSignal.js'),
       import('../external-use/aiProviderChangeWatchService.js'),
@@ -107,8 +110,8 @@ const composed = composeWorkerHandler(
           founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
-          runPublicCoverageWatchCycle(),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
+          runPublicCoverageWatchCycle(new Date(), new McpHub(undefined, workerMcpEnv(env))),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           publishCloudflareRuntimeSignal(),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
