@@ -70,6 +70,7 @@ jobs:
       - name: Classify deploy-token shape without exposing secret material
         id: shape
         env:
+          GH_TOKEN: ${{ github.token }}
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           EXPECTED_MAIN_SHA: ${{ steps.command.outputs.expected_main_sha }}
           APPROVAL_REFERENCE: ${{ steps.command.outputs.approval_reference }}
@@ -77,6 +78,10 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          # Recheck the command lease at the credential-use boundary.
+          current_main="$(env -u CLOUDFLARE_API_TOKEN gh api "repos/${GITHUB_REPOSITORY}/git/ref/heads/main" --jq .object.sha)"
+          test "$current_main" = "$EXPECTED_MAIN_SHA"
+          unset GH_TOKEN
           node --input-type=module <<'NODE'
           import fs from 'node:fs/promises';
 
@@ -98,7 +103,8 @@ jobs:
           const hasBearerPrefix = /^Bearer\s+/i.test(token);
           const hasWhitespace = /\s/.test(token);
           const hasLeadingOrTrailingWhitespace = token !== token.trim();
-          const hasNonAscii = /[^\x20-\x7E]/.test(token);
+          const hasNonAscii = /[^\x00-\x7F]/.test(token);
+          const hasAsciiControl = /[\x00-\x1F\x7F]/.test(token);
           const hasWrappingQuote = /^(?:"(?:.|\n)*"|'(?:.|\n)*')$/.test(token);
           const looksLikeAssignment = /^[A-Za-z_][A-Za-z0-9_]*=/.test(token);
           const headerSafe =
@@ -106,6 +112,7 @@ jobs:
             !hasBearerPrefix &&
             !hasWhitespace &&
             !hasNonAscii &&
+            !hasAsciiControl &&
             !hasWrappingQuote &&
             !looksLikeAssignment;
 
@@ -121,12 +128,14 @@ jobs:
             hasWhitespace,
             hasLeadingOrTrailingWhitespace,
             hasNonAscii,
+            hasAsciiControl,
             hasWrappingQuote,
             looksLikeAssignment,
             headerSafe,
             providerAuthenticationAttempted: false,
             providerMutationAttempted: false,
-            repositoryCodeExecutedWithSecret: false,
+            repositoryCodeExecutedWithSecret: true,
+            checkedOutRepositoryCodeExecutedWithSecret: false,
             secretMaterialLogged: false,
             reconstructableSecretMetadataLogged: false,
           };
@@ -144,12 +153,14 @@ jobs:
           console.log(`has_whitespace=${hasWhitespace}`);
           console.log(`has_leading_or_trailing_whitespace=${hasLeadingOrTrailingWhitespace}`);
           console.log(`has_non_ascii=${hasNonAscii}`);
+          console.log(`has_ascii_control=${hasAsciiControl}`);
           console.log(`has_wrapping_quote=${hasWrappingQuote}`);
           console.log(`looks_like_assignment=${looksLikeAssignment}`);
           console.log(`header_safe=${headerSafe}`);
           console.log('provider_authentication_attempted=false');
           console.log('provider_mutation_attempted=false');
-          console.log('repository_code_executed_with_secret=false');
+          console.log('repository_code_executed_with_secret=true');
+          console.log('checked_out_repository_code_executed_with_secret=false');
 
           if (!headerSafe) process.exitCode = 1;
           NODE
