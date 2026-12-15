@@ -17,6 +17,8 @@ on:
       - 'src/worker/handler.ts'
       - 'src/worker/cf-entry.ts'
       - 'wrangler.worker.toml'
+      - 'scripts/worker-feature-binding-owners.mjs'
+      - 'tests/worker-feature-binding-owners.test.mjs'
       - 'scripts/verify-buffer-control-plugin.mjs'
       - '.github/workflows/buffer-provider-contract.yml'
   pull_request:
@@ -45,6 +47,8 @@ on:
       - 'src/worker/handler.ts'
       - 'src/worker/cf-entry.ts'
       - 'wrangler.worker.toml'
+      - 'scripts/worker-feature-binding-owners.mjs'
+      - 'tests/worker-feature-binding-owners.test.mjs'
       - 'test/ai-company-parity.test.ts'
       - 'tools/zapier/buffer-attack-ten.cjs'
       - 'tools/zapier/buffer-content-firewall.cjs'
