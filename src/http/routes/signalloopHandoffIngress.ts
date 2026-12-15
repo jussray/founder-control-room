@@ -190,6 +190,8 @@ export function createSignalLoopHandoffIngressHandler(
         platform: handoff.channel,
         accountId: 'unassigned',
         contentField: capability.contentField,
+        // Conservative review-only bound; destination capability must still be independently checked.
+        platformCharacterLimit: handoff.channel === 'bluesky' ? 300 : capability.safeCharacterLimit,
         text: handoff.text,
         traction: 'unknown: no verified audience outcomes',
         governanceAdvantage: 'source-bound review candidate only',
