@@ -91,7 +91,7 @@ describe('GET /dashboard/signalloop-review-inbox', () => {
     expect(supabaseMock.from).not.toHaveBeenCalledWith('content_queue');
   });
 
-  it('reads only unassigned SignalLoop review drafts and marks them non-authorizing', async () => {
+  it('reads only SignalLoop review drafts and marks them non-authorizing', async () => {
     authSuccess();
     const item = { id: 'signalloop-example', platform: 'linkedin', caption: 'Review draft', status: 'DRAFT', status_note: 'Independent review required', updated_at: '2026-12-15T00:00:00Z' };
     const limit = vi.fn().mockResolvedValue({ data: [item], error: null });
