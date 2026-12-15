@@ -52,6 +52,7 @@ import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js
 import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
+import { createSignalLoopHandoffIngressHandler } from './routes/signalloopHandoffIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
@@ -178,6 +179,8 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
+  /** Dedicated server-only credential for review-only SignalLoop intake. */
+  signalLoopHandoffIngressToken?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
@@ -268,6 +271,19 @@ export function createServer(options: CreateServerOptions = {}) {
     rateLimitGeneral,
     express.raw({ type: 'application/json', limit: '16kb' }),
     handleFounderSignalReviewEmailIngest,
+  );
+  app.post(
+    '/ingest/signalloop-handoffs',
+    rateLimit({
+      windowMs: 60 * 1_000,
+      limit: 30,
+      standardHeaders: true,
+      legacyHeaders: false,
+      message: { error: 'Rate limit exceeded.' },
+    }),
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '16kb' }),
+    createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
   );
   app.post(
     '/ingest/jira-work-automation',

@@ -451,3 +451,8 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 ### FCR active Worker proof
 
 FCR deployment proof uses a dedicated optional read-only Worker credential; it never uses the Git Builds audit credential or a deployment write token. Read access must include the production custom domain, the Worker deployment list and the active version detail. A provider denial or an untagged version remains unverified and cannot clear Gate 0.
+
+
+## SignalLoop ingress secret boundary
+
+`SIGNAL_LOOP_FCR_INGRESS_TOKEN` is an optional server-held secret for the FCR review-only SignalLoop intake. It belongs in the Worker secret registry, never in `[vars]`, and must not be reused as `FOUNDER_SIGNAL_ENGINE_MCP_TOKEN`. The Cloudflare Worker entry point passes this optional binding explicitly into the Express route; it is not read from `process.env`. When absent, the route returns a closed configuration response and the SignalLoop UI does not expose its handoff action. The ingress stores only an unassigned `DRAFT`; it does not grant Buffer, scheduling, publishing, merge, or deployment authority. A source declaration is not proof of a deployed secret or live request/receipt.

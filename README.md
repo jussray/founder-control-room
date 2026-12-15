@@ -1320,3 +1320,8 @@ The $1 Juss & Co introductory paid-month policy is a sandbox-only classification
 ## Trusted review-witness live ancestry (source reconciliation)
 
 The founder-only trusted-review command must bind the requested SHA to provider-observed live `main` and reject a candidate whose GitHub compare result is behind that live base or whose merge-base is not exactly live `main`. The PR base SHA remains diagnostic evidence, not authorization. This check grants no merge, deployment, or privileged execution authority; exact-head CI and founder-final review remain separate gates.
+
+
+## SignalLoop review-only intake
+
+FCR accepts the SignalLoop `signalloop/fcr-buffer-review-handoff@v1` envelope only through the dedicated `SIGNAL_LOOP_FCR_INGRESS_TOKEN` Worker secret. The token is optional and is never a boot requirement or a replacement for the FSE MCP credential. The ingress independently verifies a founder-owned public GitHub commit, applies FCR's own text/channel checks, and stores an unassigned `DRAFT` in `content_queue`. The row has no provider account or approval. It does not create a Buffer draft, schedule, or publish. Account assignment and a fresh FCR founder approval remain separate gates. Source configuration and passing tests do not prove the optional secret is installed or the deployed Worker route is active.

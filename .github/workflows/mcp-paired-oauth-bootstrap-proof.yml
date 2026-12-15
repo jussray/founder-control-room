@@ -14,6 +14,8 @@ on:
       - 'src/mcp/pairedSupabaseOAuth.ts'
       - 'src/mcp/pairedSupabaseOAuth.test.ts'
       - 'wrangler.worker.toml'
+      - 'scripts/worker-feature-binding-owners.mjs'
+      - 'tests/worker-feature-binding-owners.test.mjs'
       - 'e2e/mcp-paired-oauth-bootstrap-proof.mjs'
       - '.github/workflows/mcp-paired-oauth-bootstrap-proof.yml'
   pull_request:
@@ -29,6 +31,8 @@ on:
       - 'src/mcp/pairedSupabaseOAuth.ts'
       - 'src/mcp/pairedSupabaseOAuth.test.ts'
       - 'wrangler.worker.toml'
+      - 'scripts/worker-feature-binding-owners.mjs'
+      - 'tests/worker-feature-binding-owners.test.mjs'
       - 'e2e/mcp-paired-oauth-bootstrap-proof.mjs'
       - '.github/workflows/mcp-paired-oauth-bootstrap-proof.yml'
 

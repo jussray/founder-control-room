@@ -198,6 +198,11 @@ function startServer(mode) {
       '/authority-levels': { levels: FIXTURE.levels },
       '/promptos': { templates: FIXTURE.templates },
     };
+    if (path === '/dashboard/signalloop-review-inbox') {
+      return mode === 'signed-out'
+        ? json(res, 401, { error: 'No founder session' })
+        : json(res, 200, { schema: 'fcr/signalloop-review-inbox@1', publication: 'not-authorized', items: [] });
+    }
     if (path === '/version') return json(res, 200, { gitSha: 'c'.repeat(40), service: 'fixture' });
     if (path === '/l99/status') {
       return mode === 'l99-down' ? json(res, 503, { error: 'L99 status unavailable' }) : json(res, 200, FIXTURE.l99);

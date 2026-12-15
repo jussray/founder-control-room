@@ -408,3 +408,8 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 ### FCR active Worker proof
 
 The FCR launch tracker can read the active production Worker through the optional server-only `FCR_WORKER_DEPLOYMENT_READ_TOKEN`. Scope it to read the canonical account and Worker verification endpoints only; do not reuse the Builds or release-deploy token. Keep public API and browser verification separate. Missing access leaves this tracker signal unknown; it is not a deployment prerequisite or authority.
+
+
+## Optional SignalLoop review intake
+
+The `founder-control-room` Worker may carry `SIGNAL_LOOP_FCR_INGRESS_TOKEN` as an optional feature secret. Keep it in `wrangler.worker.toml [secrets].optional`, outside `[vars]` and `[secrets].required`. `src/worker/cf-entry.ts` passes the binding explicitly to the Express server. Missing configuration must keep the endpoint dark without affecting Worker boot. Provision the same random 32+ character value in SignalLoop as `FCR_HANDOFF_TOKEN`; do not reuse the FSE MCP token. The route verifies exact public source evidence and writes only an unassigned FCR `DRAFT`. It never calls Buffer or grants publication authority. Deployment, secret presence, and successful runtime receipt require separate proof.
