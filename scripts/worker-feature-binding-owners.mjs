@@ -9,6 +9,9 @@ export const FEATURE_BINDING_OWNERS = Object.freeze({
   "jbh": [
     "JBH_RECEIPT_INGEST_TOKEN"
   ],
+  "signalloop_review": [
+    "SIGNAL_LOOP_FCR_INGRESS_TOKEN"
+  ],
   "github": [
     "MCP_GITHUB_TOKEN",
     "GITHUB_PRIVATE_KEY",
