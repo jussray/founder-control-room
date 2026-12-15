@@ -24,6 +24,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(buildScript).toContain("'control-room/friend-intake.html'");
     expect(buildScript).toContain("'control-room/friend-intake.js'");
     expect(buildScript).toContain("'control-room/friend-intake.css'");
+    expect(buildScript).toContain("'control-room/friend.html'");
+    expect(buildScript).toContain("'control-room/friend.js'");
+    expect(buildScript).toContain("'control-room/friend.css'");
     expect(buildScript).toContain("'portable-founder-console/index.html'");
   });
 
@@ -36,8 +39,12 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(landing).toContain('data-fcr-visual="approved-mockup-v3"');
     expect(landing).toContain('<div class="wrap" id="top">');
     expect((landing.match(/<main>/g) ?? [])).toHaveLength(1);
-    expect(landing).toContain('id="community-f" aria-labelledby="founder-community-title"');
-    expect(landing).toContain('<h3 id="founder-community-title">Founder Community</h3>');
+    expect(landing).not.toContain('id="community-f"');
+    expect(landing).not.toContain('Messages &amp; Integrations');
+    expect(landing).not.toMatch(/>Messages<\/a>/);
+    expect(landing).not.toContain('aria-label="Founder metrics"');
+    expect(read('public/control-room/five-screen-shell.js')).toContain('data-private-messages');
+    expect(read('public/control-room/five-screen-shell.js')).toContain('/dashboard/signalloop-review-inbox');
     expect(landing).toContain('<script src="/fcr-public-tabs.js" defer></script>');
     // CSP remains strict: no inline script tags, including JSON-LD.
     expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
@@ -61,8 +68,8 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(landing).toContain('Private projects are not listed on this public page');
     expect(landing).not.toContain('<strong>Chief AI Prompt Machine</strong>');
     expect(landing).not.toContain('<strong>StoryEngine</strong>');
-    expect(landing).toContain('Sign in to view');
-    expect(landing).toContain('Live reads only');
+    expect(landing).not.toContain('Sign in to view');
+    expect(landing).not.toContain('Live reads only');
     expect(app).toContain('src="/control-room/opaque-session-bootstrap.js"');
     expect(app).not.toContain('src="/control-room/app.js"');
     expect(bootstrap).toContain("await import('/control-room/app.js')");
@@ -93,6 +100,7 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('href="/control-room/friend-intake.html"');
     expect(app).toContain('Friend Intake · mirror + one move');
     expect(stackRouter).toContain("refreshFriendIntakeAvailability");
+    expect(stackRouter).toContain('syncFriendEntryVisibility(authenticated)');
 
     expect(stackRouter).toContain("const PENDING_TAB_KEY = 'fcr_pending_tab'");
     expect(stackRouter).toContain("'terminal'");

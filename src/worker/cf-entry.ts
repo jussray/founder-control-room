@@ -31,6 +31,7 @@ import {
   type ControlRoomWorkerEnv,
 } from './handler.js';
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
+import { workerMcpEnv } from './workerMcpEnv.js';
 
 export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
@@ -43,7 +44,7 @@ app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
 app.use(createExpressApp({
   chiefAiBinding: env.CHIEF_AI,
-  signalLoopHandoffIngressToken: env.SIGNAL_LOOP_FCR_INGRESS_TOKEN,
+  signalLoopHandoffIngressToken: (env as unknown as ControlRoomWorkerEnv).SIGNAL_LOOP_FCR_INGRESS_TOKEN,
 }));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
@@ -56,6 +57,7 @@ const composed = composeWorkerHandler(
       { enqueueDuePortfolioVerification },
       { runExternalUseHourlyCycle },
       { runPublicCoverageWatchCycle },
+      { McpHub },
       { runMondayPortfolioOrientationCycle },
       { publishCloudflareRuntimeSignal },
       { runAiProviderChangeWatchCycle },
@@ -69,6 +71,7 @@ const composed = composeWorkerHandler(
       import('../services/portfolioVerificationScheduler.js'),
       import('../external-use/service.js'),
       import('../external-use/publicCoverageService.js'),
+      import('../mcp/hub.js'),
       import('../services/mondayPortfolioOrientation.js'),
       import('./cloudflareRuntimeSignal.js'),
       import('../external-use/aiProviderChangeWatchService.js'),
@@ -81,7 +84,11 @@ const composed = composeWorkerHandler(
 
     return {
       runReconcilerCycle: async () => {
-        await enqueueDuePortfolioVerification();
+        try {
+          await enqueueDuePortfolioVerification();
+        } catch (reason) {
+          assertScheduledTaskResults([{ name: 'portfolio-verification-enqueue', result: { status: 'rejected', reason } }]);
+        }
         const [
           reconcilerResult,
           externalUseResult,
@@ -94,8 +101,8 @@ const composed = composeWorkerHandler(
           founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
-          runPublicCoverageWatchCycle(),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
+          runPublicCoverageWatchCycle(new Date(), new McpHub(undefined, workerMcpEnv(env))),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           publishCloudflareRuntimeSignal(),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),

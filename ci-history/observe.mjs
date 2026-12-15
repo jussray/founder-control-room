@@ -29,7 +29,9 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
   });
   return {contract:'juss/ci-history-observation@v1',head:expectedHead,coverage:issues.length?'INCOMPLETE':'OBSERVED_SCOPE_ONLY',gaps:[...new Set(issues)],commits:byCommit,historicalNonSuccess:observations.filter(x=>x.status==='completed'&&x.conclusion!=='success'),authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
 }
-export async function collectHistory({repo,pr,head,get,maxRequests=160,maxCommits=100}) {
+// Support long-lived PRs across multiple commit pages, with bounded provider reads.
+// Exhausted budgets still yield incomplete evidence and never authorize release.
+export async function collectHistory({repo,pr,head,get,maxRequests=600,maxCommits=250}) {
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!Number.isSafeInteger(pr)||pr<1||!/^[a-f0-9]{40}$/.test(head))throw new Error('invalid_observation_scope');
   let calls=0;
   const gaps=[],runs=[],prefix=`/repos/${repo}`;

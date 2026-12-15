@@ -1,5 +1,15 @@
 # Founder Control Room Global AI Contract
 
+## Mandatory founder Sauce Guard (all contributors and agents)
+
+**Always read and apply the canonical founder-owned skill** `jussray/founder-control-room/.agents/skills/sauce-guard/SKILL.md` before any externally visible update, publication, outreach, progress claim, shared screenshot, link, evidence summary, or outgoing content derived from internal product work. This repository owns the skill; keep its source canonical. All humans, coding agents, reviewers, and automated contributors inherit this rule, including delegated subagents.
+
+**Public egress:** verify proof for CURRENT claims; mark historical evidence accurately; hold STALE / UNKNOWN assertions; omit proprietary prompts, internal mechanics, unapproved metrics, private user/teen/customer data, secrets, raw diffs, and provider payloads. **Current You** must approve the exact executable copy; FCR revalidates and **provider readback** is required before claiming it was published. Missing skill, approval, or evidence means HOLD.
+
+**Log egress:** use fixed uppercase event codes rather than untrusted exception messages, user IDs, credentials, raw response bodies or payloads at logger sinks. `scripts/verify-sauce-guard-egress.mjs` rejects newly added dynamic logs in CI. This changed-line scanner does not certify all inherited logs or replace Sauce Guard publication approval; do not bypass either gate to turn CI green.
+
+Use the fixed Ubuntu 22.04 image for the eleven Git bootstrap jobs in `.github/workflows/ci.yml`. Runner selection does not change evidence authority: only the completed exact-head checks count.
+
 ## Merge-group exact-candidate proof boundary
 
 For a GitHub `merge_group` `checks_requested` run, the canonical `.github/workflows/ci.yml` must check out and verify `github.event.merge_group.head_sha`, not reuse the ordinary pull-request head as queue proof. Its Documentation Truth, Test Discovery, and Migration Lint jobs must use `github.event.merge_group.base_sha` for the reviewed range and keep their SHA/ancestry fail-closed checks; ordinary PR events continue to resolve the live target and push events continue to use push-before. Agents must require live provider evidence that Required Gate and Playwright ran on the combined queue candidate with the correct required-check identities before claiming merge readiness. Workflow source, an auto-merge selection, or a green predecessor cannot authorize merge, deployment, or production status.
@@ -355,6 +365,8 @@ The load-bearing FCR `Test` job must prove that every Vitest test discovered by 
 
 The execution report is evidence only. It does not grant founder approval, merge, deploy, database, billing, publication, secret, or provider-mutation authority. Base/head movement expires the report for readiness claims and requires fresh exact-head execution.
 
+Treat the Launch72 temporary preflight as exact-SHA evidence only. Preserve native founder and deployment approvals, and do not enable enforcement against rules that require post-deployment or PR-only checks to pass on main first.
+
 ## Launch72 signed receipt handling
 
 Treat Launch72 signed receipts as authenticated envelopes, never as self-proving provider truth. Accept only the reviewed repository, exact candidate SHA, allowed receipt kind, bounded freshness, and `release_authorized:false` payload under a separately provisioned trusted public key. Preserve `promotionAuthorized:false` and `providerEvidenceIndependentlyVerified:false`; then independently observe the applicable GitHub, provider/runtime, review, and founder-authority gates before any promotion claim or mutation.
@@ -364,3 +376,16 @@ Repository-verification repair missions bind the authenticated, proof-gated sand
 ### Required last-known canon regression
 
 Agents must preserve the `Verify last-known canon reducer on exact head` step in the load-bearing `Test` job of `.github/workflows/ci.yml`. Execute `node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs` on the exact candidate; failure blocks Required Gate. Keep historical last-known evidence separate from fresh live evidence. Never use the historical reducer or a predecessor pass to authorize a current merge, deployment, payment or provider action.
+
+
+## FCR merge-time external peer freshness
+
+FCR's merge execution consumer must treat a moving external StoryEngine peer as a time-of-check/time-of-use invalidation. Read the exact reviewed FCR candidate's `.github/workflows/playwright.yml`, require one nonzero full SHA and canonical `refs/heads/main`, resolve the registered `jussray/StoryEngine` repository through its configured provider immediately before integration, and fail closed on missing identity, ambiguous pin, alternate ref, failed lookup, or peer mismatch. After the remote peer read, re-read both reviewed FCR base and head before `provider.integrate(...)`. A peer pin selects an evidence subject only; it never carries predecessor browser proof or grants merge, deploy, provider, secret, or production authority.
+
+## Asset Continuity — candidate structural gate
+
+For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/ASSET_CONTINUITY_GLOBAL_V1.md`. Record approved source authority, manifest, graphic continuity result, rollback and next gate. The exact-head Quality Gate Guarded Terminal and AI Skill Contracts job includes `npm run verify:asset-continuity` alongside existing checks. This verifies classification and manifest/contract structure, not artistic fidelity, rendered assets, deployment or merge readiness. Founder-approved source assets must not be replaced with generic substitutes; missing evidence remains blocked. Existing review and founder-final boundaries remain unchanged.
+
+### Gate 0 exact-base provider authority
+
+Before claiming a pull request or merge-group candidate satisfies Required Gate, verify the exact live-main Gate 0 Cloudflare Worker Git Authority Audit run and its matching current-attempt receipt. Do not reuse historical receipts after base movement, treat push-event skips as provider evidence, or infer merge/deploy permission from a diagnostic pass.

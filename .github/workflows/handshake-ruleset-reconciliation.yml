@@ -8,6 +8,8 @@ on:
       - 'scripts/reconcile-handshake-rulesets.test.mjs'
       - '.github/workflows/handshake-ruleset-reconciliation.yml'
       - 'docs/governance/HANDSHAKE_RULESET_RECONCILIATION.md'
+  issue_comment:
+    types: [created]
   workflow_dispatch:
     inputs:
       target_repository:
@@ -49,6 +51,7 @@ permissions:
 
 jobs:
   source-contract:
+    if: github.event_name != 'issue_comment'
     name: Check immutable status/review/deployment reconciliation contract
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -66,6 +69,53 @@ jobs:
         run: |
           node --check scripts/reconcile-handshake-rulesets.mjs
           node --test scripts/reconcile-handshake-rulesets.test.mjs
+
+  dispatch-founder-preview:
+    name: Dispatch founder-bound read-only ruleset preview
+    if: >-
+      github.event_name == 'issue_comment' &&
+      github.repository == 'jussray/founder-control-room' &&
+      github.ref == 'refs/heads/main' &&
+      github.event.issue.number == 418 &&
+      !github.event.issue.pull_request &&
+      github.event.comment.user.id == 286642846 &&
+      github.event.comment.user.login == 'jussray' &&
+      startsWith(github.event.comment.body, '/ruleset-preview ')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pull-requests: read
+      actions: write
+    concurrency:
+      group: fcr-ruleset-preview-command
+      cancel-in-progress: false
+    steps:
+      - name: Check out trusted default-branch command parser
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify founder command and dispatch existing preview
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f "$GITHUB_EVENT_PATH"
+          node scripts/reconcile-handshake-rulesets.mjs --dispatch-preview-command --checkout-sha "$(git rev-parse HEAD)" > "$RUNNER_TEMP/ruleset-preview-dispatch.json"
+          {
+            echo '## FCR ruleset preview dispatched'
+            echo
+            echo '```json'
+            cat "$RUNNER_TEMP/ruleset-preview-dispatch.json"
+            echo '```'
+            echo '- Preview only; no ruleset mutation, merge or deployment authorized.'
+          } >> "$GITHUB_STEP_SUMMARY"
 
   founder-authorized-provider-reconciliation:
     name: Preview or apply founder-bound GitHub ruleset patch

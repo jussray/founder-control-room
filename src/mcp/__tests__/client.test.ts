@@ -137,8 +137,8 @@ function definition(): McpServerDefinition {
   };
 }
 
-function client(): McpHttpClient {
-  return new McpHttpClient(definition(), {
+function client(id = "test"): McpHttpClient {
+  return new McpHttpClient({ ...definition(), id }, {
     NODE_ENV: "test",
     MCP_TEST_URL: endpoint,
     MCP_REQUEST_TIMEOUT_MS: "5000",
@@ -181,5 +181,17 @@ describe("MCP tool-level result status", () => {
     await expect(client().callTool("search_success", {})).resolves.toEqual({
       isError: false, content: [{ type: "text", text: "ok" }],
     });
+  });
+});
+
+describe("Exa tool failure boundary", () => {
+  it("rejects HTTP 200 tool errors without forwarding provider details", async () => {
+    await expect(client("exa").callTool("search_failure", {}))
+      .rejects.toThrow(/^MCP exa tool reported error$/);
+  });
+
+  it("preserves successful Exa results", async () => {
+    await expect(client("exa").callTool("search_code", {}))
+      .resolves.toEqual({ content: [{ type: "text", text: "ok" }] });
   });
 });

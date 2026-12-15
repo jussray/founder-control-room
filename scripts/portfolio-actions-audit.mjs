@@ -128,6 +128,101 @@ function reconcileRepairHistory(document, prior, binding) {
   return info;
 }
 
+// Validate the provider's full installation census, not just the last page length.
+// IDs stay in this read-only process; private IDs never enter the receipt.
+export async function readInstallationInventory(api, maxPages = MAX_PAGES) {
+  const repos = [];
+  const seen = new Set();
+  let total = null;
+  for (let page = 1; page <= maxPages; page++) {
+    const data = await api('/installation/repositories?per_page=100&page=' + page);
+    if (!Array.isArray(data?.repositories) || data.repositories.length > 100 ||
+        !Number.isSafeInteger(data.total_count) || data.total_count < 0) {
+      throw new Error('INVALID_INSTALLATION_REPOSITORY_LIST');
+    }
+    if (total !== null && total !== data.total_count) {
+      throw new Error('INSTALLATION_REPOSITORY_COUNT_CHANGED');
+    }
+    total = data.total_count;
+    for (const repo of data.repositories) {
+      if (!Number.isSafeInteger(repo?.id) || repo.id < 1 || seen.has(repo.id) ||
+          typeof repo.private !== 'boolean' || typeof repo.archived !== 'boolean' ||
+          typeof repo.full_name !== 'string' || !/^jussray\/[-\w.]+$/i.test(repo.full_name)) {
+        throw new Error('INVALID_INSTALLATION_REPOSITORY_IDENTITY');
+      }
+      seen.add(repo.id);
+      repos.push(repo);
+    }
+    if (repos.length > total) throw new Error('INSTALLATION_REPOSITORY_COUNT_CHANGED');
+    if (repos.length === total) return { repos, total };
+    if (data.repositories.length < 100) break;
+  }
+  throw new Error('INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE');
+}
+
+export function installationCoverageReason(selection, accessible, expectedMinimum) {
+  if (selection === 'selected') return 'INSTALLATION_SELECTED_REPOSITORIES_ONLY';
+  if (selection !== 'all') return 'INSTALLATION_SELECTION_UNVERIFIED';
+  if (accessible < expectedMinimum) return 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY';
+  return null;
+}
+
+// Compare only complete, bound installation observations. Never export private identities.
+export function buildInventoryAwareness(current, previous, priorVerified) {
+  const complete = (receipt) => receipt?.discoveryComplete === true &&
+    Array.isArray(receipt.items) &&
+    Number.isSafeInteger(receipt.installationRepositories) &&
+    receipt.items.length === receipt.installationRepositories &&
+    receipt.items.every(item => item && ['public', 'private'].includes(item.visibility));
+  const counts = receipt => ({
+    total: receipt.items.length,
+    public: receipt.items.filter(item => item.visibility === 'public').length,
+    private: receipt.items.filter(item => item.visibility === 'private').length,
+    archived: receipt.items.filter(item => item.archived === true).length,
+  });
+  const report = {
+    contract: 'fcr/repository-awareness@v1',
+    status: 'INCOMPLETE',
+    current: null,
+    prior: null,
+    newPublicCandidates: [],
+    missingPublicSourceCount: 0,
+    privateCountDelta: null,
+    privateIdentityChanges: 'NOT_EXPORTED',
+    authorizesPublication: false,
+    authorizesExecution: false,
+  };
+  if (!complete(current)) return report;
+  report.current = counts(current);
+  report.status = 'BASELINE_UNAVAILABLE';
+  if (!priorVerified || !complete(previous)) return report;
+  report.prior = counts(previous);
+  report.status = 'COMPARED';
+  report.privateCountDelta = report.current.private - report.prior.private;
+  const publicRows = receipt => receipt.items.filter(item =>
+    item.visibility === 'public' && !item.archived &&
+    /^jussray\/[-\w.]+$/i.test(item.repository || '') &&
+    item.repository.toLowerCase() !== 'jussray/jbh-private');
+  const before = publicRows(previous);
+  const after = publicRows(current);
+  const matches = (a, b) => Number.isSafeInteger(a.repositoryId) &&
+    Number.isSafeInteger(b.repositoryId) ? a.repositoryId === b.repositoryId
+    : a.repository.toLowerCase() === b.repository.toLowerCase();
+  report.newPublicCandidates = after.filter(item => !before.some(old => matches(item, old)))
+    .map(item => item.repository).sort();
+  // A previously public source may now be private. Do not repeat its identity.
+  report.missingPublicSourceCount = before.filter(item => !after.some(next => matches(item, next))).length;
+  return report;
+}
+
+export function blockedAuditReason(env = {}) {
+  const trust = env.PORTFOLIO_AUDIT_TRUST_OUTCOME;
+  const mint = env.PORTFOLIO_AUDIT_MINT_OUTCOME;
+  if (trust === 'failure') return 'PORTFOLIO_AUDIT_TRUSTED_MAIN_NOT_VERIFIED';
+  if (trust === 'success' && mint === 'failure') return 'PORTFOLIO_AUDIT_TOKEN_MINT_FAILED';
+  return 'AUDIT_DID_NOT_PRODUCE_RECEIPT';
+}
+
 // This is a resumable observation proposal, never an execution or approval queue.
 // Run identities are sanitized environment declarations, not provider readback.
 export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
@@ -158,7 +253,7 @@ export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
   }
   if (state === 'BLOCKED') {
     const rateBlocked = reason === 'GITHUB_READ_RATE_LIMITED';
-    const accessBlocked = /^(PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED|GITHUB_READ_STATUS_(401|403))$/.test(reason || '');
+    const accessBlocked = /^(PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED|PORTFOLIO_AUDIT_TOKEN_MINT_FAILED|GITHUB_READ_STATUS_(401|403))$/.test(reason || '');
     propose({ scope: 'installation' }, 'BLOCKED', rateBlocked
       ? [0, 'REOBSERVE_AFTER_RATE_LIMIT', 'Respect the provider cooldown and retry the read-only audit only after quota recovery.']
       : accessBlocked
@@ -414,6 +509,60 @@ async function rateLimitRegression() {
 
 async function selfTest() {
   await rateLimitRegression();
+  assert.equal(installationCoverageReason('selected', 100, 62), 'INSTALLATION_SELECTED_REPOSITORIES_ONLY');
+  assert.equal(installationCoverageReason('unknown', 62, 62), 'INSTALLATION_SELECTION_UNVERIFIED');
+  assert.equal(installationCoverageReason('all', 61, 62), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 62, 62), null);
+  const inventoryRow = (id, extra = {}) => ({
+    id, full_name: 'jussray/repo-' + id, private: id % 2 === 0, archived: false, ...extra
+  });
+  const firstPage = Array.from({ length: 100 }, (_, i) => inventoryRow(i + 1));
+  const fullInventory = await readInstallationInventory(async path => ({
+    total_count: 101,
+    repositories: path.endsWith('page=1') ? firstPage : [inventoryRow(101)],
+  }));
+  assert.equal(fullInventory.total, 101);
+  assert.equal(fullInventory.repos.length, 101);
+  await assert.rejects(readInstallationInventory(async () => ({
+    total_count: 61, repositories: [inventoryRow(1)]
+  })), /INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE/);
+  await assert.rejects(readInstallationInventory(async path => ({
+    total_count: path.endsWith('page=1') ? 101 : 102,
+    repositories: path.endsWith('page=1') ? firstPage : [inventoryRow(101)],
+  })), /INSTALLATION_REPOSITORY_COUNT_CHANGED/);
+  await assert.rejects(readInstallationInventory(async () => ({
+    total_count: 2, repositories: [inventoryRow(1), inventoryRow(1)]
+  })), /INVALID_INSTALLATION_REPOSITORY_IDENTITY/);
+  await assert.rejects(readInstallationInventory(async () => ({
+    total_count: 1, repositories: [inventoryRow(1, { full_name: 'other/repo' })]
+  })), /INVALID_INSTALLATION_REPOSITORY_IDENTITY/);
+  const observedInventory = { discoveryComplete: true, installationRepositories: 3, items: [
+    { repository: 'jussray/known', visibility: 'public', archived: false, repositoryId: 1 },
+    { repository: 'jussray/new', visibility: 'public', archived: false, repositoryId: 2 },
+    { repository: 'private-abcdef012345', visibility: 'private', archived: false },
+  ] };
+  const priorInventory = { discoveryComplete: true, installationRepositories: 1, items: [
+    { repository: 'jussray/old-name', visibility: 'public', archived: false, repositoryId: 1 },
+  ] };
+  const awareness = buildInventoryAwareness(observedInventory, priorInventory, true);
+  assert.equal(awareness.status, 'COMPARED');
+  assert.deepEqual(awareness.newPublicCandidates, ['jussray/new']);
+  assert.equal(awareness.privateCountDelta, 1);
+  const vanished = buildInventoryAwareness(observedInventory, {
+    discoveryComplete: true, installationRepositories: 1,
+    items: [{ repository: 'jussray/formerly-public', visibility: 'public', archived: false, repositoryId: 9 }]
+  }, true);
+  assert.equal(vanished.missingPublicSourceCount, 1);
+  assert.ok(!JSON.stringify(vanished).includes('formerly-public'));
+  assert.equal(awareness.authorizesPublication, false);
+  assert.equal(awareness.authorizesExecution, false);
+  assert.ok(!JSON.stringify(awareness).includes('private-abcdef012345'));
+  assert.equal(buildInventoryAwareness(observedInventory, priorInventory, false).status, 'BASELINE_UNAVAILABLE');
+  assert.equal(buildInventoryAwareness({ ...observedInventory, discoveryComplete: false }, priorInventory, true).status, 'INCOMPLETE');
+  assert.deepEqual(buildInventoryAwareness({ ...observedInventory, items: [
+    ...observedInventory.items.slice(0, 2),
+    { repository: 'jussray/jbh-private', visibility: 'public', archived: false, repositoryId: 3 }
+  ] }, priorInventory, true).newPublicCandidates, ['jussray/new']);
   const base = { archived: false, workflowCount: 1, runs: [], head: 'a'.repeat(40),
     headCommittedAt: new Date().toISOString(), now: Date.now(), truncated: false };
   assert.equal(assess(base), 'NO_EXACT_HEAD_ACTION_EVIDENCE');
@@ -534,6 +683,17 @@ async function selfTest() {
   assert.equal(blocked.nextAction.owner, 'AUTHORIZED_ACCESS_OWNER');
   const fallback = buildAuditHandoff({ state: 'BLOCKED', reason: 'AUDIT_DID_NOT_PRODUCE_RECEIPT' }, identity);
   assert.equal(fallback.nextAction.action, 'INSPECT_BLOCKED_AUDIT');
+  const mintFailure = blockedAuditReason({ PORTFOLIO_AUDIT_TRUST_OUTCOME: 'success', PORTFOLIO_AUDIT_MINT_OUTCOME: 'failure' });
+  assert.equal(mintFailure, 'PORTFOLIO_AUDIT_TOKEN_MINT_FAILED');
+  const mintHandoff = buildAuditHandoff({ state: 'BLOCKED', reason: mintFailure }, identity);
+  assert.equal(mintHandoff.nextAction.action, 'RESTORE_AUDIT_READ_ACCESS');
+  assert.equal(mintHandoff.nextAction.owner, 'AUTHORIZED_ACCESS_OWNER');
+  assert.equal(mintHandoff.nextAction.mutationAuthorized, false);
+  assert.equal(blockedAuditReason({ PORTFOLIO_AUDIT_TRUST_OUTCOME: 'failure', PORTFOLIO_AUDIT_MINT_OUTCOME: 'skipped' }), 'PORTFOLIO_AUDIT_TRUSTED_MAIN_NOT_VERIFIED');
+  for (const mint of ['cancelled', 'skipped', 'success', '', 'untrusted-value']) {
+    assert.equal(blockedAuditReason({ PORTFOLIO_AUDIT_TRUST_OUTCOME: 'success', PORTFOLIO_AUDIT_MINT_OUTCOME: mint }), 'AUDIT_DID_NOT_PRODUCE_RECEIPT');
+  }
+  assert.equal(blockedAuditReason({}), 'AUDIT_DID_NOT_PRODUCE_RECEIPT');
   const observed = buildAuditHandoff({ state: 'OBSERVED_CHECKS_ONLY', items: [{ ...item, state: 'OBSERVED_CHECKS_ONLY' }] }, identity);
   assert.equal(observed.nextAction.action, 'REOBSERVE_CURRENT_HEAD');
   assert.equal(observed.handoffScope, 'default-branch-and-bounded-open-pr-github-actions-observation-only');
@@ -613,6 +773,8 @@ async function main() {
   if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
   const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '62');
+  const selection = ['all', 'selected'].includes(process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION)
+    ? process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION : 'unknown';
   const observedAt = new Date().toISOString();
   const privateAliasKey = randomBytes(32);
   const privateName = (name) => 'private-' + createHmac('sha256', privateAliasKey).update(name).digest('hex').slice(0, 12);
@@ -621,11 +783,12 @@ async function main() {
   let items = [];
   let accessible = 0;
   let discoveryComplete = false;
+  let providerInventoryTotal = null;
   let priorReceipt = null;
   let priorBinding = null;
   try {
     // A failed prerequisite uses the same writer without making any API call.
-    if (process.argv.includes('--blocked-receipt')) throw new Error('AUDIT_DID_NOT_PRODUCE_RECEIPT');
+    if (process.argv.includes('--blocked-receipt')) throw new Error(blockedAuditReason(process.env));
     if (!token) throw new Error('PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED');
     if (!Number.isInteger(expectedMinimum) || expectedMinimum < 1 || expectedMinimum > 2000) throw new Error('INVALID_EXPECTED_MINIMUM');
     const root = 'https://api.github.com';
@@ -678,21 +841,18 @@ async function main() {
         if (historyDir) await rm(historyDir, { recursive: true, force: true }).catch(() => {});
       }
     }
-    const repos = [];
-    for (let page = 1; page <= MAX_PAGES; page++) {
-      const data = await api('/installation/repositories?per_page=100&page=' + page);
-      if (!Array.isArray(data.repositories)) throw new Error('INVALID_INSTALLATION_REPOSITORY_LIST');
-      repos.push(...data.repositories);
-      if (data.repositories.length < 100) { discoveryComplete = true; break; }
-    }
+    const inventory = await readInstallationInventory(api);
+    const repos = inventory.repos;
     accessible = repos.length;
-    if (!discoveryComplete) throw new Error('INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE');
+    providerInventoryTotal = inventory.total;
+    discoveryComplete = true;
     const now = Date.now();
     async function observe(r) {
       const fullName = String(r.full_name || '');
       const repository = r.private ? privateName(fullName) : fullName;
       const result = {
         repository,
+        ...(!r.private && Number.isSafeInteger(r.id) && r.id > 0 ? { repositoryId: r.id } : {}),
         visibility: r.private ? 'private' : 'public',
         archived: Boolean(r.archived),
         defaultBranch: r.private ? null : (r.default_branch || null),
@@ -781,9 +941,10 @@ async function main() {
     }
     const nonArchived = items.filter((r) => !r.archived);
     const needsAttention = nonArchived.filter((r) => r.state !== 'OBSERVED_CHECKS_ONLY' || r.pullTriage?.state !== 'OBSERVED_CHECKS_ONLY');
-    state = accessible < expectedMinimum ? 'INCOMPLETE_COVERAGE'
+    const coverageReason = installationCoverageReason(selection, accessible, expectedMinimum);
+    state = coverageReason ? 'INCOMPLETE_COVERAGE'
       : needsAttention.length > 0 ? 'ATTENTION' : 'OBSERVED_CHECKS_ONLY';
-    reason = accessible < expectedMinimum ? 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY' : '';
+    reason = coverageReason || '';
   } catch (error) {
     reason = error instanceof Error && /^(AUDIT_DID_NOT_PRODUCE_RECEIPT$|PORTFOLIO_|INVALID_|INSTALLATION_|GITHUB_READ_STATUS_|GITHUB_READ_RATE_LIMITED$)/.test(error.message)
       ? error.message : 'PORTFOLIO_AUDIT_UNAVAILABLE';
@@ -797,6 +958,8 @@ async function main() {
     subject: 'GitHub App installation repositories only',
     expectedMinimum,
     installationRepositories: accessible,
+    providerInventoryTotal,
+    installationSelection: selection,
     discoveryComplete,
     state,
     reason: reason || null,
@@ -820,6 +983,8 @@ async function main() {
   };
   Object.assign(document, buildAuditHandoff(document, process.env));
   document.repairHistory = reconcileRepairHistory(document, priorReceipt, priorBinding);
+  document.repositoryAwareness = buildInventoryAwareness(document, priorReceipt,
+    document.repairHistory.state === 'PRIOR_RECEIPT_MATCHED');
   retainPublicHistory(document.items, priorReceipt, document.repairHistory);
   document.evidenceFingerprint = hash(document);
   await mkdir('artifacts/portfolio-actions-audit', { recursive: true });

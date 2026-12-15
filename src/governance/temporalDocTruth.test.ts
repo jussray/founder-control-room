@@ -235,15 +235,15 @@ describe('repository documentation truth control', () => {
       },
     ];
 
-    for (const fixture of claimFixtures) {
+    {
       const source = [
         `import { claimAffirmativelyRemovesRequiredDeployments } from ${JSON.stringify(deploymentGuardPath)};`,
-        `process.stdout.write(JSON.stringify(claimAffirmativelyRemovesRequiredDeployments(${JSON.stringify(fixture.value)})));`,
+        `process.stdout.write(JSON.stringify(${JSON.stringify(claimFixtures.map(fixture => fixture.value))}.map(claimAffirmativelyRemovesRequiredDeployments)));`,
       ].join('\n');
       const observed = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '--eval', source], {
         encoding: 'utf8',
-      })) as boolean;
-      expect(observed).toBe(fixture.expected);
+      })) as boolean[];
+      expect(observed).toEqual(claimFixtures.map(fixture => fixture.expected));
     }
 
     const receiptFixtures = [
@@ -270,15 +270,15 @@ describe('repository documentation truth control', () => {
       },
     ];
 
-    for (const fixture of receiptFixtures) {
+    {
       const source = [
         `import { receiptClaimsDescribeRequiredDeploymentRemoval } from ${JSON.stringify(deploymentGuardPath)};`,
-        `process.stdout.write(JSON.stringify(receiptClaimsDescribeRequiredDeploymentRemoval(${JSON.stringify(fixture.claims)})));`,
+        `process.stdout.write(JSON.stringify(${JSON.stringify(receiptFixtures.map(fixture => fixture.claims))}.map(receiptClaimsDescribeRequiredDeploymentRemoval)));`,
       ].join('\n');
       const observed = JSON.parse(execFileSync(process.execPath, ['--input-type=module', '--eval', source], {
         encoding: 'utf8',
-      })) as boolean;
-      expect(observed).toBe(fixture.expected);
+      })) as boolean[];
+      expect(observed).toEqual(receiptFixtures.map(fixture => fixture.expected));
     }
   });
 

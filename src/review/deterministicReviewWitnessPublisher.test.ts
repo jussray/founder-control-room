@@ -128,6 +128,22 @@ describe("deterministic review witness publisher", () => {
     expect(second.signal.issuer?.id).toBe(TRUSTED_APP_ID);
   });
 
+  it("does not create a witness when pre-publication reconciliation readback fails", async () => {
+    const { provider, publish } = providerFor();
+    const readback = vi.spyOn(provider, "listVerificationSignals")
+      .mockRejectedValueOnce(new Error("provider readback unavailable"));
+
+    await expect(publishDeterministicReviewWitness({
+      provider,
+      projectId: "founder-control-room",
+      pullRequestNumber: 706,
+    })).rejects.toThrow("provider readback unavailable");
+
+    expect(readback).toHaveBeenCalledTimes(1);
+    expect(readback).toHaveBeenCalledWith("founder-control-room", HEAD);
+    expect(publish).not.toHaveBeenCalled();
+  });
+
   it("fails closed when the repository provider has no App witness capability", async () => {
     const { provider, publish } = providerFor({ publicationAvailable: false });
 

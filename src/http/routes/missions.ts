@@ -12,7 +12,7 @@ import { Router } from 'express';
 import { isCodexProposalHeld, CODEX_PROPOSAL_HOLD } from '../../review/codexRepairProposal.js';
 import { routeFcrStandingCommands } from '../../lib/fcrStandingCommandRegistry.js';
 import { evaluateCouncilCallBudget, planFounderExecutionBudget } from '../../lib/founderExecutionBudget.js';
-import { runCouncilRound, auditCouncilTranscriptUsage, type CouncilConversationRow } from '../../lib/councilRound.js';
+import { runCouncilRound, auditCouncilTranscriptUsage, prepareCouncilDeadlineHold, type CouncilConversationRow } from '../../lib/councilRound.js';
 import { validateVoiceCouncilIntent, type VoiceCouncilIntent } from '../../lib/voiceCouncilIntent.js';
 import { OPERATOR_RELAY_PEERS } from '../../lib/operatorRelayConstants.js';
 import { createServerOperatorRelayAdapters } from '../../lib/operatorRelayModelProviders.js';
@@ -241,6 +241,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
       return res.status(424).set('Cache-Control', 'no-store').json({
         code: 'council_round_interrupted',
         executionState: relay.transcript.state,
+        ruling: prepareCouncilDeadlineHold(relay.transcript),
         conversation,
         relay,
         usageAudit,

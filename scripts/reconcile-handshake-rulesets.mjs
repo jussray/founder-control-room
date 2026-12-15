@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export const TARGETS = Object.freeze({
@@ -228,6 +228,65 @@ function buildCheckIdentityPlan(input) {
   return { ...planSubject, updates: [{ id: before.id, before, after }], digest: fingerprint(planSubject), applied: false };
 }
 
+// This dispatch payload cannot express an apply request, a different repository,
+ // or an approval digest. The GitHub caller must independently bind the founder
+ // event and re-read the exact open PR/main before dispatch.
+export function parseFcrRulesetPreviewCommand(body) {
+  const match = typeof body === 'string'
+    ? /^\/ruleset-preview ([1-9][0-9]{0,8}) ([0-9a-f]{40}) ([0-9a-f]{40})$/.exec(body)
+    : null;
+  requireTrue(match !== null && match[0] === body && match[2] !== '0'.repeat(40) &&
+    match[3] !== '0'.repeat(40), 'invalid founder ruleset preview command');
+  return {
+    ref: 'main',
+    inputs: {
+      target_repository: 'jussray/founder-control-room',
+      pr_number: match[1],
+      expected_main_sha: match[2],
+      expected_pr_head_sha: match[3],
+      check_identities_only: 'true',
+      apply: 'false',
+    },
+  };
+}
+
+// Exercise the actual dispatch decision in unprivileged PR CI with injected transport.
+// The trusted default-branch job repeats the immutable founder and PR checks.
+export async function dispatchFcrRulesetPreview({
+  event, repository, checkoutSha, ref, token, transport = requestGitHub,
+}) {
+  const allowedRepository = 'jussray/founder-control-room';
+  requireTrue(repository === allowedRepository &&
+    event?.repository?.full_name === allowedRepository &&
+    ref === 'refs/heads/main' && event?.action === 'created' &&
+    event?.issue?.number === 418 && !event?.issue?.pull_request &&
+    event?.comment?.user?.id === 286642846 &&
+    event?.comment?.user?.login === 'jussray' &&
+    Number.isSafeInteger(event?.comment?.id) && event.comment.id > 0,
+    'invalid founder preview event authority');
+  const payload = parseFcrRulesetPreviewCommand(event.comment.body);
+  const { pr_number, expected_main_sha, expected_pr_head_sha } = payload.inputs;
+  requireTrue(checkoutSha === expected_main_sha, 'trusted main checkout changed');
+  const root = rootFor(allowedRepository);
+  const main = await transport(root + '/branches/main', token);
+  requireTrue(main?.commit?.sha === expected_main_sha, 'live main changed');
+  const pr = await transport(root + '/pulls/' + pr_number, token);
+  requireTrue(pr?.number === Number(pr_number) && pr?.state === 'open' &&
+    pr?.draft === false && pr?.base?.ref === 'main' &&
+    pr?.base?.repo?.full_name === allowedRepository &&
+    pr?.base?.sha === expected_main_sha &&
+    pr?.head?.repo?.full_name === allowedRepository &&
+    pr?.head?.sha === expected_pr_head_sha,
+    'open same-repository PR identity or exact head/base changed');
+  await transport(root + '/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches',
+    token, 'POST', payload);
+  return {
+    dispatched: true, applied: false, repository: allowedRepository,
+    pullRequest: Number(pr_number), main: expected_main_sha, head: expected_pr_head_sha,
+    commentId: event.comment.id,
+  };
+}
+
 export function buildRulesetPlan(input, { checkIdentitiesOnly = false } = {}) {
   requireTrue(input && typeof input === 'object', 'missing reconciliation request');
   const target = TARGETS[input.repository];
@@ -289,6 +348,11 @@ async function requestGitHub(path, token, method = 'GET', body) {
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
+    // GitHub's workflow_dispatch endpoint may acknowledge with an empty 204.
+    // Do not relax JSON validation for ruleset reads or writes.
+    if (method === 'POST' &&
+        path === '/repos/jussray/founder-control-room/actions/workflows/handshake-ruleset-reconciliation.yml/dispatches' &&
+        response.status === 204) return null;
     const parsed = await response.json().catch(() => null);
     requireTrue(response.ok && parsed !== null,
       'GitHub provider request rejected (' + method + ', HTTP ' + response.status + ')');
@@ -440,6 +504,17 @@ async function main() {
     const i = args.indexOf(name);
     return i === -1 ? '' : args[i + 1] || '';
   };
+  if (args.includes('--dispatch-preview-command')) {
+    requireTrue(args.length === 3 && args[0] === '--dispatch-preview-command' &&
+      args[1] === '--checkout-sha', 'unexpected preview command arguments');
+    const result = await dispatchFcrRulesetPreview({
+      event: JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, 'utf8')),
+      repository: process.env.GITHUB_REPOSITORY, ref: process.env.GITHUB_REF,
+      checkoutSha: arg('--checkout-sha'), token: process.env.GITHUB_TOKEN,
+    });
+    process.stdout.write(JSON.stringify(result, null, 2) + '\n');
+    return;
+  }
   const apply = args.includes('--apply');
   const repository = arg('--repo');
   const result = await reconcileProvider({

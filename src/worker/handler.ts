@@ -41,7 +41,7 @@ export interface ControlRoomWorkerEnv {
   FCR_V10_RECEIPT_PERSISTENCE_REQUIRED: string;
   /** HMAC secret for POST /ingest/repository-verification. Optional — that route 401s without it. */
   REPOSITORY_INGEST_SECRET?: string;
-  /** Optional review-only SignalLoop intake credential; absence keeps the route dark. */
+  /** Review-only intake; absent credential disables the route. */
   SIGNAL_LOOP_FCR_INGRESS_TOKEN?: string;
 }
 

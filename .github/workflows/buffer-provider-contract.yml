@@ -4,14 +4,20 @@ on:
   push:
     paths:
       - 'plugins/buffer-control/**'
-      - 'scripts/verify-buffer-control-plugin.mjs'
-      - 'src/http/server.ts'
       - 'src/http/routes/signalloopHandoffIngress.ts'
       - 'src/http/routes/__tests__/signalloopHandoffIngress.test.ts'
+      - 'src/http/server.ts'
+      - '.env.example'
+      - 'src/http/routes/dashboard.ts'
+      - 'src/http/routes/__tests__/dashboard.integration.test.ts'
+      - 'src/http/__tests__/siteAssets.test.ts'
+      - 'public/index.html'
+      - 'public/control-room/five-screen-shell.js'
+      - 'e2e/five-screen-shell-proof.mjs'
       - 'src/worker/handler.ts'
       - 'src/worker/cf-entry.ts'
       - 'wrangler.worker.toml'
-      - '.env.example'
+      - 'scripts/verify-buffer-control-plugin.mjs'
       - '.github/workflows/buffer-provider-contract.yml'
   pull_request:
     paths:
@@ -26,13 +32,19 @@ on:
       - 'scripts/verify-zapier-task-budget.mjs'
       - 'scripts/verify-buffer-control-plugin.mjs'
       - 'plugins/buffer-control/**'
-      - 'src/http/server.ts'
       - 'src/http/routes/signalloopHandoffIngress.ts'
       - 'src/http/routes/__tests__/signalloopHandoffIngress.test.ts'
+      - 'src/http/server.ts'
+      - '.env.example'
+      - 'src/http/routes/dashboard.ts'
+      - 'src/http/routes/__tests__/dashboard.integration.test.ts'
+      - 'src/http/__tests__/siteAssets.test.ts'
+      - 'public/index.html'
+      - 'public/control-room/five-screen-shell.js'
+      - 'e2e/five-screen-shell-proof.mjs'
       - 'src/worker/handler.ts'
       - 'src/worker/cf-entry.ts'
       - 'wrangler.worker.toml'
-      - '.env.example'
       - 'test/ai-company-parity.test.ts'
       - 'tools/zapier/buffer-attack-ten.cjs'
       - 'tools/zapier/buffer-content-firewall.cjs'
@@ -83,14 +95,20 @@ jobs:
         with:
           node-version: '24'
 
-      - name: Install dependencies for focused FCR ingress verification
+      - name: Install dependencies for focused ingress verification
         run: npm ci --no-audit --no-fund
 
-      - name: Type check FCR SignalLoop review intake
+      - name: Type check current FCR runtime
         run: npm run typecheck
 
-      - name: Test FCR SignalLoop review intake
-        run: npx vitest run src/http/routes/__tests__/signalloopHandoffIngress.test.ts
+      - name: Test review-only SignalLoop intake and private workspace
+        run: npx vitest run src/http/routes/__tests__/signalloopHandoffIngress.test.ts src/http/routes/__tests__/dashboard.integration.test.ts src/http/__tests__/siteAssets.test.ts
+
+      - name: Install Chromium for private workspace browser proof
+        run: npx playwright install --with-deps chromium
+
+      - name: Verify authenticated workspace browser flow
+        run: node e2e/five-screen-shell-proof.mjs
 
       - name: Verify governed Buffer MCP plugin package
         run: node scripts/verify-buffer-control-plugin.mjs

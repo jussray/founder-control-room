@@ -61,6 +61,12 @@ function text(value, max = 280) {
   return typeof value === 'string' ? value.trim().slice(0, max) : '';
 }
 
+function exactSha256(value) {
+  return typeof value === 'string' && value.length === 64 && SHA256_RE.test(value)
+    ? value.toLowerCase()
+    : '';
+}
+
 function list(value, max = 12) {
   if (!Array.isArray(value)) return [];
   return [...new Set(value.map((item) => text(item, 512)).filter(Boolean))].slice(0, max);
@@ -245,7 +251,7 @@ function validatePlatform(input = {}, form) {
 function validateCanon(input = {}, mode) {
   if (mode !== 'character-story') return { errors: [], value: null };
   const profileId = text(input.profile_id, 160);
-  const profileSha256 = text(input.profile_sha256, 64).toLowerCase();
+  const profileSha256 = exactSha256(input.profile_sha256);
   const conceptStageVerdict = text(input.concept_stage_verdict, 32).toUpperCase();
   const errors = [];
   if (!profileId) errors.push('canon.profile_id is required for character-story');
@@ -365,7 +371,7 @@ function evaluateVisualWonderArtifact(input = {}) {
     errors.push(...(error.details || ['brief must be a validated juss/visual-wonder-brief']));
   }
 
-  const originatingBriefSha256 = text(input.originating_brief_sha256, 64).toLowerCase();
+  const originatingBriefSha256 = exactSha256(input.originating_brief_sha256);
   if (!SHA256_RE.test(originatingBriefSha256)) {
     errors.push('originating_brief_sha256 must be a SHA-256 digest');
   } else if (briefSha256 && originatingBriefSha256 !== briefSha256) {
@@ -376,7 +382,7 @@ function evaluateVisualWonderArtifact(input = {}) {
     ? input.rendered_artifact
     : {};
   const renderedArtifactId = text(artifact.id, 240);
-  const renderedArtifactSha256 = text(artifact.sha256, 64).toLowerCase();
+  const renderedArtifactSha256 = exactSha256(artifact.sha256);
   if (!renderedArtifactId) errors.push('rendered_artifact.id is required');
   if (!SHA256_RE.test(renderedArtifactSha256)) {
     errors.push('rendered_artifact.sha256 must be a SHA-256 digest');

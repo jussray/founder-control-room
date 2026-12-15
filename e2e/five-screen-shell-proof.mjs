@@ -131,6 +131,7 @@ async function installRoutes(page, readCounts = null, options = {}) {
     }
     if (url.pathname === '/dashboard/tasks') return json(route, { tasks: [mission, missionB] });
     if (url.pathname === '/dashboard/activity') return json(route, { activity });
+    if (url.pathname === '/dashboard/signalloop-review-inbox') return json(route, { schema: 'fcr/signalloop-review-inbox@1', publication: 'not-authorized', items: [{ id: 'fixture-review', platform: 'linkedin', caption: 'Fixture review-only message', status: 'DRAFT', status_note: 'Independent review required' }] });
     if (url.pathname === '/dashboard/costs') return json(route, { totalUsd: 1.25, byAgent: [] });
     if (url.pathname === '/l99/status') {
       return json(route, { standaloneLaunchReady: false, redTeamVerdict: 'Evidence before authority.', oodaFiringOrder: [] });
@@ -188,6 +189,10 @@ async function proveDesktop(browser) {
     /Resolve review findings and bind fresh proof to the exact head/,
   );
   assert.match(await page.locator('.founder-home').textContent(), /bbbbbbbbbbbb/);
+  const inbox = page.locator('[data-private-messages]');
+  await inbox.getByText('Showing 1 latest review drafts (up to 50).').waitFor();
+  await inbox.getByText('SignalLoop · linkedin · Draft').click();
+  await inbox.getByText('Fixture review-only message', { exact: true }).waitFor();
 
   const settledHomeReads = Object.fromEntries(homeReadCounts);
   await page.waitForTimeout(350);
@@ -245,6 +250,36 @@ async function proveDesktop(browser) {
   const durableScreenshotPath = `${durableProofDir}/desktop-context-restored.png`;
   await page.screenshot({ path: screenshotPath, fullPage: true });
   copyFileSync(screenshotPath, durableScreenshotPath);
+  await page.close();
+}
+
+async function proveMissedMutationSelfHeal(browser) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  await page.addInitScript(() => {
+    const original = Element.prototype.insertAdjacentElement;
+    let removedOnce = false;
+    Element.prototype.insertAdjacentElement = function patchedInsertAdjacentElement(position, element) {
+      const result = original.call(this, position, element);
+      if (!removedOnce && element?.classList?.contains('founder-screen-nav')) {
+        removedOnce = true;
+        window.__fcrProofDroppedInitialPrimaryNav = true;
+        element.remove();
+      }
+      return result;
+    };
+  });
+  await installRoutes(page);
+
+  await page.goto('https://fcr.test/control-room/?tab=truth-legal-research', { waitUntil: 'networkidle' });
+  await page.locator('[data-truth-screen="truth-legal-research"]').waitFor();
+  await page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ }).waitFor({ timeout: 6000 });
+  assert.equal(
+    await page.locator('.founder-screen-nav button[aria-current="page"]').innerText(),
+    'Proof',
+    'five-screen shell must self-heal if its first nav insertion is lost while reconciliation is disconnected',
+  );
+  assert.equal(await page.evaluate(() => window.__fcrProofDroppedInitialPrimaryNav), true,
+    'fixture must remove the first primary navigation insertion');
   await page.close();
 }
 
@@ -318,6 +353,7 @@ const browser = await chromium.launch({ headless: true, args: ['--no-sandbox', '
 try {
   await proveDesktop(browser);
   await proveCrossProjectIsolation(browser);
+  await proveMissedMutationSelfHeal(browser);
   await proveLegacyRouteAndMobile(browser);
 } finally {
   await browser.close();
