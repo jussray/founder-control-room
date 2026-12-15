@@ -238,12 +238,31 @@ jobs:
           SONAR_TOKEN: ${{ secrets.SONAR_TOKEN }}
           SONAR_HOST_URL: ${{ secrets.SONAR_HOST_URL }}
         run: |
-          if [[ -n "$SONAR_TOKEN" && -n "$SONAR_HOST_URL" ]]; then
-            echo "configured=true" >> "$GITHUB_OUTPUT"
-          else
+          set -euo pipefail
+          if [[ -z "$SONAR_TOKEN" && -z "$SONAR_HOST_URL" ]]; then
             echo "configured=false" >> "$GITHUB_OUTPUT"
             echo "SonarQube is not configured; required repository gates remain enforced separately."
+            exit 0
           fi
+          if [[ -z "$SONAR_TOKEN" || -z "$SONAR_HOST_URL" ]]; then
+            echo "::error::SonarQube configuration is incomplete; set both the token and the server URL."
+            exit 1
+          fi
+          if ! node --input-type=module <<'JS'
+          const value = process.env.SONAR_HOST_URL;
+          try {
+            if (!/^https?:\/\//i.test(value) || /[\s\\?#]/u.test(value)) process.exit(1);
+            const url = new URL(value);
+            if (!url.hostname || url.username || url.password) process.exit(1);
+          } catch {
+            process.exit(1);
+          }
+          JS
+          then
+            echo "::error::SONAR_HOST_URL must be an absolute HTTP(S) server URL without credentials, query, or fragment."
+            exit 1
+          fi
+          echo "configured=true" >> "$GITHUB_OUTPUT"
       - name: SonarQube Scan
         if: steps.sonar_config.outputs.configured == 'true'
         uses: SonarSource/sonarqube-scan-action@v8.2.1
