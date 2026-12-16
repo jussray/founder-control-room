@@ -139,6 +139,8 @@ required = [
 # The next block is name-only metadata, commented out for Wrangler schema validity.
 # optional = [
 #   "JBH_RECEIPT_INGEST_TOKEN",
+#   # Dedicated SignalLoop review intake; never publication or boot authority.
+#   "SIGNAL_LOOP_FCR_INGRESS_TOKEN",
 #   # External code-use GitHub read-only discovery; never a boot requirement.
 #   "MCP_GITHUB_TOKEN",
 #   "FCR_FIRECRAWL_API_KEY",

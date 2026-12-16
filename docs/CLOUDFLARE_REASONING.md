@@ -451,3 +451,7 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 ### FCR active Worker proof
 
 FCR deployment proof uses a dedicated optional read-only Worker credential; it never uses the Git Builds audit credential or a deployment write token. Read access must include the production custom domain, the Worker deployment list and the active version detail. A provider denial or an untagged version remains unverified and cannot clear Gate 0.
+
+### SignalLoop review handoff
+
+The SignalLoop review receiver uses a dedicated optional Worker secret, not a plaintext variable or a generic MCP credential. The checked-in registry is not evidence that either runtime has the binding or that the handoff is deployed.
