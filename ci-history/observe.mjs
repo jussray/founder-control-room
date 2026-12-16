@@ -3,7 +3,7 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 const retryableRead = /^(github_transport_unavailable|github_http_50[0234])$/;
-const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch|head_mismatch|unknown_commit_count|commit_budget_exceeded|incomplete_commit_list|commit_list_mismatch|head_moved|invalid_observation_scope|invalid_commit_scope)$/;
+const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch|head_mismatch|unknown_commit_count|commit_budget_exceeded|incomplete_commit_list|commit_list_mismatch|head_moved|base_moved|invalid_observation_scope|invalid_commit_scope)$/;
 export const readFailureCode = error => {
   const message = error instanceof Error ? error.message : '';
   return knownReadFailure.test(message) ? message : 'unknown';
@@ -51,15 +51,21 @@ export async function collectHistory({repo,pr,head,get,maxRequests=600,maxCommit
   const start=await read(`/pulls/${pr}`);
   if(start?.head?.sha!==head)throw new Error('head_mismatch');
   const count=start.commits;
+  const baseSha=start?.base?.sha;
   if(!Number.isSafeInteger(count)||count<1)throw new Error('unknown_commit_count');
+  if(!/^[a-f0-9]{40}$/.test(baseSha||''))throw new Error('invalid_commit_scope');
   if(count>maxCommits)return summarizeHistory(head,[head],[],['commit_budget_exceeded']);
+  // The pull-request commits endpoint is capped at 250 results. Compare is
+  // paginated beyond that limit and binds the observed set to the exact base/head.
   let commits=[];
   for(let page=1;commits.length<count;page++){
-    const b=await read(`/pulls/${pr}/commits?per_page=100&page=${page}`);
-    if(!Array.isArray(b)||!b.length)throw new Error('incomplete_commit_list');
-    commits.push(...b.map(x=>x.sha));
+    const b=await read(`/compare/${baseSha}...${head}?per_page=100&page=${page}`);
+    if(!Array.isArray(b?.commits)||!Number.isSafeInteger(b.total_commits)||b.total_commits!==count)throw new Error('incomplete_commit_list');
+    if(!b.commits.length)throw new Error('incomplete_commit_list');
+    commits.push(...b.commits.map(x=>x.sha));
+    if(commits.length>count)throw new Error('commit_list_mismatch');
   }
-  if(commits.length!==count||commits.at(-1)!==head)throw new Error('commit_list_mismatch');
+  if(commits.length!==count||commits.at(-1)!==head||new Set(commits).size!==count)throw new Error('commit_list_mismatch');
   for(const sha of commits){
     try{
       const seenIds=new Set();
@@ -96,6 +102,7 @@ export async function collectHistory({repo,pr,head,get,maxRequests=600,maxCommit
   // Recheck head independently even when request budget is exhausted.
   const end=await get(`${prefix}/pulls/${pr}`);
   if(end?.head?.sha!==head)throw new Error('head_moved');
+  if(end?.base?.sha!==baseSha)throw new Error('base_moved');
   return summarizeHistory(head,commits,runs,gaps);
 }
 async function main(){
