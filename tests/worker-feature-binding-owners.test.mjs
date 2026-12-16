@@ -8,10 +8,10 @@ import {
 
 const wrangler = readFileSync(new URL('../wrangler.worker.toml', import.meta.url), 'utf8');
 
-test('all 64 optional FCR bindings have exactly one integration owner; eight boot bindings remain separate', () => {
+test('all 65 optional FCR bindings have exactly one integration owner; eight boot bindings remain separate', () => {
   const report = auditWorkerFeatureBindingOwners(wrangler);
   assert.equal(report.ok, true);
-  assert.equal(report.optionalCount, 64);
+  assert.equal(report.optionalCount, 65);
   assert.equal(report.requiredCount, 8);
   assert.equal(report.ownerCount, 23);
   assert.deepEqual(report.duplicate, []);
