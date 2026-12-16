@@ -124,11 +124,19 @@ test('long-lived 164-commit PR observes all pages without granting authority',as
   assert.equal(calls,168);
   assert.equal(receipt.authorizesMerge,false);
 });
-test('250-commit observation cap is inclusive and overflow remains incomplete',async()=>{
-  const max=await largeHistory(250);
+test('292-commit PR histories are fully observed within the bounded request budget',async()=>{
+  const actual=await largeHistory(292);
+  assert.equal(actual.receipt.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(actual.receipt.commits.length,292);
+  assert.equal(actual.receipt.commits.at(-1).sha,head);
+  assert.equal(actual.receipt.authorizesMerge,false);
+  assert.equal(actual.receipt.authorizesDeployment,false);
+});
+test('300-commit observation cap is inclusive and overflow remains incomplete',async()=>{
+  const max=await largeHistory(300);
   assert.equal(max.receipt.coverage,'OBSERVED_SCOPE_ONLY');
-  assert.equal(max.receipt.commits.length,250);
-  const over=await largeHistory(251);
+  assert.equal(max.receipt.commits.length,300);
+  const over=await largeHistory(301);
   assert.equal(over.receipt.coverage,'INCOMPLETE');
   assert.ok(over.receipt.gaps.includes('commit_budget_exceeded'));
   assert.equal(over.receipt.authorizesDeployment,false);
