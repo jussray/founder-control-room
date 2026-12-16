@@ -31,7 +31,7 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
 }
 // Support long-lived PRs across multiple commit pages, with bounded provider reads.
 // Exhausted budgets still yield incomplete evidence and never authorize release.
-export async function collectHistory({repo,pr,head,get,maxRequests=600,maxCommits=250}) {
+export async function collectHistory({repo,pr,head,get,maxRequests=600,maxCommits=300}) {
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!Number.isSafeInteger(pr)||pr<1||!/^[a-f0-9]{40}$/.test(head))throw new Error('invalid_observation_scope');
   let calls=0;
   const gaps=[],runs=[],prefix=`/repos/${repo}`;
