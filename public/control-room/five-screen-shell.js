@@ -404,6 +404,52 @@ function mountOperationsDashboard(mount) {
   mount.append(panel);
 }
 
+function mountPrivateMessages(home) {
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  panel.setAttribute('data-private-messages', '');
+  panel.setAttribute('aria-labelledby', 'private-messages-title');
+  panel.innerHTML = '<div class="panel-head"><h2 id="private-messages-title">Messages &amp; Integrations</h2><button type="button" data-refresh-messages>Refresh inbox</button></div><p class="muted">Private review inbox · SignalLoop drafts require independent FCR approval. Nothing here authorizes publication.</p><p role="status" data-message-status>Loading review inbox…</p><div data-review-messages></div><div class="founder-quick-actions"><a href="/control-room/content-manager.html">Content manager</a><a href="/control-room/notifications">Workflow notifications</a><a href="/control-room/plugin-center.html">Connected tools</a></div>';
+  const button = panel.querySelector('[data-refresh-messages]');
+  const status = panel.querySelector('[data-message-status]');
+  const list = panel.querySelector('[data-review-messages]');
+  async function refresh() {
+    button.disabled = true;
+    list.replaceChildren();
+    status.textContent = 'Reading review inbox…';
+    try {
+      const result = await apiJson('/dashboard/signalloop-review-inbox');
+      if (result?.schema !== 'fcr/signalloop-review-inbox@1' || result.publication !== 'not-authorized' || !Array.isArray(result.items)) throw new Error('Unexpected review response');
+      if (!panel.isConnected) return;
+      status.textContent = result.items.length ? 'Showing ' + result.items.length + ' latest review drafts (up to 50).' : 'No SignalLoop review drafts returned.';
+      for (const item of result.items) {
+        const card = document.createElement('details');
+        card.className = 'founder-home-card';
+        const title = document.createElement('summary');
+        title.textContent = 'SignalLoop · ' + String(item.platform || 'Unknown channel') + ' · Draft';
+        const message = document.createElement('p');
+        message.style.whiteSpace = 'pre-wrap';
+        message.style.overflowWrap = 'anywhere';
+        message.textContent = typeof item.caption === 'string' ? item.caption : 'Draft text unavailable.';
+        const note = document.createElement('p');
+        note.className = 'muted';
+        note.textContent = 'Independent review and account approval required. ' + (typeof item.status_note === 'string' ? item.status_note : '');
+        const time = document.createElement('small');
+        time.textContent = 'Updated: ' + (typeof item.updated_at === 'string' ? item.updated_at : 'unknown');
+        card.append(title, message, note, time);
+        list.append(card);
+      }
+    } catch {
+      if (panel.isConnected) status.textContent = 'Review inbox unavailable. No live message count verified.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener('click', refresh);
+  home.append(panel);
+  void refresh();
+}
+
 function mountFounderChat(home, content) {
   const chatPanel = content.querySelector('[data-home-founder-chat]');
   if (!(chatPanel instanceof HTMLElement)) return false;
@@ -471,11 +517,13 @@ async function renderHome(home, content) {
       button.addEventListener('click', () => setLocation(button.dataset.homeTarget));
     });
     mountFounderChat(home, content);
+    mountPrivateMessages(home);
     mountOperationsDashboard(home);
   } catch (error) {
     if (token !== homeLoadToken || locationState.screen !== 'home') return;
     home.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
     mountFounderChat(home, content);
+    mountPrivateMessages(home);
     mountOperationsDashboard(home);
   }
 }
