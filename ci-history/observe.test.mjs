@@ -148,3 +148,12 @@ test('large history cannot hide exhausted request budget',async()=>{
   assert.ok(receipt.gaps.some(g=>g.includes('request_budget_exceeded')));
   assert.equal(receipt.authorizesMerge,false);
 });
+
+
+test('outer collection failures preserve safe diagnostic codes',async()=>{
+  const {readFailureCode}=await import('./observe.mjs');
+  for (const code of ['head_mismatch','unknown_commit_count','commit_budget_exceeded','incomplete_commit_list','commit_list_mismatch','head_moved','request_budget_exceeded','github_http_429']) {
+    assert.equal(readFailureCode(new Error(code)),code);
+  }
+  assert.equal(readFailureCode(new Error('sensitive provider response')),'unknown');
+});
