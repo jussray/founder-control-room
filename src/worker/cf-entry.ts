@@ -45,6 +45,7 @@ mountFcrCommerceIngress(app);
 app.use(createExpressApp({
   chiefAiBinding: env.CHIEF_AI,
   signalLoopHandoffIngressToken: (env as unknown as ControlRoomWorkerEnv).SIGNAL_LOOP_FCR_INGRESS_TOKEN,
+  jusspayReceiptIngestKey: (env as unknown as ControlRoomWorkerEnv).JUSSPAY_RECEIPT_INGEST_KEY,
 }));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
