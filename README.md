@@ -1,6 +1,12 @@
 # Founder Control Room
 
+> GitHub Models was retired on July 30, 2026. Its retained manual status workflow fails closed without provider calls; replacement provider access is not configured or verified. See [AI tooling boundaries](docs/AI_TOOLING.md).
+
 The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
+
+## Worker optional-secret contract (candidate source)
+
+`wrangler.worker.toml` keeps `[secrets].required` active and records feature-only secret names in a commented `# optional = [` block; Wrangler must not receive an unsupported active `secrets.optional` field. The source-owned secret-registry and variable-collision validators still inspect the exact commented inventory and fail closed on malformed metadata. This is source configuration evidence, not credential readback or production deployment proof.
 
 ## Public attribution, licensing and billing
 
@@ -28,11 +34,21 @@ The Cloudflare Access diagnostic uses a different credential boundary: `FCR_CLOU
 
 Founder-only provider reads include issue/deployment inventory, repository checks, invocation metrics and aggregate telemetry, sanitized reconciliation witness, web and social analytics, work-calendar counts and approved note-folder counts. Provider bindings are optional, disabled or absent until explicitly authorized. See [configuration and completion gates](docs/OPERATIONS_INTEGRATION.md). Source changes and passing candidate checks do not establish a live connection, production deployment or full integration.
 
+## Portfolio release evidence (candidate)
+
+The read-only Builds credential-scope diagnostic rechecks the immutable dispatch SHA inside each credential-classification step (repository/organization and production environment). The GitHub ref lookup excludes the Builds token from its environment; stale or unreadable refs stop classification. This does not verify or replace a provider credential or authorize deployment.
+
+The production Cloudflare deploy-token shape diagnostic rechecks the founder command's exact-main lease immediately before classification, distinguishes ASCII control characters from non-ASCII input, and rejects both. Its receipt records that inline repository-controlled workflow code handles the credential but no checked-out code runs with it. This is a secret-safe shape check only, not provider authentication, credential rotation, or deployment authorization.
+
+The compatibility workflow validates the frozen release tuple against the repository allowlist, exact suite receipts and source, peer and federation receipt payloads, all bound to the manifest digest, coordinator head and workflow run. Peer-conflict receipts are retained as blocked evidence, not treated as passing checks. Individual suite success and federation metadata do not establish cross-product runtime compatibility. Missing integration evidence or unresolved peer mismatches block promotion; no automatic publication or deployment authority is granted. See [the hotfix and coordinated peer-reconciliation policy](release-policy/HOTFIX.md). The approved release manifest is not changed by this candidate. The offline v3 schema audit distinguishes schema-bearing keyword positions from property names and literal data, while still rejecting actual schema references and nested identifiers. This does not establish runtime interoperability.
+
 ## External discovery verification
 
 The candidate declares `MCP_GITHUB_TOKEN` in `wrangler.worker.toml [secrets].optional` for external code-use discovery only. It is not a public variable or boot-required credential. If absent or rejected, discovery coverage remains incomplete; unrelated Worker startup remains independent. A successful exact-head configuration test does not prove the deployed binding or a completed provider scan.
 
-The external code-use ledger requires a working read-only GitHub connection. The endpoint configuration is a source change only. A production receipt with successful provider checks is required before reporting that discovery works.
+The external code-use ledger requires a working read-only GitHub connection. Before external GitHub or Exa discovery, the scanner independently confirms the repository is public; unverified repositories are withheld and counted as incomplete coverage, not zero findings. Named provider result lists exceeding the 100-finding extraction limit, or a reported total exceeding the returned list, mark coverage incomplete rather than asserting a complete scan.
+
+A public GitHub REST fallback is disabled by default and discovers public forks only. Keep it off until provider use is explicitly approved and the provenance constraint is verified in an approved migration. The checked-in SQL is a review candidate, not an applied migration. The fallback does not clear MCP coverage warnings. See [External Code-Use 5W1H](docs/EXTERNAL_CODE_USE_5W1H.md) for the discovery contract. A production receipt with successful provider checks is required before reporting that either lane works.
 
 The external code-use scheduler source retains hourly discovery receipts while suppressing only unchanged empty email reports for less than 24 hours after acknowledged delivery. Changed coverage warnings, nonempty results and daily heartbeats remain eligible for delivery. The `suppressed` ledger status requires its database migration before rollout; source and focused tests alone do not prove the production email cadence.
 
@@ -142,6 +158,10 @@ Rollover deferral does not cancel or skip any check on a pull request that is ro
 The FCR Playwright live-federation check was stopped on October 23 by a stale StoryEngine `main` pin: it expected `26b1c34ae7c97c5d1b66a23d6345b3965cfcdc1f` but independently observed `be4fe1a006fcecdad077d5c3878cd76443274c65`. The workflow's live-federation pin was refreshed to that observed main SHA. The existing exact-live-ref equality, pinned checkout, immutable runtime identity, and real browser/directive-receipt checks remain mandatory. This is a **source-pin repair only**; passing integration must be re-proven on the updated FCR head and becomes historical after either peer changes.
 
 The separately founder-selected **`portfolio-v0.1.0` release candidate** intentionally freezes StoryEngine at `cd0b9be794d7b1a1b682e1c457aa632f27a2112a`, Chief AI at `68f5cdb5c63a81531d8c877add50735cfbb389ff`, and Se’kret Bip at `9c7c91ecb408e6a694e9a2549d1b9f0950010798`. FCR's live-federation `main` pin is a **different proof subject** and does not upgrade, rewrite, or certify the frozen release tuple. The portfolio candidate remains blocked on peer-manifest conflicts and missing end-to-end cross-application runtime verification; no merge, promotion, deployment, or publication follows from pin renewal.
+
+## Governed execution candidate boundaries
+
+The governed-execution candidate binds every attempt to its project shell, mission, credential lane, provider, egress policy, and founder receipt. Matching blank targets or capabilities are denied; capability suitability cannot authorize an unbound effect. Private and local IPv6 literals remain denied even when listed as allowed hosts. Public literal allowlisting does not prove DNS resolution, redirect validation, or transport-level isolation; those require executor-side checks and separate runtime evidence. Source guards and unit tests never grant merge, deployment, provider mutation, or a verified production outcome.
 
 ## November 10, 2026 — direct-push detector and PR hygiene (candidate, not provider proof)
 
@@ -856,6 +876,10 @@ The independent review of FCR PR #969 confirmed that `skills/ultrathink-attack-g
 
 Claude Code `/ultrathink` remains an exclusive canonical entrypoint in `.claude/skills/ultrathink/SKILL.md`. The new ULTRATHINK / ATTACK / GODMODE companion has distinct cues and cannot register that exact command or override canonical Goalfix; the suite index documents explicit handoffs. The StoryEngine federation pin transition recorded for this review range (`a6e6a396ed30535af2fd9b1ec2347a84e1a3fbf3` → `809d30ae2ef57dce6d4fee9a3b6afa24bfa83497`) is historical evidence. Current FCR `main` pins StoryEngine in `.github/workflows/playwright.yml`, which is the source of truth for the live pin. Prior PR-only `ae7a67c119503276f5525c412a49d05989a8dd6a` retained as historical intermediate evidence, not represented as the `main` predecessor. Neither correction grants deployment or merge authority.
 
+## Current-main reconciliation of the project-shell carrier
+
+The carrier preserves current-main provider adapters, semantic-review spending pause, 64 KiB response ceiling, and suppression of provider/transport error details. The earlier 512 KiB/redacted-error variants are superseded by these stricter controls, not restored. Existing main tests cover identity, error suppression, body-size and restricted-context behavior; retained carrier cases add workspace-header and timeout coverage, attaching rejection assertions before advancing fake time. The portable capability router carries the same strategic-lens and per-action authority restrictions as its canonical contract. CSV provenance now rejects calendar-invalid timestamps; follower aggregation remains explicitly unimplemented rather than claimed as a complete observed result. None of these source changes proves production activation.
+
 
 ## Portfolio conversion tracking contract
 
@@ -871,6 +895,10 @@ Provider configuration, site wiring, observed clicks, and commercial outcomes re
 **Source Guard** adds read-only repository checks for the documented guard boundaries and the portfolio conversion-tracking data contract. See [Source Guard documentation](docs/SOURCE_GUARD.md), scripts/verify-sauce-source-guard.mjs, the Node regression tests, and the separate GitHub Actions workflow. Source Guard complements, but does not replace, [Documentation Truth](.github/workflows/documentation-truth.yml).
 
 **Truth boundary:** checked-in policy and tests are source evidence only. A passing workflow does **not** establish that public content was approved or published, that the collector receives real site traffic, or that live security/runtime controls operate correctly. No new deploy, merge, publication, provider-mutation or deletion authority is granted.
+
+## Sauce Guard agent and logging egress (candidate governance)
+
+Founder Control Room owns the canonical `.agents/skills/sauce-guard/SKILL.md` for all founder-product outward communication. The skill requires verified, temporally current public-safe claims, exact Current You approval, FCR execution-time revalidation and destination-provider readback. CI's `scripts/verify-sauce-guard-egress.mjs` is a separate, changed-line source check that rejects newly introduced dynamic logger sinks and unsafe logging of raw provider/user content in covered code areas. It cannot certify older logs, external agents, security scanning, or publication. The PR must pass exact-head checks, independent review and founder-final merge authorization before this policy is integrated.
 
 ## October 24 StoryEngine relay-proof peer refresh
 
@@ -996,6 +1024,8 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 ### Source-only Browser Operator rollout (#1006)
 
 The founder-only Control Room now has source candidates for a Playwright journey planner, manual workflow, synthetic Sync Party journey and a read-only Grafana probe. The preview endpoint cannot run a browser or grant execution. The mission restoration fix preserves project-specific evidence, an immutable selected mission ID and the separation between script restoration and a new founder choice. No live game session was created or site deployed.
+
+The changed-line Sauce Guard audit covers deployed browser JavaScript under `public/` as well as server sources and rejects logger methods passed directly as callbacks. It preserves inherited logs as historical scope and never treats a clean changed-line scan as a complete privacy audit.
 
 ### Facebook Page text capability (source-only)
 
@@ -1282,3 +1312,15 @@ Critical browser journeys use a separate protected production witness. Only desi
 ### Lovable external surface registry candidate (#829)
 
 Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
+
+### Source-only introductory paid month eligibility (#977)
+
+The $1 Juss & Co introductory paid-month policy is a sandbox-only classification guard. It does not activate live Stripe, schedule recurring payments, present checkout or place a charge. Juss Beautiful Hair and its separate merchant/payment identity remain excluded. Se’kret Bip, Bip Jr and Parent Bridge are also denied under this company policy, including when guardian consent is present; their separate merchant configuration is not verified by this change. Any real offer requires independent authorized adult account-owner review. The source module and tests provide no production payment proof.
+
+## Trusted review-witness live ancestry (source reconciliation)
+
+The founder-only trusted-review command must bind the requested SHA to provider-observed live `main` and reject a candidate whose GitHub compare result is behind that live base or whose merge-base is not exactly live `main`. The PR base SHA remains diagnostic evidence, not authorization. This check grants no merge, deployment, or privileged execution authority; exact-head CI and founder-final review remain separate gates.
+
+### SignalLoop review handoff
+
+SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.

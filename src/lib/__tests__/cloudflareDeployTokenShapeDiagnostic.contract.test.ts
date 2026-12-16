@@ -45,6 +45,7 @@ describe('Cloudflare canonical deploy-token shape diagnostic', () => {
       'hasWhitespace',
       'hasLeadingOrTrailingWhitespace',
       'hasNonAscii',
+      'hasAsciiControl',
       'hasWrappingQuote',
       'looksLikeAssignment',
       'headerSafe',
@@ -55,7 +56,8 @@ describe('Cloudflare canonical deploy-token shape diagnostic', () => {
     expect(workflow).toContain("schema: 'fcr/cloudflare-deploy-token-shape@v1'");
     expect(workflow).toContain('providerAuthenticationAttempted: false');
     expect(workflow).toContain('providerMutationAttempted: false');
-    expect(workflow).toContain('repositoryCodeExecutedWithSecret: false');
+    expect(workflow).toContain('repositoryCodeExecutedWithSecret: true');
+    expect(workflow).toContain('checkedOutRepositoryCodeExecutedWithSecret: false');
     expect(workflow).toContain('secretMaterialLogged: false');
     expect(workflow).toContain('reconstructableSecretMetadataLogged: false');
 
@@ -66,6 +68,30 @@ describe('Cloudflare canonical deploy-token shape diagnostic', () => {
     expect(workflow).not.toContain('createHash');
     expect(workflow).not.toContain('sha256');
     expect(workflow).not.toContain('token.length}`');
+  });
+
+  it('rechecks exact main at the classification boundary without passing the Cloudflare token to gh', () => {
+    const step = workflow.split('- name: Classify deploy-token shape without exposing secret material')[1]
+      .split('- name: Retain secret-safe diagnostic receipt')[0];
+    const guard = step.indexOf('env -u CLOUDFLARE_API_TOKEN gh api');
+    const equality = step.indexOf('test "$current_main" = "$EXPECTED_MAIN_SHA"');
+    const classify = step.indexOf('node --input-type=module');
+    expect(guard).toBeGreaterThan(-1);
+    expect(equality).toBeGreaterThan(guard);
+    expect(classify).toBeGreaterThan(equality);
+  });
+
+  it('distinguishes non-ASCII characters from ASCII controls and rejects both', () => {
+    const pattern = (name: string) => {
+      const line = workflow.split('\n').find((line) => line.includes('const ' + name + ' = /'));
+      if (!line) throw new Error('Missing diagnostic predicate');
+      return new RegExp(line.split(' = /')[1].split('/.test(token)')[0]);
+    };
+    expect(pattern('hasNonAscii').test('\t')).toBe(false);
+    expect(pattern('hasNonAscii').test('é')).toBe(true);
+    expect(pattern('hasAsciiControl').test('\t')).toBe(true);
+    expect(pattern('hasAsciiControl').test('\x7f')).toBe(true);
+    expect(workflow).toContain('!hasAsciiControl &&');
   });
 
   it('cannot authenticate to or mutate Cloudflare', () => {

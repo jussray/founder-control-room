@@ -98,6 +98,16 @@ test('checked-in wrangler.worker.toml has no static [vars]/[secrets] collision',
   assert.deepEqual(findStaticVarSecretCollisions(parsed), []);
 });
 
+test('checked-in Wrangler source has no unsupported active secrets.optional setting', () => {
+  const source = readFileSync('wrangler.worker.toml', 'utf8');
+  const activeLines = source.split(/\r?\n/).filter((line) => !/^\s*#/.test(line)).join('\n');
+  assert.doesNotMatch(activeLines, /^\s*optional\s*=\s*\[/m);
+  const parsed = parseWorkerConfigNames(source);
+  assert.ok(parsed.secrets.optional.includes('TRUTHWEAVER_FCR_SERVICE_TOKEN'));
+  assert.ok(parsed.secrets.optional.includes('FCR_TRUTH_COMPASS_READ_TOKEN'));
+  assert.ok(!parsed.secrets.required.includes('TRUTHWEAVER_FCR_SERVICE_TOKEN'));
+});
+
 test('CLI exits non-zero and names colliding names without printing values', async () => {
   const { mkdtempSync, writeFileSync } = await import('node:fs');
   const { join } = await import('node:path');

@@ -12,6 +12,7 @@ import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
+import { handleActionCostReceiptIngest } from './routes/actionCostReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
 import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
@@ -51,6 +52,7 @@ import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js
 import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
+import { createSignalLoopHandoffIngressHandler } from './routes/signalloopHandoffIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
@@ -177,6 +179,8 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
+  /** Dedicated server-only credential for review-only SignalLoop intake. */
+  signalLoopHandoffIngressToken?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
@@ -229,6 +233,12 @@ export function createServer(options: CreateServerOptions = {}) {
     handleJussPayReceiptIngest,
   );
   app.post(
+    '/ingest/action-cost-receipts/:slug',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '32kb' }),
+    handleActionCostReceiptIngest,
+  );
+  app.post(
     '/ingest/hair-commerce-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '32kb' }),
@@ -261,6 +271,12 @@ export function createServer(options: CreateServerOptions = {}) {
     rateLimitGeneral,
     express.raw({ type: 'application/json', limit: '16kb' }),
     handleFounderSignalReviewEmailIngest,
+  );
+  app.post(
+    '/ingest/signalloop-handoffs',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '16kb' }),
+    createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
   );
   app.post(
     '/ingest/jira-work-automation',
