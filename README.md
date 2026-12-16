@@ -1321,6 +1321,10 @@ The $1 Juss & Co introductory paid-month policy is a sandbox-only classification
 
 The founder-only trusted-review command must bind the requested SHA to provider-observed live `main` and reject a candidate whose GitHub compare result is behind that live base or whose merge-base is not exactly live `main`. The PR base SHA remains diagnostic evidence, not authorization. This check grants no merge, deployment, or privileged execution authority; exact-head CI and founder-final review remain separate gates.
 
+### SignalLoop review handoff
+
+SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.
+
 ## Scheduled-failure receipt replay protection — source candidate
 
 The existing scheduled-failure classifier now has a source-only durable receipt path. A dedicated persistence job receives only `contents: read` plus GitHub `id-token: write`, obtains a short-lived OIDC token, and publishes a sanitized classification receipt to the fixed FCR ingress. FCR accepts that token only for the exact `jussray/founder-control-room` repository, `refs/heads/main`, scheduled-failure workflow identity, and classifier SHA. The workflow never receives Supabase/database credentials. In the Cloudflare Worker, the receipt store is constructed from the actual Worker Supabase bindings and injected into Express; branch/source tests do not substitute for a deployed Worker readback. Stored evidence grants no retry, merge, deploy, or provider-mutation authority.

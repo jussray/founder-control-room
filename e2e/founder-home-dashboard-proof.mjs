@@ -192,6 +192,11 @@ function startServer(mode) {
         stripe:{status:'not_configured',data:null,observedAt:null}
       }},
       '/dashboard/activity': { activity: FIXTURE.activity },
+      '/dashboard/signalloop-review-inbox': {
+        schema: 'fcr/signalloop-review-inbox@1',
+        publication: 'not-authorized',
+        items: [],
+      },
       '/dashboard/costs': FIXTURE.costs,
       '/dashboard/jusspay-observations': {state:'no_observations',scope:'latest_ingested_receipts',currency:'usd',receiptCount:0,availableReceiptCount:0,partial:false,newestObservedAt:null,observedGrossMinor:null,paymentOrders:0,refundHoldOrders:0,disputeHoldOrders:0,netRevenueMinor:null,settlementVerified:false,byProduct:[]},
       '/agents': { agents: FIXTURE.agents },
@@ -295,6 +300,12 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
     assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
     assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
     assert((await page.locator('[data-operations-results] [data-truth=not_configured]').count())===1,'Unconfigured provider is explicit');
+    const inbox = page.locator('[data-private-messages]');
+    await inbox.getByText('No SignalLoop review drafts returned.').waitFor();
+    assert(await inbox.getByRole('button', { name: 'Refresh inbox' }).isEnabled(),
+      'Founder review inbox is readable and refreshable without authorizing publication');
+    assert(await inbox.getByText(/Nothing here authorizes publication/).isVisible(),
+      'review inbox states the publication boundary');
     const cards=await page.locator('.founder-home-card').allInnerTexts();
     assert(cards.length===4,'Home exposes exactly four summary metrics');
     assert(cards[0].includes('Projects')&&cards[0].includes(String(FIXTURE.projects.length)),
