@@ -4,6 +4,12 @@ on:
   push:
     paths:
       - 'plugins/buffer-control/**'
+      - 'src/http/routes/signalloopHandoffIngress.ts'
+      - 'src/http/routes/__tests__/signalloopHandoffIngress.test.ts'
+      - 'src/http/server.ts'
+      - 'src/worker/handler.ts'
+      - 'src/worker/cf-entry.ts'
+      - 'wrangler.worker.toml'
       - 'scripts/verify-buffer-control-plugin.mjs'
       - '.github/workflows/buffer-provider-contract.yml'
   pull_request:
@@ -19,6 +25,12 @@ on:
       - 'scripts/verify-zapier-task-budget.mjs'
       - 'scripts/verify-buffer-control-plugin.mjs'
       - 'plugins/buffer-control/**'
+      - 'src/http/routes/signalloopHandoffIngress.ts'
+      - 'src/http/routes/__tests__/signalloopHandoffIngress.test.ts'
+      - 'src/http/server.ts'
+      - 'src/worker/handler.ts'
+      - 'src/worker/cf-entry.ts'
+      - 'wrangler.worker.toml'
       - 'test/ai-company-parity.test.ts'
       - 'tools/zapier/buffer-attack-ten.cjs'
       - 'tools/zapier/buffer-content-firewall.cjs'
@@ -49,7 +61,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-22.04
-    timeout-minutes: 5
+    timeout-minutes: 15
     steps:
       - name: Check out exact candidate head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -68,6 +80,12 @@ jobs:
         uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
+
+      - name: Install dependencies for focused ingress verification
+        run: npm ci --no-audit --no-fund
+
+      - name: Test review-only SignalLoop intake
+        run: npx vitest run src/http/routes/__tests__/signalloopHandoffIngress.test.ts
 
       - name: Verify governed Buffer MCP plugin package
         run: node scripts/verify-buffer-control-plugin.mjs
