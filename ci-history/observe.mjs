@@ -112,8 +112,9 @@ async function main(){
      try{return await response.json();}
      catch{throw new Error('invalid_provider_json');}
    }});
- }catch{
-   receipt={contract:'juss/ci-history-observation@v1',head,coverage:'INCOMPLETE',gaps:['collection_failed'],authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
+ }catch(error){
+   const cause=readFailureCode(error);
+   receipt={contract:'juss/ci-history-observation@v1',head,coverage:'INCOMPLETE',gaps:['collection_failed',`collection_cause:${cause}`],authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
    process.exitCode=1;
  }
  mkdirSync('artifacts',{recursive:true});writeFileSync(out,JSON.stringify(receipt,null,2)+'\n');
