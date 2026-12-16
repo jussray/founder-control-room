@@ -58,7 +58,7 @@ import { createWebchatHandoffRouter, createWebchatMessageHandler } from './route
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
 import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
-import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
+import { createJussPayReceiptHandler, persistJussPayReceipt } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
 import {
   handleProofOfShipCommitLookup,
@@ -181,10 +181,16 @@ export interface CreateServerOptions {
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
   /** Dedicated server-only credential for review-only SignalLoop intake. */
   signalLoopHandoffIngressToken?: string;
+  /** Dedicated server-held key for live JussPay receipt ingress; optional and fail-closed. */
+  jusspayReceiptIngestKey?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
   const app = express();
+  const jussPayReceiptIngest = createJussPayReceiptHandler(
+    persistJussPayReceipt,
+    () => options.jusspayReceiptIngestKey ?? process.env.JUSSPAY_RECEIPT_INGEST_KEY,
+  );
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
 
@@ -230,7 +236,7 @@ export function createServer(options: CreateServerOptions = {}) {
     '/ingest/jusspay-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '8kb' }),
-    handleJussPayReceiptIngest,
+    jussPayReceiptIngest,
   );
   app.post(
     '/ingest/action-cost-receipts/:slug',
