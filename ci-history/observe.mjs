@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 const retryableRead = /^(github_transport_unavailable|github_http_50[0234])$/;
-const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch)$/;
-const readFailureCode = error => {
+const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch|head_mismatch|unknown_commit_count|commit_budget_exceeded|incomplete_commit_list|commit_list_mismatch|head_moved|invalid_observation_scope|invalid_commit_scope)$/;
+export const readFailureCode = error => {
   const message = error instanceof Error ? error.message : '';
   return knownReadFailure.test(message) ? message : 'unknown';
 };
