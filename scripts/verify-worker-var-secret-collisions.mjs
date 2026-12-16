@@ -17,6 +17,7 @@
  * Exit 0 when no collision; exit 1 on any collision or unreadable input.
  */
 import { readFileSync } from 'node:fs';
+import { restoreCommentedOptionalSecretMetadata } from './worker-optional-secret-metadata.mjs';
 import { fileURLToPath } from 'node:url';
 
 const TABLE_HEADER = /^\s*(\[\[?)\s*([^\]]+?)\s*\]\]?\s*(?:#.*)?$/;
@@ -44,7 +45,7 @@ export function parseWorkerConfigNames(tomlText) {
   if (typeof tomlText !== 'string') throw new TypeError('toml-source-not-string');
   const vars = [];
   const secrets = { required: [], optional: [] };
-  const lines = tomlText.split(/\r?\n/);
+  const lines = restoreCommentedOptionalSecretMetadata(tomlText).split(/\r?\n/);
   let table = '';
   let arrayTarget = null;
   let arrayBuffer = '';
