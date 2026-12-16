@@ -133,11 +133,11 @@ test('near-cap 294-commit PR history is fully observed within the bounded reques
   assert.equal(actual.receipt.authorizesMerge,false);
   assert.equal(actual.receipt.authorizesDeployment,false);
 });
-test('300-commit observation cap is inclusive and overflow remains incomplete',async()=>{
-  const max=await largeHistory(300);
+test('320-commit observation cap is inclusive and overflow remains incomplete',async()=>{
+  const max=await largeHistory(320);
   assert.equal(max.receipt.coverage,'OBSERVED_SCOPE_ONLY');
-  assert.equal(max.receipt.commits.length,300);
-  const over=await largeHistory(301);
+  assert.equal(max.receipt.commits.length,320);
+  const over=await largeHistory(321);
   assert.equal(over.receipt.coverage,'INCOMPLETE');
   assert.ok(over.receipt.gaps.includes('commit_budget_exceeded'));
   assert.equal(over.receipt.authorizesDeployment,false);
