@@ -124,10 +124,10 @@ test('long-lived 164-commit PR observes all pages without granting authority',as
   assert.equal(calls,168);
   assert.equal(receipt.authorizesMerge,false);
 });
-test('292-commit PR histories are fully observed within the bounded request budget',async()=>{
-  const actual=await largeHistory(292);
+test('294-commit PR histories are fully observed within the bounded request budget',async()=>{
+  const actual=await largeHistory(294);
   assert.equal(actual.receipt.coverage,'OBSERVED_SCOPE_ONLY');
-  assert.equal(actual.receipt.commits.length,292);
+  assert.equal(actual.receipt.commits.length,294);
   assert.equal(actual.receipt.commits.at(-1).sha,actual.receipt.head);
   assert.equal(actual.receipt.authorizesMerge,false);
   assert.equal(actual.receipt.authorizesDeployment,false);
