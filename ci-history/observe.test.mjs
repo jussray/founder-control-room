@@ -39,8 +39,8 @@ const head='b'.repeat(40);
 const row=id=>({id,head_sha:head,run_attempt:1,name:'CI',status:'completed',conclusion:'success'});
 const first=Array.from({length:100},(_,i)=>row(i+1));
 const observe=second=>collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-  if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:1};
-  if(path.includes('/commits?'))return [{sha:head}];
+  if(path.endsWith('/pulls/7'))return {head:{sha:head},base:{sha:'0'.repeat(40)},commits:1};
+  if(path.includes('/compare/'))return {total_commits:1,commits:[{sha:head}]};
   if(path.endsWith('&page=1'))return {total_count:101,workflow_runs:first};
   return second;
 }});
