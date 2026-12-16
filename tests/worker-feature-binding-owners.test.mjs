@@ -19,8 +19,13 @@ test('all 64 optional FCR bindings have exactly one integration owner; eight boo
   assert.deepEqual(report.unregistered, []);
 });
 
-test('JussPay, JBH and dedicated cross-project read bindings remain isolated', () => {
+test('JussPay, Whop, JBH and dedicated cross-project read bindings remain isolated', () => {
   assert.deepEqual(FEATURE_BINDING_OWNERS.jusspay, ['JUSSPAY_RECEIPT_INGEST_KEY']);
+  assert.deepEqual(FEATURE_BINDING_OWNERS.commerce, [
+    'FCR_SHOPIFY_WEBHOOK_SECRET',
+    'FCR_WHOP_WEBHOOK_SECRET',
+    'FCR_COMMERCE_HASH_SALT',
+  ]);
   assert.deepEqual(FEATURE_BINDING_OWNERS.jbh, ['JBH_RECEIPT_INGEST_TOKEN']);
   assert.deepEqual(FEATURE_BINDING_OWNERS.signalloop_review, ['SIGNAL_LOOP_FCR_INGRESS_TOKEN']);
   assert.deepEqual(FEATURE_BINDING_OWNERS.project_bridges, [
