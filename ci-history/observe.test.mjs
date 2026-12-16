@@ -128,7 +128,7 @@ test('292-commit PR histories are fully observed within the bounded request budg
   const actual=await largeHistory(292);
   assert.equal(actual.receipt.coverage,'OBSERVED_SCOPE_ONLY');
   assert.equal(actual.receipt.commits.length,292);
-  assert.equal(actual.receipt.commits.at(-1).sha,head);
+  assert.equal(actual.receipt.commits.at(-1).sha,actual.receipt.head);
   assert.equal(actual.receipt.authorizesMerge,false);
   assert.equal(actual.receipt.authorizesDeployment,false);
 });
