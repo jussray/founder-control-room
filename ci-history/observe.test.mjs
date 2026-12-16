@@ -17,9 +17,10 @@ async function exercise(assert, summarizeHistory, collectHistory) {
   assert(d.coverage==='INCOMPLETE','contradictory duplicate detected');
   const p=summarizeHistory(head,[head],[{...later,status:'queued',conclusion:null}]);
   assert(p.commits[0].state==='PENDING_OBSERVED','queued is not green');
+  const base='0'.repeat(40);
   const get=async path=>{
-    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:2};
-    if(path.includes('/commits?'))return [{sha:old},{sha:head}];
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},base:{sha:base},commits:2};
+    if(path.includes('/compare/'))return {total_commits:2,commits:[{sha:old},{sha:head}]};
     if(path.includes('/attempts/1'))return fail;
     if(path.includes(`head_sha=${old}`))return {total_count:1,workflow_runs:[green]};
     if(path.includes(`head_sha=${head}`))return {total_count:1,workflow_runs:[later]};
@@ -63,8 +64,8 @@ test('stable unique pages preserve observed scope',async()=>{
 
 function singleCommitFixture(readRuns) {
   return collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:1};
-    if(path.includes('/commits?'))return [{sha:head}];
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},base:{sha:'0'.repeat(40)},commits:1};
+    if(path.includes('/compare/'))return {total_commits:1,commits:[{sha:head}]};
     return readRuns();
   }});
 }
@@ -106,10 +107,10 @@ async function largeHistory(count, limits = {}) {
   let calls=0;
   const receipt=await collectHistory({repo:'example/repo',pr:7,head:expectedHead,...limits,get:async path=>{
     calls++;
-    if(path.endsWith('/pulls/7'))return {head:{sha:expectedHead},commits:count};
-    if(path.includes('/commits?')){
+    if(path.endsWith('/pulls/7'))return {head:{sha:expectedHead},base:{sha:'0'.repeat(40)},commits:count};
+    if(path.includes('/compare/')){
       const page=Number(path.split('page=').at(-1));
-      return commits.slice((page-1)*100,page*100).map(sha=>({sha}));
+      return {total_commits:count,commits:commits.slice((page-1)*100,page*100).map(sha=>({sha}))};
     }
     const sha=path.match(/head_sha=([a-f0-9]{40})/)[1];
     return {total_count:1,workflow_runs:[{id:commits.indexOf(sha)+1,head_sha:sha,run_attempt:1,name:'CI',status:'completed',conclusion:'success'}]};
