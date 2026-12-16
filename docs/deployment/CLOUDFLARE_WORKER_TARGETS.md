@@ -408,3 +408,7 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 ### FCR active Worker proof
 
 The FCR launch tracker can read the active production Worker through the optional server-only `FCR_WORKER_DEPLOYMENT_READ_TOKEN`. Scope it to read the canonical account and Worker verification endpoints only; do not reuse the Builds or release-deploy token. Keep public API and browser verification separate. Missing access leaves this tracker signal unknown; it is not a deployment prerequisite or authority.
+
+### SignalLoop review handoff
+
+The SignalLoop review ingress binding belongs only to the FCR Worker’s optional feature-secret registry. After both exact releases and their scoped bindings are independently verified, a repeated permitted test handoff must yield one unassigned review draft, not a provider publication.

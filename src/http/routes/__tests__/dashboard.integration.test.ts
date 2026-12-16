@@ -84,6 +84,35 @@ describe('dashboard router auth gate', () => {
   });
 });
 
+describe('GET /dashboard/signalloop-review-inbox', () => {
+  it('rejects signed-out callers before reading the queue', async () => {
+    const result = await request(buildApp()).get('/dashboard/signalloop-review-inbox');
+    expect(result.status).toBe(401);
+    expect(supabaseMock.from).not.toHaveBeenCalledWith('content_queue');
+  });
+
+  it('reads only SignalLoop review drafts and marks them non-authorizing', async () => {
+    authSuccess();
+    const item = { id: 'signalloop-example', platform: 'linkedin', caption: 'Review draft', status: 'DRAFT', status_note: 'Independent review required', updated_at: '2026-12-15T00:00:00Z' };
+    const limit = vi.fn().mockResolvedValue({ data: [item], error: null });
+    const order = vi.fn().mockReturnValue({ limit });
+    const eqStatus = vi.fn().mockReturnValue({ order });
+    const eqProject = vi.fn().mockReturnValue({ eq: eqStatus });
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') return founderUsersRow();
+      if (table === 'content_queue') return { select: () => ({ eq: eqProject }) };
+      return {};
+    });
+    const result = await request(buildApp()).get('/dashboard/signalloop-review-inbox').set('Authorization', BEARER);
+    expect(result.status).toBe(200);
+    expect(eqProject).toHaveBeenCalledWith('project', 'signal-loop');
+    expect(eqStatus).toHaveBeenCalledWith('status', 'DRAFT');
+    expect(limit).toHaveBeenCalledWith(50);
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.body).toMatchObject({ schema: 'fcr/signalloop-review-inbox@1', items: [item], publication: 'not-authorized' });
+  });
+});
+
 describe('GET /dashboard/tasks', () => {
   it('returns missions joined with project labels', async () => {
     authSuccess();

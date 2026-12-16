@@ -2450,7 +2450,8 @@
     {
       "path": "wrangler.worker.toml",
       "claims": [
-        "`wrangler.worker.toml` must keep only the supported required secret registry as an active Wrangler configuration key; optional feature names must remain in the comment-only optional metadata block and be restored solely by repository validators through `scripts/worker-optional-secret-metadata.mjs`. Malformed metadata fails closed, duplicate names and required/optional overlap remain rejected, and optional names never become boot requirements or public values. Source metadata cannot prove provisioned secrets, provider authorization, or a deployed Worker."
+        "`wrangler.worker.toml` must keep only the supported required secret registry as an active Wrangler configuration key; optional feature names must remain in the comment-only optional metadata block and be restored solely by repository validators through `scripts/worker-optional-secret-metadata.mjs`. Malformed metadata fails closed, duplicate names and required/optional overlap remain rejected, and optional names never become boot requirements or public values. Source metadata cannot prove provisioned secrets, provider authorization, or a deployed Worker.",
+        "`wrangler.worker.toml` keeps SIGNAL_LOOP_FCR_INGRESS_TOKEN only in comment-only optional feature-secret metadata, owned exclusively by SignalLoop review ingress. It is not a boot requirement or a plain Worker variable; source metadata does not prove provisioning, an accepted draft, or publication authority."
       ]
     },
     {
