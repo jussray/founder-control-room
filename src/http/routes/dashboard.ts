@@ -30,6 +30,26 @@ import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservati
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
+ 
+// Read-only messages for the authenticated founder. The queue remains the
+// existing service-role-only editorial staging table, never a publish grant.
+dashboardRouter.get('/signalloop-review-inbox', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { data, error } = await supabase.from('content_queue')
+      .select('id,platform,caption,status,status_note,updated_at')
+      .eq('project', 'signal-loop').eq('status', 'DRAFT')
+      .order('updated_at', { ascending: false }).limit(50);
+    if (error || !Array.isArray(data)) {
+      return res.status(503).json({ error: 'SignalLoop review inbox unavailable' });
+    }
+    return res.json({ schema: 'fcr/signalloop-review-inbox@1', items: data,
+      publication: 'not-authorized' });
+  } catch {
+    return res.status(503).json({ error: 'SignalLoop review inbox unavailable' });
+  }
+});
+
 
 // On-demand founder-only provider reads. Never treat an unavailable source as zero.
 dashboardRouter.get('/operations', async (_req, res) => {

@@ -8,12 +8,12 @@ import {
 
 const wrangler = readFileSync(new URL('../wrangler.worker.toml', import.meta.url), 'utf8');
 
-test('all 63 optional FCR bindings have exactly one integration owner; eight boot bindings remain separate', () => {
+test('all 64 optional FCR bindings have exactly one integration owner; eight boot bindings remain separate', () => {
   const report = auditWorkerFeatureBindingOwners(wrangler);
   assert.equal(report.ok, true);
-  assert.equal(report.optionalCount, 63);
+  assert.equal(report.optionalCount, 64);
   assert.equal(report.requiredCount, 8);
-  assert.equal(report.ownerCount, 22);
+  assert.equal(report.ownerCount, 23);
   assert.deepEqual(report.duplicate, []);
   assert.deepEqual(report.unmapped, []);
   assert.deepEqual(report.unregistered, []);
@@ -22,6 +22,7 @@ test('all 63 optional FCR bindings have exactly one integration owner; eight boo
 test('JussPay, JBH and dedicated cross-project read bindings remain isolated', () => {
   assert.deepEqual(FEATURE_BINDING_OWNERS.jusspay, ['JUSSPAY_RECEIPT_INGEST_KEY']);
   assert.deepEqual(FEATURE_BINDING_OWNERS.jbh, ['JBH_RECEIPT_INGEST_TOKEN']);
+  assert.deepEqual(FEATURE_BINDING_OWNERS.signalloop_review, ['SIGNAL_LOOP_FCR_INGRESS_TOKEN']);
   assert.deepEqual(FEATURE_BINDING_OWNERS.project_bridges, [
     'TRUTHWEAVER_FCR_SERVICE_TOKEN',
     'FCR_TRUTH_COMPASS_READ_TOKEN',
