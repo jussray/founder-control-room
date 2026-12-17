@@ -45,11 +45,14 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(read('public/control-room/five-screen-shell.js')).toContain('data-private-messages');
     expect(read('public/control-room/five-screen-shell.js')).toContain('/dashboard/signalloop-review-inbox');
     expect(landing).not.toContain('/fcr-public-tabs.js');
-    // Both views are in-app surfaces shown together, never a one-or-other toggle:
-    // User View belongs to public accounts, Founder View to the founder.
-    expect(landing).toContain('data-dual-views');
+    // Founder view is separate: public DOM carries no founder panel,
+    // copy, sign-in toggle, or route. Public accounts get the user view.
+    expect(landing).toContain('data-public-app');
     expect(landing).toContain('data-view-panel="user"');
-    expect(landing).toContain('data-view-panel="founder"');
+    expect(landing).not.toContain('data-view-panel="founder"');
+    expect(landing).not.toContain('Founder View');
+    expect(landing).not.toContain('auth-founder');
+    expect(landing).not.toContain('/control-room');
     expect(landing).not.toContain('role="tablist" aria-label="Choose a view"');
     expect(landing).toContain('href="/member/#messages"');
     const member = read('public/member/index.html');
@@ -57,21 +60,25 @@ describe('Founder Control Room Cloudflare topology', () => {
       expect(member).toContain(`id="${section}"`);
     }
     expect(read('public/control-room/app.js')).toContain('data-founder-app-nav');
-    // One app shell everywhere (Facebook model): same shell on homepage,
-    // member app, and founder app; role surfaces appear alongside the
-    // shared Discover/Learn/Messages/Community, never one-or-other.
+    // One public app shell: shared Discover/Learn/Messages/Community.
+    // The private founder nav is server-supplied on the authenticated
+    // response only; its label/route never ship in public assets.
     const shell = read('public/assets/app-shell.js');
     for (const page of [landing, member, app]) {
       expect(page).toContain('data-app-shell');
       expect(page).toContain('/assets/app-shell.js');
       expect(page).toContain('/assets/app-shell.css');
     }
-    for (const key of ['discover', 'learn', 'messages', 'community', 'profile', 'founder']) {
+    for (const key of ['discover', 'learn', 'messages', 'community', 'profile', 'private']) {
       expect(shell).toContain(`'${key}'`);
     }
     expect(shell).toContain("probe('/auth/member/me')");
     expect(shell).toContain("probe('/auth/me')");
-    expect(shell).toContain('founder+member');
+    expect(shell).toContain('private+member');
+    expect(shell).toContain('shellNav');
+    expect(shell).not.toContain('/control-room');
+    expect(shell).not.toContain("'founder'");
+    expect(member).not.toContain('/control-room');
     // CSP remains strict: no inline script tags, including JSON-LD.
     expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
     expect(landing).toContain('<link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />');
@@ -88,8 +95,8 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(landing).toContain('Same truth. Higher outcomes');
     expect(landing).toContain('href="/welcome"');
     expect(landing).not.toContain('href="/control-room/"');
-    expect(landing).toContain('Only verified founders can open private project controls');
-    expect(landing).toContain('Private projects are not listed on this public page');
+    expect(landing).not.toContain('Only verified founders can open private project controls');
+    expect(landing).not.toContain('private Control Room');
     expect(landing).not.toContain('<strong>Chief AI Prompt Machine</strong>');
     expect(landing).not.toContain('<strong>StoryEngine</strong>');
     expect(landing).not.toContain('Sign in to view');

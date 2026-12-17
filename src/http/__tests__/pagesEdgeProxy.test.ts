@@ -60,20 +60,48 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(new URL(requestedAsset!.url).pathname).toBe('/');
   });
 
-  it('serves an existing browser asset without calling the API Worker', async () => {
+  it('serves a private founder asset only after the API confirms a founder session', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('asset', { status: 200 }));
-    const fcrApiFetch = vi.fn(async (_request: Request) => new Response(null, { status: 500 }));
+    const fcrApiFetch = vi.fn(async (request: Request) => {
+      expect(new URL(request.url).pathname).toBe('/auth/me');
+      return identifiedResponse('{}', { status: 200 });
+    });
 
     const response = await handler.fetch(
-      new Request('https://foundercontrolroom.org/control-room/app.js'),
+      new Request('https://foundercontrolroom.org/control-room/app.js', {
+        headers: { Cookie: '__Host-fcr_session=synthetic-session' },
+      }),
       { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } },
     );
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('asset');
     expect(assetFetch).toHaveBeenCalledOnce();
-    expect(fcrApiFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
+  });
+
+  it('never serves the founder surface to signed-out or public visitors', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('founder ui', { status: 200 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{}', { status: 401 }));
+    const env = { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } };
+
+    const page = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/', {
+        headers: { Accept: 'text/html' },
+      }), env,
+    );
+    expect(page.status).toBe(302);
+    expect(page.headers.get('location')).toBe('/welcome');
+    expect(await page.text()).not.toContain('founder ui');
+
+    const asset = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/app.js'), env,
+    );
+    expect(asset.status).toBe(404);
+    expect(await asset.text()).not.toContain('founder ui');
+    expect(assetFetch).not.toHaveBeenCalled();
   });
 
   it('proxies consent from Pages to FCR_API while retaining the browser host and session', async () => {
@@ -192,10 +220,10 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(assets).not.toHaveBeenCalled();
   });
 
-  it('serves the portable founder console directory from Pages', async () => {
+  it('serves the portable founder console only with a founder session', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('portable console', { status: 200 }));
-    const fcrApiFetch = vi.fn(async (_request: Request) => new Response(null, { status: 500 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{}', { status: 200 }));
 
     const response = await handler.fetch(
       new Request('https://foundercontrolroom.org/portable-founder-console/'),
@@ -205,7 +233,7 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('portable console');
     expect(assetFetch).toHaveBeenCalledOnce();
-    expect(fcrApiFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
   });
 
   it('serves the public work page from Pages when the edge redirect strips the extension', async () => {

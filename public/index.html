@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <meta name="description" content="Founder Control Room: back founders, build a brighter tomorrow. Public user view and founder view, with proof boundaries stated plainly." />
+  <meta name="description" content="Founder Control Room: back founders, build a brighter tomorrow, with proof boundaries stated plainly." />
   <meta name="robots" content="index,follow" />
   <link rel="canonical" href="https://www.foundercontrolroom.org/" />
   <link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />
@@ -303,9 +303,8 @@
     .auth-err { margin: 0; color: #ff9fb0; font-size: .82rem; }
     .auth-switch { margin: .9rem 0 0; font-size: .84rem; color: var(--muted); }
     .auth-switch button { border: 0; background: none; color: var(--blue); font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
-    .auth-founder-toggle { margin-top: 1rem; padding-top: .9rem; border-top: 1px solid var(--line); }
-    .auth-founder-toggle summary { cursor: pointer; font-size: .82rem; color: var(--muted); font-weight: 700; }
-    .auth-founder-toggle form { margin-top: .7rem; }
+
+
     .auth-status { margin: 1rem 0 0; font-size: .82rem; color: var(--muted); min-height: 1.1em; }
     @media (max-width: 480px) { .auth-modal { padding: 1.3rem 1.1rem 1.2rem; border-radius: 1.1rem; } }
   </style>
@@ -348,7 +347,7 @@
     <div data-app-shell></div>
 
     <main>
-    <p class="notes" data-dual-views>One app for everyone: Discover, Learn, Messages, and Community live here together. Your account adds your profile; the founder account adds founder surfaces alongside — same app, role-based.</p>
+    <p class="notes" data-public-app>Discover, Learn, Messages, and Community live here together in one app. Sign in to open your workspace.</p>
 
     <!-- USER VIEW -->
     <section id="view-user" class="view frame" aria-label="User View for public accounts" data-view-panel="user">
@@ -411,22 +410,6 @@
       <p class="notes">No account is required to explore the public FCR world. Sign in to open your workspace.</p>
       <p class="notes"><a href="/work.html">Explore public work</a> · <a href="/juss-rayy/">Meet Juss Rayy</a></p>
     </section>
-
-    <!-- FOUNDER VIEW -->
-    <section id="view-founder" class="view frame" aria-label="Founder View for the founder" data-view-panel="founder">
-      <header class="f-head" id="dashboard">
-        <div>
-          <h2>Founder View</h2>
-          <p class="lede">Build. Prove. Grow. Move One Thing Forward.</p>
-          <p class="small-line">SAME TRUTH. HIGHER OUTCOMES.</p>
-        </div>
-        <blockquote class="quote-card">“Progress is a series of small wins.”</blockquote>
-      </header>
-
-      <p class="notes">Private projects are not listed on this public page. Sign in with your founder account to open your private Control Room. Messages, proof and integrations are available after founder sign-in.</p>
-      <p class="notes">Only verified founders can open private project controls. Other members receive an empty personal workspace, separate from founder records.</p>
-      <a class="btn ghost owner-cta" href="/welcome" data-auth-open="signin">Enter authenticated Control Room →</a>
-    </section>
     </main>
 
     <div class="slogan">
@@ -474,16 +457,6 @@
           <p class="auth-err" id="auth-signin-err" hidden></p>
         </form>
         <p class="auth-switch">New here? <button type="button" data-auth-switch="signup">Create your founder account</button></p>
-        <details class="auth-founder-toggle">
-          <summary>Founder sign-in (allowlisted)</summary>
-          <form id="auth-founder-form" novalidate>
-            <label for="auth-founder-email">Founder email</label>
-            <input id="auth-founder-email" type="email" inputmode="email" autocomplete="email" required placeholder="founder@example.com" />
-            <button class="auth-btn ghost" id="auth-founder-submit" type="submit">Send founder sign-in link</button>
-            <p class="auth-err" id="auth-founder-err" hidden></p>
-          </form>
-          <a class="auth-btn ghost" href="/auth/google">Continue with Google as founder</a>
-        </details>
       </section>
 
       <p class="auth-status" id="auth-status" role="status" aria-live="polite"></p>

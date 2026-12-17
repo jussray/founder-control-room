@@ -1,7 +1,6 @@
 /* Founder Control Room front-door sign-up/sign-in overlay.
    Reuses the same endpoints as /welcome (WELCOME_DOOR_CONTRACT.md v1.1):
-   member magic-link = create-or-sign-in for the open "founder account" tier,
-   founder magic-link + Google = the separate allowlisted founder sign-in. */
+   member magic-link = create-or-sign-in for the open account tier. */
 (function () {
   'use strict';
 
@@ -84,8 +83,6 @@
     '/auth/member/magic-link', 'If eligible, a sign-in link will arrive in your inbox.');
   wireMagicLinkForm('auth-signin-form', 'auth-signin-email', 'auth-signin-err', 'auth-signin-submit',
     '/auth/member/magic-link', 'If eligible, a sign-in link will arrive in your inbox.');
-  wireMagicLinkForm('auth-founder-form', 'auth-founder-email', 'auth-founder-err', 'auth-founder-submit',
-    '/auth/magic-link', 'If this email is on the founder allowlist, a secure login link has been sent.');
 
   var tabButtons = overlay.querySelectorAll('[data-auth-tab]');
   for (var t = 0; t < tabButtons.length; t++) {
