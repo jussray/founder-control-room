@@ -51,6 +51,28 @@ requireValue(registry.canonicalEntrypoint === 'AGENTS_FOUNDER_INTELLIGENCE.md', 
 requireValue(JSON.stringify(registry.requiredLoop) === JSON.stringify(expectedLoop), 'required remembrance loop drifted');
 requireValue(JSON.stringify(registry.requiredChallengeStack) === JSON.stringify(expectedChallengeStack), 'required founder challenge stack drifted');
 requireValue(typeof registry.inheritanceRule === 'string' && registry.inheritanceRule.includes('may not weaken'), 'inheritance rule must fail closed');
+const expectedBottleneckRepositories = [
+  'jussray/chief-ai-machine',
+  'jussray/Sekret-Bip',
+  'jussray/bip-jr',
+  'jussray/THINK-TANK',
+  'jussray/jussbeautifulhair-site',
+  'jussray/jbh-private',
+  'jussray/StoryEngine',
+];
+requireValue(registry.portfolioBottleneckFinder?.canonicalSkill === 'skills/portfolio-bottleneck-finder/SKILL.md', 'portfolio bottleneck finder skill path drifted');
+requireValue(registry.portfolioBottleneckFinder?.invocation === '/portfolio-bottleneck-finder', 'portfolio bottleneck finder invocation drifted');
+requireValue(registry.portfolioBottleneckFinder?.authority === 'analysis-only-by-default', 'portfolio bottleneck finder must remain analysis-only by default');
+requireValue(
+  JSON.stringify(registry.portfolioBottleneckFinder?.scopeRepositories) === JSON.stringify(expectedBottleneckRepositories),
+  'portfolio bottleneck finder repository scope drifted',
+);
+requireValue(
+  typeof registry.portfolioBottleneckFinder?.truthBoundary === 'string'
+    && registry.portfolioBottleneckFinder.truthBoundary.includes('does not prove a child repository loaded the skill')
+    && registry.portfolioBottleneckFinder.truthBoundary.includes('changed runtime state'),
+  'portfolio bottleneck finder truth boundary must deny inherited execution proof',
+);
 requireValue(typeof registry.truthBoundary === 'string' && registry.truthBoundary.includes('does not prove runtime behavior'), 'truth boundary must separate instruction evidence from runtime proof');
 requireValue(
   typeof registry.challengeStackTruthBoundary === 'string'
@@ -215,6 +237,7 @@ requireValue(
 );
 
 requireValue(entrypoint.includes(registryPath), 'Founder Intelligence entrypoint must link the inheritance registry');
+requireValue(entrypoint.includes('skills/portfolio-bottleneck-finder/SKILL.md') && entrypoint.includes('/portfolio-bottleneck-finder'), 'Founder Intelligence entrypoint must route portfolio bottleneck finder');
 requireValue(entrypoint.includes(cohesionAuditPath), 'Founder Intelligence entrypoint must link the FCR cohesion audit');
 requireValue(entrypoint.includes(registry.canonicalConstitution), 'Founder Intelligence entrypoint must link the canonical constitution');
 for (const step of expectedLoop) {
