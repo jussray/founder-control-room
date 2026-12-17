@@ -599,7 +599,8 @@
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
         "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
-        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name.",
+        "`src/providers/GitHubProvider.ts` must retain the returned strict-freshness ruleset identity and original error cause when post-write readback rejects, without claiming verification or proceeding to review mutation; create and update regression tests cover this fail-closed path."
       ]
     },
     {
@@ -2548,6 +2549,13 @@
       "claims": [
         "`src/providers/githubAsyncMerge.ts` must bind asynchronous merge requests to the exact approved head, explicitly prohibit repository-rule bypass, reject unproven pending options or request identity, and never treat a queued result as a completed merge; the helper remains unmounted pending exact-base and stack authority reconciliation.",
         "`src/providers/githubAsyncMerge.ts` must reject invalid polling bounds before constructing the provider client or submitting any asynchronous merge request; a malformed caller configuration must have no provider side effect."
+      ]
+    }
+  ,
+    {
+      "path": "src/lib/github/__tests__/fcrRulesetPartialFailure.test.ts",
+      "claims": [
+        "Tests must prove the exact-candidate ruleset receipt is returned to the caller and that it remains bound to the requested repository, branch, ref, base, actor, and candidate authority."
       ]
     }
   ]
