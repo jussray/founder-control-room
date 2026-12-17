@@ -170,3 +170,11 @@ for (const [status, classification] of [[2, 'TARGET_REF_MISSING'], [128, 'TARGET
     });
   }
 }
+
+test('repo-cycle pins the supported browser runner without removing mandatory Chromium installation', () => {
+  const job = workflow.split('\n  repo-cycle:\n')[1]?.split(/\n  [a-z][\w-]*:\n/)[0];
+  assert.ok(job, 'missing repo-cycle job');
+  assert.match(job, /^    runs-on: ubuntu-22\.04$/m);
+  assert.doesNotMatch(job, /^    runs-on: ubuntu-latest$/m);
+  assert.match(job, /^      - name: Install Playwright Chromium\n        run: npx playwright install --with-deps chromium$/m);
+});
