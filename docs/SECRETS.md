@@ -516,3 +516,8 @@ All names below are optional provider-held Worker bindings, not evidence of inst
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+### Cloudflare Browser Rendering provider proof
+
+`CLOUDFLARE_BROWSER_RENDERING_API_TOKEN` is an optional GitHub Actions secret scoped to the account Browser Rendering API. It is used only by the founder-dispatched synthetic fixture proof on main, not by production Workers. Never log or publish its value. `CLOUDFLARE_ACCOUNT_ID` identifies the authorized account. A successful fixture does not establish live-site verification.
