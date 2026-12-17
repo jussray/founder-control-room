@@ -1,6 +1,4 @@
--- Retain existing policy predicates as defense in depth, but remove PUBLIC
--- targeting. Service-role predicates target service_role; all other retained
--- policies target authenticated explicitly.
+-- Production-applied migration fossil restored from supabase_migrations.schema_migrations.
 
 do $policy_roles$
 declare

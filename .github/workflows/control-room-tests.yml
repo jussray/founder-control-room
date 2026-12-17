@@ -1,0 +1,91 @@
+name: Founder Control Room Test Catalog
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - "control-room.manifest.json"
+      - ".control-room/repository.manifest.json"
+      - ".control-room/council-residency.contract.json"
+      - "scripts/verify-control-room-tests.mjs"
+      - "scripts/verify-protected-intelligence-contract.mjs"
+      - "src/types/repositoryVerification.ts"
+      - "src/services/repositoryVerification.ts"
+      - "src/services/__tests__/repositoryVerification.test.ts"
+      - "package.json"
+      - ".github/workflows/**"
+      - "config/cloudflare-logpush.portfolio.json"
+      - "scripts/cloudflare-logpush-plan.mjs"
+      - "scripts/cloudflare-logpush-plan.node-test.mjs"
+  push:
+    branches: [main]
+    paths:
+      - "control-room.manifest.json"
+      - ".control-room/repository.manifest.json"
+      - ".control-room/council-residency.contract.json"
+      - "scripts/verify-control-room-tests.mjs"
+      - "scripts/verify-protected-intelligence-contract.mjs"
+      - "src/types/repositoryVerification.ts"
+      - "src/services/repositoryVerification.ts"
+      - "src/services/__tests__/repositoryVerification.test.ts"
+      - "package.json"
+      - ".github/workflows/**"
+      - "config/cloudflare-logpush.portfolio.json"
+      - "scripts/cloudflare-logpush-plan.mjs"
+      - "scripts/cloudflare-logpush-plan.node-test.mjs"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+  EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+  CONTROL_ROOM_TEST_REPORT_PATH: artifacts/control-room-tests.json
+
+concurrency:
+  group: fcr-control-room-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  verify:
+    name: Discover and verify Founder Control Room test authority
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - name: Check out exact head
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+
+      - name: Record and verify exact head
+        shell: bash
+        run: |
+          actual="$(git rev-parse HEAD)"
+          printf 'expected=%s\nactual=%s\n' "$EXPECTED_HEAD_SHA" "$actual"
+          test "$actual" = "$EXPECTED_HEAD_SHA"
+
+      - name: Set up Node
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: "24"
+
+      - name: Verify protected intelligence and live-proof contract
+        run: node scripts/verify-protected-intelligence-contract.mjs
+
+      - name: Verify dynamic package-script and workflow catalog
+        run: node scripts/verify-control-room-tests.mjs
+
+      - name: Verify Cloudflare Logpush control-plane contract
+        run: |
+          node --test scripts/cloudflare-logpush-plan.node-test.mjs
+          node scripts/cloudflare-logpush-plan.mjs verify
+
+      - name: Retain sanitized self-test receipt
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: founder-control-room-tests-${{ env.EXPECTED_HEAD_SHA }}
+          path: artifacts/control-room-tests.json
+          if-no-files-found: error
+          retention-days: 14

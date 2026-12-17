@@ -1,5 +1,4 @@
--- All public-schema Control Room tables are server-owned. The browser-facing
--- Supabase client is auth-only; operational access flows through trusted APIs.
+-- Production-applied migration fossil restored from supabase_migrations.schema_migrations.
 
 do $table_grants$
 declare

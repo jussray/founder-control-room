@@ -1,5 +1,4 @@
--- Keep founder authorization inside the trusted Control Room backend.
--- Browser roles cannot call this function directly.
+-- Production-applied migration fossil restored from supabase_migrations.schema_migrations.
 
 create or replace function public.is_founder()
 returns boolean

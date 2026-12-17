@@ -1,109 +1,34 @@
-# Portfolio Control Room
+# Portfolio Control Room authority and migration history
 
-**Observed:** 2026-07-12  
-**Authority:** `jussray/founder-control-room`  
-**Manifest contract:** `control-room/manifest.schema.json`
+Founder Control Room indexes sanitized evidence across the portfolio. Each repository owns its
+implementation, verification, deployment and rollback evidence. The hub does not inherit access to
+product data, deployment credentials or another repository's write authority.
 
-## Decision
+## Current repository contract
 
-The portfolio uses a federated Control Room model:
+- The root [Control Room manifest](../control-room.manifest.json) is the current FCR source
+  contract. It discovers repository-native verification from package scripts and keeps production
+  mutations behind a separate founder gate. Do not replace it with the July 2026 snapshot.
+- The [discovery registry](../discovery/portfolio-registry.json) is a source inventory, not proof
+  that every service is live or that its current deployment matches main. The
+  [MCP registry guide](FOUNDER_PORTFOLIO_MCP_REGISTRY.md) describes the separate read-only
+  transport boundary.
+- Keep repository-native checks, independent review and runtime receipts separate. A missing
+  receipt is unresolved. A merge or source check alone does not prove a production deployment.
 
-- every repository remains authoritative for its own code, runtime, release, and rollback evidence;
-- the standalone Founder Control Room stores only sanitized operational metadata;
-- portfolio observation is read-only by default;
-- branch, merge, deploy, rollback, secret, DNS, and destructive-data actions require separate founder gates;
-- missing or stale evidence produces `blocked` or `at-risk`, never an optimistic success state.
+## Database authority carried forward from PR #10
 
-The hub does not query Se'kret Bip private content, copy L99 story data, ingest customer records, or become a universal service-role holder.
+Current main already contains the following migration versions. The proposal and current files
+have identical executable SQL; only comments differ. Keep the current files and do not replay or
+renumber the migrations as part of reconciling this proposal.
 
-## OODA
+| Version | Intended boundary |
+| --- | --- |
+| [20260713034026](../supabase/migrations/20260713034026_harden_founder_helper_server_only.sql) | Keep the privileged founder helper behind the trusted backend. |
+| [20260713034038](../supabase/migrations/20260713034038_scope_control_room_policy_roles.sql) | Keep retained policies scoped to explicit roles. |
+| [20260713034048](../supabase/migrations/20260713034048_remove_control_room_client_table_grants.sql) | Keep operational table grants out of browser roles. |
 
-### Observe
-
-| Repository | Role | Evidence state | Risk | Dominant blocker |
-|---|---|---|---|---|
-| `founder-control-room` | portfolio control plane | at risk | high | GitHub Actions jobs fail before runner steps start; guardrail and Cloudflare reasoning branches remain open |
-| `Sekret-Bip` | product Control Room | integrated | high | production exact-release and remaining authorization proof |
-| `l99-` | runtime Control Room | at risk | high | tenant-safe auth, creator/operator separation, stale stacked PRs |
-| `chief-ai-machine` | product workbench | blocked | medium | broad quality gate and separate deployment proof |
-| `jussbeautifulhair-site` | commerce surface | at risk | high | broad quality failures and unverified order/rollback flow |
-| `untold-stories-storefront` | commerce surface | blocked | high | credential rotation plus stacked foundation/guardrail sequence |
-| `sekret-bip-demo` | non-authoritative demo | demo | low | must never be treated as production evidence |
-
-### Orient
-
-The portfolio has three distinct operational layers:
-
-1. **Portfolio authority:** the standalone Founder Control Room indexes evidence and proposes actions.
-2. **Repository authority:** each repo owns its implementation, CI, deployment, and rollback truth.
-3. **Data authority:** Se'kret Bip and the Founder Control Room retain separate Supabase projects and trust boundaries.
-
-Trying to centralize all writes, secrets, databases, and deployments would create one catastrophic credential and one misleading status surface. The useful common layer is the evidence contract, not shared superuser access.
-
-### Decide
-
-1. Standardize one manifest schema across active repositories.
-2. Harden the standalone Supabase project as server-owned.
-3. Register repository and public project-reference connections without secrets.
-4. Merge manifests only after repository-local checks run.
-5. Import a manifest into `project_manifests` only from a reviewed default-branch commit.
-6. Keep material mutations behind separate founder approvals.
-
-### Act
-
-- Live database hardening applied and verified with five catalog checks.
-- Seven projects and nine sanitized connections registered.
-- One manifest PR prepared per active repository.
-- Central registry and schema prepared in this repository.
-- Stale or overlapping feature branches remain unmerged until equivalence and CI evidence exist.
-
-## Bill Gates operating lens
-
-### Bottleneck
-
-The portfolio bottleneck is not lack of dashboards. It is inconsistent evidence and failing repository gates. The standalone Control Room cannot responsibly automate around CI runs that fail before allocating a runner.
-
-### Leverage
-
-A small machine-readable manifest gives every repository the same minimum management language:
-
-- authority;
-- local Control Room surfaces;
-- immutable evidence commit;
-- current evidence state;
-- blockers;
-- next gate.
-
-### Standardization
-
-Standardize the contract, not the implementation. Se'kret Bip, L99, storefronts, workbenches, and demos should not be forced into one runtime architecture.
-
-### Scale control
-
-The hub may read sanitized manifests and evidence. It may not inherit production credentials or direct product-database access merely because another repository joins the portfolio.
-
-## Redteam I: premise attack
-
-- A repository existing does not make it active.
-- A deployed URL does not prove the intended commit is live.
-- A green focused test does not erase a red broad quality gate.
-- A local Control Room panel does not make the standalone hub redundant.
-- A central dashboard does not become authoritative by displaying more cards.
-
-## Redteam II: plan attack
-
-- Manifests can become stale. Therefore each snapshot carries an immutable commit and observation date.
-- Repositories can self-report flattering status. Therefore the hub treats manifests as claims until CI/deployment evidence validates them.
-- Central registration can become a secret dump. Therefore connection configs permit identifiers and modes, not credentials.
-- A portfolio reasoner can drift into deployment automation. Therefore every material mutation remains a separate approval type with no carry-forward authority.
-
-## Import rule
-
-A repository manifest is eligible for `project_manifests.validation_status = 'valid'` only when:
-
-1. it exists on the repository default branch;
-2. its commit is immutable and recorded;
-3. it validates against schema version `1.0`;
-4. repository-local checks relevant to the change have passed;
-5. its evidence state does not exceed the linked proof;
-6. it contains no secrets, private user data, or raw product content.
+[The existing migration-ledger contract](../src/lib/__tests__/productionMigrationLedger.contract.test.ts)
+checks these versions in source. This reconciliation does not run a database probe, change grants,
+or provide a current catalog or deployment receipt. Any real policy repair should use a separately
+reviewed forward migration, not restore browser grants as a generic rollback.
