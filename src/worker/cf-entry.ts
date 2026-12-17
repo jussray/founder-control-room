@@ -31,11 +31,20 @@ import {
   type ControlRoomWorkerEnv,
 } from './handler.js';
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
+import { makeSupabaseClient } from '../lib/supabaseClient.js';
+import { createScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 import { workerMcpEnv } from './workerMcpEnv.js';
 
 export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
 validateWorkerEnv(env);
+
+const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(
+  makeSupabaseClient({
+    SUPABASE_URL: env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+  }),
+);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
@@ -44,6 +53,7 @@ app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
 app.use(createExpressApp({
   chiefAiBinding: env.CHIEF_AI,
+  scheduledFailureReceiptStore,
   signalLoopHandoffIngressToken: (env as unknown as ControlRoomWorkerEnv).SIGNAL_LOOP_FCR_INGRESS_TOKEN,
 }));
 const nodeServer = createNodeHttpServer(app);
