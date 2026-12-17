@@ -104,8 +104,10 @@ try {
     })) throw Error('Scenery must remain centered and uncropped during motion');
     await publicPage.emulateMedia({ reducedMotion: 'reduce' });
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
-    await publicPage.locator('[data-app-shell][data-shell-role="public"]').waitFor();
-    await publicPage.getByRole('navigation', { name: 'Founder Control Room app' }).getByRole('link', { name: 'Discover' }).waitFor();
+    await publicPage.locator('[data-app-shell][data-shell-role="public"]').waitFor({ state: 'attached' });
+    const publicNav = publicPage.getByRole('navigation', { name: 'Public sections', exact: true });
+    await publicNav.getByRole('link', { name: 'Discover', exact: true }).waitFor();
+    if (await publicPage.locator('[data-user-nav], [data-app-shell-nav]').count() !== 1) throw Error('Duplicate public navigation: ' + label);
     if (await publicPage.locator('[data-shell="private"], #view-founder, [data-private-messages]').count()) throw Error('Founder-only navigation or panels leaked into the public front door');
     await publicPage.screenshot({ path: outputDir + '/' + label + '-public-shell.png', fullPage: true });
     await publicPage.close();
