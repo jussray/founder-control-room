@@ -168,6 +168,7 @@ describe('X engagement read-only MCP', () => {
     expect(routeStart).toBeLessThan(csrfStart);
 
     const routeWindow = server.slice(routeStart, routeStart + 400);
+    expect(routeWindow).toContain('rateLimitXEngagementSignalMcp');
     expect(routeWindow).toContain('requireFounderSignalReadMcpToken');
     expect(routeWindow).toContain('handleXEngagementSignalMcp');
     expect(routeWindow).not.toContain('requireFounderSignalEngineMcpToken');
