@@ -150,6 +150,12 @@ function installFetchFixture(page) {
           body = { error: 'unknown_switch' };
         } else {
           const parsed = JSON.parse(String(init.body || '{}'));
+          window.fixturePatchCount = (window.fixturePatchCount || 0) + 1;
+          if (window.fixturePausePatch) await new Promise(resolve => { window.fixtureReleasePatch = resolve; });
+          const reply = window.fixtureNextPatchReply;
+          if (reply === 'wrong_id') return { ok: true, status: 200, async json() { return { switch: mutable[1] }; } };
+          if (reply === 'wrong_state') return { ok: true, status: 200, async json() { return { switch: mutable[index] }; } };
+          if (reply === 'missing') return { ok: true, status: 204 };
           mutable[index] = {
             ...mutable[index],
             desiredState: parsed.desiredState,
@@ -224,7 +230,14 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   assert.equal(await masterToggle.getAttribute('aria-checked'), 'true', `${name}: tapping does not mutate before confirmation`);
   assert.match(await page.locator('#confirm-boundary').innerText(), /real Founder Control Room execution gate/i, `${name}: confirmation explains enforced consequence`);
   await page.locator('#switch-reason').fill('Founder pause for proof review.');
+  await page.evaluate(() => { window.fixturePausePatch = true; });
   await page.locator('#confirm-submit').click();
+  await page.waitForFunction(() => typeof window.fixtureReleasePatch === 'function');
+  await page.locator('#confirm-form').dispatchEvent('submit', { cancelable: true });
+  await page.keyboard.press('Escape');
+  assert.equal(await page.locator('#switch-confirm').isVisible(), true, 'dialog stays open while awaiting confirmation');
+  assert.equal(await page.evaluate(() => window.fixturePatchCount), 1, 'duplicate submission cannot start a second PATCH');
+  await page.evaluate(() => { window.fixturePausePatch = false; window.fixtureReleasePatch(); });
   await page.locator('#switch-confirm').waitFor({ state: 'hidden' });
   const changedMaster = page.locator('[data-switch-toggle="fcr-privileged-execution-master"]');
   assert.equal(await changedMaster.getAttribute('aria-checked'), 'false', `${name}: confirmed state becomes OFF`);
@@ -237,6 +250,25 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   await page.locator('.secondary-button').click();
   await page.locator('#switch-confirm').waitFor({ state: 'hidden' });
   assert.equal(await observeToggle.getAttribute('aria-checked'), 'true', `${name}: cancel preserves state`);
+
+  for (const [reply, toggle, initial] of [
+    ['wrong_id', changedMaster, 'false'],
+    ['wrong_state', observeToggle, 'true'],
+    ['missing', stale.locator('[data-switch-toggle]'), 'true'],
+  ]) {
+    await toggle.click();
+    await page.evaluate(value => { window.fixtureNextPatchReply = value; }, reply);
+    await page.locator('#confirm-submit').click();
+    await page.getByText('Update not confirmed. Reload the Switchboard before trying again.').waitFor({ timeout: 2000 });
+    assert.equal(await toggle.getAttribute('aria-checked'), initial, reply + ': switch remains unchanged in UI');
+    assert.equal(await page.locator('#switch-confirm').isVisible(), true, reply + ': no success dismissal');
+    assert.equal(await page.locator('#confirm-submit').isDisabled(), true, reply + ': retry is blocked until reload');
+    await page.locator('.secondary-button').click();
+    await toggle.click();
+    assert.equal(await page.locator('#confirm-submit').isDisabled(), true, reply + ': reopening does not bypass reload');
+    await page.locator('.secondary-button').click();
+  }
+  assert.equal(await page.evaluate(() => window.fixturePatchCount), 4, 'one PATCH per explicit confirmation');
 
   const dimensions = await page.evaluate(() => ({
     viewportWidth: document.documentElement.clientWidth,
@@ -275,6 +307,7 @@ try {
     assertions: [
       'master execution switch is visibly FCR-enforced',
       'tap requires explicit confirmation before mutation',
+      'single pending PATCH; mismatched acknowledgments keep state unconfirmed',
       'locked-off switches cannot be enabled',
       'observe-only controls deny provider mutation',
       'BUILT / CONFIGURED / ACTIVE / PROVEN are explicit text states',
