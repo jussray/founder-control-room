@@ -4,6 +4,7 @@ import { describe, expect, it } from 'vitest';
 const sql = readFileSync('supabase/migrations/20260913203000_federated_relay_v31.sql', 'utf8');
 const previewSql = readFileSync('supabase/preview-contracts/20260913203000_federated_relay_v31.sql', 'utf8');
 const retrySql = readFileSync('supabase/migrations/20261025010500_harden_federated_relay_v31_exact_retry_race.sql', 'utf8');
+const retryPreviewSql = readFileSync('supabase/preview-contracts/20261025010500_harden_federated_relay_v31_exact_retry_race.sql', 'utf8');
 const neonWorkflow = readFileSync('.github/workflows/neon-pr-branches.yml', 'utf8');
 const concurrencyScript = readFileSync('scripts/prove-federated-relay-v31-neon-concurrency.sh', 'utf8');
 
@@ -89,6 +90,22 @@ describe('federated relay v3.1 migration contract', () => {
     expect(postLockDuplicate).toBeGreaterThan(chainLock);
     expect(sequenceCheck).toBeGreaterThan(postLockDuplicate);
     expect(retrySql).toContain("select 'duplicate'::text");
+  });
+
+  it('replays exact-retry hardening after the original contract on reused Neon previews', () => {
+    // Regression guard: on a reused preview branch the workflow re-runs the
+    // original preview contract (re-executing the pre-hardening migration)
+    // while the hardening migration is skipped by receipt. The hardening
+    // companion contract must exist so filename-ordered replay re-applies it
+    // last; without it the losing exact-retry racer fails with
+    // relay_source_sequence_not_next instead of returning duplicate.
+    expect(neonWorkflow).toContain('Re-running migration preview contract on exact candidate');
+    expect(retryPreviewSql).toContain('\\ir ../migrations/20261025010500_harden_federated_relay_v31_exact_retry_race.sql');
+    expect(retryPreviewSql).toContain('relay_v31_preview_exact_retry_hardening_missing');
+    expect(
+      '20261025010500_harden_federated_relay_v31_exact_retry_race.sql'
+        > '20260913203000_federated_relay_v31.sql',
+    ).toBe(true);
   });
 
   it('runs a real Neon exact-retry race for relay migrations', () => {
