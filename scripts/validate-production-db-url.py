@@ -1,10 +1,10 @@
 import os
 import re
 import sys
-from urllib.parse import urlsplit
+from urllib.parse import unquote, urlsplit
 
 def validate(value):
-    if not value or re.search(r"[\s<>]", value):
+    if not value or re.search(r"[\s\x00-\x1f\x7f<>#]", value):
         return False
     try:
         parsed = urlsplit(value)
@@ -17,7 +17,13 @@ def validate(value):
             return False
         user, sep, password = userinfo.partition(":")
         component = r"(?:[A-Za-z0-9._~-]|%[0-9A-Fa-f]{2})+"
-        return bool(sep and re.fullmatch(component, user) and re.fullmatch(component, password))
+        if not (sep and re.fullmatch(component, user) and re.fullmatch(component, password)):
+            return False
+        return re.fullmatch(
+            r"(?:\[(?:YOUR[-_ ]PASSWORD|PASSWORD)\]|<(?:YOUR[-_ ]PASSWORD|PASSWORD)>)",
+            unquote(password),
+            flags=re.IGNORECASE,
+        ) is None
     except ValueError:
         return False
 
