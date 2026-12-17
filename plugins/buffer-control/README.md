@@ -58,4 +58,6 @@ Do not treat a request being sent as proof that Buffer accepted, scheduled, or p
 
 ## Buffer CLI (operator diagnostics only)
 
+See the [SignalLoop and Buffer handoff boundary](../../docs/founder-signal-engine/buffer-cli-signal-loop-integration.md).
+
 The official `@bufferapp/cli` may be used on a trusted Node operator machine for read-only account/channel preflight. It is not a second publishing authority and must not bypass the plugin's founder approval, campaign canon, idempotency, media checks, provider readback, or receipts. Actual scheduling and publishing remain on the existing governed Buffer MCP/provider path. Never place `BUFFER_API_KEY` in source control, browser code, or logs.
