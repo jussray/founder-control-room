@@ -7,7 +7,9 @@ const publicDir = resolve(process.cwd(), 'public');
 const outputDir = resolve('test-results/fcr-member-entry');
 const staticPaths = new Map([
   ['/', 'index.html'],
-  ['/fcr-public-tabs.js', 'fcr-public-tabs.js'],
+  ['/assets/app-shell.css', 'assets/app-shell.css'],
+  ['/assets/app-shell.js', 'assets/app-shell.js'],
+  ['/assets/member-chatgpt-entry.js', 'assets/member-chatgpt-entry.js'],
   ['/cinematic-direction.css', 'cinematic-direction.css'],
   ['/assets/front-door-auth.js', 'assets/front-door-auth.js'],
   ['/assets/front-door/hero-peak.jpg', 'assets/front-door/hero-peak.jpg'],
@@ -102,11 +104,10 @@ try {
     })) throw Error('Scenery must remain centered and uncropped during motion');
     await publicPage.emulateMedia({ reducedMotion: 'reduce' });
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
-    await publicPage.getByRole('tab', { name: 'Founder View' }).click();
-    await publicPage.locator('#view-founder:not([hidden])').waitFor();
-    await publicPage.locator('#view-founder').getByText(/Private projects are not listed/).waitFor();
-    if (await publicPage.locator('#view-founder .stats, #view-founder .fgrid, [data-private-messages]').count()) throw Error('Private operational cards leaked into public front door');
-    await publicPage.screenshot({ path: outputDir + '/' + label + '-public-founder-preview.png', fullPage: true });
+    await publicPage.locator('[data-app-shell][data-shell-role="public"]').waitFor();
+    await publicPage.getByRole('navigation', { name: 'Founder Control Room app' }).getByRole('link', { name: 'Discover' }).waitFor();
+    if (await publicPage.locator('[data-shell="private"], #view-founder, [data-private-messages]').count()) throw Error('Founder-only navigation or panels leaked into the public front door');
+    await publicPage.screenshot({ path: outputDir + '/' + label + '-public-shell.png', fullPage: true });
     await publicPage.close();
     const signedOut = await browser.newPage({ viewport });
     await signedOut.goto(origin + '/member/', { waitUntil: 'domcontentloaded' });
