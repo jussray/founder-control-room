@@ -58,6 +58,7 @@ import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngr
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
 import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
+import { BUILD_GIT_SHA } from '../worker/buildIdentity.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
 import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
@@ -179,6 +180,7 @@ function founderSignalAutomationGrantStatus() {
 
 function deploymentVersion() {
   const configuredSha = process.env.GIT_SHA?.trim() ?? '';
+  const stampedSha = BUILD_GIT_SHA?.trim() ?? '';
   const supabaseProjectRef = process.env.SUPABASE_PROJECT_REF?.trim() ?? '';
   const maxRuntimeAuthority = process.env.FCR_V10_MAX_RUNTIME_AUTHORITY?.trim() ?? '';
   const registryResolutionRequired = process.env.FCR_V10_REGISTRY_RESOLUTION_REQUIRED?.trim() ?? '';
@@ -186,7 +188,11 @@ function deploymentVersion() {
 
   return {
     service: SERVICE_IDENTITY,
-    gitSha: EXACT_COMMIT_SHA.test(configuredSha) ? configuredSha.toLowerCase() : null,
+    gitSha: EXACT_COMMIT_SHA.test(configuredSha)
+      ? configuredSha.toLowerCase()
+      : EXACT_COMMIT_SHA.test(stampedSha)
+        ? stampedSha.toLowerCase()
+        : null,
     v10: {
       capabilityPlanContract: V10_CAPABILITY_PLAN_CONTRACT,
       conveyorContract: FOUNDER_CONVEYOR_CONTRACT,
