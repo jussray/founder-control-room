@@ -1,4 +1,5 @@
 import {readFile} from 'node:fs/promises';
+import {operatorContractFailures} from './verify-ai-skills.mjs';
 
 const files = {
   portfolio: await readFile(new URL('../skills/portfolio-control-plane/SKILL.md', import.meta.url), 'utf8'),
@@ -26,6 +27,8 @@ const files = {
 };
 
 const failures = [];
+const operator = await readFile(new URL('../.agents/skills/founder-control-room-operator/SKILL.md', import.meta.url), 'utf8');
+failures.push(...operatorContractFailures(operator, files.agents));
 const requireText = (label, source, expected) => {
   if (!source.includes(expected)) failures.push(`${label}: missing ${JSON.stringify(expected)}`);
 };
