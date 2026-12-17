@@ -104,6 +104,10 @@ async function provePublicFrontDoor(label, viewport) {
 
   const userPanel = page.locator('[data-view-panel="user"]');
   const publicNav = page.getByRole('navigation', { name: 'Public sections', exact: true });
+  await page.waitForFunction(() => Boolean(document.querySelector('[data-shell-role]')));
+  if (await page.locator('[data-user-nav], [data-app-shell-nav]').count() !== 1) {
+    throw new Error(`${label}: duplicate primary navigation`);
+  }
   const authDialog = page.getByRole('dialog');
   const privatePreview = page.locator('[data-view-panel="founder"], [data-account-view="fcr-owner"], [data-private-messages], .owner-cta');
   if (await publicNav.count() !== 1 || !(await userPanel.isVisible()) || await privatePreview.count()) {
