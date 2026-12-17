@@ -16,7 +16,7 @@ async function main(){
   assert.equal(process.env.GITHUB_ACTIONS,'true');
   assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
   assert.equal(process.env.GITHUB_REPOSITORY,'jussray/founder-control-room');
-  assert.equal(process.env.GITHUB_REF,'refs/heads/feat/awareness-phase1-signed-ledger-20261205');
+  assert.ok(['refs/heads/main','refs/heads/feat/awareness-phase1-signed-ledger-20261205'].includes(process.env.GITHUB_REF),'witness ref must be main or the Phase 1 candidate branch');
   assert.equal(process.env.FCR_AWARENESS_ISOLATED,'true');
   const local=JSON.parse(execFileSync('supabase',['status','-o','json'],{encoding:'utf8',stdio:['ignore','pipe','pipe']}));
   assert.equal(new URL(local.API_URL).origin,API);
