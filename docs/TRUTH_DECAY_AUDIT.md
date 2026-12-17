@@ -1,8 +1,16 @@
 # Truth Decay Audit: When a True Claim Becomes Unsafe to Reuse
 
+## Jobless workflow recovery observation (candidate)
+
+A newer exact-head queued or running recovery is current pending evidence, even when an older attempt failed before creating jobs. Preserve the older failure in attempt history; do not stabilize the ledger while recovery is pending. This source contract does not establish successful provider execution or authorize release.
+
 ## Monday orientation: signed receipt is not current-head proof
 
 The successor Monday-orientation repair requires a fresh passing receipt with a verified signature, a valid exact commit SHA, matching registered repository/provider, and an independently observed matching default-branch head before classifying a project as VERIFIED. Preview-only, wrong-repository, wrong-provider, unsigned or unavailable current-head evidence cannot establish VERIFIED; a passing signed receipt for a different branch or moved head is STALE when current-head evidence is available. Receipt age still uses scanned_at. The loader pages active projects and selects the newest receipt and highest-priority open finding per project, avoiding portfolio-wide 500-row truncation. HEAD_OBSERVED, PARTIAL and RECEIPTS_ONLY describe repository-head observations, not runtime availability or deployment proof. Provider read failures leave the affected passing project UNKNOWN; existing high/critical findings and at-most-once email safeguards remain intact. These are candidate source contracts, not a claim that a live provider or scheduled email was observed.
+
+## December 16, 2026: report preview drift requires a reviewed source pin
+
+The proposed preview-only adapter refresh pins the observed Truth Weaver main at `7827ac639065ababb5db6c08b5579729f627ee7b`. Three of four contract blobs are unchanged. The report catalog adds display copy for the held bundle and hides its preview price; the historical offer identifiers and server-side receipt/delivery helpers are unchanged. This does not change offers, prices, checkout, execution authority, or production state.
 
 ## December 2, 2026: an external-index entry decays differently from a stale pin
 
@@ -213,6 +221,8 @@ A post-Deploy `workflow_run` witness is privileged even when its purpose is read
 
 The corrected rule keeps those roles separate: `.github/workflows/playwright.yml` restricts the production witness to successful `workflow_dispatch` Deploy runs from `main`, executes only the trusted witness source associated with the privileged workflow context, and carries `workflow_run.head_sha` only as the expected release identity to compare against production. The witness can prove that deployed Worker and browser/runtime identity match the Deploy run SHA, but it cannot execute the Deploy-run checkout or use upstream success as authority to widen what code runs in the privileged phase.
 
+The ordinary PR/main-push Playwright job now emits a candidate-SHA summary stating `DEFERRED (not passed)` for production browser proof. The intentional post-deploy job skip does not count as success or a current production receipt; only the separately executed exact-SHA witness after approved main deployment can renew that evidence. The source regression contract checks the explicit deferred label and preserves the protected trigger.
+
 This remains a proof contract, not production proof by itself. The witness must actually run for the relevant release and return terminal exact-SHA evidence before a production-runtime claim becomes current.
 
 ## 2026-09 control correction: Capital Decision documentation drift
@@ -391,6 +401,8 @@ truth-sensitive implementation / authority / provider change
 The verifier classifies truth-sensitive changed files by domain and requires the relevant current-state docs rather than forcing documentation edits for every test-only change.
 
 Goalfix governance is explicitly part of that classification. Changes to `.ai/skills/goalfix/SKILL.md`, `.claude/skills/goalfix/SKILL.md`, `docs/FOUNDER_ADAPTIVE_KERNEL_V0.md`, `docs/GOALFIX_EXECUTION_WORKFLOW_V2.md`, `docs/CLAUDE_FOUNDER_CONTROL_ROOM_MASTER_BUILD_SPEC.md`, or `docs/PERPLEXITY_MCP_FOUNDER_CONTROL_ROOM_MASTER_BUILD_SPEC.md` must be treated as truth-sensitive because those files can change how future operators select targets, interpret proof, consume founder authority, or report post-merge state.
+
+Economic Intelligence is now explicitly part of the same truth-sensitive registry. Changes under `src/economic-intelligence/` or to `src/http/routes/economicIntelligence.ts` can change public-safe evidence receipts, provenance, freshness leases, initiative gate state, scoring contracts, or the decision framing used for civic and financing work. Those changes must therefore force a current README refresh and a path-bound Documentation Truth receipt instead of allowing `truthSensitiveFileCount: 0`. Registration proves documentation accountability only; it cannot prove City review, lender approval, site control, property eligibility, funding, hiring, merge, deployment, or any provider-side outcome.
 
 Founder-permission authority is also explicitly part of the classification. Changes to `src/http/routes/founderPermissions.ts`, `src/lib/founderPermissionBroker.ts`, or `src/lib/founderPermissionExecution.ts` must require current portable-approval documentation and a path-bound receipt because those paths can change what a founder decision means, what live state is trusted, and whether a receipt can unlock an external effect.
 
@@ -589,6 +601,7 @@ The strongest optimization is not faster claiming. It is shortening the distance
 42. Provider-held secret-name policy, secret presence, deployed runtime identity, and successful model invocation are four separate evidence layers and may not be collapsed into one green state.
 43. A GitHub Actions copy of a logical provider credential may serve a CI-only consumer without proving that the separately held runtime binding exists; CI and runtime secret planes must be evaluated independently.
 44. An all-secret presence verifier must derive required names from the canonical registry rather than maintain a second drifting allowlist, and failure of its Cloudflare credential before enumeration leaves the target presence set unobserved.
+45. Economic Intelligence receipt or gate changes are truth-sensitive decision-state changes; they must never bypass README/receipt reconciliation or turn source truth into City, lender, property, funding, hiring, merge, deploy, or provider authority.
 
 ## 2026-09 control correction: peer ref refresh resets proof
 
@@ -941,6 +954,9 @@ A previously archived 100% receipt is historical when its evidence or subject ch
 
 `docs/CHATGPT_OPERATOR_WORKFLOW.md` distinguishes recorded weighted coverage and archive projection from live revalidation, and labels the client wait countdown separately from a server decision deadline.
 
+## Delegated authority Documentation Truth registration (PR #797)
+
+Source changes to non-test `src/authority/` policy modules and `security/delegated-agent-authority.json` are truth-sensitive capability-authority changes. Without explicit registration, an authority-policy change could incorrectly leave Documentation Truth reporting zero relevant changes. This registration requires path-bound documentation receipts and a current exact-head review while keeping the source-only delegated policy non-authorizing. Neither a founder's historic statement, source test success nor provider acceptance may replace current base/head approval or independently verified runtime outcome. This source patch does not mutate any provider ruleset, merge any PR, deploy a Worker, or activate privileged delegated execution.
 ### Lovable external surface registry candidate (#829)
 
 Historical Lovable identifiers and source commits remain unverified provider candidates. The current canonical repository registry classifies Truth Weaver as active, Truth Compass as external and Exact Match Engine as continuity-only. Those descriptive classes do not grant the external surfaces truth, execution, or mutation authority. All three flags remain false, and provider ownership and exact identity require independent readback. The manifest and schema are governed by external-surface-authority with fresh path-bound documentation evidence.
@@ -949,6 +965,10 @@ Historical Lovable identifiers and source commits remain unverified provider can
 
 Source-level guard requires the candidate head to descend from provider-resolved current `main`: GitHub compare `behind_by` must be zero and `merge_base_commit.sha` must equal the exact live-main SHA. Historical PR base snapshots are not authority. This source change is not a production witness, check pass, merge approval, or deployment.
 
-## External snapshot dispatch and failure evidence (candidate)
+## URLFIX candidate proof annex — source only
 
-PR #907 retains current public-target validation, per-dispatch publication consent, and run-scoped orphan tags. The prior shared concurrency group could silently cancel queued dispatches. Failed captures may leave a sanitized report; publishing that report neither changes the failure outcome nor proves a successful capture. Cancelled captures and runs without a report do not publish. Historical StoryEngine notes remain in the predecessor branch history and are not evidence for the current release.
+URLFIX 1.0.0 remains canonical. `skills/urlfix/CANDIDATE_V0_2.md` preserves the older tuple-bound proof contract and review-only merge handoff. Candidate CI executes synthetic browser and verifier checks. Live Se’kret Bip observation is separately requested with an explicit expected source SHA; it produces only fixed-code, redacted observations, never raw browser traces, screenshots, cookies, bodies or URLs. Redirects, unsupported destinations and runtime drift block observation; no live proof promotion, merge or production mutation follows from this candidate. DNS preflight is not a network-level DNS rebinding guarantee.
+
+### Async GitHub merge contract — bounded candidate (#857)
+
+The isolated helper sends the exact approved head, explicitly prohibits repository-rule bypass, validates pending request identity and native-rule options, and distinguishes queue acceptance from a terminal merged SHA. It is not mounted in the production provider. Existing exact-base review, native branch protection, founder approval and direct-base stack scope remain mandatory. An exact-head parameter does not atomically bind the reviewed base; the provider route must independently establish safe base/stack reconciliation before activation. No existing ruleset, repair workflow or native integration behavior is changed. Previous proposed wiring remains in the branch history for review.
