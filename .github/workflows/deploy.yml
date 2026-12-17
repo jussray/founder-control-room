@@ -262,6 +262,9 @@ jobs:
       - name: Report Supabase CLI version
         run: supabase --version
 
+      - name: Test Supabase database URL validation (synthetic)
+        run: python3 scripts/test-production-db-url.py
+
       - name: Validate Supabase deployment configuration
         shell: bash
         env:
@@ -274,7 +277,6 @@ jobs:
             exit 1
           fi
 
-          python3 scripts/test-production-db-url.py
           python3 scripts/validate-production-db-url.py
 
       - name: Capture pre-deploy migration ledger

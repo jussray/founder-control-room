@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1" />
 <title>Founder Control Room</title>
 <link rel="stylesheet" href="/control-room/styles.css" />
+<link rel="stylesheet" href="/assets/app-shell.css" />
 <style>
 .launch-dock{--dock-border:rgba(148,163,184,.28);position:fixed;right:max(1rem,env(safe-area-inset-right));bottom:max(1rem,env(safe-area-inset-bottom));z-index:1000;width:min(64rem,calc(100vw - 2rem));padding:.8rem;border:1px solid var(--dock-border);border-radius:1.35rem;background:rgba(8,13,25,.96);box-shadow:0 24px 72px rgba(0,0,0,.46);backdrop-filter:blur(18px)}
 .launch-dock summary{cursor:pointer;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.25rem .35rem;color:#eef5ff;font:700 14px system-ui,sans-serif}
@@ -56,6 +57,8 @@ a.stage:focus-visible,.launch-dock summary:focus-visible{outline:3px solid #f8fa
 </style>
 </head>
 <body>
+<div data-app-shell></div>
+<script src="/assets/app-shell.js" defer></script>
 <div id="root">
   <!-- Rendered entirely by app.js. Kept empty here on purpose: this page
        has no meaning without a founder session, and app.js decides whether
