@@ -35,7 +35,7 @@
   Content-Signal: ai-train=no, search=no, ai-input=no
 
 /.well-known/sekret-bip-control-room.json
-  Access-Control-Allow-Origin: https://sekret-bip-audit.p9s5nbwqyt.chatgpt.site
+  Access-Control-Allow-Origin: https://sekret-bip-audit.jussco.chatgpt.site
   Cache-Control: no-store
   Content-Signal: ai-train=no, search=no, ai-input=no
   Vary: Origin

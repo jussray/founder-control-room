@@ -157,3 +157,11 @@ test('every checkout-bearing main CI and Playwright job installs pinned Git befo
     }
   }
 });
+
+test('specialized Pages browser proof pins the proven Playwright runner', () => {
+  const pages = read('.github/workflows/pages-api-recovery-playwright.yml');
+  const job = jobBody(pages, 'verify-pages-api-recovery');
+  assert.match(job, /runs-on: ubuntu-22\.04/);
+  assert.doesNotMatch(job, /runs-on: ubuntu-latest/);
+  assert.match(job, /npx playwright install --with-deps chromium/);
+});
