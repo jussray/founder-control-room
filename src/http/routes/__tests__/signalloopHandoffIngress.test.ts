@@ -162,6 +162,25 @@ describe('SignalLoop FCR review inbox ingress', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
+  it('accepts a bounded Bluesky handoff as a review-only draft', async () => {
+    const store = vi.fn(async (_row: SignalLoopHandoffQueueRow) => 'stored' as const);
+    const response = await request(app(createSignalLoopHandoffIngressHandler(handlerOptions({ store }))))
+      .post('/ingest').set('Authorization', 'Bearer ' + TOKEN).send(handoff({ channel: 'bluesky' }));
+    expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({ reviewQueueStatus: 'DRAFT', publishAllowed: false, providerWriteOccurred: false });
+    expect(store.mock.calls[0]![0].platform).toBe('bluesky');
+  });
+
+  it('rejects Bluesky text over the server-owned review limit before storage', async () => {
+    const store = vi.fn(async (_row: SignalLoopHandoffQueueRow) => 'stored' as const);
+    const tooLong = 'a'.repeat(301 - PROOF_URL.length - 1) + ' ' + PROOF_URL;
+    const response = await request(app(createSignalLoopHandoffIngressHandler(handlerOptions({ store }))))
+      .post('/ingest').set('Authorization', 'Bearer ' + TOKEN).send(handoff({ channel: 'bluesky', text: tooLong }));
+    expect(response.status).toBe(422);
+    expect(response.body.issues).toContain('text exceeds the configured bluesky limit of 300 characters');
+    expect(store).not.toHaveBeenCalled();
+  });
+
   it('rejects channels without an independently pinned FCR account limit', async () => {
     const verifySource = vi.fn(async () => verifiedSource);
     const store = vi.fn(async (_row: SignalLoopHandoffQueueRow) => 'stored' as const);
