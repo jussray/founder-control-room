@@ -1328,3 +1328,9 @@ The founder-only trusted-review command must bind the requested SHA to provider-
 ### SignalLoop review handoff
 
 SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.
+
+## Scheduled-failure receipt replay protection — source candidate
+
+The existing scheduled-failure classifier now has a source-only durable receipt path. A dedicated persistence job receives only `contents: read` plus GitHub `id-token: write`, obtains a short-lived OIDC token, and publishes a sanitized classification receipt to the fixed FCR ingress. FCR accepts that token only for the exact `jussray/founder-control-room` repository, `refs/heads/main`, scheduled-failure workflow identity, and classifier SHA. The workflow never receives Supabase/database credentials. In the Cloudflare Worker, the receipt store is constructed from the actual Worker Supabase bindings and injected into Express; branch/source tests do not substitute for a deployed Worker readback. Stored evidence grants no retry, merge, deploy, or provider-mutation authority.
+
+The PostgreSQL primary key `(repository, run_id, run_attempt, head_sha)` owns replay deduplication. An exact replay is returned as `duplicate`; the same identity with changed classified content is a conflict and fails closed. Browser roles have no table access. The source migration, endpoint, and tests do not establish that production Supabase has applied the migration, that the deployed Worker includes the route, or that a live scheduled workflow has persisted a receipt. Those remain separate runtime gates.
