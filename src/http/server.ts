@@ -138,6 +138,17 @@ const rateLimitXEngagementSignalMcp = rateLimit({
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded.' },
 });
+// The federated-relay handler performs authorization; keep an explicit
+// express-rate-limit route cap so static security analysis recognizes the
+// limiter (the custom general wrapper is not recognized). General limiter
+// remains in place on the route.
+const rateLimitFederatedRelay = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
+});
 const webchatHandoffStore = createSupabaseWebchatHandoffStore(webchatSupabase);
 const FCR_REVIEW_PROJECT = {
   repo_provider: 'github',
@@ -332,6 +343,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/api/federated-relay/v3',
+    rateLimitFederatedRelay,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '64kb' }),
     handleFederatedRelayV3,

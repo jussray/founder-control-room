@@ -457,12 +457,12 @@
       "claims": [
         "`src/founder-os-lab/projectAdapters.ts` must bind Chief integration evidence to one audited exact Chief head; moving that head expires predecessor adapter and pair-contract proof, requires the focused assertion and path-bound documentation receipt to move together, and grants no Chief runtime, merge, deploy, publication, or provider authority.",
         "`src/founder-os-lab/projectAdapters.ts` must bind Chief PR #242 exact candidate `0d1106424802fa21d37c6a05fc3e6f6422cc989a` to five observed contract blobs, the restored `necessary-fix-policy.json`, and pair blob `dd008420e1a91e78516b45d9e27de89344abf432`. FCR PR #1015 and Chief PR #242 remain draft. Live freshness must fail closed while Chief main still carries stale pair content; no preceding CI proof grants merge, founder, publishing, provider-write, or deploy authority.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin read-only Se’kret Bip adapter evidence to exact observed `main` `e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150` and required `screens/WebWelcomeScreen.tsx` blob `9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c`; the other six audited contract blobs must still match. Audience-to-account-side routing, composite character canon, reduced-motion protection, and preview-only non-execution remain required. Head movement or blob drift must fail closed and cannot create merge, production, publication, or provider authority.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` `e3430ef2`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (registry `5b1c6e39`, pair contract `dd008420`) after semantic review of each changed blob; the other nine blobs are unchanged. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin Se’kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin read-only Se\u2019kret Bip adapter evidence to exact observed `main` `e3b6a3a36737f3c1d24c37fd2842ee6d7bf97150` and required `screens/WebWelcomeScreen.tsx` blob `9d3a1128d09d47f3e9b4eb5d8f3da5f3dbe2709c`; the other six audited contract blobs must still match. Audience-to-account-side routing, composite character canon, reduced-motion protection, and preview-only non-execution remain required. Head movement or blob drift must fail closed and cannot create merge, production, publication, or provider authority.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin Se\u2019kret Bip main `0765c804fc6d0ab4ad267d95f7cc5c7631843500` (`app/index.tsx` `e3430ef2`) and Chief AI main `20d34e257997c866836af06a30e6af7b6f8f0b8c` (registry `5b1c6e39`, pair contract `dd008420`) after semantic review of each changed blob; the other nine blobs are unchanged. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin Se\u2019kret Bip main `568d8c4f3bb2c01faf8f369857774d1bdde88205` (`app/index.tsx` `13201b51`, `screens/WebWelcomeScreen.tsx` `41fcf511`) after semantic review of both changed blobs; the other five Bip blobs are unchanged and Chief stays at `20d34e25`. Adapters stay preview-only, grant no merge, deploy, publication, runtime, or provider authority, and must fail closed on further movement.",
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se\u2019kret Bip `392c23bfed4026d01e2bd018c93ace27f8a8819b` and Chief `f3e66f60e12804e616b4b0cd718194792b741725` to their unchanged seven and five audited contract blob SHAs respectively; no semantic contract change is inferred from head movement, and preview-only execution denial and fail-closed contract drift remain required. This source readback grants no merge, deploy, publication or provider authority.",
         "Source-only review: src/founder-os-lab/projectAdapters.ts must bind Bip 1a8d56b485f31ff7ce8b94c1ba77b5a569032951 to app/index.tsx fcc11cd3e7921020904c4d5cf208befc012e33df, after confirming only the founder-lookup exception log changed to a fixed identifier and routing control flow is unchanged; retain six unchanged blob pins, Chief pins, preview-only execution denial, founder review and fail-closed drift. No runtime or merge authority.",
-        "`src/founder-os-lab/projectAdapters.ts` previously bound Se’kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority.",
+        "`src/founder-os-lab/projectAdapters.ts` previously bound Se\u2019kret Bip audited head `b3e9db2e4e38a3542ce4d9b3991ac44a34d5b85c` to re-pinned blobs `screens/WebWelcomeScreen.tsx` `6c96455d1883086f06de6977df10d9ce257fff56`, `docs/FRONT_DOOR_VARIANTS.md` `06fbb31f88d7f64a965a19f60d4fc480326eae78`, and `test/dual-front-door-contract.test.mjs` `7b427cb7e843b7591fbda190d9a2b6d2d1cc172e` after semantic review of Bip PR #1240; the other four audited blobs are unchanged, adapters stay preview-only, and drift must fail closed without creating merge or provider authority.",
         "Current source-only review: src/founder-os-lab/projectAdapters.ts binds Bip a5ec6e353fc526017b65614fe07df14e6bbd04c4 to app/index.tsx 33821c2bd69a02086c3f42c2d5ae421589d6d318, screens/WebWelcomeScreen.tsx a0cfb4be31888dd921fdfa7564f0918ee2add1f2, and test/dual-front-door-contract.test.mjs fe9995890b9bf888f1d5a6a602027942755b9ad3.",
         "Source-only authority boundary: The shared native/web welcome is presentation-only: native welcome requires resolved signed-out state, audience switching is web-only, and the existing confirmed-account, age, consent and private routing checks are retained. Four other contract blobs match the prior audit. Chief and Truth Weaver pins remain unchanged because their observed contract blobs match. No runtime, merge, deployment or provider authority follows.",
         "src/founder-os-lab/projectAdapters.ts must bind the reviewed Bip Parent Side link on source 6c3cf5fa5d2702e54b2e5724b44a8010e66af23e using the exact welcome and dual-front-door test blobs. The change links to the independently hosted Parent Side; it does not switch the in-app audience or grant account, runtime, merge, or deployment authority. Five other Bip pins are unchanged."
@@ -1076,7 +1076,7 @@
     {
       "path": "scripts/verify-worker-var-secret-collisions.mjs",
       "claims": [
-        "`scripts/verify-worker-var-secret-collisions.mjs`: The collision verifier must compare names only — top-level [vars] names against the [secrets].required/optional registries and against a supplied `wrangler secret list` receipt — exit non-zero naming every collision, fail closed on an unparseable receipt or config, and never read, print or change a value. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health."
+        "`scripts/verify-worker-var-secret-collisions.mjs`: The collision verifier must compare names only \u2014 top-level [vars] names against the [secrets].required/optional registries and against a supplied `wrangler secret list` receipt \u2014 exit non-zero naming every collision, fail closed on an unparseable receipt or config, and never read, print or change a value. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health."
       ]
     },
     {
@@ -1419,9 +1419,9 @@
     {
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
-        "Source-only semantic review of Se’kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
+        "Source-only semantic review of Se\u2019kret Bip main d3123cb3004c002046f67f41d51811db7753ea78: 13201b51 -> 639b602c2ef415dc30d8185a5bf31c2b6689d762; 41fcf511 -> 1e5f13f94a330bb925f03b16d2b59fe5d160c685; 459ccf28 -> 7fb144c8b707fa5ae7198ec904debe9ffab96c5a. Public first-paint audience defaults to teen instead of cached userSide; selected entry routing, server-validated account side, age and consent checks, canon and reduced-motion safeguards remain unchanged in the audited diff.",
         "Teen welcome copy changes and a matching source contract test is added. Four other contract blobs match previous pins. Retain read-only preview execution denial, founder review, and fail-closed subsequent drift; no runtime, merge, deploy, publication or provider authority. GitHub CI and rendered real-path proof are outstanding.",
-        "`src/founder-os-lab/projectAdapters.ts` must bind Se’kret Bip audited head d3123cb3004c002046f67f41d51811db7753ea78 to the updated exact blob pins for `app/index.tsx` and `screens/WebWelcomeScreen.tsx` and `test/dual-front-door-contract.test.mjs` while retaining the other four reviewed blobs and existing Chief pins; later mismatches must fail closed.",
+        "`src/founder-os-lab/projectAdapters.ts` must bind Se\u2019kret Bip audited head d3123cb3004c002046f67f41d51811db7753ea78 to the updated exact blob pins for `app/index.tsx` and `screens/WebWelcomeScreen.tsx` and `test/dual-front-door-contract.test.mjs` while retaining the other four reviewed blobs and existing Chief pins; later mismatches must fail closed.",
         "The source-only Bip review at d3123cb3004c002046f67f41d51811db7753ea78 remains applicable to the same seven audited contract blobs on 8f695e7004801d25ac03d1fc344d33deef210071; the exact source pin must move together with its focused assertions and path-bound receipt. Preserve preview-only execution denial, founder review and fail-closed drift. No production or provider authority is granted."
       ]
     },
@@ -1603,7 +1603,7 @@
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
         "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `7827ac639065ababb5db6c08b5579729f627ee7b`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` — and must fail closed when any observed blob differs."
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs \u2014 `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` \u2014 and must fail closed when any observed blob differs."
       ]
     },
     {
@@ -2292,9 +2292,9 @@
       "path": "docs/DELEGATED_AGENT_AUTHORITY.md",
       "claims": [
         "Documented eligibility and historical founder decision cannot substitute for a current authenticated reviewer, exact current head founder approval and independent provider/readback evidence."
-        ]
-      },
-      {
+      ]
+    },
+    {
       "path": "src/providers/GitHubProvider.ts",
       "claims": [
         "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release.",
@@ -2541,7 +2541,7 @@
       "path": "src/lib/introductoryPaidMonth.ts",
       "claims": [
         "`src/lib/introductoryPaidMonth.ts` must reject unverified product, payer or Stripe identities, prevent cross-brand or JBH account donation, and never authorize a live charge, checkout, recurring billing or merchant mutation.",
-        "The policy must deny Se’kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
+        "The policy must deny Se\u2019kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
       ]
     },
     {
@@ -2635,6 +2635,49 @@
       "path": ".claude/skills/urlfix/SKILL.md",
       "claims": [
         "`.claude/skills/urlfix/SKILL.md` must require exact tuple-bound proof and treat its handoff as review-only."
+      ]
+    },
+    {
+      "path": "scripts/verify-documentation-truth.mjs",
+      "claims": [
+        "`scripts/verify-documentation-truth.mjs` must classify `src/founder-os-lab/projectAdapters.ts` as evidence-authority truth-sensitive so a Chief exact-head pin movement cannot pass Documentation Truth without substantive README, truth-decay audit, and structured receipt updates that name the changed path.",
+        "`scripts/verify-documentation-truth.mjs` must classify `tools/zapier/founder-content-outcome-contract.cjs` as evidence-authority truth-sensitive so account-provenance changes cannot pass Documentation Truth without substantive README, truth-decay audit, and path-bound receipt updates.",
+        "`scripts/verify-documentation-truth.mjs` must classify every mandatory ULTRATHINK governance companion under `skills/` as truth-sensitive and record these Markdown paths in changed documentation, rejecting future rule changes lacking path-bound receipt claims and substantive README/truth-decay refresh.",
+        "`scripts/verify-documentation-truth.mjs` must cross-check the FCR GitHubProvider required-deployment ownership boundary against the structured documentation receipt when `src/providers/GitHubProvider.ts` is part of the truth-sensitive diff, using an executable semantic guard that rejects preservation or negated-removal claims for `required_deployments`; unrelated docs-only or test-only changes remain free of a receipt requirement.",
+        "scripts/verify-documentation-truth.mjs must register the Jira live-probe client, authenticated ingress, CLI, and manual workflow as evidence-authority paths so changes cannot pass without substantive README, truth-decay, and path-bound receipt updates.",
+        "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
+        "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
+        "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority.",
+        "The verifier classifies both Lovable surface artifacts as external-surface-authority and requires fresh path-bound documentation evidence for either changed artifact.",
+        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership."
+      ]
+    },
+    {
+      "path": "skills/urlfix/SKILL.md",
+      "claims": [
+        "`skills/urlfix/SKILL.md` must keep live-site repair evidence-bound: ownership and runtime identity are prerequisites to source mutation, external or unowned URLs remain observation-only, the same failing browser path must be rerun after a repair, and URLFIX itself never grants merge, deploy, provider-write, payment, publication, credential, or production-mutation authority.",
+        "`skills/urlfix/SKILL.md` requires DNS-resolved public-address checks before every browser request (including redirects and sub-resources) and artifact hygiene: synthetic identities only, no persisted cookies, headers, bodies or private text, and BLOCKED when redaction cannot be verified. `scripts/external-site-snapshot.mjs` enforces the same destination guard in code and fails closed.",
+        "`scripts/external-site-snapshot.mjs` walks the top-level redirect chain one hop at a time with redirect handling disabled, validating each Location (literal and DNS public-address checks) before navigating to the validated final URL. Sub-resource redirects and DNS rebinding between the check and the browser connection remain documented limitations, not covered guarantees.",
+        "Set-Cookie values from validated redirect hops are sent back to later validated hops on the same host during the walk, then carried into the ephemeral browser context; they are host-bound, never widened by Domain attributes, scoped to the response URL's directory when Path is absent (RFC 6265 default-path), path-matched only at '/' boundaries and sent longest path first, dropped when expired by Max-Age or Expires with Max-Age taking precedence, and never written to reports or artifacts."
+      ]
+    },
+    {
+      "path": "scripts/pr-continuity.mjs",
+      "claims": [
+        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge."
+      ]
+    },
+    {
+      "path": "src/providers/githubAsyncMerge.ts",
+      "claims": [
+        "`src/providers/githubAsyncMerge.ts` must bind asynchronous merge requests to the exact approved head, explicitly prohibit repository-rule bypass, reject unproven pending options or request identity, and never treat a queued result as a completed merge; the helper remains unmounted pending exact-base and stack authority reconciliation.",
+        "`src/providers/githubAsyncMerge.ts` must reject invalid polling bounds before constructing the provider client or submitting any asynchronous merge request; a malformed caller configuration must have no provider side effect."
+      ]
+    },
+    {
+      "path": ".github/workflows/external-site-snapshot.yml",
+      "claims": [
+        "The manual snapshot workflow must keep explicit per-run opt-in and public-target validation, preserve independent run-tagged dispatches, and publish only when an attempted capture produced a report; a failed capture remains failed and canceled runs do not publish."
       ]
     }
   ]
