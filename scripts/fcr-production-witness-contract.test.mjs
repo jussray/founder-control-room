@@ -21,3 +21,21 @@ test('deploy remains manual with exact head and approval reference', () => {
   assert.match(deploy, /test "\$ACTUAL_HEAD_SHA" = "\$EXPECTED_HEAD_SHA"/);
   assert.match(deploy, /test "\$CURRENT_MAIN_SHA" = "\$EXPECTED_HEAD_SHA"/);
 });
+
+test('pre-merge E2E explicitly reports production proof as deferred, not passed', () => {
+  const premerge = playwright.split('  production-release-witness:')[0];
+  assert.match(premerge, /name: Record production witness applicability/);
+  assert.match(premerge, /Production witness: DEFERRED \(not passed\)\./);
+  assert.match(premerge, /Requires a successful approved Deploy on main and exact deployed SHA verification\./);
+  assert.match(premerge, /GITHUB_STEP_SUMMARY/);
+});
+
+
+test('live operator relay refuses redirects and checks browser origin before authorizing', () => {
+  const spec = readFileSync(new URL('../e2e/operator-relay-live.spec.ts', import.meta.url), 'utf8');
+  assert.match(spec, /maxRedirects:\s*0/);
+  assert.match(spec, /expect\(new URL\(page\.url\(\)\)\.origin\)\.toBe\(expectedPublicOrigin\)/);
+  assert.match(spec, /if \(window\.location\.origin !== expectedOrigin\) \{[\s\S]*?throw new Error\(/);
+  assert.match(spec, /redirect:\s*'error'/);
+  assert.ok(spec.indexOf('window.location.origin !== expectedOrigin') < spec.indexOf("fetch('/mcp'"));
+});
