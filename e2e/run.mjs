@@ -776,7 +776,7 @@ async function main() {
     return;
   }
 
-  await page.goto(`${BASE_URL}/control-room/`);
+  await page.goto(`${BASE_URL}/control-room/?screen=control&view=overview`);
   await page.waitForSelector('#new-project-form');
 
   console.log('\n[4] Register a project (with a real repo identifier) through the real UI');
@@ -793,13 +793,16 @@ async function main() {
     // which doesn't expose a raw `config` field) — this is the same
     // resolveProject() lookup src/http/webhooks/github.ts performs for
     // real, against the real project_connections table.
-    const founderToken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fcr_session')).access_token);
-    const res = await fetch(`${BASE_URL}/projects/demo-project/connections`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${founderToken}` },
-      body: JSON.stringify({ connectionType: 'git', config: { repository: `${GITHUB_OWNER}/${GITHUB_REPO}` } }),
-    });
-    assert(res.ok, `git connection registered for webhook routing (status ${res.status})`);
+    const status = await page.evaluate(async (repository) => {
+      const response = await fetch('/projects/demo-project/connections', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionType: 'git', config: { repository } }),
+      });
+      return response.status;
+    }, `${GITHUB_OWNER}/${GITHUB_REPO}`);
+    assert(status === 201, `git connection registered for webhook routing (status ${status})`);
   }
 
   console.log('\n[5] Open the project and create a mission with an assigned agent and a required check');
@@ -813,7 +816,7 @@ async function main() {
   await page.waitForSelector('.notice');
 
   console.log('\n[6] Confirm the mission shows up on the real task board with its agent assignment');
-  await page.click('.tabs button[data-tab=missions]');
+  await page.click('[data-control-view=work]');
   await page.click('#refresh-missions');
   await waitForCount(page, '.lane .card', 1);
   const boardText = await page.locator('#mission-lanes').innerText();
@@ -955,7 +958,7 @@ async function main() {
   // card here would trigger a redundant re-fetch mid-fill and wipe the
   // form the test is actively filling in, a real timing hazard worth not
   // repeating in the app's own click handlers either.
-  await page.click('.tabs button[data-tab=projects]');
+  await page.click('[data-control-view=overview]');
   await fillFigmaConnectionForm();
   let connectionResponsePromise = waitForConnectionPost();
   await page.click('#new-connection-form button[type=submit]');
