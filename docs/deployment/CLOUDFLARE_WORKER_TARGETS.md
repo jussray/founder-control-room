@@ -1,5 +1,9 @@
 # Cloudflare Deployment Targets
 
+## December 13, 2026 — optional-secret registry schema (PR #858 candidate)
+
+The candidate `wrangler.worker.toml` retains the active `[secrets].required` configuration and moves optional feature names into a comment-only `# optional = [` metadata block. Wrangler must not receive an unsupported active optional key. Repository validators restore that block with `scripts/worker-optional-secret-metadata.mjs` for name-only registry and collision checks; malformed, duplicate or overlapping entries remain fail-closed. Earlier references below to `[secrets].optional` describe the logical repository metadata, not an active Wrangler key in this candidate. Optional feature names remain server-held, never public variables or boot requirements. This source change does not prove credential provisioning, provider authentication, a successful release, or runtime activation; existing founder approval and independent provider/runtime gates remain required.
+
 ## December 4, 2026 — Worker secret isolation for project MCP reads
 
 For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optional dedicated secret names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN`. They are read-only project bridge credentials and must remain isolated from the portfolio-wide MCP token. This source target declaration does not prove either binding exists in Cloudflare, that a deployment carried it, or that a live peer accepted it; release proof still requires provider secret-name readback plus exact-runtime evidence.
@@ -249,6 +253,8 @@ Do not infer live provider configuration from a workflow file, secret name, toke
 
 The manual `Cloudflare Worker Git Authority Audit` separates its core provider-authority receipt from optional hostname enrichment. The primary Worker Git inspection requires the dedicated read-only Workers Builds user token and may proceed without DNS inventory or Request Trace credentials. Missing enrichment credentials leave that evidence lane `UNKNOWN` without suppressing the core readback. If enrichment is attempted but its credentials or provider reads fail, the bounded inventory/trace evidence may record that failure, but it cannot downgrade or upgrade the snapshotted core Worker Git authority `ok`/`error` verdict. If the core receipt is absent or failed, enrichment can never manufacture successful core authority.
 
+For the read-only audit, choose the FCR `main` branch and leave the optional `expected_head_sha` empty unless deliberately pinning that same dispatch commit. The `production` environment, dedicated read-only Builds credential and exact live-main check still apply. This audit neither promotes a Worker version nor replaces separately approved deploy inputs.
+
 When enrichment credentials are available, the audit may observe the live FCR zone without becoming deployment or DNS authority. On an exact SHA that is still current `main`, it may use dedicated read-only authorities to:
 
 1. resolve the reviewed `foundercontrolroom.org` zone;
@@ -342,6 +348,10 @@ The production `.github/workflows/deploy.yml` remains manual-dispatch and exact-
 
 Failing before a receipt is written must remain BLOCKED/UNKNOWN, not “verified absent” or “artifact uploaded.” A PR preview or YAML check cannot prove production dispatch, provider-held secret state, or retained artifact availability; verify the specific manual run and provider readback before strengthening any claim. The upload does not grant merge, production mutation, or rotation authority.
 
+## Governed execution carrier candidate
+
+The staged `src/workflows/governedExecutionWorkflowV1.ts` remains the sole Workflow implementation. This change adds per-action authorization checks only and does not register or activate a Worker Workflow binding.
+
 ### External OAuth consent routing candidate
 
 `public/_worker.js` must normalize only a www `GET /oauth/consent` to canonical `https://foundercontrolroom.org/oauth/consent`, retaining query state with no-store/no-referrer protection. The apex Pages origin forwards consent GET, `/assets/oauth-consent.js`, `/assets/oauth-consent.css`, and interactive consent POST through `FCR_API`; the assets are never public Pages `ASSETS` content. Browser cookies, same-tab authorization state and mutation Origin remain on the configured Pages apex, while the API service checks the interactive founder session and decision. Streaming consent POST bodies must be forwarded intact through the Pages `FCR_API` service binding using a compatible half-duplex Request body; a 503 on that request is not a successful approval. This is source-defined until both the Pages and API deployments, Supabase authorization flow, and protected runtime are independently observed. Never weaken Cloudflare Access or founder session boundaries to make the flow pass.
@@ -371,6 +381,12 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](../OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
 
+### Whop commerce ingress
+
+The canonical `founder-control-room` API Worker is the only intended runtime target for the Whop commerce witness route `POST /webhooks/whop/fcr/payments-succeeded`. The provider signing value is held as the Worker secret `FCR_WHOP_WEBHOOK_SECRET`; it is not a Pages variable, browser secret, GitHub Actions substitute, or product-wide credential.
+
+Repository declaration, route mounting, and exact-head CI are source/configuration evidence only. Production activation additionally requires provider-side Whop webhook registration, observed Worker secret-name presence, the additive external-commerce migration, at least one valid signed delivery/readback, and separate browser/runtime evidence for any checkout-return claim. No Whop provider state may be inferred from source configuration alone.
+
 The Deploy and Worker Reconcile authority gates run the focused proof-access tests and an unauthenticated, read-only preflight against the fixed canonical API `/health`, API `/version`, and public Pages `/version` endpoints. Explicit HTTP 401/403, redirects, and HTTP 200 without the canonical service identity stop promotion before mutation; transport failures and other response codes are `UNVERIFIED`, not runtime proof, and retain the existing approved recovery path. No credentials are forwarded, redirects followed, or response bodies retained. Mandatory post-deploy exact-SHA, health, identity, disabled-grant and approval checks remain unchanged. A preflight result is not deployment authority or proof that a historical 403 has been resolved.
 
 ## Founder Proof Audit and public information routes — source candidate
@@ -390,3 +406,24 @@ Deploying this source does not prove the SYNC service is current or healthy. Pro
 ## Account-bound Pages entry — PR #784 source candidate
 
 The public homepage and `/welcome` remain public. Direct document requests under `/control-room`, `/founder-onboarding`, `/member` and `/app` require a successful identity response from the appropriate FCR_API session endpoint (`/auth/me`, `/auth/member/me`, or `/workspace/me`) with verified role. Missing or rejected sessions return to welcome; malformed or unavailable identity evidence fails closed. Session rotation must reach the browser before the protected page is retried, and protected documents are private/no-store. Static code is not account data; backend routes still enforce their own ownership and role checks. No live Cloudflare, Chief Access, Supabase enrollment or deployment is established by source changes or synthetic tests.
+
+### FCR front-door exact runtime witness
+
+Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
+
+## Friend provider-backed runtime — disabled by default (candidate)
+
+The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`, `FRIEND_LIVE_REQUEST_BUDGET_USD = "0"`, and `FRIEND_LIVE_DAILY_BUDGET_USD = "0"`. `FRIEND_RUNTIME_PROVIDERS` lists OpenAI, Anthropic and Perplexity; the optional Perplexity credential is a server-held secret name, not a public variable or a boot requirement. The source configuration does not authorize provider calls, spending or deployment. Separate founder approval and exact deployed runtime evidence are required before claiming activation.
+
+### FCR active Worker proof
+
+The FCR launch tracker can read the active production Worker through the optional server-only `FCR_WORKER_DEPLOYMENT_READ_TOKEN`. Scope it to read the canonical account and Worker verification endpoints only; do not reuse the Builds or release-deploy token. Keep public API and browser verification separate. Missing access leaves this tracker signal unknown; it is not a deployment prerequisite or authority.
+
+### SignalLoop review handoff
+
+The SignalLoop review ingress binding belongs only to the FCR Worker’s optional feature-secret registry. After both exact releases and their scoped bindings are independently verified, a repeated permitted test handoff must yield one unassigned review draft, not a provider publication.
+
+
+### Production Supabase connection preflight
+
+The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.

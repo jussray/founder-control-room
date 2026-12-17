@@ -162,6 +162,13 @@ jobs:
           test "$base_sha" = "$EXPECTED_MAIN_SHA"
           [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
 
+          # Candidate must descend from live main. PR base SHA is only a snapshot.
+          compare_json="$(gh api "repos/${GITHUB_REPOSITORY}/compare/${EXPECTED_MAIN_SHA}...${head_sha}")"
+          behind_by="$(jq -er '.behind_by' <<< "$compare_json")"
+          merge_base_sha="$(jq -er '.merge_base_commit.sha' <<< "$compare_json")"
+          test "$behind_by" = '0'
+          test "$merge_base_sha" = "$EXPECTED_MAIN_SHA"
+
           echo "head_sha=$head_sha" >> "$GITHUB_OUTPUT"
 
       - name: Dispatch trusted-main witness publisher
@@ -440,7 +447,7 @@ jobs:
             providerForProject,
           } from './dist/providers/providerFactory.js';
           import { getGitHubInstallationToken } from './dist/providers/githubAppAuth.js';
-          import { collectGovernancePreflight } from './scripts/audit-github-governance-preflight.mjs';
+          import { collectGovernancePreflight, REQUIRED_CHECKS } from './scripts/audit-github-governance-preflight.mjs';
 
           const FULL_SHA = /^[0-9a-f]{40}$/;
           const APPROVAL = /^[A-Za-z0-9._:-]{8,200}$/;
@@ -514,7 +521,7 @@ jobs:
               targetRefs: ['main'],
               requirePullRequest: true,
               requiredApprovingReviewCount: FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS,
-              requiredStatusCheckNames: ['Required Gate', 'Verify test-ledger contract'],
+              requiredStatusCheckNames: [...REQUIRED_CHECKS],
               blockForcePushes: true,
               blockDeletion: true,
               bypassActors: [{ kind: 'app', id: appId }],

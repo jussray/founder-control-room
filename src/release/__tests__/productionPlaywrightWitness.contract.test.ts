@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
 import { describe, expect, it } from 'vitest';
 
 const playwrightWorkflow = readFileSync(
@@ -69,7 +70,7 @@ describe('manual exact-SHA production witness', () => {
     expect(manualWitnessWorkflow).toContain('workflow_dispatch:');
     expect(manualWitnessWorkflow).toContain('contents: read');
     expect(manualWitnessWorkflow).toContain("if: github.ref == 'refs/heads/main'");
-    expect(manualWitnessWorkflow).toContain('EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha }}');
+    expect(manualWitnessWorkflow).toContain('EXPECTED_RELEASE_SHA: ${{ inputs.expected_sha || github.sha }}');
     expect(manualWitnessWorkflow).toContain('test "$EXPECTED_RELEASE_SHA" = "$GITHUB_SHA"');
     expect(manualWitnessWorkflow).toContain('npx playwright test e2e/production-release-sha.spec.ts --reporter=list');
     expect(manualWitnessWorkflow).not.toContain('PUBLISH_ALLOWED');
@@ -77,6 +78,35 @@ describe('manual exact-SHA production witness', () => {
     expect(manualWitnessWorkflow).not.toContain('wrangler deploy');
     expect(manualWitnessWorkflow).not.toContain('ZAPIER');
     expect(manualWitnessWorkflow).not.toContain('POSTIZ');
+  });
+
+  it('resolves optional pins consistently and rejects mismatched dispatch identity', () => {
+    expect(manualWitnessWorkflow).toMatch(/expected_sha:\n[^\n]+\n\s+required: false/);
+    expect(manualWitnessWorkflow).toContain('group: exact-sha-production-witness-${{ inputs.expected_sha || github.sha }}');
+    expect(manualWitnessWorkflow).toContain('name: manual-production-release-witness-${{ inputs.expected_sha || github.sha }}');
+    const guard = manualWitnessWorkflow.split('      - name: Bind requested release identity to current main\n')[1]
+      ?.split('\n      - name: Set up Node')[0]
+      ?.split('        run: |\n')[1]?.trimEnd()
+      .split('\n').map((line) => line.replace(/^ {10}/, '')).join('\n');
+    expect(guard).toBeTruthy();
+    const sha = 'a'.repeat(40);
+    const other = 'b'.repeat(40);
+    const cases = [
+      { pin: '', ref: 'refs/heads/main', checkout: sha, status: 0 },
+      { pin: sha, ref: 'refs/heads/main', checkout: sha, status: 0 },
+      { pin: other, ref: 'refs/heads/main', checkout: sha, status: 1 },
+      { pin: '', ref: 'refs/heads/feature', checkout: sha, status: 1 },
+      { pin: 'bad', ref: 'refs/heads/main', checkout: sha, status: 1 },
+      { pin: '', ref: 'refs/heads/main', checkout: other, status: 1 },
+    ];
+    for (const fixture of cases) {
+      const result = spawnSync('bash', ['-c', 'git() { printf "%s\\n" "$FIXTURE_HEAD"; }\n' + (guard ?? '')], {
+        env: { ...process.env, EXPECTED_RELEASE_SHA: fixture.pin || sha, GITHUB_SHA: sha,
+          GITHUB_REF: fixture.ref, FIXTURE_HEAD: fixture.checkout },
+        encoding: 'utf8',
+      });
+      expect(result.status).toBe(fixture.status);
+    }
   });
 
   it('rechecks live main before and after the browser witness', () => {

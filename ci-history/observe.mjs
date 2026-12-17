@@ -3,8 +3,8 @@ import { mkdirSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import process from 'node:process';
 const retryableRead = /^(github_transport_unavailable|github_http_50[0234])$/;
-const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch)$/;
-const readFailureCode = error => {
+const knownReadFailure = /^(github_http_[45][0-9]{2}|github_transport_unavailable|invalid_provider_json|request_budget_exceeded|invalid_run_page|foreign_head|attempt_identity_mismatch|head_mismatch|unknown_commit_count|commit_budget_exceeded|incomplete_commit_list|commit_list_mismatch|head_moved|base_moved|invalid_observation_scope|invalid_commit_scope)$/;
+export const readFailureCode = error => {
   const message = error instanceof Error ? error.message : '';
   return knownReadFailure.test(message) ? message : 'unknown';
 };
@@ -29,7 +29,9 @@ export function summarizeHistory(expectedHead, commits, runs, gaps = []) {
   });
   return {contract:'juss/ci-history-observation@v1',head:expectedHead,coverage:issues.length?'INCOMPLETE':'OBSERVED_SCOPE_ONLY',gaps:[...new Set(issues)],commits:byCommit,historicalNonSuccess:observations.filter(x=>x.status==='completed'&&x.conclusion!=='success'),authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
 }
-export async function collectHistory({repo,pr,head,get,maxRequests=800,maxCommits=250}) {
+// Support long-lived PRs across multiple commit pages, with bounded provider reads.
+// Exhausted budgets still yield incomplete evidence and never authorize release.
+export async function collectHistory({repo,pr,head,get,maxRequests=600,maxCommits=320}) {
   if(!/^[\w.-]+\/[\w.-]+$/.test(repo)||!Number.isSafeInteger(pr)||pr<1||!/^[a-f0-9]{40}$/.test(head))throw new Error('invalid_observation_scope');
   let calls=0;
   const gaps=[],runs=[],prefix=`/repos/${repo}`;
@@ -49,15 +51,21 @@ export async function collectHistory({repo,pr,head,get,maxRequests=800,maxCommit
   const start=await read(`/pulls/${pr}`);
   if(start?.head?.sha!==head)throw new Error('head_mismatch');
   const count=start.commits;
+  const baseSha=start?.base?.sha;
   if(!Number.isSafeInteger(count)||count<1)throw new Error('unknown_commit_count');
-  if(count>Math.min(maxCommits,250))return summarizeHistory(head,[head],[],['commit_budget_exceeded']);
+  if(!/^[a-f0-9]{40}$/.test(baseSha||''))throw new Error('invalid_commit_scope');
+  if(count>maxCommits)return summarizeHistory(head,[head],[],['commit_budget_exceeded']);
+  // The pull-request commits endpoint is capped at 250 results. Compare is
+  // paginated beyond that limit and binds the observed set to the exact base/head.
   let commits=[];
   for(let page=1;commits.length<count;page++){
-    const b=await read(`/pulls/${pr}/commits?per_page=100&page=${page}`);
-    if(!Array.isArray(b)||!b.length)throw new Error('incomplete_commit_list');
-    commits.push(...b.map(x=>x.sha));
+    const b=await read(`/compare/${baseSha}...${head}?per_page=100&page=${page}`);
+    if(!Array.isArray(b?.commits)||!Number.isSafeInteger(b.total_commits)||b.total_commits!==count)throw new Error('incomplete_commit_list');
+    if(!b.commits.length)throw new Error('incomplete_commit_list');
+    commits.push(...b.commits.map(x=>x.sha));
+    if(commits.length>count)throw new Error('commit_list_mismatch');
   }
-  if(commits.length!==count||commits.at(-1)!==head)throw new Error('commit_list_mismatch');
+  if(commits.length!==count||commits.at(-1)!==head||new Set(commits).size!==count)throw new Error('commit_list_mismatch');
   for(const sha of commits){
     try{
       const seenIds=new Set();
@@ -88,12 +96,13 @@ export async function collectHistory({repo,pr,head,get,maxRequests=800,maxCommit
       }
     }catch(error){
       gaps.push(`observation_failed:${sha}`,`observation_cause:${readFailureCode(error)}:${sha}`);
-      if(calls>maxRequests||/^(github_http_401|github_http_403|github_http_429)$/.test(readFailureCode(error)))break;
+      if(calls>maxRequests)break;
     }
   }
   // Recheck head independently even when request budget is exhausted.
   const end=await get(`${prefix}/pulls/${pr}`);
   if(end?.head?.sha!==head)throw new Error('head_moved');
+  if(end?.base?.sha!==baseSha)throw new Error('base_moved');
   return summarizeHistory(head,commits,runs,gaps);
 }
 async function main(){
@@ -110,8 +119,9 @@ async function main(){
      try{return await response.json();}
      catch{throw new Error('invalid_provider_json');}
    }});
- }catch{
-   receipt={contract:'juss/ci-history-observation@v1',head,coverage:'INCOMPLETE',gaps:['collection_failed'],authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
+ }catch(error){
+   const cause=readFailureCode(error);
+   receipt={contract:'juss/ci-history-observation@v1',head,coverage:'INCOMPLETE',gaps:['collection_failed',`collection_cause:${cause}`],authorizesMerge:false,authorizesDeployment:false,productionReadinessProven:false};
    process.exitCode=1;
  }
  mkdirSync('artifacts',{recursive:true});writeFileSync(out,JSON.stringify(receipt,null,2)+'\n');

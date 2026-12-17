@@ -140,6 +140,27 @@ test('browser proof independently proves no Access interception, founder contain
   assert.match(browserProof, /founderShellVisible/);
   assert.match(browserProof, /authMeStatus !== 401/);
   assert.match(browserProof, /apiVersionMatchesExpectedSha/);
-  assert.match(browserProof, /versionPayload\.includes\(expectedHeadSha\)/);
+  assert.match(browserProof, /versionPayload\?\.service === EXPECTED_API_SERVICE/);
+  assert.match(browserProof, /versionPayload\?\.gitSha === expectedHeadSha/);
+  assert.doesNotMatch(browserProof, /versionPayload\.includes/);
+  assert.match(browserProof, /publicPayload\?\.service === EXPECTED_API_SERVICE/);
+  assert.match(browserProof, /publicPayload\?\.gitSha === expectedHeadSha/);
+  assert.match(browserProof, /health\.headers\(\)\['x-founder-control-room-service'\] === EXPECTED_API_SERVICE/);
+  assert.match(browserProof, /healthPayload\?\.ok === true/);
+  assert.match(browserProof, /maxRedirects: 0/);
   assert.match(browserProof, /chromium\.launch/);
 });
+
+test('public health and version witness fields survive only the bounded receipt projection', () => {
+  const returnStep = workflowSection(
+    '- name: Return sanitized recovery receipt to founder control issue',
+    '- name: Upload sanitized recovery evidence',
+  );
+  for (const field of ['publicHealthReachesCanonicalWorker', 'publicVersionMatchesExpectedSha']) {
+    assert.ok(returnStep.includes('.' + field + ' | type == "boolean"'));
+    assert.match(returnStep, new RegExp('\\n\\s*' + field + ','));
+  }
+  assert.match(returnStep, /\.publicHealthStatus \| status_or_null/);
+  assert.match(returnStep, /\.publicVersionStatus \| status_or_null/);
+});
+

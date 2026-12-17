@@ -10,7 +10,7 @@ concurrency:
   cancel-in-progress: false
 jobs:
   witness:
-    if: ${{ github.repository == 'jussray/founder-control-room' && github.event.repository.private == false && github.ref == 'refs/heads/test/gate0-checkpoint-persistence-refresh-20261205' }}
+    if: ${{ github.repository == 'jussray/founder-control-room' && github.event.repository.private == false && (github.ref == 'refs/heads/test/gate0-checkpoint-persistence-refresh-20261205' || (github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main')) }}
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:

@@ -84,6 +84,35 @@ describe('dashboard router auth gate', () => {
   });
 });
 
+describe('GET /dashboard/signalloop-review-inbox', () => {
+  it('rejects signed-out callers before reading the queue', async () => {
+    const result = await request(buildApp()).get('/dashboard/signalloop-review-inbox');
+    expect(result.status).toBe(401);
+    expect(supabaseMock.from).not.toHaveBeenCalledWith('content_queue');
+  });
+
+  it('reads only SignalLoop review drafts and marks them non-authorizing', async () => {
+    authSuccess();
+    const item = { id: 'signalloop-example', platform: 'linkedin', caption: 'Review draft', status: 'DRAFT', status_note: 'Independent review required', updated_at: '2026-12-15T00:00:00Z' };
+    const limit = vi.fn().mockResolvedValue({ data: [item], error: null });
+    const order = vi.fn().mockReturnValue({ limit });
+    const eqStatus = vi.fn().mockReturnValue({ order });
+    const eqProject = vi.fn().mockReturnValue({ eq: eqStatus });
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') return founderUsersRow();
+      if (table === 'content_queue') return { select: () => ({ eq: eqProject }) };
+      return {};
+    });
+    const result = await request(buildApp()).get('/dashboard/signalloop-review-inbox').set('Authorization', BEARER);
+    expect(result.status).toBe(200);
+    expect(eqProject).toHaveBeenCalledWith('project', 'signal-loop');
+    expect(eqStatus).toHaveBeenCalledWith('status', 'DRAFT');
+    expect(limit).toHaveBeenCalledWith(50);
+    expect(result.headers['cache-control']).toBe('no-store');
+    expect(result.body).toMatchObject({ schema: 'fcr/signalloop-review-inbox@1', items: [item], publication: 'not-authorized' });
+  });
+});
+
 describe('GET /dashboard/tasks', () => {
   it('returns missions joined with project labels', async () => {
     authSuccess();
@@ -390,5 +419,44 @@ describe('GET /dashboard/operations', () => {
     expect(response.status).toBe(200);
     expect(response.headers['cache-control']).toContain('no-store');
     expect(response.body.schema).toBe('fcr/operations@1');
+  });
+});
+
+describe('GET /dashboard/proof-engine for FCR', () => {
+  it('shows a recorded source observation without certifying launch', async () => {
+    authSuccess();
+    const sha = 'a'.repeat(40);
+    const slug = 'founder-control-room';
+    const metadata = {
+      id: 'github:main-head', provider: 'github', label: 'Canonical FCR main head', status: 'verified',
+      evidence: ['commit:' + sha, 'repository:jussray/founder-control-room', 'ref:refs/heads/main'],
+      checkedAt: new Date().toISOString(),
+    };
+    supabaseMock.from.mockImplementation((table: string) => {
+      if (table === 'founder_users') return founderUsersRow();
+      if (table === 'projects') {
+        const q = { select: () => q, eq: (column: string, value: string) => {
+          expect([column, value]).toEqual(['slug', slug]); return q;
+        }, maybeSingle: async () => ({ data: { id: PROJECT_ID, slug, name: 'Founder Control Room' }, error: null }) };
+        return q;
+      }
+      if (table === 'project_events') {
+        const filters: Array<[string, string]> = [];
+        const q = { select: () => q, eq: (column: string, value: string) => {
+          filters.push([column, value]); return q;
+        }, order: () => q, limit: async () => {
+          expect(filters).toEqual([['project_id', PROJECT_ID], ['event_type', 'proof_signal']]);
+          return { data: [{ metadata }], error: null };
+        } };
+        return q;
+      }
+      return {};
+    });
+    const res = await request(buildApp()).get('/dashboard/proof-engine')
+      .query({ projectSlug: slug }).set('Authorization', BEARER);
+    expect(res.status).toBe(200);
+    expect(res.body.project.slug).toBe(slug);
+    expect(res.body.snapshot).toMatchObject({ score: 17, status: 'blocked' });
+    expect(res.body.snapshot.signals).toContainEqual(expect.objectContaining({ id: 'github:main-head', status: 'verified' }));
   });
 });

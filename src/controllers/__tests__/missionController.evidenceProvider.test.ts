@@ -142,3 +142,29 @@ describe('exact candidate evidence binding', () => {
     expect(result.proposedActions.some(action => action.actionType === 'request_approval')).toBe(false);
   });
 });
+
+describe('MissionController proof-gate failure reporting', () => {
+  beforeEach(() => { vi.clearAllMocks(); });
+
+  it('reports a rejected gate as blocked and preserves detected failures even when provider checks pass', async () => {
+    stubReconcileStack([
+      { kind: 'typecheck', status: 'pass', commit_sha: EXPECTED_SHA, provider: 'github', created_at: new Date().toISOString() },
+      { kind: 'deployment_result', status: 'pass', commit_sha: EXPECTED_SHA, provider: 'github', created_at: new Date().toISOString() },
+    ], { policy_snapshot: { expectedHeadSha: EXPECTED_SHA, rollbackPath: '   ', unresolvedRisks: ['Unresolved release risk'] } });
+
+    const result = await new MissionController().run({
+      projectId: PROJECT_ID, controller: 'MissionController', resourceId: MISSION_ID, reason: 'provider_event',
+    });
+
+    expect(result.status).toBe('blocked');
+    expect(result.observedChanges).toEqual([]);
+    expect(result.proposedActions.some(action => action.actionType === 'request_approval')).toBe(false);
+    const rejection = result.proposedActions.find(action => action.actionType === 'proof_gate_failed');
+    expect(rejection?.payload).toMatchObject({
+      failures: expect.arrayContaining([
+        expect.stringContaining('Rollback path is missing'),
+        expect.stringContaining('unresolved risk(s) present'),
+      ]),
+    });
+  });
+});
