@@ -436,6 +436,7 @@ commandBridgeRouter.post('/requests/:requestId/mark-executed', async (req: Found
     .update({ status: 'executed', terminal_run_id: terminalRunId, updated_at: updatedAt })
     .eq('id', requestId)
     .eq('status', 'approved')
+    .gt('expires_at', updatedAt)
     .select('id, project_id, mission_id, command_id, expected_commit_sha, requesting_agent, requested_by, reason, rollback_plan, risk, status, expires_at, approved_by, approved_at, approval_note, terminal_run_id, created_at, updated_at, projects(id, slug, name), missions(id, title, status)')
     .maybeSingle();
 
@@ -443,7 +444,7 @@ commandBridgeRouter.post('/requests/:requestId/mark-executed', async (req: Found
   const row = recordOrNull(data);
   if (!row) {
     return res.status(409).json({
-      error: 'Command card changed before the terminal receipt could be attached.',
+      error: 'Command card changed or expired before the terminal receipt could be attached.',
       code: 'COMMAND_CARD_STATE_CHANGED',
     });
   }

@@ -97,6 +97,7 @@ function terminalRun(overrides: Record<string, unknown> = {}) {
 function installDatabase(
   run: Record<string, unknown> | null,
   approvedOverrides: Record<string, unknown> = {},
+  afterReceiptRead?: () => void,
 ) {
   const approved = commandCard(approvedOverrides);
   const executed = commandCard({
@@ -105,11 +106,18 @@ function installDatabase(
     terminal_run_id: RUN_ID,
     updated_at: '2026-08-20T20:02:00.000Z',
   });
+  const selectResult = (data: typeof executed | null) => ({
+    maybeSingle: () => Promise.resolve({ data, error: null }),
+  });
   const requestUpdate = vi.fn(() => ({
     eq: () => ({
       eq: () => ({
-        select: () => ({
-          maybeSingle: () => Promise.resolve({ data: executed, error: null }),
+        select: () => selectResult(executed),
+        gt: (column: string, boundary: string) => ({
+          select: () => selectResult(
+            column === 'expires_at' && Date.parse(String(approved.expires_at)) > Date.parse(boundary)
+              ? executed : null,
+          ),
         }),
       }),
     }),
@@ -133,7 +141,10 @@ function installDatabase(
       return {
         select: () => ({
           eq: () => ({
-            maybeSingle: () => Promise.resolve({ data: run, error: null }),
+            maybeSingle: () => {
+              afterReceiptRead?.();
+              return Promise.resolve({ data: run, error: null });
+            },
           }),
         }),
       };
@@ -301,5 +312,27 @@ describe('POST /command-bridge/requests/:requestId/mark-executed receipt binding
     expect(res.status).toBe(409);
     expect(res.body.code).toBe('COMMAND_CARD_EXPIRED');
     expect(requestUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not bind or audit a valid receipt if the card expires during its lookup', async () => {
+    const start = new Date('2026-12-17T00:00:00.000Z');
+    const expiresAt = new Date(start.getTime() + 1_000);
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(start);
+    try {
+      installDatabase(terminalRun(), { expires_at: expiresAt.toISOString() }, () => {
+        vi.setSystemTime(expiresAt);
+      });
+      const res = await request(buildApp())
+        .post(`/command-bridge/requests/${REQUEST_ID}/mark-executed`)
+        .set('Authorization', BEARER)
+        .send({ terminalRunId: RUN_ID });
+
+      expect(res.status).toBe(409);
+      expect(res.body.code).toBe('COMMAND_CARD_STATE_CHANGED');
+      expect(supabaseMock.from).not.toHaveBeenCalledWith('project_events');
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
