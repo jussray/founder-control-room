@@ -1,7 +1,8 @@
 import {access, readdir, realpath} from 'node:fs/promises';
 import {constants} from 'node:fs';
-import {join, relative, resolve, sep} from 'node:path';
+import {isAbsolute, join, relative, sep} from 'node:path';
 import {spawn} from 'node:child_process';
+import {exactGitHubRemote} from './local-workspace-remote.mjs';
 
 const expected = [
   {
@@ -68,11 +69,7 @@ function runGit(cwd, args) {
 
 function isInside(parent, child) {
   const rel = relative(parent, child);
-  return rel === '' || (!rel.startsWith('..') && rel !== '..' && !rel.startsWith(`..${sep}`) && !resolve(rel).startsWith(sep));
-}
-
-function containsOwnerRepo(remoteOutput, ownerRepo) {
-  return remoteOutput.toLowerCase().includes(ownerRepo.toLowerCase());
+  return rel === '' || (rel !== '..' && !rel.startsWith(`..${sep}`) && !isAbsolute(rel));
 }
 
 const failures = [];
@@ -82,7 +79,7 @@ const rootInput = process.env.CONTROL_ROOM_WORKSPACE_ROOT;
 if (!rootInput) {
   failures.push('CONTROL_ROOM_WORKSPACE_ROOT is not set.');
   printUsage();
-} else if (!resolve(rootInput).startsWith(sep)) {
+} else if (!isAbsolute(rootInput)) {
   failures.push('CONTROL_ROOM_WORKSPACE_ROOT must be an absolute path.');
 }
 
@@ -139,9 +136,11 @@ if (rootReal) {
         failures.push(`${spec.slug}: expected checkout root ${checkoutReal}, got Git top-level ${topLevelReal}.`);
       }
 
-      const remote = await runGit(checkoutReal, ['remote', '-v']);
-      if (remote.code !== 0 || !containsOwnerRepo(remote.stdout, spec.remote)) {
-        failures.push(`${spec.slug}: expected a git remote containing ${spec.remote}.`);
+      const remote = await runGit(checkoutReal, ['remote', 'get-url', '--all', 'origin']);
+      const pushRemote = await runGit(checkoutReal, ['remote', 'get-url', '--push', '--all', 'origin']);
+      if (remote.code !== 0 || pushRemote.code !== 0 ||
+          !exactGitHubRemote(remote.stdout, spec.remote) || !exactGitHubRemote(pushRemote.stdout, spec.remote)) {
+        failures.push(`${spec.slug}: origin fetch and push destinations must each match the exact GitHub repository ${spec.remote}.`);
       }
 
       const head = await runGit(checkoutReal, ['rev-parse', 'HEAD']);

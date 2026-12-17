@@ -2,6 +2,7 @@ import {
   validateV10CapabilityPlanContext,
   type V10CapabilityPlan,
 } from '../founder-os-lab/capabilityKernel.js';
+import { selectProductDesignerRoles } from '../design-os/team.js';
 import {
   DESIGN_COMMANDS,
   DESIGN_COMMAND_SHARED_CAPABILITY,
@@ -12,8 +13,11 @@ import {
 } from './contentFoundryCouncil.js';
 import {
   FCR_ALWAYS_ON_STANDING_COMMAND_IDS,
+  isExplicitRememberGoal,
   routeFcrStandingCommands,
 } from './fcrStandingCommandRegistry.js';
+
+import { planFounderExecutionBudget, type FounderExecutionBudget } from './founderExecutionBudget.js';
 
 export const FCR_SKILL_ROUTER_CONTRACT = 'juss/fcr-skill-router@v1' as const;
 
@@ -78,8 +82,12 @@ export interface FcrSkillRoutingDecision {
   standingCommandIds: string[];
   operatingSystemIds: string[];
   attackIntensity: number | null;
+  executionBudget: FounderExecutionBudget;
   contentFoundry: ContentFoundryCouncilDecision;
   requiredTools: string[];
+  /** Advisory discovery only; never evidence that a plugin is connected or executable. */
+  suggestedToolIds: string[];
+  productDesignerRoleIds: string[];
   requiredProof: string[];
   mutationRequested: boolean;
   runtimeDiscoveryRequired: true;
@@ -106,6 +114,12 @@ const DESIGN_COMMAND_ALIASES: Readonly<Record<string, string>> = Object.fromEntr
 
 const EXPLICIT_SKILL_ALIASES: Readonly<Record<string, string>> = {
   goalfix: 'goalfix',
+  godmode: 'ultrathink-attack-godmode',
+  'attack-godmode': 'ultrathink-attack-godmode',
+  urlfix: 'urlfix',
+  'repair-to-proof': 'repair-to-proof',
+  continuity: 'continuity-proof-ledger',
+  receipt: 'continuity-proof-ledger',
   fixfast: 'goalfix',
   'repair-verify-merge': 'goalfix',
   goal: 'goalfix',
@@ -123,8 +137,14 @@ const EXPLICIT_SKILL_ALIASES: Readonly<Record<string, string>> = {
   'control-room-skill-router': 'control-room-skill-router',
   sales: 'sales',
   devil: 'devil',
+  compete: 'compete',
   ...DESIGN_COMMAND_ALIASES,
 };
+
+// URL path segments are not commands; composed commands such as /truthmode/confess stay parseable.
+function withoutUrls(goal: string): string {
+  return goal.replace(/https?:\/\/\S+/gi, ' ');
+}
 
 function normalize(value: string): string {
   return value.trim().replace(/\s+/g, ' ').toLocaleLowerCase('en-US');
@@ -140,16 +160,18 @@ function canonicalCapabilityId(value: string): string {
 
 function explicitSkillsFromGoal(goal: string): string[] {
   const required: string[] = [];
-  for (const match of goal.matchAll(/\/([a-z0-9-]+)/g)) {
+  for (const match of withoutUrls(goal).matchAll(/\/([a-z0-9-]+)/g)) {
     const skill = EXPLICIT_SKILL_ALIASES[match[1]];
     if (skill) pushUnique(required, skill);
   }
+  // Unprefixed invocation is honored only when the request starts with it; prose mentions do not bind a companion.
+  if (/^repair-to-proof\b/.test(goal.trim())) pushUnique(required, 'repair-to-proof');
   return required;
 }
 
 function explicitDesignCommandsFromGoal(goal: string): string[] {
   const commands: string[] = [];
-  for (const match of goal.matchAll(/\/([a-z0-9-]+)/g)) {
+  for (const match of withoutUrls(goal).matchAll(/\/([a-z0-9-]+)/g)) {
     if (DESIGN_COMMAND_IDS.has(match[1])) pushUnique(commands, match[1]);
   }
   return commands;
@@ -175,19 +197,42 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   const goal = normalize(input.goal);
   const errors: string[] = [];
   const requiredTools: string[] = [];
+  const suggestedToolIds: string[] = [];
   const requiredProof: string[] = [];
   const policyRequiredCapabilityIds = explicitSkillsFromGoal(goal);
+  if (/\bgodmode\b/.test(withoutUrls(goal))) pushUnique(policyRequiredCapabilityIds, 'ultrathink-attack-godmode');
   const designCommandIds = explicitDesignCommandsFromGoal(goal);
+  const standingCommands = routeFcrStandingCommands(input.goal, input.action);
+  const executionBudget = planFounderExecutionBudget(standingCommands.explicitCommandIds, input.action);
+  pushUnique(requiredProof, 'Usage audit: record provider-reported counters, distinguish missing telemetry from zero, and include retries in scope when observable.');
+  if (executionBudget.mode === 'economy') pushUnique(requiredProof, 'BROKEFOUNDER: deterministic-first execution, no recommended new paid model passes without a separate budget decision; retain all mandatory verification and independent review.');
+  const rememberGoal = isExplicitRememberGoal(input.goal);
+  if (rememberGoal) {
+    pushUnique(policyRequiredCapabilityIds, 'continuity-proof-ledger');
+    pushUnique(requiredProof, '5W1H: resolve authorized subject and current source; capture evidence-bound fingerprint and non-authorizing proof cookie');
+    pushUnique(requiredProof, 'Require explicit scope and authorized persistence with durable readback; otherwise NOT_PERSISTED. No browser/device tracking or new execution authority.');
+  }
+  if (standingCommands.standingCommandIds.includes('urlfix')) pushUnique(policyRequiredCapabilityIds, 'urlfix');
   const automaticCouncilLenses = [...FCR_AUTOMATIC_COUNCIL_LENSES];
   const requiredParallelLenses = [...FCR_REQUIRED_PARALLEL_LENSES];
   const mutationRequested = MUTATING_ACTIONS.has(input.action);
-  const repositoryGoal = isRepositoryGoal(goal) || Boolean(input.repository);
-  const uiGoal = isUiGoal(goal) || designCommandIds.length > 0;
+  const urlfixGoal = policyRequiredCapabilityIds.includes('urlfix');
+  const godmodeGoal = policyRequiredCapabilityIds.includes('ultrathink-attack-godmode');
+  const repairToProofGoal = policyRequiredCapabilityIds.includes('repair-to-proof');
+  const scopedGoal = withoutUrls(goal);
+  const gameProject = ['steelcity', 'iminyocity'].includes(normalize(input.projectSlug).replace(/[^a-z0-9]/g, ''));
+  const gameGoal = gameProject || /\b(game|gameplay|webgl|shader|gta|game development studio)\b/.test(scopedGoal);
+  const typographyGoal = /\b(typography|fonts?|font pairing|typeset)\b/.test(scopedGoal);
+  const explicitBuild = /(?:^|\s)\/build\b/.test(scopedGoal);
+  const repositoryGoal = isRepositoryGoal(goal) || Boolean(input.repository) || repairToProofGoal || godmodeGoal || (urlfixGoal && mutationRequested)
+    || (input.action === 'write' && (explicitBuild || gameGoal));
+  const uiGoal = isUiGoal(goal) || designCommandIds.length > 0 || typographyGoal;
+  const designDiscoveryGoal = isUiGoal(scopedGoal) || designCommandIds.length > 0 || typographyGoal || gameGoal;
+  const productDesignerRoleIds = designDiscoveryGoal ? selectProductDesignerRoles(designCommandIds, gameGoal) : [];
   const messagingGoal = isMessagingGoal(goal);
   const commercialGoal = isCommercialGoal(goal);
   const mergeReviewGoal = repositoryGoal && (input.action === 'merge' || input.action === 'review');
   const contentFoundry = routeContentFoundryCouncil(input.goal, input.action);
-  const standingCommands = routeFcrStandingCommands(input.goal, input.action);
 
   pushUnique(requiredProof, 'Founder Council is applied automatically in code; slash commands are optional foreground aliases and never create authority');
   pushUnique(requiredProof, 'Standing command routing is inferred from founder intent and action; manual slash invocation is emphasis or override, not an activation requirement');
@@ -215,6 +260,11 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     );
   }
 
+  if (policyRequiredCapabilityIds.includes('compete')) {
+    pushUnique(requiredProof, 'Compare identical workload hashes and case identities, counting failed attempts and incomplete runs; injected or supplied evidence is not independently verified');
+    pushUnique(requiredProof, 'Require separate spending authority, provider identity, actual billing evidence and independently validated receipts before claiming competitive performance');
+  }
+
   if (commercialGoal) {
     pushUnique(policyRequiredCapabilityIds, 'sales');
     pushUnique(policyRequiredCapabilityIds, 'devil');
@@ -236,6 +286,22 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     pushUnique(requiredProof, 'authoritative project, branch/ref, and exact commit SHA');
   }
 
+  // Discover only task-relevant integrations; actual availability and authority are separate.
+  if (input.repository?.projectId.trim() && input.repository.provider.trim()) {
+    pushUnique(suggestedToolIds, input.repository.provider.trim());
+  }
+  if (designDiscoveryGoal) {
+    pushUnique(suggestedToolIds, 'product-design');
+    pushUnique(suggestedToolIds, 'font-pairing');
+    pushUnique(requiredProof, 'Preserve approved product brand, typography and assets; evaluate real desktop/mobile layouts, not font specimens alone');
+  }
+  if (gameGoal) {
+    pushUnique(suggestedToolIds, 'game-development-studio');
+    pushUnique(requiredProof, 'Use original or license-verified assets and inspect the actual playable renderer; capture gameplay, interaction and performance separately from concept art');
+  }
+  if (input.action === 'write' && repositoryGoal) {
+    pushUnique(requiredProof, 'Builder-first: inspect existing implementation, apply a reversible change, run exact-candidate tests and preserve rollback evidence; a plan alone is not delivery');
+  }
   if (mergeReviewGoal) {
     pushUnique(requiredProof, 'exact-head checks and unresolved review-thread state');
   }
@@ -243,6 +309,12 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   if (uiGoal) {
     pushUnique(requiredTools, 'playwright');
     pushUnique(requiredProof, 'exact-head Playwright evidence for UI/runtime claims');
+  }
+
+  if (urlfixGoal) {
+    pushUnique(requiredTools, 'playwright');
+    pushUnique(requiredProof, 'URLFIX ownership and live runtime identity must be resolved before source mutation');
+    pushUnique(requiredProof, 'URLFIX repair proof must rerun the same failing browser path after the patch');
   }
 
   if (mutationRequested) {
@@ -304,8 +376,11 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
     standingCommandIds: standingCommands.standingCommandIds,
     operatingSystemIds: standingCommands.operatingSystemIds,
     attackIntensity: standingCommands.attackIntensity,
+    executionBudget,
     contentFoundry,
     requiredTools,
+    suggestedToolIds,
+    productDesignerRoleIds,
     requiredProof,
     mutationRequested,
     runtimeDiscoveryRequired: true,

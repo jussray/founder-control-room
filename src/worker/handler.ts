@@ -32,6 +32,8 @@ export interface ControlRoomWorkerEnv {
   FCR_EMAIL_FROM: string;
   /** Private same-account RPC binding to Chief AI's evidence-only entrypoint. */
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
+  /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
+  TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
   FCR_V10_CAPABILITY_PLAN_CONTRACT: string;
   FCR_V10_CONVEYOR_CONTRACT: string;
   FCR_V10_MAX_RUNTIME_AUTHORITY: string;
@@ -39,6 +41,8 @@ export interface ControlRoomWorkerEnv {
   FCR_V10_RECEIPT_PERSISTENCE_REQUIRED: string;
   /** HMAC secret for POST /ingest/repository-verification. Optional — that route 401s without it. */
   REPOSITORY_INGEST_SECRET?: string;
+  /** Review-only intake; absent credential disables the route. */
+  SIGNAL_LOOP_FCR_INGRESS_TOKEN?: string;
 }
 
 interface ReconcilerModule {

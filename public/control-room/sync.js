@@ -37,7 +37,7 @@
       return;
     }
     if (state === 'ERROR') {
-      ui.runtimeState.textContent = 'RELAY ERROR';
+      ui.runtimeState.textContent = 'RUNTIME UNKNOWN';
       ui.runtimeState.classList.add('bad');
       return;
     }
@@ -74,24 +74,51 @@
     const authority = envelope?.authority || {};
     const control = envelope?.control || {};
 
+    if (envelope?.schema !== 'sync-control-room/v1' || envelope.service !== 'sync-party-game' ||
+        authority.repository !== 'jussray/sync-party-game' ||
+        !['active_rooms', 'connected_players', 'rooms_observed', 'events_recorded'].every(
+          (key) => Number.isSafeInteger(control[key]) && control[key] >= 0
+        ) || !Array.isArray(control.recent_events) ||
+        (runtime.status === 'VERIFIED' &&
+          (typeof runtime.sha !== 'string' || !/^[0-9a-f]{40}$/.test(runtime.sha) ||
+           typeof runtime.build !== 'string' || !runtime.build.trim()))) {
+      throw new Error('Incomplete SYNC snapshot');
+    }
     setRuntimeState(runtime.status);
     ui.relayState.textContent = 'FCR RELAY VERIFIED';
+    ui.relayState.classList.remove('bad', 'warn');
     ui.relayState.classList.add('good');
-    ui.activeRooms.textContent = String(control.active_rooms || 0);
-    ui.connectedPlayers.textContent = String(control.connected_players || 0);
-    ui.roomsObserved.textContent = String(control.rooms_observed || 0);
-    ui.eventsRecorded.textContent = String(control.events_recorded || 0);
+    ui.activeRooms.textContent = String(control.active_rooms);
+    ui.connectedPlayers.textContent = String(control.connected_players);
+    ui.roomsObserved.textContent = String(control.rooms_observed);
+    ui.eventsRecorded.textContent = String(control.events_recorded);
     ui.repository.textContent = authority.repository || 'jussray/sync-party-game';
     ui.runtimeSha.textContent = runtime.sha || 'unknown';
     ui.runtimeBuild.textContent = runtime.build || 'unknown';
     ui.releaseGate.textContent = authority.release_gate || 'core-proof → exact green SHA → production';
     ui.controlFingerprint.textContent = control.control_fingerprint || 'not-issued';
     ui.continuityCookie.textContent = control.continuity_cookie || 'not-issued';
-    ui.updatedAt.textContent = `Refreshed ${formatTime(envelope.generated_at || Date.now())}`;
+    ui.updatedAt.textContent = `Refreshed ${formatTime(envelope.generated_at)}`;
     renderEvents(control.recent_events);
   }
 
+  function renderUnavailable() {
+    setRuntimeState('ERROR');
+    ui.relayState.textContent = 'FCR RELAY BLOCKED';
+    ui.relayState.classList.remove('good', 'warn');
+    ui.relayState.classList.add('bad');
+    for (const metric of [ui.activeRooms, ui.connectedPlayers, ui.roomsObserved, ui.eventsRecorded]) {
+      metric.textContent = '—';
+    }
+    for (const field of [ui.runtimeSha, ui.runtimeBuild, ui.controlFingerprint, ui.continuityCookie]) {
+      field.textContent = 'unknown';
+    }
+    ui.eventFeed.textContent = 'SYNC snapshot unavailable. Current signals are unknown.';
+    ui.updatedAt.textContent = 'Unavailable · no current readback';
+  }
+
   async function refresh() {
+    if (ui.refreshButton.disabled) return;
     ui.refreshButton.disabled = true;
     ui.refreshButton.textContent = 'Refreshing…';
     try {
@@ -102,12 +129,8 @@
       const body = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(body?.error || `SYNC relay failed (${response.status})`);
       render(body);
-    } catch (error) {
-      setRuntimeState('ERROR');
-      ui.relayState.textContent = 'FCR RELAY BLOCKED';
-      ui.relayState.classList.remove('good');
-      ui.relayState.classList.add('bad');
-      ui.updatedAt.textContent = error?.message || 'SYNC relay unavailable';
+    } catch {
+      renderUnavailable();
     } finally {
       ui.refreshButton.disabled = false;
       ui.refreshButton.textContent = 'Refresh';

@@ -71,3 +71,7 @@ The bootstrap also supports an approved `ZAPIER_CREDENTIALS` direct token, but c
 Never commit `.env`, tokens, client secrets, generated connection output, or app data. Credential creation, rotation, deployment, and live write actions remain separate approval gates.
 
 Official quickstart: https://docs.zapier.com/sdk/quickstart
+
+## Dependency verification
+
+This tooling remains separate from the production Worker. Verify the committed lockfile with `npm ci --ignore-scripts`, `npm run typecheck`, `npm test`, and `npm audit`. The supported SDK/CLI versions resolve the patched Zod dependency. PromptOS materializes this lockfile from an immutable FCR commit and verifies its SHA-256 digest; refresh both values only after the new lock is approved as canonical.

@@ -5,12 +5,16 @@ on:
     branches: [main]
     paths:
       - 'scripts/portfolio-actions-audit.mjs'
+      - 'scripts/portfolio-pr-triage.mjs'
+      - 'scripts/portfolio-pr-triage.test.mjs'
       - 'scripts/mint-portfolio-github-app-token.mjs'
       - '.github/workflows/portfolio-actions-audit.yml'
   push:
     branches: [main]
     paths:
       - 'scripts/portfolio-actions-audit.mjs'
+      - 'scripts/portfolio-pr-triage.mjs'
+      - 'scripts/portfolio-pr-triage.test.mjs'
       - 'scripts/mint-portfolio-github-app-token.mjs'
       - '.github/workflows/portfolio-actions-audit.yml'
   schedule:
@@ -23,7 +27,7 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-  PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '46'
+  PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '62'
 
 concurrency:
   group: portfolio-action-truth-${{ github.event.pull_request.number || github.ref }}
@@ -50,6 +54,8 @@ jobs:
           node-version: '24'
       - name: Exercise source classifications
         run: node scripts/portfolio-actions-audit.mjs --self-test
+      - name: Exercise bounded open-PR triage without credentials
+        run: node --test scripts/portfolio-pr-triage.test.mjs
       - name: Validate read-only audit token permissions without credentials
         run: node scripts/mint-portfolio-github-app-token.mjs --self-test-token-profiles
 
@@ -72,6 +78,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify trusted main immediately before token mint
+        id: trusted_main
         shell: bash
         run: |
           set -euo pipefail
@@ -82,6 +89,7 @@ jobs:
           test "$current_main" = "$actual"
           echo "PORTFOLIO_AUDIT_SOURCE_SHA=$actual" >> "$GITHUB_ENV"
       - name: Mint read-only portfolio installation token
+        id: mint_audit_token
         env:
           APP_ID: ${{ secrets.APP_ID }}
           APP_PRIVATE_KEY: ${{ secrets.APP_PRIVATE_KEY }}
@@ -102,6 +110,9 @@ jobs:
       - name: Preserve BLOCKED evidence if access failed before receipt
         if: always()
         shell: bash
+        env:
+          PORTFOLIO_AUDIT_TRUST_OUTCOME: ${{ steps.trusted_main.outcome }}
+          PORTFOLIO_AUDIT_MINT_OUTCOME: ${{ steps.mint_audit_token.outcome }}
         run: |
           if test ! -s artifacts/portfolio-actions-audit/receipt.json; then
             node scripts/portfolio-actions-audit.mjs --blocked-receipt || test -s artifacts/portfolio-actions-audit/receipt.json
@@ -122,7 +133,7 @@ jobs:
             '- Next action: ' + safe(action?.action),
             '- Next owner: ' + safe(action?.owner),
             '- Source/run bindings: recorded in the attached receipt; revalidate before use.',
-            '- This audit observes default-branch Actions only; it does not prove Cloudflare, production, or unmerged repair branches.',
+            '- This audit observes default-branch Actions and bounded open PRs; it does not establish root cause, merge authority, or production behavior.',
             '- Audit evidence and next-task proposals grant no execution authority.',
           ];
           appendFileSync(process.env.GITHUB_STEP_SUMMARY, lines.join('\n') + '\n');

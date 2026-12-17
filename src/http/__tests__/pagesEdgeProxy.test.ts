@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { PORTFOLIO_MCP_BRIDGE_PROJECTS } from '../../mcp/portfolioRegistry.js';
 
 const repoRoot = fileURLToPath(new URL('../../..', import.meta.url));
 const SERVICE_HEADER = 'x-founder-control-room-service';
@@ -38,20 +39,69 @@ afterEach(() => {
 });
 
 describe('Cloudflare Pages edge proxy', () => {
-  it('serves an existing browser asset without calling the API Worker', async () => {
+  it('serves the existing public homepage at the canonical root without accessing the founder API', async () => {
     const handler = await loadHandler();
-    const assetFetch = vi.fn(async (_request: Request) => new Response('asset', { status: 200 }));
-    const fcrApiFetch = vi.fn(async (_request: Request) => new Response(null, { status: 500 }));
+    let requestedAsset: Request | undefined;
+    const assets = vi.fn(async (request: Request) => {
+      requestedAsset = request;
+      return new Response('public homepage', { status: 200 });
+    });
+    const api = vi.fn(async () => identifiedResponse('wrong API'));
 
     const response = await handler.fetch(
-      new Request('https://foundercontrolroom.org/control-room/app.js'),
+      new Request('https://foundercontrolroom.org/'),
+      { ASSETS: { fetch: assets }, FCR_API: { fetch: api } },
+    );
+
+    expect(response.status).toBe(200);
+    expect(await response.text()).toBe('public homepage');
+    expect(api).not.toHaveBeenCalled();
+    expect(requestedAsset).toBeInstanceOf(Request);
+    expect(new URL(requestedAsset!.url).pathname).toBe('/');
+  });
+
+  it('serves a private founder asset only after the API confirms a founder session', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('asset', { status: 200 }));
+    const fcrApiFetch = vi.fn(async (request: Request) => {
+      expect(new URL(request.url).pathname).toBe('/auth/me');
+      return identifiedResponse('{}', { status: 200 });
+    });
+
+    const response = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/app.js', {
+        headers: { Cookie: '__Host-fcr_session=synthetic-session' },
+      }),
       { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } },
     );
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('asset');
     expect(assetFetch).toHaveBeenCalledOnce();
-    expect(fcrApiFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
+  });
+
+  it('never serves the founder surface to signed-out or public visitors', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('founder ui', { status: 200 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{}', { status: 401 }));
+    const env = { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } };
+
+    const page = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/', {
+        headers: { Accept: 'text/html' },
+      }), env,
+    );
+    expect(page.status).toBe(302);
+    expect(page.headers.get('location')).toBe('/welcome');
+    expect(await page.text()).not.toContain('founder ui');
+
+    const asset = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/app.js'), env,
+    );
+    expect(asset.status).toBe(404);
+    expect(await asset.text()).not.toContain('founder ui');
+    expect(assetFetch).not.toHaveBeenCalled();
   });
 
   it('proxies consent from Pages to FCR_API while retaining the browser host and session', async () => {
@@ -101,6 +151,40 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(await forwarded?.text()).toBe(JSON.stringify({ action: 'approve' }));
   });
 
+  it('normalizes www welcome and member navigation to the apex browser-session origin', async () => {
+    const handler = await loadHandler();
+    const assets = vi.fn(async () => new Response('asset'));
+    const api = vi.fn(async () => identifiedResponse('API'));
+    const cases: Array<[string, string]> = [
+      ['/welcome', '/welcome'],
+      ['/welcome/?ref=home', '/welcome?ref=home'],
+      ['/member', '/member/'],
+      ['/member/?ref=welcome', '/member/?ref=welcome'],
+    ];
+    for (const [requestPath, expectedPath] of cases) {
+      const response = await handler.fetch(
+        new Request('https://www.foundercontrolroom.org' + requestPath),
+        { ASSETS: { fetch: assets }, FCR_API: { fetch: api } },
+      );
+      expect(response.status).toBe(302);
+      expect(response.headers.get('location')).toBe('https://foundercontrolroom.org' + expectedPath);
+      expect(response.headers.get('cache-control')).toBe('no-store');
+      expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+      expect(response.headers.get('x-robots-tag')).toBe('noindex, nofollow');
+      expect(response.headers.get('set-cookie')).toBeNull();
+    }
+    expect(assets).not.toHaveBeenCalled();
+    expect(api).not.toHaveBeenCalled();
+
+    const apex = await handler.fetch(
+      new Request('https://foundercontrolroom.org/member/'),
+      { ASSETS: { fetch: assets }, FCR_API: { fetch: api } },
+    );
+    expect(apex.status).toBe(200);
+    expect(assets).toHaveBeenCalledOnce();
+    expect(api).not.toHaveBeenCalled();
+  });
+
   it('normalizes www consent navigation to the apex founder session origin', async () => {
     const handler = await loadHandler();
     const assets = vi.fn(async () => new Response('unreachable'));
@@ -136,10 +220,10 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(assets).not.toHaveBeenCalled();
   });
 
-  it('serves the portable founder console directory from Pages', async () => {
+  it('serves the portable founder console only with a founder session', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('portable console', { status: 200 }));
-    const fcrApiFetch = vi.fn(async (_request: Request) => new Response(null, { status: 500 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{}', { status: 200 }));
 
     const response = await handler.fetch(
       new Request('https://foundercontrolroom.org/portable-founder-console/'),
@@ -149,7 +233,7 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('portable console');
     expect(assetFetch).toHaveBeenCalledOnce();
-    expect(fcrApiFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
   });
 
   it('serves the public work page from Pages when the edge redirect strips the extension', async () => {
@@ -279,6 +363,99 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(forwarded?.headers.get('x-forwarded-proto')).toBe('https');
   });
 
+  it('forwards every allowlisted MCP protocol route through the FCR_API binding', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{"ok":true}', { status: 200 }));
+    const env = { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } };
+
+    const allowed: Array<[string, string]> = [
+      ['POST', '/mcp'],
+      ['POST', '/mcp/'],
+      ['POST', '/mcp/read'],
+      ['POST', '/mcp/public'],
+      ['POST', '/mcp/founder-signal-x-engagement'],
+      ['GET', '/mcp/registry/v0.1/servers?search=promptos'],
+      // Derived from the API's mounted bridge set so a new bridge project
+      // cannot silently fail closed at the public Pages edge.
+      ...PORTFOLIO_MCP_BRIDGE_PROJECTS.map((slug): [string, string] => ['POST', `/mcp/portfolio/${slug}`]),
+    ];
+    for (const [method, path] of allowed) {
+      const response = await handler.fetch(
+        new Request(`https://foundercontrolroom.org${path}`, {
+          method,
+          ...(method === 'POST' ? { headers: { 'content-type': 'application/json' }, body: '{}' } : {}),
+        }),
+        env,
+      );
+      expect(response.status, path).toBe(200);
+      const forwarded = fcrApiFetch.mock.calls.at(-1)?.[0];
+      expect(forwarded?.url, path).toBe(`https://api.foundercontrolroom.org${path}`);
+      expect(forwarded?.method, path).toBe(method);
+    }
+    expect(fcrApiFetch).toHaveBeenCalledTimes(allowed.length);
+    expect(assetFetch).not.toHaveBeenCalled();
+  });
+
+  it('fails closed on unlisted, administrative, and encoded MCP paths without calling the API', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected Pages asset'));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('unsafe API execution'));
+    const env = { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } };
+
+    for (const path of [
+      '/mcp/founder-signal-engine',
+      '/MCP/FOUNDER-SIGNAL-ENGINE/',
+      '/mcp/vault',
+      '/mcp/vault/resolve?projectId=x',
+      '/mcp/vault/tokens',
+      '/mcp/founder-permissions/requests',
+      '/mcp/servers',
+      '/mcp/servers/test/tools/read/invoke',
+      '/MCP/VAULT/',
+      '/mcp%2fvault',
+      '/%6dcp/servers',
+      '/mcp//vault',
+      '/mcp/unknown',
+      '/mcp/portfolio/not-a-project',
+      '/mcp/vault/config.json',
+      '/mcp/%E0%A4%A',
+    ]) {
+      const response = await handler.fetch(
+        new Request(`https://foundercontrolroom.org${path}`, { method: 'POST', body: '{}' }),
+        env,
+      );
+      expect(response.status, path).toBe(404);
+      expect(response.headers.get('cache-control'), path).toBe('no-store');
+      await expect(response.json()).resolves.toMatchObject({ ok: false, code: 'MCP_ROUTE_NOT_PUBLIC' });
+    }
+
+    const head = await handler.fetch(
+      new Request('https://foundercontrolroom.org/mcp/servers', { method: 'HEAD' }),
+      env,
+    );
+    expect(head.status).toBe(404);
+    expect(await head.text()).toBe('');
+
+    expect(assetFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).not.toHaveBeenCalled();
+  });
+
+  it('leaves non-MCP routes that merely share the prefix on the existing API path', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse(null, { status: 404 }));
+
+    const response = await handler.fetch(
+      new Request('https://foundercontrolroom.org/mcpx/status'),
+      { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } },
+    );
+
+    expect(response.status).toBe(404);
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
+    expect(assetFetch).not.toHaveBeenCalled();
+  });
+
   it('forwards auth callbacks through the FCR_API binding rather than serving Pages', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('landing', { status: 200 }));
@@ -322,28 +499,47 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(forwarded?.headers.get('x-founder-control-room-edge')).toBe('cloudflare-pages');
   });
 
-  it('fails closed when the FCR_API service binding is unavailable', async () => {
+  it('falls back to the canonical API origin when the FCR_API binding is unavailable', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    const originFetch = vi.fn(async (_request: Request) => identifiedResponse('{"ok":true}', {
+      headers: { 'content-type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', originFetch);
+    try {
+      const response = await handler.fetch(
+        new Request('https://foundercontrolroom.org/health', {
+          headers: { accept: 'application/json' },
+        }),
+        { ASSETS: { fetch: assetFetch } },
+      );
+      expect(response.status).toBe(200);
+      expect(originFetch).toHaveBeenCalledOnce();
+      expect(originFetch.mock.calls[0]?.[0]?.url).toBe('https://api.foundercontrolroom.org/health');
+      await expect(response.json()).resolves.toMatchObject({ ok: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
-    const response = await handler.fetch(
-      new Request('https://foundercontrolroom.org/health', {
-        headers: { accept: 'application/json' },
-      }),
-      { ASSETS: { fetch: assetFetch } },
-    );
-
-    expect(response.status).toBe(503);
-    expect(response.headers.get('retry-after')).toBe('120');
-    expect(response.headers.get('x-founder-control-room-degraded')).toBe(
-      'API_SERVICE_BINDING_UNAVAILABLE',
-    );
-    await expect(response.json()).resolves.toMatchObject({
-      ok: false,
-      code: 'API_SERVICE_BINDING_UNAVAILABLE',
-      requestOutcome: 'unknown',
-      safeToRetry: true,
-    });
+  it('still fails closed when the binding-less fallback answers with the wrong identity', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    vi.stubGlobal('fetch', vi.fn(async (_request: Request) => new Response('Hello world', { status: 200 })));
+    try {
+      const response = await handler.fetch(
+        new Request('https://foundercontrolroom.org/health', {
+          headers: { accept: 'application/json' },
+        }),
+        { ASSETS: { fetch: assetFetch } },
+      );
+      expect(response.status).toBe(503);
+      expect(response.headers.get('x-founder-control-room-degraded')).toBe(
+        'API_SERVICE_IDENTITY_MISMATCH',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('rejects a false 200 response from the wrong API service', async () => {

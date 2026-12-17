@@ -1,4 +1,18 @@
 import { createHash, randomUUID } from "node:crypto";
+import type { ProjectEmailBinding } from "../worker/projectEmail.js";
+import {
+  EXTERNAL_USE_DIGEST_RECIPIENT,
+  EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN,
+  retryExternalUseDigest,
+  sendExternalUseDigest,
+} from "./digestDelivery.js";
+export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
+import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
+import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
+import { verifyPublicRepository } from "./publicRepository.js";
+import { scanPublicForks } from "./publicForks.js";
+import { planEvidenceRefresh } from "./evidenceRefresh.js";
+import { countNewListedFindings } from "./digestWindow.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
 import { McpHub } from "../mcp/hub.js";
@@ -6,21 +20,19 @@ import type { McpToolDefinition } from "../mcp/types.js";
 import {
   extractExternalUseCandidates,
   normalizeExternalUse,
-  renderExternalUseDigest,
 } from "./normalize.js";
+import { renderSubject, renderText, renderHtml, toUseFinding, isCoverageWarning, type DigestInput } from "./digestRender.js";
 import type {
   ExternalUseCandidate,
   ExternalUseClassification,
   ExternalUseDigestItem,
   ExternalUseDiscoverySummary,
   ExternalUseProject,
+  ExternalUseProjectCoverage,
   ExternalUseSource,
 } from "./types.js";
 
-export const EXTERNAL_USE_DIGEST_RECIPIENT = "sekretbip@gmail.com";
 const MAX_DIGEST_ITEMS = 200;
-const DIGEST_FAILED_RETRY_MS = 10 * 60_000;
-const DIGEST_STALE_RUNNING_MS = 20 * 60_000;
 const RESEND_TIMEOUT_MS = 15_000;
 
 interface PersistResult {
@@ -37,19 +49,26 @@ interface ScanResult {
 interface DigestReservation {
   id: string;
   digestHour: string;
+  attemptCount: number;
 }
 
 interface ExistingDiscoveryRow {
   id: unknown;
   evidence_hash: unknown;
+  classification: unknown;
+  confidence: unknown;
+  source: unknown;
+  last_seen_at: unknown;
 }
 
 interface DigestDiscoveryRow {
+  source_tool: unknown;
   id: unknown;
   project_id: unknown;
   title: unknown;
   evidence_url: unknown;
   evidence_summary: unknown;
+  external_owner: unknown;
   classification: unknown;
   confidence: unknown;
   who_text: unknown;
@@ -75,6 +94,7 @@ interface ExistingDigestRow {
   started_at: unknown;
   updated_at: unknown;
   attempt_count: unknown;
+  error_code: unknown;
 }
 
 function errorCode(error: unknown): string {
@@ -157,6 +177,7 @@ async function invokeSearch(options: {
   tool: McpToolDefinition;
   query: string;
   args?: Record<string, unknown>;
+  warnings: string[];
 }): Promise<ExternalUseCandidate[]> {
   const invocation = await options.hub.invoke({
     serverId: options.serverId,
@@ -165,6 +186,9 @@ async function invokeSearch(options: {
     arguments: options.args ?? searchArguments(options.tool, options.query),
   });
 
+  const coverage = inspectSearchCoverage(invocation.result);
+  if (coverage.error) throw new Error("MCP tool reported error");
+  if (coverage.partial) options.warnings.push(`${options.serverId}_mcp_incomplete_results:${options.tool.name}`);
   return extractExternalUseCandidates({
     result: invocation.result,
     project: options.project,
@@ -177,65 +201,38 @@ async function invokeSearch(options: {
 async function scanGitHubMcp(
   hub: McpHub,
   project: ExternalUseProject,
+  retryBudget: Set<"github" | "exa">,
 ): Promise<ScanResult> {
   const candidates: ExternalUseCandidate[] = [];
   const warnings: string[] = [];
   const sourceCounts: Record<string, number> = {};
 
-  try {
-    const capabilities = await hub.discoverCapabilities("github", project.slug);
-    const forksTool = findTool(capabilities.tools, ["list_forks", "get_forks"]);
-    const codeTool = findTool(capabilities.tools, ["search_code"]);
-    const repoTool = findTool(capabilities.tools, ["search_repositories", "search_repos"]);
-
-    if (forksTool) {
-      const found = await invokeSearch({
-        hub,
-        serverId: "github",
-        project,
-        source: "github_mcp",
-        tool: forksTool,
-        query: `forks of ${project.repository}`,
-        args: forkArguments(forksTool, project.repository),
-      });
-      candidates.push(...found);
-      sourceCounts[forksTool.name] = found.length;
-    }
-
-    const canonicalReference = `"github.com/${project.repository}" -user:jussray`;
-    if (codeTool) {
-      const found = await invokeSearch({
-        hub,
-        serverId: "github",
-        project,
-        source: "github_mcp",
-        tool: codeTool,
-        query: canonicalReference,
-      });
-      candidates.push(...found);
-      sourceCounts[codeTool.name] = found.length;
-    }
-
-    if (repoTool) {
-      const repoName = project.repository.split("/")[1] ?? project.repository;
-      const found = await invokeSearch({
-        hub,
-        serverId: "github",
-        project,
-        source: "github_mcp",
-        tool: repoTool,
-        query: `"${repoName}" -user:jussray`,
-      });
-      candidates.push(...found);
-      sourceCounts[repoTool.name] = found.length;
-    }
-
-    if (!forksTool && !codeTool && !repoTool) {
-      warnings.push("github_mcp_no_supported_search_tool");
-    }
-  } catch (error) {
-    warnings.push(`github_mcp_unavailable:${errorCode(error)}`);
+  const capabilities = await runCoverageOperation("github", "discover", warnings,
+    () => hub.discoverCapabilities("github", project.slug), retryBudget);
+  if (!capabilities) return { candidates, sourceCounts, warnings };
+  const forksTool = findTool(capabilities.tools, ["list_forks", "get_forks"]);
+  const codeTool = findTool(capabilities.tools, ["search_code"]);
+  const repoTool = findTool(capabilities.tools, ["search_repositories", "search_repos"]);
+  if (!forksTool && !codeTool && !repoTool) {
+    warnings.push("github_mcp_no_supported_search_tool");
+  } else {
+    if (!forksTool) warnings.push("github_mcp_missing_capability:forks");
+    if (!codeTool) warnings.push("github_mcp_missing_capability:code");
+    if (!repoTool) warnings.push("github_mcp_missing_capability:repositories");
   }
+  const search = async (operation: string, tool: McpToolDefinition | undefined, query: string, args?: Record<string, unknown>) => {
+    if (!tool) return;
+    const found = await runCoverageOperation("github", operation, warnings, () => invokeSearch({
+      hub, serverId: "github", project, source: "github_mcp", tool, query, args, warnings,
+    }));
+    if (found === undefined) return;
+    candidates.push(...found);
+    sourceCounts[tool.name] = (sourceCounts[tool.name] ?? 0) + found.length;
+  };
+  if (forksTool) await search("forks", forksTool, `forks of ${project.repository}`, forkArguments(forksTool, project.repository));
+  await search("code", codeTool, `"github.com/${project.repository}" -user:jussray`);
+  const repoName = project.repository.split("/")[1] ?? project.repository;
+  await search("repositories", repoTool, `"${repoName}" -user:jussray`);
 
   return { candidates, sourceCounts, warnings };
 }
@@ -243,52 +240,42 @@ async function scanGitHubMcp(
 async function scanExaMcp(
   hub: McpHub,
   project: ExternalUseProject,
+  retryBudget: Set<"github" | "exa">,
 ): Promise<ScanResult> {
   const warnings: string[] = [];
   const sourceCounts: Record<string, number> = {};
-  try {
-    const capabilities = await hub.discoverCapabilities("exa", project.slug);
-    const tool = findTool(capabilities.tools, [
-      "deep_search_exa",
-      "web_search_advanced_exa",
-      "web_search_exa",
-    ]);
-    if (!tool) {
-      return {
-        candidates: [],
-        sourceCounts,
-        warnings: ["exa_mcp_no_supported_search_tool"],
-      };
-    }
-
-    const query = [
-      "Find public repositories, packages, websites, deployments, documentation, or products",
-      `that explicitly reference, fork, copy, or derive from https://github.com/${project.repository}.`,
-      "Exclude the canonical repository and every jussray-owned result.",
-      "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
-    ].join(" ");
-    const candidates = await invokeSearch({
-      hub,
-      serverId: "exa",
-      project,
-      source: "exa_mcp",
-      tool,
-      query,
-    });
-    sourceCounts[tool.name] = candidates.length;
-    return { candidates, sourceCounts, warnings };
-  } catch (error) {
-    warnings.push(`exa_mcp_unavailable:${errorCode(error)}`);
+  const capabilities = await runCoverageOperation("exa", "discover", warnings,
+    () => hub.discoverCapabilities("exa", project.slug), retryBudget);
+  if (!capabilities) return { candidates: [], sourceCounts, warnings };
+  const tool = findTool(capabilities.tools, [
+    "deep_search_exa",
+    "web_search_advanced_exa",
+    "web_search_exa",
+  ]);
+  if (!tool) {
+    warnings.push("exa_mcp_no_supported_search_tool");
     return { candidates: [], sourceCounts, warnings };
   }
+  const query = [
+    "Find public repositories, packages, websites, deployments, documentation, or products",
+    `that explicitly reference, fork, copy, adapt, remix, depend on, or derive from https://github.com/${project.repository}.`,
+    "Look for attributable uses in README files, package manifests, skill listings, product documentation and public source links. Report specific source paths or license statements only if the evidence provides them.",
+    "Exclude the canonical repository and every jussray-owned result.",
+    "Return evidence URLs and concise relationship summaries. Do not infer private use without public evidence.",
+  ].join(" ");
+  const candidates = await runCoverageOperation("exa", "search", warnings, () => invokeSearch({
+    hub, serverId: "exa", project, source: "exa_mcp", tool, query, warnings,
+  }));
+  if (candidates !== undefined) sourceCounts[tool.name] = candidates.length;
+  return { candidates: candidates ?? [], sourceCounts, warnings };
 }
 
-function mergeCandidates(candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
+function mergeCandidates(project: ExternalUseProject, candidates: ExternalUseCandidate[]): ExternalUseCandidate[] {
   const merged = new Map<string, ExternalUseCandidate>();
   for (const candidate of candidates) {
     const key = `${candidate.evidenceUrl.toLowerCase()}|${candidate.externalRepository?.toLowerCase() ?? ""}`;
     const previous = merged.get(key);
-    if (!previous || candidate.evidenceSummary.length > previous.evidenceSummary.length) {
+    if (!previous || normalizeExternalUse(project, candidate).confidence > normalizeExternalUse(project, previous).confidence || (normalizeExternalUse(project, candidate).confidence === normalizeExternalUse(project, previous).confidence && candidate.evidenceSummary.length > previous.evidenceSummary.length)) {
       merged.set(key, candidate);
     }
   }
@@ -316,7 +303,7 @@ async function persistCandidates(
   const hashes = normalized.map((candidate) => candidate.evidenceHash);
   const { data: existingRows, error: existingError } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,evidence_hash")
+    .select("id,evidence_hash,classification,confidence,source,last_seen_at")
     .eq("project_id", projectId)
     .in("evidence_hash", hashes);
   if (existingError) {
@@ -326,8 +313,8 @@ async function persistCandidates(
   const existingByHash = new Map(
     ((existingRows ?? []) as ExistingDiscoveryRow[]).map((row) => [
       String(row.evidence_hash),
-      String(row.id),
-    ]),
+      row,
+    ] as const),
   );
   const newRows = normalized
     .filter((candidate) => !existingByHash.has(candidate.evidenceHash))
@@ -362,10 +349,17 @@ async function persistCandidates(
 
   const refreshes = normalized.filter((candidate) => existingByHash.has(candidate.evidenceHash));
   const refreshResults = await Promise.all(refreshes.map(async (candidate) => {
-    const id = existingByHash.get(candidate.evidenceHash);
-    const { error } = await supabase
-      .from("external_code_use_discoveries")
-      .update({
+    const row = existingByHash.get(candidate.evidenceHash);
+    if (!row) return false;
+    const existing = {
+      classification: String(row.classification),
+      confidence: typeof row.confidence === "number" || typeof row.confidence === "string" && row.confidence.trim() !== "" ? Number(row.confidence) : NaN,
+      source: String(row.source),
+      lastSeenAt: String(row.last_seen_at),
+    };
+    const decision = planEvidenceRefresh(existing, candidate);
+    if (decision === "skip") return false;
+    const changes = decision === "touch" ? { last_seen_at: candidate.observedAt } : {
         source: candidate.source,
         source_tool: candidate.sourceTool,
         evidence_url: candidate.evidenceUrl,
@@ -383,21 +377,36 @@ async function persistCandidates(
         why_text: candidate.fiveWOneH.why,
         how_text: candidate.fiveWOneH.how,
         last_seen_at: candidate.observedAt,
-      })
-      .eq("id", id);
-    return error;
+    };
+    // Compare the observed row version before replacing evidence. Concurrent
+    // founder decisions or stronger observations must not be overwritten.
+    const { data, error } = await supabase
+      .from("external_code_use_discoveries")
+      .update(changes)
+      .eq("id", String(row.id))
+      .eq("classification", existing.classification)
+      .eq("source", existing.source)
+      .eq("confidence", existing.confidence)
+      .eq("last_seen_at", existing.lastSeenAt)
+      .select("id");
+    if (error) throw new Error(`external_use_refresh_failed:${error.message}`);
+    if (!data || data.length !== 1) throw new Error("external_use_refresh_conflict");
+    return true;
   }));
-  const refreshError = refreshResults.find(Boolean);
-  if (refreshError) throw new Error(`external_use_refresh_failed:${refreshError.message}`);
 
-  return { inserted: newRows.length, refreshed: refreshes.length };
+  return { inserted: newRows.length, refreshed: refreshResults.filter(Boolean).length };
 }
 
 export async function runExternalUseDiscoveryCycle(
   hub = new McpHub(),
 ): Promise<ExternalUseDiscoverySummary> {
+  const retryBudget = new Set<"github" | "exa">();
+  const projectCoverage: ExternalUseProjectCoverage[] = [];
   const summary: ExternalUseDiscoverySummary = {
+    projectCoverage,
     scannedProjects: 0,
+    completedProjects: 0,
+    failedProjects: [],
     discoveredCandidates: 0,
     inserted: 0,
     refreshed: 0,
@@ -414,17 +423,63 @@ export async function runExternalUseDiscoveryCycle(
     };
     summary.scannedProjects += 1;
 
+    // Public visibility must be independently established before either provider
+    // receives a repository identifier. A 404 is not evidence of no usage.
+    if (await verifyPublicRepository(target.repository) !== "public") {
+      const warning = "project_public_visibility_unverified:" + project.slug;
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(warning, "project_incomplete:" + project.slug);
+      projectCoverage.push({ repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning] });
+      continue;
+    }
+
     const [github, exa] = await Promise.all([
-      scanGitHubMcp(hub, target),
-      scanExaMcp(hub, target),
+      scanGitHubMcp(hub, target, retryBudget),
+      scanExaMcp(hub, target, retryBudget),
     ]);
-    const candidates = mergeCandidates([...github.candidates, ...exa.candidates]);
-    const persisted = await persistCandidates(target, candidates);
+    // The separate public REST route is opt-in only after its provenance schema
+    // migration and provider authorization are verified. It never clears MCP warnings.
+    const forkMcpAvailable = Object.keys(github.sourceCounts).some(tool => /(?:^|[_.])(?:list_forks|get_forks)$/.test(tool));
+    if (!forkMcpAvailable) {
+      if (process.env.EXTERNAL_USE_GITHUB_REST_FALLBACK === "true") {
+        const fallback = await scanPublicForks(target, true);
+        if (fallback.status === "complete" || fallback.status === "partial") {
+          github.candidates.push(...fallback.candidates);
+          github.sourceCounts.github_rest_list_forks = fallback.candidates.length;
+        }
+        if (fallback.status !== "complete") github.warnings.push(fallback.status === "partial" ? "github_rest_forks_partial" : "github_rest_forks_unavailable");
+      } else {
+        github.warnings.push("github_rest_forks_disabled");
+      }
+    }
+    const rawCandidates = [...github.candidates, ...exa.candidates];
+    const candidates = mergeCandidates(target, rawCandidates);
+    const warnings = [...github.warnings, ...exa.warnings];
+    if (rawCandidates.length > 150 && candidates.length === 150) warnings.push("project_candidate_cap:" + project.slug);
+    try {
+      const persisted = await persistCandidates(target, candidates);
+      summary.inserted += persisted.inserted;
+      summary.refreshed += persisted.refreshed;
+    } catch {
+      // A partial write may have occurred. Keep other repositories observable.
+      warnings.push("project_persist_failed:" + project.slug);
+    }
 
     summary.discoveredCandidates += candidates.length;
-    summary.inserted += persisted.inserted;
-    summary.refreshed += persisted.refreshed;
-    summary.warnings.push(...github.warnings, ...exa.warnings);
+    summary.warnings.push(...warnings);
+    const completed = !warnings.some(isCoverageWarning);
+    projectCoverage.push({
+      repository: target.repository,
+      completed,
+      sourceCounts: { ...github.sourceCounts, ...exa.sourceCounts },
+      warnings,
+    });
+    if (!completed) {
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(`project_incomplete:${project.slug}`);
+    } else {
+      summary.completedProjects += 1;
+    }
     for (const [source, count] of Object.entries({
       ...github.sourceCounts,
       ...exa.sourceCounts,
@@ -433,18 +488,13 @@ export async function runExternalUseDiscoveryCycle(
     }
   }
 
+  if (summary.scannedProjects === 0) summary.warnings.push("no_active_projects");
   summary.warnings = [...new Set(summary.warnings)].sort();
   return summary;
 }
 
 function hourStart(date: Date): string {
   return new Date(Math.floor(date.getTime() / 3_600_000) * 3_600_000).toISOString();
-}
-
-function retryDelay(status: string): number | undefined {
-  if (status === "failed") return DIGEST_FAILED_RETRY_MS;
-  if (status === "running") return DIGEST_STALE_RUNNING_MS;
-  return undefined;
 }
 
 async function reserveDigest(date: Date): Promise<DigestReservation | undefined> {
@@ -459,14 +509,14 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
     started_at: startedAt,
     attempt_count: 1,
   });
-  if (!error) return { id, digestHour };
+  if (!error) return { id, digestHour, attemptCount: 1 };
   if (error.code !== "23505") {
     throw new Error(`external_use_digest_reservation_failed:${error.message}`);
   }
 
   const { data: existingData, error: existingError } = await supabase
     .from("external_code_use_digest_runs")
-    .select("id,digest_hour,status,started_at,updated_at,attempt_count")
+    .select("id,digest_hour,status,started_at,updated_at,attempt_count,error_code")
     .eq("digest_hour", digestHour)
     .maybeSingle();
   if (existingError) {
@@ -476,7 +526,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
 
   const existing = existingData as ExistingDigestRow;
   const status = String(existing.status);
-  const delay = retryDelay(status);
+  const delay = retryExternalUseDigest(status, existing.error_code);
   if (delay === undefined) return undefined;
   const previousStart = Date.parse(String(existing.started_at));
   if (!Number.isFinite(previousStart) || date.getTime() - previousStart < delay) {
@@ -497,6 +547,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
       source_counts: {},
       warnings: [],
       resend_email_id: null,
+      error_code: null,
     })
     .eq("id", String(existing.id))
     .eq("updated_at", String(existing.updated_at))
@@ -509,19 +560,24 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
   return {
     id: String(reclaimed.id),
     digestHour: String(reclaimed.digest_hour),
+    attemptCount: nextAttempt,
   };
 }
 
-async function digestItems(): Promise<ExternalUseDigestItem[]> {
-  const { data: rows, error } = await supabase
+async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLedgerCount: number }> {
+  const { data: rows, error, count } = await supabase
     .from("external_code_use_discoveries")
-    .select("id,project_id,title,evidence_url,evidence_summary,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at")
+    .select("id,project_id,source_tool,title,evidence_url,evidence_summary,external_owner,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
     .neq("classification", "dismissed")
+    .order("first_seen_at", { ascending: false })
     .order("last_seen_at", { ascending: false })
     .limit(MAX_DIGEST_ITEMS);
   if (error) throw new Error(`external_use_digest_read_failed:${error.message}`);
 
   const digestRows = (rows ?? []) as DigestDiscoveryRow[];
+  if (count === null || !Number.isSafeInteger(count) || count < digestRows.length) {
+    throw new Error("external_use_digest_total_count_unavailable");
+  }
   const projectIds = [...new Set(digestRows.map((row) => String(row.project_id)))];
   const projectById = new Map<string, { name: string; repository: string }>();
   if (projectIds.length) {
@@ -540,13 +596,15 @@ async function digestItems(): Promise<ExternalUseDigestItem[]> {
     }
   }
 
-  return digestRows.map((row) => {
+  const items = digestRows.map((row) => {
     const project = projectById.get(String(row.project_id)) ?? {
       name: "Unknown project",
       repository: "unknown",
     };
     return {
       id: String(row.id),
+      sourceTool: typeof row.source_tool === "string" ? row.source_tool : undefined,
+      externalOwner: typeof row.external_owner === "string" ? row.external_owner : undefined,
       projectName: project.name,
       projectRepository: project.repository,
       title: String(row.title),
@@ -566,6 +624,7 @@ async function digestItems(): Promise<ExternalUseDigestItem[]> {
       },
     };
   });
+  return { items, totalLedgerCount: count };
 }
 
 async function sendWithResend(options: {
@@ -622,30 +681,124 @@ async function sendWithResend(options: {
 
 export async function runExternalUseHourlyCycle(
   now = new Date(),
+  emailBinding?: ProjectEmailBinding,
+  mcpEnv?: NodeJS.ProcessEnv,
 ): Promise<{ status: "sent" | "skipped" | "failed"; itemCount?: number; newItemCount?: number }> {
   const reservation = await reserveDigest(now);
   if (!reservation) return { status: "skipped" };
 
+  let sendAttempted = false;
   try {
-    const discovery = await runExternalUseDiscoveryCycle();
-    const items = await digestItems();
-    const newItemCount = items.filter(
-      (item) => item.firstSeenAt >= reservation.digestHour,
-    ).length;
+    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv) : undefined);
+    const generatedAt = new Date().toISOString();
+    const { items, totalLedgerCount } = await digestItems();
+    const newItemCount = countNewListedFindings(items, reservation.digestHour, generatedAt);
     const warnings = [...discovery.warnings];
-    if (items.length === MAX_DIGEST_ITEMS) {
+    const { count: newCount, error: newCountError } = await supabase
+      .from("external_code_use_discoveries")
+      .select("id", { count: "exact", head: true })
+      .neq("classification", "dismissed")
+      .gte("first_seen_at", reservation.digestHour)
+      .lte("first_seen_at", generatedAt);
+    const newLedgerCount = !newCountError && newCount !== null && Number.isSafeInteger(newCount) && newCount >= newItemCount && newCount <= totalLedgerCount
+      ? newCount : null;
+    if (newLedgerCount === null) warnings.push("digest_new_count_unavailable");
+    if (totalLedgerCount > items.length) {
       warnings.push(`digest_capped_at_${MAX_DIGEST_ITEMS}`);
     }
-    const rendered = renderExternalUseDigest({
-      generatedAt: now.toISOString(),
-      items,
+    // Keep hourly scans and durable receipts. Only repeated empty, unchanged
+    // reports with recent acknowledged delivery may skip the email side effect.
+    if (totalLedgerCount === 0 && newItemCount === 0 && newLedgerCount === 0) {
+      const { data: previous, error: previousError } = await supabase
+        .from("external_code_use_digest_runs")
+        .select("item_count,new_item_count,warnings,completed_at,resend_email_id")
+        .eq("status", "sent")
+        .lt("digest_hour", reservation.digestHour)
+        .order("digest_hour", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+      if (previousError) {
+        warnings.push("digest_previous_receipt_unavailable");
+      } else if (shouldSuppressEmptyDigest(
+        { itemCount: items.length, newItemCount, warnings },
+        previous,
+        now,
+      )) {
+        const { data: suppressed, error: suppressionError } = await supabase
+          .from("external_code_use_digest_runs")
+          .update({
+            status: "suppressed",
+            item_count: 0,
+            new_item_count: 0,
+            source_counts: discovery.sourceCounts,
+            warnings,
+            resend_email_id: null,
+            error_code: null,
+            completed_at: new Date().toISOString(),
+          })
+          .eq("id", reservation.id)
+          .eq("attempt_count", reservation.attemptCount)
+          .eq("status", "running")
+          .select("id")
+          .maybeSingle();
+        if (suppressionError) {
+          throw new Error(`external_use_digest_suppression_failed:${suppressionError.message}`);
+        }
+        if (!suppressed) throw new Error("external_use_digest_suppression_missing_reservation");
+        return { status: "skipped", itemCount: 0, newItemCount: 0 };
+      }
+    }
+    const report: DigestInput = {
+      generatedAt,
+      windowStart: reservation.digestHour,
+      windowEnd: generatedAt,
+      reservationId: reservation.id,
+      activeProjectsAttempted: discovery.scannedProjects,
+      activeProjectsCompleted: discovery.completedProjects,
+      failedProjects: discovery.failedProjects,
+      findings: items.map(toUseFinding),
+      totalLedgerCount,
+      listLimit: MAX_DIGEST_ITEMS,
       newItemCount,
+      newLedgerCount,
+      projectCoverage: discovery.projectCoverage,
       warnings,
-    });
-    const resendEmailId = await sendWithResend({
-      digestHour: reservation.digestHour,
-      ...rendered,
-    });
+      scanActivity: {
+        candidates: discovery.discoveredCandidates,
+        inserted: discovery.inserted,
+        refreshed: discovery.refreshed,
+        sourceCounts: discovery.sourceCounts,
+      },
+    };
+    const rendered = {
+      subject: renderSubject(report),
+      html: renderHtml(report),
+      text: renderText(report),
+    };
+    // Validate deterministic Resend configuration before claiming the send.
+    if (!emailBinding && (!process.env.RESEND_API_KEY?.trim() || !process.env.EXTERNAL_USE_EMAIL_FROM?.trim())) {
+      throw new Error("external_use_resend_not_configured");
+    }
+    // Both transports require a fenced no-resend marker before any send.
+    // A provider acceptance may be unknowable after a timeout or crash.
+    {
+      const { data: sending, error: sendMarkError } = await supabase
+        .from("external_code_use_digest_runs")
+        .update({ error_code: EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN })
+        .eq("id", reservation.id)
+        .eq("attempt_count", reservation.attemptCount)
+        .eq("status", "running")
+        .select("id")
+        .maybeSingle();
+      if (sendMarkError) {
+        throw new Error(`external_use_send_marker_failed:${sendMarkError.message}`);
+      }
+      if (!sending) throw new Error("external_use_send_marker_missing_reservation");
+      sendAttempted = true;
+    }
+    const resendEmailId = emailBinding
+      ? await sendExternalUseDigest(emailBinding, rendered)
+      : await sendWithResend({ digestHour: reservation.digestHour, ...rendered });
 
     if (items.length) {
       const { error: digestMarkError } = await supabase
@@ -666,9 +819,12 @@ export async function runExternalUseHourlyCycle(
         source_counts: discovery.sourceCounts,
         warnings,
         resend_email_id: resendEmailId,
+        error_code: null,
         completed_at: new Date().toISOString(),
       })
       .eq("id", reservation.id)
+      .eq("attempt_count", reservation.attemptCount)
+      .eq("status", "running")
       .select("id")
       .maybeSingle();
     if (error) throw new Error(`external_use_digest_finalize_failed:${error.message}`);
@@ -676,14 +832,24 @@ export async function runExternalUseHourlyCycle(
 
     return { status: "sent", itemCount: items.length, newItemCount };
   } catch (error) {
-    await supabase
+    const { data: failedReceipt, error: failedReceiptError } = await supabase
       .from("external_code_use_digest_runs")
       .update({
         status: "failed",
-        error_code: errorCode(error),
+        error_code: sendAttempted
+          ? EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN
+          : errorCode(error),
         completed_at: new Date().toISOString(),
       })
-      .eq("id", reservation.id);
+      .eq("id", reservation.id)
+      .eq("attempt_count", reservation.attemptCount)
+      .eq("status", "running")
+      .select("id")
+      .maybeSingle();
+    if (failedReceiptError) {
+      throw new Error(`external_use_failure_receipt_failed:${failedReceiptError.message}`);
+    }
+    if (!failedReceipt) throw new Error("external_use_failure_receipt_missing_reservation");
     return { status: "failed" };
   }
 }

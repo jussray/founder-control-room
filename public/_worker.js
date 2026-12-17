@@ -12,20 +12,45 @@ const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const NON_RETRYABLE_GET_PATHS = new Set(['/auth/callback']);
 const API_OWNED_ASSET_PATHS = new Set([
   '/assets/auth-callback.js',
+  '/auth/member/callback.js',
   '/assets/control-room.css',
   '/assets/oauth-consent.js',
   '/assets/oauth-consent.css',
 ]);
+// Only these MCP protocol routes may cross public Pages to FCR_API. Each one
+// carries its own OAuth/static-token/public-metadata contract at the API.
+// Founder administration (vault, founder-permissions, servers), the
+// write-capable founder-signal-engine lane, and any unknown /mcp descendant
+// fail closed here and stay reachable only on the API origin.
+const PUBLIC_MCP_PROTOCOL_PATHS = new Set([
+  '/mcp',
+  '/mcp/read',
+  '/mcp/public',
+  '/mcp/founder-signal-x-engagement',
+  '/mcp/registry/v0.1/servers',
+  '/mcp/portfolio/founder-control-room',
+  '/mcp/portfolio/truth-compass',
+  '/mcp/portfolio/solcontinuity',
+  '/mcp/portfolio/promptos',
+]);
 const STATIC_EXACT_PATHS = new Set([
+  '/about', '/services', '/faq', '/support', '/delivery',
+  '/products/founder-proof-audit',
+  '/products/founder-proof-audit/',
   '/products/business-leak-quickscan',
   '/products/business-leak-quickscan/',
 ]);
 const STATIC_FILE_PATTERN = /\.(?:avif|css|gif|html|ico|jpe?g|js|json|map|png|svg|txt|webmanifest|webp|woff2?|xml)$/i;
 const STATIC_DIRECTORY_PREFIXES = [
   '/control-room',
+  '/member',
   '/portable-founder-console',
   '/juss-rayy',
 ];
+// Private founder surfaces: static assets under these prefixes are
+// served only after the API confirms a founder session. Public and
+// signed-out visitors never receive the founder UI, copy, or routes.
+const PRIVATE_STATIC_PREFIXES = ['/control-room', '/portable-founder-console'];
 const CLOUDFLARE_UPSTREAM_FAILURES = new Set([520, 521, 522, 523, 524, 525, 526, 527, 530]);
 const SYNC_PROHIBITED_KEYS = new Set([
   'room',
@@ -59,6 +84,39 @@ function shouldServeFromPages(request) {
     || STATIC_FILE_PATTERN.test(pathname);
 }
 
+function isBlockedMcpPath(pathname) {
+  // Canonicalize encoding, case, repeated and trailing slashes before deciding.
+  // An undecodable path is never a reason to open an unknown route.
+  let canonicalPath;
+  try {
+    canonicalPath = decodeURIComponent(pathname)
+      .toLowerCase()
+      .replace(/\/{2,}/g, '/')
+      .replace(/\/+$/, '') || '/';
+  } catch {
+    return true;
+  }
+  if (canonicalPath !== '/mcp' && !canonicalPath.startsWith('/mcp/')) return false;
+  return !PUBLIC_MCP_PROTOCOL_PATHS.has(canonicalPath);
+}
+
+function mcpRouteNotPublicResponse(request) {
+  return new Response(request.method === 'HEAD' ? null : JSON.stringify({
+    ok: false,
+    error: 'This MCP route is not available through the public Pages origin.',
+    code: 'MCP_ROUTE_NOT_PUBLIC',
+  }), {
+    status: 404,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Referrer-Policy': 'no-referrer',
+      'X-Content-Type-Options': 'nosniff',
+      'X-Robots-Tag': 'noindex, nofollow',
+    },
+  });
+}
+
 function createApiRequest(request) {
   const sourceUrl = new URL(request.url);
   const targetUrl = new URL(`${sourceUrl.pathname}${sourceUrl.search}`, API_ORIGIN);
@@ -83,6 +141,50 @@ function createApiRequest(request) {
   }
 
   return new Request(targetUrl, init);
+}
+
+function isPrivateStaticPath(pathname) {
+  let canonical;
+  try {
+    canonical = decodeURIComponent(pathname).toLowerCase().replace(/\/{2,}/g, '/');
+  } catch { return true; }
+  return PRIVATE_STATIC_PREFIXES.some(
+    (prefix) => canonical === prefix || canonical.startsWith(`${prefix}/`),
+  );
+}
+
+async function hasFounderSession(request, env) {
+  try {
+    const probeUrl = new URL(request.url);
+    probeUrl.pathname = '/auth/me';
+    probeUrl.search = '';
+    const probe = createApiRequest(new Request(probeUrl, {
+      method: 'GET',
+      headers: request.headers,
+    }));
+    const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+      ? await env.FCR_API.fetch(probe)
+      : await fetch(probe);
+    return response.ok
+      && response.headers.get(API_SERVICE_HEADER) === EXPECTED_API_SERVICE;
+  } catch {
+    return false;
+  }
+}
+
+function privateSurfaceDenied(request) {
+  const headers = {
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow',
+  };
+  if (wantsHtml(request)) {
+    return new Response(null, { status: 302, headers: { ...headers, Location: '/welcome' } });
+  }
+  return new Response(request.method === 'HEAD' ? null : JSON.stringify({
+    ok: false, error: 'Not found.', code: 'NOT_FOUND',
+  }), { status: 404, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
 }
 
 function escapeHtml(value) {
@@ -250,6 +352,12 @@ function validSyncControlSnapshot(value) {
   const cookie = value.control.continuity_cookie;
   if (cookie !== null && cookie !== undefined && !/^sync-control-v1\.[0-9a-f]{16}\.[0-9]+$/.test(cookie)) return false;
   if (!Array.isArray(value.control.recent_events)) return false;
+  if (!['active_rooms', 'connected_players', 'rooms_observed', 'events_recorded'].every(
+    (key) => Number.isSafeInteger(value.control[key]) && value.control[key] >= 0
+  )) return false;
+  if (value.runtime.status === 'VERIFIED' &&
+      (typeof sha !== 'string' || !/^[0-9a-f]{40}$/.test(sha) ||
+       typeof value.runtime.build !== 'string' || !value.runtime.build.trim())) return false;
   return true;
 }
 
@@ -310,6 +418,29 @@ export default {
     // browser origin as the __Host-fcr_session cookie and same-origin CSRF
     // checks. They are served by FCR_API, never by public Pages ASSETS.
 
+    // Browser sessions use host-only cookies on the apex Pages hostname.
+    // Normalize only top-level www login/navigation GETs before collecting
+    // credentials; do not redirect login POSTs or claim cross-origin authority.
+    if ((request.method === 'GET' || request.method === 'HEAD') &&
+        requestUrl.origin === 'https://www.foundercontrolroom.org' &&
+        (requestUrl.pathname === '/welcome' ||
+         requestUrl.pathname === '/welcome/' ||
+         requestUrl.pathname === '/member' ||
+         requestUrl.pathname === '/member/')) {
+      const canonicalPath = requestUrl.pathname.startsWith('/member') ? '/member/' : '/welcome';
+      const destination = new URL(canonicalPath, 'https://foundercontrolroom.org');
+      destination.search = requestUrl.search;
+      return new Response(null, {
+        status: 302,
+        headers: {
+          Location: destination.toString(),
+          'Cache-Control': 'no-store',
+          'Referrer-Policy': 'no-referrer',
+          'X-Robots-Tag': 'noindex, nofollow',
+        },
+      });
+    }
+
     // Canonical founder OAuth/session origin is the apex Pages hostname.
     // A www entry must move to apex *before* collecting pending auth state.
     if (request.method === 'GET' &&
@@ -330,6 +461,17 @@ export default {
 
     if (requestUrl.pathname === SYNC_CONTROL_ROUTE) {
       return relaySyncControl(request, env);
+    }
+
+    if (isBlockedMcpPath(requestUrl.pathname)) {
+      return mcpRouteNotPublicResponse(request);
+    }
+
+    // Restore the already-published public home at the canonical root.
+    // /welcome remains the sign-in door, and /control-room/ remains
+    // protected by the existing founder-session and Access controls.
+    if (requestUrl.pathname === '/' && STATIC_METHODS.has(request.method)) {
+      return env.ASSETS.fetch(request);
     }
 
     // The Pages asset layer canonicalizes /work.html -> /work with a 308,
@@ -359,15 +501,24 @@ export default {
     }
 
     if (shouldServeFromPages(request)) {
+      if (isPrivateStaticPath(requestUrl.pathname)
+          && !(await hasFounderSession(request, env))) {
+        return privateSurfaceDenied(request);
+      }
       return env.ASSETS.fetch(request);
     }
 
-    if (!env?.FCR_API || typeof env.FCR_API.fetch !== 'function') {
-      return degradedResponse(request, 'API_SERVICE_BINDING_UNAVAILABLE');
-    }
-
     try {
-      const response = await env.FCR_API.fetch(createApiRequest(request));
+      // The FCR_API service binding is the preferred private path. When a
+      // Pages deployment (e.g. a preview) has no binding configured, fall
+      // back to the canonical API origin instead of stranding every dynamic
+      // route as unavailable. The response must still
+      // carry the exact service identity header below, so a wrong or
+      // intercepted upstream fails closed exactly as the binding path does.
+      const apiRequest = createApiRequest(request);
+      const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+        ? await env.FCR_API.fetch(apiRequest)
+        : await fetch(apiRequest);
       const failureCode = upstreamFailureCode(response);
       return failureCode ? degradedResponse(request, failureCode) : response;
     } catch {

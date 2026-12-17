@@ -1,7 +1,9 @@
 import {readFile} from 'node:fs/promises';
+import {operatorContractFailures} from './verify-ai-skills.mjs';
 
 const files = {
   portfolio: await readFile(new URL('../skills/portfolio-control-plane/SKILL.md', import.meta.url), 'utf8'),
+  bottleneckFinder: await readFile(new URL('../skills/portfolio-bottleneck-finder/SKILL.md', import.meta.url), 'utf8'),
   sales: await readFile(new URL('../skills/sales/SKILL.md', import.meta.url), 'utf8'),
   devil: await readFile(new URL('../skills/devil/SKILL.md', import.meta.url), 'utf8'),
   typescriptAudit: await readFile(new URL('../skills/typescript-audit/SKILL.md', import.meta.url), 'utf8'),
@@ -10,6 +12,8 @@ const files = {
   typescriptTests: await readFile(new URL('../skills/typescript-behavior-tests/SKILL.md', import.meta.url), 'utf8'),
   typescriptReview: await readFile(new URL('../skills/typescript-strict-review/SKILL.md', import.meta.url), 'utf8'),
   productDesign: await readFile(new URL('../skills/product-design-gate/SKILL.md', import.meta.url), 'utf8'),
+  assetContinuity: await readFile(new URL('../skills/asset-continuity/SKILL.md', import.meta.url), 'utf8'),
+  urlfix: await readFile(new URL('../skills/urlfix/SKILL.md', import.meta.url), 'utf8'),
   zapierSteering: await readFile(new URL('../docs/founder-signal-engine/openai-zapier-steering-contract.md', import.meta.url), 'utf8'),
   zapierGitHubMetadata: await readFile(new URL('../docs/founder-signal-engine/zapier-github-metadata-contract.md', import.meta.url), 'utf8'),
   chatgptZapierBridge: await readFile(new URL('../.ai/skills/chatgpt-openai-developers-zapier-bridge/SKILL.md', import.meta.url), 'utf8'),
@@ -24,6 +28,8 @@ const files = {
 };
 
 const failures = [];
+const operator = await readFile(new URL('../.agents/skills/founder-control-room-operator/SKILL.md', import.meta.url), 'utf8');
+failures.push(...operatorContractFailures(operator, files.agents));
 const requireText = (label, source, expected) => {
   if (!source.includes(expected)) failures.push(`${label}: missing ${JSON.stringify(expected)}`);
 };
@@ -35,6 +41,42 @@ for (const field of [
   'scope: founder-control-room',
   'review_cadence: quarterly',
 ]) requireText('portfolio metadata', files.portfolio, field);
+
+for (const field of [
+  'name: portfolio-bottleneck-finder',
+  'version: 1.0.0',
+  'status: active',
+  'scope: portfolio',
+]) requireText('portfolio bottleneck finder metadata', files.bottleneckFinder, field);
+
+for (const phrase of [
+  '/portfolio-bottleneck-finder [optional: specific repo or "all"]',
+  '**VERIFIED**',
+  '**INFERRED**',
+  '**UNKNOWN**',
+  '**BLOCKED**',
+  'VERIFIED_BOTTLENECK',
+  'INFERRED_BOTTLENECK',
+  'UNKNOWN_BOTTLENECK',
+  'EXTERNAL_BLOCKER',
+  'NO_TECHNICAL_BOTTLENECK',
+  'TRUTHMODE + CONFESS',
+  'ULTRATHINK + GODMODE ATTACK',
+  'GOALFIX bottleneck framing',
+  'REDTEAM TWIN',
+  'LINDYMODE TWIN',
+  'L99 systems pass',
+  'OODA loop',
+  'HORMOZI leverage',
+  '80/20 analysis',
+  '5W1H',
+  'Bill Gates pass',
+  'Elon Musk pass',
+  'Skipped-check rule',
+  'Never make the ledger green by filtering out a load-bearing failure',
+  'Prefer an existing open repair branch or PR',
+  'This skill defines the analysis contract only',
+]) requireText('portfolio bottleneck finder invariant', files.bottleneckFinder, phrase);
 
 for (const heading of [
   '## Who', '## What', '## When', '## Where', '## Why', '## How',
@@ -89,7 +131,9 @@ for (const [label, source, metadata] of [
   ['typescript-minimal-patch', files.typescriptPatch, ['name: typescript-minimal-patch', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
   ['typescript-behavior-tests', files.typescriptTests, ['name: typescript-behavior-tests', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
   ['typescript-strict-review', files.typescriptReview, ['name: typescript-strict-review', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
-  ['product-design-gate', files.productDesign, ['name: product-design-gate', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
+  ['product-design-gate', files.productDesign, ['name: product-design-gate', 'version: 1.1.0', 'status: active', 'scope: founder-control-room']],
+  ['asset-continuity', files.assetContinuity, ['name: asset-continuity', 'version: 1.0.0', 'status: active-candidate', 'scope: portfolio']],
+  ['urlfix', files.urlfix, ['name: urlfix', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
 ]) for (const field of metadata) requireText(`${label} metadata`, source, field);
 
 for (const phrase of ['5W1H', 'Qualify', 'disqualifiers', 'evidence', 'No approval carries forward', 'A sales plan is not authorization']) {
@@ -139,7 +183,26 @@ for (const phrase of [
   'No screenshot evidence means no completed audit',
   'Supabase Auth, RLS, Storage, Realtime, Edge Functions',
   'design QA can pass while Supabase verification remains blocked',
+  '`asset-continuity` for any identity-bearing visual/graphic/media work',
+  'treat a matching palette as proof of graphic continuity',
 ]) requireText('product-design invariant', files.productDesign, phrase);
+for (const phrase of [
+  'Identity-bearing assets must survive at the asset layer',
+  'founder-approved visual source artifacts as evidence',
+  'generic gradient replacing hero art',
+  'random SVG/icon replacing a canonical host/mascot',
+  'GRAPHIC_CONTINUITY_REGRESSION',
+  'CROSS_PROJECT_COLLAPSE',
+  'Automated checks cannot self-certify artistic fidelity',
+]) requireText('asset-continuity invariant', files.assetContinuity, phrase);
+for (const phrase of [
+  'External or unowned URLs are observation-only',
+  'Do not mutate source.',
+  'BLOCKED_BY_AUTHORITY',
+  'do not create a duplicate PR merely because URLFIX found a defect',
+  'same failing browser path',
+  'A merge does not prove deployment',
+]) requireText('urlfix invariant', files.urlfix, phrase);
 for (const phrase of [
   'Credential plane',
   'Control plane',
@@ -174,6 +237,7 @@ for (const phrase of [
 ]) requireText('ChatGPT Zapier bridge invariant', files.chatgptZapierBridge, phrase);
 
 requireText('AGENTS portfolio entry', files.agents, 'skills/portfolio-control-plane/SKILL.md');
+requireText('AGENTS bottleneck finder entry', files.agents, 'skills/portfolio-bottleneck-finder/SKILL.md');
 requireText('AGENTS sales entry', files.agents, 'skills/sales/SKILL.md');
 requireText('AGENTS devil entry', files.agents, 'skills/devil/SKILL.md');
 requireText('AGENTS TypeScript audit entry', files.agents, 'skills/typescript-audit/SKILL.md');
@@ -182,6 +246,7 @@ requireText('AGENTS TypeScript patch entry', files.agents, 'skills/typescript-mi
 requireText('AGENTS TypeScript tests entry', files.agents, 'skills/typescript-behavior-tests/SKILL.md');
 requireText('AGENTS TypeScript review entry', files.agents, 'skills/typescript-strict-review/SKILL.md');
 requireText('AGENTS Product Design entry', files.agents, 'skills/product-design-gate/SKILL.md');
+requireText('AGENTS URLFIX entry', files.agents, 'skills/urlfix/SKILL.md');
 requireText('AGENTS ChatGPT Zapier bridge skill', files.agents, '.ai/skills/chatgpt-openai-developers-zapier-bridge/SKILL.md');
 requireText('AGENTS Zapier cockpit rule', files.agents, 'treat Zapier as an operable workflow cockpit only');
 requireText('AGENTS Zapier connector discovery', files.agents, 'OpenAI Developers');
@@ -215,10 +280,31 @@ for (const [label, source, phrase] of [
   ['billgates artifact', files.billgates, 'Bill Gates Artifact'],
 ]) requireText(label, source, phrase);
 
-const all = Object.values(files).join('\n').toLowerCase();
+// This checks mandatory instruction presence, not agent execution or runtime adoption.
+const pairedRepairContract = await readFile(new URL('../skills/ultrathink-attack-godmode/SKILL.md', import.meta.url), 'utf8');
+
+const all = [...Object.values(files), pairedRepairContract].join('\n').toLowerCase();
 for (const forbidden of ['guaranteed conversion', 'bypass founder approval', 'automatic outreach without approval']) {
   if (all.includes(forbidden)) failures.push(`unsafe contract text: ${forbidden}`);
 }
+
+for (const phrase of [
+  '### 5W1H and precision',
+  '### 80/20 selection',
+  '### Paired passes',
+  '| Red Team / Devil |',
+  '| L99 |',
+  '| OODA |',
+  '| Bill Gates |',
+  '| Elon Musk |',
+  '| Lindy / lindymode |',
+  '### Hostile drafts and open PRs',
+  '### Required paired receipt',
+  'Run Playwright for every repair that changes a user-facing browser path',
+  '80/20 prioritizes effort; it never means checking only 20 percent',
+  'A paired reasoning pass is not independent semantic review',
+  'Never execute candidate code with production secrets merely to audit it',
+]) requireText('paired hostile-PR repair invariant', pairedRepairContract, phrase);
 
 if (failures.length) {
   console.error('AI skill contract failed:');

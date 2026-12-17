@@ -76,7 +76,14 @@ async function provePublicFrontDoor(label, viewport) {
   }
 
   await page.goto(`${BASE_URL}/`, { waitUntil: 'networkidle' });
-  if (!(await page.locator('script[src="/fcr-public-tabs.js"]').count())) throw new Error(label + ': external tab controller missing');
+  for (const asset of ['app-shell.js', 'front-door-auth.js', 'member-chatgpt-entry.js']) {
+    const path = `/assets/${asset}`;
+    const response = await page.request.get(BASE_URL + path);
+    if (await page.locator(`script[src="${path}"]`).count() !== 1 || !response.ok()
+        || !response.headers()['content-type']?.includes('javascript')) {
+      throw new Error(`${label}: external front-door script missing or not served as JavaScript: ${path}`);
+    }
+  }
   if (await page.locator('script:not([src])').count()) throw new Error(label + ': CSP-forbidden inline script present');
   const csp = (await page.request.get(BASE_URL + '/')).headers()['content-security-policy'];
   if (!csp || !csp.includes("script-src 'self'")) throw new Error(label + ': landing test must enforce deployed CSP');
@@ -95,36 +102,43 @@ async function provePublicFrontDoor(label, viewport) {
     throw new Error(label + ': public front door requires one main landmark and a real home target');
   }
 
-  const tabs = page.getByRole('tab');
-  if (await tabs.count() !== 2) throw new Error(`${label}: public FCR must expose exactly two view tabs`);
-  const tabLabels = await tabs.allInnerTexts();
-  if (!tabLabels[0].includes('User View') || !tabLabels[1].includes('Founder View')) {
-    throw new Error(`${label}: view tabs drifted: ${tabLabels.join(' | ')}`);
-  }
-
   const userPanel = page.locator('[data-view-panel="user"]');
-  const founderPanel = page.locator('[data-view-panel="founder"]');
-  if (!(await userPanel.isVisible()) || (await founderPanel.isVisible())) {
-    throw new Error(`${label}: User View must be the default public view; Founder View must start hidden`);
+  const publicNav = page.getByRole('navigation', { name: 'Public sections', exact: true });
+  const authDialog = page.getByRole('dialog');
+  const privatePreview = page.locator('[data-view-panel="founder"], [data-account-view="fcr-owner"], [data-private-messages], .owner-cta');
+  if (await publicNav.count() !== 1 || !(await userPanel.isVisible()) || await privatePreview.count()) {
+    throw new Error(`${label}: public front door must show Discover without embedding founder controls`);
+  }
+  if (await authDialog.count() || await page.getByRole('tab').count()) {
+    throw new Error(`${label}: anonymous front door must not expose auth tabs before opening sign-in`);
   }
 
   const userCopy = await userPanel.innerText();
   if (!/No account is required to explore the public FCR world/i.test(userCopy)) {
     throw new Error(`${label}: user view must make the no-account boundary explicit`);
   }
-  if (await page.locator('#discover a.btn').getAttribute('href') !== '/work.html') {
+  const discover = page.locator('#discover');
+  const explore = discover.getByRole('link', { name: /^Explore Founders/ });
+  const signup = discover.getByRole('link', { name: /^Get started/ });
+  if (await explore.count() !== 1 || !(await explore.isVisible()) || await explore.getAttribute('href') !== '/work.html') {
     throw new Error(`${label}: public Explore action must route to the real public work directory`);
+  }
+  if (await signup.count() !== 1 || !(await signup.isVisible()) || await signup.getAttribute('href') !== '/welcome' || await signup.getAttribute('data-auth-open') !== 'signup') {
+    throw new Error(`${label}: public Get started action must preserve the separate authentication entry`);
   }
   // Visual cards must preserve real keyboard-accessible public destinations.
   for (const [kind, expectedHref] of [
     ['story', '/juss-rayy/'],
     ['missions', '/work.html'],
-    ['learn', '/control-room/founder-shell.html'],
+    ['learn', '/welcome'],
   ]) {
     const cardLink = page.locator(`a[data-public-card-link="${kind}"]`);
     if (await cardLink.count() !== 1 || !(await cardLink.isVisible()) || await cardLink.getAttribute('href') !== expectedHref) {
       throw new Error(`${label}: public ${kind} card lost its real route to ${expectedHref}`);
     }
+  }
+  if (await page.locator('a[data-public-card-link="learn"]').getAttribute('data-auth-open') !== 'signin') {
+    throw new Error(label + ': Learn card must require the explicit sign-in entry');
   }
   if (await page.locator('#community a').count() !== 0) {
     throw new Error(`${label}: community preview must not advertise a not-yet-live destination`);
@@ -133,50 +147,35 @@ async function provePublicFrontDoor(label, viewport) {
   await assertNoHorizontalOverflow(page, `${label} user view`);
   await page.screenshot({ path: join(RESULTS_ROOT, `public-fcr-user-${label}.png`), fullPage: true });
 
-  await page.getByRole('tab', { name: 'Founder View' }).click();
-  const founderTab = page.getByRole('tab', { name: 'Founder View' });
-  const userTab = page.getByRole('tab', { name: 'User View' });
-  await founderTab.focus();
-  await page.keyboard.press('ArrowLeft');
-  if (!(await userPanel.isVisible()) || await page.evaluate(() => document.activeElement?.id) !== 'tab-user' || await userTab.getAttribute('tabindex') !== '0') {
-    throw new Error(label + ': ArrowLeft must select and focus User View');
+  await signup.focus();
+  if (await page.evaluate(() => document.activeElement?.textContent?.trim().startsWith('Get started')) !== true) {
+    throw new Error(`${label}: Get started is not keyboard reachable`);
   }
-  await page.keyboard.press('ArrowRight');
-  if (!(await founderPanel.isVisible()) || await page.evaluate(() => document.activeElement?.id) !== 'tab-founder') {
-    throw new Error(label + ': ArrowRight must select and focus Founder View');
+  await page.keyboard.press('Enter');
+  await authDialog.waitFor({ state: 'visible' });
+  const createAccount = authDialog.getByRole('tab', { name: 'Create account' });
+  const signIn = authDialog.getByRole('tab', { name: 'Welcome back' });
+  if (await createAccount.getAttribute('aria-selected') !== 'true'
+      || !(await authDialog.getByRole('tabpanel', { name: 'Create account' }).isVisible())) {
+    throw new Error(`${label}: Get started must open the signup form, not private controls`);
   }
-  await page.keyboard.press('Home');
-  if (!(await userPanel.isVisible())) throw new Error(label + ': Home must select User View');
-  await page.keyboard.press('End');
-  if (!(await founderPanel.isVisible())) throw new Error(label + ': End must select Founder View');
-
-  if (!(await founderPanel.isVisible()) || (await userPanel.isVisible())) {
-    throw new Error(`${label}: selecting Founder View must show only the founder panel`);
+  await signIn.click();
+  if (await signIn.getAttribute('aria-selected') !== 'true'
+      || !(await authDialog.getByRole('tabpanel', { name: 'Welcome back' }).getByLabel('Email').isVisible())) {
+    throw new Error(`${label}: sign-in must open the email form without authenticating the browser`);
   }
-  if (await page.getByRole('tab', { name: 'Founder View' }).getAttribute('aria-selected') !== 'true') {
-    throw new Error(`${label}: Founder View tab must report aria-selected=true`);
+  await assertNoHorizontalOverflow(page, `${label} sign-in view`);
+  await page.screenshot({ path: join(RESULTS_ROOT, `public-fcr-signin-${label}.png`), fullPage: true });
+  await page.keyboard.press('Escape');
+  await authDialog.waitFor({ state: 'hidden' });
+  const learnCard = page.locator('a[data-public-card-link="learn"]');
+  await learnCard.click();
+  await authDialog.waitFor({ state: 'visible' });
+  if (await signIn.getAttribute('aria-selected') !== 'true' || await privatePreview.count()) {
+    throw new Error(`${label}: Learn must open sign-in and never reveal founder controls`);
   }
-
-  const founderCopy = await founderPanel.innerText();
-  if (!/Founder access still passes through FCR authentication/i.test(founderCopy)) {
-    throw new Error(`${label}: founder view must state that access passes through FCR authentication`);
-  }
-  if (!/General member authentication and multi-tenant founder workspaces remain a separate implementation gate/i.test(founderCopy)) {
-    throw new Error(`${label}: founder view must not pretend general multi-tenant founder auth is live`);
-  }
-  if (!/Connection never creates authority by itself/i.test(founderCopy)) {
-    throw new Error(`${label}: founder view must preserve the connection-is-not-authority boundary`);
-  }
-  if (!/after founder sign-in/i.test(founderCopy)) {
-    throw new Error(`${label}: founder view must gate private project, proof and decision state behind sign-in`);
-  }
-  const ownerCta = founderPanel.locator('a.owner-cta');
-  if (await ownerCta.count() !== 1 || await ownerCta.getAttribute('href') !== '/control-room/') {
-    throw new Error(`${label}: founder view must expose exactly one authenticated Control Room entry`);
-  }
-
-  await assertNoHorizontalOverflow(page, `${label} founder view`);
-  await page.screenshot({ path: join(RESULTS_ROOT, `public-fcr-founder-${label}.png`), fullPage: true });
+  await page.keyboard.press('Escape');
+  await authDialog.waitFor({ state: 'hidden' });
 
   const footerCopy = await page.locator('footer').innerText();
   if (!footerCopy.includes('Same truth. Higher outcomes.')) {
@@ -184,16 +183,15 @@ async function provePublicFrontDoor(label, viewport) {
   }
 
 
-  for (const section of ['projects', 'proof', 'automations', 'community-f']) {
-    await page.goto(BASE_URL + '/#' + section, { waitUntil: 'networkidle' });
-    await page.reload({ waitUntil: 'networkidle' });
-    if (!(await founderPanel.isVisible()) || !(await page.locator('#' + section).isVisible())) {
-      throw new Error(label + ': founder deep link must survive reload: #' + section);
+  // Old founder hashes must leave the single public front door in place.
+  // The dedicated API/auth lifecycle proof verifies the separate server-side boundary.
+  for (const section of ['founder', 'dashboard', 'projects', 'proof', 'automations', 'community-f']) {
+    await page.goto(BASE_URL + '/#' + section, { waitUntil: 'domcontentloaded' });
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    await userPanel.waitFor({ state: 'visible' });
+    if (await privatePreview.count() || await authDialog.count()) {
+      throw new Error(label + ': private controls or unsolicited sign-in exposed by legacy hash: #' + section);
     }
-  }
-  await page.goto(BASE_URL + '/#community-f', { waitUntil: 'networkidle' });
-  if ((await page.locator('#community-f h3').innerText()) !== 'Founder Community') {
-    throw new Error(label + ': founder Community link must target a real community section');
   }
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.locator('a.logo').click();
@@ -204,8 +202,8 @@ async function provePublicFrontDoor(label, viewport) {
   }
 
   await page.goto(BASE_URL + '/#discover', { waitUntil: 'networkidle' });
-  if (!(await userPanel.isVisible()) || (await founderPanel.isVisible())) {
-    throw new Error(label + ': user section link must restore User View');
+  if (!(await userPanel.isVisible()) || await privatePreview.count()) {
+    throw new Error(label + ': Discover must preserve the public view');
   }
 
   if (pageErrors.length > 0) throw new Error(`${label}: public browser errors: ${pageErrors.join(' | ')}`);
@@ -272,8 +270,10 @@ async function proveViewport(label, viewport) {
   }
 
   const truthNote = await page.locator('.truth-note').innerText();
-  if (!truthNote.includes('General member authentication and founder multi-tenancy are an explicit future implementation gate')) {
-    throw new Error(`${label}: visual shell must not pretend member auth is already live`);
+  if (!truthNote.includes('Member email sign-in and a blank personal workspace exist as a source candidate, not a verified production login')
+    || !truthNote.includes('member accounts do not inherit FCR owner authority')
+    || !truthNote.includes('General founder multi-tenancy remains unimplemented')) {
+    throw new Error(`${label}: visual shell must distinguish member source code, founder authority, and unverified production login`);
   }
 
   await assertNoHorizontalOverflow(page, label);
@@ -297,7 +297,7 @@ try {
   await provePublicFrontDoor('mobile-390', { width: 390, height: 844 });
   await proveViewport('desktop-1440', { width: 1440, height: 1100 });
   await proveViewport('mobile-390', { width: 390, height: 844 });
-  console.log('PASS: public FCR approved-mockup-v3 tabbed User/Founder views, no internal evidence served publicly, honest sign-in boundary, FCR cinematic signature, user/founder/owner authority classes, owner-only crown authority, Bip platform identity, responsive layout, and keyboard focus are preserved.');
+  console.log('PASS: public FCR approved-mockup-v3 Discover and explicit sign-in, no internal evidence served publicly, honest sign-in boundary, FCR cinematic signature, user/founder/owner authority classes, owner-only crown authority, Bip platform identity, responsive layout, and keyboard focus are preserved.');
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));

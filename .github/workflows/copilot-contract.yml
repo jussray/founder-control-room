@@ -10,6 +10,8 @@ on:
       - 'config/mcp-skill-routing.json'
       - 'scripts/verify-mcp-config.mjs'
       - '.github/workflows/copilot-contract.yml'
+      - '.github/workflows/github-models-smoke.yml'
+      - 'test/github-models-retirement.contract.test.mjs'
   push:
     branches:
       - main
@@ -21,12 +23,20 @@ on:
       - 'config/mcp-skill-routing.json'
       - 'scripts/verify-mcp-config.mjs'
       - '.github/workflows/copilot-contract.yml'
+      - '.github/workflows/github-models-smoke.yml'
+      - 'test/github-models-retirement.contract.test.mjs'
 
 permissions:
   contents: read
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+
+concurrency:
+  # Cancel superseded runs for the same pull request only; push, schedule and
+  # dispatch runs get a unique group (run_id) and are never cancelled.
+  group: ${{ github.workflow }}-${{ github.event_name }}-${{ github.event_name == 'pull_request' && github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   verify-copilot-contract:
@@ -43,6 +53,9 @@ jobs:
 
       - name: Verify MCP contract
         run: node scripts/verify-mcp-config.mjs
+
+      - name: Verify retired model provider contract
+        run: node --test test/github-models-retirement.contract.test.mjs
 
       - name: Verify Copilot operating contract
         shell: bash

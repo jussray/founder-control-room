@@ -85,6 +85,7 @@ export interface WhatsAppReplyResult {
 }
 
 type FetchLike = typeof fetch;
+export type GmailReadEnv = (name: string) => string | null;
 
 type GmailHeader = { name?: unknown; value?: unknown };
 type GmailMessage = {
@@ -159,31 +160,31 @@ const SAFE_GMAIL_LABEL = /^Label_[A-Za-z0-9_-]{1,128}$/;
 const SAFE_PROJECT_SLUG = /^[a-z0-9][a-z0-9-]{1,126}$/;
 const SAFE_PAGE_TOKEN = /^[A-Za-z0-9_+=/-]{1,512}$/;
 
-function configuredGmailReadMissing(): string[] {
+function configuredGmailReadMissing(readEnv: GmailReadEnv): string[] {
   const missing: string[] = [];
-  const expected = env('FCR_GMAIL_EXPECTED_EMAIL');
+  const expected = readEnv('FCR_GMAIL_EXPECTED_EMAIL');
   if (!expected || emailFromHeader(expected) !== expected.toLowerCase()) missing.push('FCR_GMAIL_EXPECTED_EMAIL');
-  const label = env('FCR_GMAIL_INBOX_LABEL_ID');
+  const label = readEnv('FCR_GMAIL_INBOX_LABEL_ID');
   if (!label || !SAFE_GMAIL_LABEL.test(label)) missing.push('FCR_GMAIL_INBOX_LABEL_ID');
-  const project = env('FCR_GMAIL_INBOX_PROJECT_SLUG');
+  const project = readEnv('FCR_GMAIL_INBOX_PROJECT_SLUG');
   if (!project || !SAFE_PROJECT_SLUG.test(project)) missing.push('FCR_GMAIL_INBOX_PROJECT_SLUG');
-  const refreshReady = Boolean(env('FCR_GMAIL_REFRESH_TOKEN') && env('FCR_GMAIL_CLIENT_ID') && env('FCR_GMAIL_CLIENT_SECRET'));
-  if (!env('FCR_GMAIL_ACCESS_TOKEN') && !refreshReady) {
+  const refreshReady = Boolean(readEnv('FCR_GMAIL_REFRESH_TOKEN') && readEnv('FCR_GMAIL_CLIENT_ID') && readEnv('FCR_GMAIL_CLIENT_SECRET'));
+  if (!readEnv('FCR_GMAIL_ACCESS_TOKEN') && !refreshReady) {
     missing.push('FCR_GMAIL_ACCESS_TOKEN or refresh-token OAuth secret set');
   }
   return missing;
 }
 
 /** Reports configuration presence, not a successful OAuth scope or provider read. */
-export function gmailInboxReadStatus(): GmailInboxReadStatus {
-  const missing = configuredGmailReadMissing();
+export function gmailInboxReadStatus(readEnv: GmailReadEnv = env): GmailInboxReadStatus {
+  const missing = configuredGmailReadMissing(readEnv);
   return {
     contract: 'fcr/gmail-inbox-read@v1',
     mode: 'observe_only',
     configured: missing.length === 0,
-    expectedAccount: env('FCR_GMAIL_EXPECTED_EMAIL')?.toLowerCase() ?? null,
-    projectSlug: env('FCR_GMAIL_INBOX_PROJECT_SLUG'),
-    labelId: env('FCR_GMAIL_INBOX_LABEL_ID'),
+    expectedAccount: readEnv('FCR_GMAIL_EXPECTED_EMAIL')?.toLowerCase() ?? null,
+    projectSlug: readEnv('FCR_GMAIL_INBOX_PROJECT_SLUG'),
+    labelId: readEnv('FCR_GMAIL_INBOX_LABEL_ID'),
     missing,
   };
 }
@@ -246,13 +247,13 @@ async function responseJson(response: Response): Promise<Record<string, unknown>
   }
 }
 
-async function gmailAccessToken(fetchImpl: FetchLike): Promise<string> {
-  const direct = env('FCR_GMAIL_ACCESS_TOKEN');
+async function gmailAccessToken(fetchImpl: FetchLike, readEnv: GmailReadEnv = env): Promise<string> {
+  const direct = readEnv('FCR_GMAIL_ACCESS_TOKEN');
   if (direct) return direct;
 
-  const refreshToken = env('FCR_GMAIL_REFRESH_TOKEN');
-  const clientId = env('FCR_GMAIL_CLIENT_ID');
-  const clientSecret = env('FCR_GMAIL_CLIENT_SECRET');
+  const refreshToken = readEnv('FCR_GMAIL_REFRESH_TOKEN');
+  const clientId = readEnv('FCR_GMAIL_CLIENT_ID');
+  const clientSecret = readEnv('FCR_GMAIL_CLIENT_SECRET');
   if (!refreshToken || !clientId || !clientSecret) {
     throw new Error('GMAIL_NOT_CONFIGURED');
   }
@@ -301,12 +302,13 @@ async function gmailJson(
 /** Checks pinned mailbox and custom label; does not read any messages. */
 export async function probeGmailInbox(
   fetchImpl: FetchLike = fetch,
+  readEnv: GmailReadEnv = env,
 ): Promise<GmailInboxProbeResult> {
-  const status = gmailInboxReadStatus();
+  const status = gmailInboxReadStatus(readEnv);
   if (!status.configured || !status.expectedAccount || !status.projectSlug || !status.labelId) {
     throw new Error('GMAIL_INBOX_NOT_CONFIGURED');
   }
-  const token = await gmailAccessToken(fetchImpl);
+  const token = await gmailAccessToken(fetchImpl, readEnv);
   const profile = await gmailJson(fetchImpl, token, GMAIL_API + '/profile');
   const account = typeof profile.emailAddress === 'string'
     ? profile.emailAddress.trim().toLowerCase()
@@ -331,8 +333,9 @@ export async function probeGmailInbox(
 export async function readGmailInbox(
   options: GmailInboxReadOptions = {},
   fetchImpl: FetchLike = fetch,
+  readEnv: GmailReadEnv = env,
 ): Promise<GmailInboxReadResult> {
-  const status = gmailInboxReadStatus();
+  const status = gmailInboxReadStatus(readEnv);
   if (!status.configured || !status.expectedAccount || !status.projectSlug || !status.labelId) {
     throw new Error('GMAIL_INBOX_NOT_CONFIGURED');
   }
@@ -343,7 +346,7 @@ export async function readGmailInbox(
   if (options.pageToken && !SAFE_PAGE_TOKEN.test(options.pageToken)) {
     throw new Error('GMAIL_INBOX_PAGE_TOKEN_INVALID');
   }
-  const token = await gmailAccessToken(fetchImpl);
+  const token = await gmailAccessToken(fetchImpl, readEnv);
   const profile = await gmailJson(fetchImpl, token, GMAIL_API + '/profile');
   const account = typeof profile.emailAddress === 'string' ? profile.emailAddress.trim().toLowerCase() : '';
   if (account !== status.expectedAccount) throw new Error('GMAIL_ACCOUNT_FINGERPRINT_MISMATCH');

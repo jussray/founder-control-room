@@ -63,6 +63,38 @@ describe('portfolio identity map', () => {
     }
   });
 
+  it('keeps SYNC companions non-authorizing while assigning carriers to their real owners', () => {
+    const bySlug = new Map(map.identities.map((identity) => [identity.slug, identity]));
+    const live = bySlug.get('sync-party');
+    const chat = bySlug.get('chat-sync');
+    const playtest = bySlug.get('sync-playtest');
+    const mirror = bySlug.get('lovable-sync');
+
+    expect(live?.status).toBe('active');
+    expect(live?.carriers).toContainEqual(['github', 'jussray/sync-party-game', 'canonical']);
+    expect(live?.carriers.some(([platform]) => platform === 'lovable')).toBe(false);
+
+    for (const companion of [chat, playtest, mirror]) {
+      expect(companion?.status).toBe('continuity-only');
+    }
+    expect(chat?.carriers).toContainEqual(['github', 'jussray/Chat-Sync', 'design-and-mirror-record']);
+    expect(playtest?.carriers).toContainEqual([
+      'lovable',
+      '06f8665b-2f48-409a-a2d7-ec60362808f2',
+      'connected-project',
+    ]);
+    expect(mirror?.carriers).toContainEqual(['github', 'jussray/Loveable-Sync', 'source-mirror']);
+  });
+
+  it('does not invent a SYNC ChatGPT Site carrier before publication readback exists', () => {
+    const syncFamily = new Set(['sync-party', 'chat-sync', 'sync-playtest', 'lovable-sync']);
+    for (const identity of map.identities.filter((entry) => syncFamily.has(entry.slug))) {
+      for (const [, id] of identity.carriers) {
+        expect(id.toLowerCase()).not.toMatch(/\.chatgpt\.site(?:\/|$)/);
+      }
+    }
+  });
+
   it('mirrors the repository quarantine set exactly', () => {
     expect([...map.quarantinedGithub].sort()).toEqual([...QUARANTINED_REPOSITORIES].sort());
   });
@@ -74,4 +106,19 @@ describe('portfolio identity map', () => {
       expect(carrier[2].length).toBeGreaterThan(0);
     }
   });
+  it('tracks the two design studios separately without adding execution authority', () => {
+    const bySlug = new Map(map.identities.map(identity => [identity.slug, identity]));
+    const mood = bySlug.get('moodboard');
+    const makeover = bySlug.get('visual-makeover');
+    expect(mood?.status).toBe('tracked');
+    expect(makeover?.status).toBe('tracked');
+    expect(mood?.carriers).toContainEqual(['web', 'moodboard.jussco.company', 'planned-domain']);
+    expect(makeover?.carriers).toContainEqual(['github', 'jussray/visual-makeover', 'observed-source']);
+    expect(mood?.authorityAliases).toBeUndefined();
+    expect(makeover?.authorityAliases).toBeUndefined();
+    for (const project of PORTFOLIO_PROJECTS) {
+      expect(['moodboard', 'visual-makeover']).not.toContain(project.slug);
+    }
+  });
+
 });

@@ -21,6 +21,12 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(buildScript).toContain("resolve(repositoryRoot, 'public')");
     expect(buildScript).toContain("resolve(repositoryRoot, 'dist-pages')");
     expect(buildScript).toContain("'_worker.js'");
+    expect(buildScript).toContain("'control-room/friend-intake.html'");
+    expect(buildScript).toContain("'control-room/friend-intake.js'");
+    expect(buildScript).toContain("'control-room/friend-intake.css'");
+    expect(buildScript).toContain("'control-room/friend.html'");
+    expect(buildScript).toContain("'control-room/friend.js'");
+    expect(buildScript).toContain("'control-room/friend.css'");
     expect(buildScript).toContain("'portable-founder-console/index.html'");
   });
 
@@ -33,21 +39,68 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(landing).toContain('data-fcr-visual="approved-mockup-v3"');
     expect(landing).toContain('<div class="wrap" id="top">');
     expect((landing.match(/<main>/g) ?? [])).toHaveLength(1);
-    expect(landing).toContain('id="community-f" aria-labelledby="founder-community-title"');
-    expect(landing).toContain('<h3 id="founder-community-title">Founder Community</h3>');
-    expect(landing).toContain('<script src="/fcr-public-tabs.js" defer></script>');
+    expect(landing).not.toContain('id="community-f"');
+    expect(landing).not.toContain('Messages &amp; Integrations');
+    expect(landing).not.toContain('aria-label="Founder metrics"');
+    expect(read('public/control-room/five-screen-shell.js')).toContain('data-private-messages');
+    expect(read('public/control-room/five-screen-shell.js')).toContain('/dashboard/signalloop-review-inbox');
+    expect(landing).not.toContain('/fcr-public-tabs.js');
+    // Founder view is separate: public DOM carries no founder panel,
+    // copy, sign-in toggle, or route. Public accounts get the user view.
+    expect(landing).toContain('data-public-app');
+    expect(landing).toContain('data-view-panel="user"');
+    expect(landing).not.toContain('data-view-panel="founder"');
+    expect(landing).not.toContain('Founder View');
+    expect(landing).not.toContain('auth-founder');
+    expect(landing).not.toContain('/control-room');
+    expect(landing).not.toContain('role="tablist" aria-label="Choose a view"');
+    expect(landing).toContain('href="/member/#messages"');
+    const member = read('public/member/index.html');
+    for (const section of ['discover', 'learn', 'messages', 'community']) {
+      expect(member).toContain(`id="${section}"`);
+    }
+    expect(read('public/control-room/app.js')).toContain('data-founder-app-nav');
+    // One public app shell: shared Discover/Learn/Messages/Community.
+    // The private founder nav is server-supplied on the authenticated
+    // response only; its label/route never ship in public assets.
+    const shell = read('public/assets/app-shell.js');
+    for (const page of [landing, member, app]) {
+      expect(page).toContain('data-app-shell');
+      expect(page).toContain('/assets/app-shell.js');
+      expect(page).toContain('/assets/app-shell.css');
+    }
+    for (const key of ['discover', 'learn', 'messages', 'community', 'profile', 'private']) {
+      expect(shell).toContain(`'${key}'`);
+    }
+    expect(shell).toContain("probe('/auth/member/me')");
+    expect(shell).toContain("probe('/auth/me')");
+    expect(shell).toContain('private+member');
+    expect(shell).toContain('shellNav');
+    expect(shell).not.toContain('/control-room');
+    expect(shell).not.toContain("'founder'");
+    expect(member).not.toContain('/control-room');
+    // CSP remains strict: no inline script tags, including JSON-LD.
     expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
-    const tabController = read('public/fcr-public-tabs.js');
-    expect(tabController).toContain("addEventListener('keydown'");
-    expect(tabController).toContain("addEventListener('hashchange'");
+    expect(landing).toContain('<link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />');
+    const graph = JSON.parse(read('public/site-identity.json')) as {
+      '@context': string;
+      '@graph': Array<{ '@type': string }>;
+    };
+    expect(graph['@context']).toBe('https://schema.org');
+    expect(graph['@graph'].map(item => item['@type'])).toEqual(['Organization', 'WebSite']);
+
     expect(read('public/_headers')).toContain("script-src 'self'");
     expect(landing).not.toContain('data-fcr-visual="founder-os-v2"');
     expect(landing).toContain('Back Founders');
     expect(landing).toContain('Same truth. Higher outcomes');
-    expect(landing).toContain('href="/control-room/"');
-    expect(landing).toContain('Founder access still passes through FCR authentication');
-    expect(landing).toContain('Sign in to view');
-    expect(landing).toContain('Live reads only');
+    expect(landing).toContain('href="/welcome"');
+    expect(landing).not.toContain('href="/control-room/"');
+    expect(landing).not.toContain('Only verified founders can open private project controls');
+    expect(landing).not.toContain('private Control Room');
+    expect(landing).not.toContain('<strong>Chief AI Prompt Machine</strong>');
+    expect(landing).not.toContain('<strong>StoryEngine</strong>');
+    expect(landing).not.toContain('Sign in to view');
+    expect(landing).not.toContain('Live reads only');
     expect(app).toContain('src="/control-room/opaque-session-bootstrap.js"');
     expect(app).not.toContain('src="/control-room/app.js"');
     expect(bootstrap).toContain("await import('/control-room/app.js')");
@@ -75,6 +128,10 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('Create / Add to Project');
     expect(app).toContain('Consistent output becomes the next Chat prompt');
     expect(app).toContain('src="/control-room/stack-router.js"');
+    expect(app).toContain('href="/control-room/friend-intake.html"');
+    expect(app).toContain('Friend Intake · mirror + one move');
+    expect(stackRouter).toContain("refreshFriendIntakeAvailability");
+    expect(stackRouter).toContain('syncFriendEntryVisibility(authenticated)');
 
     expect(stackRouter).toContain("const PENDING_TAB_KEY = 'fcr_pending_tab'");
     expect(stackRouter).toContain("'terminal'");
@@ -100,7 +157,9 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(app).toContain('Content manager');
     expect(contentManager).toContain('Workflow content lifecycle');
     expect(contentManager).toContain('Proof → draft → review → approval → schedule → publish → metrics');
-    expect(contentManager).toContain('First-party LinkedIn publish capability implemented');
+    expect(contentManager).toContain('First-party LinkedIn, X, and Facebook Page text capabilities implemented');
+    expect(contentManager).toContain('data-first-party-facebook-capability="implemented"');
+    expect(contentManager).toContain('Facebook is text-only');
     expect(contentManager).toContain('Temporal truth UNKNOWN until execution');
     expect(contentManager).toContain('Capability is not publication proof.');
     expect(contentManager).toContain('chief-ai/founder-content-proposal');
@@ -136,9 +195,10 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(proxy).toContain('return env.ASSETS.fetch(request)');
     expect(proxy).toContain("headers.set('x-forwarded-host', sourceUrl.host)");
     expect(proxy).toContain("redirect: 'manual'");
-    expect(proxy).toContain("typeof env.FCR_API.fetch !== 'function'");
-    expect(proxy).toContain("API_SERVICE_BINDING_UNAVAILABLE");
-    expect(proxy).toContain('const response = await env.FCR_API.fetch(createApiRequest(request))');
+    expect(proxy).toContain("typeof env.FCR_API.fetch === 'function'");
+    expect(proxy).not.toContain("API_SERVICE_BINDING_UNAVAILABLE");
+    expect(proxy).toContain('await env.FCR_API.fetch(apiRequest)');
+    expect(proxy).toContain('await fetch(apiRequest)');
     expect(proxy).toContain('const failureCode = upstreamFailureCode(response)');
     expect(proxy).toContain('API_SERVICE_IDENTITY_MISMATCH');
     expect(proxy).toContain('return failureCode ? degradedResponse(request, failureCode) : response');

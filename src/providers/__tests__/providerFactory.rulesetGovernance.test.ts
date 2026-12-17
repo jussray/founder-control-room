@@ -17,7 +17,7 @@ const baseConfig: RulesetConfig = {
   targetRefs: ["main"],
   requirePullRequest: true,
   requiredApprovingReviewCount: FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS,
-  requiredStatusCheckNames: ["Playwright E2E", "Required Gate", "Verify test-ledger contract"],
+  requiredStatusCheckNames: ["Playwright E2E", "Required Gate", "Verify test-ledger contract", "verify-pair-contract"],
   blockForcePushes: true,
   blockDeletion: true,
 };
@@ -28,7 +28,7 @@ const canonicalConfig: RulesetConfig = {
 };
 
 describe("Founder Control Room ruleset governance", () => {
-  it("accepts the current founder-only FCR main constitutional floor", () => {
+  it("accepts founder-selected native Auto-merge without an extra approving reviewer", () => {
     expect(FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS).toBe(0);
     expect(() => assertRulesetGovernancePolicy("founder-control-room", baseConfig)).not.toThrow();
   });
@@ -88,15 +88,22 @@ describe("Founder Control Room ruleset governance", () => {
   it("fails closed when FCR main drops the Required Gate status check", () => {
     expect(() => assertRulesetGovernancePolicy("founder-control-room", {
       ...baseConfig,
-      requiredStatusCheckNames: ["Verify test-ledger contract"],
+      requiredStatusCheckNames: ["Verify test-ledger contract", "verify-pair-contract"],
     })).toThrow(/Required Gate/);
   });
 
   it("fails closed when FCR main drops the exact-head ledger status check", () => {
     expect(() => assertRulesetGovernancePolicy("founder-control-room", {
       ...baseConfig,
-      requiredStatusCheckNames: ["Required Gate"],
+      requiredStatusCheckNames: ["Required Gate", "verify-pair-contract"],
     })).toThrow(/Verify test-ledger contract/);
+  });
+
+  it("fails closed when FCR main omits live peer verification", () => {
+    expect(() => assertRulesetGovernancePolicy("founder-control-room", {
+      ...baseConfig,
+      requiredStatusCheckNames: ["Required Gate", "Verify test-ledger contract"],
+    })).toThrow(/verify-pair-contract/);
   });
 
   it("fails closed when FCR main permits force pushes", () => {

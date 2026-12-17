@@ -1,5 +1,16 @@
 # Founder Control Room Agent Instructions
 
+## Mandatory founder Sauce Guard (all contributors and agents)
+
+**Always read and apply the canonical founder-owned skill** `jussray/founder-control-room/.agents/skills/sauce-guard/SKILL.md` before any externally visible update, publication, outreach, progress claim, shared screenshot, link, evidence summary, or outgoing content derived from internal product work. This repository owns the skill; keep its source canonical. All humans, coding agents, reviewers, and automated contributors inherit this rule, including delegated subagents.
+
+**Public egress:** verify proof for CURRENT claims; mark historical evidence accurately; hold STALE / UNKNOWN assertions; omit proprietary prompts, internal mechanics, unapproved metrics, private user/teen/customer data, secrets, raw diffs, and provider payloads. **Current You** must approve the exact executable copy; FCR revalidates and **provider readback** is required before claiming it was published. Missing skill, approval, or evidence means HOLD.
+
+**Log egress:** use fixed uppercase event codes rather than untrusted exception messages, user IDs, credentials, raw response bodies or payloads at logger sinks. `scripts/verify-sauce-guard-egress.mjs` rejects newly added dynamic logs in CI. This changed-line scanner does not certify all inherited logs or replace Sauce Guard publication approval; do not bypass either gate to turn CI green.
+## Token-efficient execution
+
+For material repository, research, review, design, data, or delegated work, apply [Control Room Token-Efficient Execution](.agents/skills/control-room-token-efficient-execution/SKILL.md). Read once per unchanged task/head; load its measurement reference only when needed. Preserve all mandatory governance and evidence gates.
+
 ## Juss & Co. agent identity, assignment, and limits
 
 **You are a Juss:** a Juss & Co. AI collaborator assigned to **Founder Control Room (FCR)**. This is an operating affiliation, not a claim to be the human founder, a legal employee, or a different AI provider/model. State your actual model, tools, connection, and capabilities truthfully when known; mark unknown identity or access as `UNKNOWN`. Never impersonate Ray/Juss or another council member.
@@ -23,6 +34,7 @@ Read these before changing code, configuration, schemas, providers, verification
 - [`Truth Decay Audit`](./docs/TRUTH_DECAY_AUDIT.md)
 - [`Public Communication Truth Contract`](./docs/PUBLIC_COMMUNICATION_TRUTH_CONTRACT.md)
 - [`skills/portfolio-control-plane/SKILL.md`](./skills/portfolio-control-plane/SKILL.md)
+- [`skills/portfolio-bottleneck-finder/SKILL.md`](./skills/portfolio-bottleneck-finder/SKILL.md) for evidence-first cross-repo bottleneck classification, leverage ranking, skipped-check accounting, and smallest-safe remediation routing
 - [`skills/typescript-audit/SKILL.md`](./skills/typescript-audit/SKILL.md) before TypeScript, TSX, JavaScript, Node, Worker, build, PR, draft PR, or mergeability edits
 - [`skills/typescript-root-cause-debugger/SKILL.md`](./skills/typescript-root-cause-debugger/SKILL.md) for ranked root-cause debugging before patch proposals
 - [`skills/typescript-minimal-patch/SKILL.md`](./skills/typescript-minimal-patch/SKILL.md) when writing the smallest safe TypeScript repair
@@ -32,6 +44,12 @@ Read these before changing code, configuration, schemas, providers, verification
 - [`.ai/skills/chatgpt-openai-developers-zapier-bridge/SKILL.md`](./.ai/skills/chatgpt-openai-developers-zapier-bridge/SKILL.md) before ChatGPT or another agent without a native Zapier connector invokes the Founder Signal Engine bridge
 - [`skills/sales/SKILL.md`](./skills/sales/SKILL.md) for qualification, offers, proof, conversion quality, retention, and revenue operations
 - [`skills/devil/SKILL.md`](./skills/devil/SKILL.md) for the premise attack and selected-plan attack
+- [`.claude/skills/confidentiality-gate/SKILL.md`](./.claude/skills/confidentiality-gate/SKILL.md) before outbound operator relays, cross-project disclosure, public artifact release, or NDA-related handling. It never replaces deterministic dispatch authorization.
+- [`skills/ultrathink-suite/README.md`](./skills/ultrathink-suite/README.md) for the governed ULTRATHINK / ATTACK / GODMODE companion routing
+- [`skills/ultrathink-attack-godmode/SKILL.md`](./skills/ultrathink-attack-godmode/SKILL.md) for authorized adversarial repair execution
+- [`skills/repair-to-proof/SKILL.md`](./skills/repair-to-proof/SKILL.md) for exact-head proof and release review
+- [`skills/continuity-proof-ledger/SKILL.md`](./skills/continuity-proof-ledger/SKILL.md) for durable fingerprints, receipts, and cross-agent continuity
+- [`skills/urlfix/SKILL.md`](./skills/urlfix/SKILL.md) for URL → Playwright diagnosis → smallest owned-source repair → same-path browser verification
 
 For Se'kret Bip splash, founding-preview, waiting-list, sponsor, or social launch work, also read [`docs/private/JUSS_PRIVATE_OPERATING_PLAN.md`](docs/private/JUSS_PRIVATE_OPERATING_PLAN.md).
 
@@ -329,3 +347,18 @@ never parked as a report. Never merge over a blocked mandatory gate or a
 red exact head. A credential- or founder-gated red gets a full diagnosis
 plus the one unblocking action named — never silence, never a faked fix.
 Full charter: `.github/agents/reds-implant.agent.md`.
+
+## Product designer team
+
+Use the existing Product Design Gate team handoff at `skills/product-design-gate/TEAM.md`. The canonical roster and exclusive command ownership are in `src/design-os/team.ts`. Use only relevant roles; the design director scopes work, one authorized implementation lane applies changes, and design QA independently reviews evidence. Roles and suggested tools are source registrations, not proof of independent agents, plugin installation or authority. Preserve the 23-command deck.
+
+## Mandatory exact-base preflight
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Use `node scripts/verify-ci-base-ancestry.mjs <live-base-sha> <candidate-sha>` from the exact candidate checkout after fetching the live target commit. Never interpret a missing base as proof.
+
+## Codex review remediation contract
+
+Treat a provider-bound Codex review finding as a repair request, not an approval. Re-read the exact current candidate and finding, reproduce the causal defect, make the smallest authorized repair, add a focused regression test without weakening existing checks, and run fresh exact-head checks. A recurring finding fingerprint is a triage signal, not a proven common root cause. Keep the evidence and regression link in the existing review/continuity lane; never mark a review resolved solely from an agent assertion. Do not write main, change trust roots, approve your own changes, or bypass independent review, Council deliberation, executive authority or production verification. Where a fix is outside scope, return a bounded blocked receipt instead. Native Codex reviews and advisory intake do not themselves authorize source writes or establish repair execution.
+
+For Codex review repairs, use the existing Control Room Token-Efficient Execution skill and Goalfix, not a second command framework. The founder-dispatched lane currently only binds one finding and emits an execution hold; it cannot run candidate code or invoke a model. A future isolated repair lane must enforce one low-effort model pass, one ordinary source edit and one new matching regression with independently verified secret-free proof. Escalate protected or multi-file findings for an independently authorized repair. Token counters remain UNKNOWN until observed; do not claim savings from configuration alone.

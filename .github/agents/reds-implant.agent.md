@@ -56,3 +56,8 @@ Stop and escalate to the founder when: the fix would change product
 behavior beyond the defect; two fixes conflict and only a founder priority
 call separates them; the only remaining path is an irreversible action
 (deletion, force-push, secret rotation) that has not been authorized.
+
+## Stale-base recurrence prevention
+
+Before expensive CI, every implementation agent must verify the checked-out exact candidate SHA and that the current live target base is its ancestor. A stale base is BLOCKED_STALE_BASE: preserve the old head, reconcile without destructive writes, and obtain fresh exact-head proof. Do not rerun the unchanged stale candidate, weaken required checks, or reuse predecessor approvals or passing receipts. A base preflight pass is not merge, deployment, browser execution, or financial submission authority.
+Classify a downstream Required Gate failure caused by a failed ancestry preflight as a dependent failure, not a second root defect. Keep the required gate fail-closed.

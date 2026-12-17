@@ -29,6 +29,11 @@ describe('trusted review witness command contract', () => {
     expect(reviewWorkflow).toContain("test \"$state\" = 'open'");
     expect(reviewWorkflow).toContain("test \"$base_ref\" = 'main'");
     expect(reviewWorkflow).toContain('test "$base_sha" = "$EXPECTED_MAIN_SHA"');
+    expect(reviewWorkflow).toContain("compare/${EXPECTED_MAIN_SHA}...${head_sha}");
+    expect(reviewWorkflow).toContain("merge_base_commit.sha");
+    expect(reviewWorkflow).toContain("behind_by");
+    expect(reviewWorkflow).toContain("test \"$behind_by\" = '0'");
+    expect(reviewWorkflow).toContain("test \"$merge_base_sha\" = \"$EXPECTED_MAIN_SHA\"");
   });
 
   it('scopes workflow-dispatch write authority to the founder command job', () => {
@@ -159,6 +164,11 @@ describe('trusted review witness command contract', () => {
     expect(credentialPreflight).toContain('providerMutationAttempted: false');
     expect(credentialPreflight).toContain("providerMutationState: 'NOT_ATTEMPTED'");
     expect(credentialPreflight).toContain("name: 'CredentialShapeError'");
+    expect(credentialPreflight).toContain("secretReference: 'APP_PRIVATE_KEY'");
+    expect(credentialPreflight).toContain('secretScopeVerified: false');
+    expect(credentialPreflight).toContain('effective APP_PRIVATE_KEY value failed local RSA parsing');
+    expect(credentialPreflight).toContain('Check binding provenance before proposing any credential replacement');
+    expect(credentialPreflight).not.toContain('replace the production APP_PRIVATE_KEY secret with');
     expect(credentialPreflight).toContain(
       'Provider authentication and provider mutation were not attempted.',
     );
@@ -185,7 +195,17 @@ describe('trusted review witness command contract', () => {
       'requiredApprovingReviewCount: FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS',
     );
     expect(governanceJob).not.toContain('requiredApprovingReviewCount: 1');
-    expect(governanceJob).toContain("requiredStatusCheckNames: ['Required Gate', 'Verify test-ledger contract']");
+    expect(governanceJob).toContain(
+      "import { collectGovernancePreflight, REQUIRED_CHECKS } from './scripts/audit-github-governance-preflight.mjs';",
+    );
+    expect(governanceJob).toContain('requiredStatusCheckNames: [...REQUIRED_CHECKS]');
+    const preflightSource = readFileSync(
+      new URL('../../../scripts/audit-github-governance-preflight.mjs', import.meta.url),
+      'utf8',
+    );
+    expect(preflightSource).toContain(
+      "export const REQUIRED_CHECKS = ['Required Gate', 'Verify test-ledger contract', 'verify-pair-contract'];",
+    );
     expect(governanceJob).toContain('blockForcePushes: true');
     expect(governanceJob).toContain('blockDeletion: true');
     expect(governanceJob).toContain("bypassActors: [{ kind: 'app', id: appId }]");
@@ -216,6 +236,21 @@ describe('trusted review witness command contract', () => {
 
     expect(governanceJob).toContain('let providerMutationAttempted = false;');
     expect(governanceJob).toContain('providerMutationAttempted = true;');
+    expect(governanceJob).toContain('GOVERNANCE_OBSERVATION_INCOMPLETE');
+    expect(governanceJob).toContain('INDEPENDENT_REVIEWER_UNAVAILABLE');
+    expect(governanceJob).toContain('if (!beforeTopology.observationComplete) {');
+    expect(governanceJob).toContain(
+      'FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS > 0 && !beforeTopology.independentReviewerReady',
+    );
+    expect(governanceJob).not.toContain(
+      '!beforeTopology.observationComplete || !beforeTopology.independentReviewerReady',
+    );
+    expect(governanceJob.indexOf('beforeTopology.observationComplete')).toBeLessThan(
+      governanceJob.indexOf('providerMutationAttempted = true;'),
+    );
+    expect(governanceJob.indexOf('beforeTopology.independentReviewerReady')).toBeLessThan(
+      governanceJob.indexOf('providerMutationAttempted = true;'),
+    );
     expect(governanceJob).toContain('} catch (error) {');
     expect(governanceJob).toContain('} finally {');
     expect(governanceJob).toContain("providerMutationAttempted ? 'UNKNOWN_OR_PARTIAL' : 'NOT_ATTEMPTED'");
@@ -229,7 +264,7 @@ describe('trusted review witness command contract', () => {
     expect(receiptUpload).toContain('if: always()');
   });
 
-  it('emits a sanitized founder-phase provider receipt without widening authority', () => {
+  it('emits a sanitized independent-review provider receipt without widening authority', () => {
     const governanceJob = reviewWorkflow.split('  reconcile-fcr-governance:')[1] ?? '';
 
     expect(governanceJob).toContain("'artifacts/github-governance-reconcile.json'");
@@ -238,7 +273,7 @@ describe('trusted review witness command contract', () => {
     expect(governanceJob).toContain('commandCommentId');
     expect(governanceJob).toContain('result,');
     expect(governanceJob).toContain(
-      'Human review phase: founder-only; native independent/code-owner approval count is zero until deliberately upgraded',
+      'Human review phase: founder-only native Auto-merge; zero additional approving reviewers; deterministic independent checks and founder-final in-app authority remain separate',
     );
     expect(governanceJob).toContain(
       'Merge, deployment, database, secret/credential, billing, publication, and branch-deletion authority: none granted by this command',
