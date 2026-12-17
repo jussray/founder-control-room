@@ -446,6 +446,10 @@ Cloudflare binding names, secret presence, scheduled handler, version/Worker ide
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
 
+## Account-bound Pages entry — PR #784 source candidate
+
+In this source candidate, the public homepage and `/welcome` would remain public. Direct document requests under `/control-room`, `/founder-onboarding`, `/member` and `/app` would require a successful identity response from the appropriate FCR_API session endpoint (`/auth/me`, `/auth/member/me`, or `/workspace/me`) with verified role. Missing or rejected sessions would return to welcome; malformed or unavailable identity evidence would fail closed. Session rotation must reach the browser before the protected page is retried, and protected documents must carry private/no-store headers. Static code is not account data; backend routes still enforce their own ownership and role checks. No live Cloudflare, Chief Access, Supabase enrollment or deployment is established by source changes or synthetic tests.
+
 ### FCR front-door exact runtime witness
 
 Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.

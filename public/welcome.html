@@ -117,6 +117,17 @@
         <p class="err" id="member-formerr" hidden></p>
       </form>
     </section>
+    <section class="access-tier" aria-labelledby="workspace-title">
+      <h2 id="workspace-title">Create or sign in to your Control Room</h2>
+      <p>Build projects in your own account. Platform administration remains separate.</p>
+      <form id="workspace-magic" novalidate>
+        <label for="workspace-email">Your email</label>
+        <input id="workspace-email" name="email" type="email" inputmode="email" autocomplete="email" required>
+        <button class="btn" id="workspace-primary" type="submit">Email me a secure link</button>
+        <p class="err" id="workspace-formerr" hidden></p>
+      </form>
+      <a class="btn ghost google-link" href="/auth/workspace/google">Continue with Google</a>
+    </section>
     <p class="note">Your workspace stays separate from private founder projects.</p>
   </section>
 

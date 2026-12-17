@@ -11,6 +11,8 @@ const apiPaths = [];
 const assetPaths = [];
 const sessionBodies = [];
 const pageErrors = [];
+const fixtureSession = 'fcr_callback_fixture=verified';
+const hasFixtureSession = (cookie = '') => cookie.split(';').some(value => value.trim() === fixtureSession);
 const fixtureCookie = '__Host-fcr_session=fixture-opaque-pages-session';
 const authProbeStatuses = [];
 
@@ -59,6 +61,12 @@ const env = {
       const url = new URL(request.url);
       apiPaths.push(url.pathname);
 
+      if (url.pathname === '/auth/me') {
+        const valid = hasFixtureSession(request.headers.get('cookie') ?? '') && sessionBodies.length === 1;
+        return apiResponse(JSON.stringify(valid
+          ? { success: true, data: { founder: { email: 'proof@example.com', role: 'platform_owner' } } }
+          : { success: false }), {status: valid ? 200 : 401, headers: {'content-type':'application/json','cache-control':'no-store'}});
+      }
       if (url.pathname === '/auth/callback') {
         return apiResponse(callbackHtml, {
           status: 200,
@@ -116,6 +124,7 @@ const server = createServer(async (req, res) => {
       res.setHeader('set-cookie', fixtureCookie + '; Path=/; Secure; HttpOnly; SameSite=Strict');
       res.setHeader('content-type', 'application/json; charset=utf-8');
       res.setHeader('cache-control', 'private, no-store');
+      res.setHeader('Set-Cookie', fixtureSession + '; Path=/; HttpOnly; SameSite=Lax');
       res.end(JSON.stringify({
         success: true,
         data: { founder: { email: 'proof@example.com' } },
@@ -169,6 +178,7 @@ try {
 
   const requiredApiPaths = [
     '/auth/callback',
+    '/auth/me',
     '/assets/control-room.css',
     '/assets/auth-callback.js',
   ];

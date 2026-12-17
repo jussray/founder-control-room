@@ -46,7 +46,19 @@
         return withTimeout(fetch(cfg.memberUrl, {
           credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
         }), cfg.timeoutMs).then(function (memberResponse) {
-          if (memberResponse.status === 401 || memberResponse.status === 403) return { state: 'signed_out' };
+          if (memberResponse.status === 401 || memberResponse.status === 403) {
+            return withTimeout(fetch('/workspace/me', {
+              credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
+            }), cfg.timeoutMs).then(function (workspaceResponse) {
+              if (workspaceResponse.status === 401 || workspaceResponse.status === 403) return { state: 'signed_out' };
+              if (!workspaceResponse.ok) return { state: 'degraded' };
+              return workspaceResponse.json().then(function (payload) {
+                var owner = payload && (payload.founder || (payload.data && payload.data.founder));
+                return owner && owner.role === 'workspace_owner' && owner.workspaceId
+                  ? { state: 'signed_workspace' } : { state: 'degraded' };
+              });
+            });
+          }
           if (!memberResponse.ok) return { state: 'degraded' };
           return memberResponse.json().then(function (payload) {
             return payload && payload.success && payload.data && payload.data.member
@@ -65,6 +77,7 @@
   function boot() {
     resolveState().then(function (s) {
       if (s.state === 'signed_in') { location.replace(cfg.enterUrl); return; }
+      if (s.state === 'signed_workspace') { location.replace('/app/'); return; }
       if (s.state === 'signed_member') { location.replace('/member/'); return; }
       setState(s.state);
     });
@@ -117,6 +130,26 @@
       }
       setState('degraded');
     }).catch(function () { btn.disabled = false; setState('degraded'); });
+  });
+  $('workspace-magic').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('workspace-email').value.trim();
+    var err = $('workspace-formerr');
+    var btn = $('workspace-primary');
+    err.hidden = true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      err.textContent = 'Enter a valid email.'; err.hidden = false; return;
+    }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    withTimeout(fetch('/auth/workspace/magic-link', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ email: email })
+    }), cfg.timeoutMs).then(function (r) {
+      if (r.status === 202) { btn.textContent = 'Check your inbox'; $('statusline').textContent = STATUS.sent; return; }
+      btn.disabled = false; btn.textContent = 'Email me a secure link';
+      err.textContent = 'Sign-in link unavailable. Try again.'; err.hidden = false;
+    }).catch(function () { btn.disabled = false; btn.textContent = 'Email me a secure link'; setState('degraded'); });
   });
   $('retry').addEventListener('click', function () { setState('checking'); boot(); });
   boot();
