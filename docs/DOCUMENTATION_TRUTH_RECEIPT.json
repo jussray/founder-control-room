@@ -12,7 +12,8 @@
     "truth-governance",
     "capability-authority",
     "founder-permission-authority",
-    "external-surface-authority"
+    "external-surface-authority",
+    "economic-intelligence"
   ],
   "changes": [
     {
@@ -478,8 +479,11 @@
         "`scripts/verify-documentation-truth.mjs` must classify founder-permission authority source paths and require current portable approval documentation plus a path-bound documentation truth receipt; an unregistered authority path cannot produce a trusted green.",
         "`scripts/verify-documentation-truth.mjs` must compare receipt claims for each changed truth-sensitive path against the receipt at the reviewed base and require at least one fresh meaningful path-bound invariant unit; claims carried unchanged, cosmetically reformatted, or recombined from the base remain valid history but cannot satisfy the current range, and an unreadable base receipt fails closed. This proves receipt novelty only, never that a claim is true or that any merge, deploy, or provider action is authorized.",
         "`scripts/verify-documentation-truth.mjs` must keep receipt-purpose validity fail-closed: a purpose is required, must be meaningful, and must not exceed 600 characters; missing, oversized, and non-meaningful purposes must report distinct diagnostics without weakening Documentation Truth path coverage, fresh-invariant requirements, or merge/deploy authority.",
+        "Documentation Truth must classify source under src/authority/ (excluding tests) and security/delegated-agent-authority.json as capability-authority, preventing future authority policy edits from passing with zero truth-sensitive changes.",
+        "`scripts/verify-documentation-truth.mjs` must treat every non-test policy module under src/authority/ and the delegated authority security manifest as capability-authority changes; it must reject a current documentation receipt lacking a fresh path-bound invariant, rather than reporting a false green.",
         "The verifier classifies both Lovable surface artifacts as external-surface-authority and requires fresh path-bound documentation evidence for either changed artifact.",
-        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership."
+        "`scripts/verify-documentation-truth.mjs` must classify both exact Lovable manifest and schema paths as external-surface-authority so changing either requires a fresh path-bound invariant and current documentation rather than inheriting authorization from registry membership.",
+        "`scripts/verify-documentation-truth.mjs` must classify production `src/economic-intelligence/` source and `src/http/routes/economicIntelligence.ts` as truth-sensitive so their decision-state changes cannot pass Documentation Truth with zero sensitive files or without current README and path-bound receipt coverage."
       ]
     },
     {
@@ -524,7 +528,8 @@
         "`skills/urlfix/SKILL.md` must keep live-site repair evidence-bound: ownership and runtime identity are prerequisites to source mutation, external or unowned URLs remain observation-only, the same failing browser path must be rerun after a repair, and URLFIX itself never grants merge, deploy, provider-write, payment, publication, credential, or production-mutation authority.",
         "`skills/urlfix/SKILL.md` requires DNS-resolved public-address checks before every browser request (including redirects and sub-resources) and artifact hygiene: synthetic identities only, no persisted cookies, headers, bodies or private text, and BLOCKED when redaction cannot be verified. `scripts/external-site-snapshot.mjs` enforces the same destination guard in code and fails closed.",
         "`scripts/external-site-snapshot.mjs` walks the top-level redirect chain one hop at a time with redirect handling disabled, validating each Location (literal and DNS public-address checks) before navigating to the validated final URL. Sub-resource redirects and DNS rebinding between the check and the browser connection remain documented limitations, not covered guarantees.",
-        "Set-Cookie values from validated redirect hops are sent back to later validated hops on the same host during the walk, then carried into the ephemeral browser context; they are host-bound, never widened by Domain attributes, scoped to the response URL's directory when Path is absent (RFC 6265 default-path), path-matched only at '/' boundaries and sent longest path first, dropped when expired by Max-Age or Expires with Max-Age taking precedence, and never written to reports or artifacts."
+        "Set-Cookie values from validated redirect hops are sent back to later validated hops on the same host during the walk, then carried into the ephemeral browser context; they are host-bound, never widened by Domain attributes, scoped to the response URL's directory when Path is absent (RFC 6265 default-path), path-matched only at '/' boundaries and sent longest path first, dropped when expired by Max-Age or Expires with Max-Age taking precedence, and never written to reports or artifacts.",
+        "`skills/urlfix/SKILL.md` must retain active version 1.0.0 and classify the v0.2 proof contract as a subordinate candidate annex that never grants merge authority."
       ]
     },
     {
@@ -588,7 +593,8 @@
     {
       "path": "scripts/pr-continuity.mjs",
       "claims": [
-        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge."
+        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN and independently recognize an authenticated FCR founder selection only when the actor and same-repository identity match. A selected queue is the founder's native merge instruction, but must never infer in-app merge_approved or authorizes_merge, bypass required live checks or claim completed merge.",
+        "`scripts/pr-continuity.mjs` must classify provider-observed auto_merge as QUEUED, NOT_QUEUED, or UNKNOWN, include it in non-authorizing continuity receipts, and never infer merge_approved or authorizes_merge from a native auto-merge click. GitHub must remain the only actor performing the eventual merge after configured live required gates, and FCR's exact-candidate founder-final contract must remain separate."
       ]
     },
     {
@@ -2262,6 +2268,33 @@
       ]
     },
     {
+      "path": "src/authority/delegatedAgentAuthority.ts",
+      "claims": [
+        "The delegated agent policy evaluator must remain policy-only with executionAuthorized=false and completionClaimAllowed=false; server-held principal verification and fresh founder exact-candidate approval remain external execution gates.",
+        "`src/authority/delegatedAgentAuthority.ts` must return executionAuthorized=false and completionClaimAllowed=false for caller-provided eligibility observations and must never transform a caller boolean, historic review or provider acceptance into current merge or deploy authority."
+      ]
+    },
+    {
+      "path": "security/delegated-agent-authority.json",
+      "claims": [
+        "Standing capability for Codex Chat and Claude does not imply standing execution approval; live merge/deploy requires independent review, exact base/head binding, provider preflight, single-use reservation and independent outcome verification.",
+        "Database migrations, secret, identity/RLS, billing, public publication, DNS/provider ownership and destructive operations must remain excluded.",
+        "`security/delegated-agent-authority.json` must remain policy-only and must never grant standing execution approval or external mutation; every requested merge or deploy requires fresh exact-base/head founder approval, trusted independently reviewed provider evidence and single-use reservation."
+      ]
+    },
+    {
+      "path": "src/governance/delegatedAuthorityDocumentationTruth.contract.test.ts",
+      "claims": [
+        "Regression tests must enforce the delegated authority path classification and confirm the policy evaluator stays non-authorizing and cannot claim execution or completed outcomes."
+      ]
+    },
+    {
+      "path": "docs/DELEGATED_AGENT_AUTHORITY.md",
+      "claims": [
+        "Documented eligibility and historical founder decision cannot substitute for a current authenticated reviewer, exact current head founder approval and independent provider/readback evidence."
+        ]
+      },
+      {
       "path": "src/providers/GitHubProvider.ts",
       "claims": [
         "`src/providers/GitHubProvider.ts` must restrict required-check and release-provenance observations to canonical FCR, require exact commit SHA and bounded complete check pagination, and bind provenance to the actual main push workflow attempt and verifier job; incomplete or mismatched evidence cannot authorize release.",
@@ -2304,6 +2337,30 @@
       "claims": [
         "The schema allows active, external and continuity-only descriptive registry classes but holds bindingStatus unverified-historical and every authority flag false.",
         "`public/.well-known/lovable-project-surfaces.schema.json` must constrain registryClass to active, external or continuity-only, require unverified-historical bindingStatus, and reject any true value for truthAuthority, executionAllowed or externalMutationAllowed."
+      ]
+    },
+    {
+      "path": "src/economic-intelligence/contract.ts",
+      "claims": [
+        "`src/economic-intelligence/contract.ts` must keep Economic Intelligence contract changes inside the truth-sensitive decision surface and cannot let a source-contract change silently bypass current documentation reconciliation."
+      ]
+    },
+    {
+      "path": "src/economic-intelligence/initiativeExecution.ts",
+      "claims": [
+        "`src/economic-intelligence/initiativeExecution.ts` must preserve provenance, bounded freshness, explicit supersession, fail-closed dependent gate state, full load-bearing continuity fingerprinting, and non-authorizing civic or financing semantics. Historical snapshots exclude receipts observed after their requested UTC date, and expiry is inclusive."
+      ]
+    },
+    {
+      "path": "src/economic-intelligence/types.ts",
+      "claims": [
+        "`src/economic-intelligence/types.ts` must require traceable receipt provenance and bounded validity fields so verified civic or financing evidence cannot remain untraceable or implicitly current forever."
+      ]
+    },
+    {
+      "path": "src/http/routes/economicIntelligence.ts",
+      "claims": [
+        "`src/http/routes/economicIntelligence.ts` must expose only the bounded Economic Intelligence contract and public-safe initiative state; the route cannot manufacture City, lender, property, funding, hiring, merge, deploy, spend, or provider authority."
       ]
     },
     {
@@ -2543,12 +2600,41 @@
       "claims": [
         "The scheduled_failure_receipts migration keeps browser roles without access, allows service_role SELECT and INSERT only, constrains repository, SHA, outcome and disposition fields, and makes repository plus run_id plus run_attempt plus head_sha the atomic replay key."
       ]
-    }
-  ,
+    },
     {
       "path": "src/lib/github/__tests__/fcrRulesetPartialFailure.test.ts",
       "claims": [
         "Tests must prove the exact-candidate ruleset receipt is returned to the caller and that it remains bound to the requested repository, branch, ref, base, actor, and candidate authority."
+      ]
+    },
+    {
+      "path": ".github/workflows/urlfix-candidate-proof.yml",
+      "claims": [
+        "`.github/workflows/urlfix-candidate-proof.yml` must bind synthetic proof to the exact candidate head and require separately supplied expected live source SHA before anonymous first-party observation, never promoting local evidence to production truth."
+      ]
+    },
+    {
+      "path": "scripts/urlfix-live-guard.mjs",
+      "claims": [
+        "`scripts/urlfix-live-guard.mjs` must restrict requests to fixed first-party HTTPS origins and read methods, reject unsafe DNS destinations, and block proof classification on runtime marker drift."
+      ]
+    },
+    {
+      "path": "package.json",
+      "claims": [
+        "`package.json` must run the URLFix contract and regression tests through verify:urlfix without removing preexisting test commands."
+      ]
+    },
+    {
+      "path": ".ai/skills/urlfix/SKILL.md",
+      "claims": [
+        "`.ai/skills/urlfix/SKILL.md` must point to active URLFIX 1.0.0 and treat the older merge-review annex as non-authorizing."
+      ]
+    },
+    {
+      "path": ".claude/skills/urlfix/SKILL.md",
+      "claims": [
+        "`.claude/skills/urlfix/SKILL.md` must require exact tuple-bound proof and treat its handoff as review-only."
       ]
     }
   ]

@@ -12,7 +12,7 @@ export default defineConfig({
     screenshot: 'only-on-failure',
   },
   webServer: {
-    command: 'npx tsx scripts/economic-intelligence-test-server.ts',
+    command: 'node --import tsx scripts/economic-intelligence-test-server.ts',
     url: 'http://127.0.0.1:8791/health',
     reuseExistingServer: false,
     timeout: 30_000,
