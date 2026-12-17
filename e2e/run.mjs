@@ -562,6 +562,14 @@ async function main() {
     body: readFileSync(join(REPO_ROOT, 'public/assets/member-chatgpt-entry.js'), 'utf8'),
   }));
 
+  // The public app shell is served by Pages, not the API HTML fallback.
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css']]) {
+    await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
+      status: 200,
+      contentType,
+      body: readFileSync(join(REPO_ROOT, 'public/assets', asset), 'utf8'),
+    }));
+  }
   // The welcome page now uses the same public stylesheet and landscape as the root.
   // Serve those exact source assets from the Pages fixture, never the API fallback.
   await page.route(`${BASE_URL}/cinematic-direction.css`, (route) => route.fulfill({
