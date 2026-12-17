@@ -28,7 +28,7 @@ env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
   CHIEF_EXPECTED_SHA: 4534fc784e7dd4a84a0e4e766bd43279f9a8c159
-  CHIEF_AI_BASE_URL: https://a38745f4-chief-ai.mcgill-raylene.workers.dev
+  CHIEF_AI_BASE_URL: https://chief-ai.mcgill-raylene.workers.dev
 
 jobs:
   workspace-founder-boundary:
