@@ -29,7 +29,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -63,8 +63,17 @@ process.once('exit', () => rmSync(bridgeDirectory, { recursive: true, force: tru
 // root is real; only its GitHub-facing branch/commit history is faked, same as
 // the "demo-project" repo above.
 const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
-const REPO_WORKSPACE_ROOT = dirname(REPO_ROOT);
 const REAL_REPO_HEAD_SHA = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim().toLowerCase();
+const isolatedTerminalRoot = E2E_SCENARIO === 'guarded-terminal' && basename(REPO_ROOT) !== 'founder-control-room'
+  ? mkdtempSync(join(tmpdir(), 'fcr-e2e-terminal-')) : null;
+const REPO_WORKSPACE_ROOT = isolatedTerminalRoot ?? dirname(REPO_ROOT);
+if (isolatedTerminalRoot) {
+  // Keep a real, confined Git checkout even when the harness folder has a custom name.
+  process.once('exit', () => rmSync(isolatedTerminalRoot, { recursive: true, force: true }));
+  const checkout = join(isolatedTerminalRoot, 'founder-control-room');
+  execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', REPO_ROOT, checkout]);
+  execFileSync('git', ['checkout', '--quiet', '--detach', REAL_REPO_HEAD_SHA], { cwd: checkout });
+}
 
 let failures = 0;
 function assert(condition, message) {
@@ -562,6 +571,14 @@ async function main() {
     body: readFileSync(join(REPO_ROOT, 'public/assets/member-chatgpt-entry.js'), 'utf8'),
   }));
 
+  // The public app shell is served by Pages, not the API HTML fallback.
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css']]) {
+    await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
+      status: 200,
+      contentType,
+      body: readFileSync(join(REPO_ROOT, 'public/assets', asset), 'utf8'),
+    }));
+  }
   // The welcome page now uses the same public stylesheet and landscape as the root.
   // Serve those exact source assets from the Pages fixture, never the API fallback.
   await page.route(`${BASE_URL}/cinematic-direction.css`, (route) => route.fulfill({
@@ -759,7 +776,7 @@ async function main() {
     return;
   }
 
-  await page.goto(`${BASE_URL}/control-room/`);
+  await page.goto(`${BASE_URL}/control-room/?screen=control&view=overview`);
   await page.waitForSelector('#new-project-form');
 
   console.log('\n[4] Register a project (with a real repo identifier) through the real UI');
@@ -776,13 +793,16 @@ async function main() {
     // which doesn't expose a raw `config` field) — this is the same
     // resolveProject() lookup src/http/webhooks/github.ts performs for
     // real, against the real project_connections table.
-    const founderToken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fcr_session')).access_token);
-    const res = await fetch(`${BASE_URL}/projects/demo-project/connections`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${founderToken}` },
-      body: JSON.stringify({ connectionType: 'git', config: { repository: `${GITHUB_OWNER}/${GITHUB_REPO}` } }),
-    });
-    assert(res.ok, `git connection registered for webhook routing (status ${res.status})`);
+    const status = await page.evaluate(async (repository) => {
+      const response = await fetch('/projects/demo-project/connections', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionType: 'git', config: { repository } }),
+      });
+      return response.status;
+    }, `${GITHUB_OWNER}/${GITHUB_REPO}`);
+    assert(status === 201, `git connection registered for webhook routing (status ${status})`);
   }
 
   console.log('\n[5] Open the project and create a mission with an assigned agent and a required check');
@@ -796,7 +816,7 @@ async function main() {
   await page.waitForSelector('.notice');
 
   console.log('\n[6] Confirm the mission shows up on the real task board with its agent assignment');
-  await page.click('.tabs button[data-tab=missions]');
+  await page.click('[data-control-view=work]');
   await page.click('#refresh-missions');
   await waitForCount(page, '.lane .card', 1);
   const boardText = await page.locator('#mission-lanes').innerText();
@@ -938,7 +958,7 @@ async function main() {
   // card here would trigger a redundant re-fetch mid-fill and wipe the
   // form the test is actively filling in, a real timing hazard worth not
   // repeating in the app's own click handlers either.
-  await page.click('.tabs button[data-tab=projects]');
+  await page.click('[data-control-view=overview]');
   await fillFigmaConnectionForm();
   let connectionResponsePromise = waitForConnectionPost();
   await page.click('#new-connection-form button[type=submit]');

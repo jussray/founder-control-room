@@ -47,6 +47,10 @@ const STATIC_DIRECTORY_PREFIXES = [
   '/portable-founder-console',
   '/juss-rayy',
 ];
+// Private founder surfaces: static assets under these prefixes are
+// served only after the API confirms a founder session. Public and
+// signed-out visitors never receive the founder UI, copy, or routes.
+const PRIVATE_STATIC_PREFIXES = ['/control-room', '/portable-founder-console'];
 const CLOUDFLARE_UPSTREAM_FAILURES = new Set([520, 521, 522, 523, 524, 525, 526, 527, 530]);
 const SYNC_PROHIBITED_KEYS = new Set([
   'room',
@@ -137,6 +141,50 @@ function createApiRequest(request) {
   }
 
   return new Request(targetUrl, init);
+}
+
+function isPrivateStaticPath(pathname) {
+  let canonical;
+  try {
+    canonical = decodeURIComponent(pathname).toLowerCase().replace(/\/{2,}/g, '/');
+  } catch { return true; }
+  return PRIVATE_STATIC_PREFIXES.some(
+    (prefix) => canonical === prefix || canonical.startsWith(`${prefix}/`),
+  );
+}
+
+async function hasFounderSession(request, env) {
+  try {
+    const probeUrl = new URL(request.url);
+    probeUrl.pathname = '/auth/me';
+    probeUrl.search = '';
+    const probe = createApiRequest(new Request(probeUrl, {
+      method: 'GET',
+      headers: request.headers,
+    }));
+    const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+      ? await env.FCR_API.fetch(probe)
+      : await fetch(probe);
+    return response.ok
+      && response.headers.get(API_SERVICE_HEADER) === EXPECTED_API_SERVICE;
+  } catch {
+    return false;
+  }
+}
+
+function privateSurfaceDenied(request) {
+  const headers = {
+    'Cache-Control': 'no-store',
+    'Referrer-Policy': 'no-referrer',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex, nofollow',
+  };
+  if (wantsHtml(request)) {
+    return new Response(null, { status: 302, headers: { ...headers, Location: '/welcome' } });
+  }
+  return new Response(request.method === 'HEAD' ? null : JSON.stringify({
+    ok: false, error: 'Not found.', code: 'NOT_FOUND',
+  }), { status: 404, headers: { ...headers, 'Content-Type': 'application/json; charset=utf-8' } });
 }
 
 function escapeHtml(value) {
@@ -453,15 +501,24 @@ export default {
     }
 
     if (shouldServeFromPages(request)) {
+      if (isPrivateStaticPath(requestUrl.pathname)
+          && !(await hasFounderSession(request, env))) {
+        return privateSurfaceDenied(request);
+      }
       return env.ASSETS.fetch(request);
     }
 
-    if (!env?.FCR_API || typeof env.FCR_API.fetch !== 'function') {
-      return degradedResponse(request, 'API_SERVICE_BINDING_UNAVAILABLE');
-    }
-
     try {
-      const response = await env.FCR_API.fetch(createApiRequest(request));
+      // The FCR_API service binding is the preferred private path. When a
+      // Pages deployment (e.g. a preview) has no binding configured, fall
+      // back to the canonical API origin instead of stranding every dynamic
+      // route as unavailable. The response must still
+      // carry the exact service identity header below, so a wrong or
+      // intercepted upstream fails closed exactly as the binding path does.
+      const apiRequest = createApiRequest(request);
+      const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+        ? await env.FCR_API.fetch(apiRequest)
+        : await fetch(apiRequest);
       const failureCode = upstreamFailureCode(response);
       return failureCode ? degradedResponse(request, failureCode) : response;
     } catch {
