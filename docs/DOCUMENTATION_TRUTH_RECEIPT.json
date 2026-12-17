@@ -1590,8 +1590,8 @@
     {
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
-        "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `ca77bf15c80104c98f54a519fa2a5cfa9ca7d921`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `2f1cbeaeca77e67569216ffc01314d25399ce43a` — and must fail closed when any observed blob differs."
+        "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `7827ac639065ababb5db6c08b5579729f627ee7b`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` — and must fail closed when any observed blob differs."
       ]
     },
     {
@@ -2105,13 +2105,13 @@
     {
       "path": ".github/workflows/control-room-test-ledger.yml",
       "claims": [
-        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, and never turn missing provider evidence into passing proof."
+        "The control-room test-ledger workflow must run independent Cloudflare readback only for explicit external-state revalidation, retain current source/runtime checks, grant read-only Actions access for exact-head workflow-run observation, and never turn missing provider evidence into passing proof."
       ]
     },
     {
       "path": "scripts/control-room-test-ledger.mjs",
       "claims": [
-        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false."
+        "The control-room test ledger must preserve every observed exact-head check attempt by provider ID, retain failed/skipped attempts beside the latest lane status, and keep merge authority false. It must also observe exact-head workflow runs, distinguish startup failures and pending retries from native check IDs, retain unresolved failures until same-lane success without resurrecting older startup failures after later non-startup outcomes, and invalidate incomplete workflow snapshots."
       ]
     },
     {
@@ -2432,6 +2432,30 @@
       ]
     },
     {
+      "path": ".github/workflows/prompt-workflow-router-runtime-proof.yml",
+      "claims": [
+        "The protected main-only runtime proof selects Chromium through the browser CLI rather than a nonexistent project, explicitly requires the founder-router witness, and disables Playwright traces for both credential-bearing proof steps."
+      ]
+    },
+    {
+      "path": "e2e/builder-prompt-workflow-runtime.spec.ts",
+      "claims": [
+        "An explicitly required founder runtime witness fails on absent runtime URL or founder credential, and compares the deployed gitSha to the exact requested release SHA rather than accepting any SHA-shaped value. Ordinary non-opted-in discovery remains non-authorizing."
+      ]
+    },
+    {
+      "path": "scripts/verify-served-mcp-contract.mjs",
+      "claims": [
+        "The served MCP contract guards both live Chromium commands, mandatory founder witness execution, trace disablement and exact deployed SHA equality; source assertions do not certify an authenticated live call."
+      ]
+    },
+    {
+      "path": ".github/workflows/playwright.yml",
+      "claims": [
+        "`.github/workflows/playwright.yml` must record the candidate SHA and explicitly mark production browser proof DEFERRED (not passed) in the normal PR/main-push job summary. The protected production witness must remain restricted to a successful approved manual Deploy on main, and only a matching deployed exact-SHA browser result can establish production proof. A deferred or skipped witness grants no release or deployment authority."
+      ]
+    },
+    {
       "path": "config/portfolio-commercial-architecture.json",
       "claims": [
         "`config/portfolio-commercial-architecture.json` must keep the introductory paid month a sandbox-only eligibility description, with no live checkout authorization and categorical exclusion of Juss Beautiful Hair physical products and payment accounts.",
@@ -2457,6 +2481,49 @@
       "claims": [
         "`wrangler.worker.toml` must keep only the supported required secret registry as an active Wrangler configuration key; optional feature names must remain in the comment-only optional metadata block and be restored solely by repository validators through `scripts/worker-optional-secret-metadata.mjs`. Malformed metadata fails closed, duplicate names and required/optional overlap remain rejected, and optional names never become boot requirements or public values. Source metadata cannot prove provisioned secrets, provider authorization, or a deployed Worker.",
         "`wrangler.worker.toml` keeps SIGNAL_LOOP_FCR_INGRESS_TOKEN only in comment-only optional feature-secret metadata, owned exclusively by SignalLoop review ingress. It is not a boot requirement or a plain Worker variable; source metadata does not prove provisioning, an accepted draft, or publication authority."
+      ]
+    },
+    {
+      "path": "src/worker/cf-entry.ts",
+      "claims": [
+        "The canonical scheduled entry must surface portfolio-verification enqueue rejections through the same sanitized failure assertion without starting dependent tasks after a failed enqueue.",
+        "src/worker/cf-entry.ts constructs the scheduled-failure receipt store from the actual Worker SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY bindings and injects that store into Express; Worker persistence does not depend on ambient Node process.env population, and source wiring does not prove production migration or deployed route availability."
+      ]
+    },
+    {
+      "path": ".github/workflows/scheduled-failure-classification.yml",
+      "claims": [
+        "The scheduled-failure classifier workflow may request GitHub OIDC only in its dedicated persistence job with contents read and id-token write; it may publish a sanitized classification receipt to FCR without database credentials, blocked evidence classifications still fail closed, and no receipt authorizes retry, merge, deploy, or provider mutation."
+      ]
+    },
+    {
+      "path": "scripts/scheduled-failure-receipt-publish.mjs",
+      "claims": [
+        "The scheduled-failure receipt publisher binds the envelope to exact run ID, run attempt, failed head SHA and classifier SHA, skips unsupported or evidence-missing dispositions, obtains a short-lived GitHub OIDC token for the fixed FCR ingress audience, and never receives database credentials."
+      ]
+    },
+    {
+      "path": "src/security/githubActionsOidc.ts",
+      "claims": [
+        "The reusable GitHub Actions OIDC verifier validates RS256 signature, issuer, audience, repository, ref, optional exact SHA, event name, workflow_ref, freshness and jti before treating a workflow identity as authenticated."
+      ]
+    },
+    {
+      "path": "src/http/routes/scheduledFailureReceipts.ts",
+      "claims": [
+        "The scheduled-failure receipt ingress accepts only the fixed FCR repository contract, exact OIDC-bound classifier SHA, bounded non-success outcomes and known classifier dispositions; unknown fields or authority-shaped payloads fail closed, and accepted receipts grant no mutation, merge or deploy authority."
+      ]
+    },
+    {
+      "path": "src/lib/scheduledFailureReceiptStore.ts",
+      "claims": [
+        "The scheduled-failure receipt store uses the database-owned unique run identity for atomic replay rejection, returns duplicate only when stored content matches exactly, and fails closed on conflicting replay or unavailable storage."
+      ]
+    },
+    {
+      "path": "supabase/migrations/20261130220000_scheduled_failure_receipts.sql",
+      "claims": [
+        "The scheduled_failure_receipts migration keeps browser roles without access, allows service_role SELECT and INSERT only, constrains repository, SHA, outcome and disposition fields, and makes repository plus run_id plus run_attempt plus head_sha the atomic replay key."
       ]
     }
   ]
