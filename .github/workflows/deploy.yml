@@ -276,9 +276,31 @@ jobs:
 
           SUPABASE_DB_URL="$SUPABASE_DB_URL" python3 - <<'PY'
           import os
-          from urllib.parse import urlparse
+          import re
+          from urllib.parse import unquote, urlparse
 
-          parsed = urlparse(os.environ['SUPABASE_DB_URL'])
+          def invalid(message):
+              print(f'::error title=Invalid Supabase database URL::{message}')
+              raise SystemExit(1)
+
+          raw_url = os.environ['SUPABASE_DB_URL']
+          if re.search(r'[\s\x00-\x1f\x7f<>]', raw_url):
+              invalid('Use the actual connection URL with no template placeholders or whitespace.')
+
+          try:
+              parsed = urlparse(raw_url)
+          except ValueError:
+              invalid('Malformed connection URL. Copy the session-pooler URL from Supabase Connect.')
+
+          userinfo, separator, _ = parsed.netloc.rpartition('@')
+          if not separator or not re.fullmatch(r"[A-Za-z0-9._~!$&'()*+,;=:%-]+", userinfo) or re.search(r'%(?![A-Fa-f0-9]{2})', userinfo):
+              invalid('Invalid database login encoding. Percent-encode reserved password characters.')
+          password = unquote(parsed.password or '')
+          if re.fullmatch(r'[<\[].*[>\]]', password):
+              invalid('Replace the password placeholder with the actual database password.')
+          if '#' in raw_url:
+              invalid('Do not include a URL fragment; encode a password # as %23.')
+
           errors = []
 
           if parsed.scheme not in {'postgres', 'postgresql'}:

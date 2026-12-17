@@ -461,3 +461,7 @@ FCR deployment proof uses a dedicated optional read-only Worker credential; it n
 ### SignalLoop review handoff
 
 The SignalLoop review receiver uses a dedicated optional Worker secret, not a plaintext variable or a generic MCP credential. The checked-in registry is not evidence that either runtime has the binding or that the handoff is deployed.
+
+### Database prerequisite before Worker deployment
+
+The production Deploy workflow rejects unresolved Supabase connection placeholders, malformed URL userinfo, and fragments before the pre-deploy migration ledger read. This local preflight does not connect to the database, verify the credential, or authorize a migration. Use the project’s real session-pooler URI on port 5432 with the password URL-encoded; never paste it in a report.

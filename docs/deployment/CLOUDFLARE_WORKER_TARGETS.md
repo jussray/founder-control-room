@@ -418,3 +418,7 @@ The FCR launch tracker can read the active production Worker through the optiona
 ### SignalLoop review handoff
 
 The SignalLoop review ingress binding belongs only to the FCR Worker’s optional feature-secret registry. After both exact releases and their scoped bindings are independently verified, a repeated permitted test handoff must yield one unassigned review draft, not a provider publication.
+
+### Production migration URL preflight
+
+The production Deploy workflow rejects unresolved Supabase connection placeholders, malformed URL userinfo, and fragments before the pre-deploy migration ledger read. This local preflight does not connect to the database, verify the credential, or authorize a migration. Use the project’s real session-pooler URI on port 5432 with the password URL-encoded; never paste it in a report.

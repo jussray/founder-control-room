@@ -62,6 +62,7 @@
     {
       "path": ".github/workflows/deploy.yml",
       "claims": [
+        "On the protected production deploy, .github/workflows/deploy.yml rejects template placeholders, invalid percent escapes, malformed database login characters and URL fragments before Supabase CLI migration listing, without logging the connection URL or consulting the database. This structural check never supplies a deployment receipt.",
         "`.github/workflows/deploy.yml` must run `scripts/verify-worker-binding-types.mjs` before the first Cloudflare Worker mutation, rejecting plaintext credential bindings or unavailable name/type provider evidence while never logging secret values or treating a passing source preflight as live deployment proof.",
         "`.github/workflows/deploy.yml` must extract the JSON secret-name list from the wrangler receipt text before parsing it, because wrangler writes human authentication notices to stdout ahead of the JSON, and the production authority gate fails closed when no JSON list is present in the receipt.",
         "`.github/workflows/deploy.yml` must keep the Python Cloudflare secret-name receipt parsing block correctly indented so GitHub can accept the workflow file; a source-only indentation repair is not proof of successful authorized production dispatch or deployed runtime behavior, which require separate exact-head receipts.",
