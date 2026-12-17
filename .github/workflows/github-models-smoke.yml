@@ -1,0 +1,19 @@
+name: GitHub Models retirement status
+
+on:
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  retired-provider:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Report retired provider without credentials or network calls
+        shell: bash
+        run: |
+          set -euo pipefail
+          printf '%s\n' 'BLOCKED: GITHUB_MODELS_RETIRED' 'GitHub Models retired on 2026-07-30. No live model call was attempted.' >> "$GITHUB_STEP_SUMMARY"
+          echo '::error::GITHUB_MODELS_RETIRED: select a separately approved supported provider'
+          exit 1

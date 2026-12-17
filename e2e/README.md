@@ -161,10 +161,11 @@ npm run test:e2e
 ```
 
 Requires the pre-installed Chromium at `/opt/pw-browsers` (already present
-in this environment) and a writable `e2e/.auth-bridge.json` (gitignored,
-recreated each run) — the file the fake auth client uses to hand its
-in-flight token_hash to the driver process, simulating "click the link in
-your inbox" without a real mailbox.
+in this environment) and a writable OS temporary directory. Each direct browser scenario uses its
+own loopback port and temporary auth bridge. The fake auth client hands its
+test-only token_hash to the driver without a mailbox; the bridge is removed
+when the scenario ends. Set `FCR_BROWSER_PROOFS_SERIAL=1` to run every proof
+serially for diagnostics.
 
 A rare intermittent retry may print `"gateId select got reset by a late
 re-render before submit — retrying the whole fill"` — this app re-renders

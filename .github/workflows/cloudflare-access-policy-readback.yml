@@ -1,0 +1,46 @@
+name: Cloudflare Access policy readback
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  observe:
+    if: github.repository == 'jussray/founder-control-room' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: production
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Verify reviewed main and fixture contract
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          node --test test/access-policy-readback.test.mjs
+      - name: Observe Access configuration with a dedicated read credential
+        shell: bash
+        env:
+          CF_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+          CF_ACCESS_READ_TOKEN: ${{ secrets.FCR_CLOUDFLARE_ACCESS_READ_TOKEN }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          trap 'rm -f "$RUNNER_TEMP/fcr-access-readback-summary.json"' EXIT
+          status=0
+          node scripts/access-policy-readback.mjs > "$RUNNER_TEMP/fcr-access-readback-summary.json" || status=$?
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+          case "$status" in
+            0) echo 'Configuration readback completed; no listed conditions.' ;;
+            1) echo 'Configuration readback completed; policy review required.' ;;
+            *) echo 'Configuration readback blocked.' ;;
+          esac
+          exit "$status"

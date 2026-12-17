@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import type { NextFunction, Response } from 'express';
 import { supabase } from '../../lib/supabaseClient.js';
+import { connectionRowHasRawCredential } from '../../lib/connectionConfigSecrets.js';
 import type { FounderRequest } from './requireFounder.js';
 
 type JsonRecord = Record<string, unknown>;
@@ -65,6 +66,10 @@ function readSurface(pathname: string): ReadSurface | null {
       eventType: 'project_file_read',
       routeTemplate: 'GET /projects/:slug/file',
     },
+    'current-truth': {
+      eventType: 'project_current_truth_read',
+      routeTemplate: 'GET /projects/:slug/current-truth',
+    },
   };
 
   const surface = suffix ? surfaces[suffix] : undefined;
@@ -72,11 +77,11 @@ function readSurface(pathname: string): ReadSurface | null {
 }
 
 function projectIdsFromRegistryBody(body: unknown): string[] | null {
-  const projects = asRecord(body)?.['projects'];
+  const projects = asRecord(body)?.projects;
   if (!Array.isArray(projects)) return null;
 
   const ids = projects
-    .map(project => asRecord(project)?.['id'])
+    .map(project => asRecord(project)?.id)
     .filter((id): id is string => typeof id === 'string' && id.length > 0);
 
   if (projects.length > 0 && ids.length !== projects.length) {
@@ -89,7 +94,7 @@ function projectIdsFromRegistryBody(body: unknown): string[] | null {
 }
 
 function projectIdFromBody(body: unknown): string | null {
-  const id = asRecord(asRecord(body)?.['project'])?.['id'];
+  const id = asRecord(asRecord(body)?.project)?.id;
   return typeof id === 'string' && id.length > 0 ? id : null;
 }
 
@@ -126,6 +131,20 @@ async function projectIdsForRead(
   return [responseProjectId ?? await resolveProjectId(surface.slug)];
 }
 
+/**
+ * Counts returned connection rows whose stored config or secret_ref looks like
+ * raw credential material (e.g. legacy rows written before the write-time
+ * check). Only the count is recorded; paths and values never enter the audit.
+ */
+function credentialShapedConnectionCount(body: unknown): number {
+  const connections = asRecord(body)?.connections;
+  if (!Array.isArray(connections)) return 0;
+  return connections.filter(row => {
+    const record = asRecord(row);
+    return record ? connectionRowHasRawCredential(record) : false;
+  }).length;
+}
+
 async function persistReadAudit(
   req: FounderRequest,
   surface: ReadSurface,
@@ -149,6 +168,9 @@ async function persistReadAudit(
       actor: 'founder',
       founder_user_id: req.founder?.userId ?? null,
       result_project_count: projectIds.length,
+      ...(surface.eventType === 'project_connections_read'
+        ? { credential_shaped_connection_count: credentialShapedConnectionCount(body) }
+        : {}),
     },
   }));
 
@@ -159,10 +181,10 @@ async function persistReadAudit(
 }
 
 /**
- * Delays successful JSON responses from the Project Registry until a sanitized
+ * Delays successful JSON responses from project read surfaces until a sanitized
  * access event has persisted. Error responses and non-GET methods are not
- * rewritten. This is mounted around `projectsRouter` only, after unrelated
- * repository-verification routes.
+ * rewritten. Every recognized project-specific read fails closed when its
+ * audit receipt cannot be written.
  */
 export function requireProjectReadAudit(
   req: FounderRequest,
