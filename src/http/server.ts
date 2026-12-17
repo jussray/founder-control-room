@@ -127,6 +127,17 @@ const rateLimitWebchatMessages = rateLimit({
   legacyHeaders: false,
   message: { ok: false, error: 'Rate limit exceeded.' },
 });
+
+// Keep the observation-only X engagement MCP independently bounded. The
+// general limiter remains in place; this explicit route cap is also visible
+// to static security analysis.
+const rateLimitXEngagementSignalMcp = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
+});
 const webchatHandoffStore = createSupabaseWebchatHandoffStore(webchatSupabase);
 const FCR_REVIEW_PROJECT = {
   repo_provider: 'github',
@@ -342,6 +353,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/mcp/founder-signal-x-engagement',
+    rateLimitXEngagementSignalMcp,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '16kb' }),
     requireFounderSignalReadMcpToken,
