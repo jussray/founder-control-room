@@ -2,6 +2,13 @@ export type PublicRepositoryRequest = (url: string, init: RequestInit) => Promis
 
 const MAX_METADATA_BYTES = 2_000_000;
 
+// Explicit founder-restricted assets remain excluded from public discovery
+// even when repository hosting metadata accidentally exposes them as public.
+const RESTRICTED_EXTERNAL_DISCOVERY = new Set([
+  "jussray/jbh-private",
+  "jussray/sekret-bip-parents",
+]);
+
 /**
  * Public GitHub metadata is the visibility witness. Never send a private or
  * unverified repository identifier to an external search provider.
@@ -12,6 +19,7 @@ export async function verifyPublicRepository(
   request: PublicRepositoryRequest = fetch,
 ): Promise<"public" | "unverified"> {
   if (!/^jussray\/[A-Za-z0-9_.-]+$/i.test(repository) || /\/\.{1,2}$/.test(repository)) return "unverified";
+  if (RESTRICTED_EXTERNAL_DISCOVERY.has(repository.toLowerCase())) return "unverified";
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {
