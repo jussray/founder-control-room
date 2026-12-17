@@ -213,6 +213,10 @@ A required test contributes to merge readiness only when the exact-head workflow
 
 For public crawler and work-directory behavior, `.github/workflows/ci.yml` must keep `e2e/pages-api-recovery.spec.ts` and `e2e/public-work-directory.spec.ts` inside the load-bearing `Playwright e2e` job that feeds `Required Gate`; a green specialized Pages workflow alone cannot satisfy merge-required browser proof or authorize integration.
 
+## Sauce Guard egress proof before merge
+
+A contributor or agent changing public product communications must apply `.agents/skills/sauce-guard/SKILL.md` and preserve Current You's exact-copy publication approval, FCR revalidation, and provider readback. Proposed code changes cannot confer communication authority. For newly introduced logging calls, the existing PR/push CI lane must execute the fail-closed `scripts/verify-sauce-guard-egress.mjs` audit and contract suite; a failed, skipped, or stale-head log check is not permission to bypass, suppress, or merge. Scanner success is changed-line evidence only, not a complete privacy audit, proof of safe historical logs, or a substitute for founder-final merge approval.
+
 
 ## CI lockfile determinism — current exact-head source contract
 
@@ -295,3 +299,8 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 ### Gate 0 exact-base provider authority
 
 Gate 0 in `.github/workflows/ci.yml` is an additional exact-base evidence requirement for pull-request and merge-group Required Gate results. It requires the latest successful manual Cloudflare Worker Git Authority Audit against current `main`, a non-expired matching attempt artifact, and a valid provider-readback receipt. The final gate rechecks live-main identity; the receipt cannot replace native founder authorization, independently required checks, or production proof.
+
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.

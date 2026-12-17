@@ -8,6 +8,10 @@ import type {
   DeterministicReviewWitnessPublication,
   Diff,
   FileEntry,
+  MainReleaseProvenanceObservation,
+  FcrBrowserWitnessObservation,
+  FcrBrowserWitnessKind,
+  RequiredChecksObservation,
   Patch,
   ProjectRepo,
   PullRequestReviewContext,
@@ -34,6 +38,7 @@ export const FOUNDER_CONTROL_ROOM_REQUIRED_NATIVE_APPROVALS = 0;
 const FOUNDER_CONTROL_ROOM_REQUIRED_STATUS_CHECKS = [
   "Required Gate",
   "Verify test-ledger contract",
+  "verify-pair-contract",
 ] as const;
 
 function isFounderControlRoomRepository(repositoryIdentifier: string | undefined): boolean {
@@ -178,6 +183,21 @@ class LazyRepositoryProvider implements RepositoryProvider {
 
   async getRef(projectId: string, ref: string): Promise<RepositoryRef> {
     return (await this.delegate()).getRef(projectId, ref);
+  }
+
+  async readFcrRequiredChecks(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null> {
+    const provider = await this.delegate();
+    return provider.readFcrRequiredChecks?.(projectId, commitSha) ?? null;
+  }
+
+  async readFcrBrowserWitness(projectId: string, commitSha: string, kind?: FcrBrowserWitnessKind): Promise<FcrBrowserWitnessObservation | null> {
+    const provider = await this.delegate();
+    return provider.readFcrBrowserWitness?.(projectId, commitSha, kind) ?? null;
+  }
+
+  async readMainReleaseProvenance(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null> {
+    const provider = await this.delegate();
+    return provider.readMainReleaseProvenance?.(projectId, commitSha) ?? null;
   }
 
   async listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]> {
