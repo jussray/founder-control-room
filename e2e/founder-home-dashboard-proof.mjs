@@ -116,6 +116,8 @@ function startServer(mode) {
         ? json(res, 401, { success: false, error: 'No founder session' })
         : json(res, 200, { success: true, data: { founder: { email: FOUNDER_EMAIL } } });
     }
+    // These founder fixtures do not have a separate member session.
+    if (path === '/auth/member/me') return json(res, 401, { success: false, error: { code: 'UNAUTHENTICATED' } });
     if (mode === 'signed-out' && path.startsWith('/auth/')) return json(res, 401, { error: 'unauthenticated' });
 
     if (req.method === 'POST' && path === '/promptos/command-intake') {
@@ -262,7 +264,14 @@ async function withPage(browser, viewport, fn) {
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     if (/shell-state$/.test(msg.location()?.url ?? '')) { networkDiagnostics.push(msg.location().url); return; }
-    consoleErrors.push(`${msg.text()} @ ${msg.location()?.url ?? ''}`);
+    const url = msg.location()?.url ?? '';
+    if (url && new URL(url).origin === new URL(page.url()).origin
+      && new URL(url).pathname === '/auth/member/me'
+      && /^Failed to load resource: the server responded with a status of 401\b/.test(msg.text())) {
+      networkDiagnostics.push(url);
+      return;
+    }
+    consoleErrors.push(`${msg.text()} @ ${url}`);
   });
   try {
     await fn(page);

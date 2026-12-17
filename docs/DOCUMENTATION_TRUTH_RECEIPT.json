@@ -62,6 +62,7 @@
     {
       "path": ".github/workflows/deploy.yml",
       "claims": [
+        "The protected .github/workflows/deploy.yml must run the synthetic Supabase URL regression step without the database secret; only the separate structural validation step receives the connection URL before the migration ledger read. Known URL-encoded template passwords and raw fragment markers are rejected without logging the value or proving database connectivity.",
         "`.github/workflows/deploy.yml` must run `scripts/verify-worker-binding-types.mjs` before the first Cloudflare Worker mutation, rejecting plaintext credential bindings or unavailable name/type provider evidence while never logging secret values or treating a passing source preflight as live deployment proof.",
         "`.github/workflows/deploy.yml` must extract the JSON secret-name list from the wrangler receipt text before parsing it, because wrangler writes human authentication notices to stdout ahead of the JSON, and the production authority gate fails closed when no JSON list is present in the receipt.",
         "`.github/workflows/deploy.yml` must keep the Python Cloudflare secret-name receipt parsing block correctly indented so GitHub can accept the workflow file; a source-only indentation repair is not proof of successful authorized production dispatch or deployed runtime behavior, which require separate exact-head receipts.",
@@ -598,7 +599,8 @@
         "`src/providers/GitHubProvider.ts` must observe draft or closed PR identity through `observePullRequest` without writing its internal FCR merge-review context, while `getPullRequestReviewContext` continues to reject draft and closed PRs before review or integration authority.",
         "`src/providers/GitHubProvider.ts` must snapshot an existing FCR review ruleset before two-membrane reconciliation, preserve required-linear-history, code-quality, and Copilot-review rules with their parameters unchanged, intentionally remove legacy pre-merge `required_deployments` because production release authority is exact-current-main/post-merge, reject unknown unowned rule types before provider mutation, and independently read back the preserved rules after update; bypass repair must never weaken unrelated live security controls.",
         "`src/providers/GitHubProvider.ts` must reject a staged mission patch whose optional expectedHeadSha disagrees with the independently resolved branch head before creating Git objects, retain a non-force ref update and withhold protected-main integration until separate exact-head independent review and founder-final gates.",
-        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name."
+        "`src/providers/GitHubProvider.ts` must verify an immutable 40-character base commit before creating a repair sandbox ref at that exact SHA, rather than interpreting the approved commit as a mutable branch name.",
+        "`src/providers/GitHubProvider.ts` must retain the returned strict-freshness ruleset identity and original error cause when post-write readback rejects, without claiming verification or proceeding to review mutation; create and update regression tests cover this fail-closed path."
       ]
     },
     {
@@ -790,7 +792,9 @@
       "path": "src/providers/providerFactory.ts",
       "claims": [
         "`src/providers/providerFactory.ts` must delegate `observePullRequest` only through the repository-scoped provider, reject unsupported read-only observation without fallback credentials, and never populate or bypass the strict FCR merge-review context.",
-        "`src/providers/providerFactory.ts` must require zero additional native approving reviews for active canonical FCR main governance, reject caller-supplied drift from the founder-only approval phase, and preserve `Required Gate`, `Verify test-ledger contract`, pull-request enforcement, and other provider authority boundaries. The founder's authenticated GitHub Auto-merge selection is the native merge instruction, not a formal GitHub `APPROVED` review event or a separate FCR in-app founder-final receipt."
+        "`src/providers/providerFactory.ts` must require zero additional native approving reviews for active canonical FCR main governance, reject caller-supplied drift from the founder-only approval phase, and preserve `Required Gate`, `Verify test-ledger contract`, pull-request enforcement, and other provider authority boundaries. The founder's authenticated GitHub Auto-merge selection is the native merge instruction, not a formal GitHub `APPROVED` review event or a separate FCR in-app founder-final receipt.",
+        "FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.",
+        "`src/providers/providerFactory.ts` must reject an active canonical FCR main ruleset that omits `verify-pair-contract` even when `Required Gate` and `Verify test-ledger contract` are present; the founder-only native approval count remains unchanged and source validation cannot prove live ruleset enforcement."
       ]
     },
     {
@@ -955,7 +959,8 @@
     {
       "path": "scripts/audit-github-governance-preflight.mjs",
       "claims": [
-        "`scripts/audit-github-governance-preflight.mjs` must use founder-only native approval count zero and must not block READY merely because no outside human reviewer is available. It must keep collaborator eligibility observational and preserve independent deterministic proof and all other exact ruleset security floors."
+        "`scripts/audit-github-governance-preflight.mjs` must use founder-only native approval count zero and must not block READY merely because no outside human reviewer is available. It must keep collaborator eligibility observational and preserve independent deterministic proof and all other exact ruleset security floors.",
+        "FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence."
       ]
     },
     {
@@ -972,7 +977,8 @@
       "claims": [
         "`docs/FOUNDER_MERGE_AUTHORITY.md` must describe founder-selected native Auto-merge as the founder's GitHub merge instruction without an extra native approving reviewer, while retaining separate deterministic independent review and authenticated founder-final authority for AI-initiated in-app merges.",
         "`docs/FOUNDER_MERGE_AUTHORITY.md` must require exact-head executed-test evidence for required Vitest coverage and must keep discovery, queued/skipped provider state, mergeability, and successful source validation separate from passing execution and founder-final merge authority.",
-        "`docs/FOUNDER_MERGE_AUTHORITY.md` must document the StoryEngine peer freshness gate at the FCR integration sink, including canonical refs/heads/main, full-SHA equality, fail-closed mismatch behavior, and post-lookup base/head revalidation."
+        "`docs/FOUNDER_MERGE_AUTHORITY.md` must document the StoryEngine peer freshness gate at the FCR integration sink, including canonical refs/heads/main, full-SHA equality, fail-closed mismatch behavior, and post-lookup base/head revalidation.",
+        "FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence."
       ]
     },
     {
@@ -2432,6 +2438,18 @@
       ]
     },
     {
+      "path": "src/providers/__tests__/providerFactory.rulesetGovernance.test.ts",
+      "claims": [
+        "Regression coverage must retain the required pair-contract check alongside the existing required checks without changing native approval authority or claiming live provider ruleset enforcement."
+      ]
+    },
+    {
+      "path": "scripts/audit-github-governance-preflight.node-test.mjs",
+      "claims": [
+        "Regression coverage must retain the required pair-contract check alongside the existing required checks without changing native approval authority or claiming live provider ruleset enforcement."
+      ]
+    },
+    {
       "path": "src/lib/__tests__/trustedReviewWitnessCommand.contract.test.ts",
       "claims": [
         "Trusted-review witness command tests must assert exact-live-main compare ancestry gates without weakening founder identity, independent review, or exact-candidate restrictions."
@@ -2530,6 +2548,13 @@
       "path": "supabase/migrations/20261130220000_scheduled_failure_receipts.sql",
       "claims": [
         "The scheduled_failure_receipts migration keeps browser roles without access, allows service_role SELECT and INSERT only, constrains repository, SHA, outcome and disposition fields, and makes repository plus run_id plus run_attempt plus head_sha the atomic replay key."
+      ]
+    }
+  ,
+    {
+      "path": "src/lib/github/__tests__/fcrRulesetPartialFailure.test.ts",
+      "claims": [
+        "Tests must prove the exact-candidate ruleset receipt is returned to the caller and that it remains bound to the requested repository, branch, ref, base, actor, and candidate authority."
       ]
     }
   ]
