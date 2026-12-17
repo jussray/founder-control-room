@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { supabase } from "../../lib/supabaseClient.js";
 import { requireFounder } from "../middleware/requireFounder.js";
+import { buildExternalUseSummary } from "../../external-use/summary.js";
 
 export const externalUseRouter = Router();
 
@@ -56,29 +57,15 @@ externalUseRouter.get("/discoveries", requireFounder, async (req: Request, res: 
 
 externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Response) => {
   try {
-    const { data, error } = await supabase
+    const { data, error, count } = await supabase
       .from("external_code_use_discoveries")
-      .select("source,classification,first_seen_at,last_seen_at")
+      .select("source,classification,last_seen_at", { count: "exact" })
+      .order("last_seen_at", { ascending: false })
       .limit(5_000);
-    if (error) throw new Error("external_use_summary_failed");
-
-    const byClassification: Record<string, number> = {};
-    const bySource: Record<string, number> = {};
-    let newestSeenAt: string | null = null;
-    for (const row of (data ?? []) as Array<Record<string, unknown>>) {
-      const classification = String(row.classification);
-      const source = String(row.source);
-      byClassification[classification] = (byClassification[classification] ?? 0) + 1;
-      bySource[source] = (bySource[source] ?? 0) + 1;
-      const lastSeenAt = String(row.last_seen_at ?? "");
-      if (lastSeenAt && (!newestSeenAt || lastSeenAt > newestSeenAt)) newestSeenAt = lastSeenAt;
-    }
+    if (error || !Array.isArray(data)) throw new Error("external_use_summary_failed");
 
     return res.json({
-      total: data?.length ?? 0,
-      byClassification,
-      bySource,
-      newestSeenAt,
+      ...buildExternalUseSummary(data, count),
       digestRecipient: "sekretbip@gmail.com",
       cadence: "hourly",
     });

@@ -1,7 +1,9 @@
 import {readFile} from 'node:fs/promises';
+import {operatorContractFailures} from './verify-ai-skills.mjs';
 
 const files = {
   portfolio: await readFile(new URL('../skills/portfolio-control-plane/SKILL.md', import.meta.url), 'utf8'),
+  bottleneckFinder: await readFile(new URL('../skills/portfolio-bottleneck-finder/SKILL.md', import.meta.url), 'utf8'),
   sales: await readFile(new URL('../skills/sales/SKILL.md', import.meta.url), 'utf8'),
   devil: await readFile(new URL('../skills/devil/SKILL.md', import.meta.url), 'utf8'),
   typescriptAudit: await readFile(new URL('../skills/typescript-audit/SKILL.md', import.meta.url), 'utf8'),
@@ -26,6 +28,8 @@ const files = {
 };
 
 const failures = [];
+const operator = await readFile(new URL('../.agents/skills/founder-control-room-operator/SKILL.md', import.meta.url), 'utf8');
+failures.push(...operatorContractFailures(operator, files.agents));
 const requireText = (label, source, expected) => {
   if (!source.includes(expected)) failures.push(`${label}: missing ${JSON.stringify(expected)}`);
 };
@@ -37,6 +41,42 @@ for (const field of [
   'scope: founder-control-room',
   'review_cadence: quarterly',
 ]) requireText('portfolio metadata', files.portfolio, field);
+
+for (const field of [
+  'name: portfolio-bottleneck-finder',
+  'version: 1.0.0',
+  'status: active',
+  'scope: portfolio',
+]) requireText('portfolio bottleneck finder metadata', files.bottleneckFinder, field);
+
+for (const phrase of [
+  '/portfolio-bottleneck-finder [optional: specific repo or "all"]',
+  '**VERIFIED**',
+  '**INFERRED**',
+  '**UNKNOWN**',
+  '**BLOCKED**',
+  'VERIFIED_BOTTLENECK',
+  'INFERRED_BOTTLENECK',
+  'UNKNOWN_BOTTLENECK',
+  'EXTERNAL_BLOCKER',
+  'NO_TECHNICAL_BOTTLENECK',
+  'TRUTHMODE + CONFESS',
+  'ULTRATHINK + GODMODE ATTACK',
+  'GOALFIX bottleneck framing',
+  'REDTEAM TWIN',
+  'LINDYMODE TWIN',
+  'L99 systems pass',
+  'OODA loop',
+  'HORMOZI leverage',
+  '80/20 analysis',
+  '5W1H',
+  'Bill Gates pass',
+  'Elon Musk pass',
+  'Skipped-check rule',
+  'Never make the ledger green by filtering out a load-bearing failure',
+  'Prefer an existing open repair branch or PR',
+  'This skill defines the analysis contract only',
+]) requireText('portfolio bottleneck finder invariant', files.bottleneckFinder, phrase);
 
 for (const heading of [
   '## Who', '## What', '## When', '## Where', '## Why', '## How',
@@ -197,6 +237,7 @@ for (const phrase of [
 ]) requireText('ChatGPT Zapier bridge invariant', files.chatgptZapierBridge, phrase);
 
 requireText('AGENTS portfolio entry', files.agents, 'skills/portfolio-control-plane/SKILL.md');
+requireText('AGENTS bottleneck finder entry', files.agents, 'skills/portfolio-bottleneck-finder/SKILL.md');
 requireText('AGENTS sales entry', files.agents, 'skills/sales/SKILL.md');
 requireText('AGENTS devil entry', files.agents, 'skills/devil/SKILL.md');
 requireText('AGENTS TypeScript audit entry', files.agents, 'skills/typescript-audit/SKILL.md');
