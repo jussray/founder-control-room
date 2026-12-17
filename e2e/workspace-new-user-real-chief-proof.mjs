@@ -15,7 +15,7 @@ const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const CHIEF_EXPECTED_SHA = process.env.CHIEF_EXPECTED_SHA || '4534fc784e7dd4a84a0e4e766bd43279f9a8c159';
 const EXPECTED_HEAD_SHA = process.env.EXPECTED_HEAD_SHA || null;
 const CHIEF_CANDIDATE_URLS = [
-  process.env.CHIEF_AI_BASE_URL || 'https://a38745f4-chief-ai.mcgill-raylene.workers.dev',
+  process.env.CHIEF_AI_BASE_URL || 'https://chief-ai.mcgill-raylene.workers.dev',
   process.env.CHIEF_BRANCH_PREVIEW_URL || 'https://fix-merge-intent-current-base-2fd4fda-chief-ai.mcgill-raylene.workers.dev',
 ].filter((value, index, values) => value && values.indexOf(value) === index);
 const CHIEF_ACCESS_CLIENT_ID = (

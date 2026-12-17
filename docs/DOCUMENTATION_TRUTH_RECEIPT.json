@@ -18,7 +18,8 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
+        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge.",
+        "`public/_worker.js` must serve verified private documents with Cache-Control private/no-store, X-Robots-Tag noindex/nofollow and Referrer-Policy no-referrer, and must verify role sessions through the FCR_API service binding when present or the canonical API origin fallback with exact service-identity checking when absent; a missing binding alone must never strand private entry as unavailable, and malformed identity evidence fails closed."
       ]
     },
     {
@@ -102,7 +103,8 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
+        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge.",
+        "`public/_worker.js` must serve verified private documents with Cache-Control private/no-store, X-Robots-Tag noindex/nofollow and Referrer-Policy no-referrer, and must verify role sessions through the FCR_API service binding when present or the canonical API origin fallback with exact service-identity checking when absent; a missing binding alone must never strand private entry as unavailable, and malformed identity evidence fails closed."
       ]
     },
     {
@@ -326,7 +328,7 @@
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
         "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `7827ac639065ababb5db6c08b5579729f627ee7b`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` — and must fail closed when any observed blob differs."
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs \u2014 `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` \u2014 and must fail closed when any observed blob differs."
       ]
     },
     {
@@ -850,7 +852,7 @@
     {
       "path": "scripts/verify-worker-var-secret-collisions.mjs",
       "claims": [
-        "`scripts/verify-worker-var-secret-collisions.mjs`: The collision verifier must compare names only — top-level [vars] names against the [secrets].required/optional registries and against a supplied `wrangler secret list` receipt — exit non-zero naming every collision, fail closed on an unparseable receipt or config, and never read, print or change a value. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health."
+        "`scripts/verify-worker-var-secret-collisions.mjs`: The collision verifier must compare names only \u2014 top-level [vars] names against the [secrets].required/optional registries and against a supplied `wrangler secret list` receipt \u2014 exit non-zero naming every collision, fail closed on an unparseable receipt or config, and never read, print or change a value. It does not prove credential validity, which value the runtime would use, a deploy, or runtime health."
       ]
     },
     {
@@ -1197,7 +1199,7 @@
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
         "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `7827ac639065ababb5db6c08b5579729f627ee7b`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` — and must fail closed when any observed blob differs."
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs \u2014 `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` \u2014 and must fail closed when any observed blob differs."
       ]
     },
     {
@@ -1376,7 +1378,7 @@
       "path": "src/founder-os-lab/projectAdapters.ts",
       "claims": [
         "`src/founder-os-lab/projectAdapters.ts` must bind the Truth Weaver preview adapter to audited Truth Weaver main `7827ac639065ababb5db6c08b5579729f627ee7b`; the adapter never executes, and a preview route requires the truth-weaver slug to resolve to one active canonical portfolio project.",
-        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs — `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` — and must fail closed when any observed blob differs."
+        "`src/founder-os-lab/projectAdapters.ts` must pin exactly four Truth Weaver contract blobs \u2014 `AGENTS_FOUNDER_INTELLIGENCE.md` `6ea8d49ec2923f87f0a4d47f3f85916f5f8b4435`, `src/lib/notice-analyzer.server.ts` `01a314cffc923f42fdf6f2a48083bd1532f2add3`, `src/lib/notice-offers.ts` `3d300d28c8bcaa45285dba9dc5cd76feb6931bbd`, `src/lib/commerce/report-catalog.ts` `42e503d3a1a02724359980ed7447ca2249a55a60` \u2014 and must fail closed when any observed blob differs."
       ]
     },
     {
@@ -1802,7 +1804,8 @@
     {
       "path": "public/_worker.js",
       "claims": [
-        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge."
+        "`public/_worker.js` must explicitly allow the registered `/mcp/portfolio/truth-compass` bridge alongside the other `PORTFOLIO_MCP_BRIDGE_PROJECTS` routes while continuing to fail closed for unknown `/mcp/portfolio/*` descendants; wildcard portfolio forwarding is forbidden and the registry-derived proxy regression test must cover every registered bridge.",
+        "`public/_worker.js` must serve verified private documents with Cache-Control private/no-store, X-Robots-Tag noindex/nofollow and Referrer-Policy no-referrer, and must verify role sessions through the FCR_API service binding when present or the canonical API origin fallback with exact service-identity checking when absent; a missing binding alone must never strand private entry as unavailable, and malformed identity evidence fails closed."
       ]
     },
     {
@@ -2280,7 +2283,7 @@
       "path": "src/lib/introductoryPaidMonth.ts",
       "claims": [
         "`src/lib/introductoryPaidMonth.ts` must reject unverified product, payer or Stripe identities, prevent cross-brand or JBH account donation, and never authorize a live charge, checkout, recurring billing or merchant mutation.",
-        "The policy must deny Se’kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
+        "The policy must deny Se\u2019kret Bip, Bip Jr and Parent Bridge identities even if guardian consent is asserted."
       ]
     },
     {

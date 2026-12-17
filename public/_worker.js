@@ -429,14 +429,16 @@ async function privatePageGate(request, env, role) {
   if (url.origin === 'https://www.foundercontrolroom.org') {
     return redirect('https://foundercontrolroom.org' + url.pathname + url.search);
   }
-  if (!env?.FCR_API || typeof env.FCR_API.fetch !== 'function') return degradedResponse(request, 'API_SERVICE_BINDING_UNAVAILABLE');
   const endpoint = { founder: '/auth/me', member: '/auth/member/me', workspace: '/workspace/me' }[role];
   const headers = new Headers({ Accept: 'application/json' });
   const cookie = request.headers.get('cookie');
   if (cookie) headers.set('cookie', cookie);
   try {
     const probe = new Request(new URL(endpoint, url.origin), { headers });
-    const response = await env.FCR_API.fetch(createApiRequest(probe));
+    const apiRequest = createApiRequest(probe);
+    const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+      ? await env.FCR_API.fetch(apiRequest)
+      : await fetch(apiRequest);
     const failure = upstreamFailureCode(response);
     if (failure) return degradedResponse(request, failure);
     if (response.status === 401 || response.status === 403) return redirect('/welcome');
@@ -470,6 +472,7 @@ function privateDocumentResponse(response) {
   const result = new Response(response.body, response);
   result.headers.set('Cache-Control', 'private, no-store');
   result.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  result.headers.set('Referrer-Policy', 'no-referrer');
   return result;
 }
 
@@ -581,7 +584,6 @@ export default {
           && !(await hasFounderSession(request, env))) {
         return privateSurfaceDenied(request);
       }
-      return env.ASSETS.fetch(request);
       const response = await env.ASSETS.fetch(request);
       return pageRole ? privateDocumentResponse(response) : response;
     }

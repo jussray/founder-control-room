@@ -53,7 +53,7 @@ type FetchLike = typeof fetch;
 
 const HASH = /^[0-9a-f]{64}$/;
 const MAX_RESPONSE_BYTES = 64 * 1024;
-const TRUSTED_CHIEF_ACCESS_HOST = /^(?:[0-9a-f]{8}-)?chief-ai\.mcgill-raylene\.workers\.dev$/i;
+const TRUSTED_CHIEF_ACCESS_HOST = /^chief-ai\.mcgill-raylene\.workers\.dev$/i;
 
 function isRecord(value: unknown): value is JsonRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -102,12 +102,10 @@ function chiefBaseUrl(env: NodeJS.ProcessEnv): URL {
 function chiefAccessHeaders(env: NodeJS.ProcessEnv, baseUrl: URL): Record<string, string> {
   const clientId = (
     env.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID
-    ?? env.CLOUDFLARE_ACCESS_CLIENT_ID
     ?? ''
   ).trim();
   const clientSecret = (
     env.CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET
-    ?? env.CLOUDFLARE_ACCESS_CLIENT_SECRET
     ?? ''
   ).trim();
 

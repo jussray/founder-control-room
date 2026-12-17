@@ -121,7 +121,7 @@ describe('requestChiefControlRoomRecommendation', () => {
 
     await requestChiefControlRoomRecommendation(input(), {
       env: {
-        CHIEF_AI_BASE_URL: 'https://a38745f4-chief-ai.mcgill-raylene.workers.dev',
+        CHIEF_AI_BASE_URL: 'https://chief-ai.mcgill-raylene.workers.dev',
         CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID: clientId,
         CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: clientSecret,
       },
@@ -136,6 +136,19 @@ describe('requestChiefControlRoomRecommendation', () => {
     });
   });
 
+  it('never sends Chief Access credentials to a preview deployment host', async () => {
+    const fetchImpl = fetchResponse(chiefPayload());
+    await expect(requestChiefControlRoomRecommendation(input(), {
+      env: {
+        CHIEF_AI_BASE_URL: 'https://a38745f4-chief-ai.mcgill-raylene.workers.dev',
+        CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID: 'client-id',
+        CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: 'client-secret',
+      },
+      fetchImpl,
+    })).rejects.toThrow('only be sent to the trusted Chief workers.dev host');
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
   it('fails closed before network access when the Chief Access credential pair is partial', async () => {
     const fetchImpl = fetchResponse(chiefPayload());
     const secret = 'must-never-appear-in-an-error';
@@ -144,7 +157,7 @@ describe('requestChiefControlRoomRecommendation', () => {
     try {
       await requestChiefControlRoomRecommendation(input(), {
         env: {
-          CHIEF_AI_BASE_URL: 'https://a38745f4-chief-ai.mcgill-raylene.workers.dev',
+          CHIEF_AI_BASE_URL: 'https://chief-ai.mcgill-raylene.workers.dev',
           CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: secret,
         },
         fetchImpl,
