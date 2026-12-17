@@ -1346,6 +1346,7 @@ The existing scheduled-failure classifier now has a source-only durable receipt 
 
 The PostgreSQL primary key `(repository, run_id, run_attempt, head_sha)` owns replay deduplication. An exact replay is returned as `duplicate`; the same identity with changed classified content is a conflict and fails closed. Browser roles have no table access. The source migration, endpoint, and tests do not establish that production Supabase has applied the migration, that the deployed Worker includes the route, or that a live scheduled workflow has persisted a receipt. Those remain separate runtime gates.
 
-### Supabase migration connection preflight
 
-The production Deploy workflow rejects unresolved Supabase connection placeholders, malformed URL userinfo, and fragments before the pre-deploy migration ledger read. This local preflight does not connect to the database, verify the credential, or authorize a migration. Use the project’s real session-pooler URI on port 5432 with the password URL-encoded; never paste it in a report.
+### Production Supabase connection preflight
+
+The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
