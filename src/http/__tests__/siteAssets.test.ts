@@ -55,9 +55,23 @@ describe('Founder Control Room Cloudflare topology', () => {
     const member = read('public/member/index.html');
     for (const section of ['discover', 'learn', 'messages', 'community']) {
       expect(member).toContain(`id="${section}"`);
-      expect(member).toContain(`href="#${section}"`);
     }
     expect(read('public/control-room/app.js')).toContain('data-founder-app-nav');
+    // One app shell everywhere (Facebook model): same shell on homepage,
+    // member app, and founder app; role surfaces appear alongside the
+    // shared Discover/Learn/Messages/Community, never one-or-other.
+    const shell = read('public/assets/app-shell.js');
+    for (const page of [landing, member, app]) {
+      expect(page).toContain('data-app-shell');
+      expect(page).toContain('/assets/app-shell.js');
+      expect(page).toContain('/assets/app-shell.css');
+    }
+    for (const key of ['discover', 'learn', 'messages', 'community', 'profile', 'founder']) {
+      expect(shell).toContain(`'${key}'`);
+    }
+    expect(shell).toContain("probe('/auth/member/me')");
+    expect(shell).toContain("probe('/auth/me')");
+    expect(shell).toContain('founder+member');
     // CSP remains strict: no inline script tags, including JSON-LD.
     expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
     expect(landing).toContain('<link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />');

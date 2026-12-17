@@ -310,6 +310,7 @@
     @media (max-width: 480px) { .auth-modal { padding: 1.3rem 1.1rem 1.2rem; border-radius: 1.1rem; } }
   </style>
   <link rel="stylesheet" href="/cinematic-direction.css" />
+  <link rel="stylesheet" href="/assets/app-shell.css" />
 </head>
 <body data-fcr-entry="public" data-fcr-visual="approved-mockup-v3" itemscope itemtype="https://schema.org/WebPage" itemid="https://www.foundercontrolroom.org/">
   <meta itemprop="url" content="https://www.foundercontrolroom.org/" />
@@ -343,14 +344,11 @@
           </svg>
         </a>
       </nav>
-      <nav class="navlinks" aria-label="Founder sections" data-founder-nav>
-        <a href="/welcome" data-auth-open="signin">Founder sign in</a>
-        <a href="/work.html">Public work</a>
-      </nav>
     </header>
+    <div data-app-shell></div>
 
     <main>
-    <p class="notes" data-dual-views>Two in-app views, side by side: the User View is for public accounts, the Founder View is for the founder. Neither replaces the other.</p>
+    <p class="notes" data-dual-views>One app for everyone: Discover, Learn, Messages, and Community live here together. Your account adds your profile; the founder account adds founder surfaces alongside — same app, role-based.</p>
 
     <!-- USER VIEW -->
     <section id="view-user" class="view frame" aria-label="User View for public accounts" data-view-panel="user">
@@ -492,6 +490,7 @@
     </div>
   </div>
 
+  <script src="/assets/app-shell.js" defer></script>
   <script src="/assets/front-door-auth.js" defer></script>
   <script src="/assets/member-chatgpt-entry.js" defer></script>
 </body>
