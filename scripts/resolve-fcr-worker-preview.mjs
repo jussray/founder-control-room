@@ -197,14 +197,14 @@ async function main() {
   if (process.env.GITHUB_ENV) {
     await writeFile(process.env.GITHUB_ENV, `FCR_FEDERATED_RELAY_BASE_URL=${result.previewOrigin}\n`, { flag: 'a' });
   } else {
-    process.stdout.write(`${result.previewOrigin}\n`);
+    console.log('FCR_WORKER_PREVIEW_RESOLVED');
   }
 }
 
 const invokedPath = process.argv[1] ? pathToFileURL(resolve(process.argv[1])).href : '';
 if (invokedPath && import.meta.url === invokedPath) {
   main().catch((error) => {
-    console.error(error instanceof Error ? error.message : String(error));
+    console.error('FCR_WORKER_PREVIEW_RESOLUTION_FAILED');
     process.exitCode = 1;
   });
 }

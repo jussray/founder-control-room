@@ -298,4 +298,4 @@ const proof = {
   authority: { executionAuthorized: false, authorityTransferred: false, approvalCarriedForward: false },
 };
 await writeFile('federated-agent-roundtrip-v31.json', `${JSON.stringify(proof, null, 2)}\n`);
-console.log(JSON.stringify(proof, null, 2));
+console.log('FEDERATED_AGENT_ROUNDTRIP_V31_VERIFIED');
