@@ -16,7 +16,7 @@ const [manifestSource, headers, buildScript] = await Promise.all([
 ]);
 
 const manifest = JSON.parse(manifestSource);
-const peerOrigin = 'https://sekret-bip-audit.p9s5nbwqyt.chatgpt.site';
+const peerOrigin = 'https://sekret-bip-audit.jussco.chatgpt.site';
 
 assert.equal(manifest.schemaVersion, '1.1.0');
 assert.equal(manifest.bridgeId, 'sekret-bip-founder-control-room');

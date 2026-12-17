@@ -13,6 +13,7 @@ import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
 import { handleActionCostReceiptIngest } from './routes/actionCostReceipts.js';
+import { createScheduledFailureReceiptIngestHandler } from './routes/scheduledFailureReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
 import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
@@ -52,6 +53,7 @@ import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js
 import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
+import { createSignalLoopHandoffIngressHandler } from './routes/signalloopHandoffIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
@@ -99,6 +101,7 @@ import { requireFounderSignalEngineMcpToken } from './middleware/founderSignalEn
 import { requireFounderSignalReadMcpToken } from './middleware/founderSignalReadMcpAuth.js';
 import { requireFounderSignalEngineReviewOnly } from './middleware/founderSignalEngineWriteGate.js';
 import type { ChiefAiEvidenceServiceBinding } from '../worker/handler.js';
+import type { ScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SUPABASE_PROJECT_REF = /^[a-z0-9]{20}$/;
@@ -110,12 +113,30 @@ const rateLimitJiraWorkAutomationIngress = rateLimit({
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded.' },
 });
+const rateLimitScheduledFailureReceiptIngress = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { accepted: false, error: 'rate_limit_exceeded' },
+});
 const rateLimitWebchatMessages = rateLimit({
   windowMs: 60 * 1_000,
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: { ok: false, error: 'Rate limit exceeded.' },
+});
+
+// Keep the observation-only X engagement MCP independently bounded. The
+// general limiter remains in place; this explicit route cap is also visible
+// to static security analysis.
+const rateLimitXEngagementSignalMcp = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
 });
 const webchatHandoffStore = createSupabaseWebchatHandoffStore(webchatSupabase);
 const FCR_REVIEW_PROJECT = {
@@ -178,9 +199,16 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
+  /** Explicit server-owned persistence adapter for scheduled-failure evidence. */
+  scheduledFailureReceiptStore?: ScheduledFailureReceiptStore;
+  /** Dedicated server-only credential for review-only SignalLoop intake. */
+  signalLoopHandoffIngressToken?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
+  const scheduledFailureReceiptIngest = createScheduledFailureReceiptIngestHandler({
+    store: options.scheduledFailureReceiptStore,
+  });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -222,6 +250,13 @@ export function createServer(options: CreateServerOptions = {}) {
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '32kb' }),
     handleBuildEventReceiptIngest,
+  );
+  app.post(
+    '/ingest/scheduled-failure-receipts',
+    rateLimitScheduledFailureReceiptIngress,
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '8kb' }),
+    scheduledFailureReceiptIngest,
   );
   app.post(
     '/ingest/jusspay-receipts',
@@ -270,6 +305,12 @@ export function createServer(options: CreateServerOptions = {}) {
     handleFounderSignalReviewEmailIngest,
   );
   app.post(
+    '/ingest/signalloop-handoffs',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '16kb' }),
+    createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
+  );
+  app.post(
     '/ingest/jira-work-automation',
     rateLimitJiraWorkAutomationIngress,
     express.raw({ type: 'application/json', limit: '16kb' }),
@@ -312,6 +353,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/mcp/founder-signal-x-engagement',
+    rateLimitXEngagementSignalMcp,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '16kb' }),
     requireFounderSignalReadMcpToken,
