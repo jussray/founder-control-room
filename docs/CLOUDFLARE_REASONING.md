@@ -1,5 +1,9 @@
 # Cloudflare Reasoning Contract
 
+## December 13, 2026 — optional-secret registry schema (PR #858 candidate)
+
+The candidate `wrangler.worker.toml` retains the active `[secrets].required` configuration and moves optional feature names into a comment-only `# optional = [` metadata block. Wrangler must not receive an unsupported active optional key. Repository validators restore that block with `scripts/worker-optional-secret-metadata.mjs` for name-only registry and collision checks; malformed, duplicate or overlapping entries remain fail-closed. Earlier references below to `[secrets].optional` describe the logical repository metadata, not an active Wrangler key in this candidate. Optional feature names remain server-held, never public variables or boot requirements. This source change does not prove credential provisioning, provider authentication, a successful release, or runtime activation; existing founder approval and independent provider/runtime gates remain required.
+
 ## December 4, 2026 — dedicated project-read secrets are source desired state
 
 The production Worker registry now names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN` as optional secrets for dedicated read-only MCP bridges. This separation prevents a project bridge from inheriting the broader `FCR_REMOTE_MCP_READ_TOKEN` authority. A name in `wrangler.worker.toml` proves only reviewed source desired state; it does not establish Cloudflare secret presence, provider acceptance, live bridge reachability, or production runtime use.
@@ -447,3 +451,7 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 ### FCR active Worker proof
 
 FCR deployment proof uses a dedicated optional read-only Worker credential; it never uses the Git Builds audit credential or a deployment write token. Read access must include the production custom domain, the Worker deployment list and the active version detail. A provider denial or an untagged version remains unverified and cannot clear Gate 0.
+
+### SignalLoop review handoff
+
+The SignalLoop review receiver uses a dedicated optional Worker secret, not a plaintext variable or a generic MCP credential. The checked-in registry is not evidence that either runtime has the binding or that the handoff is deployed.
