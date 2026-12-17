@@ -29,7 +29,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -63,8 +63,17 @@ process.once('exit', () => rmSync(bridgeDirectory, { recursive: true, force: tru
 // root is real; only its GitHub-facing branch/commit history is faked, same as
 // the "demo-project" repo above.
 const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
-const REPO_WORKSPACE_ROOT = dirname(REPO_ROOT);
 const REAL_REPO_HEAD_SHA = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim().toLowerCase();
+const isolatedTerminalRoot = E2E_SCENARIO === 'guarded-terminal' && basename(REPO_ROOT) !== 'founder-control-room'
+  ? mkdtempSync(join(tmpdir(), 'fcr-e2e-terminal-')) : null;
+const REPO_WORKSPACE_ROOT = isolatedTerminalRoot ?? dirname(REPO_ROOT);
+if (isolatedTerminalRoot) {
+  // Keep a real, confined Git checkout even when the harness folder has a custom name.
+  process.once('exit', () => rmSync(isolatedTerminalRoot, { recursive: true, force: true }));
+  const checkout = join(isolatedTerminalRoot, 'founder-control-room');
+  execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', REPO_ROOT, checkout]);
+  execFileSync('git', ['checkout', '--quiet', '--detach', REAL_REPO_HEAD_SHA], { cwd: checkout });
+}
 
 let failures = 0;
 function assert(condition, message) {
