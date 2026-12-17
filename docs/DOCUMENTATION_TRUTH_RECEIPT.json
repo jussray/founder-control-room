@@ -13,7 +13,8 @@
     "capability-authority",
     "founder-permission-authority",
     "external-surface-authority",
-    "economic-intelligence"
+    "economic-intelligence",
+    "founder-ui-auth-boundary"
   ],
   "changes": [
     {
@@ -2678,6 +2679,24 @@
       "path": ".github/workflows/external-site-snapshot.yml",
       "claims": [
         "The manual snapshot workflow must keep explicit per-run opt-in and public-target validation, preserve independent run-tagged dispatches, and publish only when an attempted capture produced a report; a failed capture remains failed and canceled runs do not publish."
+      ]
+    },
+    {
+      "path": "README.md",
+      "claims": [
+        "`README.md` must describe the founder-stack launch dock as an authenticated-shell presentation boundary: signed-out/session-expired source state keeps it closed, hidden, and aria-hidden; authenticated shell state reveals the existing dock; browser/runtime proof remains separate from source implementation."
+      ]
+    },
+    {
+      "path": "public/control-room/stack-router.js",
+      "claims": [
+        "`public/control-room/stack-router.js` must derive founder-stack launch-dock visibility only from the existing rendered authenticated `.shell` inside `#root`, close/hide/aria-hide the dock whenever that shell is absent, reveal the same dock when the shell is present, and avoid creating a parallel browser authentication authority."
+      ]
+    },
+    {
+      "path": "e2e/conveyor-readiness-proof.mjs",
+      "claims": [
+        "`e2e/conveyor-readiness-proof.mjs` must exercise signed-out hidden \u2192 authenticated visible/readiness behavior \u2192 signed-out hidden again in the focused mobile Control Room flow, preserve opaque HttpOnly-cookie authority, and fail on signed-out mobile horizontal overflow instead of treating source attributes alone as browser proof."
       ]
     }
   ]
