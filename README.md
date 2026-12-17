@@ -704,6 +704,8 @@ change operational truth
 -> re-observe provider/runtime facts after integration before reusing present-tense claims
 ```
 
+Economic Intelligence execution truth is part of this truth-sensitive surface. Changes under `src/economic-intelligence/` or `src/http/routes/economicIntelligence.ts` can change the receipts, provenance, freshness, gate state, or decision framing future operators use for civic and financing work, so they must refresh this README and a current path-bound Documentation Truth receipt. Historical snapshots include only receipts observed on or before the requested UTC date; a receipt remains current through its stated validity date. A green source or browser test still cannot manufacture City, lender, property, funding, hiring, merge, deploy, or provider authority.
+
 When a newer fingerprint contradicts an older present-tense statement, replace or classify the stale statement instead of leaving competing “current” truths.
 
 Documentation Truth proves documentation coverage/materiality. It does not independently prove provider configuration, deployment, browser behavior, security review, publication, or human outcome.
@@ -1310,6 +1312,9 @@ Run the read-only Cloudflare Worker Git Authority Audit from `main`. Leave `expe
 ## Provider-backed Friend runtime (PR #776 source candidate)
 The deterministic Friend Intake remains under `/friend-intake` with separate default-off feature and persistence flags. The Friend runtime is a distinct founder-authenticated `/mirror/friend-intake` route with its own contract and page `/control-room/friend.html`. The shared deterministic first-slice validator is not relaxed. Provider-backed inference must have a verified interactive founder session, explicitly enabled provider, installed server-only credential and atomic bounded budget reservation; absent any gate, it fails closed. This proposed source integration sets `FRIEND_MODELS_ENABLED=false` and both request/daily budgets to zero. No paid model call, credential access, production schema apply, merge or deployment is authorized. Schema preview must run the actual SQL and check RLS; source publication is not live evidence.
 
+## Delegated agent authority policy candidate (PR #797)
+
+Codex Chat and Claude have a declared, bounded capability *class* for FCR merge/deploy eligibility under `src/authority/delegatedAgentAuthority.ts` and `security/delegated-agent-authority.json`. This source is intentionally **policy-only**: it does not authenticate either principal, approve a particular PR, authorize any GitHub or Cloudflare mutation, or establish outcome proof. Every actual operation still requires a current independent reviewer, authenticated server-side principal, fresh founder decision bound to exact action/target/repository/base/head, provider-readback preflight, durable idempotency reservation and verified outcome. Database migration, secret, identity/RLS, billing, publication and destructive actions remain outside the delegation. Editing delegated authority source is a Documentation Truth-sensitive capability-authority change; a green test is not authority.
 ### Exact FCR release evidence and mobile provider preflight
 
 FCR readiness must independently observe the canonical main revision, its active GitHub required-check rules and matching exact-commit check runs from the assigned GitHub App, and the exact main-push release-provenance workflow attempt. Missing, ambiguous, skipped or incomplete evidence is not a successful release. The provider delegates these read-only observations through the registered repository; it does not grant merge or deployment authority. The trusted-main mobile readiness workflow installs the declared mobile package dependencies before read-only EAS project validation, clearing the Expo robot token during installation. The existing native source and bundle checks remain required. Installing dependencies and resolving configuration alone do not prove provider access, store readiness or a production deployment.
@@ -1360,3 +1365,7 @@ The PostgreSQL primary key `(repository, run_id, run_attempt, head_sha)` owns re
 ### Production Supabase connection preflight
 
 The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
+
+## URLFIX candidate proof annex — source only
+
+URLFIX 1.0.0 remains canonical. `skills/urlfix/CANDIDATE_V0_2.md` preserves the older tuple-bound proof contract and review-only merge handoff. Candidate CI executes synthetic browser and verifier checks. Live Se’kret Bip observation is separately requested with an explicit expected source SHA; it produces only fixed-code, redacted observations, never raw browser traces, screenshots, cookies, bodies or URLs. Redirects, unsupported destinations and runtime drift block observation; no live proof promotion, merge or production mutation follows from this candidate. DNS preflight is not a network-level DNS rebinding guarantee.
