@@ -1357,3 +1357,7 @@ The PostgreSQL primary key `(repository, run_id, run_attempt, head_sha)` owns re
 ### Production Supabase connection preflight
 
 The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
+
+## URLFIX candidate proof annex — source only
+
+URLFIX 1.0.0 remains canonical. `skills/urlfix/CANDIDATE_V0_2.md` preserves the older tuple-bound proof contract and review-only merge handoff. Candidate CI executes synthetic browser and verifier checks. Live Se’kret Bip observation is separately requested with an explicit expected source SHA; it produces only fixed-code, redacted observations, never raw browser traces, screenshots, cookies, bodies or URLs. Redirects, unsupported destinations and runtime drift block observation; no live proof promotion, merge or production mutation follows from this candidate. DNS preflight is not a network-level DNS rebinding guarantee.

@@ -961,3 +961,7 @@ Historical Lovable identifiers and source commits remain unverified provider can
 ### Trusted-review command: PR #808 exact-main ancestry reconciliation
 
 Source-level guard requires the candidate head to descend from provider-resolved current `main`: GitHub compare `behind_by` must be zero and `merge_base_commit.sha` must equal the exact live-main SHA. Historical PR base snapshots are not authority. This source change is not a production witness, check pass, merge approval, or deployment.
+
+## URLFIX candidate proof annex — source only
+
+URLFIX 1.0.0 remains canonical. `skills/urlfix/CANDIDATE_V0_2.md` preserves the older tuple-bound proof contract and review-only merge handoff. Candidate CI executes synthetic browser and verifier checks. Live Se’kret Bip observation is separately requested with an explicit expected source SHA; it produces only fixed-code, redacted observations, never raw browser traces, screenshots, cookies, bodies or URLs. Redirects, unsupported destinations and runtime drift block observation; no live proof promotion, merge or production mutation follows from this candidate. DNS preflight is not a network-level DNS rebinding guarantee.
