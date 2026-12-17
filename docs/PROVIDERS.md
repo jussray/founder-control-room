@@ -152,6 +152,11 @@ The production browser identity signal uses the existing manual exact-main produ
 
 The critical-journeys check is separate from the public exact-version witness. Its protected manual workflow tests real synthetic founder/member sessions, reloads, a pre-seeded member project and logout on one exact production revision. The tracker reads only the run and job identity, not session or account data.
 
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.
+
 ### Async GitHub merge contract — bounded candidate (#857)
 
-The isolated helper sends the exact approved head, explicitly prohibits repository-rule bypass, validates pending request identity and native-rule options, and distinguishes queue acceptance from a terminal merged SHA. It is not mounted in the production provider. Existing exact-base review, native branch protection, founder approval and direct-base stack scope remain mandatory. An exact-head parameter does not atomically bind the reviewed base; the provider route must independently establish safe base/stack reconciliation before activation. No existing ruleset, repair workflow or native integration behavior is changed. Previous proposed wiring remains in the branch history for review.
+The isolated helper sends `merge_method` as the final JSON body key, uses only canonical same-repository branch-name URL encoding, rejects unmerged 200 responses, and preserves bounded status/retry evidence. It is not wired into a provider, route, deployment, or merge-authorization path.
