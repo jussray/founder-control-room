@@ -156,3 +156,7 @@ The critical-journeys check is separate from the public exact-version witness. I
 
 FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
 The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.
+
+### Async GitHub merge contract — bounded candidate (#857)
+
+The isolated helper sends `merge_method` as the final JSON body key, uses only canonical same-repository branch-name URL encoding, rejects unmerged 200 responses, and preserves bounded status/retry evidence. It is not wired into a provider, route, deployment, or merge-authorization path.
