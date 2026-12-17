@@ -456,12 +456,17 @@ export default {
       return env.ASSETS.fetch(request);
     }
 
-    if (!env?.FCR_API || typeof env.FCR_API.fetch !== 'function') {
-      return degradedResponse(request, 'API_SERVICE_BINDING_UNAVAILABLE');
-    }
-
     try {
-      const response = await env.FCR_API.fetch(createApiRequest(request));
+      // The FCR_API service binding is the preferred private path. When a
+      // Pages deployment (e.g. a preview) has no binding configured, fall
+      // back to the canonical API origin instead of stranding every dynamic
+      // route as unavailable. The response must still
+      // carry the exact service identity header below, so a wrong or
+      // intercepted upstream fails closed exactly as the binding path does.
+      const apiRequest = createApiRequest(request);
+      const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+        ? await env.FCR_API.fetch(apiRequest)
+        : await fetch(apiRequest);
       const failureCode = upstreamFailureCode(response);
       return failureCode ? degradedResponse(request, failureCode) : response;
     } catch {

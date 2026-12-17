@@ -44,7 +44,20 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(landing).not.toContain('aria-label="Founder metrics"');
     expect(read('public/control-room/five-screen-shell.js')).toContain('data-private-messages');
     expect(read('public/control-room/five-screen-shell.js')).toContain('/dashboard/signalloop-review-inbox');
-    expect(landing).toContain('<script src="/fcr-public-tabs.js" defer></script>');
+    expect(landing).not.toContain('/fcr-public-tabs.js');
+    // Both views are in-app surfaces shown together, never a one-or-other toggle:
+    // User View belongs to public accounts, Founder View to the founder.
+    expect(landing).toContain('data-dual-views');
+    expect(landing).toContain('data-view-panel="user"');
+    expect(landing).toContain('data-view-panel="founder"');
+    expect(landing).not.toContain('role="tablist" aria-label="Choose a view"');
+    expect(landing).toContain('href="/member/#messages"');
+    const member = read('public/member/index.html');
+    for (const section of ['discover', 'learn', 'messages', 'community']) {
+      expect(member).toContain(`id="${section}"`);
+      expect(member).toContain(`href="#${section}"`);
+    }
+    expect(read('public/control-room/app.js')).toContain('data-founder-app-nav');
     // CSP remains strict: no inline script tags, including JSON-LD.
     expect(landing).not.toMatch(/<script\b(?![^>]*\bsrc=)/i);
     expect(landing).toContain('<link rel="alternate" type="application/ld+json" href="https://www.foundercontrolroom.org/site-identity.json" />');
@@ -54,9 +67,7 @@ describe('Founder Control Room Cloudflare topology', () => {
     };
     expect(graph['@context']).toBe('https://schema.org');
     expect(graph['@graph'].map(item => item['@type'])).toEqual(['Organization', 'WebSite']);
-    const tabController = read('public/fcr-public-tabs.js');
-    expect(tabController).toContain("addEventListener('keydown'");
-    expect(tabController).toContain("addEventListener('hashchange'");
+
     expect(read('public/_headers')).toContain("script-src 'self'");
     expect(landing).not.toContain('data-fcr-visual="founder-os-v2"');
     expect(landing).toContain('Back Founders');
@@ -163,9 +174,10 @@ describe('Founder Control Room Cloudflare topology', () => {
     expect(proxy).toContain('return env.ASSETS.fetch(request)');
     expect(proxy).toContain("headers.set('x-forwarded-host', sourceUrl.host)");
     expect(proxy).toContain("redirect: 'manual'");
-    expect(proxy).toContain("typeof env.FCR_API.fetch !== 'function'");
-    expect(proxy).toContain("API_SERVICE_BINDING_UNAVAILABLE");
-    expect(proxy).toContain('const response = await env.FCR_API.fetch(createApiRequest(request))');
+    expect(proxy).toContain("typeof env.FCR_API.fetch === 'function'");
+    expect(proxy).not.toContain("API_SERVICE_BINDING_UNAVAILABLE");
+    expect(proxy).toContain('await env.FCR_API.fetch(apiRequest)');
+    expect(proxy).toContain('await fetch(apiRequest)');
     expect(proxy).toContain('const failureCode = upstreamFailureCode(response)');
     expect(proxy).toContain('API_SERVICE_IDENTITY_MISMATCH');
     expect(proxy).toContain('return failureCode ? degradedResponse(request, failureCode) : response');

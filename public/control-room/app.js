@@ -286,6 +286,13 @@ function renderShell() {
         <nav class="tabs" aria-label="Control Room sections">
           ${TABS.map(([id, label, glyph]) => `<button type="button" data-tab="${id}" class="${state.tab === id ? 'active' : ''}"><span class="tab-glyph" aria-hidden="true">${glyph}</span><span>${label}</span></button>`).join('')}
         </nav>
+        <div class="side-section" data-founder-app-nav>
+          <small>In-app</small>
+          <a class="side-link" href="/work.html">Discover</a>
+          <a class="side-link" href="/control-room/capabilities.html">Learn</a>
+          <a class="side-link" href="/control-room/?tab=home#private-messages-title">Messages</a>
+          <a class="side-link" href="/control-room/plugin-center.html">Community</a>
+        </div>
         <div class="side-section">
           <small>Surfaces</small>
           ${SURFACE_LINKS.map(([label, href]) => `<a class="side-link" href="${href}">${label}</a>`).join('')}

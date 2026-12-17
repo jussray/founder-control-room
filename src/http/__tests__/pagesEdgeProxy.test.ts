@@ -471,28 +471,47 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(forwarded?.headers.get('x-founder-control-room-edge')).toBe('cloudflare-pages');
   });
 
-  it('fails closed when the FCR_API service binding is unavailable', async () => {
+  it('falls back to the canonical API origin when the FCR_API binding is unavailable', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    const originFetch = vi.fn(async (_request: Request) => identifiedResponse('{"ok":true}', {
+      headers: { 'content-type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', originFetch);
+    try {
+      const response = await handler.fetch(
+        new Request('https://foundercontrolroom.org/health', {
+          headers: { accept: 'application/json' },
+        }),
+        { ASSETS: { fetch: assetFetch } },
+      );
+      expect(response.status).toBe(200);
+      expect(originFetch).toHaveBeenCalledOnce();
+      expect(originFetch.mock.calls[0]?.[0]?.url).toBe('https://api.foundercontrolroom.org/health');
+      await expect(response.json()).resolves.toMatchObject({ ok: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
-    const response = await handler.fetch(
-      new Request('https://foundercontrolroom.org/health', {
-        headers: { accept: 'application/json' },
-      }),
-      { ASSETS: { fetch: assetFetch } },
-    );
-
-    expect(response.status).toBe(503);
-    expect(response.headers.get('retry-after')).toBe('120');
-    expect(response.headers.get('x-founder-control-room-degraded')).toBe(
-      'API_SERVICE_BINDING_UNAVAILABLE',
-    );
-    await expect(response.json()).resolves.toMatchObject({
-      ok: false,
-      code: 'API_SERVICE_BINDING_UNAVAILABLE',
-      requestOutcome: 'unknown',
-      safeToRetry: true,
-    });
+  it('still fails closed when the binding-less fallback answers with the wrong identity', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    vi.stubGlobal('fetch', vi.fn(async (_request: Request) => new Response('Hello world', { status: 200 })));
+    try {
+      const response = await handler.fetch(
+        new Request('https://foundercontrolroom.org/health', {
+          headers: { accept: 'application/json' },
+        }),
+        { ASSETS: { fetch: assetFetch } },
+      );
+      expect(response.status).toBe(503);
+      expect(response.headers.get('x-founder-control-room-degraded')).toBe(
+        'API_SERVICE_IDENTITY_MISMATCH',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('rejects a false 200 response from the wrong API service', async () => {
