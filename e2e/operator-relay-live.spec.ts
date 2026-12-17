@@ -63,6 +63,7 @@ test.describe('FCR live operator relay proof', () => {
     const readIdentity = async (origin: string, phase: string) => {
       const nonce = `${Date.now()}-${testInfo.retry}-${phase}`;
       const response = await request.get(`${origin}/version?relay_witness=${nonce}`, {
+        maxRedirects: 0,
         headers: { 'cache-control': 'no-cache', pragma: 'no-cache' },
       });
       expect(response.status()).toBe(200);
@@ -76,11 +77,16 @@ test.describe('FCR live operator relay proof', () => {
     await readIdentity(deployUrl, 'direct-before');
     await readIdentity(publicUrl, 'public-before');
 
+    const expectedPublicOrigin = new URL(publicUrl).origin;
     const navigation = await page.goto(`${publicUrl}/`, { waitUntil: 'domcontentloaded' });
+    expect(new URL(page.url()).origin).toBe(expectedPublicOrigin);
     expect(navigation?.status()).toBe(200);
     await expect(page.locator('body')).toContainText('Founder Control Room');
 
-    const relay = await page.evaluate(async ({ token, target, protocol }) => {
+    const relay = await page.evaluate(async ({ token, target, protocol, expectedOrigin }) => {
+      if (window.location.origin !== expectedOrigin) {
+        throw new Error('Relay witness browser origin changed before authorization.');
+      }
       const id = `live-brain-${Date.now()}`;
       const body = {
         jsonrpc: '2.0',
@@ -103,6 +109,7 @@ test.describe('FCR live operator relay proof', () => {
       };
       const response = await fetch('/mcp', {
         method: 'POST',
+        redirect: 'error',
         headers: {
           Authorization: `Bearer ${token}`,
           'Content-Type': 'application/json',
@@ -114,7 +121,7 @@ test.describe('FCR live operator relay proof', () => {
         body: JSON.stringify(body),
       });
       return { status: response.status, body: await response.json() };
-    }, { token: oauthToken, target: targetOperator, protocol: PROTOCOL_VERSION });
+    }, { token: oauthToken, target: targetOperator, protocol: PROTOCOL_VERSION, expectedOrigin: expectedPublicOrigin });
 
     expect(relay.status).toBe(200);
     const envelope = relay.body as RelayEnvelope;

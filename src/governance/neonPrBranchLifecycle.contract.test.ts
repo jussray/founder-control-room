@@ -33,6 +33,63 @@ describe('Neon pull-request branch lifecycle contract', () => {
     expect(workflow).toContain('Re-running migration preview contract on exact candidate: $PREVIEW_CONTRACT');
   });
 
+  it('classifies a known merged head as superseded without granting database proof', () => {
+    const start = workflow.indexOf('          if ! git merge-base --is-ancestor "$live_base_sha" "$EXPECTED_HEAD_SHA"; then');
+    const end = workflow.indexOf('          mapfile -t CHANGED_FILES', start);
+    const guard = workflow.slice(start, end);
+    const directory = mkdtempSync(join(tmpdir(), 'fcr-neon-superseded-'));
+    const head = 'a'.repeat(40);
+    const base = 'b'.repeat(40);
+    const merge = 'c'.repeat(40);
+    const exact = {
+      number: 1346, state: 'closed', merged: true, merge_commit_sha: merge,
+      head: { sha: head, repo: { full_name: 'jussray/founder-control-room' } },
+      base: { ref: 'main', repo: { full_name: 'jussray/founder-control-room' } },
+    };
+    const cases = [
+      { label: 'landed exact head', proof: exact, linked: true, api: true, expected: 0 },
+      { label: 'open PR', proof: { ...exact, state: 'open', merged: false }, expected: 1 },
+      { label: 'head moved', proof: { ...exact, head: { ...exact.head, sha: 'd'.repeat(40) } }, expected: 1 },
+      { label: 'not merged', proof: { ...exact, merged: false }, expected: 1 },
+      { label: 'retargeted', proof: { ...exact, base: { ...exact.base, ref: 'other' } }, expected: 1 },
+      { label: 'wrong repository', proof: { ...exact, head: { ...exact.head, repo: { full_name: 'other/repo' } } }, expected: 1 },
+      { label: 'merge not on live base', proof: exact, linked: false, api: true, expected: 1 },
+      { label: 'GitHub unavailable', proof: exact, linked: true, api: false, expected: 1 },
+    ];
+    try {
+      for (const fixture of cases) {
+        const output = join(directory, 'outputs');
+        const summary = join(directory, 'summary');
+        writeFileSync(output, '');
+        writeFileSync(summary, '');
+        const setup = [
+          'set -euo pipefail',
+          'live_base_sha=' + base,
+          'git(){ [[ "$3" = "$MERGE_SHA" && "$4" = "$live_base_sha" && "$LINKED" = true ]]; }',
+          'curl(){ [[ "$API_OK" = true ]] && printf "%s" "$FIXTURE"; }',
+        ].join('\n');
+        const result = spawnSync('bash', ['-c', setup + '\n' + guard], {
+          cwd: directory, encoding: 'utf8', env: {
+            ...process.env, EXPECTED_HEAD_SHA: head, BASE_REF: 'main',
+            GITHUB_REPOSITORY: 'jussray/founder-control-room', GITHUB_API_URL: 'https://api.github.com',
+            PR_NUMBER: '1346', GH_TOKEN: 'test-only', GITHUB_OUTPUT: output, GITHUB_STEP_SUMMARY: summary,
+            MERGE_SHA: merge, LINKED: String(fixture.linked ?? true),
+            API_OK: String(fixture.api ?? true), FIXTURE: JSON.stringify(fixture.proof),
+          },
+        });
+        expect(result.status, fixture.label + ': ' + result.stdout + result.stderr).toBe(fixture.expected);
+        expect(readFileSync(output, 'utf8'), fixture.label).toBe(fixture.expected === 0 ? 'scope_status=SUPERSEDED_MERGED_PR\n' : '');
+        if (fixture.expected === 0) {
+          expect(readFileSync(summary, 'utf8')).toContain('No preview was created or verified');
+        } else {
+          expect(result.stdout).toContain('Stale PR ancestry');
+        }
+      }
+    } finally {
+      rmSync(directory, { recursive: true, force: true });
+    }
+  });
+
   it('requires canonical Supabase proof and gates Neon only on explicit provider preview scope', () => {
     expect(workflow).toContain('name: Create Neon Branch');
     expect(workflow).toContain('pull-requests: read');
