@@ -95,6 +95,14 @@ try {
 
   console.log('\n[capital-2] Real founder sign-in');
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // Cloudflare Pages serves these source assets in production; mirror that boundary in the API fixture.
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css']]) {
+    await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
+      status: 200,
+      contentType,
+      body: readFileSync(join(REPO_ROOT, 'public/assets', asset), 'utf8'),
+    }));
+  }
   const jsErrors = [];
   page.on('pageerror', (error) => jsErrors.push(String(error)));
   page.on('console', (message) => {
