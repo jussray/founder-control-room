@@ -25,7 +25,7 @@ export async function proveOAuthWindow({service,anon,scope,ledgerKeyId,ledgerPub
   assert.equal(process.env.GITHUB_ACTIONS,'true');
   assert.equal(process.env.RUNNER_ENVIRONMENT,'github-hosted');
   assert.equal(process.env.GITHUB_REPOSITORY,'jussray/founder-control-room');
-  assert.equal(process.env.GITHUB_REF,'refs/heads/feat/awareness-phase1-signed-ledger-20261205');
+  assert.ok(['refs/heads/main','refs/heads/feat/awareness-phase1-signed-ledger-20261205'].includes(process.env.GITHUB_REF),'witness ref must be main or the Phase 1 candidate branch');
   assert.equal(process.env.FCR_AWARENESS_ISOLATED,'true');
   assert.deepEqual(scope,{project:'founder-control-room',repository:'jussray/founder-control-room',environment:'awareness-test'});
   const admin=createClient(ORIGIN,service,opts), user=createClient(ORIGIN,anon,opts);
