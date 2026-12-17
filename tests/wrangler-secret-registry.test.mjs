@@ -51,6 +51,35 @@ test('fails closed when either registry block is missing or malformed', () => {
   );
 });
 
+test('comment-only feature secret metadata is Wrangler-safe and remains enforced', () => {
+  const source = [
+    '[secrets]',
+    'required = ["BOOT_REQUIRED"]',
+    '# optional = [',
+    '#   "REMOTE_READ_TOKEN",',
+    '#   # Description is not a secret name.',
+    '# ]',
+    '',
+    '[triggers]',
+    'crons = ["* * * * *"]',
+  ].join('\n');
+  const registry = parseWranglerSecretRegistry(source);
+  assert.deepEqual(registry.required, ['BOOT_REQUIRED']);
+  assert.deepEqual(registry.optional, ['REMOTE_READ_TOKEN']);
+  assert.doesNotMatch(source.split('\n').filter((line) => !/^\s*#/.test(line)).join('\n'), /^\s*optional\s*=/m);
+});
+
+test('malformed comment-only optional registry fails closed', () => {
+  assert.throws(
+    () => parseWranglerSecretRegistry('[secrets]\nrequired = ["BOOT_REQUIRED"]\n# optional = [\n#   "X",\n'),
+    /unterminated commented optional secret registry/,
+  );
+  assert.throws(
+    () => parseWranglerSecretRegistry('[secrets]\nrequired = ["BOOT_REQUIRED"]\n# optional = [\n  "X",\n# ]'),
+    /non-comment entry in optional secret metadata/,
+  );
+});
+
 test('keeps the legacy remote MCP static token optional in the real Worker registry', () => {
   const wrangler = readFileSync(new URL('../wrangler.worker.toml', import.meta.url), 'utf8');
   const registry = parseWranglerSecretRegistry(wrangler);

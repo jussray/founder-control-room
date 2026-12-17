@@ -125,12 +125,15 @@ async function provePublicFrontDoor(label, viewport) {
   for (const [kind, expectedHref] of [
     ['story', '/juss-rayy/'],
     ['missions', '/work.html'],
-    ['learn', '/control-room/founder-shell.html'],
+    ['learn', '/welcome'],
   ]) {
     const cardLink = page.locator(`a[data-public-card-link="${kind}"]`);
     if (await cardLink.count() !== 1 || !(await cardLink.isVisible()) || await cardLink.getAttribute('href') !== expectedHref) {
       throw new Error(`${label}: public ${kind} card lost its real route to ${expectedHref}`);
     }
+  }
+  if (await page.locator('a[data-public-card-link="learn"]').getAttribute('data-auth-open') !== 'signin') {
+    throw new Error(label + ': Learn card must require the explicit sign-in entry');
   }
   if (await page.locator('#community a').count() !== 0) {
     throw new Error(`${label}: community preview must not advertise a not-yet-live destination`);
@@ -190,16 +193,21 @@ async function provePublicFrontDoor(label, viewport) {
   }
 
 
-  for (const section of ['projects', 'proof', 'automations', 'community-f']) {
+  // Legacy founder hashes may select the public preview, but must never
+  // resurrect private operational cards or bypass the authenticated entry.
+  for (const section of ['founder', 'dashboard', 'projects', 'proof', 'automations', 'community-f']) {
     await page.goto(BASE_URL + '/#' + section, { waitUntil: 'networkidle' });
     await page.reload({ waitUntil: 'networkidle' });
-    if (!(await founderPanel.isVisible()) || !(await page.locator('#' + section).isVisible())) {
-      throw new Error(label + ': founder deep link must survive reload: #' + section);
+    if (!(await founderPanel.isVisible()) || (await userPanel.isVisible())) {
+      throw new Error(label + ': founder preview must survive reload: #' + section);
     }
-  }
-  await page.goto(BASE_URL + '/#community-f', { waitUntil: 'networkidle' });
-  if ((await page.locator('#community-f h3').innerText()) !== 'Founder Community') {
-    throw new Error(label + ': founder Community link must target a real community section');
+    if (await founderPanel.locator('.stats, .fgrid, #projects, #proof, #automations, #community-f, [data-private-messages]').count()) {
+      throw new Error(label + ': private operational cards leaked through legacy hash: #' + section);
+    }
+    const entry = founderPanel.locator('a.owner-cta');
+    if (await entry.count() !== 1 || !(await entry.isVisible()) || await entry.getAttribute('href') !== '/welcome' || await entry.getAttribute('data-auth-open') !== 'signin') {
+      throw new Error(label + ': legacy founder hash must retain the authenticated entry: #' + section);
+    }
   }
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.locator('a.logo').click();

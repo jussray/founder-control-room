@@ -1,5 +1,9 @@
 # Cloudflare Deployment Targets
 
+## December 13, 2026 — optional-secret registry schema (PR #858 candidate)
+
+The candidate `wrangler.worker.toml` retains the active `[secrets].required` configuration and moves optional feature names into a comment-only `# optional = [` metadata block. Wrangler must not receive an unsupported active optional key. Repository validators restore that block with `scripts/worker-optional-secret-metadata.mjs` for name-only registry and collision checks; malformed, duplicate or overlapping entries remain fail-closed. Earlier references below to `[secrets].optional` describe the logical repository metadata, not an active Wrangler key in this candidate. Optional feature names remain server-held, never public variables or boot requirements. This source change does not prove credential provisioning, provider authentication, a successful release, or runtime activation; existing founder approval and independent provider/runtime gates remain required.
+
 ## December 4, 2026 — Worker secret isolation for project MCP reads
 
 For the `founder-control-room` Worker, `wrangler.worker.toml` now declares optional dedicated secret names `FCR_TRUTH_COMPASS_READ_TOKEN` and `FCR_SOLCONTINUITY_READ_TOKEN`. They are read-only project bridge credentials and must remain isolated from the portfolio-wide MCP token. This source target declaration does not prove either binding exists in Cloudflare, that a deployment carried it, or that a live peer accepted it; release proof still requires provider secret-name readback plus exact-runtime evidence.
@@ -377,6 +381,12 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](../OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
 
+### Whop commerce ingress
+
+The canonical `founder-control-room` API Worker is the only intended runtime target for the Whop commerce witness route `POST /webhooks/whop/fcr/payments-succeeded`. The provider signing value is held as the Worker secret `FCR_WHOP_WEBHOOK_SECRET`; it is not a Pages variable, browser secret, GitHub Actions substitute, or product-wide credential.
+
+Repository declaration, route mounting, and exact-head CI are source/configuration evidence only. Production activation additionally requires provider-side Whop webhook registration, observed Worker secret-name presence, the additive external-commerce migration, at least one valid signed delivery/readback, and separate browser/runtime evidence for any checkout-return claim. No Whop provider state may be inferred from source configuration alone.
+
 The Deploy and Worker Reconcile authority gates run the focused proof-access tests and an unauthenticated, read-only preflight against the fixed canonical API `/health`, API `/version`, and public Pages `/version` endpoints. Explicit HTTP 401/403, redirects, and HTTP 200 without the canonical service identity stop promotion before mutation; transport failures and other response codes are `UNVERIFIED`, not runtime proof, and retain the existing approved recovery path. No credentials are forwarded, redirects followed, or response bodies retained. Mandatory post-deploy exact-SHA, health, identity, disabled-grant and approval checks remain unchanged. A preflight result is not deployment authority or proof that a historical 403 has been resolved.
 
 ## Founder Proof Audit and public information routes — source candidate
@@ -404,3 +414,12 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 ### FCR active Worker proof
 
 The FCR launch tracker can read the active production Worker through the optional server-only `FCR_WORKER_DEPLOYMENT_READ_TOKEN`. Scope it to read the canonical account and Worker verification endpoints only; do not reuse the Builds or release-deploy token. Keep public API and browser verification separate. Missing access leaves this tracker signal unknown; it is not a deployment prerequisite or authority.
+
+### SignalLoop review handoff
+
+The SignalLoop review ingress binding belongs only to the FCR Worker’s optional feature-secret registry. After both exact releases and their scoped bindings are independently verified, a repeated permitted test handoff must yield one unassigned review draft, not a provider publication.
+
+
+### Production Supabase connection preflight
+
+The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
