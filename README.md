@@ -1106,6 +1106,8 @@ The cookie writer scan now recognizes `Response.append('Set-Cookie', …)` in ad
 
 ## Buffer CLI operator preflight
 
+See the [SignalLoop and Buffer handoff boundary](docs/founder-signal-engine/buffer-cli-signal-loop-integration.md).
+
 FCR retains independent, governed social publishing through its existing provider adapters. The official Buffer CLI is available for read-only operator diagnostics:
 
 ```bash
