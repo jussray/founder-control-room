@@ -302,3 +302,65 @@ test('a transient error with exhausted quota is not retried',async()=>{
   await assert.rejects(githubGet('/repos/test/repo','fixture',{rateState,sleep:async()=>{},fetchImpl:async()=>{calls++;return new Response('fixture',{status:502,headers:{'x-ratelimit-remaining':'0'}});}}),{code:'BLOCKED_PROVIDER_RATE_LIMIT'});
   assert.equal(calls,1);
 });
+
+
+test('blocked read preserves provider timing without retries', async () => {
+  let calls = 0;
+  const rateState = {};
+  await assert.rejects(githubGet('/repos/test/repo', 'fixture', {
+    rateState,
+    fetchImpl: async () => {
+      calls++;
+      return new Response('fixture', { status: 403, headers: {
+        'x-ratelimit-remaining': '0', 'x-ratelimit-reset': '1800000000', 'retry-after': '30',
+      } });
+    },
+  }), { code: 'BLOCKED_PROVIDER_RATE_LIMIT' });
+  assert.equal(calls, 1);
+  assert.equal(rateState.resetEpochSeconds, 1800000000);
+  assert.equal(rateState.retryAfterSeconds, 30);
+});
+
+import { mkdtempSync, mkdirSync, writeFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
+
+test('interrupted audit writes a fail-closed receipt with completed observations and next checkpoint', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'fcr-audit-'));
+  try {
+    mkdirSync(join(cwd, 'docs'));
+    const old = 'a'.repeat(40), head = 'b'.repeat(40), base = 'c'.repeat(40);
+    writeFileSync(join(cwd, 'docs/ci-historical-accountability.md'),
+      '# Historical CI accountability — PR #945\n\nBase-bound: ' + String.fromCharCode(96) + base + String.fromCharCode(96) + '\n');
+    const fixture = join(cwd, 'fixture.mjs');
+    const responses = [
+      { base: { sha: base }, head: { sha: head } },
+      [{ sha: old }, { sha: head }],
+      { workflow_runs: [{ id: 42, name: 'CI', head_sha: old, status: 'completed', conclusion: 'failure' }] },
+    ];
+    writeFileSync(fixture, 'const responses = ' + JSON.stringify(responses) + ';\n' +
+      'globalThis.fetch = async () => responses.length ? new Response(JSON.stringify(responses.shift())) : new Response("limited", {status:429,headers:{"retry-after":"30"}});');
+    const child = spawnSync(process.execPath, ['--import', fixture, fileURLToPath(new URL('./ci-history-audit.mjs', import.meta.url))], {
+      cwd, encoding: 'utf8', timeout: 10000,
+      env: { ...process.env, NODE_OPTIONS: '', GITHUB_REPOSITORY: 'test/repo', GITHUB_TOKEN: 'fixture', PR_NUMBER: '945', GITHUB_STEP_SUMMARY: '' },
+    });
+    assert.equal(child.status, 1, child.stderr);
+    const receipt = JSON.parse(readFileSync(join(cwd, 'artifacts/ci-historical-accountability.json'), 'utf8'));
+    assert.equal(receipt.status, 'BLOCKED_PROVIDER_RATE_LIMIT');
+    assert.equal(receipt.evidenceComplete, false);
+    assert.equal(receipt.authorizesMerge, false);
+    assert.equal(receipt.authorizesDeployment, false);
+    assert.equal(receipt.summary.currentHeadSha, head);
+    assert.equal(receipt.summary.currentHeadObservation, 'UNKNOWN_INCOMPLETE_READ');
+    assert.equal(receipt.summary.manualLedgerComplete, false);
+    assert.equal(receipt.summary.historicalRedRuns[0].id, 42);
+    assert.deepEqual(receipt.checkpoint.completedCommitShas, [old]);
+    assert.equal(receipt.checkpoint.nextCommitSha, head);
+    assert.equal(receipt.checkpoint.reusableAsProof, false);
+    assert.equal(receipt.blockedRead.rateLimit.retryAfterSeconds, 30);
+  } finally {
+    rmSync(cwd, { recursive: true, force: true });
+  }
+});

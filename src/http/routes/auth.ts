@@ -215,7 +215,12 @@ authRouter.post('/session', rateLimitFounderSession, async (req, res) => {
 
 authRouter.get('/me', requireFounder, (req: FounderRequest, res) => {
   res.setHeader('Cache-Control', 'no-store');
-  return respondSuccess(res, { founder: req.founder });
+  // The private nav label/route are disclosed only on this
+  // authenticated founder response; they never ship in public assets.
+  return respondSuccess(res, {
+    founder: req.founder,
+    shellNav: { label: 'Founder', href: '/control-room/' },
+  });
 });
 
 authRouter.post('/password', rateLimitFounderPassword, requireInteractiveFounder, async (req: FounderRequest, res) => {

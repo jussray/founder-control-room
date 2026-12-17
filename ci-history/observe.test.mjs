@@ -17,9 +17,10 @@ async function exercise(assert, summarizeHistory, collectHistory) {
   assert(d.coverage==='INCOMPLETE','contradictory duplicate detected');
   const p=summarizeHistory(head,[head],[{...later,status:'queued',conclusion:null}]);
   assert(p.commits[0].state==='PENDING_OBSERVED','queued is not green');
+  const base='0'.repeat(40);
   const get=async path=>{
-    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:2};
-    if(path.includes('/commits?'))return [{sha:old},{sha:head}];
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},base:{sha:base},commits:2};
+    if(path.includes('/compare/'))return {total_commits:2,commits:[{sha:old},{sha:head}]};
     if(path.includes('/attempts/1'))return fail;
     if(path.includes(`head_sha=${old}`))return {total_count:1,workflow_runs:[green]};
     if(path.includes(`head_sha=${head}`))return {total_count:1,workflow_runs:[later]};
@@ -38,8 +39,8 @@ const head='b'.repeat(40);
 const row=id=>({id,head_sha:head,run_attempt:1,name:'CI',status:'completed',conclusion:'success'});
 const first=Array.from({length:100},(_,i)=>row(i+1));
 const observe=second=>collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-  if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:1};
-  if(path.includes('/commits?'))return [{sha:head}];
+  if(path.endsWith('/pulls/7'))return {head:{sha:head},base:{sha:'0'.repeat(40)},commits:1};
+  if(path.includes('/compare/'))return {total_commits:1,commits:[{sha:head}]};
   if(path.endsWith('&page=1'))return {total_count:101,workflow_runs:first};
   return second;
 }});
@@ -63,8 +64,8 @@ test('stable unique pages preserve observed scope',async()=>{
 
 function singleCommitFixture(readRuns) {
   return collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:1};
-    if(path.includes('/commits?'))return [{sha:head}];
+    if(path.endsWith('/pulls/7'))return {head:{sha:head},base:{sha:'0'.repeat(40)},commits:1};
+    if(path.includes('/compare/'))return {total_commits:1,commits:[{sha:head}]};
     return readRuns();
   }});
 }
@@ -100,51 +101,60 @@ test('a repeated transport failure stays incomplete and cannot authorize anythin
   assert.equal(result.productionReadinessProven,false);
 });
 
-test('default budget covers a long-lived 182-commit PR including prior attempts',async()=>{
-  const commits=Array.from({length:182},(_,i)=>(i+1).toString(16).padStart(40,'0'));
-  const head=commits.at(-1);
-  let requests=0;
-  const result=await collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-    requests++;
-    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:commits.length};
-    if(path.includes('/commits?')){
-      const page=Number(new URL('https://api.github.com'+path).searchParams.get('page'));
-      return commits.slice((page-1)*100,page*100).map(sha=>({sha}));
+async function largeHistory(count, limits = {}) {
+  const commits = Array.from({length:count}, (_,i)=>(i+1).toString(16).padStart(40,'0'));
+  const expectedHead=commits.at(-1);
+  let calls=0;
+  const receipt=await collectHistory({repo:'example/repo',pr:7,head:expectedHead,...limits,get:async path=>{
+    calls++;
+    if(path.endsWith('/pulls/7'))return {head:{sha:expectedHead},base:{sha:'0'.repeat(40)},commits:count};
+    if(path.includes('/compare/')){
+      const page=Number(path.split('page=').at(-1));
+      return {total_commits:count,commits:commits.slice((page-1)*100,page*100).map(sha=>({sha}))};
     }
-    if(path.includes('/attempts/1'))return {id:1,run_attempt:1,head_sha:commits[0],name:'CI',status:'completed',conclusion:'failure'};
-    const sha=new URL('https://api.github.com'+path).searchParams.get('head_sha');
-    const index=commits.indexOf(sha);
-    assert.ok(index>=0);
-    return {total_count:1,workflow_runs:[{id:index+1,run_attempt:index===0?2:1,head_sha:sha,name:'CI',status:'completed',conclusion:'success'}]};
+    const sha=path.match(/head_sha=([a-f0-9]{40})/)[1];
+    return {total_count:1,workflow_runs:[{id:commits.indexOf(sha)+1,head_sha:sha,run_attempt:1,name:'CI',status:'completed',conclusion:'success'}]};
   }});
-  assert.equal(result.coverage,'OBSERVED_SCOPE_ONLY');
-  assert.equal(result.commits.length,182);
-  assert.equal(result.historicalNonSuccess.length,1);
-  assert.equal(result.authorizesMerge,false);
-  assert.equal(requests,187);
+  return {receipt,calls};
+}
+test('long-lived 164-commit PR observes all pages without granting authority',async()=>{
+  const {receipt,calls}=await largeHistory(164);
+  assert.equal(receipt.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(receipt.commits.length,164);
+  assert.equal(receipt.commits.every(c=>c.runAttempts.length===1),true);
+  assert.equal(calls,168);
+  assert.equal(receipt.authorizesMerge,false);
+});
+test('near-cap 294-commit PR history is fully observed within the bounded request budget',async()=>{
+  const actual=await largeHistory(294);
+  assert.equal(actual.receipt.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(actual.receipt.commits.length,294);
+  assert.equal(actual.receipt.commits.at(-1).sha,actual.receipt.head);
+  assert.equal(actual.receipt.authorizesMerge,false);
+  assert.equal(actual.receipt.authorizesDeployment,false);
+});
+test('320-commit observation cap is inclusive and overflow remains incomplete',async()=>{
+  const max=await largeHistory(320);
+  assert.equal(max.receipt.coverage,'OBSERVED_SCOPE_ONLY');
+  assert.equal(max.receipt.commits.length,320);
+  const over=await largeHistory(321);
+  assert.equal(over.receipt.coverage,'INCOMPLETE');
+  assert.ok(over.receipt.gaps.includes('commit_budget_exceeded'));
+  assert.equal(over.receipt.authorizesDeployment,false);
+});
+test('large history cannot hide exhausted request budget',async()=>{
+  const {receipt,calls}=await largeHistory(164,{maxRequests:10});
+  assert.equal(receipt.coverage,'INCOMPLETE');
+  assert.equal(calls,11); // includes independent final head read
+  assert.ok(receipt.gaps.some(g=>g.includes('request_budget_exceeded')));
+  assert.equal(receipt.authorizesMerge,false);
 });
 
-test('history stays incomplete beyond the provider commit-list cap',async()=>{
-  const result=await collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-    assert.ok(path.endsWith('/pulls/7'));
-    return {head:{sha:head},commits:251};
-  }});
-  assert.equal(result.coverage,'INCOMPLETE');
-  assert.ok(result.gaps.includes('commit_budget_exceeded'));
-  assert.equal(result.authorizesMerge,false);
-});
 
-test('provider rate limits stop collection rather than consuming the remaining budget',async()=>{
-  const old='a'.repeat(40);
-  let reads=0;
-  const result=await collectHistory({repo:'example/repo',pr:7,head,get:async path=>{
-    if(path.endsWith('/pulls/7'))return {head:{sha:head},commits:2};
-    if(path.includes('/commits?'))return [{sha:old},{sha:head}];
-    reads++;
-    throw Error('github_http_429');
-  }});
-  assert.equal(reads,1);
-  assert.equal(result.coverage,'INCOMPLETE');
-  assert.ok(result.gaps.includes('observation_cause:github_http_429:'+old));
-  assert.equal(result.authorizesMerge,false);
+test('outer collection failures preserve safe diagnostic codes',async()=>{
+  const {readFailureCode}=await import('./observe.mjs');
+  for (const code of ['head_mismatch','unknown_commit_count','commit_budget_exceeded','incomplete_commit_list','commit_list_mismatch','head_moved','request_budget_exceeded','github_http_429']) {
+    assert.equal(readFailureCode(new Error(code)),code);
+  }
+  assert.equal(readFailureCode(new Error('sensitive provider response')),'unknown');
 });

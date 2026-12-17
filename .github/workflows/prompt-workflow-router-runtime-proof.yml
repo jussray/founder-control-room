@@ -80,8 +80,9 @@ jobs:
       - name: Prove deployed prompt workflow router
         env:
           FCR_PLAYWRIGHT_FOUNDER_BEARER: ${{ secrets.FCR_PLAYWRIGHT_FOUNDER_BEARER }}
-        run: npx playwright test e2e/builder-prompt-workflow-runtime.spec.ts --project=chromium
+          FCR_PROMPT_ROUTER_WITNESS_REQUIRED: 'true'
+        run: npx playwright test e2e/builder-prompt-workflow-runtime.spec.ts --browser=chromium --trace=off --forbid-only
       - name: Prove exact deployed operator relay and provider receipt
         env:
           FCR_OPERATOR_RELAY_OAUTH_TOKEN: ${{ secrets.FCR_OPERATOR_RELAY_OAUTH_TOKEN }}
-        run: npx playwright test e2e/operator-relay-live.spec.ts --project=chromium
+        run: npx playwright test e2e/operator-relay-live.spec.ts --browser=chromium --trace=off --forbid-only

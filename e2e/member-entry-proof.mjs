@@ -105,9 +105,8 @@ try {
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
     await publicPage.getByRole('tab', { name: 'Founder View' }).click();
     await publicPage.locator('#view-founder:not([hidden])').waitFor();
-    const publicProjects = publicPage.locator('#view-founder #projects');
-    await publicProjects.getByText(/Private projects are not listed/).waitFor();
-    if (await publicProjects.locator('.row').count()) throw Error('Public founder preview leaks named projects');
+    await publicPage.locator('#view-founder').getByText(/Private projects are not listed/).waitFor();
+    if (await publicPage.locator('#view-founder .stats, #view-founder .fgrid, [data-private-messages]').count()) throw Error('Private operational cards leaked into public front door');
     await publicPage.screenshot({ path: outputDir + '/' + label + '-public-founder-preview.png', fullPage: true });
     await publicPage.close();
     const signedOut = await browser.newPage({ viewport });

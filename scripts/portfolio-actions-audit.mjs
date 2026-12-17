@@ -215,6 +215,14 @@ export function buildInventoryAwareness(current, previous, priorVerified) {
   return report;
 }
 
+export function blockedAuditReason(env = {}) {
+  const trust = env.PORTFOLIO_AUDIT_TRUST_OUTCOME;
+  const mint = env.PORTFOLIO_AUDIT_MINT_OUTCOME;
+  if (trust === 'failure') return 'PORTFOLIO_AUDIT_TRUSTED_MAIN_NOT_VERIFIED';
+  if (trust === 'success' && mint === 'failure') return 'PORTFOLIO_AUDIT_TOKEN_MINT_FAILED';
+  return 'AUDIT_DID_NOT_PRODUCE_RECEIPT';
+}
+
 // This is a resumable observation proposal, never an execution or approval queue.
 // Run identities are sanitized environment declarations, not provider readback.
 export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
@@ -245,7 +253,7 @@ export function buildAuditHandoff({ state, reason, items = [] }, env = {}) {
   }
   if (state === 'BLOCKED') {
     const rateBlocked = reason === 'GITHUB_READ_RATE_LIMITED';
-    const accessBlocked = /^(PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED|GITHUB_READ_STATUS_(401|403))$/.test(reason || '');
+    const accessBlocked = /^(PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED|PORTFOLIO_AUDIT_TOKEN_MINT_FAILED|GITHUB_READ_STATUS_(401|403))$/.test(reason || '');
     propose({ scope: 'installation' }, 'BLOCKED', rateBlocked
       ? [0, 'REOBSERVE_AFTER_RATE_LIMIT', 'Respect the provider cooldown and retry the read-only audit only after quota recovery.']
       : accessBlocked
@@ -675,6 +683,17 @@ async function selfTest() {
   assert.equal(blocked.nextAction.owner, 'AUTHORIZED_ACCESS_OWNER');
   const fallback = buildAuditHandoff({ state: 'BLOCKED', reason: 'AUDIT_DID_NOT_PRODUCE_RECEIPT' }, identity);
   assert.equal(fallback.nextAction.action, 'INSPECT_BLOCKED_AUDIT');
+  const mintFailure = blockedAuditReason({ PORTFOLIO_AUDIT_TRUST_OUTCOME: 'success', PORTFOLIO_AUDIT_MINT_OUTCOME: 'failure' });
+  assert.equal(mintFailure, 'PORTFOLIO_AUDIT_TOKEN_MINT_FAILED');
+  const mintHandoff = buildAuditHandoff({ state: 'BLOCKED', reason: mintFailure }, identity);
+  assert.equal(mintHandoff.nextAction.action, 'RESTORE_AUDIT_READ_ACCESS');
+  assert.equal(mintHandoff.nextAction.owner, 'AUTHORIZED_ACCESS_OWNER');
+  assert.equal(mintHandoff.nextAction.mutationAuthorized, false);
+  assert.equal(blockedAuditReason({ PORTFOLIO_AUDIT_TRUST_OUTCOME: 'failure', PORTFOLIO_AUDIT_MINT_OUTCOME: 'skipped' }), 'PORTFOLIO_AUDIT_TRUSTED_MAIN_NOT_VERIFIED');
+  for (const mint of ['cancelled', 'skipped', 'success', '', 'untrusted-value']) {
+    assert.equal(blockedAuditReason({ PORTFOLIO_AUDIT_TRUST_OUTCOME: 'success', PORTFOLIO_AUDIT_MINT_OUTCOME: mint }), 'AUDIT_DID_NOT_PRODUCE_RECEIPT');
+  }
+  assert.equal(blockedAuditReason({}), 'AUDIT_DID_NOT_PRODUCE_RECEIPT');
   const observed = buildAuditHandoff({ state: 'OBSERVED_CHECKS_ONLY', items: [{ ...item, state: 'OBSERVED_CHECKS_ONLY' }] }, identity);
   assert.equal(observed.nextAction.action, 'REOBSERVE_CURRENT_HEAD');
   assert.equal(observed.handoffScope, 'default-branch-and-bounded-open-pr-github-actions-observation-only');
@@ -769,7 +788,7 @@ async function main() {
   let priorBinding = null;
   try {
     // A failed prerequisite uses the same writer without making any API call.
-    if (process.argv.includes('--blocked-receipt')) throw new Error('AUDIT_DID_NOT_PRODUCE_RECEIPT');
+    if (process.argv.includes('--blocked-receipt')) throw new Error(blockedAuditReason(process.env));
     if (!token) throw new Error('PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED');
     if (!Number.isInteger(expectedMinimum) || expectedMinimum < 1 || expectedMinimum > 2000) throw new Error('INVALID_EXPECTED_MINIMUM');
     const root = 'https://api.github.com';

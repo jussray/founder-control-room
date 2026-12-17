@@ -109,20 +109,48 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(new URL(requestedAsset!.url).pathname).toBe('/');
   });
 
-  it('serves an existing browser asset without calling the API Worker', async () => {
+  it('serves a private founder asset only after the API confirms a founder session', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('asset', { status: 200 }));
-    const fcrApiFetch = vi.fn(async (_request: Request) => new Response(null, { status: 500 }));
+    const fcrApiFetch = vi.fn(async (request: Request) => {
+      expect(new URL(request.url).pathname).toBe('/auth/me');
+      return identifiedResponse('{}', { status: 200 });
+    });
 
     const response = await handler.fetch(
-      new Request('https://foundercontrolroom.org/control-room/app.js'),
+      new Request('https://foundercontrolroom.org/control-room/app.js', {
+        headers: { Cookie: '__Host-fcr_session=synthetic-session' },
+      }),
       { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } },
     );
 
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('asset');
     expect(assetFetch).toHaveBeenCalledOnce();
-    expect(fcrApiFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
+  });
+
+  it('never serves the founder surface to signed-out or public visitors', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('founder ui', { status: 200 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{}', { status: 401 }));
+    const env = { ASSETS: { fetch: assetFetch }, FCR_API: { fetch: fcrApiFetch } };
+
+    const page = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/', {
+        headers: { Accept: 'text/html' },
+      }), env,
+    );
+    expect(page.status).toBe(302);
+    expect(page.headers.get('location')).toBe('/welcome');
+    expect(await page.text()).not.toContain('founder ui');
+
+    const asset = await handler.fetch(
+      new Request('https://foundercontrolroom.org/control-room/app.js'), env,
+    );
+    expect(asset.status).toBe(404);
+    expect(await asset.text()).not.toContain('founder ui');
+    expect(assetFetch).not.toHaveBeenCalled();
   });
 
   it('proxies consent from Pages to FCR_API while retaining the browser host and session', async () => {
@@ -242,10 +270,10 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(assets).not.toHaveBeenCalled();
   });
 
-  it('serves the portable founder console directory from Pages', async () => {
+  it('serves the portable founder console only with a founder session', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('portable console', { status: 200 }));
-    const fcrApiFetch = vi.fn(async (_request: Request) => new Response(null, { status: 500 }));
+    const fcrApiFetch = vi.fn(async (_request: Request) => identifiedResponse('{}', { status: 200 }));
 
     const response = await handler.fetch(
       new Request('https://foundercontrolroom.org/portable-founder-console/'),
@@ -255,7 +283,7 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(response.status).toBe(200);
     expect(await response.text()).toBe('portable console');
     expect(assetFetch).toHaveBeenCalledOnce();
-    expect(fcrApiFetch).not.toHaveBeenCalled();
+    expect(fcrApiFetch).toHaveBeenCalledOnce();
   });
 
   it('serves the public work page from Pages when the edge redirect strips the extension', async () => {
@@ -521,28 +549,47 @@ describe('Cloudflare Pages edge proxy', () => {
     expect(forwarded?.headers.get('x-founder-control-room-edge')).toBe('cloudflare-pages');
   });
 
-  it('fails closed when the FCR_API service binding is unavailable', async () => {
+  it('falls back to the canonical API origin when the FCR_API binding is unavailable', async () => {
     const handler = await loadHandler();
     const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    const originFetch = vi.fn(async (_request: Request) => identifiedResponse('{"ok":true}', {
+      headers: { 'content-type': 'application/json' },
+    }));
+    vi.stubGlobal('fetch', originFetch);
+    try {
+      const response = await handler.fetch(
+        new Request('https://foundercontrolroom.org/health', {
+          headers: { accept: 'application/json' },
+        }),
+        { ASSETS: { fetch: assetFetch } },
+      );
+      expect(response.status).toBe(200);
+      expect(originFetch).toHaveBeenCalledOnce();
+      expect(originFetch.mock.calls[0]?.[0]?.url).toBe('https://api.foundercontrolroom.org/health');
+      await expect(response.json()).resolves.toMatchObject({ ok: true });
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
 
-    const response = await handler.fetch(
-      new Request('https://foundercontrolroom.org/health', {
-        headers: { accept: 'application/json' },
-      }),
-      { ASSETS: { fetch: assetFetch } },
-    );
-
-    expect(response.status).toBe(503);
-    expect(response.headers.get('retry-after')).toBe('120');
-    expect(response.headers.get('x-founder-control-room-degraded')).toBe(
-      'API_SERVICE_BINDING_UNAVAILABLE',
-    );
-    await expect(response.json()).resolves.toMatchObject({
-      ok: false,
-      code: 'API_SERVICE_BINDING_UNAVAILABLE',
-      requestOutcome: 'unknown',
-      safeToRetry: true,
-    });
+  it('still fails closed when the binding-less fallback answers with the wrong identity', async () => {
+    const handler = await loadHandler();
+    const assetFetch = vi.fn(async (_request: Request) => new Response('unexpected', { status: 500 }));
+    vi.stubGlobal('fetch', vi.fn(async (_request: Request) => new Response('Hello world', { status: 200 })));
+    try {
+      const response = await handler.fetch(
+        new Request('https://foundercontrolroom.org/health', {
+          headers: { accept: 'application/json' },
+        }),
+        { ASSETS: { fetch: assetFetch } },
+      );
+      expect(response.status).toBe(503);
+      expect(response.headers.get('x-founder-control-room-degraded')).toBe(
+        'API_SERVICE_IDENTITY_MISMATCH',
+      );
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('rejects a false 200 response from the wrong API service', async () => {

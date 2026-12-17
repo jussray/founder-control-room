@@ -20,9 +20,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Keep Git-build jobs on the same fixed image as Playwright.
   base-preflight:
     name: Exact base preflight
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     # Budget includes the existing fail-closed Git source bootstrap.
     timeout-minutes: 15
     outputs:
@@ -72,7 +73,7 @@ jobs:
   typecheck:
     needs: base-preflight
     name: Type check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -100,7 +101,7 @@ jobs:
   lint:
     needs: base-preflight
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -108,6 +109,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ env.EXPECTED_HEAD_SHA }}
+          fetch-depth: 0
       - name: Record and verify exact head
         shell: bash
         run: |
@@ -123,10 +125,41 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Verify founder Sauce Guard skill and logging boundary
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
+          PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
+        run: |
+          set -euo pipefail
+          node --test test/sauce-guard-egress.check.mjs
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            test -n "$BASE_REF"
+            git check-ref-format "refs/heads/${BASE_REF}"
+            SAUCE_GUARD_BASE_SHA="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            SAUCE_GUARD_BASE_SHA="$MERGE_GROUP_BASE_SHA"
+          else
+            SAUCE_GUARD_BASE_SHA="$PUSH_BEFORE_SHA"
+          fi
+          if ! [[ "$SAUCE_GUARD_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$SAUCE_GUARD_BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo 'SAUCE_GUARD_INVALID_LIVE_BASE' >&2
+            exit 1
+          fi
+          git fetch --filter=blob:none --no-tags origin "$SAUCE_GUARD_BASE_SHA"
+          if ! git merge-base --is-ancestor "$SAUCE_GUARD_BASE_SHA" "$EXPECTED_HEAD_SHA"; then
+            echo 'SAUCE_GUARD_LIVE_BASE_NOT_ANCESTOR' >&2
+            exit 1
+          fi
+          node scripts/verify-sauce-guard-egress.mjs --base="$SAUCE_GUARD_BASE_SHA"
+
+
   test:
     needs: base-preflight
     name: Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -189,7 +222,7 @@ jobs:
   e2e:
     needs: base-preflight
     name: Playwright e2e
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
       - name: Install upstream Git security release before checkout
@@ -238,7 +271,7 @@ jobs:
   python-tests:
     needs: base-preflight
     name: Python tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -285,7 +318,7 @@ jobs:
   rls-contract:
     needs: base-preflight
     name: RLS migration contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -319,7 +352,7 @@ jobs:
   documentation-truth:
     needs: base-preflight
     name: Documentation truth
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -390,7 +423,7 @@ jobs:
   cloudflare-bridge-authority:
     needs: base-preflight
     name: Cloudflare bridge authority contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
       - name: Install upstream Git security release before checkout
@@ -424,7 +457,7 @@ jobs:
   test-discovery:
     needs: base-preflight
     name: Test discovery ratchet
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
       - name: Install upstream Git security release before checkout
         uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
@@ -492,7 +525,7 @@ jobs:
   migration-lint:
     needs: base-preflight
     name: Migration lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:
       - name: Install upstream Git security release before checkout

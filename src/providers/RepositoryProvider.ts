@@ -88,6 +88,25 @@ export interface WorkflowJobObservation {
   steps: WorkflowStepObservation[];
 }
 
+export interface RequiredChecksObservation {
+  status: "verified" | "blocked" | "unknown";
+  passed: number;
+  failed: number;
+  total: number;
+  references: string[];
+}
+
+export type FcrBrowserWitnessKind = "version" | "critical-journeys";
+
+export type FcrBrowserWitnessObservation = MainReleaseProvenanceObservation & { startedAt: string };
+
+export interface MainReleaseProvenanceObservation {
+  status: "verified" | "blocked" | "unknown";
+  runId: string;
+  attempt: number;
+  jobId?: string;
+}
+
 /**
  * Exact workflow-attempt observation. It is read-only evidence, never repair,
  * retry, merge, or deployment authority. jobEvidenceComplete=false means a
@@ -302,6 +321,15 @@ export interface RepositoryProvider {
 
   /** Resolves a branch/tag/ref to the exact commit being verified. */
   getRef(projectId: string, ref: string): Promise<RepositoryRef>;
+
+  /** Read-only exact-main checks against the active branch rules. */
+  readFcrRequiredChecks?(projectId: string, commitSha: string): Promise<RequiredChecksObservation | null>;
+
+  /** Read-only exact-main release provenance; distinct from generic check signals. */
+  readMainReleaseProvenance?(projectId: string, commitSha: string): Promise<MainReleaseProvenanceObservation | null>;
+
+  /** Read-only manual production browser witness for exact current main. */
+  readFcrBrowserWitness?(projectId: string, commitSha: string, kind?: FcrBrowserWitnessKind): Promise<FcrBrowserWitnessObservation | null>;
 
   /** Returns provider CI/check evidence for the exact ref/commit. */
   listVerificationSignals(projectId: string, ref: string): Promise<VerificationSignal[]>;

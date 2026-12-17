@@ -1,0 +1,8 @@
+/* One app shell, shared by homepage, member app, and founder app. */
+.fcr-shell{position:sticky;top:0;z-index:900;display:flex;align-items:center;gap:.25rem;flex-wrap:wrap;padding:.5rem .75rem;background:rgba(8,13,25,.94);border-bottom:1px solid rgba(148,163,184,.28);backdrop-filter:blur(14px);font:600 .9rem/1 system-ui,sans-serif}
+.fcr-shell-brand{color:#f8fafc;font-weight:900;letter-spacing:.08em;text-decoration:none;padding:.45rem .6rem}
+.fcr-shell-link{color:#cbd5e1;text-decoration:none;padding:.5rem .7rem;border-radius:999px;transition:background-color .25s ease,color .25s ease}
+.fcr-shell-link:hover{background:rgba(148,163,184,.16);color:#f8fafc}
+.fcr-shell-link.on{background:rgba(167,139,250,.22);color:#fff}
+.fcr-shell-link:focus-visible,.fcr-shell-brand:focus-visible{outline:3px solid #f8fafc;outline-offset:2px}
+@media(prefers-reduced-motion:reduce){.fcr-shell-link{transition:none}}
