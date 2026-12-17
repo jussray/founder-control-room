@@ -101,11 +101,11 @@ const checks = [
 ];
 
 const failures = checks.filter(([, ok]) => !ok);
-for (const [name, ok] of checks) console.log(`${ok ? 'ok' : 'FAIL'} - ${name}`);
+
 
 if (failures.length > 0) {
-  console.error(`URLFix contract verification failed: ${failures.length}/${checks.length}`);
+  console.error('URLFIX_CONTRACT_BLOCKED');
   process.exit(1);
 }
 
-console.log(`URLFix contract verified: ${checks.length}/${checks.length}`);
+console.log('URLFIX_CONTRACT_VERIFIED');

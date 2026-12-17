@@ -25,5 +25,10 @@ export async function probe({accountId, token, fetcher = fetch}) {
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const result = await probe({accountId: process.env.CLOUDFLARE_ACCOUNT_ID, token: process.env.CLOUDFLARE_BROWSER_RENDERING_API_TOKEN});
-  process.stdout.write(JSON.stringify(result) + '\n'); if (result.state !== 'VERIFIED') process.exitCode = 1;
+  if (result.state === 'VERIFIED') {
+    console.log('BROWSER_PROVIDER_FIXTURE_VERIFIED');
+  } else {
+    console.error('BROWSER_PROVIDER_FIXTURE_BLOCKED');
+    process.exitCode = 1;
+  }
 }
