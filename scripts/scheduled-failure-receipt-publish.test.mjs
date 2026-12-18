@@ -1,7 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {SCHEDULED_FAILURE_INGEST_URL,buildScheduledFailureReceiptEnvelope,publishScheduledFailureReceipt} from './scheduled-failure-receipt-publish.mjs';
+import {SCHEDULED_FAILURE_INGEST_URL,buildScheduledFailureReceiptEnvelope,publishScheduledFailureReceipt,scheduledReceiptFailureStage} from './scheduled-failure-receipt-publish.mjs';
 const sha='a'.repeat(40);
 const run={id:73,workflow_id:12,run_attempt:2,head_repository:{full_name:'jussray/founder-control-room'},head_branch:'main',head_sha:sha,name:'CI',event:'push',status:'completed',conclusion:'failure'};
 const classification={disposition:'executed-failure-review',recommendedOwner:'Chief / PromptOS'};
@@ -56,7 +56,7 @@ test('Worker persistence uses explicit Supabase bindings instead of ambient Node
   assert.match(store,/export function createScheduledFailureReceiptStore/);
 });
 
-test('publisher failure path emits only a fixed event code',()=>{
+test('publisher failure path emits only a fixed event and allowlisted stage code',()=>{
   const source=readFileSync(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url),'utf8');
   assert.match(source,/console\.error\('SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED'\)/);
   assert.doesNotMatch(source,/console\.error\(error|error\.message|String\(error\)/);
@@ -74,4 +74,29 @@ test('publisher success path emits only fixed receipt-state event codes',()=>{
   assert.match(source,/console\.log\('SCHEDULED_FAILURE_RECEIPT_DUPLICATE'\)/);
   assert.match(source,/console\.log\('SCHEDULED_FAILURE_RECEIPT_STORED'\)/);
   assert.doesNotMatch(source,/console\.log\(JSON\.stringify/);
+});
+
+test('failure diagnostics distinguish provider stages without returning raw error details', async () => {
+  const fixture = (steps) => publishScheduledFailureReceipt({
+    eventRun: run, classification, classifierSha: 'b'.repeat(40),
+    requestUrl: 'https://actions.example/token', requestToken: 'fixture-credential',
+    fetchImpl: async () => steps.shift()(),
+  });
+  const tokenResponse = () => Response.json({ value: 'fixture-token' });
+  const transportFailure = () => { throw new Error('private transport details'); };
+  const denied = () => new Response('private response content', { status: 403 });
+  for (const [stages, expected] of [
+    [[transportFailure], 'OIDC_TRANSPORT'],
+    [[denied], 'OIDC_RESPONSE'],
+    [[tokenResponse, transportFailure], 'INGRESS_TRANSPORT'],
+    [[tokenResponse, denied], 'INGRESS_RESPONSE'],
+    [[tokenResponse, () => Response.json({ accepted: false })], 'INGRESS_RECEIPT'],
+  ]) {
+    await assert.rejects(fixture(stages), error => {
+      assert.equal(scheduledReceiptFailureStage(error), expected);
+      assert.doesNotMatch(String(error), /private|fixture/);
+      return true;
+    });
+  }
+  assert.equal(scheduledReceiptFailureStage({ stage: 'INGRESS_RECEIPT' }), 'UNCLASSIFIED');
 });
