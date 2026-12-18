@@ -167,3 +167,18 @@ describe("founder-requested relationship taxonomy", () => {
     expect(html.indexOf("Evidence &amp; findings")).toBeLessThan(html.indexOf("Scan coverage"));
   });
 });
+
+it("points a withheld scan at GitHub metadata before suggesting credential changes", () => {
+  const d = {
+    ...base, activeProjectsCompleted: 0, failedProjects: ["public-project", "restricted-project"],
+    warnings: [
+      "project_public_visibility_unverified:public-project:rate-limited",
+      "project_public_visibility_unverified:restricted-project:restricted",
+    ],
+  };
+  expect(renderText(d)).toContain("Check the public GitHub metadata warnings before changing search-provider credentials");
+  expect(renderText(d)).toContain("GitHub rate-limited the public metadata check");
+  expect(renderText(d)).toContain("Excluded by the founder’s privacy rules");
+  expect(renderSubject(d)).toContain("COVERAGE INCOMPLETE");
+  expect(translateWarning("project_public_visibility_unverified:old-project")).toContain("external search withheld");
+});
