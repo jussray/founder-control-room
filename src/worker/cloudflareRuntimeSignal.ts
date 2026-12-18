@@ -2,6 +2,7 @@ import { persistProviderEvent, type InboxResult, type RawProviderEvent } from '.
 import { enqueueReconcile } from '../events/outbox.js';
 import { supabase } from '../lib/supabaseClient.js';
 import type { ReconcileRequest } from '../reconciliation/types.js';
+import { BUILD_GIT_SHA } from './buildIdentity.js';
 
 export const CLOUDFLARE_RUNTIME_SIGNAL_CONTRACT =
   'founder-control-room/cloudflare-runtime-observed@v1' as const;
@@ -60,7 +61,12 @@ export async function publishCloudflareRuntimeSignal(
   input: CloudflareRuntimeSignalInput = {},
   dependencies: CloudflareRuntimeSignalDependencies = DEFAULT_DEPENDENCIES,
 ): Promise<CloudflareRuntimeSignalResult> {
-  const gitSha = (input.gitSha ?? process.env.GIT_SHA ?? '').trim().toLowerCase();
+  // Identity must survive promotion paths that drop the deploy-time GIT_SHA
+  // variable (dashboard/Builds deploys): fall back to the build-authority
+  // stamp baked into the bundle, same source /version uses (#247 class).
+  // Without this, a GIT_SHA-less deploy makes every minute-cron signal fail
+  // closed and the scheduled invocation throws 1,440 times a day.
+  const gitSha = (input.gitSha ?? process.env.GIT_SHA ?? BUILD_GIT_SHA ?? '').trim().toLowerCase();
   if (!EXACT_COMMIT_SHA.test(gitSha)) {
     return { status: 'failed', reason: 'runtime_sha_unavailable' };
   }
