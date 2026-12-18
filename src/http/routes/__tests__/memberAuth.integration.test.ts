@@ -351,6 +351,27 @@ describe('isolated member access', () => {
     expect(String(success.headers['set-cookie'])).toContain('Max-Age=0');
     expect((await request(app()).get('/auth/member/me').set('Cookie', cookie)).status).toBe(401);
   });
+  it('email code login never enrolls, is generic, and verifies before cookie', async () => {
+    state.founders.add('founder@example.com');
+    const founder = await request(app()).post('/auth/member/request-code').send({ email: 'founder@example.com' });
+    expect(founder.status).toBe(202);
+    expect(state.magic).not.toHaveBeenCalled();
+    const member = await request(app()).post('/auth/member/request-code').send({ email: EMAIL_A });
+    expect(member.status).toBe(202);
+    expect(member.body).toEqual(founder.body);
+    expect(state.magic).toHaveBeenCalledWith({
+      email: EMAIL_A, options: expect.objectContaining({ shouldCreateUser: false }),
+    });
+    state.verify.mockResolvedValue({ data: {}, error: new Error('invalid') });
+    const wrong = await request(app()).post('/auth/member/verify-code').send({ email: EMAIL_A, code: '000000' });
+    expect(wrong.status).toBe(401);
+    expect(wrong.headers['set-cookie']).toBeUndefined();
+    state.verify.mockResolvedValue(session(EMAIL_A, ID_A));
+    const good = await request(app()).post('/auth/member/verify-code').send({ email: EMAIL_A, code: '123456' });
+    expect(good.status).toBe(201);
+    expect(state.verify).toHaveBeenCalledWith({ email: EMAIL_A, token: '123456', type: 'email' });
+    memberCookie(good);
+  });
   it('verifies one-time token-hash callbacks before issuing a cookie', async () => {
     state.verify.mockResolvedValue(session(EMAIL_A, ID_A));
     const result = await request(app()).get('/auth/member/callback?token_hash=safe&type=magiclink').redirects(0);
