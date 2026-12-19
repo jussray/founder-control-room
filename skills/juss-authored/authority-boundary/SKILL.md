@@ -35,7 +35,7 @@ JussPay is the payment authority; Stripe is its primary processor. Test-mode acc
 
 ## Reasoning lenses are not permissions
 
-ULTRATHINK, GODMODE, Devil, Red Team, Lindy, OODA, L99, Bill Gates, Elon Musk, Hermes, and any other named lens can challenge reasoning and inspect risks. None grants execution, provider access, approval, merge, deploy, publication, or spending authority.
+ULTRATHINK, GODMODE, Devil, Red Team, Lindy, OODA, L99, Bill Gates, Elon Musk, and any registered lens can challenge reasoning and inspect risks. None grants execution, provider access, approval, merge, deploy, publication, or spending authority. Hermes remains UNKNOWN until its exact runtime and permissions are identified; do not invent or substitute a Hermes capability.
 
 ## Honesty and portability
 
