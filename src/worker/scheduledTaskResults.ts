@@ -3,11 +3,13 @@ export interface NamedScheduledTaskResult {
   result: PromiseSettledResult<unknown>;
 }
 
-type FailureStage = 'discovery' | 'search_tool_unavailable' | 'search' | 'persistence' | 'notification' | 'unknown';
+type FailureStage = 'discovery' | 'search_tool_unavailable' | 'search' | 'persistence' | 'notification' | 'runtime_identity' | 'project_registration' | 'unknown';
+type RuntimeSignalFailureReason = 'runtime_sha_unavailable' | 'project_unavailable';
 interface ScheduledFailure {
   task: string;
   state: 'rejected' | 'reported_failed';
   stage: FailureStage;
+  reason?: RuntimeSignalFailureReason;
 }
 interface ScheduledFailureReceipt {
   event: 'scheduled-task-failures';
@@ -34,12 +36,21 @@ function classifyStage(value: unknown): FailureStage {
   return 'unknown';
 }
 
-function classifyReportedFailure(value: unknown): FailureStage | null {
+function classifyReportedFailure(task: string, value: unknown): Pick<ScheduledFailure, 'stage' | 'reason'> | null {
   if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
-  const result = value as { status?: unknown; warnings?: unknown };
+  const result = value as { status?: unknown; warnings?: unknown; reason?: unknown };
   if (result.status !== 'failed') return null;
+  // Only this task's two contract values may enter the receipt. Ignore raw provider reasons.
+  if (task === 'cloudflare-runtime-signal') {
+    if (result.reason === 'runtime_sha_unavailable') {
+      return { stage: 'runtime_identity', reason: 'runtime_sha_unavailable' };
+    }
+    if (result.reason === 'project_unavailable') {
+      return { stage: 'project_registration', reason: 'project_unavailable' };
+    }
+  }
   const warnings = Array.isArray(result.warnings) ? result.warnings : [];
-  return warnings.map(classifyStage).find(stage => stage !== 'unknown') ?? 'unknown';
+  return { stage: warnings.map(classifyStage).find(stage => stage !== 'unknown') ?? 'unknown' };
 }
 
 export function assertScheduledTaskResults(
@@ -55,8 +66,8 @@ export function assertScheduledTaskResults(
       failures.push({ task: name, state: 'rejected', stage: classifyStage(reason instanceof Error ? reason.message : reason) });
       continue;
     }
-    const stage = classifyReportedFailure(task.result.value);
-    if (stage !== null) failures.push({ task: name, state: 'reported_failed', stage });
+    const failure = classifyReportedFailure(name, task.result.value);
+    if (failure !== null) failures.push({ task: name, state: 'reported_failed', ...failure });
   }
   if (failures.length === 0) return;
   report({ event: 'scheduled-task-failures', failures });
