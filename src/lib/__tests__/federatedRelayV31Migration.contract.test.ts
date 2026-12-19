@@ -12,7 +12,7 @@ const concurrencyScript = readFileSync('scripts/prove-federated-relay-v31-neon-c
 describe('federated relay v3.1 migration contract', () => {
   it('keeps v3.1 additive and service-role mutation behind narrow RPCs', () => {
     expect(sql).toContain('v3.1 is additive');
-    expect(sql).toContain('revoke all on public.federated_relay_v31_messages from public, anon, authenticated, service_role');
+    expect(sql).toContain('revoke all on public.federated_relay_v31_messages FROM PUBLIC, anon, authenticated, service_role');
     expect(sql).toContain('grant select on public.federated_relay_v31_public_keys, public.federated_relay_v31_outbox, public.federated_relay_v31_messages to service_role');
     expect(sql).not.toMatch(/grant\s+(insert|update|delete)[^;]*federated_relay_v31_messages/iu);
   });
@@ -118,10 +118,10 @@ describe('federated relay v3.1 migration contract', () => {
   });
   it('removes direct RPC execution from trigger-only SECURITY DEFINER functions', () => {
     expect(triggerPrivilegeSql).toContain(
-      'revoke all on function public.federated_relay_v31_key_immutability()',
+      'REVOKE ALL ON FUNCTION public.federated_relay_v31_key_immutability()',
     );
     expect(triggerPrivilegeSql).toContain(
-      'revoke all on function public.federated_relay_v31_message_immutability()',
+      'REVOKE ALL ON FUNCTION public.federated_relay_v31_message_immutability()',
     );
     expect(triggerPrivilegeSql).toContain('from public, anon, authenticated, service_role');
     expect(triggerPrivilegeSql).toContain('relay_v31_trigger_function_execute_privileges_not_revoked');
