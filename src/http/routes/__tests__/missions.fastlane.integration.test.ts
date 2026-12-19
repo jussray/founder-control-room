@@ -58,6 +58,7 @@ function configureSupabase() {
 beforeEach(() => {
   vi.clearAllMocks();
   createAdaptersMock.mockImplementation(() => ({ codex: vi.fn(), 'claude-code': vi.fn() }));
+  createAdaptersMock.mockImplementation(() => ({ codex: vi.fn(), 'claude-code': vi.fn() }));
   vi.stubEnv('FCR_COUNCIL_MAX_NEW_MODEL_PASSES', undefined);
   state.policySnapshot = null;
   state.round = 6;
@@ -122,7 +123,6 @@ describe('POST /missions/:missionId/council/fastlane', () => {
 
   it('fails closed before persistence when a selected peer has no configured adapter', async () => {
     createAdaptersMock.mockReturnValue({ codex: vi.fn() });
-    authorizeMission();
     const response = await request(app()).post('/missions/' + MISSION_ID + '/council/fastlane')
       .set('Authorization', 'Bearer test-token')
       .send({ mode: 'fastlane', goal: 'Review the candidate', participants: ['codex', 'claude-code'] });
