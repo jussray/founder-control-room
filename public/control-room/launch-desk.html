@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Launch Desk turns campaign briefs into launch-ready strategy, copy, checklists and creative direction.">
+<title>Launch Desk | Founder Control Room</title>
+<link rel="stylesheet" href="/control-room/launch-desk.css">
+</head>
+<body>
+<div class="shell">
+  <header class="topbar">
+    <a class="back" href="/control-room/">← Founder Control Room</a>
+    <div class="top-meta"><span class="live-dot"></span> PRIVATE WORKSPACE <span class="divider-dot">·</span> DRAFT MODE</div>
+  </header>
+  <section class="hero">
+    <div class="hero-copy">
+      <p class="eyebrow">JUSS & CO · CAMPAIGN INTELLIGENCE</p>
+      <h1>Make the launch<br><span>make sense.</span></h1>
+      <p class="lede">Turn a rough idea into a coherent campaign, useful creative, and an executable launch plan. No invented proof. No surprise publishing.</p>
+      <div class="hero-tags"><span>01 / Strategy</span><span>02 / Creative</span><span>03 / Readiness</span></div>
+    </div>
+    <aside class="hero-aside">
+      <div class="orbit-mark"><span>LD</span></div>
+      <p class="aside-label">THE WORKFLOW</p>
+      <ol><li>Understand the brief</li><li>Shape the campaign</li><li>Pressure-test the launch</li><li>Render the visual direction</li></ol>
+      <p class="aside-note">Every output is a draft for human review.</p>
+    </aside>
+  </section>
+
+  <main class="workspace">
+    <section class="panel brief-panel">
+      <div class="section-head"><div><p class="eyebrow">START HERE</p><h2>Campaign brief</h2></div><span class="step-count">INPUT / 01</span></div>
+      <form id="launch-form">
+        <div class="field-grid">
+          <label class="field wide"><span>What are we launching?</span><textarea name="brief" required maxlength="2500" placeholder="Describe the campaign idea, the problem it solves, and what success should look like."></textarea></label>
+          <label class="field"><span>Target audience</span><textarea name="audience" required maxlength="1000" placeholder="Who needs to care, and why?"></textarea></label>
+          <label class="field"><span>Product details</span><textarea name="product" required maxlength="1500" placeholder="What it does, differentiators, pricing if confirmed, and known limitations."></textarea></label>
+          <label class="field"><span>Brand / product</span><input name="brand" maxlength="120" placeholder="e.g. Juss & Co / product brand"></label>
+          <label class="field"><span>Tone of voice</span><input name="tone" required maxlength="240" value="Direct, human, specific, confident without hype"></label>
+          <label class="field"><span>Launch date</span><input name="launchDate" type="date"></label>
+          <fieldset class="field channel-field" aria-describedby="channel-help"><legend>Channels</legend><div class="channel-options"><label><input type="checkbox" name="channels" value="Instagram" checked> Instagram</label><label><input type="checkbox" name="channels" value="LinkedIn" checked> LinkedIn</label><label><input type="checkbox" name="channels" value="Facebook"> Facebook</label><label><input type="checkbox" name="channels" value="TikTok"> TikTok</label><label><input type="checkbox" name="channels" value="YouTube"> YouTube</label><label><input type="checkbox" name="channels" value="Email"> Email</label><label><input type="checkbox" name="channels" value="Website"> Website</label><label><input type="checkbox" name="channels" value="Pinterest"> Pinterest</label></div><small id="channel-help">Choose the channels this campaign actually needs.</small></fieldset>
+          <label class="field"><span>Constraints / guardrails</span><textarea name="constraints" maxlength="1000" placeholder="Budget, approvals, claims to avoid, capacity, deadlines."></textarea></label>
+          <label class="field"><span>Available assets</span><textarea name="assets" maxlength="1000" placeholder="Logos, product photos, proof links, existing copy, approved brand references."></textarea></label>
+        </div>
+        <div class="form-foot">
+          <label class="toggle"><input type="checkbox" name="generateImage" checked><span class="toggle-ui"></span><span>Generate one campaign visual</span></label>
+          <button class="primary" id="generate" type="submit"><span>Build campaign</span><b>↗</b></button>
+        </div>
+      </form>
+      <div id="error" class="error" role="alert" hidden></div>
+    </section>
+
+    <section class="panel output-panel" aria-live="polite">
+      <div class="section-head"><div><p class="eyebrow">THE STUDIO</p><h2>Your launch desk</h2></div><span class="step-count">OUTPUT / 02</span></div>
+      <div id="empty" class="empty-state"><div class="empty-symbol">✳</div><h3>Your next launch starts here.</h3><p>Complete the brief and build a campaign. Strategy, copy, risks and ownership will appear in this space.</p><div class="empty-lines"><i></i><i></i><i></i></div></div>
+      <div id="progress" class="progress" hidden><div class="spinner"></div><div><strong id="progress-title">Preparing your brief</strong><p id="progress-message">Checking the inputs before model work begins.</p></div></div>
+      <div id="result" hidden>
+        <div class="campaign-heading"><div><p class="eyebrow">CAMPAIGN CONCEPT</p><h3 id="campaign-name"></h3></div><button id="copy-all" class="secondary" type="button">Copy package</button></div>
+        <p id="concept" class="concept"></p>
+        <div class="insight-grid"><article><small>POSITIONING</small><p id="positioning"></p></article><article><small>AUDIENCE INSIGHT</small><p id="audience-insight"></p></article></div>
+        <section class="result-section"><div class="result-title"><h4>Message pillars</h4><span>CORE NARRATIVE</span></div><div id="pillars" class="pillars"></div></section>
+        <section class="result-section"><div class="result-title"><h4>Copy directions</h4><span>3 VARIANTS</span></div><div id="variants" class="variant-grid"></div></section>
+        <section class="result-section"><div class="result-title"><h4>Launch checklist</h4><span>PRIORITIZED</span></div><div id="launch-checklist" class="task-list"></div></section>
+        <section class="result-section"><div class="result-title"><h4>Risk register</h4><span>RED TEAM</span></div><div id="risks" class="task-list"></div></section>
+        <section class="result-section"><div class="result-title"><h4>Owner checklist</h4><span>ACCOUNTABILITY</span></div><div id="owners" class="task-list"></div></section>
+        <section class="result-section"><div class="result-title"><h4>Creative direction</h4><span>IMAGE PROMPT</span></div><p id="image-prompt" class="image-prompt"></p><div id="image-wrap" class="image-wrap" hidden><img id="campaign-image" alt="AI-generated campaign visual direction"><p>Concept artwork only. Review brand accuracy, usage rights and factual claims before external use.</p></div></section>
+        <section class="result-section"><div class="result-title"><h4>Questions to resolve</h4><span>OPEN ITEMS</span></div><ul id="questions" class="questions"></ul></section>
+      </div>
+      <div id="trace" class="trace" hidden><details><summary>Generation trace</summary><pre id="trace-text"></pre></details></div>
+    </section>
+  </main>
+  <footer><span>FOUNDER CONTROL ROOM / LAUNCH DESK</span><span>Drafts only · No publishing · No external actions</span></footer>
+</div>
+<script type="module" src="/control-room/launch-desk.js"></script>
+</body>
+</html>

@@ -46,6 +46,7 @@ import { mirrorRouter } from './routes/mirror.js';
 import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
+import { createLaunchDeskRouter } from './routes/launchDesk.js';
 import { browserOperatorRouter } from './routes/browserOperator.js';
 import { switchboardRouter } from './routes/switchboard.js';
 import { securityPostureRouter } from './routes/securityPosture.js';
@@ -431,6 +432,7 @@ export function createServer(options: CreateServerOptions = {}) {
   });
 
   app.use(rateLimitGeneral);
+  app.use('/launch-desk', createLaunchDeskRouter());
 
   app.post(
     '/review/deterministic-witness/:pullRequestNumber',
