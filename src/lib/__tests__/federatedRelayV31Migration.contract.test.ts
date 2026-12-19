@@ -5,6 +5,7 @@ const sql = readFileSync('supabase/migrations/20260913203000_federated_relay_v31
 const previewSql = readFileSync('supabase/preview-contracts/20260913203000_federated_relay_v31.sql', 'utf8');
 const retrySql = readFileSync('supabase/migrations/20261025010500_harden_federated_relay_v31_exact_retry_race.sql', 'utf8');
 const retryPreviewSql = readFileSync('supabase/preview-contracts/20261025010500_harden_federated_relay_v31_exact_retry_race.sql', 'utf8');
+const triggerPrivilegeSql = readFileSync('supabase/migrations/20261219193000_revoke_federated_relay_trigger_rpc_execute.sql', 'utf8');
 const neonWorkflow = readFileSync('.github/workflows/neon-pr-branches.yml', 'utf8');
 const concurrencyScript = readFileSync('scripts/prove-federated-relay-v31-neon-concurrency.sh', 'utf8');
 
@@ -114,5 +115,19 @@ describe('federated relay v3.1 migration contract', () => {
     expect(concurrencyScript).toContain('run_accept >"$tmp/one.out"');
     expect(concurrencyScript).toContain('run_accept >"$tmp/two.out"');
     expect(concurrencyScript).toContain('one accepted, one duplicate, one durable message');
+  });
+  it('removes direct RPC execution from trigger-only SECURITY DEFINER functions', () => {
+    const privilegeSql = triggerPrivilegeSql.toLowerCase();
+    expect(privilegeSql).toContain(
+      'revoke all on function public.federated_relay_v31_key_immutability()',
+    );
+    expect(privilegeSql).toContain(
+      'revoke all on function public.federated_relay_v31_message_immutability()',
+    );
+    expect(privilegeSql).toContain('from public, anon, authenticated, service_role');
+    expect(privilegeSql).toContain('relay_v31_trigger_function_execute_privileges_not_revoked');
+    expect(triggerPrivilegeSql).toContain("has_function_privilege('anon'");
+    expect(triggerPrivilegeSql).toContain("has_function_privilege('authenticated'");
+    expect(triggerPrivilegeSql).toContain("has_function_privilege('service_role'");
   });
 });
