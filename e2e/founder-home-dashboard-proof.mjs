@@ -194,7 +194,7 @@ function startServer(mode) {
         budget: { requestedModelPasses: 9, providerCallsAuthorized: false, preserveRequiredVerification: true },
       });
     }
-    if (req.method === 'GET' && /^\\/missions\\/[^/]+\\/council\\/fastlane\\/readiness$/.test(path)) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
+    if (req.method === 'GET' && path.endsWith('/council/fastlane/readiness')) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
