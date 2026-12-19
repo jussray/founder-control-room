@@ -5,7 +5,7 @@ const { mockGetUser, supabaseMock, runFastlaneCouncilMock, createAdaptersMock, s
   mockGetUser: vi.fn(),
   supabaseMock: { from: vi.fn() },
   runFastlaneCouncilMock: vi.fn(),
-  createAdaptersMock: vi.fn(() => ({})),
+  createAdaptersMock: vi.fn(() => ({ codex: vi.fn(), 'claude-code': vi.fn() })),
   state: { policySnapshot: null as unknown, round: 6, inserted: null as Record<string, any> | null },
 }));
 
@@ -104,11 +104,35 @@ describe('POST /missions/:missionId/council/fastlane', () => {
     expect(response.body.budget).toMatchObject({ requestedModelPasses: 9, providerCallsAuthorized: false, preserveRequiredVerification: true });
     expect(runFastlaneCouncilMock).toHaveBeenCalledWith(expect.objectContaining({
       sourceRef: 'mission:' + MISSION_ID, missionId: MISSION_ID, round: 7,
-    }), {});
+    }), expect.objectContaining({ codex: expect.any(Function), 'claude-code': expect.any(Function) }));
     expect(createAdaptersMock).toHaveBeenCalledTimes(1);
     expect(state.inserted?.transcript?.mode).toBe('fastlane');
   });
 
+  it('reports provider readiness without invoking a model', async () => {
+    createAdaptersMock.mockReturnValue({ codex: vi.fn() });
+    authorizeMission();
+    const response = await request(app()).get('/missions/' + MISSION_ID + '/council/fastlane/readiness')
+      .set('Authorization', 'Bearer test-token');
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ state: 'not_ready', availablePeers: ['codex'], requiredMinimum: 2, modelAdapterInvocations: 0 });
+    expect(runFastlaneCouncilMock).not.toHaveBeenCalled();
+  });
+
+  it('fails closed before persistence when a selected peer has no configured adapter', async () => {
+    createAdaptersMock.mockReturnValue({ codex: vi.fn() });
+    authorizeMission();
+    const response = await request(app()).post('/missions/' + MISSION_ID + '/council/fastlane')
+      .set('Authorization', 'Bearer test-token')
+      .send({ mode: 'fastlane', goal: 'Review the candidate', participants: ['codex', 'claude-code'] });
+    expect(response.status).toBe(503);
+    expect(response.body).toMatchObject({
+      code: 'fastlane_peer_adapter_unavailable', executionState: 'not_started', modelAdapterInvocations: 0,
+      requiredMinimum: 2, availablePeers: ['codex'], missingPeers: ['claude-code'],
+    });
+    expect(runFastlaneCouncilMock).not.toHaveBeenCalled();
+    expect(supabaseMock.from).not.toHaveBeenCalledWith('council_conversations');
+  });
   it('holds proposal-only policy before any provider or persistence work', async () => {
     state.policySnapshot = { source: 'codex_pr_review', authority: 'proposal_only', mutation_authorized: false };
     const response = await request(app()).post('/missions/' + MISSION_ID + '/council/fastlane')
