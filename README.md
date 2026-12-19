@@ -1380,3 +1380,11 @@ URLFIX 1.0.0 remains canonical. `skills/urlfix/CANDIDATE_V0_2.md` preserves the 
 ## December 17, 2026 — Deploy failure receipt recovery (candidate)
 
 The Rollback Receipt records a failed deployment attempt, including skipped downstream jobs. The candidate fixes its Python syntax and tests the actual embedded writer with synthetic outcomes. This does not execute a rollback, clear the database preflight, or establish production deployment proof.
+
+## PR #841 residual founder security boundaries
+
+The current direct terminal UI has no write checkbox; the current provider diagnostic router requires verified founder authentication in every environment. The shared connectionConfigSecrets detector rejects credential-shaped configuration and raw secret references before project lookup or writes. Regression coverage tests these stronger existing boundaries instead of reintroducing a weaker development exception, duplicate scanner or browser-wide fetch shim. Source checks do not establish deployment or execution authority.
+
+### SignalLoop review handoff
+
+SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.
