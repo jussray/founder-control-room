@@ -34,12 +34,11 @@ export function classifyActionAuthority({ action, origin = 'current-user', capab
     reasons: ['action is missing']
   };
   const readOnly = READ_ONLY_ACTIONS.has(normalized);
-  const knownGated = APPROVAL_ACTIONS.has(normalized);
   return {
     state: origin === 'current-user' ? 'understood' : 'reference-only',
     action: normalized,
     capability: capabilityAvailable === true ? 'available' : 'unverified',
-    approvalRequired: !readOnly || !knownGated,
+    approvalRequired: !readOnly,
     approvalSatisfied: false,
     executionAuthorized: false,
     reasons: origin === 'current-user' ? [] : ['only the authenticated current user request may define current intent']
