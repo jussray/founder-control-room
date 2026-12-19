@@ -64,3 +64,32 @@ describe('scheduled failure diagnostics', () => {
     expect(report).not.toHaveBeenCalled();
   });
 });
+
+describe('runtime signal failure diagnostics', () => {
+  it.each([
+    ['runtime_sha_unavailable', 'runtime_identity'],
+    ['project_unavailable', 'project_registration'],
+  ] as const)('preserves the fixed %s reason without masking the cron failure', (reason, stage) => {
+    const report = vi.fn();
+    expect(() => assertScheduledTaskResults([
+      { name: 'cloudflare-runtime-signal', result: { status: 'fulfilled', value: { status: 'failed', reason } } },
+    ], report)).toThrow('scheduled_task_reported_failed:cloudflare-runtime-signal');
+    expect(report).toHaveBeenCalledExactlyOnceWith({
+      event: 'scheduled-task-failures',
+      failures: [{ task: 'cloudflare-runtime-signal', state: 'reported_failed', stage, reason }],
+    });
+  });
+
+  it('does not emit unknown reasons or trust the runtime reason from another task', () => {
+    const report = vi.fn();
+    expect(() => assertScheduledTaskResults([
+      { name: 'cloudflare-runtime-signal', result: { status: 'fulfilled', value: { status: 'failed', reason: 'private-provider-payload' } } },
+      { name: 'reconciler', result: { status: 'fulfilled', value: { status: 'failed', reason: 'project_unavailable' } } },
+    ], report)).toThrow();
+    expect(report).toHaveBeenCalledExactlyOnceWith({ event: 'scheduled-task-failures', failures: [
+      { task: 'cloudflare-runtime-signal', state: 'reported_failed', stage: 'unknown' },
+      { task: 'reconciler', state: 'reported_failed', stage: 'unknown' },
+    ] });
+    expect(JSON.stringify(report.mock.calls)).not.toContain('private-provider-payload');
+  });
+});
