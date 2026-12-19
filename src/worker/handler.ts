@@ -32,6 +32,11 @@ export interface ControlRoomWorkerEnv {
   FCR_EMAIL_FROM: string;
   /** Private same-account RPC binding to Chief AI's evidence-only entrypoint. */
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
+  /** Server-held OpenAI credential for founder-only AI routes; never returned to the browser. */
+  OPENAI_API_KEY?: string;
+  /** Optional Launch Desk model overrides. */
+  LAUNCH_DESK_MODEL?: string;
+  LAUNCH_DESK_IMAGE_MODEL?: string;
   /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
   TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
   FCR_V10_CAPABILITY_PLAN_CONTRACT: string;
