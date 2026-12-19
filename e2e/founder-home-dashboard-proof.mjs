@@ -185,6 +185,16 @@ function startServer(mode) {
       });
     }
 
+    if (req.method === 'POST' && path === '/missions/chat-mission-1/council/fastlane') {
+      return json(res, 202, {
+        mode: 'fastlane',
+        executionState: 'awaiting_acceptance',
+        conversation: { id: 'fastlane-conversation-1', round: 1, outcome: 'awaiting_acceptance' },
+        result: { transcript: { state: 'awaiting_acceptance', stage3: { tasks: [{ acceptance: 'PENDING' }] } } },
+        budget: { requestedModelPasses: 9, providerCallsAuthorized: false, preserveRequiredVerification: true },
+      });
+    }
+    if (req.method === 'GET' && path.endsWith('/council/fastlane/readiness')) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
@@ -223,6 +233,7 @@ function startServer(mode) {
       if (projectMatch[2] === 'files') return json(res, 200, { ref: url.searchParams.get('ref') ?? 'main', path: url.searchParams.get('path') ?? '', entries: [{ type: 'file', path: 'README.md' }] });
       return json(res, 200, { project, live: { defaultBranch: 'main' } });
     }
+    if (/^\/missions\/[^/]+\/council\/fastlane\/readiness$/.test(path)) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     if (/^\/missions\/[^/]+\/council$/.test(path)) return json(res, 200, { conversations: [] });
     if (/^\/missions\/[^/]+\/runs$/.test(path)) return json(res, 200, { runs: [] });
     if (/^\/missions\/[^/]+\/costs$/.test(path)) return json(res, 200, { totalUsd: 0, costs: [] });
@@ -535,6 +546,31 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     });
     assert((await page.locator('#mission-detail').innerText()).includes('Founder chat fixture'),
       'Open thread mission replaces a stale mission selection with the exact chat mission in Control / Work');
+    const fastlaneForm = page.locator('#fastlane-form');
+    assert(await fastlaneForm.count() === 1, 'selected mission exposes an explicit Fastlane advisory panel');
+    assert((await page.locator('[data-fastlane-boundary]').innerText()).includes('remain PENDING'),
+      'Fastlane UI makes the no-execution and pending-acceptance boundary visible');
+    const fastlaneWrites = () => writes.filter((write) => write.pathname === '/missions/chat-mission-1/council/fastlane');
+    await page.locator('#fastlane-form input[name="participants"][value="gemini"]').check();
+    await page.locator('#fastlane-form input[name="participants"][value="perplexity"]').check();
+    await page.locator('#fastlane-form input[name="participants"][value="deepseek"]').check();
+    await page.locator('#fastlane-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.body.innerText.includes('Choose 2 to 4 Council peers for Fastlane.'));
+    assert(fastlaneWrites().length === 0, 'Fastlane rejects more than four seats before making a request');
+    await page.fill('#fastlane-form textarea[name="goal"]', 'Review the proposed Bip partnership mission and identify missing evidence.');
+    await page.locator('#fastlane-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.body.innerText.includes('Fastlane advisory review saved (awaiting_acceptance).'));
+    assert(fastlaneWrites().length === 1, 'Fastlane submits exactly one explicit advisory request');
+    assert(fastlaneWrites()[0]?.body?.mode === 'fastlane' && fastlaneWrites()[0]?.body?.sensitivity === 'internal',
+      'Fastlane request is explicit and internal');
+    assert(fastlaneWrites()[0]?.body?.participants?.length === 2 &&
+      fastlaneWrites()[0]?.body?.participants?.includes('codex') && fastlaneWrites()[0]?.body?.participants?.includes('claude-code'),
+      'Fastlane uses the two selected default peer seats after validation');
+    assert(fastlaneWrites()[0]?.body?.sourceRef === 'control-room:mission-fastlane:chat-mission-1',
+      'Fastlane receipt is bound to the exact mission');
+    assert((await page.locator('#mission-detail').innerText()).includes('task proposals remain PENDING'),
+      'successful Fastlane response reports pending acceptance, not task execution');
+    await page.screenshot({path:join(OUT_DIR,'fastlane-mission-detail.png'),fullPage:true});
     await noOverflow(page,'Founder Chat desktop');
   });
   assert(pageErrors.length===0,'Founder Chat has no JS exceptions: '+JSON.stringify(pageErrors));

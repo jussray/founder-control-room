@@ -13,6 +13,8 @@ import { isCodexProposalHeld, CODEX_PROPOSAL_HOLD } from '../../review/codexRepa
 import { routeFcrStandingCommands } from '../../lib/fcrStandingCommandRegistry.js';
 import { evaluateCouncilCallBudget, planFounderExecutionBudget } from '../../lib/founderExecutionBudget.js';
 import { runCouncilRound, auditCouncilTranscriptUsage, prepareCouncilDeadlineHold, type CouncilConversationRow } from '../../lib/councilRound.js';
+import { runFastlaneCouncil, type FastlaneConversationRow } from '../../lib/fastlaneCouncil.js';
+import { createServerMuseRelayAdapter } from '../../lib/operatorRelayMuseProvider.js';
 import { validateVoiceCouncilIntent, type VoiceCouncilIntent } from '../../lib/voiceCouncilIntent.js';
 import { OPERATOR_RELAY_PEERS } from '../../lib/operatorRelayConstants.js';
 import { createServerOperatorRelayAdapters } from '../../lib/operatorRelayModelProviders.js';
@@ -27,6 +29,15 @@ const RELAY_PEERS = new Set<string>(OPERATOR_RELAY_PEERS);
 const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'review', 'implement']);
 const RELAY_SENSITIVITIES = new Set<RelaySensitivity>(['public', 'internal']);
 const DEFAULT_COUNCIL_PARTICIPANTS: readonly RelayOperatorId[] = ['codex', 'claude-code', 'muse'];
+function createFastlaneOperatorAdapters() {
+  const adapters = createServerOperatorRelayAdapters(process.env);
+  if (!adapters.muse) {
+    const museAdapter = createServerMuseRelayAdapter(process.env);
+    if (museAdapter) adapters.muse = museAdapter;
+  }
+  return adapters;
+}
+
 
 interface MissionRow {
   id: string;
@@ -263,6 +274,89 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
   }
 });
 
+/**
+ * GET /missions/:missionId/council/fastlane/readiness
+ * Read-only provider availability. No model call is made.
+ */
+missionsRouter.get('/:missionId/council/fastlane/readiness', async (req: FounderRequest, res) => {
+  const mission = await findMission(req.params.missionId, true);
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  const adapters = createFastlaneOperatorAdapters();
+  const availablePeers = OPERATOR_RELAY_PEERS.filter((peer) => typeof adapters[peer] === 'function');
+  return res.status(200).set('Cache-Control', 'no-store').json({
+    state: availablePeers.length >= 2 ? 'ready' : 'not_ready',
+    availablePeers,
+    requiredMinimum: 2,
+    modelAdapterInvocations: 0,
+  });
+});
+/**
+ * POST /missions/:missionId/council/fastlane
+ * Explicitly opt-in advisory Council mode. It grants no task, merge, deploy, spend,
+ * publication, provider, or founder authority.
+ * Body: { mode: 'fastlane', goal, seed?, participants?, sourceRef?, sensitivity? }
+ */
+missionsRouter.post('/:missionId/council/fastlane', async (req: FounderRequest, res) => {
+  const { missionId } = req.params;
+  const body = req.body as Record<string, unknown>;
+  if (body['mode'] !== 'fastlane') return res.status(400).json({ error: 'explicit mode: fastlane is required' });
+  const goal = typeof body['goal'] === 'string' ? body['goal'].trim() : '';
+  const seed = typeof body['seed'] === 'string' ? body['seed'].trim() : goal;
+  if (!goal || goal.length > 3000) return res.status(400).json({ error: 'goal must be 1..3000 characters' });
+  if (!seed || seed.length > 12000) return res.status(400).json({ error: 'seed must be 1..12000 characters' });
+  const raw = body['participants'] ?? DEFAULT_COUNCIL_PARTICIPANTS;
+  if (!Array.isArray(raw) || raw.length < 2 || raw.length > 4 ||
+      !raw.every((seat) => typeof seat === 'string' && RELAY_PEERS.has(seat)) || new Set(raw).size !== raw.length) {
+    return res.status(400).json({ error: 'participants must be 2..4 distinct Council peers' });
+  }
+  const participants = raw as RelayOperatorId[];
+  const sensitivity = body['sensitivity'] === undefined ? 'internal' : body['sensitivity'];
+  if (sensitivity !== 'internal' && sensitivity !== 'public') {
+    return res.status(400).json({ error: 'Fastlane sensitivity must be public or internal' });
+  }
+  const mission = await findMission(missionId, true);
+  if (!mission) return res.status(404).json({ error: 'Mission not found' });
+  if (isCodexProposalHeld(mission.policy_snapshot)) return res.status(409).set('Cache-Control', 'no-store').json(CODEX_PROPOSAL_HOLD);
+  // Worst case: independent Stage 1 retries, two reasoning rounds, and one task proposal.
+  // The server-owned budget is checked before constructing adapters or invoking models.
+  const commandIds = routeFcrStandingCommands(goal, 'review').explicitCommandIds;
+  const requestedModelPasses = participants.length * 4 + 1;
+  const budget = evaluateCouncilCallBudget(planFounderExecutionBudget(commandIds, 'review'),
+    requestedModelPasses, process.env.FCR_COUNCIL_MAX_NEW_MODEL_PASSES, OPERATOR_RELAY_PEERS.length * 4 + 1);
+  if (budget.state !== 'WITHIN_BUDGET') {
+    return res.status(budget.state === 'INVALID_HOST_BUDGET' ? 503 : 409).set('Cache-Control', 'no-store').json({
+      code: 'council_model_budget_held', executionState: 'not_started', modelAdapterInvocations: 0, budget,
+    });
+  }
+  const adapters = createFastlaneOperatorAdapters();
+  const availablePeers = OPERATOR_RELAY_PEERS.filter((peer) => typeof adapters[peer] === 'function');
+  const missingPeers = participants.filter((peer) => typeof adapters[peer] !== 'function');
+  if (missingPeers.length > 0 || availablePeers.length < 2) {
+    return res.status(503).set('Cache-Control', 'no-store').json({
+      code: 'fastlane_peer_adapter_unavailable', executionState: 'not_started', modelAdapterInvocations: 0,
+      requiredMinimum: 2, availablePeers, missingPeers,
+    });
+  }
+  const round = await nextCouncilRound(missionId);
+  const sourceRef = typeof body['sourceRef'] === 'string' && body['sourceRef'].trim() ? body['sourceRef'].trim() : 'mission:' + missionId;
+  let conversation: unknown = null;
+  try {
+    const result = await runFastlaneCouncil({
+      goal, seed, seats: participants.map((operator) => ({ operator, capability: 'propose' })),
+      missionId, round, sourceRef, sensitivity,
+      persist: async (row: FastlaneConversationRow) => {
+        const { data, error } = await supabase.from('council_conversations').insert(row)
+          .select('id, round, participants, transcript, outcome, created_at').single();
+        if (error) throw new Error('Fastlane persistence failed: ' + error.message);
+        conversation = data;
+      },
+    }, adapters);
+    return res.status(result.transcript.state === 'awaiting_acceptance' ? 202 : 424).set('Cache-Control', 'no-store')
+      .json({ mode: 'fastlane', executionState: result.transcript.state, conversation, result, budget });
+  } catch {
+    return res.status(500).set('Cache-Control', 'no-store').json({ code: 'fastlane_round_failed', error: 'Fastlane relay or persistence failed' });
+  }
+});
 /** GET /missions/:missionId/runs */
 missionsRouter.get('/:missionId/runs', async (req: FounderRequest, res) => {
   const { missionId } = req.params;
