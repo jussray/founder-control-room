@@ -29,7 +29,7 @@ The OpenAI key must stay in the server environment. Never add it to a `VITE_*` v
 
 ## Cloudflare deployment
 
-FCR's canonical backend is the Cloudflare Worker. Provision `OPENAI_API_KEY` as a provider-held Worker secret using the existing required-secret registry; do not put its value in Wrangler vars, GitHub source, screenshots, logs, or chat. The existing FCR secret inventory already names this binding. The Node-only local environment file is not a substitute for Cloudflare secret readback.
+FCR's canonical backend is the Cloudflare Worker. `OPENAI_API_KEY` is passed from the provider-held Worker secret binding into the server route through the typed `ControlRoomWorkerEnv` and `CreateServerOptions` boundary; it is never serialized to the browser. The existing required-secret registry already names this binding. Do not put its value in Wrangler vars, GitHub source, screenshots, logs, or chat. The Node-only local environment file is not a substitute for Cloudflare secret readback.
 
 `LAUNCH_DESK_MODEL` and `LAUNCH_DESK_IMAGE_MODEL` are optional runtime overrides. Defaults are deliberately conservative: `gpt-6.2-sol` for the campaign and `gpt-image-2.6-flare` for quick creative iteration. Organization verification or model access may be required for image generation. If image generation fails, the text package remains available.
 
