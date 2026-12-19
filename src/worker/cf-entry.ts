@@ -55,6 +55,9 @@ app.use(createExpressApp({
   chiefAiBinding: env.CHIEF_AI,
   scheduledFailureReceiptStore,
   signalLoopHandoffIngressToken: (env as unknown as ControlRoomWorkerEnv).SIGNAL_LOOP_FCR_INGRESS_TOKEN,
+  openAiApiKey: env.OPENAI_API_KEY,
+  launchDeskModel: env.LAUNCH_DESK_MODEL,
+  launchDeskImageModel: env.LAUNCH_DESK_IMAGE_MODEL,
 }));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
