@@ -232,6 +232,7 @@ function startServer(mode) {
       if (projectMatch[2] === 'files') return json(res, 200, { ref: url.searchParams.get('ref') ?? 'main', path: url.searchParams.get('path') ?? '', entries: [{ type: 'file', path: 'README.md' }] });
       return json(res, 200, { project, live: { defaultBranch: 'main' } });
     }
+    if (/^\/missions\/[^/]+\/council\/fastlane\/readiness$/.test(path)) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     if (/^\/missions\/[^/]+\/council$/.test(path)) return json(res, 200, { conversations: [] });
     if (/^\/missions\/[^/]+\/runs$/.test(path)) return json(res, 200, { runs: [] });
     if (/^\/missions\/[^/]+\/costs$/.test(path)) return json(res, 200, { totalUsd: 0, costs: [] });
@@ -566,7 +567,7 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
       'Fastlane uses the two selected default peer seats after validation');
     assert(fastlaneWrites()[0]?.body?.sourceRef === 'control-room:mission-fastlane:chat-mission-1',
       'Fastlane receipt is bound to the exact mission');
-    assert((await page.locator('#mission-detail').innerText()).includes('Task proposals remain PENDING'),
+    assert((await page.locator('#mission-detail').innerText()).includes('task proposals remain PENDING'),
       'successful Fastlane response reports pending acceptance, not task execution');
     await page.screenshot({path:join(OUT_DIR,'fastlane-mission-detail.png'),fullPage:true});
     await noOverflow(page,'Founder Chat desktop');

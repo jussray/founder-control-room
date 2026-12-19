@@ -24,6 +24,7 @@ const state = {
   selectedMissionId: null,
   missionFiles: { path: '', content: '', dirty: false },
   missionCouncil: [],
+  missionFastlaneReadiness: null,
   missionRuns: [],
   missionCosts: null,
   l99: null,
@@ -1122,14 +1123,16 @@ function renderMissionsTab(mount) {
 async function selectMission(id) {
   state.selectedMissionId = id;
   state.missionFiles = { path: '', content: '', dirty: false };
-  const [council, runs, costs] = await Promise.all([
+  const [council, runs, costs, fastlaneReadiness] = await Promise.all([
     api(`/missions/${encodeURIComponent(id)}/council`),
     api(`/missions/${encodeURIComponent(id)}/runs`),
     api(`/missions/${encodeURIComponent(id)}/costs`),
+    api(`/missions/${encodeURIComponent(id)}/council/fastlane/readiness`),
   ]);
   state.missionCouncil = council.conversations ?? [];
   state.missionRuns = runs.runs ?? [];
   state.missionCosts = costs;
+  state.missionFastlaneReadiness = fastlaneReadiness ?? null;
 }
 
 function renderMissionDetail(mount) {
@@ -1149,6 +1152,33 @@ function renderMissionDetail(mount) {
   // 'proposed' — so this form can't be nested inside `editable` only, or
   // there would be no way to ever pass the create_branch gate at all.
   const canRunProofGate = mission.status === 'proposed' || editable;
+  const fastlaneReadiness = state.missionFastlaneReadiness;
+  const fastlanePeers = Array.isArray(fastlaneReadiness?.availablePeers) ? fastlaneReadiness.availablePeers : [];
+  const fastlaneReady = fastlaneReadiness?.state === 'ready' && fastlanePeers.length >= 2;
+  const fastlanePeerLabels = { gemini: 'Gemini', codex: 'Codex', 'claude-code': 'Claude Code', perplexity: 'Perplexity', deepseek: 'DeepSeek', muse: 'Muse' };
+  const preferredFastlanePeers = ['codex', 'claude-code'];
+  const defaultFastlanePeers = [...preferredFastlanePeers.filter((peer) => fastlanePeers.includes(peer)), ...fastlanePeers.filter((peer) => !preferredFastlanePeers.includes(peer))].slice(0, 2);
+  const fastlaneSection = fastlaneReady ? `
+    <h3>Fastlane Council · advisory</h3>
+    <p class="muted" data-fastlane-boundary>Explicit opt-in parallel review. This does not execute tasks, merge, deploy, spend, or publish. Stage 3 task proposals remain PENDING until a founder accepts them.</p>
+    <form id="fastlane-form">
+      <label>Review goal</label>
+      <textarea name="goal" rows="3" maxlength="3000" required>${escapeHtml(mission.title)}</textarea>
+      <label>Context seed</label>
+      <textarea name="seed" rows="4" maxlength="12000">${escapeHtml(mission.description ?? mission.title)}</textarea>
+      <fieldset>
+        <legend>Configured peer seats (choose 2–4)</legend>
+        <div class="row">
+          ${fastlanePeers.map((peer) => `<label><input type="checkbox" name="participants" value="${escapeHtml(peer)}" ${defaultFastlanePeers.includes(peer) ? 'checked' : ''}> ${escapeHtml(fastlanePeerLabels[peer] ?? peer)}</label>`).join('')}
+        </div>
+      </fieldset>
+      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run Fastlane review</button></div>
+    </form>
+    <p class="muted">Fastlane produces review receipts only. No automatic acceptance or execution is available from this panel.</p>
+  ` : `
+    <h3>Fastlane Council · advisory</h3>
+    <p class="muted" data-fastlane-boundary>Fastlane is not ready: ${fastlanePeers.length} of 2 required provider adapters are configured. Available: ${fastlanePeers.map((peer) => escapeHtml(fastlanePeerLabels[peer] ?? peer)).join(', ') || 'none'}. No model calls were made. Add a second approved provider adapter and model binding before starting Fastlane.</p>
+  `;
 
   panel.innerHTML = `
     <h2>${escapeHtml(mission.title)}</h2>
@@ -1237,27 +1267,8 @@ function renderMissionDetail(mount) {
       <div style="margin-top:0.5rem"><button type="submit">Log council round</button></div>
     </form>
 
-     <h3>Fastlane Council · advisory</h3>
-     <p class="muted" data-fastlane-boundary>Explicit opt-in parallel review. This does not execute tasks, merge, deploy, spend, or publish. Stage 3 task proposals remain PENDING until a founder accepts them.</p>
-     <form id="fastlane-form">
-       <label>Review goal</label>
-       <textarea name="goal" rows="3" maxlength="3000" required>${escapeHtml(mission.title)}</textarea>
-       <label>Context seed</label>
-       <textarea name="seed" rows="4" maxlength="12000">${escapeHtml(mission.description ?? mission.title)}</textarea>
-       <fieldset>
-         <legend>Peer seats (choose 2–4)</legend>
-         <div class="row">
-           <label><input type="checkbox" name="participants" value="gemini"> Gemini</label>
-           <label><input type="checkbox" name="participants" value="codex" checked> Codex</label>
-           <label><input type="checkbox" name="participants" value="claude-code" checked> Claude Code</label>
-           <label><input type="checkbox" name="participants" value="perplexity"> Perplexity</label>
-           <label><input type="checkbox" name="participants" value="deepseek"> DeepSeek</label>
-           <label><input type="checkbox" name="participants" value="muse"> Muse</label>
-         </div>
-       </fieldset>
-       <div style="margin-top:0.5rem"><button class="primary" type="submit">Run Fastlane review</button></div>
-     </form>
-     <p class="muted">Fastlane produces review receipts only. No automatic acceptance or execution is available from this panel.</p>
+     ${fastlaneSection}
+
     <h3>Bench — runner/CI checks <span class="muted">(read-only, produced by the guarded terminal + proof gate)</span></h3>
     ${state.missionRuns.length === 0 ? '<p class="muted">No runner checks recorded for this mission.</p>' : state.missionRuns.map((r) => `
       <div class="card" style="cursor:default">
