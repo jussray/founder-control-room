@@ -46,6 +46,7 @@ import { mirrorRouter } from './routes/mirror.js';
 import { friendIntakeRouter } from './routes/friendIntake.js';
 import { n8nConveyorRouter } from './routes/n8nConveyor.js';
 import { quickScanRouter } from './routes/quickscan.js';
+import { createLaunchDeskRouter } from './routes/launchDesk.js';
 import { browserOperatorRouter } from './routes/browserOperator.js';
 import { switchboardRouter } from './routes/switchboard.js';
 import { securityPostureRouter } from './routes/securityPosture.js';
@@ -220,6 +221,10 @@ export interface CreateServerOptions {
   scheduledFailureReceiptStore?: ScheduledFailureReceiptStore;
   /** Dedicated server-only credential for review-only SignalLoop intake. */
   signalLoopHandoffIngressToken?: string;
+  /** Explicit Worker secret binding for server-side Launch Desk generation. */
+  openAiApiKey?: string;
+  launchDeskModel?: string;
+  launchDeskImageModel?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
@@ -431,6 +436,13 @@ export function createServer(options: CreateServerOptions = {}) {
   });
 
   app.use(rateLimitGeneral);
+  app.use('/launch-desk', createLaunchDeskRouter({
+    env: {
+      OPENAI_API_KEY: options.openAiApiKey ?? process.env.OPENAI_API_KEY,
+      LAUNCH_DESK_MODEL: options.launchDeskModel ?? process.env.LAUNCH_DESK_MODEL,
+      LAUNCH_DESK_IMAGE_MODEL: options.launchDeskImageModel ?? process.env.LAUNCH_DESK_IMAGE_MODEL,
+    },
+  }));
 
   app.post(
     '/review/deterministic-witness/:pullRequestNumber',
