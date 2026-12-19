@@ -5,7 +5,9 @@ const { mockGetUser, supabaseMock, runFastlaneCouncilMock, createAdaptersMock, s
   mockGetUser: vi.fn(),
   supabaseMock: { from: vi.fn() },
   runFastlaneCouncilMock: vi.fn(),
-  createAdaptersMock: vi.fn(() => ({ codex: vi.fn(), 'claude-code': vi.fn() })),
+  createAdaptersMock: vi.fn<() => Partial<Record<'codex' | 'claude-code', ReturnType<typeof vi.fn>>>>(
+    () => ({ codex: vi.fn(), 'claude-code': vi.fn() }),
+  ),
   state: { policySnapshot: null as unknown, round: 6, inserted: null as Record<string, any> | null },
 }));
 
@@ -113,7 +115,7 @@ describe('POST /missions/:missionId/council/fastlane', () => {
   });
 
   it('reports provider readiness without invoking a model', async () => {
-    createAdaptersMock.mockReturnValue({ codex: vi.fn() });
+    createAdaptersMock.mockReturnValueOnce({ codex: vi.fn() });
     const response = await request(app()).get('/missions/' + MISSION_ID + '/council/fastlane/readiness')
       .set('Authorization', 'Bearer test-token');
     expect(response.status).toBe(200);
@@ -122,7 +124,7 @@ describe('POST /missions/:missionId/council/fastlane', () => {
   });
 
   it('fails closed before persistence when a selected peer has no configured adapter', async () => {
-    createAdaptersMock.mockReturnValue({ codex: vi.fn() });
+    createAdaptersMock.mockReturnValueOnce({ codex: vi.fn() });
     const response = await request(app()).post('/missions/' + MISSION_ID + '/council/fastlane')
       .set('Authorization', 'Bearer test-token')
       .send({ mode: 'fastlane', goal: 'Review the candidate', participants: ['codex', 'claude-code'] });
