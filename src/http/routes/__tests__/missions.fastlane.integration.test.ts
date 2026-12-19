@@ -13,6 +13,7 @@ vi.mock('../../../lib/supabaseAuthClient.js', () => ({ supabaseAuth: { auth: { g
 vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: supabaseMock }));
 vi.mock('../../../lib/fastlaneCouncil.js', () => ({ runFastlaneCouncil: runFastlaneCouncilMock }));
 vi.mock('../../../lib/operatorRelayModelProviders.js', () => ({ createServerOperatorRelayAdapters: createAdaptersMock }));
+vi.mock('../../../lib/operatorRelayMuseProvider.js', () => ({ createServerMuseRelayAdapter: vi.fn(() => undefined) }));
 
 import express from 'express';
 import request from 'supertest';
@@ -56,6 +57,7 @@ function configureSupabase() {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  createAdaptersMock.mockImplementation(() => ({ codex: vi.fn(), 'claude-code': vi.fn() }));
   vi.stubEnv('FCR_COUNCIL_MAX_NEW_MODEL_PASSES', undefined);
   state.policySnapshot = null;
   state.round = 6;
@@ -111,7 +113,6 @@ describe('POST /missions/:missionId/council/fastlane', () => {
 
   it('reports provider readiness without invoking a model', async () => {
     createAdaptersMock.mockReturnValue({ codex: vi.fn() });
-    authorizeMission();
     const response = await request(app()).get('/missions/' + MISSION_ID + '/council/fastlane/readiness')
       .set('Authorization', 'Bearer test-token');
     expect(response.status).toBe(200);

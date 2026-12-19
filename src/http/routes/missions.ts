@@ -14,6 +14,7 @@ import { routeFcrStandingCommands } from '../../lib/fcrStandingCommandRegistry.j
 import { evaluateCouncilCallBudget, planFounderExecutionBudget } from '../../lib/founderExecutionBudget.js';
 import { runCouncilRound, auditCouncilTranscriptUsage, prepareCouncilDeadlineHold, type CouncilConversationRow } from '../../lib/councilRound.js';
 import { runFastlaneCouncil, type FastlaneConversationRow } from '../../lib/fastlaneCouncil.js';
+import { createServerMuseRelayAdapter } from '../../lib/operatorRelayMuseProvider.js';
 import { validateVoiceCouncilIntent, type VoiceCouncilIntent } from '../../lib/voiceCouncilIntent.js';
 import { OPERATOR_RELAY_PEERS } from '../../lib/operatorRelayConstants.js';
 import { createServerOperatorRelayAdapters } from '../../lib/operatorRelayModelProviders.js';
@@ -28,6 +29,15 @@ const RELAY_PEERS = new Set<string>(OPERATOR_RELAY_PEERS);
 const RELAY_CAPABILITIES = new Set<RelayCapability>(['research', 'propose', 'review', 'implement']);
 const RELAY_SENSITIVITIES = new Set<RelaySensitivity>(['public', 'internal']);
 const DEFAULT_COUNCIL_PARTICIPANTS: readonly RelayOperatorId[] = ['codex', 'claude-code', 'muse'];
+function createFastlaneOperatorAdapters() {
+  const adapters = createServerOperatorRelayAdapters(process.env);
+  if (!adapters.muse) {
+    const museAdapter = createServerMuseRelayAdapter(process.env);
+    if (museAdapter) adapters.muse = museAdapter;
+  }
+  return adapters;
+}
+
 
 interface MissionRow {
   id: string;
@@ -208,15 +218,6 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
     });
   }
 
-  const adapters = createServerOperatorRelayAdapters(process.env);
-  const availablePeers = OPERATOR_RELAY_PEERS.filter((peer) => typeof adapters[peer] === 'function');
-  const missingPeers = participants.filter((peer) => typeof adapters[peer] !== 'function');
-  if (missingPeers.length > 0 || availablePeers.length < 2) {
-    return res.status(503).set('Cache-Control', 'no-store').json({
-      code: 'fastlane_peer_adapter_unavailable', executionState: 'not_started', modelAdapterInvocations: 0,
-      requiredMinimum: 2, availablePeers, missingPeers,
-    });
-  }
   const round = await nextCouncilRound(missionId);
   const sourceRef = typeof body['sourceRef'] === 'string' && body['sourceRef'].trim()
     ? body['sourceRef'].trim()
@@ -280,7 +281,7 @@ missionsRouter.post('/:missionId/council/run', async (req: FounderRequest, res) 
 missionsRouter.get('/:missionId/council/fastlane/readiness', async (req: FounderRequest, res) => {
   const mission = await findMission(req.params.missionId, true);
   if (!mission) return res.status(404).json({ error: 'Mission not found' });
-  const adapters = createServerOperatorRelayAdapters(process.env);
+  const adapters = createFastlaneOperatorAdapters();
   const availablePeers = OPERATOR_RELAY_PEERS.filter((peer) => typeof adapters[peer] === 'function');
   return res.status(200).set('Cache-Control', 'no-store').json({
     state: availablePeers.length >= 2 ? 'ready' : 'not_ready',
@@ -325,6 +326,15 @@ missionsRouter.post('/:missionId/council/fastlane', async (req: FounderRequest, 
   if (budget.state !== 'WITHIN_BUDGET') {
     return res.status(budget.state === 'INVALID_HOST_BUDGET' ? 503 : 409).set('Cache-Control', 'no-store').json({
       code: 'council_model_budget_held', executionState: 'not_started', modelAdapterInvocations: 0, budget,
+    });
+  }
+  const adapters = createFastlaneOperatorAdapters();
+  const availablePeers = OPERATOR_RELAY_PEERS.filter((peer) => typeof adapters[peer] === 'function');
+  const missingPeers = participants.filter((peer) => typeof adapters[peer] !== 'function');
+  if (missingPeers.length > 0 || availablePeers.length < 2) {
+    return res.status(503).set('Cache-Control', 'no-store').json({
+      code: 'fastlane_peer_adapter_unavailable', executionState: 'not_started', modelAdapterInvocations: 0,
+      requiredMinimum: 2, availablePeers, missingPeers,
     });
   }
   const round = await nextCouncilRound(missionId);
