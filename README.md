@@ -1,5 +1,18 @@
 # Founder Control Room
 
+## Current evidence snapshot — 2026-12-20
+
+**Current main:** `93d38b3f7193c7e85c175534a914f814ce393efa`.
+
+- **Verified on this exact main:** CI, Playwright E2E, Sauce Guard + Source Guard, Agent Contract, Verification Core, Repo Reality Evidence, Documentation Truth, Capability Contract, Control Room Test Ledger and the observed required supporting checks passed.
+- **Release gate: BLOCKED.** [Main Release Provenance run](https://github.com/jussray/founder-control-room/actions/runs/50688682652) failed after its provider-side observation succeeded because the historical recovery audit still classifies 556 records as incomplete: 93 historical CI passes with provenance unproven, 123 historical CI failures, and 340 missing historical checks. The sweep completed; it did not rewrite historical evidence or grant merge/deploy authority.
+- **Production parity: UNKNOWN.** The successful source and browser checks above do not prove the currently serving Cloudflare Worker is built from this main SHA. No matching current-main deployment receipt is asserted here.
+- **Founder workspace and integrations: NOT VERIFIED.** Candidate routes, optional secret declarations, adapter contracts, and local/mock browser coverage do not prove live sign-in, persistent storage, provider authentication, peer interoperability, or production operation. GitHub Models provider access remains unconfigured/unverified as described below.
+- **Authority boundary:** Chief AI may reason and propose; FCR governs authorized execution. A green candidate check, compatibility receipt, or public landing page does not grant merge, deployment, payment, or founder authority.
+
+Recheck the current main SHA, exact-head workflows, provider deployment identity, Access policy and live authenticated user journey before changing these labels. If any source or receipt changes, this dated snapshot is stale.
+
+
 ### Welcome, Help and Evidence Trust presentation (draft)
 
 The FCR welcome panorama and shared glass styling change presentation only, including on the Evidence Trust screen. They do not change founder/session checks, evidence status, receipt freshness rules or authorization. The Help assistant answers public FAQs locally, while private member–founder conversations stay inside signed-in Messages. Candidate source and browser tests are not live authentication, storage, migration or deployment proof.
