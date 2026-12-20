@@ -1,5 +1,6 @@
 import unittest
-from scripts.repo_reality_receipt import authoritative_missing_sections, build_receipt
+from types import SimpleNamespace
+from scripts.repo_reality_receipt import build_receipt, current_pr_body
 
 HEAD = 'a' * 40
 OTHER = 'b' * 40
@@ -35,6 +36,28 @@ class ReceiptTests(unittest.TestCase):
     def test_invalid_identity_fails_closed(self):
         with self.assertRaises(ValueError):
             build_receipt(repository='x', event='push', expected='abc', observed='abc', run_id='123', attempt='1', missing=(), preflight='success')
+
+    def test_current_pr_body_uses_live_provider_readback(self):
+        calls = []
+        body = '### Scope\\nCurrent body from GitHub\\n'
+        def runner(command, **kwargs):
+            calls.append((command, kwargs))
+            return SimpleNamespace(returncode=0, stdout=body, stderr='')
+        self.assertEqual(current_pr_body('jussray/founder-control-room', 1389, runner=runner), body)
+        self.assertEqual(calls[0][0], ['gh', 'api', 'repos/jussray/founder-control-room/pulls/1389', '--jq', '.body'])
+        self.assertTrue(calls[0][1]['capture_output'])
+        self.assertTrue(calls[0][1]['text'])
+        self.assertFalse(calls[0][1]['check'])
+
+    def test_current_pr_body_fails_closed_when_provider_readback_fails(self):
+        def runner(command, **kwargs):
+            return SimpleNamespace(returncode=1, stdout='', stderr='sensitive provider detail')
+        with self.assertRaisesRegex(RuntimeError, 'current PR body read failed'):
+            current_pr_body('jussray/founder-control-room', 1389, runner=runner)
+
+    def test_current_pr_body_rejects_invalid_identity(self):
+        with self.assertRaises(ValueError):
+            current_pr_body('jussray/founder-control-room', 0, runner=lambda *args, **kwargs: None)
 
 if __name__ == '__main__':
     unittest.main()
