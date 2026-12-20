@@ -2,7 +2,7 @@
 
 ## Current evidence snapshot — 2026-12-20
 
-**Current main:** `93d38b3f7193c7e85c175534a914f814ce393efa`.
+**Application-code commit audited:** `93d38b3f7193c7e85c175534a914f814ce393efa`. This README status addition is documentation-only; it does not change FCR application code.
 
 - **Verified on this exact main:** CI, Playwright E2E, Sauce Guard + Source Guard, Agent Contract, Verification Core, Repo Reality Evidence, Documentation Truth, Capability Contract, Control Room Test Ledger and the observed required supporting checks passed.
 - **Release gate: BLOCKED.** [Main Release Provenance run](https://github.com/jussray/founder-control-room/actions/runs/50688682652) failed after its provider-side observation succeeded because the historical recovery audit still classifies 556 records as incomplete: 93 historical CI passes with provenance unproven, 123 historical CI failures, and 340 missing historical checks. The sweep completed; it did not rewrite historical evidence or grant merge/deploy authority.
