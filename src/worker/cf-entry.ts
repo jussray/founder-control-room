@@ -31,6 +31,7 @@ import {
   type ControlRoomWorkerEnv,
 } from './handler.js';
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
+import { shouldPublishDeploymentSignal } from './runtimeSignalCadence.js';
 import { makeSupabaseClient } from '../lib/supabaseClient.js';
 import { createScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 import { workerMcpEnv } from './workerMcpEnv.js';
@@ -93,7 +94,7 @@ const composed = composeWorkerHandler(
     ]);
 
     return {
-      runReconcilerCycle: async () => {
+      runReconcilerCycle: async (scheduledTime) => {
         try {
           await enqueueDuePortfolioVerification();
         } catch (reason) {
@@ -114,7 +115,9 @@ const composed = composeWorkerHandler(
           runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
           runPublicCoverageWatchCycle(new Date(), new McpHub(undefined, workerMcpEnv(env))),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
-          publishCloudflareRuntimeSignal(),
+          shouldPublishDeploymentSignal(scheduledTime)
+            ? publishCloudflareRuntimeSignal()
+            : Promise.resolve({ status: 'skipped', reason: 'outside_deployment_signal_window' }),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
           runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
           runConfiguredGithubInboxWatch().then((result) => {

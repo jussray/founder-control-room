@@ -46,7 +46,7 @@ export interface ControlRoomWorkerEnv {
 }
 
 interface ReconcilerModule {
-  runReconcilerCycle(): Promise<void>;
+  runReconcilerCycle(scheduledTime: number): Promise<void>;
 }
 
 type ReconcilerLoader = () => Promise<ReconcilerModule>;
@@ -196,9 +196,9 @@ export function composeWorkerHandler<Env>(
       return withServiceIdentity(response);
     },
 
-    async scheduled(_controller, _env, ctx) {
+    async scheduled(controller, _env, ctx) {
       const { runReconcilerCycle } = await loadReconciler();
-      ctx.waitUntil(runReconcilerCycle());
+      ctx.waitUntil(runReconcilerCycle(controller.scheduledTime));
     },
   };
 }
