@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from scripts.repo_reality_receipt import build_receipt, current_pr_body
+from scripts.repo_reality_receipt import build_receipt, current_pr_body, resolve_pr_number
 
 HEAD = 'a' * 40
 OTHER = 'b' * 40
@@ -36,6 +36,17 @@ class ReceiptTests(unittest.TestCase):
     def test_invalid_identity_fails_closed(self):
         with self.assertRaises(ValueError):
             build_receipt(repository='x', event='push', expected='abc', observed='abc', run_id='123', attempt='1', missing=(), preflight='success')
+
+    def test_pr_number_falls_back_to_event_payload(self):
+        self.assertEqual(resolve_pr_number(None, {'pull_request': {'number': 1389}}), 1389)
+
+    def test_pr_number_environment_value_takes_precedence(self):
+        self.assertEqual(resolve_pr_number('1390', {'pull_request': {'number': 1389}}), 1390)
+
+    def test_pr_number_rejects_invalid_payload(self):
+        for value in (None, 0, -1, True, 'not-a-number'):
+            with self.assertRaises(ValueError):
+                resolve_pr_number(None, {'pull_request': {'number': value}})
 
     def test_current_pr_body_uses_live_provider_readback(self):
         calls = []
