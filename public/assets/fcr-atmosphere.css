@@ -72,7 +72,7 @@ body[data-fcr-atmosphere="public"] #discover.hero {
   min-height:max(535px,min(76svh,810px));padding:clamp(1.6rem,5vw,5.6rem);
 }
 body[data-fcr-atmosphere="public"] #discover .hero-art img {
-  object-fit:cover;object-position:55% 48%;filter:saturate(1.04);
+  object-fit:contain;object-position:50% 50%;filter:saturate(1.04);
 }
 body[data-fcr-atmosphere="public"] #discover .hero-art::after {
   background:linear-gradient(90deg,#060a1bef,#070b20c9 39%,#1013321f 76%),
@@ -158,7 +158,6 @@ body[data-fcr-atmosphere="entry"] #door .access-tier {
   .fcr-entry-vista::after{background:linear-gradient(180deg,#0508180a 0%,#080c2a27 17svh,#060917ad 35svh,var(--fcr-night) 42svh)}
   body[data-fcr-atmosphere="entry"]>.fcr-vista-control{position:absolute;inset:.75rem .8rem auto auto}
   body[data-fcr-atmosphere="public"] #discover.hero{min-height:min(690px,80svh);display:grid;align-items:end;padding:1.4rem 1rem 4.2rem}
-  body[data-fcr-atmosphere="public"] #discover .hero-art img{object-position:66% 42%}
   body[data-fcr-atmosphere="public"] #discover .hero-art::after{background:linear-gradient(0deg,#06091bf2 6%,#080d22b3 39%,transparent 83%)}
   body[data-fcr-atmosphere="public"] #discover .hero-copy h1{font-size:clamp(2.4rem,12vw,5rem)}
 }
