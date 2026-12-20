@@ -14,7 +14,14 @@ describe('FCR public information pages', () => {
     expect(html).toContain('<nav aria-label="Information pages">');
     expect(html).toContain(`https://www.foundercontrolroom.org/${route}.html`);
     expect(html).toContain('/assets/fcr-information.css');
-    expect(html).not.toMatch(/<form\b/i);
+    if (route === 'support') {
+      expect(html.match(/<form\b/gi)).toHaveLength(1);
+      expect(html).toMatch(/<form class="fcr-help-compose" hidden>/);
+      expect(html).not.toMatch(/<form[^>]*\b(?:action|method)=/i);
+      expect(html).toContain('/assets/fcr-help-assistant.js');
+    } else {
+      expect(html).not.toMatch(/<form\b/i);
+    }
   });
 
   it.each(routes)('keeps redirected /%s navigation in Pages assets', async (route) => {
@@ -53,8 +60,12 @@ describe('FCR public information pages', () => {
     }
   });
 
-  it('keeps support address and delivery uncertainty explicit', () => {
-    expect(read('support.html')).toContain('support@foundercontrolroom.org');
+  it('keeps support in-app and delivery uncertainty explicit', () => {
+    for (const page of ['support.html', 'faq.html']) {
+      expect(read(page)).toContain('href="/member/#messages"');
+      expect(read(page)).not.toMatch(/mailto:/i);
+    }
+    expect(read('assets/fcr-help-assistant.js')).not.toMatch(/\b(?:fetch|XMLHttpRequest|sendBeacon|WebSocket|localStorage|sessionStorage|indexedDB)\b/);
     expect(read('delivery.html')).toContain('no universal promise');
     expect(read('services.html')).toContain('require separate authorization');
   });
