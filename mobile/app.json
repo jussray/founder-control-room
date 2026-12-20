@@ -1,7 +1,7 @@
 {
   "expo": {
     "name": "Founder Control Room",
-    "slug": "founder-control-room",
+    "slug": "fcr",
     "scheme": "foundercontrolroom",
     "version": "0.1.0",
     "orientation": "portrait",

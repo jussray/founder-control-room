@@ -1,3 +1,5 @@
+import { restoreCommentedOptionalSecretMetadata } from './worker-optional-secret-metadata.mjs';
+
 function stripTomlComments(source) {
   let output = '';
   let quote = null;
@@ -122,12 +124,13 @@ export function parseWranglerSecretRegistry(source) {
     throw new TypeError('wrangler source must be a string');
   }
 
-  const header = source.match(/^\[secrets\]\s*$/m);
+  const configSource = restoreCommentedOptionalSecretMetadata(source);
+  const header = configSource.match(/^\[secrets\]\s*$/m);
   if (!header || header.index === undefined) {
     throw new Error('missing [secrets] registry');
   }
 
-  const afterHeader = source.slice(header.index + header[0].length);
+  const afterHeader = configSource.slice(header.index + header[0].length);
   const nextHeaderOffset = afterHeader.search(/^\s*\[\[?[^\]\n]+\]\]?\s*$/m);
   const section = nextHeaderOffset === -1
     ? afterHeader

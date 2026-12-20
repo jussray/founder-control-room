@@ -30,6 +30,7 @@ export interface TextOperatorProvider {
   }): Promise<{
     text: string;
     evidenceRef: string;
+    observedToolRefs?: readonly string[];
     usage?: OperatorRelayUsageV1;
   }>;
 }
@@ -43,7 +44,7 @@ export function operatorRelayAdapterFromTextProvider(provider: TextOperatorProvi
     });
     return buildOperatorRelayResponse(request, {
       answer: result.text,
-      evidenceRefs: [result.evidenceRef],
+      evidenceRefs: [result.evidenceRef, ...(result.observedToolRefs ?? [])],
       usage: result.usage,
     });
   };

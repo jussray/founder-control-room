@@ -1,6 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_REGISTRY,
+  MODEL_EXECUTION_PROFILES,
+  modelExecutionProfile,
+  modelExecutionProfileForOperator,
   agentCanOperate,
   agentOperatorPolicy,
 } from '../agentRegistry.js';
@@ -62,5 +65,54 @@ describe('FCR governed agent enablement', () => {
     expect(claude?.operator?.instructionContracts).toContain('docs/FCR_MULTI_AGENT_ENABLEMENT_CONTRACT.md');
     expect(perplexity?.operator?.instructionContracts).toContain('docs/FCR_MULTI_AGENT_ENABLEMENT_CONTRACT.md');
     expect(deepseek?.operator?.instructionContracts).toContain('docs/FCR_MULTI_AGENT_ENABLEMENT_CONTRACT.md');
+  });
+
+  it('lets Sol and Claude adapt execution without adapting truth or authority', () => {
+    const sol = modelExecutionProfile('chatgpt-sol');
+    const claude = modelExecutionProfile('claude-code');
+    expect(MODEL_EXECUTION_PROFILES).toHaveLength(2);
+    expect(sol.providerHint).toBe('openai-platform');
+    expect(claude.providerHint).toBe('anthropic-platform');
+    expect(claude.disposition).toBe('advisory-only');
+    expect(sol.disposition).toBe('advisory-only');
+    expect(sol.executionBias).not.toEqual(claude.executionBias);
+    expect(sol.mayAdapt).toEqual(claude.mayAdapt);
+    expect(sol.mayNotAdapt).toEqual(claude.mayNotAdapt);
+    expect(sol.mayAdapt.some((field) => sol.mayNotAdapt.includes(field))).toBe(false);
+    expect(claude.mayAdapt.some((field) => claude.mayNotAdapt.includes(field))).toBe(false);
+    expect(sol.truthSource).toBe('shared-evidence-spine');
+    expect(claude.truthSource).toBe('shared-evidence-spine');
+    expect(sol.acceptsModelConsensusAsProof).toBe(false);
+    expect(claude.acceptsModelConsensusAsProof).toBe(false);
+    expect(sol.requiresIndependentEvidenceForTruthUpgrade).toBe(true);
+    expect(claude.requiresIndependentEvidenceForTruthUpgrade).toBe(true);
+  });
+
+  it('requires provider identity, runtime identity, and tool availability to be observed per run', () => {
+    for (const profile of MODEL_EXECUTION_PROFILES) {
+      expect(profile.providerIdentitySource).toBe('observe-per-run');
+      expect(profile.runtimeIdentitySource).toBe('observe-per-run');
+      expect(profile.toolAvailabilitySource).toBe('observe-per-run');
+      expect(profile.handoffFields).toEqual(expect.arrayContaining([
+        'observedProvider',
+        'observedRuntimeModel',
+        'observedCapabilities',
+        'sourceTruthRefs',
+        'authorityRequired',
+        'proofRequired',
+        'continuityFingerprint',
+        'resultEvidence',
+      ]));
+    }
+    expect(modelExecutionProfileForOperator('codex')?.id).toBe('chatgpt-sol');
+    expect(modelExecutionProfileForOperator('claude-code')?.id).toBe('claude-code');
+    for (const id of ['sol', 'openai-platform', 'anthropic-platform', 'unknown']) {
+      expect(modelExecutionProfileForOperator(id)).toBeNull();
+      expect(agentCanOperate(id, 'implement')).toBe(false);
+    }
+    for (const id of ['codex', 'claude-code']) {
+      expect(agentOperatorPolicy(id)?.instructionContracts).toContain('docs/MODEL_NATIVE_EXECUTION_PROFILES.md');
+      expect(agentOperatorPolicy(id)?.externalWritesRequireBoundAuthority).toBe(true);
+    }
   });
 });

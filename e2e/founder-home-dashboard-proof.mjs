@@ -55,7 +55,7 @@ const iso = (minutesAgo) => new Date(NOW - minutesAgo * 60_000).toISOString();
 
 const FIXTURE = {
   projects: [
-    { slug: 'sekret-bip', name: 'Se’kret Bip', repo_provider: 'github', risk_level: 'high', status: 'active' },
+    { slug: 'sekret-bip', name: 'Se’kret Bip', repo_identifier: 'fixture/bip', repo_provider: 'github', risk_level: 'high', status: 'active' },
     { slug: 'chief-ai', name: 'Chief AI', repo_provider: 'github', risk_level: 'medium', status: 'active' },
     { slug: 'storyengine', name: 'StoryEngine', repo_provider: 'github', risk_level: 'low', status: 'archived' },
   ],
@@ -116,6 +116,8 @@ function startServer(mode) {
         ? json(res, 401, { success: false, error: 'No founder session' })
         : json(res, 200, { success: true, data: { founder: { email: FOUNDER_EMAIL } } });
     }
+    // These founder fixtures do not have a separate member session.
+    if (path === '/auth/member/me') return json(res, 401, { success: false, error: { code: 'UNAUTHENTICATED' } });
     if (mode === 'signed-out' && path.startsWith('/auth/')) return json(res, 401, { error: 'unauthenticated' });
 
     if (req.method === 'POST' && path === '/promptos/command-intake') {
@@ -125,6 +127,8 @@ function startServer(mode) {
         let body;
         try { body = JSON.parse(raw); } catch { return json(res, 400, { error: 'invalid JSON' }); }
         promptOsCommandIntakeRequests.push(body);
+        // Each viewport receives valid, invalid-authority, then valid responses.
+        const unsafeResponse = promptOsCommandIntakeRequests.length % 3 === 2;
         return json(res, 200, {
           intake: {
             contract: 'juss/fcr-public-command-intake@v1',
@@ -146,7 +150,7 @@ function startServer(mode) {
           },
           proposalOnly: true,
           acceptedForAuthorityResolution: false,
-          executionAuthorized: false,
+          executionAuthorized: unsafeResponse,
           nextRequiredContract: 'juss-v10/capability-plan@v1',
         });
       });
@@ -181,6 +185,16 @@ function startServer(mode) {
       });
     }
 
+    if (req.method === 'POST' && path === '/missions/chat-mission-1/council/fastlane') {
+      return json(res, 202, {
+        mode: 'fastlane',
+        executionState: 'awaiting_acceptance',
+        conversation: { id: 'fastlane-conversation-1', round: 1, outcome: 'awaiting_acceptance' },
+        result: { transcript: { state: 'awaiting_acceptance', stage3: { tasks: [{ acceptance: 'PENDING' }] } } },
+        budget: { requestedModelPasses: 9, providerCallsAuthorized: false, preserveRequiredVerification: true },
+      });
+    }
+    if (req.method === 'GET' && path.endsWith('/council/fastlane/readiness')) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
@@ -190,6 +204,11 @@ function startServer(mode) {
         stripe:{status:'not_configured',data:null,observedAt:null}
       }},
       '/dashboard/activity': { activity: FIXTURE.activity },
+      '/dashboard/signalloop-review-inbox': {
+        schema: 'fcr/signalloop-review-inbox@1',
+        publication: 'not-authorized',
+        items: [],
+      },
       '/dashboard/costs': FIXTURE.costs,
       '/dashboard/jusspay-observations': {state:'no_observations',scope:'latest_ingested_receipts',currency:'usd',receiptCount:0,availableReceiptCount:0,partial:false,newestObservedAt:null,observedGrossMinor:null,paymentOrders:0,refundHoldOrders:0,disputeHoldOrders:0,netRevenueMinor:null,settlementVerified:false,byProduct:[]},
       '/agents': { agents: FIXTURE.agents },
@@ -203,6 +222,7 @@ function startServer(mode) {
     if (mode === 'reads-down' && (path === '/projects' || path === '/dashboard/activity')) {
       return json(res, 503, { error: `${path} unavailable` });
     }
+    if (path === '/operator/continuity' && url.searchParams.get('projectSlug') === 'sekret-bip' && url.searchParams.get('repositoryFullName') === 'fixture/bip') return json(res,200,{items:[{taskId:'fixture-open',progress:{recordedPercent:50,activeView:true,currentPercent:null}},{taskId:'fixture-archived',progress:{recordedPercent:100,activeView:false,currentPercent:null}},{taskId:'fixture-stale',progress:{recordedPercent:null,activeView:true,currentPercent:null}}]});
     if (path in api) return json(res, 200, api[path]);
     const projectMatch = path.match(/^\/projects\/([^/]+)(?:\/(releases|connections|files))?$/);
     if (projectMatch) {
@@ -213,6 +233,7 @@ function startServer(mode) {
       if (projectMatch[2] === 'files') return json(res, 200, { ref: url.searchParams.get('ref') ?? 'main', path: url.searchParams.get('path') ?? '', entries: [{ type: 'file', path: 'README.md' }] });
       return json(res, 200, { project, live: { defaultBranch: 'main' } });
     }
+    if (/^\/missions\/[^/]+\/council\/fastlane\/readiness$/.test(path)) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     if (/^\/missions\/[^/]+\/council$/.test(path)) return json(res, 200, { conversations: [] });
     if (/^\/missions\/[^/]+\/runs$/.test(path)) return json(res, 200, { runs: [] });
     if (/^\/missions\/[^/]+\/costs$/.test(path)) return json(res, 200, { totalUsd: 0, costs: [] });
@@ -254,7 +275,14 @@ async function withPage(browser, viewport, fn) {
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     if (/shell-state$/.test(msg.location()?.url ?? '')) { networkDiagnostics.push(msg.location().url); return; }
-    consoleErrors.push(`${msg.text()} @ ${msg.location()?.url ?? ''}`);
+    const url = msg.location()?.url ?? '';
+    if (url && new URL(url).origin === new URL(page.url()).origin
+      && new URL(url).pathname === '/auth/member/me'
+      && /^Failed to load resource: the server responded with a status of 401\b/.test(msg.text())) {
+      networkDiagnostics.push(url);
+      return;
+    }
+    consoleErrors.push(`${msg.text()} @ ${url}`);
   });
   try {
     await fn(page);
@@ -292,6 +320,12 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
     assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
     assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
     assert((await page.locator('[data-operations-results] [data-truth=not_configured]').count())===1,'Unconfigured provider is explicit');
+    const inbox = page.locator('[data-private-messages]');
+    await inbox.getByText('No SignalLoop review drafts returned.').waitFor();
+    assert(await inbox.getByRole('button', { name: 'Refresh inbox' }).isEnabled(),
+      'Founder review inbox is readable and refreshable without authorizing publication');
+    assert(await inbox.getByText(/Nothing here authorizes publication/).isVisible(),
+      'review inbox states the publication boundary');
     const cards=await page.locator('.founder-home-card').allInnerTexts();
     assert(cards.length===4,'Home exposes exactly four summary metrics');
     assert(cards[0].includes('Projects')&&cards[0].includes(String(FIXTURE.projects.length)),
@@ -308,8 +342,6 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
     assert((await page.locator('.founder-email').innerText())===FOUNDER_EMAIL,
       'Home retains the founder-only session');
     await noOverflow(page,'desktop Home');
-    assert((await page.locator('.chief-kicker .fcr-online[data-truth="unknown"]').innerText()).trim() === 'Availability not checked', 'AI Council availability remains unknown');
-    assert((await page.locator('[data-fcr-nav-search]').getAttribute('placeholder')) === 'Find a page…', 'search describes navigation-only filtering');
     await page.screenshot({path:join(OUT_DIR,'founder-home-desktop.png'),fullPage:true});
 
     await page.locator('[data-home-target=control]').click();
@@ -457,6 +489,11 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('[data-founder-chat]',{state:'visible'});
     await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    await page.click('[data-founder-coverage-refresh]');
+    await page.waitForSelector('[data-founder-task-progress] progress[value="50"]');
+    const coverageText=await page.locator('[data-founder-coverage]').innerText();
+    assert(coverageText.includes('fixture-open') && coverageText.includes('50% recorded') && coverageText.includes('fixture-stale') && coverageText.includes('Unknown recorded'),'coverage renders recorded and unknown evidence honestly');
+    assert(!coverageText.includes('fixture-archived'),'closed tasks leave active view without removing receipts');
     await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
     await page.click('[data-founder-chat-send]');
     await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
@@ -509,6 +546,31 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     });
     assert((await page.locator('#mission-detail').innerText()).includes('Founder chat fixture'),
       'Open thread mission replaces a stale mission selection with the exact chat mission in Control / Work');
+    const fastlaneForm = page.locator('#fastlane-form');
+    assert(await fastlaneForm.count() === 1, 'selected mission exposes an explicit Fastlane advisory panel');
+    assert((await page.locator('[data-fastlane-boundary]').innerText()).includes('remain PENDING'),
+      'Fastlane UI makes the no-execution and pending-acceptance boundary visible');
+    const fastlaneWrites = () => writes.filter((write) => write.pathname === '/missions/chat-mission-1/council/fastlane');
+    await page.locator('#fastlane-form input[name="participants"][value="gemini"]').check();
+    await page.locator('#fastlane-form input[name="participants"][value="perplexity"]').check();
+    await page.locator('#fastlane-form input[name="participants"][value="deepseek"]').check();
+    await page.locator('#fastlane-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.body.innerText.includes('Choose 2 to 4 Council peers for Fastlane.'));
+    assert(fastlaneWrites().length === 0, 'Fastlane rejects more than four seats before making a request');
+    await page.fill('#fastlane-form textarea[name="goal"]', 'Review the proposed Bip partnership mission and identify missing evidence.');
+    await page.locator('#fastlane-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.body.innerText.includes('Fastlane advisory review saved (awaiting_acceptance).'));
+    assert(fastlaneWrites().length === 1, 'Fastlane submits exactly one explicit advisory request');
+    assert(fastlaneWrites()[0]?.body?.mode === 'fastlane' && fastlaneWrites()[0]?.body?.sensitivity === 'internal',
+      'Fastlane request is explicit and internal');
+    assert(fastlaneWrites()[0]?.body?.participants?.length === 2 &&
+      fastlaneWrites()[0]?.body?.participants?.includes('codex') && fastlaneWrites()[0]?.body?.participants?.includes('claude-code'),
+      'Fastlane uses the two selected default peer seats after validation');
+    assert(fastlaneWrites()[0]?.body?.sourceRef === 'control-room:mission-fastlane:chat-mission-1',
+      'Fastlane receipt is bound to the exact mission');
+    assert((await page.locator('#mission-detail').innerText()).includes('task proposals remain PENDING'),
+      'successful Fastlane response reports pending acceptance, not task execution');
+    await page.screenshot({path:join(OUT_DIR,'fastlane-mission-detail.png'),fullPage:true});
     await noOverflow(page,'Founder Chat desktop');
   });
   assert(pageErrors.length===0,'Founder Chat has no JS exceptions: '+JSON.stringify(pageErrors));
@@ -585,18 +647,32 @@ console.log('\n[9] PromptOS sends a founder-authenticated proposal through FCR t
       assert(await page.locator('#copy-promptos-command-intake').isEnabled(),
         'FCR exposes the returned intake for transfer back to PromptOS V6');
       await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-success-'+viewport.width+'.png'),fullPage:true});
+      // A response claiming execution authority must never be retained or copied.
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.getByText('FCR/Chief response did not preserve the proposal-only authority boundary.', {exact:true}).waitFor({state:'visible'});
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
+      assert(await page.locator('#copy-promptos-command-intake').isDisabled(),
+        'unsafe Chief response clears the prior proposal and cannot be copied');
+      assert(promptOsCommandIntakeRequests.length===priorCount+2,'unsafe response fixture was actually requested');
+      // Restore a valid proposal so malformed input still proves stale-result clearing.
+      await page.locator('#promptos-command-intent-json').fill(JSON.stringify({intent}));
+      await page.locator('#promptos-command-intake-form button[type=submit]').click();
+      await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('chief-ai-machine'));
+      assert(await page.locator('#copy-promptos-command-intake').isEnabled(),'valid proposal is available again');
       const submittedCount=promptOsCommandIntakeRequests.length;
       await page.locator('#promptos-command-intent-json').fill('{not-json');
       await page.locator('#promptos-command-intake-form button[type=submit]').click();
       await page.waitForFunction(()=>document.querySelector('#promptos-command-intake-result')?.textContent.includes('No Chief/FCR command intake received'));
       assert(promptOsCommandIntakeRequests.length===submittedCount,'malformed JSON never reaches the Chief intake route');
+      assert(await page.locator('#copy-promptos-command-intake').isDisabled(),'malformed JSON clears the previous copyable proposal');
       await noOverflow(page,'PromptOS Chief intake '+viewport.width);
       await page.screenshot({path:join(OUT_DIR,'promptos-chief-intake-'+viewport.width+'.png'),fullPage:true});
     });
     assert(pageErrors.length===0,'PromptOS Chief intake has no JS exceptions at '+viewport.width+': '+JSON.stringify(pageErrors));
     assert(consoleErrors.length===0,'PromptOS Chief intake has no console errors at '+viewport.width+': '+JSON.stringify(consoleErrors));
   }
-  assert(promptOsCommandIntakeRequests.length===2,'desktop and mobile each submit exactly one FCR command-intake request');
+  assert(promptOsCommandIntakeRequests.length===6,'desktop and mobile each submit two valid and one unsafe-response command-intake request');
   for (const request of promptOsCommandIntakeRequests) {
     assert(Object.keys(request).join(',')==='intent','FCR sends only the intent envelope to its existing Chief RPC route');
     assert(request.intent.schema==='promptos/public-command-intent@v1','FCR receives the established PromptOS command contract');

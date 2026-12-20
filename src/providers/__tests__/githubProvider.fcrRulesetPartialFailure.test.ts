@@ -127,6 +127,35 @@ describe("GitHubProvider FCR composite ruleset partial-failure receipts", () => 
     }));
   });
 
+  for (const operation of ["create", "update"] as const) {
+    it(`retains the mutated freshness identity and stops before review when ${operation} readback rejects`, async () => {
+      if (operation === "update") {
+        mockGetRepoRulesets.mockResolvedValue({
+          data: [{ id: 2, name: "protect-main [strict freshness]", enforcement: "active" }],
+        });
+      }
+      const failure = new Error("freshness readback transport failed");
+      mockGetRepoRuleset.mockRejectedValueOnce(failure);
+
+      const provider = buildProvider();
+      let thrown: unknown;
+      try {
+        await provider.applyBranchRuleset("founder-control-room", config);
+      } catch (error) {
+        thrown = error;
+      }
+
+      expect(thrown).toBeInstanceOf(Error);
+      expect((thrown as Error).message).toContain(
+        "strict-freshness ruleset protect-main [strict freshness] (2) was mutated but readback failed; reconciliation required before review mutation",
+      );
+      expect((thrown as Error).cause).toBe(failure);
+      expect(mockGetRepoRuleset.mock.calls.map((call) => call[0].ruleset_id)).toEqual([2]);
+      expect(mockCreateRepoRuleset).toHaveBeenCalledTimes(operation === "create" ? 1 : 0);
+      expect(mockUpdateRepoRuleset).toHaveBeenCalledTimes(operation === "update" ? 1 : 0);
+    });
+  }
+
   it("retains both mutated component identities when review readback fails", async () => {
     const provider = buildProvider();
 
@@ -141,6 +170,25 @@ describe("GitHubProvider FCR composite ruleset partial-failure receipts", () => 
     expect(mockGetRepoRuleset.mock.calls.map((call) => call[0].ruleset_id)).toEqual([2, 1]);
     expect(mockCreateRepoRuleset).toHaveBeenCalledTimes(2);
     expect(mockUpdateRepoRuleset).not.toHaveBeenCalled();
+  });
+
+  it("preserves the original review readback error after both component writes", async () => {
+    const failure = new Error("review readback transport failed");
+    mockGetRepoRuleset.mockResolvedValueOnce({ data: freshnessReadback() });
+    mockGetRepoRuleset.mockRejectedValueOnce(failure);
+
+    let thrown: unknown;
+    try {
+      await buildProvider().applyBranchRuleset("founder-control-room", config);
+    } catch (error) {
+      thrown = error;
+    }
+
+    expect(thrown).toBeInstanceOf(Error);
+    expect((thrown as Error).cause).toBe(failure);
+    expect((thrown as Error).message).toContain("mutated review ruleset protect-main (1)");
+    expect(mockCreateRepoRuleset).toHaveBeenCalledTimes(2);
+    expect(mockGetRepoRuleset.mock.calls.map((call) => call[0].ruleset_id)).toEqual([2, 1]);
   });
 
   it("does not claim a review mutation when the review write itself fails", async () => {

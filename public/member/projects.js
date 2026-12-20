@@ -6,6 +6,23 @@
   let started = false;
   let confirmed = false;
   const endpoint = '/auth/member/projects';
+  function lockBilling(inactive) {
+    confirmed = false;
+    $('new-project').disabled = true;
+    $('project-save').disabled = true;
+    $('project-start').hidden = true;
+    $('project-list').replaceChildren();
+    $('billing-title').textContent = inactive ? 'Subscription required' : 'Subscription verification unavailable';
+    $('billing-message').textContent = inactive
+      ? 'An active Founder Control Room subscription is required to use projects. Existing work is not deleted.'
+      : 'Paid access could not be verified. Your account remains signed in; no new project changes are authorized.';
+    status('Check your subscription status before continuing.', true);
+    $('billing-gate').hidden = false;
+  }
+  function unlockBilling() {
+    $('billing-gate').hidden = true;
+    $('project-save').disabled = false;
+  }
   async function api(path, options = {}) {
     const controller = new AbortController();
     const timeout = setTimeout(() => controller.abort(), 10_000);
@@ -15,7 +32,15 @@
         headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}) },
       });
       if (response.status === 401 || response.status === 403) { location.replace('/welcome'); throw Error('Sign in again to continue.'); }
+      if (response.status === 402) {
+        lockBilling(true);
+        throw Error('An active Founder Control Room subscription is required.');
+      }
       const payload = await response.json();
+      if (response.status === 503 && payload?.error?.code === 'BILLING_UNAVAILABLE') {
+        lockBilling(false);
+        throw Error('Subscription verification unavailable.');
+      }
       if (!response.ok || payload.success !== true) throw Error(payload.error?.message || 'Request could not be confirmed.');
       return payload.data;
     } finally { clearTimeout(timeout); }
@@ -38,7 +63,7 @@
     $('project-title').focus();
   }
   async function resume(id) {
-    if (busy || !canLeave()) return;
+    if (busy || !confirmed || !canLeave()) return;
     busy = true;
     try {
       const data = await api('/' + encodeURIComponent(id));
@@ -48,12 +73,12 @@
     finally { busy = false; }
   }
   async function load() {
-    confirmed = false; $('new-project').disabled = true;
+    confirmed = false; $('new-project').disabled = true; $('project-save').disabled = true;
     status('Loading your projects…'); $('project-list').replaceChildren();
     try {
       const data = await api('');
       if (!Array.isArray(data.projects) || !data.projects.every(validProject)) throw Error('Project response was not recognized.');
-      confirmed = true; $('new-project').disabled = false;
+      confirmed = true; $('new-project').disabled = false; unlockBilling();
       $('project-start').hidden = data.projects.length > 0;
       status(data.projects.length ? 'Choose a project to continue.' : 'No projects yet. Start with one outcome.');
       for (const project of data.projects) {
@@ -91,7 +116,7 @@
       if (existing) existing.replaceWith(listButton); else $('project-list').prepend(listButton);
       $('project-start').hidden = true; status('Choose a project to continue.');
     } catch (error) { $('project-feedback').textContent = (error.message || 'Save could not be confirmed.') + ' Your changes remain in this form.'; }
-    finally { busy = false; $('project-save').disabled = false; }
+    finally { busy = false; $('project-save').disabled = !confirmed; }
   });
   function start() { if (started || $('workspace').hidden) return; started = true; void load(); }
   window.addEventListener('beforeunload', event => { if (unsaved()) { event.preventDefault(); event.returnValue = ''; } });

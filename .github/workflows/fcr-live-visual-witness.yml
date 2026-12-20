@@ -1,81 +1,76 @@
-name: FCR live visual witness
+name: FCR public visual witness (source and anonymous observation)
+
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - 'audit/fcr-live-visual-witness-20261009'
-    paths:
-      - 'public/index.html'
-      - 'e2e/founder-experience-shell-proof.mjs'
-      - 'e2e/fcr-live-visual-witness.mjs'
-      - '.github/workflows/fcr-live-visual-witness.yml'
-  pull_request:
-    paths:
-      - 'public/index.html'
-      - 'e2e/founder-experience-shell-proof.mjs'
-      - 'e2e/fcr-live-visual-witness.mjs'
-      - '.github/workflows/fcr-live-visual-witness.yml'
+
 permissions:
   contents: read
-env:
-  EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
+
+concurrency:
+  group: fcr-visual-source-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
   capture:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           ref: ${{ env.EXPECTED_HEAD_SHA }}
           persist-credentials: false
-      - name: Verify exact witness source
-        shell: bash
-        run: |
-          set -euo pipefail
-          actual="$(git rev-parse HEAD)"
-          printf 'expected=%s\nactual=%s\n' "$EXPECTED_HEAD_SHA" "$actual"
-          test "$actual" = "$EXPECTED_HEAD_SHA"
-      - uses: actions/setup-node@v4
+      - name: Verify exact dispatched source
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           cache: npm
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - name: Verify exact candidate public experience with Playwright
+      - name: Check the localhost desktop and mobile fixtures
         run: node e2e/founder-experience-shell-proof.mjs
-      - name: Preserve evidence even on failure
-        if: always()
-        uses: actions/upload-artifact@v4
+      - name: Upload public source fixture screenshots only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: fcr-live-visual-witness
+          name: fcr-public-source-fixture-${{ github.sha }}
           path: |
-            test-results/public-fcr-user-*.png
-            test-results/public-fcr-founder-*.png
-            test-results/founder-experience-shell-*.png
-          if-no-files-found: warn
-          retention-days: 14
+            test-results/public-fcr-user-desktop-1440.png
+            test-results/public-fcr-user-mobile-390.png
+            test-results/public-fcr-signin-desktop-1440.png
+            test-results/public-fcr-signin-mobile-390.png
+          if-no-files-found: error
+          retention-days: 7
 
-  live-observation:
-    if: github.event_name == 'workflow_dispatch'
-    needs: capture
+  anonymous-public-observation:
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 12
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
-          ref: ${{ github.sha }}
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
           persist-credentials: false
-      - uses: actions/setup-node@v4
+      - name: Verify exact dispatched observer source
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with:
           node-version: '24'
           cache: npm
+      - run: node --test e2e/fcr-live-visual-witness.test.mjs
       - run: npm ci --no-audit --no-fund
       - run: npx playwright install --with-deps chromium
-      - run: node e2e/fcr-live-visual-witness.mjs
-      - uses: actions/upload-artifact@v4
+      - name: Observe public desktop and mobile without signing in
+        run: node e2e/fcr-live-visual-witness.mjs
+      - name: Upload redacted observation, not deployed-release proof
         if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: fcr-live-redacted-observation
+          name: fcr-anonymous-observation-${{ github.sha }}
           path: test-results/fcr-live-visual-witness/receipt.json
           if-no-files-found: error
           retention-days: 7

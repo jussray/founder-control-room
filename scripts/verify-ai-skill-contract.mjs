@@ -1,7 +1,9 @@
 import {readFile} from 'node:fs/promises';
+import {operatorContractFailures} from './verify-ai-skills.mjs';
 
 const files = {
   portfolio: await readFile(new URL('../skills/portfolio-control-plane/SKILL.md', import.meta.url), 'utf8'),
+  bottleneckFinder: await readFile(new URL('../skills/portfolio-bottleneck-finder/SKILL.md', import.meta.url), 'utf8'),
   sales: await readFile(new URL('../skills/sales/SKILL.md', import.meta.url), 'utf8'),
   devil: await readFile(new URL('../skills/devil/SKILL.md', import.meta.url), 'utf8'),
   typescriptAudit: await readFile(new URL('../skills/typescript-audit/SKILL.md', import.meta.url), 'utf8'),
@@ -10,6 +12,7 @@ const files = {
   typescriptTests: await readFile(new URL('../skills/typescript-behavior-tests/SKILL.md', import.meta.url), 'utf8'),
   typescriptReview: await readFile(new URL('../skills/typescript-strict-review/SKILL.md', import.meta.url), 'utf8'),
   productDesign: await readFile(new URL('../skills/product-design-gate/SKILL.md', import.meta.url), 'utf8'),
+  assetContinuity: await readFile(new URL('../skills/asset-continuity/SKILL.md', import.meta.url), 'utf8'),
   urlfix: await readFile(new URL('../skills/urlfix/SKILL.md', import.meta.url), 'utf8'),
   zapierSteering: await readFile(new URL('../docs/founder-signal-engine/openai-zapier-steering-contract.md', import.meta.url), 'utf8'),
   zapierGitHubMetadata: await readFile(new URL('../docs/founder-signal-engine/zapier-github-metadata-contract.md', import.meta.url), 'utf8'),
@@ -25,6 +28,8 @@ const files = {
 };
 
 const failures = [];
+const operator = await readFile(new URL('../.agents/skills/founder-control-room-operator/SKILL.md', import.meta.url), 'utf8');
+failures.push(...operatorContractFailures(operator, files.agents));
 const requireText = (label, source, expected) => {
   if (!source.includes(expected)) failures.push(`${label}: missing ${JSON.stringify(expected)}`);
 };
@@ -36,6 +41,42 @@ for (const field of [
   'scope: founder-control-room',
   'review_cadence: quarterly',
 ]) requireText('portfolio metadata', files.portfolio, field);
+
+for (const field of [
+  'name: portfolio-bottleneck-finder',
+  'version: 1.0.0',
+  'status: active',
+  'scope: portfolio',
+]) requireText('portfolio bottleneck finder metadata', files.bottleneckFinder, field);
+
+for (const phrase of [
+  '/portfolio-bottleneck-finder [optional: specific repo or "all"]',
+  '**VERIFIED**',
+  '**INFERRED**',
+  '**UNKNOWN**',
+  '**BLOCKED**',
+  'VERIFIED_BOTTLENECK',
+  'INFERRED_BOTTLENECK',
+  'UNKNOWN_BOTTLENECK',
+  'EXTERNAL_BLOCKER',
+  'NO_TECHNICAL_BOTTLENECK',
+  'TRUTHMODE + CONFESS',
+  'ULTRATHINK + GODMODE ATTACK',
+  'GOALFIX bottleneck framing',
+  'REDTEAM TWIN',
+  'LINDYMODE TWIN',
+  'L99 systems pass',
+  'OODA loop',
+  'HORMOZI leverage',
+  '80/20 analysis',
+  '5W1H',
+  'Bill Gates pass',
+  'Elon Musk pass',
+  'Skipped-check rule',
+  'Never make the ledger green by filtering out a load-bearing failure',
+  'Prefer an existing open repair branch or PR',
+  'This skill defines the analysis contract only',
+]) requireText('portfolio bottleneck finder invariant', files.bottleneckFinder, phrase);
 
 for (const heading of [
   '## Who', '## What', '## When', '## Where', '## Why', '## How',
@@ -90,7 +131,8 @@ for (const [label, source, metadata] of [
   ['typescript-minimal-patch', files.typescriptPatch, ['name: typescript-minimal-patch', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
   ['typescript-behavior-tests', files.typescriptTests, ['name: typescript-behavior-tests', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
   ['typescript-strict-review', files.typescriptReview, ['name: typescript-strict-review', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
-  ['product-design-gate', files.productDesign, ['name: product-design-gate', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
+  ['product-design-gate', files.productDesign, ['name: product-design-gate', 'version: 1.1.0', 'status: active', 'scope: founder-control-room']],
+  ['asset-continuity', files.assetContinuity, ['name: asset-continuity', 'version: 1.0.0', 'status: active-candidate', 'scope: portfolio']],
   ['urlfix', files.urlfix, ['name: urlfix', 'version: 1.0.0', 'status: active', 'scope: founder-control-room']],
 ]) for (const field of metadata) requireText(`${label} metadata`, source, field);
 
@@ -141,7 +183,18 @@ for (const phrase of [
   'No screenshot evidence means no completed audit',
   'Supabase Auth, RLS, Storage, Realtime, Edge Functions',
   'design QA can pass while Supabase verification remains blocked',
+  '`asset-continuity` for any identity-bearing visual/graphic/media work',
+  'treat a matching palette as proof of graphic continuity',
 ]) requireText('product-design invariant', files.productDesign, phrase);
+for (const phrase of [
+  'Identity-bearing assets must survive at the asset layer',
+  'founder-approved visual source artifacts as evidence',
+  'generic gradient replacing hero art',
+  'random SVG/icon replacing a canonical host/mascot',
+  'GRAPHIC_CONTINUITY_REGRESSION',
+  'CROSS_PROJECT_COLLAPSE',
+  'Automated checks cannot self-certify artistic fidelity',
+]) requireText('asset-continuity invariant', files.assetContinuity, phrase);
 for (const phrase of [
   'External or unowned URLs are observation-only',
   'Do not mutate source.',
@@ -184,6 +237,7 @@ for (const phrase of [
 ]) requireText('ChatGPT Zapier bridge invariant', files.chatgptZapierBridge, phrase);
 
 requireText('AGENTS portfolio entry', files.agents, 'skills/portfolio-control-plane/SKILL.md');
+requireText('AGENTS bottleneck finder entry', files.agents, 'skills/portfolio-bottleneck-finder/SKILL.md');
 requireText('AGENTS sales entry', files.agents, 'skills/sales/SKILL.md');
 requireText('AGENTS devil entry', files.agents, 'skills/devil/SKILL.md');
 requireText('AGENTS TypeScript audit entry', files.agents, 'skills/typescript-audit/SKILL.md');
