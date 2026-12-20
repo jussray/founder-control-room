@@ -88,9 +88,21 @@
   .card a:focus-visible{outline:2px solid var(--cyan);outline-offset:3px;border-radius:.5rem}
 </style>
 <link rel="stylesheet" href="/cinematic-direction.css">
+<link rel="stylesheet" href="/assets/fcr-atmosphere.css">
 </head>
-<body data-fcr-entry="welcome" data-session-url="/auth/me" data-magic-url="/auth/magic-link" data-enter-url="/control-room/" data-member-url="/auth/member/me" data-member-magic-url="/auth/member/magic-link" data-enabled="true">
-<div class="ambient" aria-hidden="true"></div>
+<body data-fcr-atmosphere="entry" data-fcr-entry="welcome" data-session-url="/auth/me" data-magic-url="/auth/magic-link" data-enter-url="/control-room/" data-member-url="/auth/member/me" data-member-magic-url="/auth/member/magic-link" data-enabled="true">
+<div class="fcr-entry-vista" aria-hidden="true"><span class="fcr-entry-landscape"></span><span class="fcr-horizon-reel"></span></div>
+<button class="fcr-vista-control" type="button" data-fcr-scene-motion hidden>Pause scene motion</button>
+<button class="fcr-vista-control fcr-open-vista" type="button" data-fcr-open-vista hidden>Explore the view</button>
+<dialog class="fcr-vista-dialog" id="fcr-vista" aria-labelledby="fcr-vista-title">
+  <figure>
+    <img src="/assets/front-door/hero-peak.jpg" alt="A hiker on a rocky ridge watching the sun rise over the mountains." loading="lazy">
+    <figcaption id="fcr-vista-title">Founder Control Room at sunrise</figcaption>
+  </figure>
+  <form method="dialog"><button class="fcr-vista-control" type="submit" autofocus>Back to sign-in</button></form>
+</dialog>
+<div class="fcr-welcome-shell">
+  <div class="fcr-welcome-copy" aria-hidden="true"><span>People × Ideas × Impact</span><p>Build a brighter tomorrow.</p></div>
 
 <main class="card" id="door" data-state="checking" aria-live="polite">
   <a class="brand" href="/" aria-label="Founder Control Room home"><span class="mark" aria-hidden="true">F</span><span>Founder Control Room</span></a>
@@ -129,8 +141,10 @@
   <div class="status"><span class="dot" aria-hidden="true"></span><span id="statusline">Checking sign-in service…</span></div>
   <p class="foot">We use your email only to send the link. <a class="entry-home" href="/">Explore Founder Control Room</a>.</p>
 </main>
+</div>
 
 <script src="/assets/welcome-door.js" defer></script>
   <script src="/assets/member-chatgpt-entry.js" defer></script>
+<script src="/assets/fcr-atmosphere.js" type="module"></script>
 </body>
 </html>

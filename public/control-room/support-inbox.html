@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<title>Support Inbox | Founder Control Room</title>
+<link rel="stylesheet" href="/assets/fcr-information.css">
+<link rel="stylesheet" href="/assets/fcr-atmosphere.css">
+<link rel="stylesheet" href="/assets/fcr-support.css">
+<script src="/assets/fcr-support.js" defer></script>
+</head>
+<body data-fcr-atmosphere="workspace">
+<header><div class="top"><a class="brand" href="/control-room/">FCR · FOUNDER CONTROL ROOM</a></div></header>
+<main class="fcr-support" data-fcr-support="founder">
+<p class="eyebrow">FOUNDER ONLY</p><h1>Support inbox.</h1>
+<p>Read and reply to member requests inside Founder Control Room.</p>
+<p data-support-status role="status" aria-live="polite">Verifying access…</p>
+<a data-support-signin href="/welcome" hidden>Sign in as founder</a>
+<button data-support-refresh type="button">Refresh inbox</button>
+<div class="fcr-support-layout">
+<section aria-labelledby="support-conversations-title"><h2 id="support-conversations-title">Conversations</h2><div data-support-list></div></section>
+<section aria-labelledby="support-thread-title"><h2 id="support-thread-title">Selected conversation</h2>
+<div data-support-thread class="fcr-support-thread" aria-label="Support conversation"></div>
+<form data-support-form hidden>
+<label for="founder-support-body">Reply</label>
+<textarea id="founder-support-body" name="body" required maxlength="2000" rows="4"></textarea>
+<button type="submit">Send reply</button>
+</form></section>
+</div>
+</main>
+</body>
+</html>

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
 import { memberAuthRouter } from './routes/memberAuth.js';
+import { founderSupportRouter, memberSupportRouter } from './routes/privateSupport.js';
 import { onboardingRouter } from './routes/onboarding.js';
 import { founderOnboardingRouter } from './routes/founderOnboarding.js';
 import { paFundingReviewsRouter } from './routes/paFundingReviews.js';
@@ -394,6 +395,9 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use(commandCenterSiteRouter);
 
   app.use(requireSameOriginBrowserMutation);
+  // Private support bounds and sanitizes parse errors before the global JSON parser.
+  app.use('/auth/member/support', memberSupportRouter);
+  app.use('/api/founder/support', founderSupportRouter);
   app.use(express.json({ limit: BODY_LIMIT }));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
