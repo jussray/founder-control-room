@@ -63,7 +63,11 @@ const PUBLIC_FORBIDDEN = [
 ];
 
 async function provePublicFrontDoor(label, viewport) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+  // Screens are local fixtures, never a production or signed-in observation.
+  await context.route('**/*', (route) => new URL(route.request().url()).origin === BASE_URL
+    ? route.continue() : route.abort());
+  await context.routeWebSocket('**/*', (socket) => socket.close());
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
@@ -216,7 +220,11 @@ async function provePublicFrontDoor(label, viewport) {
 }
 
 async function proveViewport(label, viewport) {
-  const context = await browser.newContext({ viewport });
+  const context = await browser.newContext({ viewport, serviceWorkers: 'block' });
+  // Screens are local fixtures, never a production or signed-in observation.
+  await context.route('**/*', (route) => new URL(route.request().url()).origin === BASE_URL
+    ? route.continue() : route.abort());
+  await context.routeWebSocket('**/*', (socket) => socket.close());
   const page = await context.newPage();
   const pageErrors = [];
   page.on('pageerror', (error) => pageErrors.push(error.message));
