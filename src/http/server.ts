@@ -549,7 +549,8 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/browser-operator', browserOperatorRouter);
   app.use('/design-os', designOsRouter);
   app.use('/cloudflare', cloudflareReasoningRouter);
-  app.use('/mcp', createMcpRouter(options.chiefAiBinding));
+  const mcpRouter = createMcpRouter(options.chiefAiBinding);
+  app.use('/mcp', mcpRouter);
   app.use('/external-use', externalUseRouter);
   app.use('/economic-intelligence', economicIntelligenceRouter);
   app.use('/johnstown-ai-pilot', johnstownAiPilotRouter);
