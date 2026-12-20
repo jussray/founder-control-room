@@ -1,6 +1,6 @@
 import unittest
 from types import SimpleNamespace
-from scripts.repo_reality_receipt import build_receipt, current_pr_body
+from scripts.repo_reality_receipt import authoritative_missing_sections, build_receipt, current_pr_body
 
 HEAD = 'a' * 40
 OTHER = 'b' * 40
@@ -8,6 +8,17 @@ OTHER = 'b' * 40
 class ReceiptTests(unittest.TestCase):
     def receipt(self, observed=HEAD, event='pull_request', missing=(), preflight='success'):
         return build_receipt(repository='jussray/founder-control-room', event=event, expected=HEAD, observed=observed, run_id='123', attempt='2', missing=missing, preflight=preflight)
+
+    def test_successful_live_preflight_overrides_stale_event_payload(self):
+        # The PR event snapshot may predate a valid body edit; live preflight wins.
+        self.assertEqual(authoritative_missing_sections(
+            event='pull_request', preflight='success', event_body='## Goal\\n'
+        ), [])
+
+    def test_failed_live_preflight_preserves_missing_section_diagnostics(self):
+        self.assertTrue(authoritative_missing_sections(
+            event='pull_request', preflight='failure', event_body='## Goal\\n'
+        ))
 
     def test_exact_head_verifies_identity_only(self):
         result = self.receipt()
