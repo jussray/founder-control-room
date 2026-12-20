@@ -19,6 +19,7 @@ const assets = new Map([
   ['/control-room/goalfix.html', ['text/html; charset=utf-8', readFileSync(join(ROOT, 'public/control-room/goalfix.html'))]],
   ['/control-room/goalfix.js', ['text/javascript; charset=utf-8', readFileSync(join(ROOT, 'public/control-room/goalfix.js'))]],
   ['/control-room/styles.css', ['text/css; charset=utf-8', readFileSync(join(ROOT, 'public/control-room/styles.css'))]],
+  ['/assets/fcr-atmosphere.css', ['text/css; charset=utf-8', readFileSync(join(ROOT, 'public/assets/fcr-atmosphere.css'))]],
 ]);
 
 function reportFor(status) {
