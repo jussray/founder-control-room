@@ -44,6 +44,21 @@ def current_pr_body(repository, pr_number, runner=subprocess.run):
     return result.stdout
 
 
+def resolve_pr_number(env_value, event_payload):
+    candidate = env_value
+    if candidate in (None, ''):
+        candidate = (event_payload.get('pull_request') or {}).get('number')
+    if isinstance(candidate, bool):
+        raise ValueError('invalid pull request number')
+    try:
+        number = int(candidate)
+    except (TypeError, ValueError):
+        raise ValueError('invalid pull request number')
+    if number < 1:
+        raise ValueError('invalid pull request number')
+    return number
+
+
 def main():
     from scripts.pr_evidence_preflight import missing_sections
     env = os.environ
@@ -52,7 +67,9 @@ def main():
     head = observed.stdout.strip() if observed.returncode == 0 else None
     preflight = env.get('EVIDENCE_PREFLIGHT_OUTCOME', '')
     if event == 'pull_request':
-        body = current_pr_body(env['GITHUB_REPOSITORY'], int(env['PR_NUMBER']))
+        payload = json.loads(Path(env['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
+        pr_number = resolve_pr_number(env.get('PR_NUMBER'), payload)
+        body = current_pr_body(env['GITHUB_REPOSITORY'], pr_number)
         missing = missing_sections(body)
     else:
         missing = []
