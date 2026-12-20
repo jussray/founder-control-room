@@ -12,11 +12,11 @@ const FOREIGN_WORKSPACE_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const E2E_SESSION_ENCRYPTION_KEY = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
 const BRIDGE_FILE = new URL('./.workspace-new-user-auth-bridge.json', import.meta.url).pathname;
 const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
-const CHIEF_EXPECTED_SHA = process.env.CHIEF_EXPECTED_SHA || '4534fc784e7dd4a84a0e4e766bd43279f9a8c159';
+const CHIEF_EXPECTED_SHA = process.env.CHIEF_EXPECTED_SHA || 'e069fa25a1324f4e1d065c123512eabe5f44f2c2';
 const EXPECTED_HEAD_SHA = process.env.EXPECTED_HEAD_SHA || null;
 const CHIEF_CANDIDATE_URLS = [
-  process.env.CHIEF_AI_BASE_URL || 'https://chief-ai.mcgill-raylene.workers.dev',
-  process.env.CHIEF_BRANCH_PREVIEW_URL || 'https://fix-merge-intent-current-base-2fd4fda-chief-ai.mcgill-raylene.workers.dev',
+  process.env.CHIEF_AI_BASE_URL || 'https://chief.jussco.company',
+  process.env.CHIEF_BRANCH_PREVIEW_URL || '',
 ].filter((value, index, values) => value && values.indexOf(value) === index);
 const CHIEF_ACCESS_CLIENT_ID = (
   process.env.CHIEF_RUNTIME_ACCESS_CLIENT_ID
