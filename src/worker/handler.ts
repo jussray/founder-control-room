@@ -31,7 +31,7 @@ export interface ControlRoomWorkerEnv {
   FOUNDER_API_URL: string;
   FCR_EMAIL: ProjectEmailBinding;
   FCR_EMAIL_FROM: string;
-  /** Private same-account RPC binding to Chief AI's evidence-only entrypoint. */
+  /** Private same-account RPC binding to Chief's proposal/evidence-only entrypoint; it grants no execution authority. */
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
   /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
   TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
