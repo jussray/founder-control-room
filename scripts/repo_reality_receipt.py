@@ -33,7 +33,7 @@ def build_receipt(*, repository, event, expected, observed, run_id, attempt, mis
 
 
 def current_pr_body(repository, pr_number, runner=subprocess.run):
-    if not re.fullmatch(r'[\\w.-]+/[\\w.-]+', repository) or not isinstance(pr_number, int) or isinstance(pr_number, bool) or pr_number < 1:
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', repository) or not isinstance(pr_number, int) or isinstance(pr_number, bool) or pr_number < 1:
         raise ValueError('invalid PR identity')
     result = runner(
         ['gh', 'api', f'repos/{repository}/pulls/{pr_number}', '--jq', '.body'],
