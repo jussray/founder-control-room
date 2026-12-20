@@ -18,6 +18,10 @@
   ],
   "changes": [
     {
+      "path": "public/control-room/evidence-trust.html",
+      "claims": ["The FCR atmosphere link on `public/control-room/evidence-trust.html` changes styling only and must not change evidence freshness, receipt labels, authorization, source-versus-runtime status, or existing control behavior. The browser preview is not a live evidence receipt."]
+    },
+    {
       "path": "public/_worker.js",
       "claims": [
         "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state.",
