@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document fail-closed SYNC telemetry, measured zero, stale evidence clearing, and exact runtime identity. Preserve exact-head governed writes, verified-source sandbox binding, and signed-receipt invariants. This receipt is not live deployment proof. Distinguish cancelled GoalFix checks from confirmed failures.",
+  "purpose": "Document the current Worker GitHub repository-provider credential boundary, the separation between boot readiness and demand-driven provider authentication, and the dated name-only Cloudflare binding observation. This receipt does not prove a deployed source identity or successful provider request.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -19,7 +19,9 @@
   "changes": [
     {
       "path": "public/control-room/evidence-trust.html",
-      "claims": ["The FCR atmosphere link on `public/control-room/evidence-trust.html` changes styling only and must not change evidence freshness, receipt labels, authorization, source-versus-runtime status, or existing control behavior. The browser preview is not a live evidence receipt."]
+      "claims": [
+        "The FCR atmosphere link on `public/control-room/evidence-trust.html` changes styling only and must not change evidence freshness, receipt labels, authorization, source-versus-runtime status, or existing control behavior. The browser preview is not a live evidence receipt."
+      ]
     },
     {
       "path": "public/_worker.js",
@@ -2819,6 +2821,12 @@
       "path": "docs/LOCAL_WORKSPACE.md",
       "claims": [
         "`docs/LOCAL_WORKSPACE.md` must require exact-action L99 ApprovalReceipt for privileged terminal setup and verification rather than treating the obsolete confirmWrite checkbox as execution authority."
+      ]
+    },
+    {
+      "path": "wrangler.worker.toml",
+      "claims": [
+        "`wrangler.worker.toml` must keep the GitHub App identifier and private key as a complete production provider credential pair; the local-only `GITHUB_TOKEN` fallback cannot establish production Worker readiness, and a successful Worker boot cannot prove GitHub repository-provider authentication."
       ]
     }
   ]

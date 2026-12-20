@@ -471,3 +471,10 @@ The protected Deploy workflow runs synthetic Supabase URL regression tests in a 
 ## Deploy failure receipt execution (December 17 candidate)
 
 The rollback receipt parser is tested by running the embedded writer with a failed migration and skipped downstream jobs. The expected head and per-job results remain evidence only; a generated receipt is not a provider action or rollback proof.
+
+
+## December 20, 2026 — Worker GitHub provider credential boundary
+
+The Worker repository-provider adapter requires the complete `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` pair for GitHub App authentication. `GITHUB_TOKEN` is a local/development fallback only; it is not a production Worker substitute. The Worker startup contract intentionally does not make these demand-driven provider credentials boot requirements, so a successful Worker boot does not establish GitHub repository-provider readiness. GitHub Actions secrets and Cloudflare Worker runtime bindings are separate credential planes and must be reconciled independently.
+
+A read-only Cloudflare binding-name/type observation on December 20, 2026 found `GITHUB_APP_ID` and did not find `GITHUB_PRIVATE_KEY` or `GITHUB_TOKEN`. No secret values were read. This establishes an incomplete observed binding set, not a request-level authentication failure or exact deployed-source identity. Do not rotate, copy, or infer credentials from GitHub Actions. Resolve the missing private-key binding only through the authorized Cloudflare secret-management path, then verify provider acceptance and exact Worker version identity independently.

@@ -526,3 +526,30 @@ For the Whop commerce lane, source route wiring and the `FCR_WHOP_WEBHOOK_SECRET
 ### Cloudflare Browser Rendering provider proof
 
 `CLOUDFLARE_BROWSER_RENDERING_API_TOKEN` is an optional GitHub Actions secret scoped to the account Browser Rendering API. It is used only by the founder-dispatched synthetic fixture proof on main, not by production Workers. Never log or publish its value. `CLOUDFLARE_ACCOUNT_ID` identifies the authorized account. A successful fixture does not establish live-site verification.
+
+
+## Worker GitHub authentication and live binding evidence
+
+The canonical API Worker (`founder-control-room`, configured by `wrangler.worker.toml`) has a separate runtime credential plane from GitHub Actions. The Actions secrets `APP_ID` and `APP_PRIVATE_KEY` are mapped to `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` only inside the workflows that explicitly perform that mapping. Their existence in GitHub Actions does not provision either name on the Cloudflare Worker.
+
+The production repository-provider implementation in `src/providers/providerFactory.ts` requires one of these complete configurations:
+
+- Preferred: both `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY`, used to mint a repository-scoped GitHub App installation token.
+- Development fallback: `GITHUB_TOKEN`. This fallback is explicitly documented as local/development only and must not be introduced as a production workaround.
+
+A partial App pair is rejected. In particular, `GITHUB_APP_ID` without `GITHUB_PRIVATE_KEY` is not a usable App configuration. `validateWorkerEnv` intentionally does not include these credentials in the core startup-required list; this keeps the Worker boot contract separate from the optional, demand-driven repository-provider capability. Consequently, successful startup or deployment does not prove GitHub repository-provider readiness.
+
+### Live binding observation — 2026-12-20
+
+A read-only Cloudflare Worker binding-name/type inspection reported `GITHUB_APP_ID` present, while `GITHUB_PRIVATE_KEY` and `GITHUB_TOKEN` were not present on the inspected Worker. This is sufficient to classify the observed Worker App credential pair as incomplete. It does not establish whether a particular request invoked the repository-provider path or caused an authentication error. The secret values were not read or exposed.
+
+The same inspection did not establish that the active deployed Worker version corresponds to GitHub commit `93d38b3f7193c7e85c175534a914f814ce393efa`. The source commit and deployment version must be reconciled before attributing current production behavior to that source revision. Treat this observation as a dated binding snapshot, not a permanent status claim.
+
+### Required verification sequence
+
+1. An authorized Cloudflare administrator verifies the exact Worker secret name `GITHUB_PRIVATE_KEY` is provisioned on `founder-control-room`; do not copy or display its value.
+2. Confirm `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` belong to the same installed GitHub App using a secret-safe provider authentication witness. Do not substitute a production PAT or add `GITHUB_TOKEN` as a workaround.
+3. Reconcile the active Cloudflare deployment version with the exact GitHub source SHA.
+4. Exercise a bounded, read-only repository-provider operation and retain its status/error receipt without logging credentials.
+
+Until these gates pass, GitHub-backed Worker repository-provider capability is **unverified / potentially unavailable**, even if core Worker startup and unrelated bindings are healthy. Do not describe the optional feature-secret inventory as proof that the App pair is provisioned.
