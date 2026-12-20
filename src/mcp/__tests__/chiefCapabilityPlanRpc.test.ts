@@ -36,6 +36,7 @@ function binding(overrides: Record<string, unknown> = {}) {
         error: null,
       },
     })),
+    ingestBipEvidence: vi.fn(async () => { throw new Error('Unexpected Bip evidence RPC'); }),
     ...overrides,
   };
 }
