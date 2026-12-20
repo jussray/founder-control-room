@@ -59,3 +59,14 @@ test('main-only recovery listeners reject PR branches before creating follow-up 
     assert.match(workflow,/github\.event\.workflow_run\.head_branch == 'main'/);
   }
 });
+
+test('scheduled Main Release Provenance failures receive the non-authorizing classifier contract', () => {
+  const subject = {...run, name:'Main Release Provenance', event:'schedule', run_attempt:1};
+  const page = {total_count:1,jobs:[{...code,run_attempt:1}]};
+  const receipt = classifyCompletedAttempt(subject,page);
+  assert.equal(receipt.disposition,'executed-failure-review');
+  assert.equal(receipt.mutationAuthorized,false);
+  assert.equal(receipt.retryAuthorized,false);
+  assert.equal(receipt.mergeAuthorized,false);
+  assert.equal(receipt.deploymentVerified,false);
+});

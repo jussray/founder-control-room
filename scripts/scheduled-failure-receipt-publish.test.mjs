@@ -100,3 +100,53 @@ test('failure diagnostics distinguish provider stages without returning raw erro
   }
   assert.equal(scheduledReceiptFailureStage({ stage: 'INGRESS_RECEIPT' }), 'UNCLASSIFIED');
 });
+
+test('ingress rejection retains an HTTP status without reading response content', async () => {
+  for (const status of [400, 401, 404, 409, 429, 503]) {
+    const fetchImpl = async (url) => String(url) === SCHEDULED_FAILURE_INGEST_URL
+      ? { ok: false, status, json: () => assert.fail('must not read a rejected response body') }
+      : new Response(JSON.stringify({value:'fixture-token'}));
+    await assert.rejects(publishScheduledFailureReceipt({
+      eventRun:run, classification, classifierSha:'b'.repeat(40),
+      requestUrl:'https://actions.example/token', requestToken:'fixture-request', fetchImpl,
+    }), failure => {
+      assert.equal(scheduledReceiptFailureStage(failure),'INGRESS_RESPONSE');
+      assert.equal(failure.httpStatus,status);
+      assert.equal(failure.message,'SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED');
+      return true;
+    });
+  }
+});
+
+test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () => {
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync,writeFileSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {fileURLToPath}=await import('node:url');
+  const temp=mkdtempSync(join(tmpdir(),'fcr-receipt-fixture-'));
+  try {
+    const eventPath=join(temp,'event.json'), classificationPath=join(temp,'classification.json');
+    writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
+    writeFileSync(classificationPath,JSON.stringify(classification));
+    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?new Response(JSON.stringify({value:"fixture-oidc-token"})):new Response("private-fixture-body",{status:503});';
+    const result=spawnSync(process.execPath,[
+      '--import','data:text/javascript,'+encodeURIComponent(preload),
+      fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url)),
+    ],{encoding:'utf8',env:{
+      GITHUB_EVENT_PATH:eventPath, CLASSIFICATION_RECEIPT_PATH:classificationPath,
+      GITHUB_SHA:'b'.repeat(40), ACTIONS_ID_TOKEN_REQUEST_URL:'https://actions.example/token',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN:'fixture-request-token',
+    }});
+    assert.equal(result.error,undefined);
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+    assert.deepEqual(result.stderr.trim().split(/\r?\n/),[
+      'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
+      'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
+      'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503',
+    ]);
+  } finally {
+    rmSync(temp,{recursive:true,force:true});
+  }
+});

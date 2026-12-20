@@ -79,6 +79,8 @@ jobs:
         if: always()
         env:
           EVIDENCE_PREFLIGHT_OUTCOME: ${{ steps.evidence_preflight.outcome }}
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: python3 -m scripts.repo_reality_receipt
       - name: Preserve scoped Repo Reality receipt
         if: always()
