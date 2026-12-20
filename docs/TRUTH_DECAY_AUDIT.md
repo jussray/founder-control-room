@@ -1,5 +1,9 @@
 # Truth Decay Audit: When a True Claim Becomes Unsafe to Reuse
 
+## December 20, 2026: Evidence Trust styling is not a new witness
+
+The FCR welcome design draft links the common atmosphere stylesheet in the Evidence Trust page without changing evidence ingestion, forecast, provider proof, freshness, authorization or receipts. A restyled badge or panel is never proof of current evidence or release. Public FAQ assistance uses only published help topics; signed-in support messages are a separate private conversation, not source evidence or publication authority.
+
 ## Jobless workflow recovery observation (candidate)
 
 A newer exact-head queued or running recovery is current pending evidence, even when an older attempt failed before creating jobs. Preserve the older failure in attempt history; do not stabilize the ledger while recovery is pending. This source contract does not establish successful provider execution or authorize release.
