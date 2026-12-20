@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 */3 * * *'
   workflow_dispatch:
     inputs:
       target_sha:
@@ -27,7 +29,8 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  TARGET_SHA: ${{ inputs.target_sha || github.event.pull_request.head.sha || github.sha }}
+  # Dispatch and scheduled runs are pinned to the immutable event commit; only PRs use their exact head.
+  TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   contract:

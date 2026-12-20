@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { verifyPublicRepository } from "./publicRepository.js";
+import { inspectPublicRepository, verifyPublicRepository } from "./publicRepository.js";
 
 describe("external-use public repository boundary", () => {
   it("requires an exact public repository identity from GitHub", async () => {
@@ -51,5 +51,32 @@ describe("external-use public repository boundary", () => {
     }));
     expect(await verifyPublicRepository("jussray/example", async () => response)).toBe("unverified");
     expect(cancelled).toBe(true);
+  });
+});
+
+describe("sanitized public-metadata diagnostics", () => {
+  it("classifies a founder-restricted target without contacting GitHub", async () => {
+    const request = vi.fn();
+    expect(await inspectPublicRepository("jussray/jbh-private", request)).toEqual({ status: "unverified", reason: "restricted" });
+    expect(request).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [403, {}, "access-denied"],
+    [403, { "x-ratelimit-remaining": "0" }, "rate-limited"],
+    [429, {}, "rate-limited"],
+    [404, {}, "not-found-or-private"],
+    [503, {}, "upstream-error"],
+  ] as const)("classifies %s without retaining upstream payloads", async (status, headers, reason) => {
+    const request = vi.fn(async () => new Response("fixture body not for reporting", { status, headers }));
+    expect(await inspectPublicRepository("jussray/example", request)).toEqual({ status: "unverified", reason });
+  });
+
+  it("does not treat malformed or mismatched metadata as public", async () => {
+    expect(await inspectPublicRepository("jussray/example", async () => new Response("<html>not metadata</html>")))
+      .toEqual({ status: "unverified", reason: "invalid-metadata" });
+    expect(await inspectPublicRepository("jussray/example", async () => Response.json({
+      full_name: "other/example", private: false, visibility: "public",
+    }))).toEqual({ status: "unverified", reason: "identity-mismatch" });
   });
 });

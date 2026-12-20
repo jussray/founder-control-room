@@ -60,6 +60,7 @@ import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngr
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
 import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
+import { BUILD_GIT_SHA } from '../worker/buildIdentity.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
 import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
@@ -140,6 +141,17 @@ const rateLimitXEngagementSignalMcp = rateLimit({
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded.' },
 });
+// The federated-relay handler performs authorization; keep an explicit
+// express-rate-limit route cap so static security analysis recognizes the
+// limiter (the custom general wrapper is not recognized). General limiter
+// remains in place on the route.
+const rateLimitFederatedRelay = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
+});
 const webchatHandoffStore = createSupabaseWebchatHandoffStore(webchatSupabase);
 const FCR_REVIEW_PROJECT = {
   repo_provider: 'github',
@@ -170,6 +182,7 @@ function founderSignalAutomationGrantStatus() {
 
 function deploymentVersion() {
   const configuredSha = process.env.GIT_SHA?.trim() ?? '';
+  const stampedSha = BUILD_GIT_SHA?.trim() ?? '';
   const supabaseProjectRef = process.env.SUPABASE_PROJECT_REF?.trim() ?? '';
   const maxRuntimeAuthority = process.env.FCR_V10_MAX_RUNTIME_AUTHORITY?.trim() ?? '';
   const registryResolutionRequired = process.env.FCR_V10_REGISTRY_RESOLUTION_REQUIRED?.trim() ?? '';
@@ -177,7 +190,11 @@ function deploymentVersion() {
 
   return {
     service: SERVICE_IDENTITY,
-    gitSha: EXACT_COMMIT_SHA.test(configuredSha) ? configuredSha.toLowerCase() : null,
+    gitSha: EXACT_COMMIT_SHA.test(configuredSha)
+      ? configuredSha.toLowerCase()
+      : EXACT_COMMIT_SHA.test(stampedSha)
+        ? stampedSha.toLowerCase()
+        : null,
     v10: {
       capabilityPlanContract: V10_CAPABILITY_PLAN_CONTRACT,
       conveyorContract: FOUNDER_CONVEYOR_CONTRACT,
@@ -334,6 +351,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/api/federated-relay/v3',
+    rateLimitFederatedRelay,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '64kb' }),
     handleFederatedRelayV3,

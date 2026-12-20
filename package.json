@@ -26,7 +26,7 @@
     "deploy": "node scripts/assert-production-deploy-authority.mjs && wrangler deploy --config wrangler.worker.toml",
     "lint": "eslint 'src/**/*.ts'",
     "lint:design-os": "eslint 'src/design-os/**/*.ts' 'src/http/routes/designOs.ts' 'src/http/routes/designOs.test.ts' --max-warnings 0",
-    "test": "node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs && npm run verify:founder-ip-protection && vitest run",
+    "test": "node --test workflows/evidence-os/*.test.mjs && node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs && npm run verify:founder-ip-protection && vitest run",
     "test:e2e": "npm run build && npm run test:e2e:prepared",
     "setup:test-browser": "playwright install chromium",
     "verify:operator-continuation-auth": "node --import tsx e2e/operator-continuation-auth-proof.mjs && node --import tsx e2e/operator-continuation-founder-preview.mjs",
@@ -83,7 +83,8 @@
     "verify:asset-continuity": "node --test --test-isolation=none scripts/verify-asset-continuity.test.mjs && node scripts/verify-asset-continuity.mjs",
     "verify:action-cost-ledger": "vitest run src/economics/__tests__/actionCostLedger.test.ts src/http/routes/__tests__/actionCostReceipts.integration.test.ts && node e2e/action-cost-ledger.pw.mjs",
     "verify:urlfix": "node scripts/verify-urlfix-skill.mjs && node --test test/urlfix-live-guard.test.mjs && vitest run src/lib/__tests__/urlfix.test.ts",
-    "proof:urlfix": "npm run verify:urlfix && tsx e2e/urlfix-proof.ts"
+    "proof:urlfix": "npm run verify:urlfix && tsx e2e/urlfix-proof.ts",
+    "verify:agent-authority": "node --test workflows/evidence-os/*.test.mjs"
   },
   "dependencies": {
     "@octokit/rest": "^21.0.2",

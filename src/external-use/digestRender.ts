@@ -38,7 +38,26 @@ export function translateWarning(w: string): string {
   if (w === "github_rest_forks_partial") return "Public GitHub REST fork fallback returned partial coverage; additional forks or malformed records may remain.";
   if (w === "github_rest_forks_unavailable") return "Public GitHub REST fork fallback was unavailable; no zero-use conclusion is possible.";
   if (w === "github_rest_forks_disabled") return "Public GitHub REST fork fallback is not enabled; database and deployment approval are required.";
-  if (w.startsWith("project_public_visibility_unverified:")) return "Public visibility was not established; external search withheld for this project. No usage conclusion can be drawn.";
+  if (w.startsWith("project_public_visibility_unverified:")) {
+    const reason = w.split(":")[2];
+    const details: Readonly<Record<string, string>> = {
+      restricted: "Excluded by the founder’s privacy rules.",
+      "not-found-or-private": "GitHub did not return public repository metadata.",
+      "not-public": "GitHub did not report the repository as public.",
+      "rate-limited": "GitHub rate-limited the public metadata check.",
+      "access-denied": "GitHub denied the public metadata request.",
+      "upstream-error": "GitHub returned an upstream error.",
+      "unexpected-status": "GitHub returned an unexpected HTTP status.",
+      "identity-mismatch": "GitHub metadata did not match the expected repository.",
+      "invalid-metadata": "GitHub returned missing or invalid metadata.",
+      "invalid-target": "The target is outside the configured repository scope.",
+      oversize: "GitHub metadata exceeded the size limit.",
+      timeout: "The GitHub metadata check timed out.",
+      "transport-error": "The GitHub metadata request could not be completed.",
+    };
+    const detail = reason && Object.hasOwn(details, reason) ? details[reason] : undefined;
+    return (detail ? detail + " " : "") + "Public visibility was not established; external search withheld for this project. No usage conclusion can be drawn.";
+  }
   if (w.startsWith("project_incomplete:")) return `Project scan incomplete: ${w.slice("project_incomplete:".length)}.`;
   const retry = /^(github|exa)_mcp_retry_(recovered|exhausted):discover$/.exec(w);
   if (retry) return retry[2] === "recovered"
@@ -132,7 +151,13 @@ function status(d: DigestInput): string {
 }
 function nextAction(d: DigestInput): string {
   const actions: string[] = [];
-  if (!coverage(d).full) actions.push("Review the provider warnings and restore the affected read-only connections before relying on scan coverage.");
+  if (!coverage(d).full) {
+    if (d.warnings.some(w => w.startsWith("project_public_visibility_unverified:"))) {
+      actions.push("Check the public GitHub metadata warnings before changing search-provider credentials. Keep restricted repositories excluded.");
+    } else {
+      actions.push("Review the provider warnings and restore the affected read-only connections before relying on scan coverage.");
+    }
+  }
   if ((d.newLedgerCount ?? d.newItemCount) > 0) actions.push("Review the new evidence links; confirm the relationship and license before drawing conclusions.");
   if (d.newLedgerCount === null) actions.push("Reconcile the unavailable whole-ledger new count before interpreting this report.");
   if (d.warnings.includes("digest_previous_receipt_unavailable")) actions.push("Reconcile the previous delivery receipt; do not assume the prior email arrived.");

@@ -32,9 +32,14 @@
       items.push(link(escapeHtml(nav.href), escapeHtml(nav.label), 'private'));
     } else { nav = null; }
     if (!role.member && !nav) items.push(link('/welcome', 'Sign in', 'signin'));
-    mount.innerHTML =
+    if (mount.hasAttribute('data-shell-inline')) {
+      mount.innerHTML = (role.member ? link('/member/', 'Your profile', 'profile') : '') +
+        (nav ? link(escapeHtml(nav.href), escapeHtml(nav.label), 'private') : '');
+    } else {
+      mount.innerHTML =
       '<nav class="fcr-shell" aria-label="Founder Control Room app" data-app-shell-nav>' +
       '<a class="fcr-shell-brand" href="/">FCR</a>' + items.join('') + '</nav>';
+    }
     mount.setAttribute('data-shell-role',
       nav && role.member ? 'private+member' : nav ? 'private' : role.member ? 'member' : 'public');
   }

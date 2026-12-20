@@ -1232,13 +1232,13 @@ jobs:
           import sys
 
           results = {
-              'authority-gate': {'result': os.environ['RESULT_AUTHORITY_GATE']'},
-              'supabase-migrate': {'result': os.environ['RESULT_SUPABASE_MIGRATE']'},
-              'worker-deploy': {'result': os.environ['RESULT_WORKER_DEPLOY']'},
-              'pages-release': {'result': os.environ['RESULT_PAGES_RELEASE']'},
-              'smoke-test': {'result': os.environ['RESULT_SMOKE_TEST']'},
-              'proof-of-ship': {'result': os.environ['RESULT_PROOF_OF_SHIP']'},
-              'reconcile': {'result': os.environ['RESULT_RECONCILE']'},
+              'authority-gate': {'result': os.environ['RESULT_AUTHORITY_GATE']},
+              'supabase-migrate': {'result': os.environ['RESULT_SUPABASE_MIGRATE']},
+              'worker-deploy': {'result': os.environ['RESULT_WORKER_DEPLOY']},
+              'pages-release': {'result': os.environ['RESULT_PAGES_RELEASE']},
+              'smoke-test': {'result': os.environ['RESULT_SMOKE_TEST']},
+              'proof-of-ship': {'result': os.environ['RESULT_PROOF_OF_SHIP']},
+              'reconcile': {'result': os.environ['RESULT_RECONCILE']},
           }
           failed = sorted(name for name, meta in results.items() if meta.get('result') == 'failure')
           receipt = {

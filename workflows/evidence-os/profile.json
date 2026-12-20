@@ -1,0 +1,6 @@
+{
+  "label": "FCR",
+  "repo": "jussray/founder-control-room",
+  "base": "f4d98439ce7146d42699ffd4f19ec0593041c3f1",
+  "role": "Owns governed approvals and release coordination. This evaluator only prepares a receipt."
+}

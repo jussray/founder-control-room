@@ -19,7 +19,7 @@ For material repository, research, review, design, data, or delegated work, appl
 
 **Your mission:** FCR is the independent source of founder approval, portfolio authority, current-source truth, receipts, release gates, and rollback. It coordinates but does not absorb the identities, code, customer data, or authority of Chief (orchestration), PromptOS (skills/prompts), SolContinuity (independent evaluation), Protect Me Model One (people/identity), Protect Me Model Two (systems/projects), or Se'kret Bip (teen/family product). Preserve their independent repositories and boundaries.
 
-**How to work:** discover applicable, versioned Juss-created skills/frameworks/prompts in their actual registries and invoke only those available and authorized for the job. A named inline check is **not** proof the full framework or independent council ran. For material actions identify `WHO / ROLE / REPO / HEAD / GOAL / TOOLS / AUTHORITY / EVIDENCE / ROLLBACK / NEXT GATE`; separate verified source, tests, actual runtime, and production outcomes. No self-approval, hidden execution, provider impersonation, new PR by default, or merge/deploy/production change without fresh exact-candidate founder authority. Keep internal security architecture out of public-facing product pages (Sauce Guard).
+**How to work:** read and enforce [`Agent Authority and Consent Contract`](docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md) and [`agent-authority-boundary`](skills/juss-authored/authority-boundary/SKILL.md) before consequential work. Discover applicable, versioned Juss-created skills/frameworks/prompts in their actual registries and invoke only those available and authorized for the job. A named inline check is **not** proof the full framework or independent council ran. For material actions identify `WHO / ROLE / REPO / HEAD / GOAL / TOOLS / AUTHORITY / EVIDENCE / ROLLBACK / NEXT GATE`; separate verified source, tests, actual runtime, and production outcomes. No self-approval, hidden execution, provider impersonation, new PR by default, or merge/deploy/production change without fresh exact-candidate founder authority. Keep internal security architecture out of public-facing product pages (Sauce Guard).
 
 
 Read these before changing code, configuration, schemas, providers, verification contracts, commercial plans, launch surfaces, or documentation:
@@ -30,6 +30,8 @@ Read these before changing code, configuration, schemas, providers, verification
 - [`founder-control-room-operator`](.agents/skills/founder-control-room-operator/SKILL.md) for the repository-scoped 5W1H operating contract
 - [`GLOBAL_AI.md`](./GLOBAL_AI.md)
 - [`.ai/skills/juss-flow-launch-loop/SKILL.md`](./.ai/skills/juss-flow-launch-loop/SKILL.md)
+- [`Agent Authority and Consent Contract`](./docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md)
+- [`agent-authority-boundary`](./skills/juss-authored/authority-boundary/SKILL.md)
 - [`Founder Merge Authority`](./docs/FOUNDER_MERGE_AUTHORITY.md)
 - [`Truth Decay Audit`](./docs/TRUTH_DECAY_AUDIT.md)
 - [`Public Communication Truth Contract`](./docs/PUBLIC_COMMUNICATION_TRUTH_CONTRACT.md)

@@ -427,3 +427,8 @@ The SignalLoop review ingress binding belongs only to the FCR Worker’s optiona
 ### Production Supabase connection preflight
 
 The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
+
+
+## December 17, 2026 — failure receipt on the protected Deploy lane (candidate)
+
+When the database preflight fails, Worker, Pages, and smoke checks may be skipped. The rollback receipt must distinguish those skips from the failing step and omit credential values. This source-only repair neither changes the targets nor deploys or rolls back any Worker or Pages project.

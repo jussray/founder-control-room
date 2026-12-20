@@ -470,3 +470,8 @@ The SignalLoop review receiver uses a dedicated optional Worker secret, not a pl
 ### Production Supabase connection preflight
 
 The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
+
+
+## Deploy failure receipt execution (December 17 candidate)
+
+The rollback receipt parser is tested by running the embedded writer with a failed migration and skipped downstream jobs. The expected head and per-job results remain evidence only; a generated receipt is not a provider action or rollback proof.
