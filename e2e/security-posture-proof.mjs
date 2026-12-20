@@ -12,6 +12,7 @@ const jsPath = resolve(here, '../public/control-room/security.js');
 
 const html = await readFile(htmlPath, 'utf8');
 const css = await readFile(cssPath, 'utf8');
+const atmosphereCss = await readFile(resolve(here, '../public/assets/fcr-atmosphere.css'), 'utf8');
 const js = await readFile(jsPath, 'utf8');
 const catalogModule = await readFile(resolve(here, '../public/control-room/security-skill-catalog.mjs'), 'utf8');
 const catalog = JSON.parse(await readFile(resolve(here, '../docs/security-skill-catalog.v1.json'), 'utf8'));
@@ -216,6 +217,7 @@ async function installFetchFixture(page) {
     requests.push(url.pathname);
     const assets = {
       '/control-room/security.html': ['text/html', html],
+      '/assets/fcr-atmosphere.css': ['text/css', atmosphereCss],
       '/control-room/security.css': ['text/css', css],
       '/control-room/security.js': ['text/javascript', js],
       '/control-room/security-skill-catalog.mjs': ['text/javascript', catalogModule],
@@ -244,7 +246,7 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   await page.getByRole('heading', { name: 'Security posture without the green-check theater.' }).waitFor({ state: 'visible' });
   await page.getByRole('heading', { name: 'Security Skills Library' }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('#security-skill-library article').count(), 3, `${name}: all catalog metadata entries render`);
-  for (const path of ['/control-room/security.js', '/control-room/security-skill-catalog.mjs', '/security-posture', '/founder-os/security-skills/catalog']) {
+  for (const path of ['/assets/fcr-atmosphere.css', '/control-room/security.js', '/control-room/security-skill-catalog.mjs', '/security-posture', '/founder-os/security-skills/catalog']) {
     assert.equal(requests.filter(item => item === path).length, 1, `${name}: actual module/fixture request ${path}`);
   }
   assert.equal(requests.some(item => item.startsWith('denied:')), false, `${name}: no external or mutating requests`);
