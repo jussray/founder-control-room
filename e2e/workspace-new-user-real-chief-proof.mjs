@@ -15,7 +15,7 @@ const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
 const CHIEF_EXPECTED_SHA = process.env.CHIEF_EXPECTED_SHA || 'e069fa25a1324f4e1d065c123512eabe5f44f2c2';
 const EXPECTED_HEAD_SHA = process.env.EXPECTED_HEAD_SHA || null;
 const CHIEF_CANDIDATE_URLS = [
-  process.env.CHIEF_AI_BASE_URL || 'https://chief.jussco.company',
+  process.env.CHIEF_AI_BASE_URL || 'https://chief.foundercontrolroom.org',
   process.env.CHIEF_BRANCH_PREVIEW_URL || '',
 ].filter((value, index, values) => value && values.indexOf(value) === index);
 const CHIEF_ACCESS_CLIENT_ID = (
