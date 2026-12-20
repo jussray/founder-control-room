@@ -32,6 +32,16 @@ def build_receipt(*, repository, event, expected, observed, run_id, attempt, mis
     }
 
 
+def authoritative_missing_sections(*, event, preflight, event_body):
+    # The live PR-body preflight is authoritative. GitHub's pull_request event
+    # payload can be older than a subsequent PR-body edit, so never let that
+    # stale snapshot overturn a successful live validation.
+    if event != 'pull_request' or preflight == 'success':
+        return []
+    from scripts.pr_evidence_preflight import missing_sections
+    return missing_sections(event_body or '')
+
+
 def main():
     from scripts.pr_evidence_preflight import missing_sections
     env = os.environ
@@ -39,8 +49,13 @@ def main():
     payload = json.loads(Path(env['GITHUB_EVENT_PATH']).read_text()) if event == 'pull_request' else {}
     observed = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True, check=False)
     head = observed.stdout.strip() if observed.returncode == 0 else None
-    missing = missing_sections(payload.get('pull_request', {}).get('body') or '') if event == 'pull_request' else []
-    receipt = build_receipt(repository=env['GITHUB_REPOSITORY'], event=event, expected=env['EXPECTED_HEAD_SHA'], observed=head, run_id=env['GITHUB_RUN_ID'], attempt=env['GITHUB_RUN_ATTEMPT'], missing=missing, preflight=env.get('EVIDENCE_PREFLIGHT_OUTCOME', ''))
+    preflight = env.get('EVIDENCE_PREFLIGHT_OUTCOME', '')
+    missing = authoritative_missing_sections(
+        event=event,
+        preflight=preflight,
+        event_body=payload.get('pull_request', {}).get('body') or '',
+    )
+    receipt = build_receipt(repository=env['GITHUB_REPOSITORY'], event=event, expected=env['EXPECTED_HEAD_SHA'], observed=head, run_id=env['GITHUB_RUN_ID'], attempt=env['GITHUB_RUN_ATTEMPT'], missing=missing, preflight=preflight)
     path = Path('artifacts/repo-reality-receipt.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')
