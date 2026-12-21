@@ -486,6 +486,62 @@ console.log('\n[5] Missing essential reads never become observed zero');
   server.close();
 }
 
+console.log('\n[Chat scroll] Phone follows sent messages and lets founders reread');
+{
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors}=await withPage(browser,{width:390,height:844},async(page)=>{
+    const composer=page.locator('[data-founder-chat-input]');
+    const thread=page.getByRole('region',{name:'Council conversation'});
+    const replies=thread.locator('[data-role="council"]');
+    const latest=page.getByRole('button',{name:'New Council reply'});
+    const send=async (text)=>{
+      await composer.fill(text);
+      await page.locator('[data-founder-chat-send]').click();
+    };
+    const afterPaint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const atBottom=async()=>{
+      await afterPaint();
+      return thread.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<3);
+    };
+    const longMessage='Confirm the acceptance criteria before proposing any changes. '.repeat(21);
+
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await send('First: '+longMessage);
+    await replies.first().waitFor();
+    assert(await atBottom(),'phone follows the first reply when the transcript overflows');
+    await send('Second: '+longMessage);
+    await replies.nth(1).waitFor();
+    assert(await atBottom(),'phone follows subsequent replies without jumping to the first message');
+
+    let releaseReply;
+    const pendingReply=new Promise(resolve=>{releaseReply=resolve;});
+    await page.route('**/missions/chat-mission-1/council/run',async(route)=>{
+      await pendingReply;
+      await route.continue();
+    });
+    await send('Third: '+longMessage);
+    await thread.getByText('Waiting for Council…',{exact:true}).waitFor();
+    assert(await atBottom(),'a new send brings the real pending Council dot into view');
+    await thread.evaluate(el=>{el.focus({preventScroll:true});el.scrollTop=48;});
+    releaseReply();
+    await replies.nth(2).waitFor();
+    await afterPaint();
+    assert(await thread.evaluate(el=>Math.abs(el.scrollTop-48)<3 && document.activeElement===el),
+      'a reply preserves reading position and transcript focus when the founder scrolls up');
+    assert(await latest.isVisible(),'a real unread Council reply shows a jump button');
+    if (await latest.isVisible()) {
+      await latest.click();
+      assert(await atBottom() && !(await latest.isVisible()),'jump button reveals the reply and clears itself');
+      assert(await thread.evaluate(el=>document.activeElement===el),'jump returns keyboard focus to the thread');
+    }
+
+    await page.locator('[data-founder-chat-new]').click();
+    assert(await replies.count()===0 && !(await latest.isVisible()),'new thread resets both messages and unread state');
+  });
+  assert(pageErrors.length===0,'no JS errors during mobile thread interaction: '+JSON.stringify(pageErrors));
+  server.close();
+}
+
 console.log('\n[6] Founder Chat routes intent into one proposed mission and bounded Council reasoning');
 {
   const {server,baseUrl}=await startServer('full');

@@ -435,13 +435,14 @@ textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min
 }
 .founder-chat-form button.primary { display:grid;place-items:center;min-height:44px;width:44px;padding:0;border-radius:50%;
   background:linear-gradient(145deg,#d6d0ff,#aaa7ee);color:#171733;border:1px solid #ece8ff;box-shadow:inset 0 1px #ffffffac}
-.founder-chat-toolbar button {min-height:44px;border-radius:999px;background:#292546b0;border-color:#baabf452;backdrop-filter:blur(8px)}
+.founder-chat-latest {justify-self:end}
+.founder-chat-toolbar button,.founder-chat-latest {min-height:44px;border-radius:999px;background:#292546b0;border-color:#baabf452;backdrop-filter:blur(8px)}
 .council-chat-dot {width:.65rem;height:.65rem;border-radius:50%;background:#b7d5ff;box-shadow:0 0 10px #aabaffaa}
 .founder-chat-message[data-role='pending'] .council-chat-dot {animation:council-chat-wait 1s ease-in-out 3}
 @keyframes council-chat-wait {50%{transform:scale(1.24);opacity:.6}}
 @media (prefers-reduced-motion:reduce) {.founder-chat-message[data-role='pending'] .council-chat-dot {animation:none}}
 @media (prefers-reduced-transparency:reduce) {
-  .founder-chat-form,.founder-chat-message > p,.founder-chat-toolbar button {backdrop-filter:none}
+  .founder-chat-form,.founder-chat-message > p,.founder-chat-toolbar button,.founder-chat-latest {backdrop-filter:none}
 }
 .founder-chat-boundary { margin: 0; color: var(--muted); font-size: 0.69rem; line-height: 1.4; }
 .founder-chat-mission {
