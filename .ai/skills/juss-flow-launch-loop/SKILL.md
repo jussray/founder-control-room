@@ -513,3 +513,5 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 ### Gate 0 exact-base provider authority
 
 For a PR or merge-group candidate, obtain the existing Cloudflare Worker Git Authority Audit (`cloudflare-build-diagnostic.yml`) for the exact live-main SHA, then verify its latest successful run, matching non-expired attempt artifact, and provider-readback receipt through Gate 0 in CI. If main advances or evidence is absent, refresh the exact-base audit rather than replaying a stale candidate. A push-event Gate 0 skip is not a provider pass, and diagnostic evidence does not authorize deployment.
+
+Inspect the separate Gate 0 failure category before replaying anything: missing audit, expired artifact, wrong identity, missing provider configuration, or unverified provider authority. Preserve prior attempts; a new audit does not rewrite them.

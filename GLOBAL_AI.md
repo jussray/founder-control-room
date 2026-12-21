@@ -389,3 +389,5 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 ### Gate 0 exact-base provider authority
 
 Before claiming a pull request or merge-group candidate satisfies Required Gate, verify the exact live-main Gate 0 Cloudflare Worker Git Authority Audit run and its matching current-attempt receipt. Do not reuse historical receipts after base movement, treat push-event skips as provider evidence, or infer merge/deploy permission from a diagnostic pass.
+
+Use the single exact-base Gate 0 verifier for read-only audit checks. Preserve distinct failure categories and keep historical attempts bound to their recorded bases.
