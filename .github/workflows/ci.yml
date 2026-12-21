@@ -310,6 +310,8 @@ jobs:
         run: |
           python3 -m compileall -q skills/juss-authored/juss-os/scripts
           (cd skills/juss-authored/juss-os/scripts && python3 -m unittest -v test_modes.py test_evidence_ledger.py)
+      - name: Run lane guard recurrence regression tests
+        run: python3 systems/lane-guards/test_lane_guards.py
       - name: Run exported receipt regression tests
         run: python3 -m unittest discover -s skills/juss-authored/tests -p 'test_*.py' -v
       - name: Verify complete export SHA-256 inventory

@@ -2829,6 +2829,12 @@
       "claims": [
         "`wrangler.worker.toml` must keep the GitHub App identifier and private key as a complete production provider credential pair; the local-only `GITHUB_TOKEN` fallback cannot establish production Worker readiness, and a successful Worker boot cannot prove GitHub repository-provider authentication."
       ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must execute `systems/lane-guards/test_lane_guards.py` in the existing Python verification job, covering refusal of empty, incomplete and duplicate-ID check censuses and cancellation misclassified as a conditional skip; passing these regressions does not confer merge or deployment authority."
+      ]
     }
   ]
 }
