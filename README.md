@@ -31,7 +31,7 @@ The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, th
 
 **Licensing:** First-party source and assets are governed by the proprietary [LICENSE](LICENSE); third-party components and existing applicable permissions retain their own terms. FCR does not own or relicense the independent peer products.
 
-**Payments and access:** Eligible new app subscriptions follow the JussPay approved $1 introductory policy and product-specific renewal terms. A customer subscription grants only its verified customer entitlements, never founder, administrator, repository, spending, merge or deployment authority. Do not infer payment readiness from source, CI or a public front door.
+**Payments and access:** No $1 first-month trial or introductory offer is authorized. Any future app subscription requires a separately approved standard recurring offer, verified merchant/provider configuration, explicit renewal consent, signed webhook reconciliation, durable payment receipt and product-specific entitlement delivery through JussPay. A customer subscription grants only its verified customer entitlements, never founder, administrator, repository, spending, merge or deployment authority. Do not infer payment readiness from source, CI or a public front door.
 
 **Presentation:** The front-door and welcome scenery candidate uses full-frame containment, without cropping or stretching original art. Browser and production release evidence remain required.
 
