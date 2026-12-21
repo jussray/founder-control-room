@@ -211,6 +211,33 @@ describe('buildGoalfixReport', () => {
     expect(report.nextGate).toContain('every named required exact-head verification');
   });
 
+  it('reacquires cancelled proof instead of diagnosing a source failure', () => {
+    const report = buildGoalfixReport(baseInput({
+      verificationSignals: [
+        { id: 'typecheck', name: 'Typecheck', status: 'passed', commitSha: SHA, provider: 'github' },
+        { id: 'browser', name: 'Playwright', status: 'cancelled', commitSha: SHA, provider: 'github' },
+      ],
+    }));
+    expect(report.readiness).toBe('waiting_for_evidence');
+    expect(report.bottleneck.kind).toBe('incomplete_verification');
+    expect(report.evidence.blocked).toEqual([]);
+    expect(report.evidence.unknown).toContain(`Playwright: cancelled at ${SHA}`);
+    expect(report.nextGate).toContain('every named required exact-head verification');
+    expect(report.authority.mutationAllowed).toBe(false);
+  });
+
+  it('retains a real failure when another required check is cancelled', () => {
+    const report = buildGoalfixReport(baseInput({
+      verificationSignals: [
+        { id: 'typecheck', name: 'Typecheck', status: 'failed', commitSha: SHA, provider: 'github' },
+        { id: 'browser', name: 'Playwright', status: 'cancelled', commitSha: SHA, provider: 'github' },
+      ],
+    }));
+    expect(report.readiness).toBe('blocked');
+    expect(report.evidence.blocked).toEqual([`Typecheck: failed at ${SHA}`]);
+    expect(report.evidence.unknown).toContain(`Playwright: cancelled at ${SHA}`);
+  });
+
   it('identifies unfinished proof without freezing unrelated work', () => {
     const report = buildGoalfixReport(baseInput({
       verificationSignals: [

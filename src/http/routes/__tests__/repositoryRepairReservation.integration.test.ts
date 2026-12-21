@@ -3,7 +3,7 @@ import request from 'supertest';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const { from, rpc, state } = vi.hoisted(() => ({
-  from: vi.fn(), rpc: vi.fn(), state: { authenticated: true },
+  from: vi.fn(), rpc: vi.fn(), state: { authenticated: true, authCalls: 0 },
 }));
 vi.mock('../../../lib/supabaseClient.js', () => ({ supabase: { from, rpc } }));
 vi.mock('../../../providers/providerFactory.js', () => ({ providerForProject: vi.fn() }));
@@ -15,6 +15,7 @@ vi.mock('../../../services/repositoryVerification.js', () => ({
 }));
 vi.mock('../../middleware/requireFounder.js', () => ({
   requireFounder: (req: Request & { founder?: { email: string; userId: string } }, res: Response, next: NextFunction) => {
+    state.authCalls += 1;
     if (!state.authenticated) return res.status(401).json({ error: 'Founder session required' });
     req.founder = { email: 'founder@example.com', userId: 'founder-fixture' };
     next();
@@ -43,6 +44,7 @@ function app() {
 beforeEach(() => {
   vi.resetAllMocks();
   state.authenticated = true;
+  state.authCalls = 0;
   readbackMissing = false;
   candidates = [{ id: FINDING }];
   latestRun = { id: RUN, branch: 'main', commit_sha: 'a'.repeat(40), signature_verified: true, overall_status: 'failed' };
@@ -153,6 +155,27 @@ describe('atomic repository repair proposal route', () => {
   it('rejects unauthenticated calls before any database access', async () => {
     state.authenticated = false;
     expect((await request(app()).post(route).send({})).status).toBe(401);
+    expect(from).not.toHaveBeenCalled();
+    expect(rpc).not.toHaveBeenCalled();
+  });
+});
+
+
+describe('Codex review route abuse boundary', () => {
+  it('shares a bounded pre-auth budget across both Codex routes without touching provider or DB', async () => {
+    state.authenticated = false;
+    const server = app();
+    const routes = ['/projects/sample/verification/codex-propose-mission','/projects/sample/verification/codex-prepare-council'];
+    for (let i=0;i<20;i++) {
+      const response = await request(server).post(routes[i%2]).send({});
+      expect(response.status).toBe(401);
+    }
+    for (const path of routes) {
+      const response = await request(server).post(path).send({});
+      expect(response.status).toBe(429);
+      expect(response.body.error).toBe('codex_review_rate_limited');
+    }
+    expect(state.authCalls).toBe(20);
     expect(from).not.toHaveBeenCalled();
     expect(rpc).not.toHaveBeenCalled();
   });

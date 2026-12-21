@@ -12,6 +12,9 @@ on:
       - "src/founder-os-lab/__tests__/chiefAiProjectAdapter.test.ts"
       - "src/founder-os-lab/__tests__/projectAdapterFreshness.test.ts"
       - "scripts/verify-project-adapter-freshness.ts"
+      - "scripts/project-adapter-triage.mjs"
+      - "scripts/project-adapter-triage.test.mjs"
+      - "scripts/report-project-adapter-triage.ts"
       - ".github/workflows/project-adapter-freshness.yml"
   push:
     branches: [main]
@@ -24,6 +27,9 @@ on:
       - "src/founder-os-lab/__tests__/chiefAiProjectAdapter.test.ts"
       - "src/founder-os-lab/__tests__/projectAdapterFreshness.test.ts"
       - "scripts/verify-project-adapter-freshness.ts"
+      - "scripts/project-adapter-triage.mjs"
+      - "scripts/project-adapter-triage.test.mjs"
+      - "scripts/report-project-adapter-triage.ts"
       - ".github/workflows/project-adapter-freshness.yml"
   schedule:
     - cron: "37 * * * *"
@@ -67,6 +73,7 @@ jobs:
           cache: npm
 
       - name: Install dependencies
+        id: adapter_tools
         run: npm ci
 
       - name: Prove portfolio adapter contracts
@@ -75,6 +82,9 @@ jobs:
           src/founder-os-lab/__tests__/projectAdapterFreshness.test.ts
           src/founder-os-lab/__tests__/projectAdapters.test.ts
           src/founder-os-lab/__tests__/chiefAiProjectAdapter.test.ts
+
+      - name: Prove review proposal remains non-authorizing
+        run: node --test scripts/project-adapter-triage.test.mjs
 
       - name: Verify live main and audited project contract blobs
         env:
@@ -106,6 +116,10 @@ jobs:
               fs.writeFileSync(process.env.PROJECT_ADAPTER_FRESHNESS_RECEIPT, JSON.stringify(receipt, null, 2) + "\n");
             '
           fi
+
+      - name: Report scheduled drift for founder review (no issue writes)
+        if: always() && github.event_name == 'schedule' && github.ref == 'refs/heads/main' && steps.adapter_tools.outcome == 'success'
+        run: npx --no-install tsx scripts/report-project-adapter-triage.ts
 
       - name: Retain sanitized portfolio freshness receipt
         if: always()

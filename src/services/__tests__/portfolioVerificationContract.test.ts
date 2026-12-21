@@ -32,6 +32,13 @@ describe("scheduled portfolio repository verification", () => {
     expect(reconciler).toContain('["ManifestController", new ManifestController()]');
   });
 
+  it("fails portfolio enqueue through the sanitized scheduled-task boundary", () => {
+    expect(worker).toContain("try {\n          await enqueueDuePortfolioVerification();");
+    expect(worker).toContain("name: 'portfolio-verification-enqueue'");
+    expect(worker).toContain("status: 'rejected', reason");
+    expect(worker).not.toContain("runReconcilerCycle: async () => {\n        await enqueueDuePortfolioVerification();");
+  });
+
   it("keeps the demo outside the main portfolio by database policy", () => {
     expect(scheduleMigration).toContain("verification_enabled = false");
     expect(scheduleMigration).toContain("slug = 'sekret-bip-demo'");

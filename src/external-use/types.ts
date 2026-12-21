@@ -1,4 +1,4 @@
-export type ExternalUseSource = "github_mcp" | "exa_mcp" | "manual";
+export type ExternalUseSource = "github_mcp" | "github_rest" | "exa_mcp" | "manual";
 
 export type ExternalUseClassification =
   | "confirmed"
@@ -40,8 +40,18 @@ export interface NormalizedExternalUse extends ExternalUseCandidate {
   fiveWOneH: ExternalUseFiveWOneH;
 }
 
+export interface ExternalUseProjectCoverage {
+  repository: string;
+  completed: boolean;
+  sourceCounts: Record<string, number>;
+  warnings: string[];
+}
+
 export interface ExternalUseDiscoverySummary {
+  projectCoverage?: ExternalUseProjectCoverage[];
   scannedProjects: number;
+  completedProjects: number;
+  failedProjects: string[];
   discoveredCandidates: number;
   inserted: number;
   refreshed: number;
@@ -50,6 +60,8 @@ export interface ExternalUseDiscoverySummary {
 }
 
 export interface ExternalUseDigestItem {
+  sourceTool?: string;
+  externalOwner?: string;
   id: string;
   projectName: string;
   projectRepository: string;

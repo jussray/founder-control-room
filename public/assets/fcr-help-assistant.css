@@ -1,0 +1,36 @@
+/* The Help assistant inherits FCR's atmospheric shell. Only new surfaces are scoped here. */
+#fcr-help-assistant {
+  --help-surface: linear-gradient(149deg, #161f35ed, #132235c9 54%, #34263abd);
+  --help-rim: #a9b9da5e;
+  margin-block: 1.4rem;
+  max-inline-size:100%;
+}
+#fcr-help-assistant [hidden]{display:none}
+#fcr-help-assistant .fcr-help-meta { color: #ebd7ad; font-weight: 700; letter-spacing:.08em; font-size:.82rem; }
+#fcr-help-assistant .fcr-help-chat {
+  background: var(--help-surface); border:1px solid var(--help-rim);
+  border-radius:1.25rem; padding:clamp(.9rem,3vw,1.35rem);
+  box-shadow:0 15px 42px #050a1b5e; min-inline-size:0;
+}
+#fcr-help-assistant .fcr-help-chat p { margin: .35rem 0 .7rem; }
+#fcr-help-assistant .fcr-help-topic { color:#f4dcaf; font-weight:700; }
+#fcr-help-assistant .fcr-help-topics {
+  display:flex; flex-wrap:wrap; gap:.45rem; margin:.9rem 0 1rem;
+}
+#fcr-help-assistant button {
+  min-block-size:44px; max-inline-size:100%; padding:.42rem .72rem;
+  border:1px solid var(--help-rim); border-radius:100vw; color:#fff3dd;
+  background:linear-gradient(145deg,#394461dc,#212b46); font:inherit;
+  overflow-wrap:anywhere; cursor:pointer;
+}
+#fcr-help-assistant button[aria-pressed="true"] {border-color:#f2d49b;background:#333852;}
+#fcr-help-assistant .fcr-help-compose{ margin-block:1rem; }
+#fcr-help-assistant .fcr-help-compose label {display:block;margin-bottom:.35rem;font-weight:700;}
+#fcr-help-assistant .fcr-help-row{display:flex;gap:.5rem;align-items:stretch;flex-wrap:wrap;}
+#fcr-help-assistant input {
+  flex:1 1 12rem; min-inline-size:0; min-block-size:44px; box-sizing:border-box;
+  color:#fff3e4; background:#111b33; border:1px solid var(--help-rim);
+  border-radius:.75rem; font:inherit; font-size:max(16px,1rem); padding:.45rem .7rem;
+}
+#fcr-help-assistant :is(button,input,a):focus-visible { outline:2px solid #ffe0a2;outline-offset:3px; }
+#fcr-help-assistant .fcr-help-handoff a { display:inline-flex; align-items:center;min-block-size:44px; }

@@ -146,11 +146,11 @@ this the way a founder would have to: click Refresh, reopen the mission.
 
 Anything requiring a real Supabase or Cloudflare account (production auth,
 deployment, migrations), and the guarded terminal's *write*-risk and
-*verify*-risk command paths (only a read-risk command — `git.head` — is
-exercised here; write-risk additionally requires `confirmWrite: true` and a
-stricter `sandboxed`-only status window, and verify-risk commands like
-`npm test` would need real dependencies installed, which this harness
-doesn't attempt). Real founder credentials and a real production
+*verify*-risk command execution. This harness exercises only a read-risk
+command (`git.head`). Write/verify commands require fresh exact-action L99
+ApprovalReceipt authorization through the approved executor; the legacy
+form has no write checkbox and cannot grant authority. Real founder
+credentials and a real production
 environment need the founder's own account access — those cannot be faked
 without pretending to have authority nobody granted.
 
@@ -161,10 +161,11 @@ npm run test:e2e
 ```
 
 Requires the pre-installed Chromium at `/opt/pw-browsers` (already present
-in this environment) and a writable `e2e/.auth-bridge.json` (gitignored,
-recreated each run) — the file the fake auth client uses to hand its
-in-flight token_hash to the driver process, simulating "click the link in
-your inbox" without a real mailbox.
+in this environment) and a writable OS temporary directory. Each direct browser scenario uses its
+own loopback port and temporary auth bridge. The fake auth client hands its
+test-only token_hash to the driver without a mailbox; the bridge is removed
+when the scenario ends. Set `FCR_BROWSER_PROOFS_SERIAL=1` to run every proof
+serially for diagnostics.
 
 A rare intermittent retry may print `"gateId select got reset by a late
 re-render before submit — retrying the whole fill"` — this app re-renders

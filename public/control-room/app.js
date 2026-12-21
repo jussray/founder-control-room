@@ -24,6 +24,7 @@ const state = {
   selectedMissionId: null,
   missionFiles: { path: '', content: '', dirty: false },
   missionCouncil: [],
+  missionFastlaneReadiness: null,
   missionRuns: [],
   missionCosts: null,
   l99: null,
@@ -83,6 +84,7 @@ function saveSession(session) {
 function clearSession() {
   sessionStorage.removeItem(STORAGE_KEY);
   state.session = null;
+  state.founderChat.coverage = null;
 }
 
 /** Reads a session handed off in the URL fragment by GET /auth/callback, then strips it. */
@@ -124,6 +126,7 @@ async function api(path, opts = {}) {
   if (!res.ok) {
     const err = new Error(body?.error ?? `Request failed (${res.status})`);
     err.code = body?.code;
+    if (res.status === 424 && body?.code === 'council_round_interrupted' && body?.ruling?.verdict === 'HOLD') err.councilHold = true;
     throw err;
   }
 
@@ -284,6 +287,13 @@ function renderShell() {
         <nav class="tabs" aria-label="Control Room sections">
           ${TABS.map(([id, label, glyph]) => `<button type="button" data-tab="${id}" class="${state.tab === id ? 'active' : ''}"><span class="tab-glyph" aria-hidden="true">${glyph}</span><span>${label}</span></button>`).join('')}
         </nav>
+        <div class="side-section" data-founder-app-nav>
+          <small>In-app</small>
+          <a class="side-link" href="/work.html">Discover</a>
+          <a class="side-link" href="/control-room/capabilities.html">Learn</a>
+          <a class="side-link" href="/control-room/?tab=home#private-messages-title">Messages</a>
+          <a class="side-link" href="/control-room/plugin-center.html">Community</a>
+        </div>
         <div class="side-section">
           <small>Surfaces</small>
           ${SURFACE_LINKS.map(([label, href]) => `<a class="side-link" href="${href}">${label}</a>`).join('')}
@@ -447,6 +457,43 @@ function founderChatProjectSlug() {
   return fallback;
 }
 
+function founderCoverageMarkup(chat, projectSlug) {
+  const project = state.projects.find(item => item.slug === projectSlug);
+  const coverage = chat.coverage;
+  const items = coverage?.projectSlug === projectSlug && Array.isArray(coverage.items) ? coverage.items : [];
+  const active = items.filter(item => item.progress?.activeView !== false);
+  return `<section aria-label="Task implementation coverage" data-founder-coverage>
+    <button type="button" data-founder-coverage-refresh ${!project?.repo_identifier || chat.sending || chat.coverageLoading ? 'disabled' : ''}>Refresh task coverage</button>
+    <p class="muted">${chat.coverageLoading ? 'Reading checkpoints…' : coverage?.projectSlug === projectSlug ? 'Recorded checkpoint coverage; current evidence requires revalidation.' : 'No current checkpoint read.'}</p>
+    ${active.map(item => {
+      const n = item.progress?.recordedPercent;
+      const label = typeof n === 'number' && Number.isInteger(n) && n >= 0 && n <= 99 ? n + '%' : 'Unknown';
+      return `<div data-founder-task-progress><span>${escapeHtml(item.taskId)} — ${label} recorded</span> ${label !== 'Unknown' ? `<progress max="100" value="${n}" aria-label="Recorded task coverage"></progress>` : ''}</div>`;
+    }).join('')}
+    ${items.some(item => item.progress?.activeView === false) ? '<p class="muted">Closed receipts preserved in checkpoint history.</p>' : ''}
+  </section>`;
+}
+async function refreshFounderCoverage() {
+  const chat = state.founderChat;
+  const projectSlug = founderChatProjectSlug();
+  const project = state.projects.find(item => item.slug === projectSlug);
+  if (!project?.repo_identifier || chat.coverageLoading) return;
+  const session = state.session;
+  chat.coverageLoading = true;
+  chat.coverage = null;
+  render();
+  try {
+    const query = new URLSearchParams({projectSlug,repositoryFullName:project.repo_identifier,limit:'20'});
+    const result = await api('/operator/continuity?' + query);
+    if (state.session === session && session && state.founderChat === chat) chat.coverage = {projectSlug,items:result?.items ?? []};
+  } finally { chat.coverageLoading = false; }
+}
+function updateCouncilWait(chat) {
+  if (!state.session || state.founderChat !== chat || !chat.sending || !chat.waitUntil) return;
+  const remaining = Math.max(0, Math.ceil((chat.waitUntil - performance.now()) / 1000));
+  const node = document.querySelector('[data-council-wait]');
+  if (node) node.textContent = remaining ? 'Client wait budget ' + String(Math.floor(remaining/60)).padStart(2,'0') + ':' + String(remaining%60).padStart(2,'0') + ' — server ruling pending' : 'Client wait budget expired — server outcome unknown';
+}
 function founderChatMarkup() {
   const projectSlug = founderChatProjectSlug();
   const projectOptions = state.projects.map((project) => `
@@ -474,6 +521,8 @@ function founderChatMarkup() {
           New thread
         </button>
       </div>
+      ${founderCoverageMarkup(state.founderChat, projectSlug)}
+      ${state.founderChat.sending && state.founderChat.waitUntil ? '<p data-council-wait>Client wait budget 03:00 — server ruling pending</p>' : ''}
       <div class="founder-chat-thread" data-founder-chat-thread aria-live="polite">
         ${messages || '<p class="founder-chat-empty">Say what you want to move forward. FCR keeps the cockpit around the conversation instead of replacing it.</p>'}
         ${state.founderChat.sending ? '<div class="founder-chat-message" data-role="council"><span>Council</span><p>Thinking across the existing Council lane…</p></div>' : ''}
@@ -513,6 +562,7 @@ async function sendFounderChatTurn(rawMessage) {
   chat.messages.push({ role: 'founder', text: message });
   chat.error = null;
   chat.sending = true;
+  let waitTimer;
   render();
 
   try {
@@ -545,6 +595,10 @@ async function sendFounderChatTurn(rawMessage) {
       .join('\n\n')
       .slice(-12_000);
 
+    chat.waitUntil = performance.now() + 180000;
+    render();
+    updateCouncilWait(chat);
+    waitTimer = setInterval(() => updateCouncilWait(chat), 250);
     const result = await api(`/missions/${encodeURIComponent(missionId)}/council/run`, {
       method: 'POST',
       body: JSON.stringify({
@@ -561,15 +615,19 @@ async function sendFounderChatTurn(rawMessage) {
     }
   } catch (error) {
     if (state.founderChat === chat) {
-      chat.error = error instanceof Error ? error.message : String(error);
+      chat.error = error?.councilHold ? 'Council HOLD — revalidation and handoff acknowledgement required.' : error instanceof Error ? error.message : String(error);
     }
     throw error;
   } finally {
+    if (waitTimer !== undefined) clearInterval(waitTimer);
+    chat.waitUntil = null;
     chat.sending = false;
   }
 }
 
 function bindFounderChat(mount) {
+  mount.querySelector('[data-founder-coverage-refresh]')?.addEventListener('click', () => guarded(refreshFounderCoverage));
+  updateCouncilWait(state.founderChat);
   const projectSelect = mount.querySelector('[data-founder-chat-project]');
   projectSelect?.addEventListener('change', () => {
     state.founderChat = {
@@ -1065,14 +1123,16 @@ function renderMissionsTab(mount) {
 async function selectMission(id) {
   state.selectedMissionId = id;
   state.missionFiles = { path: '', content: '', dirty: false };
-  const [council, runs, costs] = await Promise.all([
+  const [council, runs, costs, fastlaneReadiness] = await Promise.all([
     api(`/missions/${encodeURIComponent(id)}/council`),
     api(`/missions/${encodeURIComponent(id)}/runs`),
     api(`/missions/${encodeURIComponent(id)}/costs`),
+    api(`/missions/${encodeURIComponent(id)}/council/fastlane/readiness`),
   ]);
   state.missionCouncil = council.conversations ?? [];
   state.missionRuns = runs.runs ?? [];
   state.missionCosts = costs;
+  state.missionFastlaneReadiness = fastlaneReadiness ?? null;
 }
 
 function renderMissionDetail(mount) {
@@ -1092,6 +1152,33 @@ function renderMissionDetail(mount) {
   // 'proposed' — so this form can't be nested inside `editable` only, or
   // there would be no way to ever pass the create_branch gate at all.
   const canRunProofGate = mission.status === 'proposed' || editable;
+  const fastlaneReadiness = state.missionFastlaneReadiness;
+  const fastlanePeers = Array.isArray(fastlaneReadiness?.availablePeers) ? fastlaneReadiness.availablePeers : [];
+  const fastlaneReady = fastlaneReadiness?.state === 'ready' && fastlanePeers.length >= 2;
+  const fastlanePeerLabels = { gemini: 'Gemini', codex: 'Codex', 'claude-code': 'Claude Code', perplexity: 'Perplexity', deepseek: 'DeepSeek', muse: 'Muse' };
+  const preferredFastlanePeers = ['codex', 'claude-code'];
+  const defaultFastlanePeers = [...preferredFastlanePeers.filter((peer) => fastlanePeers.includes(peer)), ...fastlanePeers.filter((peer) => !preferredFastlanePeers.includes(peer))].slice(0, 2);
+  const fastlaneSection = fastlaneReady ? `
+    <h3>Fastlane Council · advisory</h3>
+    <p class="muted" data-fastlane-boundary>Explicit opt-in parallel review. This does not execute tasks, merge, deploy, spend, or publish. Stage 3 task proposals remain PENDING until a founder accepts them.</p>
+    <form id="fastlane-form">
+      <label>Review goal</label>
+      <textarea name="goal" rows="3" maxlength="3000" required>${escapeHtml(mission.title)}</textarea>
+      <label>Context seed</label>
+      <textarea name="seed" rows="4" maxlength="12000">${escapeHtml(mission.description ?? mission.title)}</textarea>
+      <fieldset>
+        <legend>Configured peer seats (choose 2–4)</legend>
+        <div class="row">
+          ${fastlanePeers.map((peer) => `<label><input type="checkbox" name="participants" value="${escapeHtml(peer)}" ${defaultFastlanePeers.includes(peer) ? 'checked' : ''}> ${escapeHtml(fastlanePeerLabels[peer] ?? peer)}</label>`).join('')}
+        </div>
+      </fieldset>
+      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run Fastlane review</button></div>
+    </form>
+    <p class="muted">Fastlane produces review receipts only. No automatic acceptance or execution is available from this panel.</p>
+  ` : `
+    <h3>Fastlane Council · advisory</h3>
+    <p class="muted" data-fastlane-boundary>Fastlane is not ready: ${fastlanePeers.length} of 2 required provider adapters are configured. Available: ${fastlanePeers.map((peer) => escapeHtml(fastlanePeerLabels[peer] ?? peer)).join(', ') || 'none'}. No model calls were made. Add a second approved provider adapter and model binding before starting Fastlane.</p>
+  `;
 
   panel.innerHTML = `
     <h2>${escapeHtml(mission.title)}</h2>
@@ -1180,6 +1267,8 @@ function renderMissionDetail(mount) {
       <div style="margin-top:0.5rem"><button type="submit">Log council round</button></div>
     </form>
 
+     ${fastlaneSection}
+
     <h3>Bench — runner/CI checks <span class="muted">(read-only, produced by the guarded terminal + proof gate)</span></h3>
     ${state.missionRuns.length === 0 ? '<p class="muted">No runner checks recorded for this mission.</p>' : state.missionRuns.map((r) => `
       <div class="card" style="cursor:default">
@@ -1234,6 +1323,34 @@ function renderMissionDetail(mount) {
     });
   });
 
+  panel.querySelector('#fastlane-form')?.addEventListener('submit', (e) => {
+    e.preventDefault();
+    const values = formValues(e.target);
+    const participants = [...e.target.querySelectorAll('input[name="participants"]:checked')].map((input) => input.value);
+    const goal = typeof values.goal === 'string' ? values.goal.trim() : '';
+    const seed = typeof values.seed === 'string' ? values.seed.trim() : '';
+    if (participants.length < 2 || participants.length > 4) {
+      setBanner('error', 'Choose 2 to 4 Council peers for Fastlane.');
+      render();
+      return;
+    }
+    if (!goal) {
+      setBanner('error', 'A Fastlane review goal is required.');
+      render();
+      return;
+    }
+    guarded(async () => {
+      const result = await api('/missions/' + encodeURIComponent(mission.id) + '/council/fastlane', {
+        method: 'POST',
+        body: JSON.stringify({
+          mode: 'fastlane', goal, seed: seed || goal, participants, sensitivity: 'internal',
+          sourceRef: 'control-room:mission-fastlane:' + mission.id,
+        }),
+      });
+      await selectMission(mission.id);
+      setBanner('notice', 'Fastlane advisory review saved (' + result.executionState + '). Task proposals remain PENDING; no task was executed or authorized.');
+    });
+  });
   panel.querySelector('#log-council-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const values = formValues(e.target);
@@ -1681,11 +1798,11 @@ function showTerminalRunForm(mount, commandId) {
   const lastRun = state.terminal.lastRun?.commandId === commandId ? state.terminal.lastRun.result : null;
   panel.innerHTML = `
     <h3>Run ${escapeHtml(commandId)}</h3>
+    <p class="muted">This legacy terminal accepts read-only commands only. Write or deploy actions require a separately authorized exact L99 ApprovalReceipt through the approved sandboxed executor; this form cannot grant that authority.</p>
     <form id="terminal-run-form">
       <label>Mission ID</label><input name="missionId" required />
       <label>Expected commit SHA (40 hex)</label><input name="expectedCommitSha" class="mono" required />
-      <label><input type="checkbox" name="confirmWrite" style="width:auto; display:inline-block; margin-right:0.4rem;" />Confirm write-risk command</label>
-      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run</button></div>
+      <div style="margin-top:0.5rem"><button class="primary" type="submit">Run read-only check</button></div>
     </form>
     <div id="terminal-run-result">${lastRun ? `<pre>${escapeHtml(JSON.stringify(lastRun, null, 2))}</pre>` : ''}</div>
   `;
@@ -1699,7 +1816,6 @@ function showTerminalRunForm(mount, commandId) {
           commandId,
           missionId: values.missionId,
           expectedCommitSha: values.expectedCommitSha,
-          confirmWrite: values.confirmWrite === 'on',
         }),
       });
       state.terminal.lastRun = { commandId, result };

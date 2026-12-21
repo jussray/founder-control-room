@@ -7,6 +7,7 @@
  * a model provider and cannot be selected as a target seat.
  */
 import { createHash } from 'node:crypto';
+import { auditFounderUsage } from './founderExecutionBudget.js';
 import { relayBetweenOperators } from './operatorRelayBridge.js';
 import type { OperatorRelayAdapters } from './operatorRelayDispatch.js';
 import {
@@ -22,6 +23,15 @@ import {
 } from './operatorRelay.js';
 
 export const COUNCIL_ROUND_CONTRACT = 'fcr.council-round.v1' as const;
+export const DEFAULT_COUNCIL_ROUND_TIMEOUT_MS = 180_000;
+export const MAX_COUNCIL_ROUND_TIMEOUT_MS = 900_000;
+export interface CouncilDeadline { startedAtMs: number; deadlineAtMs: number; }
+export function councilRoundCountdown(deadlineAtMs: number, nowMs = Date.now()) {
+  if (!Number.isSafeInteger(deadlineAtMs) || deadlineAtMs < 0 || !Number.isSafeInteger(nowMs) || nowMs < 0) throw new CouncilLineageError('invalid council clock');
+  const remainingMs = Math.max(0, deadlineAtMs - nowMs);
+  const seconds = Math.ceil(remainingMs / 1000);
+  return { remainingMs, remainingSeconds: seconds, countdown: String(Math.floor(seconds / 60)).padStart(2, '0') + ':' + String(seconds % 60).padStart(2, '0'), expired: remainingMs === 0 };
+}
 
 export interface CouncilSeat {
   operator: RelayOperatorId;
@@ -82,6 +92,8 @@ export interface CouncilTranscript {
   seedSha256: string;
   hops: CouncilHop[];
   humanRelay: false;
+  /** Absent on legacy read-only transcripts; never renew a missing deadline on resume. */
+  deadline?: CouncilDeadline;
   state: 'complete' | 'interrupted';
   /** Index of the seat that must be called next. */
   nextSeatIndex: number;
@@ -106,6 +118,7 @@ export interface CouncilRoundInput {
   sensitivity?: RelaySensitivity;
   sourceRef?: string | null;
   now?: () => Date;
+  roundTimeoutMs?: number;
   /** Resume an interrupted round. Completed hops are retained and not re-called. */
   resumeFrom?: CouncilTranscript;
   persist?: (row: CouncilConversationRow) => Promise<void>;
@@ -220,6 +233,26 @@ export function recoverPersistedRelayResponses(transcript: CouncilTranscript): P
   return { responses, ignoredLegacyProjections, rejectedInvalidProjections };
 }
 
+/** Read-only projection of hash-bound responses in this transcript; excludes prior superseded retries. */
+export function auditCouncilTranscriptUsage(transcript: CouncilTranscript) {
+  const recovered = recoverPersistedRelayResponses(transcript);
+  const represented = transcript.hops.length + (transcript.interruption ? 1 : 0);
+  // Missing responses and invalid/legacy projections remain unknown. Duplicate
+  // receipt identities are collapsed into unknown coverage instead of counting twice.
+  const unique = new Map<string, { id: string; usage?: unknown }>();
+  for (const response of recovered.responses) {
+    if (!unique.has(response.responseHash)) unique.set(response.responseHash, {
+      id: response.responseHash,
+      usage: response.evidenceRefs.some(ref => ref.startsWith('provider:')) ? response.usage : undefined,
+    });
+  }
+  return {
+    ...auditFounderUsage([...unique.values()], represented - unique.size),
+    scope: 'current_council_transcript_only' as const,
+    previousRetriesIncluded: false,
+  };
+}
+
 function verifyResumeLineage(input: CouncilRoundInput, prior: CouncilTranscript): void {
   if (prior.contract !== COUNCIL_ROUND_CONTRACT) throw new CouncilLineageError('resume transcript contract mismatch');
   if (prior.goal !== input.goal) throw new CouncilLineageError('resume goal does not match original round');
@@ -254,6 +287,16 @@ export async function runCouncilRound(
   const sourceRef = normalizeSourceRef(input.sourceRef);
   const prior = input.resumeFrom ?? null;
   if (prior) verifyResumeLineage(input, prior);
+  const wallStart = Date.now(), monoStart = performance.now();
+  const clock = () => Math.max(Date.now(), wallStart + Math.ceil(performance.now() - monoStart));
+  const requested = input.roundTimeoutMs ?? DEFAULT_COUNCIL_ROUND_TIMEOUT_MS;
+  if (!Number.isSafeInteger(requested) || requested < 1 || requested > MAX_COUNCIL_ROUND_TIMEOUT_MS) throw new CouncilLineageError('invalid round timeout');
+  if (prior && (!prior.deadline || prior.state !== 'interrupted')) throw new CouncilLineageError('legacy or completed round cannot resume');
+  const deadline = prior?.deadline ?? { startedAtMs: wallStart, deadlineAtMs: wallStart + requested };
+  if (!Number.isSafeInteger(deadline.startedAtMs) || !Number.isSafeInteger(deadline.deadlineAtMs) || deadline.startedAtMs < 0 || wallStart < deadline.startedAtMs || deadline.deadlineAtMs <= deadline.startedAtMs || deadline.deadlineAtMs - deadline.startedAtMs > MAX_COUNCIL_ROUND_TIMEOUT_MS) throw new CouncilLineageError('invalid persisted deadline');
+  if (prior && input.roundTimeoutMs !== undefined && requested !== deadline.deadlineAtMs - deadline.startedAtMs) throw new CouncilLineageError('resume cannot reset round deadline');
+  const remaining = () => Math.max(0, deadline.deadlineAtMs - clock());
+  if (prior && (remaining() === 0 || prior.interruption?.reason === 'ROUND_DEADLINE_OUTCOME_UNKNOWN')) throw new CouncilLineageError('expired or uncertain round requires HOLD and verified successor, never automatic retry');
 
   const hops: CouncilHop[] = prior ? [...prior.hops] : [];
   let context = hops.length ? hops[hops.length - 1].answer : input.seed;
@@ -269,8 +312,12 @@ export async function runCouncilRound(
     if (inputSha256 !== expected) throw new CouncilLineageError(`hop ${i} would receive altered input`);
 
     let result;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const deadlineError = new Error('ROUND_DEADLINE_OUTCOME_UNKNOWN');
     try {
-      result = await relayBetweenOperators({
+      const budget = remaining();
+      if (budget === 0) throw deadlineError;
+      const relay = relayBetweenOperators({
         fromOperator: from,
         toOperator: seat.operator,
         capability: seat.capability,
@@ -279,7 +326,14 @@ export async function runCouncilRound(
         sourceRef,
         sensitivity: input.sensitivity,
         now: now(),
+        ttlMs: Math.min(budget, 5 * 60_000),
       }, adapters);
+      // Adapters without cancellation may finish after the local deadline. Never retry
+      // that uncertain request or claim provider cancellation; hold for owner readback.
+      result = await Promise.race([relay, new Promise<never>((_, reject) => {
+        timer = setTimeout(() => reject(deadlineError), budget);
+      })]);
+      if (remaining() === 0) throw deadlineError;
     } catch (error) {
       interruption = {
         seatIndex: i,
@@ -298,6 +352,8 @@ export async function runCouncilRound(
         liveProviderEvidence: false,
       };
       break;
+    } finally {
+      if (timer !== undefined) clearTimeout(timer);
     }
 
     const { request, response } = result;
@@ -363,6 +419,7 @@ export async function runCouncilRound(
     seedSha256: sha256(input.seed),
     hops,
     humanRelay: false,
+    deadline,
     state,
     nextSeatIndex: interruption ? interruption.seatIndex : hops.length,
     interruption,
@@ -376,4 +433,11 @@ export async function runCouncilRound(
   };
   if (input.persist) await input.persist(row);
   return row;
+}
+
+/** Non-authorizing adjudication handoff metadata for an interrupted round. */
+export function prepareCouncilDeadlineHold(transcript: CouncilTranscript) {
+  if (transcript.state !== 'interrupted' || !transcript.interruption) throw new CouncilLineageError('interrupted round required');
+  // Historical interrupted transcripts have no deadline. Preserve HOLD without inventing timing evidence.
+  return { verdict: 'HOLD' as const, reason: transcript.interruption.reason === 'ROUND_DEADLINE_OUTCOME_UNKNOWN' ? 'ROUND_DEADLINE_OUTCOME_UNKNOWN' : 'ROUND_INTERRUPTED', nextSeatIndex: transcript.nextSeatIndex, deadlineAtMs: transcript.deadline?.deadlineAtMs ?? null, evidenceFingerprint: sha256(JSON.stringify(transcript)), nextGate: 'REVALIDATE_AND_ESCALATE' as const, deliveryStatus: 'PREPARED_NOT_SENT' as const, authorizesAction: false as const };
 }

@@ -1,4 +1,5 @@
 import express from 'express';
+import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -26,6 +27,8 @@ import {
   verifyRemoteMcpOauthToken,
   type RemoteReadMcpDependencies,
 } from '../remoteReadMcp.js';
+
+import { externalMcpRateLimitOptions } from '../../middleware/mcpRateLimit.js';
 
 const ENDPOINT = '/mcp';
 const TOKEN = 'test-fcr-read-token';
@@ -136,7 +139,8 @@ function dependencies(overrides: RemoteReadMcpDependencies = {}): RemoteReadMcpD
 function buildApp(overrides: RemoteReadMcpDependencies = {}) {
   const app = express();
   app.use(express.json({ limit: '100kb' }));
-  app.post(ENDPOINT, createRemoteReadMcpHandler(dependencies(overrides)));
+  // Use the production policy with an isolated store for each Supertest app.
+  app.post(ENDPOINT, rateLimit(externalMcpRateLimitOptions), createRemoteReadMcpHandler(dependencies(overrides)));
   return app;
 }
 
@@ -164,6 +168,14 @@ function modernPost(
   if (options.nameHeader) call = call.set('Mcp-Name', options.nameHeader);
   return call.send(body);
 }
+
+describe('remote MCP request rate policy', () => {
+  it('reports the same production limit on the fixture route', async () => {
+    const response = await legacyPost(buildApp(), rpc('tools/list'));
+    expect(response.status).toBe(200);
+    expect(response.headers['ratelimit-limit']).toBe(String(externalMcpRateLimitOptions.limit));
+  });
+});
 
 describe('Supabase OAuth token verifier', () => {
   it('accepts only a current user and founder allowlist row after claim checks', async () => {

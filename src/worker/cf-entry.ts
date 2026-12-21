@@ -31,17 +31,32 @@ import {
   type ControlRoomWorkerEnv,
 } from './handler.js';
 import { assertScheduledTaskResults } from './scheduledTaskResults.js';
+import { shouldPublishDeploymentSignal } from './runtimeSignalCadence.js';
+import { makeSupabaseClient } from '../lib/supabaseClient.js';
+import { createScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
+import { workerMcpEnv } from './workerMcpEnv.js';
 
 export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
 validateWorkerEnv(env);
+
+const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(
+  makeSupabaseClient({
+    SUPABASE_URL: env.SUPABASE_URL,
+    SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+  }),
+);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
 // Pass the optional service binding explicitly; do not rely on process.env population.
 app.locals.truthWeaverServiceToken = env.TRUTHWEAVER_FCR_SERVICE_TOKEN ?? "";
 mountFcrCommerceIngress(app);
-app.use(createExpressApp({ chiefAiBinding: env.CHIEF_AI }));
+app.use(createExpressApp({
+  chiefAiBinding: env.CHIEF_AI,
+  scheduledFailureReceiptStore,
+  signalLoopHandoffIngressToken: (env as unknown as ControlRoomWorkerEnv).SIGNAL_LOOP_FCR_INGRESS_TOKEN,
+}));
 const nodeServer = createNodeHttpServer(app);
 const httpHandler = httpServerHandler(nodeServer) as ExportedHandler<ControlRoomWorkerEnv>;
 
@@ -53,6 +68,7 @@ const composed = composeWorkerHandler(
       { enqueueDuePortfolioVerification },
       { runExternalUseHourlyCycle },
       { runPublicCoverageWatchCycle },
+      { McpHub },
       { runMondayPortfolioOrientationCycle },
       { publishCloudflareRuntimeSignal },
       { runAiProviderChangeWatchCycle },
@@ -66,6 +82,7 @@ const composed = composeWorkerHandler(
       import('../services/portfolioVerificationScheduler.js'),
       import('../external-use/service.js'),
       import('../external-use/publicCoverageService.js'),
+      import('../mcp/hub.js'),
       import('../services/mondayPortfolioOrientation.js'),
       import('./cloudflareRuntimeSignal.js'),
       import('../external-use/aiProviderChangeWatchService.js'),
@@ -77,8 +94,12 @@ const composed = composeWorkerHandler(
     ]);
 
     return {
-      runReconcilerCycle: async () => {
-        await enqueueDuePortfolioVerification();
+      runReconcilerCycle: async (scheduledTime) => {
+        try {
+          await enqueueDuePortfolioVerification();
+        } catch (reason) {
+          assertScheduledTaskResults([{ name: 'portfolio-verification-enqueue', result: { status: 'rejected', reason } }]);
+        }
         const [
           reconcilerResult,
           externalUseResult,
@@ -91,10 +112,12 @@ const composed = composeWorkerHandler(
           founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL),
-          runPublicCoverageWatchCycle(),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
+          runPublicCoverageWatchCycle(new Date(), new McpHub(undefined, workerMcpEnv(env))),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
-          publishCloudflareRuntimeSignal(),
+          shouldPublishDeploymentSignal(scheduledTime)
+            ? publishCloudflareRuntimeSignal()
+            : Promise.resolve({ status: 'skipped', reason: 'outside_deployment_signal_window' }),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
           runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
           runConfiguredGithubInboxWatch().then((result) => {

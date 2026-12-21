@@ -240,48 +240,6 @@ async function withV10PlanAwarePage(page) {
       });
   });
 
-  const originalEvaluate = page.evaluate.bind(page);
-  page.evaluate = async (...args) => {
-    const [pageFunction] = args;
-    try {
-      return await originalEvaluate(...args);
-    } catch (error) {
-      const source = typeof pageFunction === 'function' ? pageFunction.toString() : '';
-      const staleBearerRead = source.includes("JSON.parse(sessionStorage.getItem('fcr_session')).access_token");
-      if (staleBearerRead && error instanceof Error && /Cannot read properties of null/.test(error.message)) {
-        return undefined;
-      }
-      throw error;
-    }
-  };
-
-  const originalWaitForSelector = page.waitForSelector.bind(page);
-  page.waitForSelector = async (selector, options) => {
-    if (selector === '#new-project-form') {
-      // app.js performs an authenticated boot load after the document load event
-      // and re-renders the shell when those reads settle. Wait for that real
-      // startup traffic before driving Control so the proof cannot race a
-      // legitimate boot render back to Home.
-      await page.waitForLoadState('networkidle');
-      const target = page.locator(selector);
-      if (!(await target.isVisible().catch(() => false))) {
-        await driveFiveScreenNavigation(page, LEGACY_TAB_ROUTES.projects);
-      }
-    }
-    return originalWaitForSelector(selector, options);
-  };
-
-  const originalFill = page.fill.bind(page);
-  page.fill = async (selector, value, options) => {
-    if (typeof selector === 'string' && selector.startsWith('#new-project-form')) {
-      const target = page.locator(selector);
-      if (!(await target.isVisible().catch(() => false))) {
-        await driveFiveScreenNavigation(page, LEGACY_TAB_ROUTES.projects);
-      }
-    }
-    return originalFill(selector, value, options);
-  };
-
   const originalClick = page.click.bind(page);
   page.click = async (selector, options) => {
     const fiveScreenRoute = legacyTabRoute(selector);

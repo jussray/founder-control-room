@@ -61,6 +61,12 @@ describe('portfolio authority tier membrane', () => {
     ).toContain('external repository has zero FCR mutation authority');
   });
 
+  it('keeps read-only observation separate from authority, including risk floors and mixed-case input', () => {
+    expect(portfolioRepositoryAuthorityClass('  JUSSRAY/SoLcOnTiNuItY ')).toBe('external');
+    expect(portfolioHardConstraintViolations('jussray/solcontinuity', 'observe', 'R2', 'observe')).toEqual([]);
+    expect(portfolioRepositoryAuthorityClass('  JussRay/Se-KretBip ')).toBe('quarantined');
+  });
+
   it('keeps Bip Jr continuity-only and preserves the quarantined legacy alias without authority', () => {
     expect(CONTINUITY_ONLY_PROJECTS.some((project) => project.repository === 'jussray/Bip-Jr')).toBe(true);
     expect(portfolioGovernanceProfile('jussray/Bip-Jr')?.id).toBe('sekret-bip-jr');
