@@ -300,6 +300,8 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 
 Gate 0 in `.github/workflows/ci.yml` is an additional exact-base evidence requirement for pull-request and merge-group Required Gate results. It requires the latest successful manual Cloudflare Worker Git Authority Audit against current `main`, a non-expired matching attempt artifact, and a valid provider-readback receipt. The final gate rechecks live-main identity; the receipt cannot replace native founder authorization, independently required checks, or production proof.
 
+The verifier reports missing or superseded audits, GitHub read errors, expiry, wrong identities, and rejected provider evidence separately. Ordinary application checks still run independently; a required proof hold remains fail-closed. Dispatch the read-only audit once for the current main SHA, wait for its trusted artifact, and rerun only current candidate checks against that same base. A past merged PR's historical result stays bound to its original base and attempt; preserve it and record later main and deployment evidence separately.
+
 ## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
 
 FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
