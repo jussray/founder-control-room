@@ -853,7 +853,10 @@
     {
       "path": "src/governance/portfolioGovernanceProfiles.ts",
       "claims": [
-        "`src/governance/portfolioGovernanceProfiles.ts` must register the SleepWealth account-model eligibility claims `customer_scope_eligibility` and `pooled_scope_eligibility` as observation-only, and must keep `live-trade`, `enable-live-broker`, `accept-pooled-funds` and `cross-account-credential-use` blocked so the customer-connected and pooled-managed scopes never share authority, and it fails closed when a required receipt gate is absent."
+        "`src/governance/portfolioGovernanceProfiles.ts` must register the SleepWealth account-model eligibility claims `customer_scope_eligibility` and `pooled_scope_eligibility` as observation-only, and must keep `live-trade`, `enable-live-broker`, `accept-pooled-funds` and `cross-account-credential-use` blocked so the customer-connected and pooled-managed scopes never share authority, and it fails closed when a required receipt gate is absent.",
+        "`src/governance/portfolioGovernanceProfiles.ts` must derive repository mutation authority class from canonical `src/config/portfolio.ts`; external, continuity-only, quarantined, and unknown identities cannot gain FCR mutation authority merely because a governance profile exists.",
+        "The portfolio governance registry must cover every authority-bearing active repository, including Sync Party, while preserving canonical continuity-only Bip Jr identity and keeping historical `jussray/Se-kretBip` quarantined even when its safety rules resolve through the Bip Jr profile.",
+        "Promotion, demotion, quarantine, or alias movement selects a new authority evidence subject and requires fresh successor proof; prior profiles, memory, Council observations, or exact-head green do not carry mutation authority across the tier transition."
       ]
     },
     {
