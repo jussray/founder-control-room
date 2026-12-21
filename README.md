@@ -1326,6 +1326,8 @@ Anonymous browser recovery must independently verify the public Pages `/health` 
 
 For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.
 
+Tests and provider evidence report separately. Missing, expired, mismatched, or rejected audits stay blocked without relabeling application checks or past releases.
+
 Run the read-only Cloudflare Worker Git Authority Audit from `main`. Leave `expected_head_sha` blank to use the immutable FCR commit selected by GitHub at dispatch. An explicit pin must match that commit; a Chief or other repository SHA is rejected before checkout. The workflow still requires the checked-out commit to equal live FCR `main` and does not deploy or grant release authority.
 
 ## Provider-backed Friend runtime (PR #776 source candidate)
@@ -1405,6 +1407,10 @@ The current direct terminal UI has no write checkbox; the current provider diagn
 ### SignalLoop review handoff
 
 SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.
+
+## December 20, 2026 — Worker GitHub authentication boundary
+
+The Cloudflare `founder-control-room` Worker and GitHub Actions are separate credential planes. GitHub Actions secrets named `APP_ID` and `APP_PRIVATE_KEY` do not automatically become Worker runtime bindings. The Worker repository-provider path in `src/providers/providerFactory.ts` requires either the complete `GITHUB_APP_ID` + `GITHUB_PRIVATE_KEY` pair or a `GITHUB_TOKEN` fallback; the fallback is documented as local/development only. The core Worker startup validator does not require GitHub repository-provider credentials, so a successful Worker boot does not prove repository scans, governance reads, or GitHub-backed review paths can authenticate. See [Worker GitHub authentication and evidence boundaries](docs/SECRETS.md#worker-github-authentication-and-live-binding-evidence).
 
 ### Recurrence-guard candidate verification
 

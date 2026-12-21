@@ -390,6 +390,8 @@ For identity-bearing visuals, use `skills/asset-continuity/SKILL.md` and `docs/A
 
 Before claiming a pull request or merge-group candidate satisfies Required Gate, verify the exact live-main Gate 0 Cloudflare Worker Git Authority Audit run and its matching current-attempt receipt. Do not reuse historical receipts after base movement, treat push-event skips as provider evidence, or infer merge/deploy permission from a diagnostic pass.
 
+Use the single exact-base Gate 0 verifier for read-only audit checks. Preserve distinct failure categories and keep historical attempts bound to their recorded bases.
+
 ## Recurrence checks and proof discipline
 
 The canonical CI Python job exercises the lane-guard regression suite. Do not report full-bar verification from an empty, incomplete or duplicate-ID census, or count cancellation as a conditional skip. Reconcile the actual provider evidence for the exact candidate before any merge or release claim; regression coverage does not establish live deployment.
