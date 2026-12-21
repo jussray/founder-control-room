@@ -503,11 +503,15 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('[data-founder-chat]',{state:'visible'});
     await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    assert(!(await page.locator('[data-founder-coverage-refresh]').isVisible()),
+      'Task evidence is out of the way until the founder opens it');
+    await page.getByText('Task evidence',{exact:true}).click();
     await page.click('[data-founder-coverage-refresh]');
     await page.waitForSelector('[data-founder-task-progress] progress[value="50"]');
     const coverageText=await page.locator('[data-founder-coverage]').innerText();
     assert(coverageText.includes('fixture-open') && coverageText.includes('50% recorded') && coverageText.includes('fixture-stale') && coverageText.includes('Unknown recorded'),'coverage renders recorded and unknown evidence honestly');
     assert(!coverageText.includes('fixture-archived'),'closed tasks leave active view without removing receipts');
+    await page.getByText('Task evidence',{exact:true}).click();
     await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
     await page.click('[data-founder-chat-send]');
     await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
@@ -517,9 +521,27 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
       'new-thread control locks while a chat turn is pending');
     await page.waitForFunction(()=>document.querySelectorAll('[data-founder-chat-message][data-role="council"]').length===1);
 
+    assert(await page.getByRole('region',{name:'Council conversation'}).evaluate(el=>getComputedStyle(el).overflowY==='auto'),
+      'Council uses a keyboard-focusable scrolling conversation');
+    assert(await page.locator('[data-founder-chat-message][data-role="council"] .council-chat-dot').count()===1,
+      'Council reply uses the Council-specific visual indicator');
     const thread=await page.locator('[data-founder-chat-thread]').innerText();
     assert(thread.includes('Repair signup without widening authority'),'Founder Chat keeps the founder turn visible');
     assert(thread.includes('Smallest next move: inspect the signup flow before proposing a patch.'),'Founder Chat renders the Council outcome');
+    if (process.env.FCR_CHAT_PREVIEW_DIR) {
+      await page.locator('.founder-home > [data-home-founder-chat]').screenshot({
+        path: process.env.FCR_CHAT_PREVIEW_DIR + '/FCR-Council-Glass-Desktop.png',
+        animations: 'disabled',
+      });
+      const viewport = page.viewportSize();
+      await page.setViewportSize({width:390,height:844});
+      await page.locator('.founder-home > [data-home-founder-chat]').screenshot({
+        path: process.env.FCR_CHAT_PREVIEW_DIR + '/FCR-Council-Glass-Phone.png',
+        animations: 'disabled',
+      });
+      if (viewport) await page.setViewportSize(viewport);
+    }
+
 
     const missionWrites=()=>writes.filter((write)=>/^\/projects\/[^/]+\/missions$/.test(write.pathname));
     const councilWrites=()=>writes.filter((write)=>write.pathname==='/missions/chat-mission-1/council/run');

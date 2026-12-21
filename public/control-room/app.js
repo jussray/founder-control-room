@@ -501,9 +501,10 @@ function founderChatMarkup() {
       ${escapeHtml(project.name)} · ${escapeHtml(project.status)}
     </option>
   `).join('');
+  const councilDot = '<i class="council-chat-dot" aria-hidden="true"></i>';
   const messages = state.founderChat.messages.map((message) => `
     <div class="founder-chat-message" data-founder-chat-message data-role="${escapeHtml(message.role)}">
-      <span>${message.role === 'founder' ? 'You' : message.role === 'council' ? 'Council' : 'System'}</span>
+      <span>${message.role === 'council' ? councilDot : ''}${message.role === 'founder' ? 'You' : message.role === 'council' ? 'Council' : 'System'}</span>
       <p>${escapeHtml(message.text)}</p>
     </div>
   `).join('');
@@ -521,23 +522,26 @@ function founderChatMarkup() {
           New thread
         </button>
       </div>
-      ${founderCoverageMarkup(state.founderChat, projectSlug)}
       ${state.founderChat.sending && state.founderChat.waitUntil ? '<p data-council-wait>Client wait budget 03:00 — server ruling pending</p>' : ''}
-      <div class="founder-chat-thread" data-founder-chat-thread aria-live="polite">
-        ${messages || '<p class="founder-chat-empty">Say what you want to move forward. FCR keeps the cockpit around the conversation instead of replacing it.</p>'}
-        ${state.founderChat.sending ? '<div class="founder-chat-message" data-role="council"><span>Council</span><p>Thinking across the existing Council lane…</p></div>' : ''}
+      <div class="founder-chat-thread" data-founder-chat-thread aria-label="Council conversation" role="region" tabindex="0" aria-live="polite">
+        ${messages || '<p class="founder-chat-empty">What are we moving forward?</p>'}
+        ${state.founderChat.sending ? `<div class="founder-chat-message" data-role="pending" role="status"><span>${councilDot}Council</span><p>Waiting for Council…</p></div>` : ''}
       </div>
       <form id="founder-chat-form" class="founder-chat-form">
-        <textarea name="message" data-founder-chat-input rows="3" maxlength="3000" placeholder="Tell FCR what you want to build, fix, decide, verify, or understand…" required ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}></textarea>
-        <button type="submit" class="primary" data-founder-chat-send ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}>
-          ${state.founderChat.sending ? 'Thinking…' : 'Send'}
+        <textarea name="message" data-founder-chat-input rows="2" maxlength="3000" aria-label="Message the Council" placeholder="Message the Council…" required ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}></textarea>
+        <button type="submit" class="primary" aria-label="Send message" data-founder-chat-send ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}>
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
       ${state.founderChat.error ? `<p class="error founder-chat-error" data-founder-chat-feedback>${escapeHtml(state.founderChat.error)}</p>` : ''}
       <p class="founder-chat-boundary" data-founder-chat-boundary>
-        First send opens one proposed mission for this thread. Council may reason and propose; chat never grants merge, deploy, provider-write, spend, publish, or other execution authority.
+        Council proposes. You decide. Chat never grants merge, deploy, provider-write, spend, publish, or other execution authority.
       </p>
       ${state.founderChat.missionId ? `<button type="button" class="founder-chat-mission" data-founder-chat-mission="${escapeHtml(state.founderChat.missionId)}">Open thread mission →</button>` : ''}
+      <details class="founder-chat-evidence" data-founder-chat-evidence ${state.founderChat.evidenceOpen ? 'open' : ''}>
+        <summary>Task evidence</summary>
+        ${founderCoverageMarkup(state.founderChat, projectSlug)}
+      </details>
     </div>
   `;
 }
@@ -628,6 +632,10 @@ async function sendFounderChatTurn(rawMessage) {
 function bindFounderChat(mount) {
   mount.querySelector('[data-founder-coverage-refresh]')?.addEventListener('click', () => guarded(refreshFounderCoverage));
   updateCouncilWait(state.founderChat);
+  const evidence = mount.querySelector('[data-founder-chat-evidence]');
+  evidence?.addEventListener('toggle', () => {
+    if (evidence.isConnected) state.founderChat.evidenceOpen = evidence.open;
+  });
   const projectSelect = mount.querySelector('[data-founder-chat-project]');
   projectSelect?.addEventListener('change', () => {
     state.founderChat = {
@@ -712,10 +720,8 @@ function renderHomeTab(mount) {
       <section class="panel home-founder-chat" data-home-founder-chat aria-labelledby="founder-chat-heading">
         <div class="panel-head">
           <div>
-            <p class="chief-kicker">Founder Chat</p>
-            <h2 id="founder-chat-heading">Talk to the Control Room</h2>
+            <h2 id="founder-chat-heading">Council</h2>
           </div>
-          <span class="muted">Intent → Council → mission</span>
         </div>
         ${founderChatMarkup()}
       </section>
