@@ -2820,6 +2820,12 @@
       "claims": [
         "`docs/LOCAL_WORKSPACE.md` must require exact-action L99 ApprovalReceipt for privileged terminal setup and verification rather than treating the obsolete confirmWrite checkbox as execution authority."
       ]
+    },
+    {
+      "path": ".github/workflows/ci.yml",
+      "claims": [
+        "`.github/workflows/ci.yml` must execute `systems/lane-guards/test_lane_guards.py` in the existing Python verification job, covering refusal of empty, incomplete and duplicate-ID check censuses and cancellation misclassified as a conditional skip; passing these regressions does not confer merge or deployment authority."
+      ]
     }
   ]
 }

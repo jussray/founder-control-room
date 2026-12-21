@@ -1405,3 +1405,7 @@ The current direct terminal UI has no write checkbox; the current provider diagn
 ### SignalLoop review handoff
 
 SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.
+
+### Recurrence-guard candidate verification
+
+The canonical CI Python job runs `systems/lane-guards/test_lane_guards.py`. The guard rejects empty, incomplete or duplicate-ID check censuses and never counts cancellation as a proven conditional skip. Regression success does not establish live exact-head check completeness, independent review or deployment authority.
