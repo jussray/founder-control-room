@@ -302,7 +302,7 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
   const {pageErrors,consoleErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
     let release;
     const apiGate=new Promise((resolveGate)=>{release=resolveGate;});
-    await page.route((url)=>/\/(projects|dashboard\/tasks|dashboard\/activity|version)$/.test(url.pathname),
+    await page.route((url)=>url.pathname.endsWith('/version'),
       async(route)=>{await apiGate;await route.continue();});
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('.founder-home',{state:'visible'});
@@ -313,8 +313,22 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'original tabs exist for compatibility but are not visible primary navigation');
     assert((await page.locator('.founder-home-grid').count())===0,
       'unread data is never presented as an observed metric');
+    // Legacy project hydration may render a new shell; leave only the
+    // dashboard-exclusive version request pending and wait for the actual input.
+    await page.waitForFunction(()=>document.querySelector('.founder-home [data-founder-chat-input]')?.disabled===false);
+    const composer = await page.waitForSelector('.founder-home > [data-home-founder-chat]:first-child',
+      {state:'visible',timeout:10000});
+    const chat = page.locator('.founder-home > [data-home-founder-chat]:first-child');
+    assert(await page.locator('.founder-home [data-founder-chat-input]').isVisible(),
+      'actual founder composer renders while dashboard reads are still held');
+    assert((await page.locator('[data-chief-noop]').count())===0,'no dead Chief form replaces the real composer');
+    await chat.locator('[data-founder-chat-input]').fill('Keep this unsent draft while the dashboard loads');
     release();
     await page.waitForSelector('.founder-home-grid',{state:'visible',timeout:15000});
+    assert(await composer.evaluate((panel) => panel===document.querySelector('.founder-home > [data-home-founder-chat]:first-child')),
+      'dashboard results preserve the exact connected composer node');
+    assert(await chat.isVisible(),'composer remains visible after dashboard data arrives');
+    assert((await chat.locator('[data-founder-chat-input]').inputValue())==='Keep this unsent draft while the dashboard loads','dashboard hydration cannot erase an unsent founder turn');
     await page.locator('.founder-home [data-operations-refresh]').click();
     await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
     assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
@@ -461,8 +475,8 @@ console.log('\n[5] Missing essential reads never become observed zero');
   const {server,baseUrl}=await startServer('reads-down');
   const {pageErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
-    await page.waitForSelector('.founder-home > .error',{state:'visible'});
-    const text=await page.locator('.founder-home > .error').innerText();
+    await page.waitForSelector('.founder-home-dashboard > .error',{state:'visible'});
+    const text=await page.locator('.founder-home-dashboard > .error').innerText();
     assert(text.includes('Home reality could not be established')&&text.includes('HTTP 503'),
       'Home visibly labels the missing data instead of showing an invented count');
     assert((await page.locator('.founder-home-card').count())===0,

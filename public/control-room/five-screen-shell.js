@@ -450,18 +450,17 @@ function mountPrivateMessages(home) {
   void refresh();
 }
 
-function mountFounderChat(home, content) {
-  const chatPanel = content.querySelector('[data-home-founder-chat]');
-  if (!(chatPanel instanceof HTMLElement)) return false;
-  const intro = home.querySelector('.founder-screen-intro');
-  if (intro instanceof HTMLElement) intro.insertAdjacentElement('afterend', chatPanel);
-  else home.prepend(chatPanel);
-  return true;
-}
-
 async function renderHome(home, content) {
   const token = ++homeLoadToken;
-  home.innerHTML = `<div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div><p class="muted">Loading current founder reality…</p>`;
+  // Move the actual authenticated legacy composer, including its listeners.
+  // The async dashboard may replace only its own content, never this node.
+  const composer = content.querySelector('[data-home-founder-chat]') ??
+    home.querySelector(':scope > [data-home-founder-chat]');
+  const dashboard = document.createElement('div');
+  dashboard.className = 'founder-home-dashboard';
+  dashboard.innerHTML = `<div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div><p class="muted">Loading current founder reality…</p>`;
+  if (composer instanceof HTMLElement) home.replaceChildren(composer, dashboard);
+  else home.replaceChildren(dashboard);
 
   try {
     const [projectsBody, tasksBody, activityBody, versionBody] = await Promise.all([
@@ -482,7 +481,7 @@ async function renderHome(home, content) {
     const runtimeSha = typeof versionBody?.gitSha === 'string' ? versionBody.gitSha.slice(0, 12) : 'unverified';
     const nextGate = selectedMission ? missionNextGate(selectedMission.status) : 'Choose the project or mission that matters most now.';
 
-    home.innerHTML = `
+    dashboard.innerHTML = `
       <div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div>
       <div class="founder-home-grid">
         <div class="founder-home-card"><small>Projects</small><strong>${projects.length}</strong></div>
@@ -497,34 +496,22 @@ async function renderHome(home, content) {
         <p class="muted">Recent evidence events: ${activity.length}</p>
         <div class="founder-quick-actions"><button type="button" data-home-target="control">Open Control</button><button type="button" data-home-target="proof">Inspect Proof</button></div>
       </div>
-      <div class="founder-home-split">
         <div class="founder-activity-feed">
           <small class="muted">RECENT ACTIVITY</small>
           <ul class="founder-activity-list">${activity.slice(0, 6).map((event) => `<li><strong>${escapeText(event.event_type || 'event')}</strong><span class="pill">${escapeText(event.severity || 'info')}</span><span class="meta">${escapeText(event.project?.name || event.project?.slug || 'Unassigned')} · ${escapeText(event.created_at ? new Date(event.created_at).toLocaleString() : 'unknown time')}</span></li>`).join('')}</ul>
           ${activity.length === 0 ? '<p class="muted">No recent activity yet.</p>' : ''}
         </div>
-        <div class="founder-chief-widget">
-          <small class="muted">CHIEF AI ASSISTANT</small>
-          <p class="founder-chief-log">Chief AI Assistant has a home here, but no live conversation endpoint is wired to this screen yet. Sending a message below does nothing today — this stays UI-only until a real Chief endpoint is authorized and connected.</p>
-          <form class="founder-chief-form" data-chief-noop>
-            <input type="text" placeholder="Ask Chief…" disabled autocomplete="off" />
-            <button type="button" disabled>Send</button>
-          </form>
-        </div>
-      </div>
     `;
-    home.querySelectorAll('[data-home-target]').forEach((button) => {
+    dashboard.querySelectorAll('[data-home-target]').forEach((button) => {
       button.addEventListener('click', () => setLocation(button.dataset.homeTarget));
     });
-    mountFounderChat(home, content);
-    mountPrivateMessages(home);
-    mountOperationsDashboard(home);
+    mountPrivateMessages(dashboard);
+    mountOperationsDashboard(dashboard);
   } catch (error) {
     if (token !== homeLoadToken || locationState.screen !== 'home') return;
-    home.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
-    mountFounderChat(home, content);
-    mountPrivateMessages(home);
-    mountOperationsDashboard(home);
+    dashboard.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
+    mountPrivateMessages(dashboard);
+    mountOperationsDashboard(dashboard);
   }
 }
 
