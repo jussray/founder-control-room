@@ -165,8 +165,12 @@
   refresh.addEventListener('click', () => void load());
   if (founder) void load();
   else {
-    window.addEventListener('fcr-member-ready', () => { ready = true; void load(); });
-    if (document.getElementById('workspace')?.hidden === false) { ready = true; void load(); }
-    if (location.hash === '#messages') window.addEventListener('fcr-member-ready', () => panel.scrollIntoView(), { once: true });
+    const openMemberInbox = () => {
+      ready = true;
+      if (location.hash === '#messages') panel.scrollIntoView();
+      void load();
+    };
+    window.addEventListener('fcr-member-ready', openMemberInbox);
+    if (document.getElementById('workspace')?.hidden === false) openMemberInbox();
   }
 })();
