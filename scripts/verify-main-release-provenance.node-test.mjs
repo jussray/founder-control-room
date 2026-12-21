@@ -526,12 +526,13 @@ test('main provenance workflow observes every first-parent successor after histo
 test('main provenance workflow re-reads mutable main at the final decision boundary', () => {
   const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
   const verifier = workflow.indexOf('- name: Verify release provenance against live GitHub state');
-  const liveRead = workflow.indexOf('export CURRENT_MAIN_SHA="$(gh api', verifier);
+  const liveRead = workflow.indexOf('CURRENT_MAIN_SHA="$(fcr_provenance_get main-ref "repos/${GITHUB_REPOSITORY}/branches/main" --jq', verifier);
+  const exported = workflow.indexOf('export CURRENT_MAIN_SHA', liveRead);
   const classifier = workflow.indexOf('node scripts/verify-main-release-provenance.mjs', verifier);
 
   assert.ok(verifier >= 0, 'live provenance verifier step must exist');
   assert.ok(liveRead > verifier, 'verifier must re-read current main after successor observation');
-  assert.ok(classifier > liveRead, 'classifier must consume the final current-main read');
+  assert.ok(exported > liveRead && classifier > exported, 'classifier must consume the final current-main read');
 });
 
 test('main provenance workflow binds founder direct-main authority to trusted GitHub context', () => {
@@ -795,8 +796,9 @@ test('historical recovery rejects moved receipts, duplicate identities, and over
 
 test('obsolete main push avoids historical scan while current and manual runs remain enforced', () => {
   const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
-  const start = workflow.indexOf('          initial_main_sha="$(gh api');
-  const end = workflow.indexOf('          gh api \\', start);
+  const provider = workflow.indexOf('- name: Read current main and reviewed first-parent successor chain');
+  const start = workflow.indexOf('          source scripts/main-release-provenance-provider-read.sh', provider);
+  const end = workflow.indexOf('          fcr_provenance_get target-pulls ', start);
   assert.ok(start >= 0 && end > start, 'provider preflight must be isolated before the historical scan');
   const preflight = workflow.slice(start, end);
   const dir = mkdtempSync(join(tmpdir(), 'provenance-preflight-'));
@@ -813,6 +815,7 @@ test('obsolete main push avoids historical scan while current and manual runs re
       const result = spawnSync('bash', ['-c',
         'set -euo pipefail\nfunction gh() { printf "%s\\n" "$OBSERVED_MAIN"; }\n' +
         preflight + '\nprintf "scan-started\\n"\n'], {
+        cwd: new URL('../', import.meta.url),
         encoding: 'utf8',
         env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref,
           GITHUB_REPOSITORY: 'jussray/founder-control-room', TARGET_SHA: SHA,
