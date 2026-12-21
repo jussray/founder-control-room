@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { appendFileSync, lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -155,13 +155,43 @@ function execute() {
       }
     },
   });
-  console.log(`gate0_base_sha=${result.sha}\ngate0_diagnostic_run_id=${result.runId}\ngate0_run_attempt=${result.attempt}\ngate0_artifact=${result.artifactName}`);
+  if (process.env.GITHUB_OUTPUT) {
+    // Exact non-secret metadata is a workflow output, not a logger payload.
+    appendFileSync(process.env.GITHUB_OUTPUT,
+      `gate0_base_sha=${result.sha}\ngate0_diagnostic_run_id=${result.runId}\ngate0_run_attempt=${result.attempt}\ngate0_artifact=${result.artifactName}\n`);
+  }
+  console.log('GATE0_PROVIDER_AUTHORITY_VERIFIED');
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   try { execute(); } catch (error) {
     const code = error instanceof Hold ? error.message : 'GATE0_EXECUTION_FAILURE';
-    console.error(`::error title=Gate 0 blocked::${code}`);
+    switch (code) {
+      case 'GATE_CONFIGURATION_INVALID': console.error('GATE0_CONFIGURATION_INVALID'); break;
+      case 'MAIN_IDENTITY_UNAVAILABLE': console.error('GATE0_MAIN_IDENTITY_UNAVAILABLE'); break;
+      case 'MAIN_ADVANCED': console.error('GATE0_MAIN_ADVANCED'); break;
+      case 'AUDIT_MISSING': console.error('GATE0_AUDIT_MISSING'); break;
+      case 'AUDIT_IDENTITY_MISMATCH': console.error('GATE0_AUDIT_IDENTITY_MISMATCH'); break;
+      case 'AUDIT_PENDING': console.error('GATE0_AUDIT_PENDING'); break;
+      case 'AUDIT_NOT_SUCCESSFUL': console.error('GATE0_AUDIT_NOT_SUCCESSFUL'); break;
+      case 'GITHUB_INVENTORY_INCOMPLETE': console.error('GATE0_GITHUB_INVENTORY_INCOMPLETE'); break;
+      case 'ATTEMPT_ARTIFACT_MISSING': console.error('GATE0_ATTEMPT_ARTIFACT_MISSING'); break;
+      case 'ATTEMPT_ARTIFACT_AMBIGUOUS': console.error('GATE0_ATTEMPT_ARTIFACT_AMBIGUOUS'); break;
+      case 'ATTEMPT_ARTIFACT_INVALID': console.error('GATE0_ATTEMPT_ARTIFACT_INVALID'); break;
+      case 'RECEIPT_EXPIRED': console.error('GATE0_RECEIPT_EXPIRED'); break;
+      case 'RECEIPT_IDENTITY_MISMATCH': console.error('GATE0_RECEIPT_IDENTITY_MISMATCH'); break;
+      case 'RECEIPT_TIMESTAMP_INVALID': console.error('GATE0_RECEIPT_TIMESTAMP_INVALID'); break;
+      case 'PROVIDER_CONFIGURATION_MISSING': console.error('GATE0_PROVIDER_CONFIGURATION_MISSING'); break;
+      case 'PROVIDER_AUTHORITY_UNVERIFIED': console.error('GATE0_PROVIDER_AUTHORITY_UNVERIFIED'); break;
+      case 'AUDIT_CHANGED': console.error('GATE0_AUDIT_CHANGED'); break;
+      case 'ATTEMPT_ARTIFACT_CHANGED': console.error('GATE0_ATTEMPT_ARTIFACT_CHANGED'); break;
+      case 'GITHUB_PROVIDER_UNAVAILABLE': console.error('GATE0_GITHUB_PROVIDER_UNAVAILABLE'); break;
+      case 'GITHUB_RESPONSE_INVALID': console.error('GATE0_GITHUB_RESPONSE_INVALID'); break;
+      case 'ATTEMPT_ARTIFACT_DOWNLOAD_FAILED': console.error('GATE0_ATTEMPT_ARTIFACT_DOWNLOAD_FAILED'); break;
+      case 'RECEIPT_FILE_INVALID': console.error('GATE0_RECEIPT_FILE_INVALID'); break;
+      case 'RECEIPT_FORMAT_INVALID': console.error('GATE0_RECEIPT_FORMAT_INVALID'); break;
+      default: console.error('GATE0_EXECUTION_FAILURE');
+    }
     process.exitCode = 1;
   }
 }

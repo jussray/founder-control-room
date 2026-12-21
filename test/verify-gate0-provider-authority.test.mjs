@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { verifyGate0 } from '../scripts/verify-gate0-provider-authority.mjs';
@@ -120,4 +122,16 @@ test('application jobs remain independent and required aggregation still fails c
   assert.match(producer, /on:\n  workflow_dispatch:/);
   assert.match(producer, /environment: production/);
   assert.doesNotMatch(producer, /^  (push|schedule|pull_request|pull_request_target):/m);
+});
+
+
+test('CLI failures log fixed labels and do not print supplied inputs', () => {
+  const script = fileURLToPath(new URL('../scripts/verify-gate0-provider-authority.mjs', import.meta.url));
+  const bad = 'private-user-supplied-value';
+  const r = spawnSync(process.execPath, [script], {
+    env: { ...process.env, REPOSITORY: repository, BASE_SHA: bad }, encoding: 'utf8',
+  });
+  assert.equal(r.status, 1);
+  assert.equal(r.stderr.trim(), 'GATE0_CONFIGURATION_INVALID');
+  assert.equal(r.stdout, '');
 });
