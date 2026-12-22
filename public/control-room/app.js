@@ -327,8 +327,17 @@ function renderShell() {
 
   renderTabContent();
   const thread = root.querySelector('[data-founder-chat-thread]');
-  // The five-screen shell moves the composer in its mutation observer.
-  if (chatView && thread) requestAnimationFrame(() => restoreFounderChatView(chatView, thread));
+  if (chatView && thread) {
+    founderChatRestores.set(thread, chatView);
+    const restore = () => {
+      const view = founderChatRestores.get(thread);
+      if (view) restoreFounderChatView(view, thread);
+    };
+    // Apply after the owning shell has attached the visible composer; on the
+    // legacy Home, fall back to the next layout frame.
+    thread.addEventListener('founder-chat-mounted', restore, {once:true});
+    requestAnimationFrame(restore);
+  }
 }
 
 // ─── Home tab ────────────────────────────────────────────────────────────────
@@ -500,6 +509,7 @@ function updateCouncilWait(chat) {
 }
 // View state belongs to this conversation only, not to account storage.
 const founderChatOwners = new WeakMap();
+const founderChatRestores = new WeakMap();
 function founderChatAtBottom(thread) {
   return thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 12;
 }
@@ -507,6 +517,10 @@ function captureFounderChatView() {
   const thread = root.querySelector('[data-founder-chat-thread]');
   const chat = state.founderChat;
   if (!thread || founderChatOwners.get(thread) !== chat) return null;
+  const pending = founderChatRestores.get(thread);
+  // An immediate reply or dashboard load can replace this node before it ever
+  // had visible layout. Inherit the last visible view, not that node's zeros.
+  if (pending) return chat.followNextRender ? {...pending,follow:true} : pending;
   return {
     chat,
     top: thread.scrollTop,
@@ -517,7 +531,8 @@ function captureFounderChatView() {
   };
 }
 function restoreFounderChatView(view, thread) {
-  if (!thread.isConnected || founderChatOwners.get(thread) !== view.chat || state.founderChat !== view.chat) return;
+  if (!thread.isConnected || !thread.clientHeight || founderChatOwners.get(thread) !== view.chat || state.founderChat !== view.chat) return;
+  founderChatRestores.delete(thread);
   view.chat.followNextRender = false;
   thread.scrollTop = view.follow ? thread.scrollHeight : view.top;
   if (view.focused && document.activeElement === document.body) thread.focus({preventScroll:true});

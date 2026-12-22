@@ -499,10 +499,10 @@ console.log('\n[Chat scroll] Phone follows sent messages and lets founders rerea
       await page.locator('[data-founder-chat-send]').click();
     };
     const afterPaint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
-    const atBottom=async()=>{
-      await afterPaint();
-      return thread.evaluate(el=>el.scrollHeight-el.clientHeight-el.scrollTop<3);
-    };
+    const atBottom=()=>page.waitForFunction(()=>{
+      const el=document.querySelector('[data-founder-chat-thread]');
+      return el?.clientHeight>0 && el.scrollHeight-el.clientHeight-el.scrollTop<3;
+    },null,{timeout:2500}).then(()=>true,()=>false);
     const longMessage='Confirm the acceptance criteria before proposing any changes. '.repeat(21);
 
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});

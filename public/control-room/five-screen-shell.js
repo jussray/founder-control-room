@@ -459,8 +459,10 @@ async function renderHome(home, content) {
   const dashboard = document.createElement('div');
   dashboard.className = 'founder-home-dashboard';
   dashboard.innerHTML = `<div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div><p class="muted">Loading current founder reality…</p>`;
-  if (composer instanceof HTMLElement) home.replaceChildren(composer, dashboard);
-  else home.replaceChildren(dashboard);
+  if (composer instanceof HTMLElement) {
+    home.replaceChildren(composer, dashboard);
+    composer.querySelector('[data-founder-chat-thread]')?.dispatchEvent(new Event('founder-chat-mounted'));
+  } else home.replaceChildren(dashboard);
 
   try {
     const [projectsBody, tasksBody, activityBody, versionBody] = await Promise.all([
