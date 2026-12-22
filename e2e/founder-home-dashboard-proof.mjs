@@ -302,7 +302,7 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
   const {pageErrors,consoleErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
     let release;
     const apiGate=new Promise((resolveGate)=>{release=resolveGate;});
-    await page.route((url)=>/\/(projects|dashboard\/tasks|dashboard\/activity|version)$/.test(url.pathname),
+    await page.route((url)=>url.pathname.endsWith('/version'),
       async(route)=>{await apiGate;await route.continue();});
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('.founder-home',{state:'visible'});
@@ -313,8 +313,22 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'original tabs exist for compatibility but are not visible primary navigation');
     assert((await page.locator('.founder-home-grid').count())===0,
       'unread data is never presented as an observed metric');
+    // Legacy project hydration may render a new shell; leave only the
+    // dashboard-exclusive version request pending and wait for the actual input.
+    await page.waitForFunction(()=>document.querySelector('.founder-home [data-founder-chat-input]')?.disabled===false);
+    const composer = await page.waitForSelector('.founder-home > [data-home-founder-chat]:first-child',
+      {state:'visible',timeout:10000});
+    const chat = page.locator('.founder-home > [data-home-founder-chat]:first-child');
+    assert(await page.locator('.founder-home [data-founder-chat-input]').isVisible(),
+      'actual founder composer renders while dashboard reads are still held');
+    assert((await page.locator('[data-chief-noop]').count())===0,'no dead Chief form replaces the real composer');
+    await chat.locator('[data-founder-chat-input]').fill('Keep this unsent draft while the dashboard loads');
     release();
     await page.waitForSelector('.founder-home-grid',{state:'visible',timeout:15000});
+    assert(await composer.evaluate((panel) => panel===document.querySelector('.founder-home > [data-home-founder-chat]:first-child')),
+      'dashboard results preserve the exact connected composer node');
+    assert(await chat.isVisible(),'composer remains visible after dashboard data arrives');
+    assert((await chat.locator('[data-founder-chat-input]').inputValue())==='Keep this unsent draft while the dashboard loads','dashboard hydration cannot erase an unsent founder turn');
     await page.locator('.founder-home [data-operations-refresh]').click();
     await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
     assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
@@ -461,14 +475,70 @@ console.log('\n[5] Missing essential reads never become observed zero');
   const {server,baseUrl}=await startServer('reads-down');
   const {pageErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
-    await page.waitForSelector('.founder-home > .error',{state:'visible'});
-    const text=await page.locator('.founder-home > .error').innerText();
+    await page.waitForSelector('.founder-home-dashboard > .error',{state:'visible'});
+    const text=await page.locator('.founder-home-dashboard > .error').innerText();
     assert(text.includes('Home reality could not be established')&&text.includes('HTTP 503'),
       'Home visibly labels the missing data instead of showing an invented count');
     assert((await page.locator('.founder-home-card').count())===0,
       'no observed metric is fabricated after a failed essential read');
   });
   assert(pageErrors.length===0,'no JS exceptions during read failure: '+JSON.stringify(pageErrors));
+  server.close();
+}
+
+console.log('\n[Chat scroll] Phone follows sent messages and lets founders reread');
+{
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors}=await withPage(browser,{width:390,height:844},async(page)=>{
+    const composer=page.locator('[data-founder-chat-input]');
+    const thread=page.getByRole('region',{name:'Council conversation'});
+    const replies=thread.locator('[data-role="council"]');
+    const latest=page.getByRole('button',{name:'New Council reply'});
+    const send=async (text)=>{
+      await composer.fill(text);
+      await page.locator('[data-founder-chat-send]').click();
+    };
+    const afterPaint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const atBottom=()=>page.waitForFunction(()=>{
+      const el=document.querySelector('[data-founder-chat-thread]');
+      return el?.clientHeight>0 && el.scrollHeight-el.clientHeight-el.scrollTop<3;
+    },null,{timeout:2500}).then(()=>true,()=>false);
+    const longMessage='Confirm the acceptance criteria before proposing any changes. '.repeat(21);
+
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await send('First: '+longMessage);
+    await replies.first().waitFor();
+    assert(await atBottom(),'phone follows the first reply when the transcript overflows');
+    await send('Second: '+longMessage);
+    await replies.nth(1).waitFor();
+    assert(await atBottom(),'phone follows subsequent replies without jumping to the first message');
+
+    let releaseReply;
+    const pendingReply=new Promise(resolve=>{releaseReply=resolve;});
+    await page.route('**/missions/chat-mission-1/council/run',async(route)=>{
+      await pendingReply;
+      await route.continue();
+    });
+    await send('Third: '+longMessage);
+    await thread.getByText('Waiting for Council…',{exact:true}).waitFor();
+    assert(await atBottom(),'a new send brings the real pending Council dot into view');
+    await thread.evaluate(el=>{el.focus({preventScroll:true});el.scrollTop=48;});
+    releaseReply();
+    await replies.nth(2).waitFor();
+    await afterPaint();
+    assert(await thread.evaluate(el=>Math.abs(el.scrollTop-48)<3 && document.activeElement===el),
+      'a reply preserves reading position and transcript focus when the founder scrolls up');
+    assert(await latest.isVisible(),'a real unread Council reply shows a jump button');
+    if (await latest.isVisible()) {
+      await latest.click();
+      assert(await atBottom() && !(await latest.isVisible()),'jump button reveals the reply and clears itself');
+      assert(await thread.evaluate(el=>document.activeElement===el),'jump returns keyboard focus to the thread');
+    }
+
+    await page.locator('[data-founder-chat-new]').click();
+    assert(await replies.count()===0 && !(await latest.isVisible()),'new thread resets both messages and unread state');
+  });
+  assert(pageErrors.length===0,'no JS errors during mobile thread interaction: '+JSON.stringify(pageErrors));
   server.close();
 }
 
@@ -489,11 +559,15 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('[data-founder-chat]',{state:'visible'});
     await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    assert(!(await page.locator('[data-founder-coverage-refresh]').isVisible()),
+      'Task evidence is out of the way until the founder opens it');
+    await page.getByText('Task evidence',{exact:true}).click();
     await page.click('[data-founder-coverage-refresh]');
     await page.waitForSelector('[data-founder-task-progress] progress[value="50"]');
     const coverageText=await page.locator('[data-founder-coverage]').innerText();
     assert(coverageText.includes('fixture-open') && coverageText.includes('50% recorded') && coverageText.includes('fixture-stale') && coverageText.includes('Unknown recorded'),'coverage renders recorded and unknown evidence honestly');
     assert(!coverageText.includes('fixture-archived'),'closed tasks leave active view without removing receipts');
+    await page.getByText('Task evidence',{exact:true}).click();
     await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
     await page.click('[data-founder-chat-send]');
     await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
@@ -503,9 +577,27 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
       'new-thread control locks while a chat turn is pending');
     await page.waitForFunction(()=>document.querySelectorAll('[data-founder-chat-message][data-role="council"]').length===1);
 
+    assert(await page.getByRole('region',{name:'Council conversation'}).evaluate(el=>getComputedStyle(el).overflowY==='auto'),
+      'Council uses a keyboard-focusable scrolling conversation');
+    assert(await page.locator('[data-founder-chat-message][data-role="council"] .council-chat-dot').count()===1,
+      'Council reply uses the Council-specific visual indicator');
     const thread=await page.locator('[data-founder-chat-thread]').innerText();
     assert(thread.includes('Repair signup without widening authority'),'Founder Chat keeps the founder turn visible');
     assert(thread.includes('Smallest next move: inspect the signup flow before proposing a patch.'),'Founder Chat renders the Council outcome');
+    if (process.env.FCR_CHAT_PREVIEW_DIR) {
+      await page.locator('.founder-home > [data-home-founder-chat]').screenshot({
+        path: process.env.FCR_CHAT_PREVIEW_DIR + '/FCR-Council-Glass-Desktop.png',
+        animations: 'disabled',
+      });
+      const viewport = page.viewportSize();
+      await page.setViewportSize({width:390,height:844});
+      await page.locator('.founder-home > [data-home-founder-chat]').screenshot({
+        path: process.env.FCR_CHAT_PREVIEW_DIR + '/FCR-Council-Glass-Phone.png',
+        animations: 'disabled',
+      });
+      if (viewport) await page.setViewportSize(viewport);
+    }
+
 
     const missionWrites=()=>writes.filter((write)=>/^\/projects\/[^/]+\/missions$/.test(write.pathname));
     const councilWrites=()=>writes.filter((write)=>write.pathname==='/missions/chat-mission-1/council/run');

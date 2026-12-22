@@ -276,6 +276,7 @@ const SURFACE_LINKS = [
 ];
 
 function renderShell() {
+  const chatView = captureFounderChatView();
   root.innerHTML = '';
   const shell = el(`
     <div class="shell">
@@ -325,6 +326,18 @@ function renderShell() {
   });
 
   renderTabContent();
+  const thread = root.querySelector('[data-founder-chat-thread]');
+  if (chatView && thread) {
+    founderChatRestores.set(thread, chatView);
+    const restore = () => {
+      const view = founderChatRestores.get(thread);
+      if (view) restoreFounderChatView(view, thread);
+    };
+    // Apply after the owning shell has attached the visible composer; on the
+    // legacy Home, fall back to the next layout frame.
+    thread.addEventListener('founder-chat-mounted', restore, {once:true});
+    requestAnimationFrame(restore);
+  }
 }
 
 // ─── Home tab ────────────────────────────────────────────────────────────────
@@ -494,6 +507,39 @@ function updateCouncilWait(chat) {
   const node = document.querySelector('[data-council-wait]');
   if (node) node.textContent = remaining ? 'Client wait budget ' + String(Math.floor(remaining/60)).padStart(2,'0') + ':' + String(remaining%60).padStart(2,'0') + ' — server ruling pending' : 'Client wait budget expired — server outcome unknown';
 }
+// View state belongs to this conversation only, not to account storage.
+const founderChatOwners = new WeakMap();
+const founderChatRestores = new WeakMap();
+function founderChatAtBottom(thread) {
+  return thread.scrollHeight - thread.clientHeight - thread.scrollTop <= 12;
+}
+function captureFounderChatView() {
+  const thread = root.querySelector('[data-founder-chat-thread]');
+  const chat = state.founderChat;
+  if (!thread || founderChatOwners.get(thread) !== chat) return null;
+  const pending = founderChatRestores.get(thread);
+  // An immediate reply or dashboard load can replace this node before it ever
+  // had visible layout. Inherit the last visible view, not that node's zeros.
+  if (pending) return chat.followNextRender ? {...pending,follow:true} : pending;
+  return {
+    chat,
+    top: thread.scrollTop,
+    follow: chat.followNextRender || founderChatAtBottom(thread),
+    focused: document.activeElement === thread,
+    unread: !root.querySelector('[data-founder-chat-latest]').hidden,
+    replies: thread.querySelectorAll('[data-founder-chat-message][data-role="council"]').length,
+  };
+}
+function restoreFounderChatView(view, thread) {
+  if (!thread.isConnected || !thread.clientHeight || founderChatOwners.get(thread) !== view.chat || state.founderChat !== view.chat) return;
+  founderChatRestores.delete(thread);
+  view.chat.followNextRender = false;
+  thread.scrollTop = view.follow ? thread.scrollHeight : view.top;
+  if (view.focused && document.activeElement === document.body) thread.focus({preventScroll:true});
+  const replies = thread.querySelectorAll('[data-founder-chat-message][data-role="council"]').length;
+  root.querySelector('[data-founder-chat-latest]').hidden =
+    founderChatAtBottom(thread) || !(view.unread || replies > view.replies);
+}
 function founderChatMarkup() {
   const projectSlug = founderChatProjectSlug();
   const projectOptions = state.projects.map((project) => `
@@ -501,9 +547,10 @@ function founderChatMarkup() {
       ${escapeHtml(project.name)} · ${escapeHtml(project.status)}
     </option>
   `).join('');
+  const councilDot = '<i class="council-chat-dot" aria-hidden="true"></i>';
   const messages = state.founderChat.messages.map((message) => `
     <div class="founder-chat-message" data-founder-chat-message data-role="${escapeHtml(message.role)}">
-      <span>${message.role === 'founder' ? 'You' : message.role === 'council' ? 'Council' : 'System'}</span>
+      <span>${message.role === 'council' ? councilDot : ''}${message.role === 'founder' ? 'You' : message.role === 'council' ? 'Council' : 'System'}</span>
       <p>${escapeHtml(message.text)}</p>
     </div>
   `).join('');
@@ -521,23 +568,27 @@ function founderChatMarkup() {
           New thread
         </button>
       </div>
-      ${founderCoverageMarkup(state.founderChat, projectSlug)}
       ${state.founderChat.sending && state.founderChat.waitUntil ? '<p data-council-wait>Client wait budget 03:00 — server ruling pending</p>' : ''}
-      <div class="founder-chat-thread" data-founder-chat-thread aria-live="polite">
-        ${messages || '<p class="founder-chat-empty">Say what you want to move forward. FCR keeps the cockpit around the conversation instead of replacing it.</p>'}
-        ${state.founderChat.sending ? '<div class="founder-chat-message" data-role="council"><span>Council</span><p>Thinking across the existing Council lane…</p></div>' : ''}
+      <div class="founder-chat-thread" data-founder-chat-thread aria-label="Council conversation" role="region" tabindex="0" aria-live="polite">
+        ${messages || '<p class="founder-chat-empty">What are we moving forward?</p>'}
+        ${state.founderChat.sending ? `<div class="founder-chat-message" data-role="pending" role="status"><span>${councilDot}Council</span><p>Waiting for Council…</p></div>` : ''}
       </div>
+      <button type="button" class="link-button founder-chat-latest" data-founder-chat-latest hidden>New Council reply</button>
       <form id="founder-chat-form" class="founder-chat-form">
-        <textarea name="message" data-founder-chat-input rows="3" maxlength="3000" placeholder="Tell FCR what you want to build, fix, decide, verify, or understand…" required ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}></textarea>
-        <button type="submit" class="primary" data-founder-chat-send ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}>
-          ${state.founderChat.sending ? 'Thinking…' : 'Send'}
+        <textarea name="message" data-founder-chat-input rows="2" maxlength="3000" aria-label="Message the Council" placeholder="Message the Council…" required ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}></textarea>
+        <button type="submit" class="primary" aria-label="Send message" data-founder-chat-send ${projectSlug && !state.founderChat.sending ? '' : 'disabled'}>
+          <svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true" fill="none"><path d="M12 19V5m-6 6 6-6 6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </button>
       </form>
       ${state.founderChat.error ? `<p class="error founder-chat-error" data-founder-chat-feedback>${escapeHtml(state.founderChat.error)}</p>` : ''}
       <p class="founder-chat-boundary" data-founder-chat-boundary>
-        First send opens one proposed mission for this thread. Council may reason and propose; chat never grants merge, deploy, provider-write, spend, publish, or other execution authority.
+        Council proposes. You decide. Chat never grants merge, deploy, provider-write, spend, publish, or other execution authority.
       </p>
       ${state.founderChat.missionId ? `<button type="button" class="founder-chat-mission" data-founder-chat-mission="${escapeHtml(state.founderChat.missionId)}">Open thread mission →</button>` : ''}
+      <details class="founder-chat-evidence" data-founder-chat-evidence ${state.founderChat.evidenceOpen ? 'open' : ''}>
+        <summary>Task evidence</summary>
+        ${founderCoverageMarkup(state.founderChat, projectSlug)}
+      </details>
     </div>
   `;
 }
@@ -561,6 +612,7 @@ async function sendFounderChatTurn(rawMessage) {
 
   chat.messages.push({ role: 'founder', text: message });
   chat.error = null;
+  chat.followNextRender = true;
   chat.sending = true;
   let waitTimer;
   render();
@@ -626,8 +678,23 @@ async function sendFounderChatTurn(rawMessage) {
 }
 
 function bindFounderChat(mount) {
+  const thread = mount.querySelector('[data-founder-chat-thread]');
+  const latest = mount.querySelector('[data-founder-chat-latest]');
+  founderChatOwners.set(thread, state.founderChat);
+  thread.addEventListener('scroll', () => {
+    if (founderChatAtBottom(thread)) latest.hidden = true;
+  }, {passive:true});
+  latest.addEventListener('click', () => {
+    thread.scrollTop = thread.scrollHeight;
+    latest.hidden = true;
+    thread.focus({preventScroll:true});
+  });
   mount.querySelector('[data-founder-coverage-refresh]')?.addEventListener('click', () => guarded(refreshFounderCoverage));
   updateCouncilWait(state.founderChat);
+  const evidence = mount.querySelector('[data-founder-chat-evidence]');
+  evidence?.addEventListener('toggle', () => {
+    if (evidence.isConnected) state.founderChat.evidenceOpen = evidence.open;
+  });
   const projectSelect = mount.querySelector('[data-founder-chat-project]');
   projectSelect?.addEventListener('change', () => {
     state.founderChat = {
@@ -712,10 +779,8 @@ function renderHomeTab(mount) {
       <section class="panel home-founder-chat" data-home-founder-chat aria-labelledby="founder-chat-heading">
         <div class="panel-head">
           <div>
-            <p class="chief-kicker">Founder Chat</p>
-            <h2 id="founder-chat-heading">Talk to the Control Room</h2>
+            <h2 id="founder-chat-heading">Council</h2>
           </div>
-          <span class="muted">Intent → Council → mission</span>
         </div>
         ${founderChatMarkup()}
       </section>
