@@ -18,7 +18,7 @@ test("insufficient and unknown roles cannot authorize",()=>{deny({route:{...rout
 test("paid entitlement requires exact subject issuer product environment and expiry",()=>{const r={...route,requiresPayment:true};assert.equal(run({route:r}).allowed,true);for(const e of [{subject:"other"},{issuer:"other"},{product:"other"},{environment:"production"},{expiresAt:now}])deny({route:r,entitlement:{...entitlement,...e}},403,"ENTITLEMENT_REQUIRED");deny({route:r,entitlement:{state:"unavailable"}},503,"ENTITLEMENT_UNAVAILABLE")});
 test("policy action requires exact nonrevoked approval with authorized role",()=>{const r={...route,policyChange:true};assert.equal(run({route:r}).allowed,true);for(const a of [{actorSubject:"other"},{actorIssuer:"other"},{action:"other"},{digest:"b".repeat(64)},{environment:"production"},{expiresAt:now},{role:"operator"},{revoked:true}])deny({route:r,approval:{...approval,...a}},403,"APPROVAL_REQUIRED");deny({route:r,approval:{state:"unavailable"}},503,"APPROVAL_UNAVAILABLE");deny({route:r,requestDigest:""},403,"APPROVAL_REQUIRED")});
 test("approval is not entitlement; entitlement is not approval",()=>{let r={...route,policyChange:true,requiresPayment:true};deny({route:r,entitlement:{state:"missing"}},403,"ENTITLEMENT_REQUIRED");deny({route:r,approval:{state:"missing"}},403,"APPROVAL_REQUIRED")});
-test("malformed data and receipt non-authority",()=>{deny({now:NaN},403,"INVALID_CONTEXT");deny({route:{...route,requiresPayment:"false"}},403,"INVALID_ROUTE_POLICY");assert.equal(run().receipt,"synthetic-receipt");assert.equal(run().version,"7.0.0");assert.equal(run().timestamp,new Date(now).toISOString())});
+test("malformed data and receipt non-authority",()=>{deny({now:NaN},403,"INVALID_CONTEXT");deny({route:{...route,requiresPayment:"false"}},403,"INVALID_ROUTE_POLICY");assert.equal(run().receipt,"synthetic-receipt");assert.equal(run().version,"7.1.0");assert.equal(run().timestamp,new Date(now).toISOString())});
 test("all 64 legacy boolean combinations: no paid or policy bypass",()=>{
  for(let x=0;x<64;x++){
   const [pub,auth,entitled,payment,change,approved]=Array.from({length:6},(_,i)=>Boolean(x&(1<<i)));
@@ -85,4 +85,15 @@ test("authentication precedes missing route proof, approval before payment, evid
  deny({route:r,entitlement:{state:"missing"},routeEvidence:{state:"missing"}},403,"ENTITLEMENT_REQUIRED");
  deny({route:r,routeEvidence:{state:"missing"}},403,"INSUFFICIENT_ROUTE_EVIDENCE");
  assert.equal(evaluate({securityEvidence:{state:"secret-exposed"}},()=>"synthetic-receipt").reason,"EXPOSED_SECRET");
+});
+
+test("7.1.0: private auth wins over approval/payment; public policy change never bypasses approval",()=>{
+ const r={...route,requiresPayment:true};
+ deny({route:r,identity:{state:"missing"},entitlement:{state:"missing"}},401,"AUTH_REQUIRED");
+ deny({route:{...route,policyChange:true},identity:{state:"missing"},approval:{state:"missing"}},401,"AUTH_REQUIRED");
+ deny({route:{...route,policyChange:true},approval:{state:"missing"}},403,"APPROVAL_REQUIRED");
+ deny({route:r,entitlement:{state:"missing"}},403,"ENTITLEMENT_REQUIRED");
+ deny({route:{...route,exposure:"public-read",policyChange:true},approval:{state:"missing"}},403,"APPROVAL_REQUIRED");
+ deny({route:{...route,exposure:"public-read",policyChange:true}},403,"CONFLICTING_PUBLIC_POLICY");
+ assert.equal(run({route:{...route,exposure:"public-read"},identity:{state:"missing"}}).allowed,true);
 });

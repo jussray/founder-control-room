@@ -1,7 +1,7 @@
 // Source-only shared policy foundation. Inputs must be derived by trusted
 // server adapters, never decoded directly from a request body, headers or UI.
 // This evaluates evidence; it does not verify signatures or grant execution.
-export const POLICY_VERSION = "7.0.0" as const;
+export const POLICY_VERSION = "7.1.0" as const;
 export type VerifiedIdentity =
   | { state: "verified"; subject: string; issuer: string; tenantId: string; role: "member" | "operator" | "founder"; expiresAt: number }
   | { state: "missing" | "invalid" | "unavailable" };
@@ -84,6 +84,10 @@ export function evaluate(c: AccessContext, uuid: () => string = () => crypto.ran
   };
   // A route cannot be public while declaring paid, privileged or approval-gated access.
   if (r.exposure === "public-read") {
+    // Explain the missing authorization prerequisite, but a contradictory
+    // public-read policy must still be corrected to an authenticated route.
+    if (r.policyChange && (c.identity?.state !== "verified" || c.approval?.state !== "verified"))
+      return decide(false, 403, "APPROVAL_REQUIRED");
     if (r.requiresPayment || r.policyChange || r.requiresSecurityProof || r.requiredRole !== "member")
       return decide(false, 403, "CONFLICTING_PUBLIC_POLICY");
     if (c.method !== "GET" && c.method !== "HEAD") return decide(false, 405, "PUBLIC_READ_ONLY");
