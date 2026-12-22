@@ -15,10 +15,10 @@
   var door = document.getElementById('door');
   var $ = function (id) { return document.getElementById(id); };
   var STATUS = {
-    checking: 'Checking sign-in service…',
-    signed_out: 'Sign-in service: reachable',
-    degraded: 'Sign-in service: not reachable',
-    sent: 'If eligible, a sign-in link will arrive in your inbox'
+    checking: 'Checking session…',
+    signed_out: 'Session check complete. Email delivery not verified.',
+    degraded: 'Sign-in could not be verified',
+    sent: 'Request accepted. If eligible, a sign-in link may arrive.'
   };
 
   function setState(state) {
@@ -36,25 +36,35 @@
     })]);
   }
 
-  /* Live check. 401/403 = signed out (normal). Any other failure = degraded. Never guess. */
+  function isJsonResponse(response) {
+    return /^application\/json(?:\s*;|$)/i.test(response.headers.get('content-type') || '');
+  }
+
+  async function acceptedSignIn(response) {
+    if (response.status !== 202 || !isJsonResponse(response)) return false;
+    try { var result = await response.json(); return result && result.success === true && typeof result.data?.message === 'string'; }
+    catch { return false; }
+  }
+
+  /* JSON 401/403 is a session response, not proof of email delivery. */
   function resolveState() {
     if (!cfg.enabled) return Promise.resolve({ state: 'degraded' });
     return withTimeout(fetch(cfg.sessionUrl, {
       credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
     }), cfg.timeoutMs).then(function (r) {
-      if (r.status === 401 || r.status === 403) {
+      if ((r.status === 401 || r.status === 403) && isJsonResponse(r)) {
         return withTimeout(fetch(cfg.memberUrl, {
           credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
         }), cfg.timeoutMs).then(function (memberResponse) {
-          if (memberResponse.status === 401 || memberResponse.status === 403) return { state: 'signed_out' };
-          if (!memberResponse.ok) return { state: 'degraded' };
+          if ((memberResponse.status === 401 || memberResponse.status === 403) && isJsonResponse(memberResponse)) return { state: 'signed_out' };
+          if (!memberResponse.ok || !isJsonResponse(memberResponse)) return { state: 'degraded' };
           return memberResponse.json().then(function (payload) {
             return payload && payload.success && payload.data && payload.data.member
               ? { state: 'signed_member' } : { state: 'degraded' };
           });
         });
       }
-      if (!r.ok) return { state: 'degraded' };
+      if (!r.ok || !isJsonResponse(r)) return { state: 'degraded' };
       return r.json().then(function (j) {
         var founder = j && j.data && j.data.founder;
         return founder ? { state: 'signed_in', email: founder.email } : { state: 'degraded' };
@@ -81,8 +91,8 @@
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ email: email })
-    }), cfg.timeoutMs).then(function (r) {
-      if (r.status === 202) { btn.textContent = 'Check your email'; $('statusline').textContent = STATUS.sent; return; }
+    }), cfg.timeoutMs).then(async function (r) {
+      if (await acceptedSignIn(r)) { btn.textContent = 'Check your email'; $('statusline').textContent = STATUS.sent; return; }
       btn.disabled = false; btn.textContent = 'Send sign-in link';
       if (r.status === 400) { err.textContent = 'Enter a valid email.'; err.hidden = false; return; }
       if (r.status === 429) { err.textContent = 'Too many requests. Wait a few minutes and try again.'; err.hidden = false; return; }
@@ -106,8 +116,8 @@
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ email: email })
-    }), cfg.timeoutMs).then(function (r) {
-      if (r.status === 202) {
+    }), cfg.timeoutMs).then(async function (r) {
+      if (await acceptedSignIn(r)) {
         btn.textContent = 'Check your inbox'; $('statusline').textContent = STATUS.sent; return;
       }
       btn.disabled = false; btn.textContent = 'Continue to my workspace';
