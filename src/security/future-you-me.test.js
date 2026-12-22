@@ -2,12 +2,12 @@ import {test} from "vitest";
 import assert from "node:assert/strict";
 import {evaluate} from "./future-you-me.js";
 const now=1700000000000, digest="a".repeat(64);
-const route={id:"protected-read",exposure:"authenticated",product:"cyber-os",environment:"staging",requiresPayment:false,policyChange:false,requiresSecurityProof:false,requiredRole:"member",approvalRole:"founder"};
-const identity={state:"verified",subject:"synthetic-member",issuer:"test-issuer",role:"founder",expiresAt:now+100};
-const entitlement={state:"verified",subject:identity.subject,issuer:identity.issuer,product:route.product,environment:route.environment,expiresAt:now+100};
-const approval={state:"verified",approverSubject:"synthetic-approver",approverIssuer:"test-issuer",role:"founder",actorSubject:identity.subject,actorIssuer:identity.issuer,action:"policy:update",digest,environment:route.environment,expiresAt:now+100,revoked:false};
-const context={route,identity,entitlement,approval,securityEvidence:{state:"unknown"},method:"GET",action:"policy:update",requestDigest:digest,now};
-const run=(c={})=>evaluate({...context,...c},()=> "synthetic-receipt");
+const route={id:"protected-read",configDigest:digest,exposure:"authenticated",product:"cyber-os",environment:"staging",requiresPayment:false,policyChange:false,requiresSecurityProof:false,requiredRole:"member",approvalRole:"founder"};
+const identity={state:"verified",subject:"synthetic-member",issuer:"test-issuer",tenantId:"tenant-a",role:"founder",expiresAt:now+100};
+const entitlement={state:"verified",subject:identity.subject,issuer:identity.issuer,tenantId:"tenant-a",product:route.product,environment:route.environment,expiresAt:now+100};
+const approval={state:"verified",approverSubject:"synthetic-approver",approverIssuer:"test-issuer",role:"founder",actorSubject:identity.subject,actorIssuer:identity.issuer,tenantId:"tenant-a",resourceId:"resource-a",action:"policy:update",digest,environment:route.environment,expiresAt:now+100,revoked:false};
+const context={route,routeEvidence:{state:"verified",routeId:route.id,configDigest:digest,method:"GET",environment:route.environment,verifiedAt:now-10,expiresAt:now+100},resource:{state:"verified",tenantId:"tenant-a",resourceTenantId:"tenant-a",resourceId:"resource-a",expiresAt:now+100},identity,entitlement,approval,securityEvidence:{state:"unknown"},method:"GET",action:"policy:update",requestDigest:digest,now};
+const run=(c={})=>evaluate({...context,routeEvidence:{...context.routeEvidence,method:c.method??context.method},resource:c.route?.exposure==="public-read"?{state:"public-global",routeId:route.id,configDigest:digest,expiresAt:now+100}:context.resource,...c},()=> "synthetic-receipt");
 const deny=(c,status,reason)=>{const d=run(c);assert.equal(d.allowed,false);assert.equal(d.status,status);assert.equal(d.reason,reason);assert.equal(d.executionAuthorized,false)};
 test("ordinary verified authenticated access",()=>{assert.equal(run().allowed,true);assert.equal(run().durable,false);assert.equal(run().executionAuthorized,false)});
 test("unknown route fails closed",()=>deny({route:null},404,"UNKNOWN_ROUTE"));
@@ -18,7 +18,7 @@ test("insufficient and unknown roles cannot authorize",()=>{deny({route:{...rout
 test("paid entitlement requires exact subject issuer product environment and expiry",()=>{const r={...route,requiresPayment:true};assert.equal(run({route:r}).allowed,true);for(const e of [{subject:"other"},{issuer:"other"},{product:"other"},{environment:"production"},{expiresAt:now}])deny({route:r,entitlement:{...entitlement,...e}},403,"ENTITLEMENT_REQUIRED");deny({route:r,entitlement:{state:"unavailable"}},503,"ENTITLEMENT_UNAVAILABLE")});
 test("policy action requires exact nonrevoked approval with authorized role",()=>{const r={...route,policyChange:true};assert.equal(run({route:r}).allowed,true);for(const a of [{actorSubject:"other"},{actorIssuer:"other"},{action:"other"},{digest:"b".repeat(64)},{environment:"production"},{expiresAt:now},{role:"operator"},{revoked:true}])deny({route:r,approval:{...approval,...a}},403,"APPROVAL_REQUIRED");deny({route:r,approval:{state:"unavailable"}},503,"APPROVAL_UNAVAILABLE");deny({route:r,requestDigest:""},403,"APPROVAL_REQUIRED")});
 test("approval is not entitlement; entitlement is not approval",()=>{let r={...route,policyChange:true,requiresPayment:true};deny({route:r,entitlement:{state:"missing"}},403,"ENTITLEMENT_REQUIRED");deny({route:r,approval:{state:"missing"}},403,"APPROVAL_REQUIRED")});
-test("malformed data and receipt non-authority",()=>{deny({now:NaN},403,"INVALID_CONTEXT");deny({route:{...route,requiresPayment:"false"}},403,"INVALID_ROUTE_POLICY");assert.equal(run().receipt,"synthetic-receipt");assert.equal(run().version,"6.0.0");assert.equal(run().timestamp,new Date(now).toISOString())});
+test("malformed data and receipt non-authority",()=>{deny({now:NaN},403,"INVALID_CONTEXT");deny({route:{...route,requiresPayment:"false"}},403,"INVALID_ROUTE_POLICY");assert.equal(run().receipt,"synthetic-receipt");assert.equal(run().version,"7.0.0");assert.equal(run().timestamp,new Date(now).toISOString())});
 test("all 64 legacy boolean combinations: no paid or policy bypass",()=>{
  for(let x=0;x<64;x++){
   const [pub,auth,entitled,payment,change,approved]=Array.from({length:6},(_,i)=>Boolean(x&(1<<i)));
@@ -40,7 +40,7 @@ test("known secret exposure blocks all route types and all approvals",()=>{
 });
 test("security verdict requires scoped positive verified clearance when selected",()=>{
  const r={...route,requiresSecurityProof:true};
- const proof={state:"verified-clear",secretExposure:false,receiptId:"synthetic-proof",digest,environment:route.environment,expiresAt:now+100};
+ const proof={state:"verified-clear",secretExposure:false,receiptId:"synthetic-proof",digest,tenantId:"tenant-a",resourceId:"resource-a",environment:route.environment,expiresAt:now+100};
  assert.equal(run({route:r,securityEvidence:proof}).allowed,true);
  for(const p of [{state:"unknown"},{...proof,receiptId:""},{...proof,digest:"b".repeat(64)},{...proof,environment:"production"},{...proof,expiresAt:now}])deny({route:r,securityEvidence:p},403,"SECURITY_EVIDENCE_REQUIRED");
  deny({route:r,securityEvidence:{...proof,secretExposure:true}},403,"EXPOSED_SECRET");
@@ -48,4 +48,32 @@ test("security verdict requires scoped positive verified clearance when selected
  deny({route:r,securityEvidence:{state:"unavailable"}},503,"SECURITY_EVIDENCE_UNAVAILABLE");
  deny({route:r,securityEvidence:{state:"blocked"}},403,"SECURITY_BLOCKED");
  deny({route:{...r,exposure:"public-read"},securityEvidence:proof},403,"CONFLICTING_PUBLIC_POLICY");
+});
+
+test("all routes including public require positive current registry proof",()=>{
+ const r={...route,exposure:"public-read"};
+ for(const routeEvidence of [{state:"missing"},{...context.routeEvidence,routeId:"other"},{...context.routeEvidence,configDigest:"b".repeat(64)},{...context.routeEvidence,method:"POST"},{...context.routeEvidence,environment:"production"},{...context.routeEvidence,verifiedAt:now+1},{...context.routeEvidence,verifiedAt:now-300001},{...context.routeEvidence,expiresAt:now}])deny({route:r,routeEvidence},403,"INSUFFICIENT_ROUTE_EVIDENCE");
+ deny({route:r,routeEvidence:{state:"unavailable"}},503,"ROUTE_EVIDENCE_UNAVAILABLE");
+ deny({route:r,resource:{state:"missing"}},403,"PUBLIC_RESOURCE_SCOPE_REQUIRED");
+ deny({route:r,resource:context.resource},403,"PUBLIC_RESOURCE_SCOPE_REQUIRED");
+ assert.equal(run({route:r,identity:{state:"missing"}}).allowed,true);
+});
+test("tenant identity and resource ownership are mandatory and bound",()=>{
+ deny({resource:{state:"missing"}},403,"RESOURCE_OWNERSHIP_REQUIRED");
+ deny({resource:{state:"unavailable"}},503,"RESOURCE_OWNERSHIP_UNAVAILABLE");
+ deny({resource:{...context.resource,resourceTenantId:"tenant-b"}},403,"TENANT_MISMATCH");
+ deny({identity:{...identity,tenantId:"tenant-b"}},403,"TENANT_MISMATCH");
+ deny({route:{...route,requiresPayment:true},entitlement:{...entitlement,tenantId:"tenant-b"}},403,"ENTITLEMENT_REQUIRED");
+ deny({route:{...route,policyChange:true},approval:{...approval,tenantId:"tenant-b"}},403,"APPROVAL_REQUIRED");
+ deny({route:{...route,policyChange:true},approval:{...approval,resourceId:"resource-b"}},403,"APPROVAL_REQUIRED");
+});
+test("malformed context and security status deny",()=>{
+ for(const c of [null,"str",[],42])assert.equal(evaluate(c,()=> "synthetic-receipt").reason,"INVALID_CONTEXT");
+ deny({securityEvidence:{state:"fake-clear"}},403,"INVALID_SECURITY_EVIDENCE");
+});
+test("portable V7 evidence and tenant fixtures",async()=>{
+ const {readFile}=await import("node:fs/promises");
+ const f=JSON.parse(await readFile(new URL("./fixtures/v7-boundary-conformance.json",import.meta.url),"utf8"));
+ assert.equal(f.synthetic,true);
+ for(const c of f.cases){const d=run(c.patch);assert.deepEqual({allowed:d.allowed,status:d.status,reason:d.reason},c.expected,c.name)}
 });
