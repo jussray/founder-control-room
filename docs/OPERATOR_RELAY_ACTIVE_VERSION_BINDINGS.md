@@ -12,7 +12,8 @@ already authorized, use the existing server-held diagnostic environment:
 into a command or commit them. Then run:
 
 ```sh
-node scripts/inspect-operator-relay-active-version-bindings.mjs
+mkdir -p artifacts
+node scripts/inspect-operator-relay-active-version-bindings.mjs --receipt-file=artifacts/operator-relay-active-version-bindings.json
 node --test scripts/inspect-operator-relay-active-version-bindings.test.mjs
 ```
 
@@ -22,7 +23,10 @@ version-tag selector, verifies the exact version identity and re-reads the
 active deployment before returning an observation. Only the intended Claude
 and Muse credential/model names and the shared OAuth operator map are compared.
 No binding values, unrelated names, credentials, raw provider errors, or user
-data are returned in the receipt. No model call is made.
+data are returned in the receipt. The CLI accepts only the explicit bounded artifact
+path above, rejects symlink directories and existing files, and logs fixed event
+codes only. The sanitized receipt is written to a new private file; inspect it
+locally. An empty or failed artifact is never a completed observation. No model call is made.
 
 `OBSERVED` means the metadata witness completed; it does not mean every binding
 is present or valid. A verified name may represent only configuration;

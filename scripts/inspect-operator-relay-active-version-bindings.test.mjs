@@ -1,5 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, mkdirSync, readFileSync, existsSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { observeActiveOperatorRelayBindingNames } from './inspect-operator-relay-active-version-bindings.mjs';
 
 const accountId = 'fixture-account';
@@ -104,4 +109,59 @@ test('oversized response fails closed rather than recording metadata', async () 
   const { receipt } = await run([bundle(), new Response('A'.repeat(1024 * 1024 + 1), { status: 200 })]);
   assert.equal(receipt.status, 'BLOCKED');
   assert.equal(receipt.claude.credentialPresent, null);
+});
+
+const cli = fileURLToPath(new URL('./inspect-operator-relay-active-version-bindings.mjs', import.meta.url));
+const receiptFile = 'artifacts/operator-relay-active-version-bindings.json';
+const cliFixture = (cwd, args = []) => spawnSync(process.execPath, [cli, ...args], {
+  cwd, env: {}, encoding: 'utf8',
+});
+
+test('CLI rejects absent or unbounded artifact path before any provider read', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'relay-output-'));
+  try {
+    mkdirSync(join(cwd, 'artifacts'));
+    for (const args of [[], ['--receipt-file=../outside.json']]) {
+      const run = cliFixture(cwd, args);
+      assert.equal(run.status, 1);
+      assert.equal(run.stdout, '');
+      assert.equal(run.stderr.trim(), 'OPERATOR_RELAY_RECEIPT_PATH_REQUIRED');
+      assert.equal(existsSync(join(cwd, receiptFile)), false);
+    }
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('CLI writes minimized receipt only to requested bounded file and logs fixed event', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'relay-output-'));
+  try {
+    mkdirSync(join(cwd, 'artifacts'));
+    const run = cliFixture(cwd, ['--receipt-file=' + receiptFile]);
+    assert.equal(run.status, 1); // missing diagnostic credential is BLOCKED, not success
+    assert.equal(run.stdout.trim(), 'OPERATOR_RELAY_RECEIPT_WRITTEN');
+    assert.equal(run.stderr, '');
+    const receipt = JSON.parse(readFileSync(join(cwd, receiptFile), 'utf8'));
+    assert.equal(receipt.status, 'BLOCKED');
+    assert.equal(receipt.muse.credentialPresent, null);
+    assert.equal(receipt.providerLiveProven, false);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
+});
+
+test('CLI refuses preexisting receipt and a symlink directory', () => {
+  const cwd = mkdtempSync(join(tmpdir(), 'relay-output-'));
+  try {
+    mkdirSync(join(cwd, 'artifacts'));
+    writeFileSync(join(cwd, receiptFile), 'unchanged');
+    const args = ['--receipt-file=' + receiptFile];
+    const existing = cliFixture(cwd, args);
+    assert.equal(existing.status, 1);
+    assert.equal(existing.stderr.trim(), 'OPERATOR_RELAY_RECEIPT_PATH_UNAVAILABLE');
+    assert.equal(readFileSync(join(cwd, receiptFile), 'utf8'), 'unchanged');
+    rmSync(join(cwd, 'artifacts'), { recursive: true, force: true });
+    mkdirSync(join(cwd, 'untrusted'));
+    symlinkSync(join(cwd, 'untrusted'), join(cwd, 'artifacts'));
+    const linked = cliFixture(cwd, args);
+    assert.equal(linked.status, 1);
+    assert.equal(linked.stderr.trim(), 'OPERATOR_RELAY_RECEIPT_PATH_UNAVAILABLE');
+    assert.equal(existsSync(join(cwd, 'untrusted/operator-relay-active-version-bindings.json')), false);
+  } finally { rmSync(cwd, { recursive: true, force: true }); }
 });

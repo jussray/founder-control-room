@@ -1,5 +1,6 @@
 // Name-only operator capability observation. This is separate from global
 // required-secret checks and Gate 0; binding names never prove provider access.
+import { closeSync, lstatSync, openSync, writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 import { selectActiveVersionId } from './worker-deployment-version-tag.mjs';
 
@@ -142,16 +143,40 @@ export async function observeActiveOperatorRelayBindingNames({
   });
 }
 
-// This is a standalone optional diagnostic; it is deliberately not invoked
-// by the required CI Gate 0 workflow or global binding-check script.
+// This standalone diagnostic is not invoked by required Gate 0 or global checks.
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const receipt = await observeActiveOperatorRelayBindingNames({
-    accountId: process.env.CF_ACCOUNT_ID?.trim(),
-    workerName: process.env.CF_WORKER_NAME?.trim() || 'founder-control-room',
-    apiToken: process.env.CF_API_TOKEN?.trim(),
-    expectedSha: process.env.EXPECTED_HEAD_SHA?.trim(),
-  });
-  console.log(JSON.stringify(receipt, null, 2));
-  // A successful observation (even missing names) is not live readiness.
-  if (receipt.status !== 'OBSERVED') process.exitCode = 1;
+  const receiptFile = 'artifacts/operator-relay-active-version-bindings.json';
+  if (process.argv.length !== 3 || process.argv[2] !== '--receipt-file=' + receiptFile) {
+    console.error('OPERATOR_RELAY_RECEIPT_PATH_REQUIRED');
+    process.exitCode = 1;
+  } else {
+    let fd;
+    try {
+      // Refuse symlink directories and reserve a private, new artifact before any provider read.
+      if (!lstatSync('artifacts').isDirectory()) throw new Error('RECEIPT_DIRECTORY_INVALID');
+      fd = openSync(receiptFile, 'wx', 0o600);
+    } catch {
+      console.error('OPERATOR_RELAY_RECEIPT_PATH_UNAVAILABLE');
+      process.exitCode = 1;
+    }
+    if (fd !== undefined) {
+      try {
+        const receipt = await observeActiveOperatorRelayBindingNames({
+          accountId: process.env.CF_ACCOUNT_ID?.trim(),
+          workerName: process.env.CF_WORKER_NAME?.trim() || 'founder-control-room',
+          apiToken: process.env.CF_API_TOKEN?.trim(),
+          expectedSha: process.env.EXPECTED_HEAD_SHA?.trim(),
+        });
+        writeFileSync(fd, JSON.stringify(receipt, null, 2) + '\n', 'utf8');
+        console.log('OPERATOR_RELAY_RECEIPT_WRITTEN');
+        // A completed observation (even missing names) is not live readiness.
+        if (receipt.status !== 'OBSERVED') process.exitCode = 1;
+      } catch {
+        console.error('OPERATOR_RELAY_RECEIPT_WRITE_FAILED');
+        process.exitCode = 1;
+      } finally {
+        closeSync(fd);
+      }
+    }
+  }
 }
