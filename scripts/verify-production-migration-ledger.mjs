@@ -14,8 +14,9 @@ const GITHUB_API_BASE = 'https://api.github.com';
 
 // This is the immutable terminal tip of the currently ratified direct-main
 // history. Keep it bound to verify-main-release-ratification-extension.mjs.
+// Founder-approved baseline on 2026-12-22 (config/main-release-baseline-ratification.json).
 // Everything after this commit must earn live reviewed-PR provenance.
-export const TERMINAL_RATIFIED_MAIN_TIP = 'f12ac6025f534c65cabaf612d4ceaa284d796b0d';
+export const TERMINAL_RATIFIED_MAIN_TIP = '772e674f41371bc803fc17c42a2cbe6e25128fb3';
 
 const MAIN_RELEASE_PROVENANCE_WORKFLOW_PATH = '.github/workflows/main-release-provenance.yml';
 export const CONSTITUTIONAL_REQUIRED_MIGRATIONS = Object.freeze([

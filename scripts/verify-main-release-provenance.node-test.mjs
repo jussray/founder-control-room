@@ -464,7 +464,7 @@ test('deploy ratification boundary stays bound to the extended ratification veri
   const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
   assert.match(
     extension,
-    new RegExp(`const INCIDENT_TIP = '${TERMINAL_RATIFIED_MAIN_TIP}'`),
+    new RegExp(`const BASELINE_INCIDENT_TIP = '${TERMINAL_RATIFIED_MAIN_TIP}'`),
   );
 });
 
@@ -661,7 +661,10 @@ test('provenance workflow passes JSON file paths and never exports whole JSON pa
 
 test('visual-wonder historical recovery is exact, append-only, and non-authorizing', () => {
   const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
-  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, 'f12ac6025f534c65cabaf612d4ceaa284d796b0d');
+  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, '772e674f41371bc803fc17c42a2cbe6e25128fb3');
+  assert.match(extension, /const INCIDENT_TIP = 'f12ac6025f534c65cabaf612d4ceaa284d796b0d'/);
+  assert.match(extension, /equalList\(baselineCommits, baseline\.firstParentCommits/);
+  assert.match(extension, /equalList\(baselineFiles, baseline\.affectedFiles/);
   assert.match(extension, /const VISUAL_WONDER_INCIDENT_TIP = '9324ec906dd3294740983555c2a6071572e40cb1'/);
   assert.match(extension, /const BRIEF_IDENTITY_INCIDENT_TREE = '960fb385619c89acc1879547a76c6b70c1b8a877'/);
   assert.match(extension, /equalList\(briefIdentityCommits, \[INCIDENT_TIP\]/);
