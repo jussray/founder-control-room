@@ -2838,6 +2838,12 @@
       "claims": [
         "`.github/workflows/ci.yml` must execute `systems/lane-guards/test_lane_guards.py` in the existing Python verification job, covering refusal of empty, incomplete and duplicate-ID check censuses and cancellation misclassified as a conditional skip; passing these regressions does not confer merge or deployment authority."
       ]
+    },
+    {
+      "path": "docs/GOALFIX_EXECUTION_WORKFLOW_V2.md",
+      "claims": [
+        "`docs/GOALFIX_EXECUTION_WORKFLOW_V2.md` must resume only from current verified exact-subject receipts, default to no more than three focused implementation/review cycles per activation unless the founder supplies another budget, stop sooner on material blockers, and report explicit COMPLETE, PARTIALLY_COMPLETE, BLOCKED or AWAITING_APPROVAL; NOT_RUN/QUEUED cannot pass proof. The manually selected Copilot profile cannot grant merge, deployment or provider execution authority."
+      ]
     }
   ]
 }
