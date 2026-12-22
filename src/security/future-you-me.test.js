@@ -77,3 +77,12 @@ test("portable V7 evidence and tenant fixtures",async()=>{
  assert.equal(f.synthetic,true);
  for(const c of f.cases){const d=run(c.patch);assert.deepEqual({allowed:d.allowed,status:d.status,reason:d.reason},c.expected,c.name)}
 });
+
+test("authentication precedes missing route proof, approval before payment, evidence last",()=>{
+ const r={...route,requiresPayment:true,policyChange:true};
+ deny({route:r,identity:{state:"missing"},routeEvidence:{state:"missing"},approval:{state:"missing"},entitlement:{state:"missing"}},401,"AUTH_REQUIRED");
+ deny({route:r,approval:{state:"missing"},entitlement:{state:"missing"},routeEvidence:{state:"missing"}},403,"APPROVAL_REQUIRED");
+ deny({route:r,entitlement:{state:"missing"},routeEvidence:{state:"missing"}},403,"ENTITLEMENT_REQUIRED");
+ deny({route:r,routeEvidence:{state:"missing"}},403,"INSUFFICIENT_ROUTE_EVIDENCE");
+ assert.equal(evaluate({securityEvidence:{state:"secret-exposed"}},()=>"synthetic-receipt").reason,"EXPOSED_SECRET");
+});

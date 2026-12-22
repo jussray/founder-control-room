@@ -48,6 +48,10 @@ export function evaluate(c: AccessContext, uuid: () => string = () => crypto.ran
     allowed, status, reason, version: POLICY_VERSION, timestamp: new Date(now).toISOString(),
     receipt: uuid(), durable: false, executionAuthorized: false
   });
+  // A verified exposed-secret signal is sticky even if the rest is malformed.
+  const proof = c && typeof c === "object" && !Array.isArray(c) ? c.securityEvidence : undefined;
+  if (proof?.state === "secret-exposed" || (proof?.state === "verified-clear" && (proof as { secretExposure: unknown }).secretExposure === true))
+    return decide(false, 403, "EXPOSED_SECRET");
   if (!c || typeof c !== "object" || Array.isArray(c) || !validTime(c.now) || !nonempty(c.method)) return decide(false, 403, "INVALID_CONTEXT");
   const r = c.route;
   if (!r) return decide(false, 404, "UNKNOWN_ROUTE");
@@ -57,15 +61,12 @@ export function evaluate(c: AccessContext, uuid: () => string = () => crypto.ran
       typeof r.requiresSecurityProof !== "boolean" ||
       !role(r.requiredRole) || !["operator","founder"].includes(r.approvalRole))
     return decide(false, 403, "INVALID_ROUTE_POLICY");
-  // Only an upstream trusted verifier can supply findings; a known secret
-  // exposure is never cleared by identity, payment, approval or public status.
-  const proof = c.securityEvidence;
-  if (!proof || !["verified-clear", "secret-exposed", "blocked", "unknown", "unavailable"].includes(proof.state))
+  if (!proof || !["verified-clear", "secret-exposed", "blocked", "unknown", "unavailable"].includes(proof.state) ||
+      (proof.state === "verified-clear" && proof.secretExposure !== false))
     return decide(false, 403, "INVALID_SECURITY_EVIDENCE");
-  if (proof?.state === "secret-exposed" || (proof?.state === "verified-clear" && proof.secretExposure !== false))
-    return decide(false, 403, "EXPOSED_SECRET");
-  if (proof?.state === "blocked") return decide(false, 403, "SECURITY_BLOCKED");
-  const routeProof = c.routeEvidence;
+  if (proof.state === "blocked") return decide(false, 403, "SECURITY_BLOCKED");
+  const evidenceFailure = (): Decision | null => {
+    const routeProof = c.routeEvidence;
   if (routeProof?.state === "unavailable") return decide(false, 503, "ROUTE_EVIDENCE_UNAVAILABLE");
   if (routeProof?.state !== "verified" || routeProof.routeId !== r.id ||
       routeProof.configDigest !== r.configDigest || routeProof.method !== c.method ||
@@ -79,6 +80,8 @@ export function evaluate(c: AccessContext, uuid: () => string = () => crypto.ran
         proof.environment !== r.environment || !fresh(proof.expiresAt, now))
       return decide(false, 403, "SECURITY_EVIDENCE_REQUIRED");
   }
+    return null;
+  };
   // A route cannot be public while declaring paid, privileged or approval-gated access.
   if (r.exposure === "public-read") {
     if (r.requiresPayment || r.policyChange || r.requiresSecurityProof || r.requiredRole !== "member")
@@ -87,31 +90,25 @@ export function evaluate(c: AccessContext, uuid: () => string = () => crypto.ran
     const b = c.resource;
     if (b?.state !== "public-global" || b.routeId !== r.id || b.configDigest !== r.configDigest || !fresh(b.expiresAt, now))
       return decide(false, 403, "PUBLIC_RESOURCE_SCOPE_REQUIRED");
-    return decide(true, 200, "PUBLIC_ACCESS");
+    return evidenceFailure() ?? decide(true, 200, "PUBLIC_ACCESS");
   }
   const i = c.identity;
+  const b = c.resource;
+  if (b?.state === "verified" && nonempty(b.tenantId) && nonempty(b.resourceTenantId) &&
+      (b.tenantId !== b.resourceTenantId || (i?.state === "verified" && nonempty(i.tenantId) && b.tenantId !== i.tenantId)))
+    return decide(false, 403, "TENANT_MISMATCH");
   if (i?.state === "unavailable") return decide(false, 503, "IDENTITY_UNAVAILABLE");
   if (i?.state !== "verified" || !nonempty(i.subject) || !nonempty(i.issuer) ||
       !role(i.role) || !fresh(i.expiresAt, now)) return decide(false, 401, "AUTH_REQUIRED");
   if (roles[i.role] < roles[r.requiredRole]) return decide(false, 403, "ROLE_REQUIRED");
-  const b = c.resource;
   if (b?.state === "unavailable") return decide(false, 503, "RESOURCE_OWNERSHIP_UNAVAILABLE");
   if (b?.state !== "verified" || !nonempty(b.tenantId) || !nonempty(b.resourceId) ||
       !nonempty(b.resourceTenantId) || !nonempty(i.tenantId) || !fresh(b.expiresAt, now))
     return decide(false, 403, "RESOURCE_OWNERSHIP_REQUIRED");
   if (b.tenantId !== b.resourceTenantId || b.tenantId !== i.tenantId)
     return decide(false, 403, "TENANT_MISMATCH");
-  if (r.requiresSecurityProof && (proof.state !== "verified-clear" ||
-      proof.tenantId !== b.tenantId || proof.resourceId !== b.resourceId))
-    return decide(false, 403, "SECURITY_EVIDENCE_SCOPE_MISMATCH");
 
-  if (r.requiresPayment) {
-    const e = c.entitlement;
-    if (e?.state === "unavailable") return decide(false, 503, "ENTITLEMENT_UNAVAILABLE");
-    if (e?.state !== "verified" || !fresh(e.expiresAt, now) || e.subject !== i.subject ||
-        e.issuer !== i.issuer || e.tenantId !== b.tenantId || e.product !== r.product || e.environment !== r.environment)
-      return decide(false, 403, "ENTITLEMENT_REQUIRED");
-  }
+
   if (r.policyChange) {
     const a = c.approval;
     if (a?.state === "unavailable") return decide(false, 503, "APPROVAL_UNAVAILABLE");
@@ -123,5 +120,17 @@ export function evaluate(c: AccessContext, uuid: () => string = () => crypto.ran
         a.action !== c.action || a.digest !== c.requestDigest || a.environment !== r.environment)
       return decide(false, 403, "APPROVAL_REQUIRED");
   }
+  if (r.requiresPayment) {
+    const e = c.entitlement;
+    if (e?.state === "unavailable") return decide(false, 503, "ENTITLEMENT_UNAVAILABLE");
+    if (e?.state !== "verified" || !fresh(e.expiresAt, now) || e.subject !== i.subject ||
+        e.issuer !== i.issuer || e.tenantId !== b.tenantId || e.product !== r.product || e.environment !== r.environment)
+      return decide(false, 403, "ENTITLEMENT_REQUIRED");
+  }
+  const failedEvidence = evidenceFailure();
+  if (failedEvidence) return failedEvidence;
+  if (r.requiresSecurityProof && (proof.state !== "verified-clear" ||
+      proof.tenantId !== b.tenantId || proof.resourceId !== b.resourceId))
+    return decide(false, 403, "SECURITY_EVIDENCE_SCOPE_MISMATCH");
   return decide(true, 200, "AUTHORIZED");
 }
