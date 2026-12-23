@@ -1341,7 +1341,7 @@ Anonymous browser recovery must independently verify the public Pages `/health` 
 
 ### Gate 0 exact-base provider authority
 
-For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.
+For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness. On trusted `main`, `.github/workflows/gate0-recover.yml` runs on pushes and its scheduled cadence. It invokes the existing verifier against that exact workflow commit; only the verifier's explicit `GATE0_AUDIT_MISSING` result permits one diagnostic dispatch pinned with `expected_head_sha`. A pending audit is awaited within a bounded window. Configuration errors, provider failures, tamper signals, unknown results, or main movement remain blocked. This recovery is diagnostic-only and does not mutate provider configuration or grant release authority.
 
 Tests and provider evidence report separately. Missing, expired, mismatched, or rejected audits stay blocked without relabeling application checks or past releases.
 
