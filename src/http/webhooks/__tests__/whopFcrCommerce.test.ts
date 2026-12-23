@@ -22,6 +22,8 @@ function payload(overrides: Record<string, unknown> = {}) {
     account_id: 'biz_FCRTESTACCOUNT',
     data: {
       id: 'pay_FCRTESTPAYMENT',
+      product_id: 'prod_FCRTEST',
+      line_items: [{ product_id: 'prod_FCRTEST' }],
       status: 'paid',
       substatus: 'succeeded',
       total: { amount: '50.00', currency: 'usd', decimals: 2 },
@@ -58,14 +60,18 @@ function headers(raw: string, overrides: Record<string, string> = {}) {
 describe('FCR Whop commerce webhook', () => {
   const originalSecret = process.env.FCR_WHOP_WEBHOOK_SECRET;
   const originalSalt = process.env.FCR_COMMERCE_HASH_SALT;
+  const originalProducts = process.env.FCR_WHOP_APPROVED_PRODUCT_IDS;
 
   beforeEach(() => {
     process.env.FCR_WHOP_WEBHOOK_SECRET = SECRET;
     process.env.FCR_COMMERCE_HASH_SALT = HASH_SALT;
+    process.env.FCR_WHOP_APPROVED_PRODUCT_IDS = 'prod_FCRTEST';
   });
 
   afterEach(() => {
     vi.restoreAllMocks();
+    if (originalProducts === undefined) delete process.env.FCR_WHOP_APPROVED_PRODUCT_IDS;
+    else process.env.FCR_WHOP_APPROVED_PRODUCT_IDS = originalProducts;
     if (originalSecret === undefined) delete process.env.FCR_WHOP_WEBHOOK_SECRET;
     else process.env.FCR_WHOP_WEBHOOK_SECRET = originalSecret;
     if (originalSalt === undefined) delete process.env.FCR_COMMERCE_HASH_SALT;
@@ -73,7 +79,7 @@ describe('FCR Whop commerce webhook', () => {
   });
 
   it('matches the same persisted instant across timezone formats without accepting changed or invalid timestamps', () => {
-    const receipt = buildFcrWhopPaidReceipt({ rawPayload: payload(), webhookId: WEBHOOK_ID, hashSalt: HASH_SALT });
+    const receipt = buildFcrWhopPaidReceipt({ rawPayload: payload(), webhookId: WEBHOOK_ID, approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT });
     const stored = {
       provider: receipt.provider, delivery_id: receipt.webhookId, event_id: receipt.eventId,
       contract_id: receipt.contract, account_fingerprint: receipt.accountFingerprint,
@@ -93,7 +99,7 @@ describe('FCR Whop commerce webhook', () => {
   it('round-trips the full API revision through existing text and date columns', () => {
     const receipt = buildFcrWhopPaidReceipt({
       rawPayload: payload({ api_version_date: '2026-11-23-3' }),
-      webhookId: WEBHOOK_ID, hashSalt: HASH_SALT,
+      webhookId: WEBHOOK_ID, approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
     const columns = whopReceiptVersionColumns(receipt);
     expect(columns).toEqual({ api_version: 'v1@2026-11-23-3', api_version_date: '2026-11-23' });
@@ -195,7 +201,7 @@ describe('FCR Whop commerce webhook', () => {
   });
 
   it('creates stable, privacy-minimized audit evidence without recording revenue', () => {
-    const receipt = buildFcrWhopPaidReceipt({ rawPayload: payload(), webhookId: WEBHOOK_ID, hashSalt: HASH_SALT });
+    const receipt = buildFcrWhopPaidReceipt({ rawPayload: payload(), webhookId: WEBHOOK_ID, approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT });
     const first = whopConflictAuditRow(receipt);
     expect(whopConflictAuditRow(receipt)).toEqual(first);
     expect(whopConflictAuditRow({ ...receipt, collectedValueCents: 5001 }).id).not.toBe(first.id);
@@ -233,4 +239,24 @@ describe('FCR Whop commerce webhook', () => {
     expect(response.status).toBe(503);
     expect(store).not.toHaveBeenCalled();
   });
+  it('does not persist a correctly signed mixed-product payment', async () => {
+    const store = vi.fn<FcrWhopReceiptStore>().mockResolvedValue('stored');
+    const raw = JSON.stringify(payload({data: {...payload().data,
+      line_items: [{product_id: 'prod_FCRTEST'}, {product_id: 'prod_OTHER'}]}}));
+    const response = await request(app(store)).post('/webhooks/whop/fcr/payments-succeeded')
+      .set(headers(raw)).send(raw);
+    expect(response.status).toBe(400);
+    expect(response.body.error).toBe('payment_product_scope_unverified');
+    expect(store).not.toHaveBeenCalled();
+  });
+  it('refuses when product scope is not configured', async () => {
+    process.env.FCR_WHOP_APPROVED_PRODUCT_IDS = '';
+    const store = vi.fn<FcrWhopReceiptStore>().mockResolvedValue('stored');
+    const raw = JSON.stringify(payload());
+    const response = await request(app(store)).post('/webhooks/whop/fcr/payments-succeeded')
+      .set(headers(raw)).send(raw);
+    expect(response.status).toBe(503);
+    expect(store).not.toHaveBeenCalled();
+  });
+
 });

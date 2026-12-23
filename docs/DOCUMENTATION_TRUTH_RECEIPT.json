@@ -2865,6 +2865,42 @@
       "claims": [
         "`src/security/protectionCoverage.ts` must distinguish independently observed protection evidence from claims or proposed coverage, and must fail closed on invalid or missing signed proof."
       ]
+    },
+    {
+      "path": "src/http/server.ts",
+      "claims": [
+        "`src/http/server.ts` places explicit route-local rate limiting on SignalLoop review ingress before its bounded JSON parser and handler; this does not activate ingress or override authentication."
+      ]
+    },
+    {
+      "path": "src/fcrCommerce/whopMoneyPath.ts",
+      "claims": [
+        "`src/fcrCommerce/whopMoneyPath.ts` must deny absent, mixed or unapproved signed product lines before recording an FCR receipt; a configured product allowlist is not live merchant or checkout proof."
+      ]
+    },
+    {
+      "path": "src/http/webhooks/whopFcrCommerce.ts",
+      "claims": [
+        "`src/http/webhooks/whopFcrCommerce.ts` rejects receipt intake without a nonempty configured FCR product allowlist, validates signed provider line items before persistence, and grants no payment or fulfillment activation."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/federatedRelayV31.ts",
+      "claims": [
+        "`src/founder-os-lab/federatedRelayV31.ts` must bound the canonical transport envelope at 64 KiB and payload at 48 KiB, rejecting JSON escaping overflow rather than accepting unreachable envelopes."
+      ]
+    },
+    {
+      "path": "src/http/routes/federatedRelayV31.ts",
+      "claims": [
+        "`src/http/routes/federatedRelayV31.ts` must check durable receiver key usability before signing and reread it before recording accepted evidence; an invalid or changed receiver key grants no execution authorization."
+      ]
+    },
+    {
+      "path": "systems/lane-guards/lane_guards.py",
+      "claims": [
+        "`systems/lane-guards/lane_guards.py` must retain independent same-name check results unless exact workflow-run/job identity and attempt relation are known, and serialize overlapping lane claims with an interprocess lock; a passing local test is not merge authority."
+      ]
     }
   ]
 }

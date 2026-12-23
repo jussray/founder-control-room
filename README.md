@@ -1441,3 +1441,7 @@ The canonical CI Python job runs `systems/lane-guards/test_lane_guards.py`. The 
 ### Bounded Goalfix continuation and Copilot entry point
 
 The repository-owned Goalfix workflow defines a default three implementation/review-cycle limit, earlier stop conditions, current exact-subject receipt resumption, explicit outcome labels, and one next gate. The repository-scoped Copilot profile is manually selected and does not replace the tool-less founder-goalfix-gate advisory extension or grant execution authority. Pending or unrunnable checks remain unverified; source instruction and static contract tests do not prove live agent activation, independent review, deployment, or runtime behavior.
+
+### Draft #979 evidence boundaries (2026-12-23)
+
+The successor retains signed, non-authorizing Protect Me observations. For Whop evidence, explicitly mapped FCR products are required on every signed payment line before a receipt may be stored; configuration and signed intake are not checkout activation. Relay v3.1 limits match the mounted parser, with a receiver-key validity check before signing and a durable reread before acceptance. Shared lane checks preserve independent workflow identities and claims are serialized. This is a draft source contract, not a live production, provider, commerce or approval claim.

@@ -558,3 +558,6 @@ The same inspection did not establish that the active deployed Worker version co
 4. Exercise a bounded, read-only repository-provider operation and retain its status/error receipt without logging credentials.
 
 Until these gates pass, GitHub-backed Worker repository-provider capability is **unverified / potentially unavailable**, even if core Worker startup and unrelated bindings are healthy. Do not describe the optional feature-secret inventory as proof that the App pair is provisioned.
+
+
+Whop FCR receipt scope: the non-secret identifier allowlist `FCR_WHOP_APPROVED_PRODUCT_IDS` is a reviewed comma-separated set of FCR product IDs. No default value is provided. The verified webhook must contain nonempty line items and every product must match; mixed, absent or invalid scope is rejected before persistence. This source contract does not configure any provider value, enable checkout, or grant release authority. See [Whop payment schema](https://docs.whop.com/api-reference/payments/retrieve-payment).

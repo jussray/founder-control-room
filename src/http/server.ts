@@ -334,6 +334,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.post(
     '/ingest/signalloop-handoffs',
     rateLimitGeneral,
+    rateLimit({ windowMs: 60 * 1_000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Rate limit exceeded.' } }),
     express.json({ type: 'application/json', limit: '16kb' }),
     createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
   );

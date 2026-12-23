@@ -23,6 +23,8 @@ function payload(overrides: Record<string, unknown> = {}) {
     account_id: 'biz_FCRTESTACCOUNT',
     data: {
       id: 'pay_FCRTESTPAYMENT',
+      product_id: 'prod_FCRTEST',
+      line_items: [{ product_id: 'prod_FCRTEST' }],
       status: 'paid',
       substatus: 'succeeded',
       total: {
@@ -102,7 +104,7 @@ describe('FCR Whop payment witness', () => {
     const receipt = buildFcrWhopPaidReceipt({
       rawPayload: payload(),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
 
     expect(receipt).toMatchObject({
@@ -133,7 +135,7 @@ describe('FCR Whop payment witness', () => {
         data: { ...payload().data as Record<string, unknown>, total, currency },
       }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
     expect(legacy(50.01, 'usd').collectedValueCents).toBe(5001);
     expect(legacy(0.29, 'USD').collectedValueCents).toBe(29);
@@ -145,7 +147,7 @@ describe('FCR Whop payment witness', () => {
     expect(() => buildFcrWhopPaidReceipt({
       rawPayload: payload({ data: { ...payload().data as Record<string, unknown>, total: 50, currency: 'usd' } }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     })).toThrowError(/invalid_total/);
   });
 
@@ -153,7 +155,7 @@ describe('FCR Whop payment witness', () => {
     const pinned = (api_version_date: unknown) => buildFcrWhopPaidReceipt({
       rawPayload: payload({ api_version_date }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
     expect(pinned('2026-11-23-3').apiVersionDate).toBe('2026-11-23-3');
     expect(pinned('2026-09-29').apiVersionDate).toBe('2026-09-29');
@@ -170,7 +172,7 @@ describe('FCR Whop payment witness', () => {
         data: { ...payload().data as Record<string, unknown>, total: 50.01, currency: 'usd' },
       }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
     expect(legacy('2026-09-01-2').collectedValueCents).toBe(5001);
     expect(() => legacy('2026-09-02-1')).toThrowError(/invalid_total/);
@@ -181,13 +183,13 @@ describe('FCR Whop payment witness', () => {
     const first = buildFcrWhopPaidReceipt({
       rawPayload: payload(),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
     const secondWebhookId = 'msg_SECONDDELIVERY123';
     const second = buildFcrWhopPaidReceipt({
       rawPayload: payload({ id: secondWebhookId }),
       webhookId: secondWebhookId,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     });
 
     expect(first.webhookId).not.toBe(second.webhookId);
@@ -199,7 +201,7 @@ describe('FCR Whop payment witness', () => {
     expect(() => buildFcrWhopPaidReceipt({
       rawPayload: payload({ type: 'payment.failed' }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     })).toThrowError(/unsupported_event/);
 
     expect(() => buildFcrWhopPaidReceipt({
@@ -210,7 +212,7 @@ describe('FCR Whop payment witness', () => {
         },
       }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     })).toThrowError(/payment_not_succeeded/);
 
     expect(() => buildFcrWhopPaidReceipt({
@@ -221,13 +223,28 @@ describe('FCR Whop payment witness', () => {
         },
       }),
       webhookId: WEBHOOK_ID,
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     })).toThrowError(/invalid_total/);
 
     expect(() => buildFcrWhopPaidReceipt({
       rawPayload: payload(),
       webhookId: 'msg_DIFFERENT',
-      hashSalt: HASH_SALT,
+      approvedProductIds: ['prod_FCRTEST'], hashSalt: HASH_SALT,
     })).toThrowError(/webhook_id_mismatch/);
   });
+  it('rejects missing, unrelated or mixed signed product scope', () => {
+    const data = payload().data;
+    for (const lines of [undefined, [], [{product_id: 'prod_OTHER'}],
+      [{product_id: 'prod_FCRTEST'}, {product_id: 'prod_OTHER'}],
+      [{product_id: 'prod_FCRTEST'}, {}]]) {
+      expect(() => buildFcrWhopPaidReceipt({
+        rawPayload: payload({data: {...data, line_items: lines}}), webhookId: WEBHOOK_ID,
+        hashSalt: HASH_SALT, approvedProductIds: ['prod_FCRTEST'],
+      })).toThrowError(/payment_product_scope_unverified/);
+    }
+    expect(() => buildFcrWhopPaidReceipt({
+      rawPayload: payload(), webhookId: WEBHOOK_ID, hashSalt: HASH_SALT, approvedProductIds: [],
+    })).toThrowError(/fcr_product_scope_unconfigured/);
+  });
+
 });

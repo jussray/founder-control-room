@@ -1,0 +1,10 @@
+# Agent release log
+
+## 2026-12-23 — PR #979 draft reconciliation
+
+- Founder approved converting the existing PR to draft to preserve its unique Protect Me evidence work before refreshing. Exact former head 2710b93d8ec5e7273e1ceecf042d166b58114390; exact current main b784f86838b7d8f6e9c8dcfc8da48da931430d3e. No force push or branch deletion.
+- Local non-force merge: four reported conflicts. Two proof scripts had identical blobs; preserved main executable mode. Preserved branch-only path-bound documentation claims and the comment-only Protect ingest binding name. Changes already present on main remain intact.
+- Codex review follow-through: dedupe only explicitly identified workflow-run/job retries; preserve unidentified and colliding names independently; lock and atomically write the shared lane claim registry. Require a configured approved product set and all signed Whop line items within it before representing payment as FCR revenue. Limit relay envelope to the mounted 64 KiB parser and payload to 48 KiB, reject revoked/expired receiver keys and re-read before acceptance. Retain general ingress rate limit and add explicit route-local SignalLoop limit.
+- Evidence: 26 Python lane guard cases (including real 16-process contention); 65 affected Vitest tests; full TypeScript check passed; focused ESLint returned 0 errors/3 existing explicit-return-type warnings. Local tests are not hosted or runtime evidence. No live credentials, payment, database, provider or release mutation.
+- Next: hosted exact-head CI, independent review, current exact-base provider audit, and verified deployment/runtime separately. Product mapping unconfigured until independently approved. Receiver key reread is a bounded preflight, not an atomic database lock: rotation between read and RPC acceptance remains unresolved pending an independently reviewed schema/transaction change. No permission to activate billing or release.
+- Rollback: preserve the branch and prepare a reviewed revert commit for the specific successor if required; do not reset published history, force push, or delete any source. Previous head remains in ancestry.
