@@ -13,7 +13,7 @@ export function createPullScanBudget({repositories=100,pulls=60,jobs=60}={}) {
  return {repositories,pulls,jobs};
 }
 export async function scanPullRequests(repo, read, budget=createPullScanBudget()) {
- const out={state:'INCOMPLETE',observedPulls:0,runnerlessIncidents:0,runnerlessFailures:0,unclassifiedFailures:0,mergeConflicts:0,mergeabilityUnknown:0,incompletePulls:0,authority:'observation_only',mutationAuthorized:false,mergeAuthorized:false,deployAuthorized:false};
+ const out={state:'INCOMPLETE',observedPulls:0,runnerlessIncidents:0,runnerlessFailures:0,unclassifiedFailures:0,mergeConflicts:0,mergeabilityUnknown:0,incompletePulls:0,skippedRuns:0,skippedJobs:0,zeroJobRuns:0,deferredJobRuns:0,authority:'observation_only',mutationAuthorized:false,mergeAuthorized:false,deployAuthorized:false};
  if(!REPO.test(repo)||typeof read!=='function'||!Number.isSafeInteger(budget?.repositories)||budget.repositories<1)return out;
  budget.repositories--;
  const root='/repos/'+repo.split('/').map(encodeURIComponent).join('/');
@@ -40,14 +40,19 @@ export async function scanPullRequests(repo, read, budget=createPullScanBudget()
    if(!latest.size||![...latest.values()].some(r=>r.status==='completed'&&(r.conclusion==='success'||FAIL.has(r.conclusion))))partial=true;
    for(const r of latest.values()){
     if(r.status!=='completed'||!TERMINAL.has(r.conclusion)||r.conclusion==='cancelled'){partial=true;continue;}
-    if(!FAIL.has(r.conclusion))continue;
-    if(!Number.isSafeInteger(budget.jobs)||budget.jobs<1){partial=true;unclassified++;continue;}
+    if(r.conclusion==='skipped'||r.conclusion==='neutral'){partial=true;out.skippedRuns++;continue;}
+    const failedRun=FAIL.has(r.conclusion);
+    if(!Number.isSafeInteger(budget.jobs)||budget.jobs<1){partial=true;out.deferredJobRuns++;if(failedRun)unclassified++;continue;}
     budget.jobs--;
     let j;
-    try{j=await read(root+'/actions/runs/'+r.id+'/attempts/'+r.run_attempt+'/jobs?per_page='+MAX_JOBS);}catch{partial=true;unclassified++;continue;}
+    try{j=await read(root+'/actions/runs/'+r.id+'/attempts/'+r.run_attempt+'/jobs?per_page='+MAX_JOBS);}catch{partial=true;if(failedRun)unclassified++;continue;}
     const jobIds=new Set();
     const valid=Array.isArray(j?.jobs)&&j.jobs.length<=MAX_JOBS&&j.total_count===j.jobs.length&&j.jobs.every(x=>x&&id(x.id)&&!jobIds.has(x.id)&&jobIds.add(x.id)&&x.run_id===r.id&&(x.run_attempt==null||x.run_attempt===r.run_attempt)&&x.head_sha===head&&x.status==='completed'&&TERMINAL.has(x.conclusion));
-    if(!valid){partial=true;unclassified++;continue;}
+    if(!valid){partial=true;if(failedRun)unclassified++;continue;}
+    if(!j.jobs.length){partial=true;out.zeroJobRuns++;if(failedRun)unclassified++;continue;}
+    const skipped=j.jobs.filter(x=>x.conclusion==='skipped'||x.conclusion==='neutral').length;
+    if(skipped){partial=true;out.skippedJobs+=skipped;}
+    if(!failedRun){if(j.jobs.some(x=>x.conclusion!=='success'))partial=true;continue;}
     const failed=j.jobs.filter(x=>FAIL.has(x.conclusion));
     if(failed.length&&failed.every(x=>Object.hasOwn(x,'runner_name')&&(x.runner_name===null||x.runner_name==='')&&Array.isArray(x.steps)&&x.steps.length===0))runnerless++;
     else unclassified++;
