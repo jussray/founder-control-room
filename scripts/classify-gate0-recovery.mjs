@@ -21,7 +21,7 @@ function main() {
   const [exitCodeText, outputPath] = process.argv.slice(2);
   const exitCode = Number(exitCodeText);
   if (exitCodeText === undefined || !Number.isInteger(exitCode) || !outputPath) {
-    console.error('Usage: node classify-gate0-recovery.mjs <exit-code> <output-file>');
+    console.error('GATE0_RECOVERY_USAGE_INVALID');
     process.exitCode = 2;
     return;
   }
@@ -30,12 +30,18 @@ function main() {
   try {
     output = readFileSync(outputPath, 'utf8');
   } catch {
-    console.error('Unable to read Gate 0 verifier output; recovery blocked.');
+    console.error('GATE0_RECOVERY_OUTPUT_READ_FAILED');
     process.exitCode = 2;
     return;
   }
 
-  process.stdout.write(classifyGate0VerifierResult(exitCode, output) + String.fromCharCode(10));
+  const classification = classifyGate0VerifierResult(exitCode, output);
+  switch (classification) {
+    case 'verified': console.log('GATE0_PROVIDER_AUTHORITY_VERIFIED'); break;
+    case 'audit_missing': console.log('GATE0_AUDIT_MISSING'); break;
+    case 'audit_pending': console.log('GATE0_AUDIT_PENDING'); break;
+    default: console.log('GATE0_RECOVERY_BLOCKED'); break;
+  }
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
