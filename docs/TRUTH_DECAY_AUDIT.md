@@ -1,5 +1,9 @@
 # Truth Decay Audit: When a True Claim Becomes Unsafe to Reuse
 
+## December 20, 2026: Evidence Trust styling is not a new witness
+
+The FCR welcome design draft links the common atmosphere stylesheet in the Evidence Trust page without changing evidence ingestion, forecast, provider proof, freshness, authorization or receipts. A restyled badge or panel is never proof of current evidence or release. Public FAQ assistance uses only published help topics; signed-in support messages are a separate private conversation, not source evidence or publication authority.
+
 ## Jobless workflow recovery observation (candidate)
 
 A newer exact-head queued or running recovery is current pending evidence, even when an older attempt failed before creating jobs. Preserve the older failure in attempt history; do not stabilize the ledger while recovery is pending. This source contract does not establish successful provider execution or authorize release.
@@ -669,6 +673,15 @@ That verifier currently fails closed earlier because the GitHub Actions `CLOUDFL
 
 StoryEngine `main` moved again after that witness, from `e2473a10945b57bb7abedba6d45ea0dbacbd904a` to independently observed `0a1d3b521967a3643daf56cf2ad60b1392bb6e0c` (`git ls-remote`, 2026-09-27 evening). The Playwright workflow pin was advanced to that head so the federation check observes the current peer instead of failing on a historical one. Run `36344620958` remains historical evidence for the previous pair; the new pair has no federation proof until the exact-head Playwright workflow completes against it. Separately, `fd61ee7` added `ANTHROPIC_API_KEY` to the Worker's required secrets without updating the deploy-command contract test; the test now expects it. Neither change grants production, merge, deploy, publication, or provider-mutation authority.
 
+## 2026-09-28 control correction: portfolio governance profiles are not repository authority
+
+A portfolio-governance drift exposed a second-order authority bug: `src/governance/portfolioGovernanceProfiles.ts` could contain a perfectly reasonable project safety profile while `src/config/portfolio.ts` classified the same repository as external, continuity-only, quarantined, or unknown. Reusing the profile itself as evidence of active authority would let stale identity metadata silently widen the set of repositories FCR may mutate.
+
+The corrected rule makes `src/config/portfolio.ts` the authority-bearing repository registry. Only `PORTFOLIO_PROJECTS` may enter FCR mutation paths, and even those active repositories remain subject to action-specific proof, recovery, provider, exact-state, and founder gates. `EXTERNAL_PROJECTS` and `CONTINUITY_ONLY_PROJECTS` may retain governance profiles for observation, provenance, continuity, or project-local safety reasoning, but any effectful FCR action fails closed with zero mutation authority. `QUARANTINED_REPOSITORIES` remain denied before legacy alias normalization, and unknown repositories remain unregistered.
+
+This also closes two concrete drift cases. Active Sync Party now has an explicit governance profile and cannot fall outside the portfolio policy membrane; its production claim requires exact deployed-version plus multiplayer-runtime evidence. Bip Jr now uses canonical continuity identity `jussray/Bip-Jr`, while historical `jussray/Se-kretBip` is retained only as a legacy safety alias and remains quarantined. Alias continuity can preserve safety rules, but it cannot resurrect mutation authority.
+
+Authority-tier movement is itself a truth transition. Promotion, demotion, quarantine, or alias changes expire predecessor assumptions. A governance profile, memory record, Council observation, connector entry, historical receipt, or prior exact-head green cannot promote a repository into active authority without a deliberate canonical-registry change and fresh successor proof.
 ## 2026-10-02 StoryEngine edge-front-door peer transition
 
 StoryEngine `main` advanced from the previously pinned `0a1d3b521967a3643daf56cf2ad60b1392bb6e0c` to independently observed `4ec29c1821de8c7bb8c381df31e3f98d0c6016f4`. The bounded source review found a fail-closed Cloudflare front door, an exact `/api` and `/api/*` rate-limit boundary, hashed authorization/session/IP limit keys, and focused Node coverage; it did not establish a live StoryEngine deployment or runtime outcome.
@@ -980,3 +993,7 @@ URLFIX 1.0.0 remains canonical. `skills/urlfix/CANDIDATE_V0_2.md` preserves the 
 ### Async GitHub merge contract — bounded candidate (#857)
 
 The isolated helper sends the exact approved head, explicitly prohibits repository-rule bypass, validates pending request identity and native-rule options, and distinguishes queue acceptance from a terminal merged SHA. It is not mounted in the production provider. Existing exact-base review, native branch protection, founder approval and direct-base stack scope remain mandatory. An exact-head parameter does not atomically bind the reviewed base; the provider route must independently establish safe base/stack reconciliation before activation. No existing ruleset, repair workflow or native integration behavior is changed. Previous proposed wiring remains in the branch history for review.
+
+## Goalfix continuation and Copilot source-profile boundary
+
+PR #965 accumulated unrelated mail-audit changes and diverged from verified main; predecessor CI and approval cannot transfer. Recover only the bounded Goalfix execution/outcome contract and repository-scoped Copilot profile from the current exact base; retain historical branch and unrelated mail-audit obligations independently. The three-cycle default and explicit OUTCOME are source instruction, not proof of actual enforcement by a model or runtime. Copilot availability, independent review, source CI, provider execution and production outcome remain separate gates. The existing tool-less founder-goalfix-gate extension remains advisory; no credential, mail workflow, production route or provider mutation belongs in this selective rollover.

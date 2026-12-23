@@ -1,5 +1,22 @@
 # Founder Control Room
 
+## Current evidence snapshot — 2026-12-20
+
+**Application-code commit audited:** `93d38b3f7193c7e85c175534a914f814ce393efa`. This README status addition is documentation-only; it does not change FCR application code.
+
+- **Verified on this exact main:** CI, Playwright E2E, Sauce Guard + Source Guard, Agent Contract, Verification Core, Repo Reality Evidence, Documentation Truth, Capability Contract, Control Room Test Ledger and the observed required supporting checks passed.
+- **Release gate: BLOCKED.** [Main Release Provenance run](https://github.com/jussray/founder-control-room/actions/runs/50688682652) failed after its provider-side observation succeeded because the historical recovery audit still classifies 556 records as incomplete: 93 historical CI passes with provenance unproven, 123 historical CI failures, and 340 missing historical checks. The sweep completed; it did not rewrite historical evidence or grant merge/deploy authority.
+- **Production parity: UNKNOWN.** The successful source and browser checks above do not prove the currently serving Cloudflare Worker is built from this main SHA. No matching current-main deployment receipt is asserted here.
+- **Founder workspace and integrations: NOT VERIFIED.** Candidate routes, optional secret declarations, adapter contracts, and local/mock browser coverage do not prove live sign-in, persistent storage, provider authentication, peer interoperability, or production operation. GitHub Models provider access remains unconfigured/unverified as described below.
+- **Authority boundary:** Chief AI may reason and propose; FCR governs authorized execution. A green candidate check, compatibility receipt, or public landing page does not grant merge, deployment, payment, or founder authority.
+
+Recheck the current main SHA, exact-head workflows, provider deployment identity, Access policy and live authenticated user journey before changing these labels. If any source or receipt changes, this dated snapshot is stale.
+
+
+### Welcome, Help and Evidence Trust presentation (draft)
+
+The FCR welcome panorama and shared glass styling change presentation only, including on the Evidence Trust screen. They do not change founder/session checks, evidence status, receipt freshness rules or authorization. The Help assistant answers public FAQs locally, while private member–founder conversations stay inside signed-in Messages. Candidate source and browser tests are not live authentication, storage, migration or deployment proof.
+
 > GitHub Models was retired on July 30, 2026. Its retained manual status workflow fails closed without provider calls; replacement provider access is not configured or verified. See [AI tooling boundaries](docs/AI_TOOLING.md).
 
 The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, the same fixed image as Playwright. The Git build remains checksum-verified and required checks still fail closed.
@@ -14,7 +31,7 @@ The eleven Git bootstrap jobs in `.github/workflows/ci.yml` use Ubuntu 22.04, th
 
 **Licensing:** First-party source and assets are governed by the proprietary [LICENSE](LICENSE); third-party components and existing applicable permissions retain their own terms. FCR does not own or relicense the independent peer products.
 
-**Payments and access:** Eligible new app subscriptions follow the JussPay approved $1 introductory policy and product-specific renewal terms. A customer subscription grants only its verified customer entitlements, never founder, administrator, repository, spending, merge or deployment authority. Do not infer payment readiness from source, CI or a public front door.
+**Payments and access:** No $1 first-month trial or introductory offer is authorized. Any future app subscription requires a separately approved standard recurring offer, verified merchant/provider configuration, explicit renewal consent, signed webhook reconciliation, durable payment receipt and product-specific entitlement delivery through JussPay. A customer subscription grants only its verified customer entitlements, never founder, administrator, repository, spending, merge or deployment authority. Do not infer payment readiness from source, CI or a public front door.
 
 **Presentation:** The front-door and welcome scenery candidate uses full-frame containment, without cropping or stretching original art. Browser and production release evidence remain required.
 
@@ -428,6 +445,8 @@ Bundling does not merge product identity, runtime, authority, receipts, pricing 
 
 The signed-in Control Room at `/control-room/` opens on a **Home** tab rendered by `public/control-room/app.js` (styles in `public/control-room/styles.css`): a sidebar of in-app tabs plus links to the sibling Control Room pages, a hero with the `ULTRATHINK` headline, a Chief/Council panel with a founder chat composer plus links into existing surfaces, a KPI strip, and Projects / Today's focus / Live signals panels. Every KPI figure is derived from JSON the founder API returned in the session (`/projects`, `/dashboard/tasks`, `/dashboard/activity`, `/l99/status`, `/dashboard/costs`) and each tile carries a `data-truth` marker: `observed` only after that read succeeded, `unknown` (shown as `UNKNOWN` with "not read yet" or "read failed") before it settles or when it fails, and `not-wired` (shown as `Not connected`) for revenue and community, which have no source in FCR. The sidebar systems status is rendered as not observed. Read-audit events the page load itself produces (`*_read`) are excluded from the Live signals panel and count, and windowed reads are labelled when they hit the server window. The Home tab embeds the real projects module, so `#new-project-form` and `#project-list` remain the first signed-in screen; the tab ids consumed by `stack-router.js` and `e2e/run.mjs` are unchanged (`home` is prepended and some labels changed).
 
+The Council transcript follows a new send and its reply while you are at the latest message. If you scroll up while waiting, your reading position stays put and **New Council reply** takes you back to the latest message. The browser proof covers this on a phone-sized viewport with fixture responses; it is not production account or provider proof.
+
 `npm run verify:founder-home` runs `e2e/founder-home-dashboard-proof.mjs` (also wave two of `npm run verify:parallel`): real Chromium against the checked-out `public/` directory served with the `public/_headers` Content-Security-Policy, with the founder API stubbed at the network boundary. It proves the first paint claims nothing as observed, rendered KPIs equal the served data once reads settle, `*_read` rows are excluded, not-wired tiles contain no digits, failed L99 / projects / activity reads show `UNKNOWN` with "read failed" while sibling reads stay observed and the banner names every failed read, the `?tab=` deep link still activates a tab, bottom-of-tab submit buttons scroll clear of the fixed launch dock, nothing overflows at 1280, 1440, or 390, no console errors occur under the production CSP, and the signed-out surface still renders the magic-link card. It does not prove the real Express routes, Supabase, GitHub, or production deployment; `npm run test:e2e` and CI remain that authority.
 
 ### Claude Cowork and shared GitHub source
@@ -826,6 +845,21 @@ The read-only Se’kret Bip project adapter now stages an audit against independ
 
 The successor exact-head Playwright witness completed successfully after the independently observed StoryEngine peer refresh. That success makes federation proof current only for the exact FCR/StoryEngine evidence pair bound by the run and recorded in the structured receipt; it does not prove either product's production deployment and grants no merge, deploy, publication, or provider-mutation authority. Any movement of FCR or StoryEngine expires that witness and requires a new exact-head run.
 
+## Portfolio repository authority tiers
+
+`src/config/portfolio.ts` is the authority-bearing repository registry. A governance profile, memory record, Council observation, historical alias, connector entry, or project name cannot promote a repository into FCR mutation authority by itself.
+
+The runtime distinction is fail-closed:
+
+- `PORTFOLIO_PROJECTS` are the only active repositories eligible for FCR portfolio/MCP mutation authority, subject to their separate action, proof, recovery, provider, and founder gates;
+- `EXTERNAL_PROJECTS` may contribute bounded identity, provenance, observation, or project-specific safety context but have **zero FCR mutation authority** until deliberately promoted into the active registry and freshly re-proven;
+- `CONTINUITY_ONLY_PROJECTS` are identity/continuity surfaces and likewise have **zero FCR mutation authority**;
+- `QUARANTINED_REPOSITORIES` remain denied even when a legacy alias resolves to a current project's safety profile; and
+- unknown repositories fail closed.
+
+Sync Party (`jussray/sync-party-game`) is active and therefore now has an explicit governance profile; its production claim requires exact deployed-version evidence plus multiplayer-runtime evidence. Bip Jr's canonical continuity identity is `jussray/Bip-Jr`; historical `jussray/Se-kretBip` may inherit Bip Jr safety constraints for classification only, while remaining quarantined and non-authorizing.
+
+Authority-tier movement is itself a truth transition. Promotion, demotion, alias change, or quarantine change invalidates assumptions that depended on the prior tier and requires successor proof before consequential work proceeds.
 ## September 30 CI snapshot testing
 
 FCR's CI pipeline now includes an external-site snapshot test (`fix/ci-run-external-site-snapshot-test`, merged as PR #903) that exercises the published artifact and verifies snapshot consistency across runs. The test is source/CI proof only: it exercises a bounded checkout state and does not prove the artifact is currently deployed to production, that the snapshot policy is active in Cloudflare, or that previous snapshots remain cached. Snapshot validation is independent verification for a pinned FCR head; movement of FCR or the external asset service invalidates the binding and requires rerun.
@@ -1317,6 +1351,8 @@ Anonymous browser recovery must independently verify the public Pages `/health` 
 
 For pull requests and merge-group candidates, CI Required Gate also requires Gate 0: a successful latest manual Cloudflare Worker Git Authority Audit on the exact live `main` base, with the matching non-expired run-attempt artifact and provider-authority receipt. Main movement or missing, invalid, or superseded evidence blocks promotion. A main-push run skips this PR-only gate; that skip does not establish provider authority or deployment readiness.
 
+Tests and provider evidence report separately. Missing, expired, mismatched, or rejected audits stay blocked without relabeling application checks or past releases.
+
 Run the read-only Cloudflare Worker Git Authority Audit from `main`. Leave `expected_head_sha` blank to use the immutable FCR commit selected by GitHub at dispatch. An explicit pin must match that commit; a Chief or other repository SHA is rejected before checkout. The workflow still requires the checked-out commit to equal live FCR `main` and does not deploy or grant release authority.
 
 ## Provider-backed Friend runtime (PR #776 source candidate)
@@ -1396,3 +1432,15 @@ The current direct terminal UI has no write checkbox; the current provider diagn
 ### SignalLoop review handoff
 
 SignalLoop can hand off an independently validated draft for founder review when its dedicated optional ingress binding is configured. Review drafts remain unassigned and do not grant scheduling or publication authority.
+
+## December 20, 2026 — Worker GitHub authentication boundary
+
+The Cloudflare `founder-control-room` Worker and GitHub Actions are separate credential planes. GitHub Actions secrets named `APP_ID` and `APP_PRIVATE_KEY` do not automatically become Worker runtime bindings. The Worker repository-provider path in `src/providers/providerFactory.ts` requires either the complete `GITHUB_APP_ID` + `GITHUB_PRIVATE_KEY` pair or a `GITHUB_TOKEN` fallback; the fallback is documented as local/development only. The core Worker startup validator does not require GitHub repository-provider credentials, so a successful Worker boot does not prove repository scans, governance reads, or GitHub-backed review paths can authenticate. See [Worker GitHub authentication and evidence boundaries](docs/SECRETS.md#worker-github-authentication-and-live-binding-evidence).
+
+### Recurrence-guard candidate verification
+
+The canonical CI Python job runs `systems/lane-guards/test_lane_guards.py`. The guard rejects empty, incomplete or duplicate-ID check censuses and never counts cancellation as a proven conditional skip. Regression success does not establish live exact-head check completeness, independent review or deployment authority.
+
+### Bounded Goalfix continuation and Copilot entry point
+
+The repository-owned Goalfix workflow defines a default three implementation/review-cycle limit, earlier stop conditions, current exact-subject receipt resumption, explicit outcome labels, and one next gate. The repository-scoped Copilot profile is manually selected and does not replace the tool-less founder-goalfix-gate advisory extension or grant execution authority. Pending or unrunnable checks remain unverified; source instruction and static contract tests do not prove live agent activation, independent review, deployment, or runtime behavior.

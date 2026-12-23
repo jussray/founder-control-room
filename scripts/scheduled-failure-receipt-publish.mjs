@@ -13,9 +13,12 @@ const FAILURE_STAGE = Object.freeze({
   ingressReceipt: 'INGRESS_RECEIPT',
 });
 class PublisherFailure extends Error {
-  constructor(message, stage) {
+  constructor(message, stage, httpStatus) {
     super(message);
     this.stage = stage;
+    if (Number.isInteger(httpStatus) && httpStatus >= 300 && httpStatus <= 599) {
+      this.httpStatus = httpStatus;
+    }
   }
 }
 export function scheduledReceiptFailureStage(failure) {
@@ -48,7 +51,7 @@ export async function publishScheduledFailureReceipt({eventRun,classification,cl
   if(!envelope)return {persisted:false,reason:'non_persistable_disposition'};
   const token=await requestGitHubOidcToken({requestUrl,requestToken,fetchImpl});
   const response=await requestAtStage(fetchImpl,SCHEDULED_FAILURE_INGEST_URL,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json','user-agent':'fcr-scheduled-failure-classification'},body:JSON.stringify(envelope),redirect:'error',signal:AbortSignal.timeout(15000)},FAILURE_STAGE.ingressTransport);
-  if(!response.ok)throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressResponse);
+  if(!response.ok)throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressResponse,response.status);
   const body=await response.json().catch(()=>null);if(body?.accepted!==true||body.contract!==SCHEDULED_FAILURE_RECEIPT_CONTRACT||body.mutationAuthorized!==false||body.mergeAuthorized!==false||body.deployAuthorized!==false||!((response.status===201&&body.storage==='stored'&&body.duplicate===false)||(response.status===200&&body.storage==='duplicate'&&body.duplicate===true)))throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressReceipt);
   return {persisted:true,duplicate:body.duplicate===true,storage:body.storage??null};
 }
@@ -60,4 +63,29 @@ async function main(){
   else if(result.duplicate)console.log('SCHEDULED_FAILURE_RECEIPT_DUPLICATE');
   else console.log('SCHEDULED_FAILURE_RECEIPT_STORED');
 }
-if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){main().catch(failure=>{console.error('SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED');console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_'+scheduledReceiptFailureStage(failure));process.exitCode=1;});}
+function logPublishFailure(failure) {
+  console.error('SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED');
+  switch (scheduledReceiptFailureStage(failure)) {
+    case FAILURE_STAGE.oidcTransport: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_OIDC_TRANSPORT'); break;
+    case FAILURE_STAGE.oidcResponse: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_OIDC_RESPONSE'); break;
+    case FAILURE_STAGE.ingressTransport: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_TRANSPORT'); break;
+    case FAILURE_STAGE.ingressReceipt: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RECEIPT'); break;
+    case FAILURE_STAGE.ingressResponse:
+      console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE');
+      switch (failure.httpStatus) {
+        case 400: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_400'); break;
+        case 401: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_401'); break;
+        case 403: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403'); break;
+        case 404: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_404'); break;
+        case 409: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_409'); break;
+        case 429: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_429'); break;
+        case 503: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503'); break;
+        default: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_OTHER');
+      }
+      break;
+    default: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_UNCLASSIFIED');
+  }
+}
+if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
+  main().catch(failure=>{logPublishFailure(failure);process.exitCode=1;});
+}

@@ -26,7 +26,7 @@
     "deploy": "node scripts/assert-production-deploy-authority.mjs && wrangler deploy --config wrangler.worker.toml",
     "lint": "eslint 'src/**/*.ts'",
     "lint:design-os": "eslint 'src/design-os/**/*.ts' 'src/http/routes/designOs.ts' 'src/http/routes/designOs.test.ts' --max-warnings 0",
-    "test": "node --test workflows/evidence-os/*.test.mjs && node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs && npm run verify:founder-ip-protection && vitest run",
+    "test": "node --test workflows/evidence-os/*.test.mjs && node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs tests/fcr-member-messages-intent.test.mjs tests/fcr-help-assistant.test.mjs && npm run verify:founder-ip-protection && vitest run",
     "test:e2e": "npm run build && npm run test:e2e:prepared",
     "setup:test-browser": "playwright install chromium",
     "verify:operator-continuation-auth": "node --import tsx e2e/operator-continuation-auth-proof.mjs && node --import tsx e2e/operator-continuation-founder-preview.mjs",
@@ -118,6 +118,15 @@
     "node": ">=20"
   },
   "overrides": {
-    "iconv-lite": "0.6.3"
+    "iconv-lite": "0.6.3",
+    "sharp": ">=0.35.6 <0.36.0",
+    "undici": ">=7.30.5 <8.0.0",
+    "ip-address": ">=10.7.7 <11.0.0",
+    "js-yaml": ">=4.3.3 <5.0.0",
+    "vite": ">=8.4.4 <9.0.0",
+    "axios": ">=1.22.0 <2.0.0",
+    "source-map-js": ">=1.2.4 <1.3.0",
+    "follow-redirects": ">=1.16.3 <2.0.0",
+    "body-parser": ">=1.20.9 <1.21.0"
   }
 }

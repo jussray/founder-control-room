@@ -432,3 +432,10 @@ The protected Deploy workflow runs synthetic Supabase URL regression tests in a 
 ## December 17, 2026 — failure receipt on the protected Deploy lane (candidate)
 
 When the database preflight fails, Worker, Pages, and smoke checks may be skipped. The rollback receipt must distinguish those skips from the failing step and omit credential values. This source-only repair neither changes the targets nor deploys or rolls back any Worker or Pages project.
+
+
+## December 20, 2026 — GitHub repository-provider runtime target
+
+The `founder-control-room` Worker GitHub repository adapter requires `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` together. `GITHUB_TOKEN` remains a local/development fallback and is not a production runtime credential. These are demand-driven provider credentials, separate from the Worker boot-secret registry: a healthy Worker startup does not prove that GitHub repository operations can authenticate.
+
+The December 20, 2026 read-only Cloudflare binding-name/type observation found `GITHUB_APP_ID` present and `GITHUB_PRIVATE_KEY` and `GITHUB_TOKEN` absent. This is a dated provider observation, not proof of request-level failure or current deployment/source identity. No credential values were read or changed. Production readiness remains blocked until the complete App credential pair is provisioned through the authorized Cloudflare secret path and provider authentication plus exact Worker version identity are independently verified.

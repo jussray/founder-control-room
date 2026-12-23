@@ -123,7 +123,7 @@ try {
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   // Cloudflare Pages normally serves these static assets, not the local API.
-  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css']]) {
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css'], ['fcr-atmosphere.css', 'text/css']]) {
     await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
       status: 200,
       contentType,

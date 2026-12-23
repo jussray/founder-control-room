@@ -193,14 +193,15 @@ describe('Cloudflare Worker handler composition', () => {
     const waitUntil = vi.fn();
 
     if (!handler.scheduled) throw new Error('scheduled handler is missing');
+    const scheduledTime = Date.parse('2026-12-20T14:15:00.000Z');
     await handler.scheduled(
-      {} as never,
+      { scheduledTime } as never,
       { label: 'test' },
       { waitUntil } as never,
     );
 
     expect(loadReconciler).toHaveBeenCalledTimes(1);
-    expect(mockRunReconcilerCycle).toHaveBeenCalledTimes(1);
+    expect(mockRunReconcilerCycle).toHaveBeenCalledExactlyOnceWith(scheduledTime);
     expect(waitUntil).toHaveBeenCalledTimes(1);
     await waitUntil.mock.calls[0]?.[0];
   });

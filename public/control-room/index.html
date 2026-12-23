@@ -55,8 +55,9 @@ a.stage:focus-visible,.launch-dock summary:focus-visible{outline:3px solid #f8fa
 @media(max-width:760px){.launch-dock[open]{left:max(.75rem,env(safe-area-inset-left));right:max(.75rem,env(safe-area-inset-right));bottom:max(.75rem,env(safe-area-inset-bottom));width:auto}.launch-dock:not([open]){left:auto;right:max(.75rem,env(safe-area-inset-right));bottom:max(.75rem,env(safe-area-inset-bottom));width:auto;max-width:calc(100vw - 1.5rem)}.stack-loop{max-height:68vh}.stack-intro{padding:.68rem}.stack-lane{grid-template-columns:1fr;gap:.55rem}.lane-flow{grid-auto-columns:minmax(8.4rem,48%)}.lane-heading{padding-left:.15rem}.stage{min-height:4.6rem}}
 @media(prefers-reduced-motion:no-preference){.launch-dock{transition:transform .16s ease}.stage{transition:background-color .16s ease,border-color .16s ease,transform .16s ease}}
 </style>
+<link rel="stylesheet" href="/assets/fcr-atmosphere.css">
 </head>
-<body>
+<body data-fcr-atmosphere="workspace">
 <div data-app-shell></div>
 <script src="/assets/app-shell.js" defer></script>
 <div id="root">
@@ -82,6 +83,7 @@ a.stage:focus-visible,.launch-dock summary:focus-visible{outline:3px solid #f8fa
         </span>
         <a class="genesis-evidence-link" data-genesis-evidence href="/control-room/genesis.html" aria-label="View Bip Genesis provenance evidence">Genesis evidence · view origin record</a>
         <a class="genesis-evidence-link" href="/control-room/notifications">Success notifications · phone alerts</a>
+        <a class="genesis-evidence-link" href="/control-room/support-inbox.html">Member support inbox</a>
         <a class="genesis-evidence-link" data-evidence-trust-link href="/control-room/evidence-trust.html" aria-label="View the Evidence Trust Plane">Evidence trust plane · observation → authority</a>
         <a class="genesis-evidence-link" data-friend-intake-link hidden href="/control-room/friend-intake.html" aria-label="Open Friend Intake">Friend Intake · mirror + one move</a>
       </div>

@@ -572,7 +572,8 @@ async function main() {
   }));
 
   // The public app shell is served by Pages, not the API HTML fallback.
-  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css']]) {
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css'],
+    ['fcr-atmosphere.css', 'text/css'], ['fcr-atmosphere.js', 'text/javascript']]) {
     await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
       status: 200,
       contentType,
