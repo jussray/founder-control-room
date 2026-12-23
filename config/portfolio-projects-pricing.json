@@ -1,6 +1,6 @@
 {
   "authority": "Founder project/pricing feed. Data only: grants no pricing, checkout, billing, publication, merge, deploy, or provider authority. Nothing here is sellable in-app until its gate is witnessed and the founder taps the exact price.",
-  "observedAt": "2026-12-22",
+  "observedAt": "2026-12-23",
   "priceTags": [
     "EXISTING-CANON",
     "SUGGESTED-NEW",
@@ -10,7 +10,7 @@
   ],
   "projects": [
     {
-      "gate": "Lead collection witness before form-yes; manual email/DM yes today.",
+      "gate": "Manual service quotes and live lead capture verified 2026-12-23. Form submissions enter pending_review; nothing is booked or charged. Scope is confirmed in writing; email and DM remain available.",
       "name": "Juss & Co Services",
       "pricing": [
         {
@@ -32,7 +32,7 @@
     },
     {
       "auth": "Parity sign-in/create-account flow; founder view never reaches public users.",
-      "gate": "Founder picks monthly price ($19 suggested vs $29 alt); auth + durable sync + entitlement witnessed before charging. No introductory offers.",
+      "gate": "Founder picks renewal ($19 suggested vs $29 alt); auth + durable sync + entitlement witnessed before charging.",
       "name": "Chief AI",
       "pricing": [
         {
@@ -50,6 +50,12 @@
           "offer": "Chief app monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
+        },
+        {
+          "amountUsd": 1,
+          "offer": "Chief app, first month",
+          "period": "first-month",
+          "tag": "EXISTING-CANON"
         }
       ],
       "repository": "jussray/chief-ai-machine",
@@ -62,6 +68,12 @@
       "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine.",
       "name": "Founder Control Room",
       "pricing": [
+        {
+          "amountUsd": 1,
+          "offer": "FCR Operator, first month",
+          "period": "first-month",
+          "tag": "EXISTING-CANON"
+        },
         {
           "amountUsd": 29,
           "offer": "FCR Operator monthly plan",
@@ -82,7 +94,7 @@
       "visibility": "founder-and-public-separated"
     },
     {
-      "gate": "Never charge teens for safety. Paid parent/family offer requires separately verified family merchant identity and isolation, explicit founder approval of a separate family offer, valid consent, and witnessed entitlement plus green main and credential/drift gates. No company subscription or introductory offer applies; no separate merchant is presumed verified.",
+      "gate": "Never charge teens for safety. Any paid parent/family offer requires separately verified family merchant identity and isolation, explicit founder approval, valid consent, witnessed entitlement, and green main plus credential/drift gates. The $6.99 monthly parent offer after a $1 first month remains suggested only.",
       "name": "Se'kret Bip",
       "pricing": [
         {
@@ -93,7 +105,7 @@
         },
         {
           "amountUsd": 6.99,
-          "offer": "Bip Parents monthly plan",
+          "offer": "Bip Parents renewal after $1 first month",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -105,9 +117,15 @@
       "visibility": "public"
     },
     {
-      "gate": "Founder picks monthly price $9/$14/$19 (lane recommends $14) and rules the direct-Stripe paywall question. No monthly price may publish before that pick. No introductory offers.",
+      "gate": "Founder picks renewal $9/$14/$19 (lane recommends $14) and rules the direct-Stripe paywall question. No renewal price may publish before that pick.",
       "name": "PromptOS",
       "pricing": [
+        {
+          "amountUsd": 1,
+          "offer": "PromptOS, first month",
+          "period": "first-month",
+          "tag": "EXISTING-CANON"
+        },
         {
           "amountUsd": null,
           "offer": "PromptOS monthly plan",
@@ -132,7 +150,7 @@
       "pricing": [
         {
           "amountUsd": 14,
-          "offer": "Starter monthly plan",
+          "offer": "Starter renewal after $1 first month",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         },
@@ -161,7 +179,7 @@
       "pricing": [
         {
           "amountUsd": 14,
-          "offer": "SOL monthly plan",
+          "offer": "SOL renewal after $1 first month",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -202,7 +220,7 @@
       "visibility": "public"
     },
     {
-      "gate": "Canonical SYNC Party product; Chat SYNC is an edition and LOVABLE SYNC is an edition mirror, not independent commercial products. The same product entitlement must be witnessed before charging; no duplicate billing.",
+      "gate": "Three distinct Sync experiences, not editions. Paid entitlement must be witnessed before charging; no duplicate billing.",
       "name": "Sync Party",
       "pricing": [
         {
@@ -225,26 +243,38 @@
       "visibility": "public"
     },
     {
-      "gate": "Continuity-only SYNC family edition or mirror. No standalone offer; canonical SYNC Party owns commercial identity and any future entitlement. Separate product requires approved identity and independent proof.",
-      "name": "Chat SYNC",
-      "pricing": [],
+      "gate": "Surface public-ness confirmed before selling.",
+      "name": "Chat-Sync",
+      "pricing": [
+        {
+          "amountUsd": 2.99,
+          "offer": "Premium pack",
+          "period": "one-time",
+          "tag": "SUGGESTED-NEW"
+        }
+      ],
       "repository": "jussray/Chat-Sync",
       "sellableInApp": false,
       "slug": "chat-sync",
-      "status": "continuity-only",
-      "visibility": "continuity-only",
-      "commercialParent": "sync-party"
+      "status": "in-development",
+      "visibility": "public"
     },
     {
-      "gate": "Continuity-only SYNC family edition or mirror. No standalone offer; canonical SYNC Party owns commercial identity and any future entitlement. Separate product requires approved identity and independent proof.",
-      "name": "LOVABLE SYNC Mirror",
-      "pricing": [],
+      "gate": "Surface public-ness confirmed before selling.",
+      "name": "Loveable-Sync",
+      "pricing": [
+        {
+          "amountUsd": 2.99,
+          "offer": "Premium pack",
+          "period": "one-time",
+          "tag": "SUGGESTED-NEW"
+        }
+      ],
       "repository": "jussray/Loveable-Sync",
       "sellableInApp": false,
       "slug": "lovable-sync",
-      "status": "continuity-only",
-      "visibility": "continuity-only",
-      "commercialParent": "sync-party"
+      "status": "in-development",
+      "visibility": "public"
     },
     {
       "gate": "Store never armed by this feed. Vendor re-stamp, catalog, guest checkout, and founder arming word required.",
@@ -342,7 +372,7 @@
       "pricing": [
         {
           "amountUsd": 9,
-          "offer": "Talk2Me monthly plan",
+          "offer": "Talk2Me renewal after $1 first month",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -373,7 +403,7 @@
   ],
   "schema": "juss/portfolio-projects-pricing@v1",
   "servicesSpine": {
-    "door": "Manual reviewed inquiry only (founder@jussco.company / DM). Scope confirmed in writing first; nothing is booked or charged by a form. Lead-form collection is not yet witnessed.",
+    "door": "Manual reviewed inquiry via the live lead form, founder@jussco.company, or DM. Form submissions enter pending_review; scope is confirmed in writing first. Nothing is booked or charged by the form.",
     "offers": [
       {
         "amountUsd": 49,
@@ -395,18 +425,26 @@
       }
     ],
     "sellableInApp": false,
-    "sellableManual": true
+    "sellableManual": true,
+    "leadCapture": {
+      "verifiedAt": "2026-12-23",
+      "route": "www.jussco.company/api/leads",
+      "worker": "jussco-lead-receiver",
+      "database": "jussco-leads",
+      "reviewStatus": "pending_review",
+      "bookingsOrCharges": false
+    }
   },
   "surface": "founder-control-room",
   "activationHold": true,
   "view": {
     "founder": "full feed incl. gates and suggested/unapproved labels",
-    "public": "Only visibility=public projects; manual service quote prices only from the approved services spine. No standalone edition/mirror, sandbox or introductory prices, gates, internal status or activation claims.",
+    "public": "Only visibility=public projects; publish only the approved manual service quotes. No app subscriptions, first-month trials, sandbox prices, gates, internal status, or activation claims.",
     "separation": "Founder view never reaches public users; FCR activation remains HOLD and no production deploy is authorized by this feed."
   },
   "pricingPolicy": {
-    "introductoryOffers": "disabled",
+    "introductoryOffers": "public-disabled",
     "effectiveDate": "2026-12-23",
-    "publicOfferScope": "Existing canonical manual service quotes only; no app pricing, sandbox offer, or activation claim."
+    "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims."
   }
 }
