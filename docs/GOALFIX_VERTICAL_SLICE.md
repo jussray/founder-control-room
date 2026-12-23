@@ -142,8 +142,8 @@ The decision kernel derives only from the current Goalfix report and repository 
 
 ## Readiness states
 
-- `blocked`: at least one **named required** exact-head signal failed or was cancelled.
-- `waiting_for_evidence`: a named required exact-head signal is absent, incomplete, skipped, unknown, only available for a different commit, or no required proof set was supplied to the engine.
+- `blocked`: at least one **named required** exact-head signal failed.
+- `waiting_for_evidence`: a named required exact-head signal is absent, incomplete, cancelled, skipped, unknown, only available for a different commit, or no required proof set was supplied to the engine.
 - `ready_for_founder_decision`: every named required check has at least one passing signal on the exact commit, with no named required exact-head failed, cancelled, queued, running, skipped, or unknown signal. Unrelated exact-head signals remain visible in the proof transcript but do not impersonate the founder's required proof set. This state does not prove production behavior, customer demand, usability, viability, financial outcomes, leverage, or the founder outcome.
 
 ## Verification
@@ -186,3 +186,5 @@ Historical provenance checkpoints currently relevant to that distinction include
 ## Rollback
 
 Revert the focused Goalfix documentation/code commit that introduced a disputed rule or surface. No data migration, provider configuration, secret, CRM record, deployment, or external account cleanup is required. Sanitized audit events and immutable proof artifacts already written remain historical evidence rather than being deleted.
+
+Cancellation records an interrupted verification, not a diagnosed source defect. Reacquire the exact-head check before dependent work; retain historical attempts, and do not grant write or merge authority from cancellation.

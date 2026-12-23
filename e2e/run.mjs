@@ -29,7 +29,7 @@
 import { spawn, execFileSync } from 'node:child_process';
 import { createHmac, randomBytes, randomUUID } from 'node:crypto';
 import { mkdirSync, readFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { setTimeout as sleep } from 'node:timers/promises';
@@ -63,8 +63,17 @@ process.once('exit', () => rmSync(bridgeDirectory, { recursive: true, force: tru
 // root is real; only its GitHub-facing branch/commit history is faked, same as
 // the "demo-project" repo above.
 const REPO_ROOT = dirname(fileURLToPath(new URL('.', import.meta.url)));
-const REPO_WORKSPACE_ROOT = dirname(REPO_ROOT);
 const REAL_REPO_HEAD_SHA = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: REPO_ROOT, encoding: 'utf8' }).trim().toLowerCase();
+const isolatedTerminalRoot = E2E_SCENARIO === 'guarded-terminal' && basename(REPO_ROOT) !== 'founder-control-room'
+  ? mkdtempSync(join(tmpdir(), 'fcr-e2e-terminal-')) : null;
+const REPO_WORKSPACE_ROOT = isolatedTerminalRoot ?? dirname(REPO_ROOT);
+if (isolatedTerminalRoot) {
+  // Keep a real, confined Git checkout even when the harness folder has a custom name.
+  process.once('exit', () => rmSync(isolatedTerminalRoot, { recursive: true, force: true }));
+  const checkout = join(isolatedTerminalRoot, 'founder-control-room');
+  execFileSync('git', ['clone', '--quiet', '--shared', '--no-checkout', '--', REPO_ROOT, checkout]);
+  execFileSync('git', ['checkout', '--quiet', '--detach', REAL_REPO_HEAD_SHA], { cwd: checkout });
+}
 
 let failures = 0;
 function assert(condition, message) {
@@ -364,6 +373,39 @@ async function runGuardedTerminalProof(page) {
     !workspaceReceipt.includes('providerAccepted'),
     'Git status is a repository observation, never claimed as external provider acceptance',
   );
+  // Exercise the shipped Control Room terminal tab with this same real
+  // browser session and server. This proves the actual UI request shape, not a fixture-only form.
+  await page.goto(`${BASE_URL}/control-room/?tab=terminal`);
+  await page.waitForSelector('.founder-subnav button[data-control-view="execution"][aria-current="page"]');
+  await page.fill('#terminal-project-slug', TERMINAL_PROOF_REPO);
+  await page.click('#terminal-load-commands');
+  await page.waitForSelector('#terminal-commands .card[data-id="git.head"]');
+  await page.click('#terminal-commands .card[data-id="git.head"]');
+  assert(await page.locator('#terminal-run-form input[name="confirmWrite"]').count() === 0,
+    'shipped terminal UI does not render the legacy write confirmation');
+  assert((await page.locator('#terminal-run-panel').innerText()).toLowerCase().includes('read-only commands only'),
+    'shipped terminal UI explains that verify/write needs separate L99 authority');
+
+  await page.fill('#terminal-run-form input[name="missionId"]', terminalMissionId);
+  await page.fill('#terminal-run-form input[name="expectedCommitSha"]', REAL_REPO_HEAD_SHA);
+  const terminalPost = page.waitForRequest((req) =>
+    req.method() === 'POST' &&
+    new URL(req.url()).pathname === `/terminal/${TERMINAL_PROOF_REPO}/run`);
+  await page.click('#terminal-run-form button[type="submit"]');
+  const submitted = (await terminalPost).postDataJSON();
+  assert(
+    Object.keys(submitted).sort().join(',') === ['commandId', 'missionId', 'expectedCommitSha'].sort().join(','),
+    'legacy confirmWrite is absent from the actual browser request payload',
+  );
+  assert(submitted.commandId === 'git.head' && submitted.expectedCommitSha === REAL_REPO_HEAD_SHA,
+    'shipped browser request remains bound to the selected read-only command and exact head');
+  const actualTerminalResult = await waitForText(page, '#terminal-run-result', '"status": "passed"');
+  assert(actualTerminalResult.includes('"status": "passed"'),
+    'shipped terminal tab executes the real read-only route and shows its persisted result');
+
+  await page.goto(`${BASE_URL}/control-room/github-workspace.html?project=${TERMINAL_PROOF_REPO}`);
+  await page.click('#load-project');
+  await waitForText(page, '#result', TERMINAL_PROOF_REPO);
   // Exercise the *same page's* editor, mission branch patch ledger, and
   // idempotent retry. GitHub is the isolated local REST fixture here.
   const proofPath = 'docs/fcr-workspace-browser-proof.txt';
@@ -511,7 +553,7 @@ async function main() {
   });
 
   // Express hosts the real local auth API; Cloudflare Pages normally serves
-  // these two source-controlled static assets. Adapt only asset delivery here.
+  // these source-controlled files. Adapt only asset delivery here.
   await page.route(`${BASE_URL}/welcome`, (route) => route.fulfill({
     status: 200,
     contentType: 'text/html',
@@ -523,6 +565,21 @@ async function main() {
     body: readFileSync(join(REPO_ROOT, 'public/assets/welcome-door.js'), 'utf8'),
   }));
 
+  await page.route(`${BASE_URL}/assets/member-chatgpt-entry.js`, (route) => route.fulfill({
+    status: 200,
+    contentType: 'text/javascript',
+    body: readFileSync(join(REPO_ROOT, 'public/assets/member-chatgpt-entry.js'), 'utf8'),
+  }));
+
+  // The public app shell is served by Pages, not the API HTML fallback.
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css'],
+    ['fcr-atmosphere.css', 'text/css'], ['fcr-atmosphere.js', 'text/javascript']]) {
+    await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
+      status: 200,
+      contentType,
+      body: readFileSync(join(REPO_ROOT, 'public/assets', asset), 'utf8'),
+    }));
+  }
   // The welcome page now uses the same public stylesheet and landscape as the root.
   // Serve those exact source assets from the Pages fixture, never the API fallback.
   await page.route(`${BASE_URL}/cinematic-direction.css`, (route) => route.fulfill({
@@ -542,7 +599,13 @@ async function main() {
   assert(await page.locator('.sign-in-card h2').innerText() === 'Founder Control Room', 'sign-in card is shown');
 
   console.log('\n[2] Existing welcome screen requests a magic link through the real auth API');
+  const entryScriptReady = page.waitForResponse(
+    (response) => response.url() === `${BASE_URL}/assets/member-chatgpt-entry.js`,
+  );
   await page.goto(`${BASE_URL}/welcome`);
+  const entryScript = await entryScriptReady;
+  assert(entryScript.ok() && /(?:text|application)\/javascript\b/i.test(entryScript.headers()['content-type'] ?? ''),
+    'welcome loads the member entry asset as JavaScript');
   await page.waitForFunction(() => document.getElementById('door')?.dataset.state === 'signed_out');
   assert(await page.locator('#magic').isVisible(), 'welcome renders anonymous sign-in state');
   await page.fill('#email', FOUNDER_EMAIL);
@@ -563,6 +626,13 @@ async function main() {
   await page.goto(`${BASE_URL}/auth/callback?token_hash=${bridge.tokenHash}`);
   const callbackResponse = await callbackResponsePromise;
   await page.waitForSelector('.topbar', { timeout: 5000 });
+  // The shell can render before the asynchronous authenticated identity is populated.
+  // Wait for the exact expected identity, not just a visible shell or arbitrary text.
+  await page.waitForFunction(
+    (expectedEmail) => document.querySelector('.founder-email')?.innerText === expectedEmail,
+    FOUNDER_EMAIL,
+    { timeout: 5000 },
+  );
   assert(await page.locator('.founder-email').innerText() === FOUNDER_EMAIL, 'landed on the app shell signed in as the founder');
 
   console.log('\n[login] Verify the authenticated cookie, identity API and welcome-to-Control-Room handoff');
@@ -707,7 +777,7 @@ async function main() {
     return;
   }
 
-  await page.goto(`${BASE_URL}/control-room/`);
+  await page.goto(`${BASE_URL}/control-room/?screen=control&view=overview`);
   await page.waitForSelector('#new-project-form');
 
   console.log('\n[4] Register a project (with a real repo identifier) through the real UI');
@@ -724,13 +794,16 @@ async function main() {
     // which doesn't expose a raw `config` field) — this is the same
     // resolveProject() lookup src/http/webhooks/github.ts performs for
     // real, against the real project_connections table.
-    const founderToken = await page.evaluate(() => JSON.parse(sessionStorage.getItem('fcr_session')).access_token);
-    const res = await fetch(`${BASE_URL}/projects/demo-project/connections`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${founderToken}` },
-      body: JSON.stringify({ connectionType: 'git', config: { repository: `${GITHUB_OWNER}/${GITHUB_REPO}` } }),
-    });
-    assert(res.ok, `git connection registered for webhook routing (status ${res.status})`);
+    const status = await page.evaluate(async (repository) => {
+      const response = await fetch('/projects/demo-project/connections', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ connectionType: 'git', config: { repository } }),
+      });
+      return response.status;
+    }, `${GITHUB_OWNER}/${GITHUB_REPO}`);
+    assert(status === 201, `git connection registered for webhook routing (status ${status})`);
   }
 
   console.log('\n[5] Open the project and create a mission with an assigned agent and a required check');
@@ -744,7 +817,7 @@ async function main() {
   await page.waitForSelector('.notice');
 
   console.log('\n[6] Confirm the mission shows up on the real task board with its agent assignment');
-  await page.click('.tabs button[data-tab=missions]');
+  await page.click('[data-control-view=work]');
   await page.click('#refresh-missions');
   await waitForCount(page, '.lane .card', 1);
   const boardText = await page.locator('#mission-lanes').innerText();
@@ -886,7 +959,7 @@ async function main() {
   // card here would trigger a redundant re-fetch mid-fill and wipe the
   // form the test is actively filling in, a real timing hazard worth not
   // repeating in the app's own click handlers either.
-  await page.click('.tabs button[data-tab=projects]');
+  await page.click('[data-control-view=overview]');
   await fillFigmaConnectionForm();
   let connectionResponsePromise = waitForConnectionPost();
   await page.click('#new-connection-form button[type=submit]');

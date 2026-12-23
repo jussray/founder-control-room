@@ -20,11 +20,17 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
+  # Keep Git-build jobs on the same fixed image as Playwright.
   base-preflight:
     name: Exact base preflight
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
+    runs-on: ubuntu-22.04
+    # Budget includes the existing fail-closed Git source bootstrap.
+    timeout-minutes: 15
+    outputs:
+      live_base_sha: ${{ steps.ancestry.outputs.live_base_sha }}
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact candidate with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -34,6 +40,7 @@ jobs:
         with:
           node-version: '24'
       - name: Verify live target ancestry
+        id: ancestry
         shell: bash
         env:
           EVENT_NAME: ${{ github.event_name }}
@@ -48,6 +55,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -57,14 +66,17 @@ jobs:
           fi
           git fetch --no-tags origin "$live_base_sha"
           node scripts/verify-ci-base-ancestry.mjs "$live_base_sha" "$EXPECTED_HEAD_SHA"
+          printf 'live_base_sha=%s\n' "$live_base_sha" >> "$GITHUB_OUTPUT"
       - name: Test ancestry gate on synthetic git histories
         run: node --test test/verify-ci-base-ancestry.test.mjs
 
   typecheck:
     needs: base-preflight
     name: Type check
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -89,12 +101,15 @@ jobs:
   lint:
     needs: base-preflight
     name: Lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
           ref: ${{ env.EXPECTED_HEAD_SHA }}
+          fetch-depth: 0
       - name: Record and verify exact head
         shell: bash
         run: |
@@ -110,11 +125,44 @@ jobs:
       - name: Lint
         run: npm run lint
 
+      - name: Verify founder Sauce Guard skill and logging boundary
+        shell: bash
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_REF: ${{ github.event.pull_request.base.ref || '' }}
+          MERGE_GROUP_BASE_SHA: ${{ github.event.merge_group.base_sha || '' }}
+          PUSH_BEFORE_SHA: ${{ github.event.before || '' }}
+        run: |
+          set -euo pipefail
+          node --test test/sauce-guard-egress.check.mjs
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            test -n "$BASE_REF"
+            git check-ref-format "refs/heads/${BASE_REF}"
+            SAUCE_GUARD_BASE_SHA="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
+          elif [ "$EVENT_NAME" = "merge_group" ]; then
+            SAUCE_GUARD_BASE_SHA="$MERGE_GROUP_BASE_SHA"
+          else
+            SAUCE_GUARD_BASE_SHA="$PUSH_BEFORE_SHA"
+          fi
+          if ! [[ "$SAUCE_GUARD_BASE_SHA" =~ ^[0-9a-f]{40}$ ]] || [ "$SAUCE_GUARD_BASE_SHA" = "0000000000000000000000000000000000000000" ]; then
+            echo 'SAUCE_GUARD_INVALID_LIVE_BASE' >&2
+            exit 1
+          fi
+          git fetch --filter=blob:none --no-tags origin "$SAUCE_GUARD_BASE_SHA"
+          if ! git merge-base --is-ancestor "$SAUCE_GUARD_BASE_SHA" "$EXPECTED_HEAD_SHA"; then
+            echo 'SAUCE_GUARD_LIVE_BASE_NOT_ANCESTOR' >&2
+            exit 1
+          fi
+          node scripts/verify-sauce-guard-egress.mjs --base="$SAUCE_GUARD_BASE_SHA"
+
+
   test:
     needs: base-preflight
     name: Test
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -131,6 +179,8 @@ jobs:
           cache: 'npm'
       - name: Install dependencies
         run: npm ci --no-audit --no-fund
+      - name: Verify historical workflow attempt observation contract
+        run: node --test scripts/observe-workflow-attempts.node-test.mjs
       - name: Run tests and capture executed-test JSON
         id: executed-tests
         run: npm test -- --reporter=json --reporter=default --outputFile=vitest-results.json
@@ -160,6 +210,8 @@ jobs:
           retention-days: 14
       - name: Verify site identity, wiring and customer tenancy defaults
         run: node --experimental-strip-types --test tests/command-center-site-access.test.mjs tests/command-center-site-wiring.test.mjs tests/fcr-public-tenancy-migration.test.mjs tests/command-center-neon-preview-contract.test.mjs
+      - name: Verify last-known canon reducer on exact head
+        run: node --experimental-strip-types --test tests/canonKnowledge.node.test.mjs
       - name: Verify guarded terminal and AI skill contracts (required)
         run: |
           npm run verify:terminal-contract
@@ -170,9 +222,11 @@ jobs:
   e2e:
     needs: base-preflight
     name: Playwright e2e
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -217,8 +271,10 @@ jobs:
   python-tests:
     needs: base-preflight
     name: Python tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -238,12 +294,24 @@ jobs:
         run: python3 scripts/verify_workflow_yaml.py .
       - name: Run Python unit tests
         run: python3 -m unittest scripts.test_whoami scripts.test_capability_receipt scripts.test_linkedin_analytics_continuity scripts.test_verify_workflow_yaml -v
+      - name: Verify Launch72 release preflight and native wiring
+        run: python3 -m unittest discover -s scripts/launch72 -p 'test_*.py' -v
+      - name: Run Codex repair archive contracts
+        run: python3 -m unittest discover -s scripts -p test_codex_review_archive.py -v
+      - name: Run Codex intake and focused repair contracts
+        run: node --test scripts/codex-review-intake.test.mjs scripts/codex-review-repair.test.mjs
+      - name: Install pinned Launch72 receipt verifier dependency
+        run: python3 -m pip install --disable-pip-version-check -r requirements-launch72.txt
+      - name: Verify Launch72 signed receipt import on exact head
+        run: python3 -m unittest discover -s scripts -p test_launch72_receipt_import.py -v
       - name: Run runtime-kernel receipt checker tests
         run: python3 -m unittest discover -s systems/skills/local-runtime-kernel/scripts -p 'test_check_receipt.py' -v
       - name: Run Juss OS export conformance
         run: |
           python3 -m compileall -q skills/juss-authored/juss-os/scripts
           (cd skills/juss-authored/juss-os/scripts && python3 -m unittest -v test_modes.py test_evidence_ledger.py)
+      - name: Run lane guard recurrence regression tests
+        run: python3 systems/lane-guards/test_lane_guards.py
       - name: Run exported receipt regression tests
         run: python3 -m unittest discover -s skills/juss-authored/tests -p 'test_*.py' -v
       - name: Verify complete export SHA-256 inventory
@@ -252,8 +320,10 @@ jobs:
   rls-contract:
     needs: base-preflight
     name: RLS migration contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -284,8 +354,10 @@ jobs:
   documentation-truth:
     needs: base-preflight
     name: Documentation truth
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -314,6 +386,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -351,9 +425,11 @@ jobs:
   cloudflare-bridge-authority:
     needs: base-preflight
     name: Cloudflare bridge authority contract
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 10
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -383,8 +459,10 @@ jobs:
   test-discovery:
     needs: base-preflight
     name: Test discovery ratchet
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact head
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -413,6 +491,8 @@ jobs:
             live_base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             live_base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            live_base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             live_base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -447,9 +527,11 @@ jobs:
   migration-lint:
     needs: base-preflight
     name: Migration lint
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-22.04
     timeout-minutes: 35
     steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
       - name: Check out exact candidate with history
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
@@ -474,6 +556,8 @@ jobs:
             base_sha="$(git ls-remote --heads origin "refs/heads/${BASE_REF}" | awk 'NR == 1 {print $1}')"
           elif [ "$EVENT_NAME" = "merge_group" ]; then
             base_sha="$MERGE_GROUP_BASE_SHA"
+          elif [ "$EVENT_NAME" = "push" ] && [ "$GITHUB_REF" = "refs/heads/fix/codex-repair-review-handoff-20261203" ]; then
+            base_sha="$(git ls-remote --heads origin "refs/heads/main" | awk 'NR == 1 {print $1}')"
           else
             base_sha="$PUSH_BEFORE_SHA"
           fi
@@ -539,6 +623,37 @@ jobs:
         run: |
           echo 'NOT_APPLICABLE: exact-head change does not modify the Supabase schema or migrations.'
 
+  gate0-diagnostic:
+    name: Gate 0 exact-base provider authority receipt
+    needs: base-preflight
+    if: ${{ github.event_name == 'pull_request' || github.event_name == 'merge_group' }}
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
+      - name: Check out exact candidate for read-only verification
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - name: Verify checked-out candidate
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Run Gate 0 regression suite
+        run: node --test test/verify-gate0-provider-authority.test.mjs
+      - name: Verify exact-base authority run and unexpired receipt
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BASE_SHA: ${{ needs.base-preflight.outputs.live_base_sha }}
+          REPOSITORY: ${{ github.repository }}
+        run: node scripts/verify-gate0-provider-authority.mjs
+
   required-gate:
     name: Required Gate
     if: ${{ always() }}
@@ -554,6 +669,7 @@ jobs:
       - documentation-truth
       - cloudflare-bridge-authority
       - migration-lint
+      - gate0-diagnostic
     runs-on: ubuntu-latest
     steps:
       - name: Enforce load-bearing CI results
@@ -570,6 +686,11 @@ jobs:
           DOCUMENTATION_TRUTH_RESULT: ${{ needs.documentation-truth.result }}
           CLOUDFLARE_AUTHORITY_RESULT: ${{ needs.cloudflare-bridge-authority.result }}
           MIGRATION_RESULT: ${{ needs.migration-lint.result }}
+          EVENT_NAME: ${{ github.event_name }}
+          GATE0_RESULT: ${{ needs.gate0-diagnostic.result }}
+          GATE0_BASE_SHA: ${{ needs.base-preflight.outputs.live_base_sha }}
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
           printf 'typecheck=%s\nlint=%s\ntest=%s\ne2e=%s\npython=%s\nrls=%s\ndiscovery=%s\ndocumentation_truth=%s\ncloudflare_authority=%s\nmigration=%s\n' \
@@ -602,5 +723,18 @@ jobs:
               exit 1
             fi
           done
+
+          printf 'gate0=%s\n' "$GATE0_RESULT"
+          if [ "$EVENT_NAME" = "pull_request" ] || [ "$EVENT_NAME" = "merge_group" ]; then
+            test "$GATE0_RESULT" = "success" || { echo "Required Gate blocked: see the exact-base Gate 0 job for its failure category." >&2; exit 1; }
+            live_main=$(gh api "/repos/${REPOSITORY}/branches/main" --jq '.commit.sha')
+            if [ "$live_main" != "$GATE0_BASE_SHA" ] || ! [[ "$GATE0_BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
+              echo 'Required Gate blocked: main advanced or exact base unavailable; refresh verification.' >&2
+              exit 1
+            fi
+          else
+            test "$GATE0_RESULT" = "skipped" || { echo "Required Gate blocked: unexpected Gate 0 state." >&2; exit 1; }
+            echo "NOT_APPLICABLE: exact-base Gate 0 applies to candidate PRs and merge groups, not historical push CI."
+          fi
 
           echo "Required Gate passed for ${EXPECTED_HEAD_SHA}."

@@ -185,3 +185,63 @@ test('renders the Founder Control Room Sync surface on desktop and mobile', asyn
   await expect(page.getByRole('link', { name: 'Open SYNC Control Room ↗' })).toBeVisible();
   await page.screenshot({ path: resolve(outputDir, 'mobile.png'), fullPage: true });
 });
+
+
+test('relay rejects incomplete counts and a verified runtime without identity', async () => {
+  const handler = await loadHandler();
+  for (const snapshot of [
+    {...validSnapshot, control: {...validSnapshot.control, active_rooms: undefined}},
+    {...validSnapshot, control: {...validSnapshot.control, connected_players: -1}},
+    {...validSnapshot, runtime: {...validSnapshot.runtime, sha: null}},
+    {...validSnapshot, runtime: {...validSnapshot.runtime, build: ''}},
+  ]) {
+    const response = await handler.fetch(new Request('https://foundercontrolroom.org/api/project-control/sync'), {
+      ASSETS: assets, FCR_API: fcrApi, SYNC_CONTROL: {fetch: async () => Response.json(snapshot)},
+    });
+    expect(response.status).toBe(502);
+    expect(response.headers.get('cache-control')).toBe('no-store');
+  }
+});
+
+test('SYNC bridge clears stale evidence on failure and restores real zero counts after recovery', async ({page}) => {
+  const html = readFileSync(resolve(repoRoot, 'public/control-room/sync.html'), 'utf8');
+  const js = readFileSync(resolve(repoRoot, 'public/control-room/sync.js'), 'utf8');
+  const documentSource = html
+    .replace('<head>', '<head><base href="https://foundercontrolroom.org/">')
+    .replace('<script src="/control-room/sync.js"></script>', '<script>' + js + '</script>');
+  let status = 503;
+  let snapshot: unknown = {};
+  await page.route('https://foundercontrolroom.org/api/project-control/sync', route => route.fulfill({
+    status, contentType: 'application/json', body: JSON.stringify(snapshot),
+  }));
+  await page.setContent(documentSource);
+  const badge = page.getByTestId('sync-runtime-state');
+  await expect(badge).toHaveText('RUNTIME UNKNOWN');
+  await expect(page.locator('#activeRooms')).toHaveText('—');
+  await expect(page.locator('#relayState')).toHaveText('FCR RELAY BLOCKED');
+  status = 200;
+  snapshot = validSnapshot;
+  await page.locator('#refreshButton').click();
+  await expect(badge).toHaveText('RUNTIME VERIFIED');
+  await expect(page.locator('#activeRooms')).toHaveText('1');
+  status = 503;
+  snapshot = {};
+  await page.locator('#refreshButton').click();
+  await expect(badge).toHaveText('RUNTIME UNKNOWN');
+  await expect(page.locator('#activeRooms')).toHaveText('—');
+  await expect(page.locator('#runtimeSha')).toHaveText('unknown');
+  await expect(page.locator('#controlFingerprint')).toHaveText('unknown');
+  await expect(page.locator('#eventFeed')).not.toContainText('PLAYER_CONNECTED');
+  status = 200;
+  snapshot = {...validSnapshot, control: {...validSnapshot.control, active_rooms: 0, connected_players: 0}};
+  await page.locator('#refreshButton').click();
+  await expect(badge).toHaveText('RUNTIME VERIFIED');
+  await expect(page.locator('#activeRooms')).toHaveText('0');
+  await expect(page.locator('#connectedPlayers')).toHaveText('0');
+  await expect(page.locator('#relayState')).toHaveClass(/\bgood\b/);
+  await expect(page.locator('#relayState')).not.toHaveClass(/\bbad\b/);
+  snapshot = {};
+  await page.locator('#refreshButton').click();
+  await expect(badge).toHaveText('RUNTIME UNKNOWN');
+  await expect(page.locator('#activeRooms')).toHaveText('—');
+});

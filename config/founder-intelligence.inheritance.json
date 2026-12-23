@@ -29,6 +29,21 @@
     "Proof",
     "Rollback / Next Gate"
   ],
+  "portfolioBottleneckFinder": {
+    "canonicalSkill": "skills/portfolio-bottleneck-finder/SKILL.md",
+    "invocation": "/portfolio-bottleneck-finder",
+    "authority": "analysis-only-by-default",
+    "scopeRepositories": [
+      "jussray/chief-ai-machine",
+      "jussray/Sekret-Bip",
+      "jussray/bip-jr",
+      "jussray/THINK-TANK",
+      "jussray/jussbeautifulhair-site",
+      "jussray/jbh-private",
+      "jussray/StoryEngine"
+    ],
+    "truthBoundary": "Registry presence proves FCR portfolio-analysis routing only. It does not prove a child repository loaded the skill, ran an audit, passed CI, merged, deployed, or changed runtime state."
+  },
   "statusDefinitions": {
     "enforced": "The repository has a local entrypoint and constitution, and its primary AGENTS.md explicitly loads the entrypoint.",
     "partial": "The repository has a local entrypoint and constitution, but its primary AGENTS.md does not yet explicitly load the entrypoint.",

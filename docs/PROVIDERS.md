@@ -1,5 +1,9 @@
 # Founder Control Room Provider Guide
 
+## Juss & Co read-only ruleset and native review preflight
+
+The registered Juss & Co ruleset observations are fingerprint-bound and advisory only. `src/providers/jusscoRulesetPreflight.ts` reports inactive enforcement, native approval-count drift, review-thread resolution, required systematic check bindings and bypass concerns without writing a ruleset. The native founder policy requires zero additional approving reviews; founder-selected GitHub auto-merge remains separate from the authenticated FCR in-app merge path. `scripts/audit-jussco-rulesets.mjs` requires an explicit PR number, exact current base/head, current queue state and qualifying timeline evidence; it refuses incomplete or moved candidate readback. No advisory supplies a provider mutation, merge, deployment or runtime receipt. Existing protections must not be weakened to resolve drift.
+
 ## GitHub provider: staged branch patches only through FCR
 
 The Founder OS simulator cannot hold a GitHub credential or become an alternate repository writer. An explicitly classified `repository-source` edit emits an in-memory artifact and sanitized hash receipt; the established founder-authenticated mission patch route must independently validate live GitHub branch identity, policy-pinned expected head, original file and edited content hashes, safe paths, bounded size and idempotency. The GitHub provider must reject stale expected heads and preserve non-forced ref updates; a commit receipt does not authorize protected-main integration, human review, payment or production deployment.
@@ -75,7 +79,7 @@ For active governance protecting `jussray/founder-control-room` `main`, reposito
 
 The founder-only native phase retains deterministic independent review and authenticated Founder Final in FCR's separate in-app authority path. The authenticated founder's GitHub Auto-merge selection is their instruction to the native GitHub merge queue, not an in-app authority envelope or a formal `APPROVED` review event. The preflight still reports potential outside reviewers, but their absence is not a founder-only native blocker. Required checks, review-thread resolution, CodeQL, freshness, trusted-App identity, force-push/deletion protection, and provider readback remain enforced; actual live provider rules are observed separately.
 
-Review readback must fail closed if the native approving-review count or Code Owner/last-push flags do not match the requested phase, if the exact CodeQL floor is absent/duplicated/weakened, if required security rule types are missing, if unmodeled rule types appear, or if the trusted bypass posture differs. A successful provider result receipts **both** ruleset component identities. If the later review write fails before GitHub returns a provider identity, the error retains the already-verified freshness ruleset name and ID. If the review write succeeds but its hardened readback then fails, the error retains **both** mutated ruleset identities for reconciliation. Missing, widened, additional, stale, non-strict, or mismatched provider readback fails closed.
+Review readback must fail closed if the native approving-review count or Code Owner/last-push flags do not match the requested phase, if the exact CodeQL floor is absent/duplicated/weakened, if required security rule types are missing, if unmodeled rule types appear, or if the trusted bypass posture differs. A successful provider result receipts **both** ruleset component identities. If the strict-freshness write returns an identity but its readback rejects, the error retains the mutated freshness ruleset name and ID, preserves the underlying error as its cause, and stops before any review mutation. This is unverified partial mutation evidence, not successful reconciliation. If the later review write fails before GitHub returns a provider identity, the error retains the already-verified freshness ruleset name and ID. If the review write succeeds but its hardened readback then fails, the error retains **both** mutated ruleset identities for reconciliation. Missing, widened, additional, stale, non-strict, or mismatched provider readback fails closed.
 
 The canonical FCR ruleset cannot be disabled, demoted to evaluate mode, or retargeted away from `main` through the generic repository-administration route. A live provider rollback therefore means a separately authorized restoration to a previously proven **active** safe topology, with readback of both component identities; it does not mean turning governance off.
 
@@ -87,7 +91,9 @@ The signed GitHub webhook surface uses `GITHUB_WEBHOOK_SECRET` to verify `X-Hub-
 
 ### Repository base-health gate
 
-`src/providers/SecurityPreservingGitHubProvider.ts` now makes exact-head health a prerequisite for repository patching. Current verification signals are reduced to one latest signal per name for the exact 40-character head SHA and classified as `VERIFIED_CLEAN`, `KNOWN_BAD`, or `UNVERIFIED`. An exact-head failure/cancellation is `KNOWN_BAD`; queued/running/unknown evidence or no passing exact-head signal is `UNVERIFIED`.
+`src/providers/SecurityPreservingGitHubProvider.ts` now makes exact-head health a prerequisite for repository patching. Current verification signals are reduced to one latest signal per name for the exact 40-character head SHA and classified as `VERIFIED_CLEAN`, `KNOWN_BAD`, or `UNVERIFIED`. An exact-head failed check is `KNOWN_BAD`; cancelled/queued/running/unknown evidence or no passing exact-head signal is `UNVERIFIED`. Cancellation alone requires reacquiring evidence and cannot authorize the repair-only write path.
+
+The security-preserving provider carries the inspected exact branch SHA into the actual `commitPatch` write as `expectedHeadSha` for both clean-base builds and explicit known-bad repairs. A caller's stale or malformed expected head is rejected rather than silently replaced. The underlying GitHub provider rechecks the bound head before creating Git objects and uses a non-force ref update. This does not grant new approval, merge, or deployment authority.
 
 Ordinary forward patches must be rejected unless the exact head is `VERIFIED_CLEAN`. A `KNOWN_BAD` head may accept only a repair whose message begins `repair-base:<exact-head-sha>`, binding the corrective write to the failed state being repaired. Stale repair markers and repair markers on clean/unverified heads must be rejected. The marker is repair intent only: it does not grant merge, deploy, publication, provider-policy, or founder authority, and normal work must remain blocked until the repair successor receives fresh exact-head clean verification.
 
@@ -125,3 +131,32 @@ Child apps are reconciled by provider-account identity, installation identity, a
 The current source module accepts an already authenticated, sanitized provider snapshot. It performs no Shopify network request, persists no provider inventory as current truth, creates no `project_connections` row, exposes no credential, and provides no order, checkout, product, price, refund, app-installation, scope-change, or customer mutation path. A future runtime observer must re-read Shopify at the use boundary, exhaust pagination, keep credentials server-side/provider-held, and fail closed when provider state is unavailable, partial, stale, or identity-mismatched.
 
 The unmounted `src/providers/authorizedBrowserAction.ts` boundary requires server-resolved exact approval, fresh authenticated provider state, durable single-use reservation and a second approval/state check before a registered driver can act. A verified outcome requires independent matching readback and a durable receipt. An uncertain mutation must not be automatically replayed. This module alone exposes no route or live provider driver.
+
+## Codex review evidence observation
+
+The optional repository-provider methods `readCodexReviewFinding` and `readCodexRepairArtifact` are read-only and fail closed on unsupported implementations. GitHub verifies bot and inline finding identity against live branch references and binds repair artifact metadata to the successful founder-dispatched workflow. An archive-proof job verifies bytes in its own runner; FCR's provider metadata read is not server-side archive content verification or independent regression execution. The existing FCR-owned ruleset migration intentionally removes legacy pre-merge required_deployments; the new read methods do not alter provider mutation authority.
+
+Codex proposal and Council preparation endpoints apply a shared pre-authentication request limit of 20 per minute per client in the process-local store. Current dispatch is intake-only; provider readback cannot be treated as proof of an executed repair or completed Council round.
+
+Codex finding and artifact observations use the registered project slug as the provider-map key. Mission proposal identity, insert, readback and recurrence queries continue to use the registered database UUID. Both endpoints reject repository-identity mismatches before proceeding. This mapping correction does not install provider credentials or establish live persistence.
+
+Repository-verification repair missions bind the authenticated, proof-gated sandbox creation action to their recorded source branch and exact source commit. A stale or substituted branch requires fresh verification rather than a speculative write. GitHub creates the sandbox from the immutable commit, and neither branch creation nor its receipt confers merge or deployment authority.
+
+Codex review proposal intake reserves the mission and its founder-attributed creation event in a single service-role transaction. An identical retry reuses the receipt without changing the requester; a missing or inconsistent receipt fails closed. This transaction grants no repair, merge, or deployment authority.
+
+### Exact FCR release evidence and mobile provider preflight
+
+FCR readiness must independently observe the canonical main revision, its active GitHub required-check rules and matching exact-commit check runs from the assigned GitHub App, and the exact main-push release-provenance workflow attempt. Missing, ambiguous, skipped or incomplete evidence is not a successful release. The provider delegates these read-only observations through the registered repository; it does not grant merge or deployment authority. The trusted-main mobile readiness workflow installs the declared mobile package dependencies before read-only EAS project validation, clearing the Expo robot token during installation. The existing native source and bundle checks remain required. Installing dependencies and resolving configuration alone do not prove provider access, store readiness or a production deployment.
+
+The production browser identity signal uses the existing manual exact-main production witness on GitHub and rereads the canonical public proxy and API. PR browser jobs, ordinary green workflow conclusions and Cloudflare traffic evidence cannot replace the exact production witness.
+
+The critical-journeys check is separate from the public exact-version witness. Its protected manual workflow tests real synthetic founder/member sessions, reloads, a pre-seeded member project and logout on one exact production revision. The tracker reads only the run and job identity, not session or account data.
+
+## FCR ↔ Chief standalone-peer exact-source verification (PR #781)
+
+FCR source policy requires `verify-pair-contract` alongside `Required Gate` and `Verify test-ledger contract`. Exact-head verification uses observed live FCR main and Chief main for pair-sensitive changes, preserves independent peer identities and receipts, and does not transfer authority or prove deployed runtime behavior. Provider ruleset enforcement and exact-candidate authorization require separate evidence.
+The founder-only native approval count and independent deterministic review remain unchanged. Historical Chief PR #142/#151 evidence is not current authority. A no-op is valid only when the exact candidate versus live-main dependency surface is unchanged; head movement expires predecessor proof.
+
+### Async GitHub merge contract — bounded candidate (#857)
+
+The isolated helper sends `merge_method` as the final JSON body key, uses only canonical same-repository branch-name URL encoding, rejects unmerged 200 responses, and preserves bounded status/retry evidence. It is not wired into a provider, route, deployment, or merge-authorization path.

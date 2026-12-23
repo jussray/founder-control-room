@@ -26,15 +26,36 @@ on:
       - Independent Review Contract Tests (advisory)
       - FCR Search Console and Evidence Intelligence
       - AI Skills README paths
+    branches: [main]
     types: [completed]
   push:
-    branches: [fix/current-main-failure-classifier-20261204]
+    branches: [fix/current-main-failure-classifier-20261204, fix/scheduled-receipt-replay-protection]
     paths:
       - 'scripts/scheduled-failure-classification*.mjs'
+      - 'scripts/scheduled-failure-receipt*.mjs'
+      - 'supabase/migrations/20261130220000_scheduled_failure_receipts.sql'
+      - 'src/http/server.ts'
+      - 'src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts'
+      - 'src/http/routes/scheduledFailureReceipts.ts'
+      - 'src/lib/scheduledFailureReceiptStore.ts'
+      - 'src/worker/cf-entry.ts'
+      - 'src/lib/__tests__/scheduledFailureReceiptStore.test.ts'
+      - 'src/security/__tests__/githubActionsOidc.test.ts'
+      - 'src/security/githubActionsOidc.ts'
       - '.github/workflows/scheduled-failure-classification.yml'
   pull_request:
     paths:
       - 'scripts/scheduled-failure-classification*.mjs'
+      - 'scripts/scheduled-failure-receipt*.mjs'
+      - 'supabase/migrations/20261130220000_scheduled_failure_receipts.sql'
+      - 'src/http/server.ts'
+      - 'src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts'
+      - 'src/http/routes/scheduledFailureReceipts.ts'
+      - 'src/lib/scheduledFailureReceiptStore.ts'
+      - 'src/worker/cf-entry.ts'
+      - 'src/lib/__tests__/scheduledFailureReceiptStore.test.ts'
+      - 'src/security/__tests__/githubActionsOidc.test.ts'
+      - 'src/security/githubActionsOidc.ts'
       - '.github/workflows/scheduled-failure-classification.yml'
 permissions:
   contents: read
@@ -44,6 +65,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   classify:
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      receipt_b64: ${{ steps.classify-attempt.outputs.receipt_b64 }}
     if: >-
       github.event_name == 'pull_request' || github.event_name == 'push' ||
       (github.event_name == 'workflow_run' && github.repository == 'jussray/founder-control-room' &&
@@ -62,14 +88,34 @@ jobs:
         env:
           EXPECTED_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
-      - run: node --test scripts/scheduled-failure-classification*.test.mjs
+      - run: node --test scripts/scheduled-failure-classification*.test.mjs scripts/scheduled-failure-receipt*.test.mjs
+      - name: Set up Node 24 for replay-protection source validation
+        if: github.event_name != 'workflow_run'
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install exact dependencies for replay-protection validation
+        if: github.event_name != 'workflow_run'
+        run: npm ci --no-audit --no-fund
+      - name: Validate OIDC receipt integration
+        if: github.event_name != 'workflow_run'
+        run: >-
+          npx vitest run
+          src/security/__tests__/githubActionsOidc.test.ts
+          src/lib/__tests__/scheduledFailureReceiptStore.test.ts
+          src/http/routes/__tests__/scheduledFailureReceipts.integration.test.ts
+      - name: Type check replay-protection source
+        if: github.event_name != 'workflow_run'
+        run: npm run typecheck
       - name: Read exact completed attempt and classify without mutation
+        id: classify-attempt
         if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           node --input-type=module -e '
-            import {mkdirSync,readFileSync,writeFileSync} from "node:fs";
+            import {appendFileSync,mkdirSync,readFileSync,writeFileSync} from "node:fs";
             import {readCompletedAttempt} from "./scripts/scheduled-failure-classification-outcomes.mjs";
             const event = JSON.parse(readFileSync(process.env.GITHUB_EVENT_PATH, "utf8"));
             const read = async path => {
@@ -83,6 +129,8 @@ jobs:
             const receipt = await readCompletedAttempt({eventRun:event.workflow_run,read});
             mkdirSync("artifacts",{recursive:true});
             writeFileSync("artifacts/scheduled-failure-classification.json",JSON.stringify(receipt,null,2)+"\n");
+            const encoded = Buffer.from(JSON.stringify(receipt), "utf8").toString("base64");
+            appendFileSync(process.env.GITHUB_OUTPUT, "receipt_b64=" + encoded + "\n", {encoding:"utf8"});
             console.log(JSON.stringify({disposition:receipt.disposition,recommendedOwner:receipt.recommendedOwner,headSha:receipt.headSha??null,runId:receipt.runId??null,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false}));
             if (["evidence-missing","current-head-unknown","current-head-moved","attempt-identity-mismatch","provider-readback-unavailable","unsupported-subject"].includes(receipt.disposition)) process.exitCode = 1;
           '
@@ -95,6 +143,43 @@ jobs:
           path: artifacts/scheduled-failure-classification.json
           if-no-files-found: error
           retention-days: 30
+
+  persist-receipt:
+    name: Persist classified receipt
+    needs: classify
+    if: github.event_name == 'workflow_run' && needs.classify.result == 'success'
+    permissions:
+      contents: read
+      id-token: write
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Check out trusted exact classifier source
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Verify trusted classifier source
+        env:
+          EXPECTED_HEAD: ${{ github.sha }}
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD"
+      - name: Restore classified receipt
+        env:
+          CLASSIFICATION_RECEIPT_B64: ${{ needs.classify.outputs.receipt_b64 }}
+          CLASSIFICATION_RECEIPT_PATH: ${{ runner.temp }}/scheduled-failure-classification.json
+        run: |
+          node --input-type=module -e '
+            import {writeFileSync} from "node:fs";
+            const encoded = process.env.CLASSIFICATION_RECEIPT_B64 || "";
+            if (!encoded) throw Error("CLASSIFICATION_RECEIPT_OUTPUT_MISSING");
+            const body = Buffer.from(encoded, "base64").toString("utf8");
+            JSON.parse(body);
+            writeFileSync(process.env.CLASSIFICATION_RECEIPT_PATH, body, {mode:0o600});
+          '
+      - name: Persist through OIDC-authenticated FCR ingress
+        env:
+          CLASSIFICATION_RECEIPT_PATH: ${{ runner.temp }}/scheduled-failure-classification.json
+        run: node scripts/scheduled-failure-receipt-publish.mjs
 
   observe-portfolio-retry:
     if: >-

@@ -11,6 +11,8 @@ const apiPaths = [];
 const assetPaths = [];
 const sessionBodies = [];
 const pageErrors = [];
+const fixtureCookie = '__Host-fcr_session=fixture-opaque-pages-session';
+const authProbeStatuses = [];
 
 function apiResponse(body, init = {}) {
   const headers = new Headers(init.headers ?? {});
@@ -63,6 +65,15 @@ const env = {
           headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
         });
       }
+      if (url.pathname === '/auth/me') {
+        const authorized = (request.headers.get('cookie') ?? '').split(';').some(value => value.trim() === fixtureCookie);
+        const status = authorized ? 200 : 401;
+        authProbeStatuses.push(status);
+        return apiResponse(JSON.stringify({ success: authorized }), {
+          status,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      }
       if (url.pathname === '/assets/auth-callback.js') {
         return apiResponse(callbackJs, {
           status: 200,
@@ -94,8 +105,15 @@ const server = createServer(async (req, res) => {
     // the HTTP boundary so Node's Request duplex requirement does not distort
     // Cloudflare Workers POST semantics inside this local harness.
     if (req.method === 'POST' && requestUrl.pathname === '/auth/session') {
-      sessionBodies.push(JSON.parse(body?.toString('utf8') || '{}'));
+      const session = JSON.parse(body?.toString('utf8') || '{}');
+      sessionBodies.push(session);
+      if (session.access_token !== 'proof-access-token' || session.refresh_token !== 'proof-refresh-token') {
+        res.writeHead(401, { 'content-type': 'application/json', 'cache-control': 'no-store' });
+        res.end(JSON.stringify({ success: false }));
+        return;
+      }
       res.statusCode = 201;
+      res.setHeader('set-cookie', fixtureCookie + '; Path=/; Secure; HttpOnly; SameSite=Strict');
       res.setHeader('content-type', 'application/json; charset=utf-8');
       res.setHeader('cache-control', 'private, no-store');
       res.end(JSON.stringify({
@@ -134,6 +152,15 @@ try {
   const page = await browser.newPage({ viewport: { width: 390, height: 844 } });
   page.on('pageerror', (error) => pageErrors.push(error.message));
 
+  const signedOut = await page.request.get(`${baseUrl}/control-room/`, {
+    headers: { accept: 'text/html' },
+    maxRedirects: 0,
+  });
+  if (signedOut.status() !== 302 || signedOut.headers().location !== '/welcome'
+      || assetPaths.includes('/control-room/')) {
+    throw new Error('MAGIC_LINK_EDGE_PROOF_ANONYMOUS_GATE_FAILED');
+  }
+
   await page.goto(`${baseUrl}/auth/callback#access_token=proof-access-token&refresh_token=proof-refresh-token`, {
     waitUntil: 'domcontentloaded',
   });
@@ -155,6 +182,10 @@ try {
     if (assetPaths.includes(pathname)) {
       throw new Error(`MAGIC_LINK_EDGE_PROOF_STATIC_SWALLOW: ${pathname}`);
     }
+  }
+
+  if (authProbeStatuses[0] !== 401 || !authProbeStatuses.includes(200)) {
+    throw new Error('MAGIC_LINK_EDGE_PROOF_SESSION_PROBE_MISSING');
   }
 
   if (!assetPaths.includes('/control-room/')) {
