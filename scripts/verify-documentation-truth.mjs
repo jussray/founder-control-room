@@ -10,6 +10,7 @@ const DOCUMENTATION_RECEIPT_PATH = 'docs/DOCUMENTATION_TRUTH_RECEIPT.json';
 const DOCUMENTATION_RECEIPT_CONTRACT = 'fcr/documentation-truth-receipt@v1';
 const MINIMUM_MEANINGFUL_DOC_TEXT_LENGTH = 32;
 const MINIMUM_MEANINGFUL_INVARIANT_LENGTH = 48;
+const MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH = 600;
 
 function git(...args) {
   return execFileSync('git', args, { cwd: root, encoding: 'utf8' }).trim();
@@ -50,11 +51,15 @@ const changedFiles = git('diff', '--name-only', `${baseSha}..${headSha}`)
   .filter(Boolean);
 
 const truthSensitiveRules = [
+  { domain: 'external-surface-authority', match: /^public\/\.well-known\/lovable-project-surfaces\.json$/ },
+  { domain: 'external-surface-authority', match: /^public\/\.well-known\/lovable-project-surfaces\.schema\.json$/ },
   { domain: 'merge-authority', match: /^src\/http\/routes\/approvals\.ts$/ },
   { domain: 'merge-authority', match: /^src\/review\/(?!.*\.test\.ts$)/ },
   { domain: 'repository-provider', match: /^src\/providers\/(?!__tests__\/)(?!.*\.test\.ts$)/ },
   { domain: 'publishing', match: /^src\/lib\/(?:firstPartyFounderContent|temporallyGovernedFounderContent|n8nFounderContent|n8nProviderNeutralFounderContent|founderSignal)/ },
   { domain: 'publishing', match: /^src\/http\/routes\/n8nConveyor\.ts$/ },
+  { domain: 'economic-intelligence', match: /^src\/economic-intelligence\/(?!__tests__\/)(?!.*\.test\.ts$)/ },
+  { domain: 'economic-intelligence', match: /^src\/http\/routes\/economicIntelligence\.ts$/ },
   { domain: 'founder-permission-authority', match: /^src\/http\/routes\/founderPermissions\.ts$/ },
   { domain: 'founder-permission-authority', match: /^src\/lib\/founderPermission(?:Broker|Execution)\.ts$/ },
   { domain: 'truth-governance', match: /^src\/governance\/(?!.*\.test\.ts$)/ },
@@ -65,9 +70,11 @@ const truthSensitiveRules = [
   { domain: 'truth-governance', match: /^scripts\/verify-documentation-truth\.mjs$/ },
   { domain: 'truth-governance', match: /^scripts\/documentation-truth-required-deployment-guard\.mjs$/ },
   { domain: 'truth-governance', match: /^scripts\/documentation-truth-claim-fingerprint\.mjs$/ },
+  { domain: 'truth-governance', match: /^\.ai\/skills\/ultrathink-devil\/SKILL\.md$/ },
+  { domain: 'truth-governance', match: /^\.claude\/skills\/ultrathink\/SKILL\.md$/ },
   { domain: 'truth-governance', match: /^\.ai\/skills\/goalfix\/SKILL\.md$/ },
   { domain: 'truth-governance', match: /^\.claude\/skills\/goalfix\/SKILL\.md$/ },
-  { domain: 'truth-governance', match: /^skills\/(?:ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger|urlfix)\/SKILL\.md$/ },
+  { domain: 'truth-governance', match: /^skills\/(?:ultrathink-devil|ultrathink-attack-godmode|repair-to-proof|continuity-proof-ledger|urlfix)\/SKILL\.md$/ },
   { domain: 'truth-governance', match: /^skills\/ultrathink-suite\/README\.md$/ },
   { domain: 'truth-governance', match: /^docs\/(?:FOUNDER_ADAPTIVE_KERNEL_V0|GOALFIX_EXECUTION_WORKFLOW_V2|CLAUDE_FOUNDER_CONTROL_ROOM_MASTER_BUILD_SPEC|PERPLEXITY_MCP_FOUNDER_CONTROL_ROOM_MASTER_BUILD_SPEC)\.md$/ },
   { domain: 'evidence-authority', match: /^src\/evidence\/(?!__tests__\/)(?!.*\.test\.ts$)/ },
@@ -80,6 +87,8 @@ const truthSensitiveRules = [
   { domain: 'evidence-authority', match: /^src\/founder-os-lab\/projectAdapters\.ts$/ },
   { domain: 'evidence-authority', match: /^tools\/zapier\/founder-content-outcome-contract\.cjs$/ },
   { domain: 'capability-authority', match: /^\.control\/capability\.(?:json|yaml)$/ },
+  { domain: 'capability-authority', match: /^src\/authority\/(?!__tests__\/)(?!.*\.test\.ts$)/ },
+  { domain: 'capability-authority', match: /^security\/delegated-agent-authority\.json$/ },
   { domain: 'capability-authority', match: /^src\/lib\/(?:fcrSkillRouter|fcrStandingCommandRegistry)\.ts$/ },
   { domain: 'capability-authority', match: /^src\/founder-os-lab\/(?:contracts|registry)\.ts$/ },
   { domain: 'workflow-authority', match: /^\.github\/workflows\/(?:ci|quality-gate|pr-recovery-exact-head|founder-repo-cycle|documentation-truth)\.yml$/ },
@@ -116,7 +125,7 @@ if (domains.has('cloudflare-authority')) {
 
 const failures = [];
 
-function nonEmptyString(value, maximumLength = 600) {
+function nonEmptyString(value, maximumLength = MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH) {
   return typeof value === 'string' && value.trim().length > 0 && value.trim().length <= maximumLength;
 }
 
@@ -221,8 +230,12 @@ function documentationReceipt() {
   if (parsed.contract !== DOCUMENTATION_RECEIPT_CONTRACT) {
     failures.push('documentation truth receipt contract is invalid');
   }
-  if (!nonEmptyString(parsed.purpose) || !meaningfulNarrative(parsed.purpose, MINIMUM_MEANINGFUL_INVARIANT_LENGTH)) {
-    failures.push('documentation truth receipt must state a bounded purpose');
+  if (typeof parsed.purpose !== 'string' || !parsed.purpose.trim()) {
+    failures.push('documentation truth receipt purpose is required');
+  } else if (parsed.purpose.trim().length > MAXIMUM_DOCUMENTATION_RECEIPT_TEXT_LENGTH) {
+    failures.push('documentation truth receipt purpose exceeds 600 characters');
+  } else if (!meaningfulNarrative(parsed.purpose, MINIMUM_MEANINGFUL_INVARIANT_LENGTH)) {
+    failures.push('documentation truth receipt purpose must contain meaningful narrative');
   }
   if (!Array.isArray(parsed.domains)
     || parsed.domains.some((value) => !nonEmptyString(value, 120) || !/^[a-z][a-z0-9-]{2,119}$/.test(value))
@@ -354,6 +367,7 @@ const consistencyChecks = [
   [!readme.includes('**Last refreshed:**'), 'README must not present a manually refreshed date as durable current repository authority'],
   [readme.includes('Current identity is resolved at use time'), 'README must resolve current repository identity at use time'],
   [readme.includes('Documentation truth gate'), 'README must describe the Documentation truth gate'],
+  [readme.includes('Economic Intelligence execution truth') && readme.includes('truth-sensitive'), 'README must describe Economic Intelligence as a truth-sensitive execution surface'],
   [readme.includes('first-party LinkedIn') && readme.includes('provider-neutral n8n'), 'README must describe the current founder-content execution mesh'],
   [readme.includes('`.control/capability.json`') && readme.includes('canonical capability authority'), 'README must name capability.json as canonical capability authority'],
   [portableFounderApprovals.includes('PromptOS workflow registry')
@@ -380,6 +394,7 @@ const consistencyChecks = [
   [perplexity.includes('GLOBAL_AI.md') && perplexity.includes('provider-neutral n8n') && perplexity.includes('Truth Lease') && perplexity.includes('Documentation Truth'), 'Perplexity contract must inherit current provider-neutral truth-aging rules'],
   [publicTruth.includes('Temporal reuse and truth decay') && publicTruth.includes('Sauce boundary'), 'public communication contract must preserve temporal truth and sauce boundaries'],
   [truthDecay.includes('Documentation truth gate'), 'truth-decay audit must record the documentation drift control'],
+  [truthDecay.includes('Economic Intelligence is now explicitly part of the same truth-sensitive registry'), 'truth-decay audit must register Economic Intelligence as truth-sensitive'],
   [truthDecay.includes('Analytics remains observation-only'), 'truth-decay audit must keep analytics observation-only'],
   [cloudflareTargets.includes('FCR_API') && cloudflareTargets.includes('Service Binding'), 'Cloudflare target docs must describe the Pages FCR_API service-binding dependency'],
   [cloudflareTargets.includes('not a claim that the current Cloudflare Pages project is configured correctly'), 'Cloudflare target docs must keep source dependency separate from live provider proof'],
@@ -388,7 +403,7 @@ const consistencyChecks = [
   [goalfixSkill.includes('runner_startup_failure') && goalfixSkill.includes('workflow_no_jobs') && goalfixSkill.includes('Sauce Guard'), 'portable Goalfix skill must preserve no-job failure classification and Sauce Guard stops'],
   [/final provider/i.test(goalfixSkill) && /authenticated founder[- ]authority/i.test(goalfixSkill), 'portable Goalfix skill must preserve authenticated Founder Final plus final provider reread'],
   [claudeGoalfixSkill.includes('runner_startup_failure') && claudeGoalfixSkill.includes('workflow_no_jobs') && claudeGoalfixSkill.includes('MERGED_UNVERIFIED'), 'Claude Goalfix skill must preserve no-job classification and merged-unverified state'],
-  [adaptiveKernel.includes('does **not** claim') && adaptiveKernel.includes('instruction and decision loops'), 'adaptive kernel must stay scoped to governance behavior unless runtime integration is separately proven'],
+  [adaptiveKernel.includes('does **not** claim') && adaptiveKernel.includes('instruction and decision loops'), 'adaptive kernel must stay scoped to governance behavior unless runtime integration is separately implemented and proven'],
   [!goalfixWorkflow.includes('APPROVED SOURCE CONTRACT') && !adaptiveKernel.includes('APPROVED SOURCE CONTRACT'), 'Goalfix durable contracts must use lifecycle-neutral source status rather than manufacturing approved authority'],
   [claudeMaster.includes('Canonical execution contract: `docs/GOALFIX_EXECUTION_WORKFLOW_V2.md`') && claudeMaster.includes('canonical workflow wins'), 'Claude master entry point must defer Goalfix execution order to the canonical workflow'],
   [perplexityMaster.includes('Canonical execution contract: `docs/GOALFIX_EXECUTION_WORKFLOW_V2.md`') && perplexityMaster.includes('canonical workflow wins'), 'Perplexity master entry point must defer Goalfix execution order to the canonical workflow'],

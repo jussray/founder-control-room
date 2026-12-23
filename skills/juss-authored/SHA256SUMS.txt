@@ -1,3 +1,4 @@
+ba3f94001884bf40c02940f22798b5aa60ecb12ed4e6d488713da174c4c942d4  ./authority-boundary/SKILL.md
 170c840176fd62a43b88a5eb6fcd39cbbb7c07f7b8ae7fd111fffb5067e22116  ./confess/SKILL.md
 9c8b1b38dbeb29263d4717cdd83115dbb2fb16480d7b3ddb4c0938952821cf33  ./founder-action-implant-verify/SKILL.md
 21fab8246a4ccfcc3caf923ef119c3dbadaa390fa9c919a8be6454849c0c551b  ./futureyou-me-v10/SKILL.md

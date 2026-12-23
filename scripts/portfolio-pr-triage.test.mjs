@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { scanPullRequests, createPullScanBudget } from './portfolio-pr-triage.mjs';
 const head = 'a'.repeat(40), repo = 'example/private-fixture';
-const pr = {number: 96,state:'open',head:{sha:head,repo:{full_name:repo}}};
+const pr = {number: 96,state:'open',head:{sha:head,repo:{full_name:repo}},base:{sha:'b'.repeat(40),ref:'main',repo:{full_name:repo}},mergeable:true,mergeable_state:'clean'};
 const run = (i, overrides={}) => ({id:i,run_attempt:2,head_sha:head,status:'completed',conclusion:'failure',...overrides});
 const job = (i,overrides={}) => ({id:i,run_id:i,run_attempt:2,head_sha:head,status:'completed',conclusion:'failure',runner_name:null,steps:[],...overrides});
 function reader({runs=Array.from({length:13},(_,i)=>run(i+1)),jobs={},pulls=[pr],after=pr,denied=false,total,jobTotal}={}) {
@@ -24,3 +24,31 @@ test('all skipped checks are incomplete, not success',async()=>{const x=await sc
 test('attempt-specific endpoint supports documented missing job attempt field',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1)],jobs:{1:[job(1,{run_attempt:undefined})]}}));assert.equal(x.runnerlessFailures,1);});
 test('shared request budget prevents unbounded scanning',async()=>{const b=createPullScanBudget({repositories:1,pulls:1,jobs:1});const x=await scanPullRequests(repo,reader(),b);assert.equal(x.state,'INCOMPLETE');assert.equal(x.runnerlessFailures,1);assert.equal(x.unclassifiedFailures,12);const y=await scanPullRequests(repo,reader(),b);assert.equal(y.state,'INCOMPLETE');assert.equal(y.observedPulls,0);});
 test('no open pull requests is an observation, not merge authority',async()=>{const x=await scanPullRequests(repo,reader({pulls:[]}));assert.equal(x.state,'OBSERVED_CHECKS_ONLY');assert.equal(x.observedPulls,0);assert.equal(x.mergeAuthorized,false);});
+
+test('confirmed merge conflict is actionable even when current CI is green',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:false,mergeable_state:'dirty'}}));assert.equal(x.state,'ATTENTION');assert.equal(x.mergeConflicts,1);assert.equal(x.mergeabilityUnknown,0);assert.equal(x.mergeAuthorized,false);assert.doesNotMatch(JSON.stringify(x),/private-fixture|aaaaaaaa|bbbbbbbb/);});
+test('confirmed conflict survives missing CI evidence without calling the audit complete',async()=>{const x=await scanPullRequests(repo,reader({runs:[],after:{...pr,mergeable:false,mergeable_state:'dirty'}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.mergeConflicts,1);});
+test('pending GitHub mergeability is unknown, not a conflict',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:null,mergeable_state:'unknown'}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.mergeConflicts,0);assert.equal(x.mergeabilityUnknown,1);});
+test('base movement invalidates conflict evidence',async()=>{const x=await scanPullRequests(repo,reader({after:{...pr,base:{...pr.base,sha:'c'.repeat(40)},mergeable:false,mergeable_state:'dirty'}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.mergeConflicts,0);assert.equal(x.mergeabilityUnknown,1);assert.equal(x.runnerlessFailures,0);});
+test('policy-blocked mergeability is not misclassified as a content conflict',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:false,mergeable_state:'blocked'}}));assert.equal(x.mergeConflicts,0);assert.equal(x.mergeabilityUnknown,1);});
+test('inconsistent or unsupported provider mergeability stays unresolved even with green CI',async()=>{
+ for (const mergeable_state of ['unknown', undefined, 'unexpected-provider-state']) {
+  const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:true,mergeable_state}}));
+  assert.equal(x.state,'INCOMPLETE');
+  assert.equal(x.mergeabilityUnknown,1);
+  assert.equal(x.mergeConflicts,0);
+  assert.equal(x.mergeAuthorized,false);
+ }
+});
+test('a matching but empty target ref cannot establish a conflict',async()=>{
+ const bad={...pr,base:{...pr.base,ref:' '}};
+ const x=await scanPullRequests(repo,reader({pulls:[bad],after:{...bad,mergeable:false,mergeable_state:'dirty'}}));
+ assert.equal(x.state,'INCOMPLETE');
+ assert.equal(x.mergeConflicts,0);
+ assert.equal(x.mergeabilityUnknown,1);
+});
+test('computed blocked state is not a content conflict or an authorization',async()=>{
+ const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],after:{...pr,mergeable:true,mergeable_state:'blocked'}}));
+ assert.equal(x.mergeConflicts,0);
+ assert.equal(x.mergeabilityUnknown,0);
+ assert.equal(x.mergeAuthorized,false);
+});

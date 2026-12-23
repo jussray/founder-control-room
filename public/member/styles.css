@@ -20,3 +20,5 @@ h1{font-size:clamp(2.6rem,7vw,5rem);line-height:1.04;letter-spacing:-.05em;margi
 .project-panel label{display:block;margin:18px 0 8px}.project-panel input,.project-panel textarea{box-sizing:border-box;width:100%;padding:12px;border:1px solid rgba(188,162,255,.45);border-radius:10px;background:#11162c;color:var(--ink);font:inherit}
 .project-panel textarea{resize:vertical}.project-panel input:focus-visible,.project-panel textarea:focus-visible{outline:2px solid var(--cyan);outline-offset:3px}
 .project-panel button{margin:8px 8px 0 0}.project-item{display:block;width:100%;text-align:left;overflow-wrap:anywhere}button:disabled{opacity:.55;cursor:wait}#project-feedback,#project-status{line-height:1.5;color:var(--muted)}
+
+.app-nav{display:flex;flex-wrap:wrap;gap:.5rem;margin:1rem 0}.app-nav a{padding:.55rem .9rem;border:1px solid rgba(255,255,255,.22);border-radius:999px;color:inherit;text-decoration:none;font-weight:700}
