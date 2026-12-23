@@ -68,8 +68,8 @@ function shellMarkup(canonical, project, definition) {
     ? `${continuity.valid ? 'Valid' : 'Invalid or expired'}${continuity.validUntil ? ` · valid until ${continuity.validUntil}` : ''}. Continuity never renews authority.`
     : 'No continuity record. Authority is not inferred.';
   const nextGate = canonical?.mayClaimVerifiedOutcome
-    ? 'Verified outcome claim is permitted by current canonical truth and outcome evidence.'
-    : 'Require verified truth plus achieved outcome evidence before promoting this shell to VERIFIED.';
+    ? 'Verified canonical outcome evidence recorded; this is not release authority.'
+    : 'An exact outcome receipt linking the project, source commit, check and environment is required; current project state alone is not release proof.';
   return `
     <div class="project-truth-shell__head"><div><p class="project-truth-shell__eyebrow">${escapeHtml(project?.name ?? project?.slug ?? 'Project')} · individualized project shell</p><h3>TRUTHMODE / CONFESS</h3></div><span class="badge ${badgeClass(classification)}">${escapeHtml(classification)}</span></div>
     <p class="muted">${escapeHtml(definition?.identity ?? 'Project-specific identity is not registered; no inherited authority is assumed.')}</p>

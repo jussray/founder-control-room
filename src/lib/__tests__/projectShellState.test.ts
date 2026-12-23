@@ -39,10 +39,11 @@ function base(overrides: Record<string, unknown> = {}) {
 }
 
 describe('project shell state view', () => {
-  it('allows a verified outcome claim only when truth is fresh and achieved outcome evidence exists', () => {
+  it('shows fresh canonical truth but does not verify an unbound outcome', () => {
     const view = toProjectShellStateView(base(), NOW);
     expect(view.classification).toBe('verified');
-    expect(view.mayClaimVerifiedOutcome).toBe(true);
+    expect(view.mayClaimVerifiedOutcome).toBe(false);
+    expect(view.outcomeEvidenceScope).toBe('unbound');
     expect(view.outcome).toEqual({
       classification: 'achieved',
       observedAt: '2026-09-11T21:55:00.000Z',
@@ -132,4 +133,12 @@ describe('awareness truth cannot become green with untrusted freshness or confli
       expect(toProjectShellStateView({ ...input, outcome: { ...input.outcome, observed_at } }, NOW).mayClaimVerifiedOutcome).toBe(false);
     }
   });
+});
+
+it.each(['unbound assertion', true, 7, ['receipt'], [{}], { }])('does not credit scalar or empty evidence: %j', (evidence) => {
+  const input = base();
+  const view = toProjectShellStateView({ ...input, outcome: { ...input.outcome, evidence } }, NOW);
+  expect(view.outcome?.hasEvidence).toBe(false);
+  expect(view.mayClaimVerifiedOutcome).toBe(false);
+  expect(view.outcomeEvidenceScope).toBe('none');
 });

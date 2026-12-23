@@ -8,9 +8,10 @@ function normalizeTruthClassification(value: unknown) {
 }
 
 function hasEvidence(value: unknown) {
-  if (Array.isArray(value)) return value.length > 0;
-  if (value && typeof value === 'object') return Object.keys(value as Record<string, unknown>).length > 0;
-  return Boolean(value);
+  const record = (entry: unknown): boolean => Boolean(entry && typeof entry === 'object'
+    && !Array.isArray(entry) && Object.keys(entry as Record<string, unknown>).length > 0);
+  // Legacy evidence may be recorded but never proves an exact release by itself.
+  return Array.isArray(value) ? value.length > 0 && value.every(record) : record(value);
 }
 
 function hasRecoveryMode(value: unknown) {
@@ -41,14 +42,11 @@ export function toProjectShellStateView(raw: {
     && Date.parse(raw.continuity.valid_until) > time;
   const continuityBreaksTruth = continuityPresent && !continuityValid;
   const outcomeHasEvidence = hasEvidence(raw.outcome?.evidence);
-  const outcomeAchieved = raw.outcome?.classification === 'achieved';
   const effectiveClassification = classification !== 'verified' ? classification
     : conflictCount > 0 ? 'conflicted'
     : malformedConflicts || invalidTruthTime ? 'unknown'
     : truthExpired || continuityBreaksTruth ? 'stale'
     : classification;
-  const outcomeObserved = Date.parse(raw.outcome?.observed_at ?? '');
-  const outcomeFresh = Number.isFinite(outcomeObserved) && outcomeObserved >= observed && outcomeObserved <= time;
 
   return {
     available: true as const,
@@ -90,7 +88,11 @@ export function toProjectShellStateView(raw: {
       status: raw.recovery.status ?? 'planned',
       modesAvailable: ['rollback', 'retry', 'reconcile', 'compensate', 'abandon'].filter((mode) => hasRecoveryMode(raw.recovery?.[mode])),
     } : null,
-    mayClaimVerifiedOutcome: effectiveClassification === 'verified' && outcomeAchieved && outcomeHasEvidence && outcomeFresh,
+    // The current durable schema does not bind this independently selected
+    // outcome row to a truth snapshot, release SHA, check and environment.
+    // Never promote a project-level observation into an exact outcome claim.
+    outcomeEvidenceScope: outcomeHasEvidence ? 'unbound' as const : 'none' as const,
+    mayClaimVerifiedOutcome: false,
   };
 }
 
@@ -114,6 +116,7 @@ export async function readProjectShellState(projectId: string) {
       outcome: null,
       resources: [],
       recovery: null,
+      outcomeEvidenceScope: 'none' as const,
       mayClaimVerifiedOutcome: false,
     };
   }
