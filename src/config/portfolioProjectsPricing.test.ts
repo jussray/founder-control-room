@@ -58,30 +58,23 @@ describe('merged #1409 review corrections', () => {
     expect(bip.pricing.find(p => p.amountUsd === 6.99)?.tag).toBe('SUGGESTED-NEW');
   });
 
-  it('maps SYNC editions to the canonical product without duplicate offers', async () => {
+  it('keeps the three SYNC experiences as distinct product records', async () => {
     const feed = await readFeed();
-    const parent = feed.projects.find(p => p.slug === 'sync-party')!;
-    expect(parent.pricing.find(p => p.amountUsd === 2.99)?.tag).toBe('SUGGESTED-NEW');
-    for (const slug of ['chat-sync', 'lovable-sync']) {
-      const child = feed.projects.find(p => p.slug === slug)!;
-      expect(child.commercialParent).toBe('sync-party');
-      expect(child.status).toBe('continuity-only');
-      expect(child.pricing).toEqual([]);
-      expect(child.sellableInApp).toBe(false);
+    for (const slug of ['sync-party', 'chat-sync', 'lovable-sync']) {
+      const game = feed.projects.find(p => p.slug === slug)!;
+      expect(game.commercialParent).toBeUndefined();
+      expect(game.pricing.some(p => p.amountUsd === 2.99)).toBe(true);
+      expect(game.sellableInApp).toBe(false);
     }
-    expect(projectPublicPortfolioPricing(feed).map(p => p.slug)).not.toContain('chat-sync');
-    expect(projectPublicPortfolioPricing(feed).map(p => p.slug)).not.toContain('lovable-sync');
   });
 
-  it('contains no introductory rows and public pricing only includes exact manual service quotes', async () => {
+  it('preserves founder-feed first-month canon while public pricing stays manual-only', async () => {
     const feed = await readFeed();
-    expect(feed.pricingPolicy.introductoryOffers).toBe('disabled');
-    for (const project of feed.projects) {
-      for (const price of project.pricing) {
-        expect(price.period).not.toBe('first-month');
-        expect(price.offer).not.toMatch(/first month|introductory|trial/i);
-      }
-    }
+    expect(feed.pricingPolicy.introductoryOffers).toBe('public-disabled');
+    expect(feed.projects.find(p => p.slug === 'chief-ai')?.pricing.some(p => p.period === 'first-month' && p.amountUsd === 1)).toBe(true);
+    expect(feed.projects.find(p => p.slug === 'founder-control-room')?.pricing.some(p => p.period === 'first-month' && p.amountUsd === 1)).toBe(true);
+    expect(feed.projects.find(p => p.slug === 'promptos')?.pricing.some(p => p.period === 'first-month' && p.amountUsd === 1)).toBe(true);
+    expect(feed.projects.find(p => p.slug === 'storyengine')?.pricing[0].offer).toContain('after $1 first month');
     const pub = projectPublicPortfolioPricing(feed);
     const prices = pub.flatMap(p => p.pricing);
     expect(prices.map(p => p.amountUsd)).toEqual([49, 149, 399]);
@@ -89,6 +82,19 @@ describe('merged #1409 review corrections', () => {
     expect(pub.every(p => !('gate' in p) && !('status' in p) && !('sellableInApp' in p))).toBe(true);
     expect(pub.find(p => p.slug === 'juss-protect-me')?.pricing).toEqual([]);
     expect(pub.some(p => p.slug === 'talk2me')).toBe(false);
+  });
+
+  it('records the witnessed inquiry-only lead capture path without enabling checkout', async () => {
+    const feed = await readFeed();
+    expect(feed.servicesSpine.leadCapture).toMatchObject({
+      verifiedAt: '2026-12-23',
+      route: 'www.jussco.company/api/leads',
+      worker: 'jussco-lead-receiver',
+      database: 'jussco-leads',
+      reviewStatus: 'pending_review',
+      bookingsOrCharges: false,
+    });
+    expect(feed.projects.find(p => p.slug === 'juss-and-co-services')?.gate).toContain('nothing is booked or charged');
   });
 
   it('does not promote a malicious or stale EXISTING-CANON intro row into a public offer', async () => {
