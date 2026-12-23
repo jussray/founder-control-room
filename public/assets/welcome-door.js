@@ -155,10 +155,14 @@
       method: 'POST', credentials: 'same-origin', cache: 'no-store',
       headers: { 'content-type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ email: email })
-    }), cfg.timeoutMs).then(function (r) {
-      if (r.status === 202) { btn.textContent = 'Check your inbox'; $('statusline').textContent = STATUS.sent; return; }
+    }), cfg.timeoutMs).then(async function (r) {
+      if (await acceptedSignIn(r)) { btn.textContent = 'Check your inbox'; $('statusline').textContent = STATUS.sent; return; }
       btn.disabled = false; btn.textContent = 'Email me a secure link';
-      err.textContent = 'Sign-in link unavailable. Try again.'; err.hidden = false;
+      if (r.status === 400 || r.status === 429) {
+        err.textContent = r.status === 429 ? 'Too many requests. Try later.' : 'Enter a valid email.';
+        err.hidden = false; return;
+      }
+      setState('degraded');
     }).catch(function () { btn.disabled = false; btn.textContent = 'Email me a secure link'; setState('degraded'); });
   });
   $('retry').addEventListener('click', function () { setState('checking'); boot(); });
