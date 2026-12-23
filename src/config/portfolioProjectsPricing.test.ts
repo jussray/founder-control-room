@@ -52,7 +52,8 @@ describe('merged #1409 review corrections', () => {
     const bip = feed.projects.find(p => p.slug === 'sekret-bip')!;
     expect(bip.gate).toContain('Never charge teens for safety');
     expect(bip.gate).toContain('family merchant identity and isolation');
-    expect(bip.gate).toContain('explicit founder approval of a separate family offer');
+    expect(bip.gate).toContain('paid parent/family offer');
+    expect(bip.gate).toContain('explicit founder approval');
     expect(bip.gate).toContain('no separate merchant is presumed verified');
     expect(bip.sellableInApp).toBe(false);
     expect(bip.pricing.find(p => p.amountUsd === 6.99)?.tag).toBe('SUGGESTED-NEW');
