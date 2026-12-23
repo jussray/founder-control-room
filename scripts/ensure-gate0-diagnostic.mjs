@@ -9,7 +9,7 @@ const validSha = /^(?!0{40}$)[0-9a-f]{40}$/;
 const missing = 'GATE0_AUDIT_MISSING';
 const pending = 'GATE0_AUDIT_PENDING';
 const verified = 'GATE0_PROVIDER_AUTHORITY_VERIFIED';
-const acceptedEvents = new Set(['push', 'schedule', 'workflow_dispatch']);
+const acceptedEvents = new Set(['workflow_dispatch']);
 
 /** Trusted main-only reconciliation. The existing verifier is the sole authority.
  * A pending audit is awaited; only its explicit missing verdict permits dispatch.
