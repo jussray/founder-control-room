@@ -50,8 +50,8 @@ jobs:
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPOSITORY: ${{ env.REPOSITORY }}
-          BASE_SHA: ${{ env.BASE_SHA }}
+          REPOSITORY: ${{ github.repository }}
+          BASE_SHA: ${{ steps.main.outputs.sha }}
         shell: bash
         run: |
           set -euo pipefail
