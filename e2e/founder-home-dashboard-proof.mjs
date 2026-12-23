@@ -116,6 +116,8 @@ function startServer(mode) {
         ? json(res, 401, { success: false, error: 'No founder session' })
         : json(res, 200, { success: true, data: { founder: { email: FOUNDER_EMAIL } } });
     }
+    // These founder fixtures do not have a separate member session.
+    if (path === '/auth/member/me') return json(res, 401, { success: false, error: { code: 'UNAUTHENTICATED' } });
     if (mode === 'signed-out' && path.startsWith('/auth/')) return json(res, 401, { error: 'unauthenticated' });
 
     if (req.method === 'POST' && path === '/promptos/command-intake') {
@@ -183,6 +185,16 @@ function startServer(mode) {
       });
     }
 
+    if (req.method === 'POST' && path === '/missions/chat-mission-1/council/fastlane') {
+      return json(res, 202, {
+        mode: 'fastlane',
+        executionState: 'awaiting_acceptance',
+        conversation: { id: 'fastlane-conversation-1', round: 1, outcome: 'awaiting_acceptance' },
+        result: { transcript: { state: 'awaiting_acceptance', stage3: { tasks: [{ acceptance: 'PENDING' }] } } },
+        budget: { requestedModelPasses: 9, providerCallsAuthorized: false, preserveRequiredVerification: true },
+      });
+    }
+    if (req.method === 'GET' && path.endsWith('/council/fastlane/readiness')) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
@@ -192,6 +204,11 @@ function startServer(mode) {
         stripe:{status:'not_configured',data:null,observedAt:null}
       }},
       '/dashboard/activity': { activity: FIXTURE.activity },
+      '/dashboard/signalloop-review-inbox': {
+        schema: 'fcr/signalloop-review-inbox@1',
+        publication: 'not-authorized',
+        items: [],
+      },
       '/dashboard/costs': FIXTURE.costs,
       '/dashboard/jusspay-observations': {state:'no_observations',scope:'latest_ingested_receipts',currency:'usd',receiptCount:0,availableReceiptCount:0,partial:false,newestObservedAt:null,observedGrossMinor:null,paymentOrders:0,refundHoldOrders:0,disputeHoldOrders:0,netRevenueMinor:null,settlementVerified:false,byProduct:[]},
       '/agents': { agents: FIXTURE.agents },
@@ -216,6 +233,7 @@ function startServer(mode) {
       if (projectMatch[2] === 'files') return json(res, 200, { ref: url.searchParams.get('ref') ?? 'main', path: url.searchParams.get('path') ?? '', entries: [{ type: 'file', path: 'README.md' }] });
       return json(res, 200, { project, live: { defaultBranch: 'main' } });
     }
+    if (/^\/missions\/[^/]+\/council\/fastlane\/readiness$/.test(path)) return json(res, 200, { state: 'ready', availablePeers: ['codex', 'claude-code', 'gemini', 'perplexity', 'deepseek', 'muse'], requiredMinimum: 2, modelAdapterInvocations: 0 });
     if (/^\/missions\/[^/]+\/council$/.test(path)) return json(res, 200, { conversations: [] });
     if (/^\/missions\/[^/]+\/runs$/.test(path)) return json(res, 200, { runs: [] });
     if (/^\/missions\/[^/]+\/costs$/.test(path)) return json(res, 200, { totalUsd: 0, costs: [] });
@@ -257,7 +275,14 @@ async function withPage(browser, viewport, fn) {
   page.on('console', (msg) => {
     if (msg.type() !== 'error') return;
     if (/shell-state$/.test(msg.location()?.url ?? '')) { networkDiagnostics.push(msg.location().url); return; }
-    consoleErrors.push(`${msg.text()} @ ${msg.location()?.url ?? ''}`);
+    const url = msg.location()?.url ?? '';
+    if (url && new URL(url).origin === new URL(page.url()).origin
+      && new URL(url).pathname === '/auth/member/me'
+      && /^Failed to load resource: the server responded with a status of 401\b/.test(msg.text())) {
+      networkDiagnostics.push(url);
+      return;
+    }
+    consoleErrors.push(`${msg.text()} @ ${url}`);
   });
   try {
     await fn(page);
@@ -277,7 +302,7 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
   const {pageErrors,consoleErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
     let release;
     const apiGate=new Promise((resolveGate)=>{release=resolveGate;});
-    await page.route((url)=>/\/(projects|dashboard\/tasks|dashboard\/activity|version)$/.test(url.pathname),
+    await page.route((url)=>url.pathname.endsWith('/version'),
       async(route)=>{await apiGate;await route.continue();});
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('.founder-home',{state:'visible'});
@@ -288,13 +313,33 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'original tabs exist for compatibility but are not visible primary navigation');
     assert((await page.locator('.founder-home-grid').count())===0,
       'unread data is never presented as an observed metric');
+    // Legacy project hydration may render a new shell; leave only the
+    // dashboard-exclusive version request pending and wait for the actual input.
+    await page.waitForFunction(()=>document.querySelector('.founder-home [data-founder-chat-input]')?.disabled===false);
+    const composer = await page.waitForSelector('.founder-home > [data-home-founder-chat]:first-child',
+      {state:'visible',timeout:10000});
+    const chat = page.locator('.founder-home > [data-home-founder-chat]:first-child');
+    assert(await page.locator('.founder-home [data-founder-chat-input]').isVisible(),
+      'actual founder composer renders while dashboard reads are still held');
+    assert((await page.locator('[data-chief-noop]').count())===0,'no dead Chief form replaces the real composer');
+    await chat.locator('[data-founder-chat-input]').fill('Keep this unsent draft while the dashboard loads');
     release();
     await page.waitForSelector('.founder-home-grid',{state:'visible',timeout:15000});
+    assert(await composer.evaluate((panel) => panel===document.querySelector('.founder-home > [data-home-founder-chat]:first-child')),
+      'dashboard results preserve the exact connected composer node');
+    assert(await chat.isVisible(),'composer remains visible after dashboard data arrives');
+    assert((await chat.locator('[data-founder-chat-input]').inputValue())==='Keep this unsent draft while the dashboard loads','dashboard hydration cannot erase an unsent founder turn');
     await page.locator('.founder-home [data-operations-refresh]').click();
     await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
     assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
     assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
     assert((await page.locator('[data-operations-results] [data-truth=not_configured]').count())===1,'Unconfigured provider is explicit');
+    const inbox = page.locator('[data-private-messages]');
+    await inbox.getByText('No SignalLoop review drafts returned.').waitFor();
+    assert(await inbox.getByRole('button', { name: 'Refresh inbox' }).isEnabled(),
+      'Founder review inbox is readable and refreshable without authorizing publication');
+    assert(await inbox.getByText(/Nothing here authorizes publication/).isVisible(),
+      'review inbox states the publication boundary');
     const cards=await page.locator('.founder-home-card').allInnerTexts();
     assert(cards.length===4,'Home exposes exactly four summary metrics');
     assert(cards[0].includes('Projects')&&cards[0].includes(String(FIXTURE.projects.length)),
@@ -430,14 +475,70 @@ console.log('\n[5] Missing essential reads never become observed zero');
   const {server,baseUrl}=await startServer('reads-down');
   const {pageErrors}=await withPage(browser,{width:1280,height:720},async(page)=>{
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
-    await page.waitForSelector('.founder-home > .error',{state:'visible'});
-    const text=await page.locator('.founder-home > .error').innerText();
+    await page.waitForSelector('.founder-home-dashboard > .error',{state:'visible'});
+    const text=await page.locator('.founder-home-dashboard > .error').innerText();
     assert(text.includes('Home reality could not be established')&&text.includes('HTTP 503'),
       'Home visibly labels the missing data instead of showing an invented count');
     assert((await page.locator('.founder-home-card').count())===0,
       'no observed metric is fabricated after a failed essential read');
   });
   assert(pageErrors.length===0,'no JS exceptions during read failure: '+JSON.stringify(pageErrors));
+  server.close();
+}
+
+console.log('\n[Chat scroll] Phone follows sent messages and lets founders reread');
+{
+  const {server,baseUrl}=await startServer('full');
+  const {pageErrors}=await withPage(browser,{width:390,height:844},async(page)=>{
+    const composer=page.locator('[data-founder-chat-input]');
+    const thread=page.getByRole('region',{name:'Council conversation'});
+    const replies=thread.locator('[data-role="council"]');
+    const latest=page.getByRole('button',{name:'New Council reply'});
+    const send=async (text)=>{
+      await composer.fill(text);
+      await page.locator('[data-founder-chat-send]').click();
+    };
+    const afterPaint=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+    const atBottom=()=>page.waitForFunction(()=>{
+      const el=document.querySelector('[data-founder-chat-thread]');
+      return el?.clientHeight>0 && el.scrollHeight-el.clientHeight-el.scrollTop<3;
+    },null,{timeout:2500}).then(()=>true,()=>false);
+    const longMessage='Confirm the acceptance criteria before proposing any changes. '.repeat(21);
+
+    await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
+    await send('First: '+longMessage);
+    await replies.first().waitFor();
+    assert(await atBottom(),'phone follows the first reply when the transcript overflows');
+    await send('Second: '+longMessage);
+    await replies.nth(1).waitFor();
+    assert(await atBottom(),'phone follows subsequent replies without jumping to the first message');
+
+    let releaseReply;
+    const pendingReply=new Promise(resolve=>{releaseReply=resolve;});
+    await page.route('**/missions/chat-mission-1/council/run',async(route)=>{
+      await pendingReply;
+      await route.continue();
+    });
+    await send('Third: '+longMessage);
+    await thread.getByText('Waiting for Council…',{exact:true}).waitFor();
+    assert(await atBottom(),'a new send brings the real pending Council dot into view');
+    await thread.evaluate(el=>{el.focus({preventScroll:true});el.scrollTop=48;});
+    releaseReply();
+    await replies.nth(2).waitFor();
+    await afterPaint();
+    assert(await thread.evaluate(el=>Math.abs(el.scrollTop-48)<3 && document.activeElement===el),
+      'a reply preserves reading position and transcript focus when the founder scrolls up');
+    assert(await latest.isVisible(),'a real unread Council reply shows a jump button');
+    if (await latest.isVisible()) {
+      await latest.click();
+      assert(await atBottom() && !(await latest.isVisible()),'jump button reveals the reply and clears itself');
+      assert(await thread.evaluate(el=>document.activeElement===el),'jump returns keyboard focus to the thread');
+    }
+
+    await page.locator('[data-founder-chat-new]').click();
+    assert(await replies.count()===0 && !(await latest.isVisible()),'new thread resets both messages and unread state');
+  });
+  assert(pageErrors.length===0,'no JS errors during mobile thread interaction: '+JSON.stringify(pageErrors));
   server.close();
 }
 
@@ -458,11 +559,15 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     await page.goto(baseUrl+'/control-room/',{waitUntil:'load'});
     await page.waitForSelector('[data-founder-chat]',{state:'visible'});
     await page.selectOption('[data-founder-chat-project]','sekret-bip');
+    assert(!(await page.locator('[data-founder-coverage-refresh]').isVisible()),
+      'Task evidence is out of the way until the founder opens it');
+    await page.getByText('Task evidence',{exact:true}).click();
     await page.click('[data-founder-coverage-refresh]');
     await page.waitForSelector('[data-founder-task-progress] progress[value="50"]');
     const coverageText=await page.locator('[data-founder-coverage]').innerText();
     assert(coverageText.includes('fixture-open') && coverageText.includes('50% recorded') && coverageText.includes('fixture-stale') && coverageText.includes('Unknown recorded'),'coverage renders recorded and unknown evidence honestly');
     assert(!coverageText.includes('fixture-archived'),'closed tasks leave active view without removing receipts');
+    await page.getByText('Task evidence',{exact:true}).click();
     await page.fill('[data-founder-chat-input]','Repair signup without widening authority');
     await page.click('[data-founder-chat-send]');
     await page.waitForFunction(()=>document.querySelector('[data-founder-chat-send]')?.disabled===true);
@@ -472,9 +577,27 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
       'new-thread control locks while a chat turn is pending');
     await page.waitForFunction(()=>document.querySelectorAll('[data-founder-chat-message][data-role="council"]').length===1);
 
+    assert(await page.getByRole('region',{name:'Council conversation'}).evaluate(el=>getComputedStyle(el).overflowY==='auto'),
+      'Council uses a keyboard-focusable scrolling conversation');
+    assert(await page.locator('[data-founder-chat-message][data-role="council"] .council-chat-dot').count()===1,
+      'Council reply uses the Council-specific visual indicator');
     const thread=await page.locator('[data-founder-chat-thread]').innerText();
     assert(thread.includes('Repair signup without widening authority'),'Founder Chat keeps the founder turn visible');
     assert(thread.includes('Smallest next move: inspect the signup flow before proposing a patch.'),'Founder Chat renders the Council outcome');
+    if (process.env.FCR_CHAT_PREVIEW_DIR) {
+      await page.locator('.founder-home > [data-home-founder-chat]').screenshot({
+        path: process.env.FCR_CHAT_PREVIEW_DIR + '/FCR-Council-Glass-Desktop.png',
+        animations: 'disabled',
+      });
+      const viewport = page.viewportSize();
+      await page.setViewportSize({width:390,height:844});
+      await page.locator('.founder-home > [data-home-founder-chat]').screenshot({
+        path: process.env.FCR_CHAT_PREVIEW_DIR + '/FCR-Council-Glass-Phone.png',
+        animations: 'disabled',
+      });
+      if (viewport) await page.setViewportSize(viewport);
+    }
+
 
     const missionWrites=()=>writes.filter((write)=>/^\/projects\/[^/]+\/missions$/.test(write.pathname));
     const councilWrites=()=>writes.filter((write)=>write.pathname==='/missions/chat-mission-1/council/run');
@@ -515,6 +638,31 @@ console.log('\n[6] Founder Chat routes intent into one proposed mission and boun
     });
     assert((await page.locator('#mission-detail').innerText()).includes('Founder chat fixture'),
       'Open thread mission replaces a stale mission selection with the exact chat mission in Control / Work');
+    const fastlaneForm = page.locator('#fastlane-form');
+    assert(await fastlaneForm.count() === 1, 'selected mission exposes an explicit Fastlane advisory panel');
+    assert((await page.locator('[data-fastlane-boundary]').innerText()).includes('remain PENDING'),
+      'Fastlane UI makes the no-execution and pending-acceptance boundary visible');
+    const fastlaneWrites = () => writes.filter((write) => write.pathname === '/missions/chat-mission-1/council/fastlane');
+    await page.locator('#fastlane-form input[name="participants"][value="gemini"]').check();
+    await page.locator('#fastlane-form input[name="participants"][value="perplexity"]').check();
+    await page.locator('#fastlane-form input[name="participants"][value="deepseek"]').check();
+    await page.locator('#fastlane-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.body.innerText.includes('Choose 2 to 4 Council peers for Fastlane.'));
+    assert(fastlaneWrites().length === 0, 'Fastlane rejects more than four seats before making a request');
+    await page.fill('#fastlane-form textarea[name="goal"]', 'Review the proposed Bip partnership mission and identify missing evidence.');
+    await page.locator('#fastlane-form button[type="submit"]').click();
+    await page.waitForFunction(() => document.body.innerText.includes('Fastlane advisory review saved (awaiting_acceptance).'));
+    assert(fastlaneWrites().length === 1, 'Fastlane submits exactly one explicit advisory request');
+    assert(fastlaneWrites()[0]?.body?.mode === 'fastlane' && fastlaneWrites()[0]?.body?.sensitivity === 'internal',
+      'Fastlane request is explicit and internal');
+    assert(fastlaneWrites()[0]?.body?.participants?.length === 2 &&
+      fastlaneWrites()[0]?.body?.participants?.includes('codex') && fastlaneWrites()[0]?.body?.participants?.includes('claude-code'),
+      'Fastlane uses the two selected default peer seats after validation');
+    assert(fastlaneWrites()[0]?.body?.sourceRef === 'control-room:mission-fastlane:chat-mission-1',
+      'Fastlane receipt is bound to the exact mission');
+    assert((await page.locator('#mission-detail').innerText()).includes('task proposals remain PENDING'),
+      'successful Fastlane response reports pending acceptance, not task execution');
+    await page.screenshot({path:join(OUT_DIR,'fastlane-mission-detail.png'),fullPage:true});
     await noOverflow(page,'Founder Chat desktop');
   });
   assert(pageErrors.length===0,'Founder Chat has no JS exceptions: '+JSON.stringify(pageErrors));

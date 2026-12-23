@@ -25,6 +25,7 @@ async function runAuthority(env: Record<string, string>) {
   const dir = await mkdtemp(join(tmpdir(), 'fcr-build-authority-'));
   tempDirs.push(dir);
   const receiptPath = join(dir, 'receipt.json');
+  const buildIdentityPath = join(dir, 'buildIdentity.ts');
   const result = spawnSync(process.execPath, [scriptPath], {
     cwd: repoRoot,
     encoding: 'utf8',
@@ -40,11 +41,13 @@ async function runAuthority(env: Record<string, string>) {
       WORKERS_CI_BUILD_UUID: '',
       WRANGLER_COMMAND: '',
       FCR_BUILD_AUTHORITY_RECEIPT_PATH: receiptPath,
+      FCR_BUILD_IDENTITY_PATH: buildIdentityPath,
       ...env,
     },
   });
   const receipt = JSON.parse(await readFile(receiptPath, 'utf8')) as Record<string, unknown>;
-  return { result, receipt };
+  const buildIdentity = await readFile(buildIdentityPath, 'utf8').catch(() => null);
+  return { result, receipt, buildIdentity };
 }
 
 afterEach(async () => {
@@ -53,13 +56,16 @@ afterEach(async () => {
 
 describe('Worker build authority membrane', () => {
   it('allows only non-promoting version upload on an exact checked-out source', async () => {
-    const { result, receipt } = await runAuthority({
+    const { result, receipt, buildIdentity } = await runAuthority({
       WORKERS_CI: '1',
       WORKERS_CI_COMMIT_SHA: HEAD,
       WORKERS_CI_BRANCH: 'feature/test',
       WORKERS_CI_BUILD_UUID: 'build-uuid-123',
       WRANGLER_COMMAND: 'versions upload',
     });
+
+    // #247: the membrane stamps the exact validated SHA into the bundle.
+    expect(buildIdentity).toContain(`export const BUILD_GIT_SHA: string | null = '${HEAD}';`);
 
     expect(result.status).toBe(0);
     expect(receipt).toMatchObject({

@@ -1,0 +1,76 @@
+name: FCR public visual witness (source and anonymous observation)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fcr-visual-source-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  capture:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - name: Verify exact dispatched source
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Check the localhost desktop and mobile fixtures
+        run: node e2e/founder-experience-shell-proof.mjs
+      - name: Upload public source fixture screenshots only
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fcr-public-source-fixture-${{ github.sha }}
+          path: |
+            test-results/public-fcr-user-desktop-1440.png
+            test-results/public-fcr-user-mobile-390.png
+            test-results/public-fcr-signin-desktop-1440.png
+            test-results/public-fcr-signin-mobile-390.png
+          if-no-files-found: error
+          retention-days: 7
+
+  anonymous-public-observation:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    env:
+      EXPECTED_HEAD_SHA: ${{ github.sha }}
+      FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ env.EXPECTED_HEAD_SHA }}
+          persist-credentials: false
+      - name: Verify exact dispatched observer source
+        run: test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+          cache: npm
+      - run: node --test e2e/fcr-live-visual-witness.test.mjs
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps chromium
+      - name: Observe public desktop and mobile without signing in
+        run: node e2e/fcr-live-visual-witness.mjs
+      - name: Upload redacted observation, not deployed-release proof
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: fcr-anonymous-observation-${{ github.sha }}
+          path: test-results/fcr-live-visual-witness/receipt.json
+          if-no-files-found: error
+          retention-days: 7

@@ -32,15 +32,48 @@ def build_receipt(*, repository, event, expected, observed, run_id, attempt, mis
     }
 
 
+def current_pr_body(repository, pr_number, runner=subprocess.run):
+    if not re.fullmatch(r'[\w.-]+/[\w.-]+', repository) or not isinstance(pr_number, int) or isinstance(pr_number, bool) or pr_number < 1:
+        raise ValueError('invalid PR identity')
+    result = runner(
+        ['gh', 'api', f'repos/{repository}/pulls/{pr_number}', '--jq', '.body'],
+        capture_output=True, text=True, check=False,
+    )
+    if result.returncode != 0:
+        raise RuntimeError('current PR body read failed')
+    return result.stdout
+
+
+def resolve_pr_number(env_value, event_payload):
+    candidate = env_value
+    if candidate in (None, ''):
+        candidate = (event_payload.get('pull_request') or {}).get('number')
+    if isinstance(candidate, bool):
+        raise ValueError('invalid pull request number')
+    try:
+        number = int(candidate)
+    except (TypeError, ValueError):
+        raise ValueError('invalid pull request number')
+    if number < 1:
+        raise ValueError('invalid pull request number')
+    return number
+
+
 def main():
     from scripts.pr_evidence_preflight import missing_sections
     env = os.environ
     event = env['GITHUB_EVENT_NAME']
-    payload = json.loads(Path(env['GITHUB_EVENT_PATH']).read_text()) if event == 'pull_request' else {}
     observed = subprocess.run(['git', 'rev-parse', 'HEAD'], capture_output=True, text=True, check=False)
     head = observed.stdout.strip() if observed.returncode == 0 else None
-    missing = missing_sections(payload.get('pull_request', {}).get('body') or '') if event == 'pull_request' else []
-    receipt = build_receipt(repository=env['GITHUB_REPOSITORY'], event=event, expected=env['EXPECTED_HEAD_SHA'], observed=head, run_id=env['GITHUB_RUN_ID'], attempt=env['GITHUB_RUN_ATTEMPT'], missing=missing, preflight=env.get('EVIDENCE_PREFLIGHT_OUTCOME', ''))
+    preflight = env.get('EVIDENCE_PREFLIGHT_OUTCOME', '')
+    if event == 'pull_request':
+        payload = json.loads(Path(env['GITHUB_EVENT_PATH']).read_text(encoding='utf-8'))
+        pr_number = resolve_pr_number(env.get('PR_NUMBER'), payload)
+        body = current_pr_body(env['GITHUB_REPOSITORY'], pr_number)
+        missing = missing_sections(body)
+    else:
+        missing = []
+    receipt = build_receipt(repository=env['GITHUB_REPOSITORY'], event=event, expected=env['EXPECTED_HEAD_SHA'], observed=head, run_id=env['GITHUB_RUN_ID'], attempt=env['GITHUB_RUN_ATTEMPT'], missing=missing, preflight=preflight)
     path = Path('artifacts/repo-reality-receipt.json')
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(receipt, indent=2) + '\n', encoding='utf-8')

@@ -262,6 +262,9 @@ jobs:
       - name: Report Supabase CLI version
         run: supabase --version
 
+      - name: Test Supabase database URL validation (synthetic)
+        run: python3 scripts/test-production-db-url.py
+
       - name: Validate Supabase deployment configuration
         shell: bash
         env:
@@ -274,46 +277,7 @@ jobs:
             exit 1
           fi
 
-          SUPABASE_DB_URL="$SUPABASE_DB_URL" python3 - <<'PY'
-          import os
-          from urllib.parse import urlparse
-
-          parsed = urlparse(os.environ['SUPABASE_DB_URL'])
-          errors = []
-
-          if parsed.scheme not in {'postgres', 'postgresql'}:
-              errors.append('SUPABASE_DB_URL must use the postgres or postgresql scheme')
-          if not parsed.hostname:
-              errors.append('SUPABASE_DB_URL must include a database hostname')
-          if not parsed.username:
-              errors.append('SUPABASE_DB_URL must include a database username')
-          if parsed.password is None or parsed.password == '':
-              errors.append('SUPABASE_DB_URL must include the database password')
-          if parsed.path.rstrip('/') != '/postgres':
-              errors.append('SUPABASE_DB_URL must target the postgres database')
-
-          try:
-              port = parsed.port
-          except ValueError:
-              errors.append('SUPABASE_DB_URL contains an invalid port')
-              port = None
-
-          if port != 5432:
-              errors.append('SUPABASE_DB_URL must use port 5432 for migration sessions')
-
-          if errors:
-              for error in errors:
-                  print(f'::error title=Invalid Supabase database URL::{error}')
-              raise SystemExit(1)
-
-          if parsed.hostname.startswith('db.') and parsed.hostname.endswith('.supabase.co'):
-              print(
-                  '::warning title=Direct Supabase endpoint detected::'
-                  'GitHub-hosted runners are IPv4-only. Prefer the Supavisor session pooler URL unless the project has the IPv4 add-on.'
-              )
-
-          print('Supabase deployment configuration is present and structurally valid.')
-          PY
+          python3 scripts/validate-production-db-url.py
 
       - name: Capture pre-deploy migration ledger
         shell: bash
@@ -1268,13 +1232,13 @@ jobs:
           import sys
 
           results = {
-              'authority-gate': {'result': os.environ['RESULT_AUTHORITY_GATE']'},
-              'supabase-migrate': {'result': os.environ['RESULT_SUPABASE_MIGRATE']'},
-              'worker-deploy': {'result': os.environ['RESULT_WORKER_DEPLOY']'},
-              'pages-release': {'result': os.environ['RESULT_PAGES_RELEASE']'},
-              'smoke-test': {'result': os.environ['RESULT_SMOKE_TEST']'},
-              'proof-of-ship': {'result': os.environ['RESULT_PROOF_OF_SHIP']'},
-              'reconcile': {'result': os.environ['RESULT_RECONCILE']'},
+              'authority-gate': {'result': os.environ['RESULT_AUTHORITY_GATE']},
+              'supabase-migrate': {'result': os.environ['RESULT_SUPABASE_MIGRATE']},
+              'worker-deploy': {'result': os.environ['RESULT_WORKER_DEPLOY']},
+              'pages-release': {'result': os.environ['RESULT_PAGES_RELEASE']},
+              'smoke-test': {'result': os.environ['RESULT_SMOKE_TEST']},
+              'proof-of-ship': {'result': os.environ['RESULT_PROOF_OF_SHIP']},
+              'reconcile': {'result': os.environ['RESULT_RECONCILE']},
           }
           failed = sorted(name for name, meta in results.items() if meta.get('result') == 'failure')
           receipt = {

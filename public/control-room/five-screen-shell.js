@@ -404,18 +404,65 @@ function mountOperationsDashboard(mount) {
   mount.append(panel);
 }
 
-function mountFounderChat(home, content) {
-  const chatPanel = content.querySelector('[data-home-founder-chat]');
-  if (!(chatPanel instanceof HTMLElement)) return false;
-  const intro = home.querySelector('.founder-screen-intro');
-  if (intro instanceof HTMLElement) intro.insertAdjacentElement('afterend', chatPanel);
-  else home.prepend(chatPanel);
-  return true;
+function mountPrivateMessages(home) {
+  const panel = document.createElement('section');
+  panel.className = 'panel';
+  panel.setAttribute('data-private-messages', '');
+  panel.setAttribute('aria-labelledby', 'private-messages-title');
+  panel.innerHTML = '<div class="panel-head"><h2 id="private-messages-title">Messages &amp; Integrations</h2><button type="button" data-refresh-messages>Refresh inbox</button></div><p class="muted">Private review inbox · SignalLoop drafts require independent FCR approval. Nothing here authorizes publication.</p><p role="status" data-message-status>Loading review inbox…</p><div data-review-messages></div><div class="founder-quick-actions"><a href="/control-room/content-manager.html">Content manager</a><a href="/control-room/notifications">Workflow notifications</a><a href="/control-room/plugin-center.html">Connected tools</a></div>';
+  const button = panel.querySelector('[data-refresh-messages]');
+  const status = panel.querySelector('[data-message-status]');
+  const list = panel.querySelector('[data-review-messages]');
+  async function refresh() {
+    button.disabled = true;
+    list.replaceChildren();
+    status.textContent = 'Reading review inbox…';
+    try {
+      const result = await apiJson('/dashboard/signalloop-review-inbox');
+      if (result?.schema !== 'fcr/signalloop-review-inbox@1' || result.publication !== 'not-authorized' || !Array.isArray(result.items)) throw new Error('Unexpected review response');
+      if (!panel.isConnected) return;
+      status.textContent = result.items.length ? 'Showing ' + result.items.length + ' latest review drafts (up to 50).' : 'No SignalLoop review drafts returned.';
+      for (const item of result.items) {
+        const card = document.createElement('details');
+        card.className = 'founder-home-card';
+        const title = document.createElement('summary');
+        title.textContent = 'SignalLoop · ' + String(item.platform || 'Unknown channel') + ' · Draft';
+        const message = document.createElement('p');
+        message.style.whiteSpace = 'pre-wrap';
+        message.style.overflowWrap = 'anywhere';
+        message.textContent = typeof item.caption === 'string' ? item.caption : 'Draft text unavailable.';
+        const note = document.createElement('p');
+        note.className = 'muted';
+        note.textContent = 'Independent review and account approval required. ' + (typeof item.status_note === 'string' ? item.status_note : '');
+        const time = document.createElement('small');
+        time.textContent = 'Updated: ' + (typeof item.updated_at === 'string' ? item.updated_at : 'unknown');
+        card.append(title, message, note, time);
+        list.append(card);
+      }
+    } catch {
+      if (panel.isConnected) status.textContent = 'Review inbox unavailable. No live message count verified.';
+    } finally {
+      button.disabled = false;
+    }
+  }
+  button.addEventListener('click', refresh);
+  home.append(panel);
+  void refresh();
 }
 
 async function renderHome(home, content) {
   const token = ++homeLoadToken;
-  home.innerHTML = `<div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div><p class="muted">Loading current founder reality…</p>`;
+  // Move the actual authenticated legacy composer, including its listeners.
+  // The async dashboard may replace only its own content, never this node.
+  const composer = content.querySelector('[data-home-founder-chat]') ??
+    home.querySelector(':scope > [data-home-founder-chat]');
+  const dashboard = document.createElement('div');
+  dashboard.className = 'founder-home-dashboard';
+  dashboard.innerHTML = `<div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div><p class="muted">Loading current founder reality…</p>`;
+  if (composer instanceof HTMLElement) {
+    home.replaceChildren(composer, dashboard);
+    composer.querySelector('[data-founder-chat-thread]')?.dispatchEvent(new Event('founder-chat-mounted'));
+  } else home.replaceChildren(dashboard);
 
   try {
     const [projectsBody, tasksBody, activityBody, versionBody] = await Promise.all([
@@ -436,7 +483,7 @@ async function renderHome(home, content) {
     const runtimeSha = typeof versionBody?.gitSha === 'string' ? versionBody.gitSha.slice(0, 12) : 'unverified';
     const nextGate = selectedMission ? missionNextGate(selectedMission.status) : 'Choose the project or mission that matters most now.';
 
-    home.innerHTML = `
+    dashboard.innerHTML = `
       <div class="founder-screen-intro"><p class="eyebrow">Home</p><h2>What needs you now?</h2><p>Portfolio reality, the current blocker, and one next gate. Tools stay subordinate to the decision.</p></div>
       <div class="founder-home-grid">
         <div class="founder-home-card"><small>Projects</small><strong>${projects.length}</strong></div>
@@ -451,32 +498,22 @@ async function renderHome(home, content) {
         <p class="muted">Recent evidence events: ${activity.length}</p>
         <div class="founder-quick-actions"><button type="button" data-home-target="control">Open Control</button><button type="button" data-home-target="proof">Inspect Proof</button></div>
       </div>
-      <div class="founder-home-split">
         <div class="founder-activity-feed">
           <small class="muted">RECENT ACTIVITY</small>
           <ul class="founder-activity-list">${activity.slice(0, 6).map((event) => `<li><strong>${escapeText(event.event_type || 'event')}</strong><span class="pill">${escapeText(event.severity || 'info')}</span><span class="meta">${escapeText(event.project?.name || event.project?.slug || 'Unassigned')} · ${escapeText(event.created_at ? new Date(event.created_at).toLocaleString() : 'unknown time')}</span></li>`).join('')}</ul>
           ${activity.length === 0 ? '<p class="muted">No recent activity yet.</p>' : ''}
         </div>
-        <div class="founder-chief-widget">
-          <small class="muted">CHIEF AI ASSISTANT</small>
-          <p class="founder-chief-log">Chief AI Assistant has a home here, but no live conversation endpoint is wired to this screen yet. Sending a message below does nothing today — this stays UI-only until a real Chief endpoint is authorized and connected.</p>
-          <form class="founder-chief-form" data-chief-noop>
-            <input type="text" placeholder="Ask Chief…" disabled autocomplete="off" />
-            <button type="button" disabled>Send</button>
-          </form>
-        </div>
-      </div>
     `;
-    home.querySelectorAll('[data-home-target]').forEach((button) => {
+    dashboard.querySelectorAll('[data-home-target]').forEach((button) => {
       button.addEventListener('click', () => setLocation(button.dataset.homeTarget));
     });
-    mountFounderChat(home, content);
-    mountOperationsDashboard(home);
+    mountPrivateMessages(dashboard);
+    mountOperationsDashboard(dashboard);
   } catch (error) {
     if (token !== homeLoadToken || locationState.screen !== 'home') return;
-    home.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
-    mountFounderChat(home, content);
-    mountOperationsDashboard(home);
+    dashboard.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
+    mountPrivateMessages(dashboard);
+    mountOperationsDashboard(dashboard);
   }
 }
 

@@ -1,6 +1,25 @@
 (function () {
   'use strict';
   const $ = (id) => document.getElementById(id);
+  // A one-time navigation hint for the explicit Messages link. Never auth state.
+  const messagesIntentKey = 'fcr-support-messages-until';
+  const messagesIntentLifetimeMs = 30 * 60_000;
+  function rememberMessagesIntent() {
+    if (location.hash !== '#messages') return;
+    try { sessionStorage.setItem(messagesIntentKey, String(Date.now() + messagesIntentLifetimeMs)); }
+    catch { /* Sign-in still works if storage is unavailable. */ }
+  }
+  function restoreMessagesIntent() {
+    try {
+      const expires = Number(sessionStorage.getItem(messagesIntentKey));
+      sessionStorage.removeItem(messagesIntentKey);
+      const now = Date.now();
+      if (!location.hash && expires > now && expires <= now + messagesIntentLifetimeMs) {
+        history.replaceState(history.state, '', '/member/#messages');
+      }
+    } catch { /* The regular workspace remains available. */ }
+  }
+
   async function load() {
     $('loading').hidden = false; $('workspace').hidden = true; $('unavailable').hidden = true;
     try {
@@ -8,6 +27,7 @@
         credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
       });
       if (response.status === 401 || response.status === 403) {
+        rememberMessagesIntent();
         location.replace('/welcome'); return;
       }
       if (!response.ok) throw new Error('Member service unavailable');
@@ -22,6 +42,7 @@
       }
       $('member-email').textContent = member.email;
       $('loading').hidden = true; $('workspace').hidden = false;
+      restoreMessagesIntent();
       window.dispatchEvent(new Event('fcr-member-ready'));
     } catch {
       $('loading').hidden = true; $('unavailable').hidden = false;

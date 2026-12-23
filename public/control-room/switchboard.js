@@ -9,6 +9,7 @@ const confirmStatus = document.querySelector('#confirm-status');
 const switchReason = document.querySelector('#switch-reason');
 const SESSION_KEY = 'fcr_session';
 const MASTER_SWITCH_ID = 'fcr-privileged-execution-master';
+const UNCONFIRMED_WRITE = 'Update not confirmed. Reload the Switchboard before trying again.';
 
 const state = {
   switches: [],
@@ -19,6 +20,8 @@ const state = {
   desired: 'all',
   mode: 'all',
   pending: null,
+  writing: false,
+  unconfirmedWrites: new Set(),
   historyOpen: new Set(),
   history: new Map(),
 };
@@ -309,7 +312,9 @@ function openConfirmation(switchId) {
   const target = item.desiredState === 'on' ? 'off' : 'on';
   state.pending = { switchId, target };
   switchReason.value = '';
-  confirmStatus.textContent = '';
+  const unconfirmed = state.unconfirmedWrites.has(switchId);
+  confirmSubmit.disabled = unconfirmed;
+  confirmStatus.textContent = unconfirmed ? UNCONFIRMED_WRITE : '';
   confirmTitle.textContent = `${target === 'off' ? 'Turn OFF' : 'Set desired ON'}: ${item.label}`;
   confirmSummary.textContent = target === 'off' ? item.offEffect : item.onCondition;
   confirmBoundary.textContent = item.controlMode === 'enforced'
@@ -320,32 +325,54 @@ function openConfirmation(switchId) {
   dialog.showModal();
 }
 
+dialog?.addEventListener('cancel', event => {
+  if (state.writing) event.preventDefault();
+});
+
 confirmForm?.addEventListener('submit', async event => {
-  const submitter = event.submitter;
-  if (!state.pending || submitter?.value === 'cancel') {
+  if (state.writing) {
+    event.preventDefault();
+    return;
+  }
+  const pending = state.pending;
+  if (!pending || event.submitter?.value === 'cancel') {
     state.pending = null;
     return;
   }
   event.preventDefault();
+  if (state.unconfirmedWrites.has(pending.switchId)) return;
+
+  state.writing = true;
   confirmSubmit.disabled = true;
-  confirmStatus.textContent = 'Writing state + evidence receipt atomically…';
+  confirmStatus.textContent = 'Waiting for Founder Control Room to confirm the update…';
   try {
-    const payload = await api(`/switchboard/${encodeURIComponent(state.pending.switchId)}`, {
+    const payload = await api(`/switchboard/${encodeURIComponent(pending.switchId)}`, {
       method: 'PATCH',
-      body: JSON.stringify({ desiredState: state.pending.target, reason: switchReason.value }),
+      body: JSON.stringify({ desiredState: pending.target, reason: switchReason.value }),
     });
-    const index = state.switches.findIndex(item => item.id === payload.switch.id);
-    if (index >= 0) state.switches[index] = payload.switch;
-    const changedId = payload.switch.id;
-    state.history.delete(changedId);
+    const returned = payload?.switch;
+    const index = state.switches.findIndex(item => item.id === pending.switchId);
+    if (index < 0 || returned?.id !== pending.switchId || returned.desiredState !== pending.target) {
+      throw new Error('switch_update_unconfirmed');
+    }
+    state.switches[index] = returned;
+    state.history.delete(pending.switchId);
     state.pending = null;
     dialog.close();
     render();
-    requestAnimationFrame(() => document.querySelector(`[data-switch-toggle="${CSS.escape(changedId)}"]`)?.focus());
+    requestAnimationFrame(() => document.querySelector(`[data-switch-toggle="${CSS.escape(pending.switchId)}"]`)?.focus());
   } catch (error) {
-    confirmStatus.textContent = error.message;
+    if (error.auth) {
+      confirmStatus.textContent = 'Sign in again before changing the Switchboard.';
+    } else if (error.status >= 400 && error.status < 500 && ![408, 429].includes(error.status)) {
+      confirmStatus.textContent = error.message;
+    } else {
+      state.unconfirmedWrites.add(pending.switchId);
+      confirmStatus.textContent = UNCONFIRMED_WRITE;
+    }
   } finally {
-    confirmSubmit.disabled = false;
+    state.writing = false;
+    confirmSubmit.disabled = state.unconfirmedWrites.has(pending.switchId);
   }
 });
 

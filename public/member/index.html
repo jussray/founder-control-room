@@ -1,8 +1,9 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex,nofollow"><title>My workspace | Founder Control Room</title>
-<link rel="stylesheet" href="/member/styles.css"><script src="/member/member.js" defer></script><script src="/member/projects.js" defer></script>
-</head><body><div class="ambient" aria-hidden="true"></div>
+<link rel="stylesheet" href="/member/styles.css"><link rel="stylesheet" href="/assets/app-shell.css"><script src="/assets/app-shell.js" defer></script><script src="/member/member.js" defer></script><script src="/member/projects.js" defer></script><link rel="stylesheet" href="/assets/fcr-support.css"><script src="/assets/fcr-support.js" defer></script>
+<link rel="stylesheet" href="/assets/fcr-atmosphere.css">
+</head><body data-fcr-atmosphere="workspace"><div class="ambient" aria-hidden="true"></div>
 <main id="loading" class="loading" role="status">Verifying your account…</main>
 <div id="workspace" hidden>
 <header class="topbar"><a class="brand" href="/" aria-label="Founder Control Room homepage"><span class="mark">FCR</span><span>Founder Control Room</span></a>
@@ -11,6 +12,8 @@
 <p class="eyebrow">YOUR CONTROL ROOM</p>
 <h1>Your space.<br><span class="gradient">A fresh beginning.</span></h1>
 <p class="intro">Your goals and projects belong here. This space is yours.</p>
+<div data-app-shell></div>
+
 <section id="billing-gate" class="project-panel" hidden aria-labelledby="billing-title">
 <h2 id="billing-title">Subscription required</h2>
 <p id="billing-message" role="status"></p>
@@ -33,6 +36,23 @@
 <button id="project-save" type="submit">Create project</button><button id="project-close" type="button">Back to projects</button>
 <p id="project-feedback" role="status"></p></form>
 </section>
+
+<section id="discover" class="project-panel" aria-labelledby="discover-title"><h2 id="discover-title">Discover</h2><p>Founders and public work, inside your account.</p><p><a href="/work.html">Explore public work</a> · <a href="/juss-rayy/">Meet Juss Rayy</a></p></section>
+<section id="learn" class="project-panel" aria-labelledby="learn-title"><h2 id="learn-title">Learn</h2><p>Practical resources from real builders. Stories publish as they are verified.</p><p><a href="/work.html">Missions that matter</a></p></section>
+<section id="messages" class="project-panel fcr-support" data-fcr-support="member" aria-labelledby="messages-title">
+<p class="eyebrow">FCR SUPPORT</p><h2 id="messages-title">Messages</h2>
+<p>Ask about access, an order, or anything that isn’t working. Messages and replies stay in Founder Control Room.</p>
+<p data-support-status role="status" aria-live="polite">Checking your inbox…</p>
+<button data-support-refresh type="button">Refresh messages</button>
+<div data-support-thread class="fcr-support-thread" aria-label="Support conversation"></div>
+<form data-support-form hidden>
+<label for="member-support-body">Your message</label>
+<textarea id="member-support-body" name="body" required maxlength="2000" rows="4" aria-describedby="member-support-safety"></textarea>
+<p id="member-support-safety">Don’t include passwords, access codes, or card details.</p>
+<button type="submit">Send message</button>
+</form>
+</section>
+<section id="community" class="project-panel" aria-labelledby="community-title"><h2 id="community-title">Community</h2><p data-truth="not-wired">Community highlights appear here once real supporters exist; no community source is wired yet.</p></section>
 <p id="notice" class="notice" role="status" hidden></p>
 </main></div>
 <section id="unavailable" class="error" hidden><h1>Account service unavailable</h1><p>Your workspace could not be verified. No private information was loaded.</p><button id="retry" type="button">Try again</button><a href="/welcome">Return to welcome</a></section>

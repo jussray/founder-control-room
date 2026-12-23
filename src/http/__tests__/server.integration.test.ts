@@ -3,20 +3,23 @@ import { writeFileSync } from 'node:fs';
 import { performance } from 'node:perf_hooks';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { mockGetUser } = vi.hoisted(() => ({
+const { mockGetUser, mockBuildIdentity } = vi.hoisted(() => ({
   mockGetUser: vi.fn(),
+  mockBuildIdentity: { BUILD_GIT_SHA: null as string | null },
 }));
 
 vi.mock('../../lib/supabaseAuthClient.js', () => ({
   supabaseAuth: { auth: { getUser: mockGetUser } },
 }));
 vi.mock('../../lib/supabaseClient.js', () => ({ supabase: { from: vi.fn(), rpc: vi.fn() } }));
+vi.mock('../../worker/buildIdentity.js', () => mockBuildIdentity);
 
 import request from 'supertest';
 import { createServer } from '../server.js';
 
 beforeEach(() => {
   vi.clearAllMocks();
+  mockBuildIdentity.BUILD_GIT_SHA = null;
 });
 
 afterEach(() => {
@@ -154,6 +157,17 @@ describe('createServer', () => {
       },
     });
     expect(JSON.stringify(res.body)).not.toMatch(/service-role|private-key|bearer|token/i);
+  });
+
+  it('falls back to the build-time identity stamp when GIT_SHA is absent (#247)', async () => {
+    const stamped = 'b'.repeat(40);
+    mockBuildIdentity.BUILD_GIT_SHA = stamped;
+    vi.stubEnv('GIT_SHA', '');
+
+    const res = await request(createServer()).get('/version');
+
+    expect(res.status).toBe(200);
+    expect(res.body.gitSha).toBe(stamped);
   });
 
   it('applies security headers to every response', async () => {

@@ -45,6 +45,7 @@ describe('Cloudflare canonical deploy-token shape diagnostic', () => {
       'hasWhitespace',
       'hasLeadingOrTrailingWhitespace',
       'hasNonAscii',
+      'hasAsciiControl',
       'hasWrappingQuote',
       'looksLikeAssignment',
       'headerSafe',
@@ -55,7 +56,8 @@ describe('Cloudflare canonical deploy-token shape diagnostic', () => {
     expect(workflow).toContain("schema: 'fcr/cloudflare-deploy-token-shape@v1'");
     expect(workflow).toContain('providerAuthenticationAttempted: false');
     expect(workflow).toContain('providerMutationAttempted: false');
-    expect(workflow).toContain('repositoryCodeExecutedWithSecret: false');
+    expect(workflow).toContain('repositoryCodeExecutedWithSecret: true');
+    expect(workflow).toContain('checkedOutRepositoryCodeExecutedWithSecret: false');
     expect(workflow).toContain('secretMaterialLogged: false');
     expect(workflow).toContain('reconstructableSecretMetadataLogged: false');
 
@@ -66,6 +68,30 @@ describe('Cloudflare canonical deploy-token shape diagnostic', () => {
     expect(workflow).not.toContain('createHash');
     expect(workflow).not.toContain('sha256');
     expect(workflow).not.toContain('token.length}`');
+  });
+
+  it('rechecks exact main at the classification boundary without passing the Cloudflare token to gh', () => {
+    const step = workflow.split('- name: Classify deploy-token shape without exposing secret material')[1]
+      .split('- name: Retain secret-safe diagnostic receipt')[0];
+    const guard = step.indexOf('env -u CLOUDFLARE_API_TOKEN gh api');
+    const equality = step.indexOf('test "$current_main" = "$EXPECTED_MAIN_SHA"');
+    const classify = step.indexOf('node --input-type=module');
+    expect(guard).toBeGreaterThan(-1);
+    expect(equality).toBeGreaterThan(guard);
+    expect(classify).toBeGreaterThan(equality);
+  });
+
+  it('distinguishes non-ASCII characters from ASCII controls and rejects both', () => {
+    const pattern = (name: string) => {
+      const line = workflow.split('\n').find((line) => line.includes('const ' + name + ' = /'));
+      if (!line) throw new Error('Missing diagnostic predicate');
+      return new RegExp(line.split(' = /')[1].split('/.test(token)')[0]);
+    };
+    expect(pattern('hasNonAscii').test('\t')).toBe(false);
+    expect(pattern('hasNonAscii').test('é')).toBe(true);
+    expect(pattern('hasAsciiControl').test('\t')).toBe(true);
+    expect(pattern('hasAsciiControl').test('\x7f')).toBe(true);
+    expect(workflow).toContain('!hasAsciiControl &&');
   });
 
   it('cannot authenticate to or mutate Cloudflare', () => {
@@ -112,5 +138,32 @@ describe('read-only Worker secret proof uses repository Actions credentials', ()
     expect(registry).toContain('/workers/scripts/founder-control-room/secrets');
     expect(runtimeProofWorkflow).not.toContain('wrangler secret put');
     expect(runtimeProofWorkflow).not.toContain('wrangler deploy');
+  });
+});
+
+describe('dedicated Builds credential scope diagnostics', () => {
+  const resolution = readFileSync(
+    new URL('../../../.github/workflows/cloudflare-credential-resolution.yml', import.meta.url),
+    'utf8',
+  );
+
+  it('separates repository resolution from production resolution and keeps both founder-bound', () => {
+    const repository = resolution.split('  builds-repository-scope:\n')[1]?.split('  builds-production-scope:\n')[0] ?? '';
+    const production = resolution.split('  builds-production-scope:\n')[1] ?? '';
+    expect(repository).not.toContain('environment: production');
+    expect(production).toContain('environment: production');
+    for (const scope of [repository, production]) {
+      expect(scope).toContain("github.actor_id == '286642846'");
+      expect(scope).toContain("github.triggering_actor == 'jussray'");
+      expect(scope).toContain("github.ref == 'refs/heads/main'");
+      expect(scope).toContain('test "$current_main" = "$EXPECTED_MAIN_SHA"');
+      expect(scope).toContain('FCR_CLOUDFLARE_BUILDS_USER_TOKEN: ${{ secrets.FCR_CLOUDFLARE_BUILDS_USER_TOKEN }}');
+      expect(scope).not.toContain('actions/checkout');
+      expect(scope).not.toContain('api.cloudflare.com');
+      expect(scope).not.toContain('createHash');
+      expect(scope).toContain('providerAuthenticationAttempted: false');
+      expect(scope).toContain('providerMutationAttempted: false');
+      expect(scope).toContain('effectiveSecretOrigin: "unobserved"');
+    }
   });
 });

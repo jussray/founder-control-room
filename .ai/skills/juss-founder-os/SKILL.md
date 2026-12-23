@@ -56,7 +56,7 @@ Use deeper analysis when Juss says `/truthmode`, `ULTRATHINK`, `OODA`, `REDTEAM`
 `l99`, or when the work crosses repositories, providers, user lifecycle states,
 security, privacy, money, brand, or production release boundaries.
 
-## Truth order
+## Exact action authority and consent\n\nBefore any consequential mutation, apply [`Agent Authority and Consent Contract`](../../../docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md) and the portable [`agent-authority-boundary` skill](../../../skills/juss-authored/authority-boundary/SKILL.md). Tool availability, a current request to continue or implement, a reasoning lens, prior approval, or successful checks never substitutes for fresh founder approval bound to the exact action, resource, environment, target version, and scope. Re-read provider state immediately before execution; stop on drift, ambiguity, expiry, revocation, or replay.\n\n## Truth order
 
 Use this order when sources conflict:
 

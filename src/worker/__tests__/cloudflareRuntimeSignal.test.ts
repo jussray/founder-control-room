@@ -12,6 +12,9 @@ vi.mock('../../lib/supabaseClient.js', () => ({
   supabase: {},
 }));
 
+const mockBuildIdentity = vi.hoisted(() => ({ BUILD_GIT_SHA: null as string | null }));
+vi.mock('../buildIdentity.js', () => mockBuildIdentity);
+
 import {
   CLOUDFLARE_RUNTIME_SIGNAL_CONTRACT,
   publishCloudflareRuntimeSignal,
@@ -92,6 +95,24 @@ describe('Cloudflare runtime signal publisher', () => {
       reason: 'provider_event',
       sourceEventId: 'event-1',
     });
+  });
+
+  it('falls back to the build-authority stamp when no deploy-time GIT_SHA survives promotion', async () => {
+    const deps = dependencies();
+    const previousGitSha = process.env.GIT_SHA;
+    delete process.env.GIT_SHA;
+    mockBuildIdentity.BUILD_GIT_SHA = SHA;
+    try {
+      await expect(publishCloudflareRuntimeSignal({}, deps)).resolves.toEqual({
+        status: 'stored',
+        eventId: 'event-1',
+        gitSha: SHA,
+      });
+    } finally {
+      mockBuildIdentity.BUILD_GIT_SHA = null;
+      if (previousGitSha === undefined) delete process.env.GIT_SHA;
+      else process.env.GIT_SHA = previousGitSha;
+    }
   });
 
   it('deduplicates repeated observations of the same exact deployed SHA', async () => {

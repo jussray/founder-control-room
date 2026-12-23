@@ -1,5 +1,13 @@
 # GitHub Actions Secrets and Cloudflare Bindings Registry
 
+## Builds credential scope diagnostic (candidate)
+
+The read-only Builds credential-scope diagnostic rechecks the immutable dispatch SHA inside each credential-classification step (repository/organization and production environment). The GitHub ref lookup excludes the Builds token from its environment; stale or unreadable refs stop classification. This does not verify or replace a provider credential or authorize deployment.
+
+## December 13, 2026 — Wrangler-safe optional feature inventory (candidate)
+
+Cloudflare Wrangler validates `[secrets].required` in `wrangler.worker.toml`, but rejects an active `[secrets].optional` key. This candidate keeps optional, name-only feature metadata as **commented TOML lines** (starting `# optional = [`). Repository-owned registry and var/secret collision checkers explicitly restore those comments for validation. They continue to treat every feature credential as optional and never read its value. Nothing here proves provider provisioning, a passing production deployment, or feature activation.
+
 ## FCR tracker proof credentials
 
 `FCR_PRODUCTION_QA_ACCOUNTS_JSON` is a GitHub Actions **production environment secret** used only by the protected manual exact-main critical-journeys test. It holds credentials for already-approved synthetic founder and paid-member fixtures, the member's seeded project ID, and an already-authorized QA-only Cloudflare Access credential for the private dashboard. It is not a personal founder or customer credential, general Access bypass, deploy credential, Worker binding, or PR secret. Never put its value in source, logs, browser captures, artifacts, or chat. See [Proof Engine V1](PROOF_ENGINE_V1.md) for the fixture fields and scope. Listing the name does not verify that the secret is present or that production journeys passed.
@@ -247,7 +255,8 @@ be issued.
 |---|---|---|
 | `CLOUDFLARE_API_TOKEN` | canonical `founder-control-room` deploy and reconcile workflows | Canonical Worker mutation credential with only the permissions required for the `founder-control-room` Worker. Do not reuse it for the review-email Worker, MCP read proof, or read-only Builds inspection. Both workflows read it from the `production` environment, where a same-name environment secret overrides the repository secret; store it at the level that wins. Both verify it with Cloudflare (`scripts/verify-cloudflare-token.sh`) and fail closed before any Wrangler call. To see which value each scope resolves, run the read-only `Cloudflare Credential Resolution Diagnostic` workflow: it prints presence, length, a 12-hex SHA-256 fingerprint (compare with `printf %s "$TOKEN" \| sha256sum \| cut -c1-12`) and Cloudflare's verify verdicts for the repository scope and the production environment, never the token. Every Deploy/Reconcile run and diagnostic records the resolved value's `sha256_12` fingerprint; observations are appended to `docs/CLOUDFLARE_CREDENTIAL_FINGERPRINT_LEDGER.md`. |
 | `CLOUDFLARE_REVIEW_EMAIL_DEPLOY_TOKEN` | `review-email-worker-reconcile.yml` | Dedicated mutation credential for `founder-control-room-review-email`. Keep separate from the canonical Worker deploy token. |
-| `FCR_CLOUDFLARE_BUILDS_USER_TOKEN` | `cloudflare-build-diagnostic.yml` | Dedicated user-scoped read credential for FCR Workers Builds/provider-authority diagnostics. Keep separate from deploy tokens. The current workflow maps this exact GitHub secret to `CF_API_TOKEN`. |
+| `FCR_CLOUDFLARE_BUILDS_USER_TOKEN` | `cloudflare-build-diagnostic.yml` | Dedicated user-scoped read credential for FCR Workers Builds/provider-authority diagnostics. Keep separate from deploy tokens. The current workflow maps this exact GitHub secret to `CF_API_TOKEN` in the `production` environment. An environment secret of the same name takes precedence over repository or organization secrets. Check secret-name metadata and update timestamps at both scopes before replacing the effective value. For a non-ASCII or whitespace preflight failure, store only the original provider-issued token, without a Bearer prefix, quotes, assignment, or extra whitespace; do not transform or log the credential. Rerun the authorized exact-main audit after correction. A local shape check is not provider authorization. The credential-resolution workflow includes founder-bound, exact-main shape-only probes at repository and production scope. Compare their classifications before proposing rotation; neither reports the originating secret scope, value, length or fingerprint or authenticates to Cloudflare. A shape-pass does not establish provider validity or Gate 0 authority. |
+| `FCR_PRODUCTION_QA_ACCOUNTS_JSON` | `exact-sha-production-journeys.yml` | Protected `production` environment secret for the manually dispatched exact-main browser witness. Use dedicated, distinct synthetic founder and member QA identities and the authorized synthetic member project only. The harness requires the synthetic-only marker and configured project identity. Do not use customer accounts or expose credential values, session material, or account data in source, logs, artifacts, browser assets, or chat. Missing or invalid configuration must block the witness; the name alone proves neither provisioning nor successful production verification. |
 | `FCR_CLOUDFLARE_MCP_READ_TOKEN` | `cloudflare-mcp-read-diagnostic.yml` | Dedicated least-privilege API token for the official Cloudflare API MCP bearer-auth proof. The standing probe performs only a fixed `GET /accounts/{account_id}` request. Do not grant Edit/Write permissions and do not reuse the deploy token. |
 | `FCR_CLOUDFLARE_ACCESS_READ_TOKEN` | Cloudflare Access read-only verification workflows | Dedicated least-privilege workflow credential for non-mutating Cloudflare Access policy/application readback. This is an Actions-side verification credential, not a Worker runtime binding or deploy token; documenting the name does not prove the secret is configured, valid, or authorized. |
 | `LAUNCH72_POLICY_READ_TOKEN` | FCR production GitHub Actions environment only | Optional GitHub credential scoped to this repository. Allow only the reads for current main, check runs, active rulesets and classic branch protection (including repository Administration read where required). Never give it write access or reuse a provider deploy token. Keep `LAUNCH72_PREFLIGHT_ENABLED` off until an authorized live exact-main read succeeds. A documented name proves neither provisioning nor activation. |
@@ -287,6 +296,7 @@ The former `founder-control-room2` Worker was deleted and must not be recreated 
 | `FCR_REMOTE_MCP_OAUTH_CLIENT_IDS` | non-secret variable | Comma-separated exact Supabase Auth OAuth client IDs approved to call canonical FCR `/mcp`. Populate only from verified OAuth Apps; an empty value fails closed. |
 | `FCR_REMOTE_MCP_OPERATOR_CLIENT_MAP` | non-secret variable | JSON object mapping each exact allowlisted OAuth client ID to the canonical **calling source identity** (`fcr`, `chatgpt`, `work`, `gemini`, `codex`, `claude-code`, `perplexity`, `deepseek`, or `muse`). This identifies who is calling, not the destination peer; a client must be both allowlisted and mapped before it can invoke `fcr_relay_operator`, and the requested target must remain a distinct approved peer. This grants no mutation, merge, deploy, or publication authority. |
 | `FCR_SHOPIFY_WEBHOOK_SECRET` | secret | Required Shopify `orders/paid` HMAC signing secret for the FCR first-party commerce ingress. Provider-held; never log or copy its value into proof. |
+| `FCR_WHOP_WEBHOOK_SECRET` | secret | Feature-gated (`[secrets].optional`) Whop Standard Webhooks signing secret for `POST /webhooks/whop/fcr/payments-succeeded`. Provider-held in the canonical Worker secret store; checked-in name presence does not prove provider registration, runtime installation, or signed delivery. |
 | `FCR_COMMERCE_HASH_SALT` | secret | Required independent server-only salt for privacy-safe FCR Shopify order-reference HMACs. This marker creates no Shopify authority. |
 | `FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON` | secret | Scoped, revocable, fail-closed automation grant. |
 | `FOUNDER_SIGNAL_ENGINE_MCP_TOKEN` | secret | Dedicated MCP bearer token. This is not an OpenAI API key. |
@@ -415,6 +425,7 @@ The client-ID names above are shared recovery/runtime-witness selectors; the cli
 [ ] FOUNDER_ALLOWED_ORIGINS=https://foundercontrolroom.org
 [ ] FOUNDER_API_URL=https://foundercontrolroom.org
 [ ] FCR_SHOPIFY_WEBHOOK_SECRET (provider-held Shopify HMAC secret)
+[ ] FCR_WHOP_WEBHOOK_SECRET (provider-held Whop Standard Webhooks signing secret)
 [ ] FCR_COMMERCE_HASH_SALT (independent server-only order-reference HMAC salt)
 [ ] FOUNDER_SIGNAL_AUTOMATION_GRANT_JSON
 [ ] FOUNDER_SIGNAL_ENGINE_MCP_TOKEN
@@ -510,6 +521,40 @@ All names below are optional provider-held Worker bindings, not evidence of inst
 - `GRANOLA_API_KEY`
 - `GRANOLA_READ_ENABLED`
 
+For the Whop commerce lane, source route wiring and the `FCR_WHOP_WEBHOOK_SECRET` declaration prove configuration intent only. Production truth additionally requires provider-side webhook registration, Worker binding-name readback without exposing the value, the provider-neutral commerce migration, and a valid signed delivery/readback. Checkout completion and collected revenue require separate runtime/outcome evidence.
+
 ### JBH receipt receiver credential — current integration boundary
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
+
+
+### Cloudflare Browser Rendering provider proof
+
+`CLOUDFLARE_BROWSER_RENDERING_API_TOKEN` is an optional GitHub Actions secret scoped to the account Browser Rendering API. It is used only by the founder-dispatched synthetic fixture proof on main, not by production Workers. Never log or publish its value. `CLOUDFLARE_ACCOUNT_ID` identifies the authorized account. A successful fixture does not establish live-site verification.
+
+
+## Worker GitHub authentication and live binding evidence
+
+The canonical API Worker (`founder-control-room`, configured by `wrangler.worker.toml`) has a separate runtime credential plane from GitHub Actions. The Actions secrets `APP_ID` and `APP_PRIVATE_KEY` are mapped to `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` only inside the workflows that explicitly perform that mapping. Their existence in GitHub Actions does not provision either name on the Cloudflare Worker.
+
+The production repository-provider implementation in `src/providers/providerFactory.ts` requires one of these complete configurations:
+
+- Preferred: both `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY`, used to mint a repository-scoped GitHub App installation token.
+- Development fallback: `GITHUB_TOKEN`. This fallback is explicitly documented as local/development only and must not be introduced as a production workaround.
+
+A partial App pair is rejected. In particular, `GITHUB_APP_ID` without `GITHUB_PRIVATE_KEY` is not a usable App configuration. `validateWorkerEnv` intentionally does not include these credentials in the core startup-required list; this keeps the Worker boot contract separate from the optional, demand-driven repository-provider capability. Consequently, successful startup or deployment does not prove GitHub repository-provider readiness.
+
+### Live binding observation — 2026-12-20
+
+A read-only Cloudflare Worker binding-name/type inspection reported `GITHUB_APP_ID` present, while `GITHUB_PRIVATE_KEY` and `GITHUB_TOKEN` were not present on the inspected Worker. This is sufficient to classify the observed Worker App credential pair as incomplete. It does not establish whether a particular request invoked the repository-provider path or caused an authentication error. The secret values were not read or exposed.
+
+The same inspection did not establish that the active deployed Worker version corresponds to GitHub commit `93d38b3f7193c7e85c175534a914f814ce393efa`. The source commit and deployment version must be reconciled before attributing current production behavior to that source revision. Treat this observation as a dated binding snapshot, not a permanent status claim.
+
+### Required verification sequence
+
+1. An authorized Cloudflare administrator verifies the exact Worker secret name `GITHUB_PRIVATE_KEY` is provisioned on `founder-control-room`; do not copy or display its value.
+2. Confirm `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` belong to the same installed GitHub App using a secret-safe provider authentication witness. Do not substitute a production PAT or add `GITHUB_TOKEN` as a workaround.
+3. Reconcile the active Cloudflare deployment version with the exact GitHub source SHA.
+4. Exercise a bounded, read-only repository-provider operation and retain its status/error receipt without logging credentials.
+
+Until these gates pass, GitHub-backed Worker repository-provider capability is **unverified / potentially unavailable**, even if core Worker startup and unrelated bindings are healthy. Do not describe the optional feature-secret inventory as proof that the App pair is provisioned.

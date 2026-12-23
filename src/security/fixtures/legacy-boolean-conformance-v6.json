@@ -1,0 +1,775 @@
+{
+  "contract": "juss/future-you-me-access-conformance@v6",
+  "synthetic": true,
+  "description": "Fixture inputs are simulated adapter facts only, never an accepted runtime request format.",
+  "cases": [
+    {
+      "id": "v6-00",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-01",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-02",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-03",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-04",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-05",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-06",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-07",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-08",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-09",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-10",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-11",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-12",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-13",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-14",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-15",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-16",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-17",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-18",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-19",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-20",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-21",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-22",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-23",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-24",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-25",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-26",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-27",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-28",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-29",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-30",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-31",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": false
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-32",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-33",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-34",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-35",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-36",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-37",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-38",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-39",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-40",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-41",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-42",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-43",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-44",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-45",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-46",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-47",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": false,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-48",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-49",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-50",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-51",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-52",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-53",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-54",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-55",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": false,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-56",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-57",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-58",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-59",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": false,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-60",
+      "input": {
+        "publicRoute": false,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-61",
+      "input": {
+        "publicRoute": true,
+        "authenticated": false,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    },
+    {
+      "id": "v6-62",
+      "input": {
+        "publicRoute": false,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": true
+    },
+    {
+      "id": "v6-63",
+      "input": {
+        "publicRoute": true,
+        "authenticated": true,
+        "entitled": true,
+        "requiresPayment": true,
+        "policyChange": true,
+        "humanApproved": true
+      },
+      "expectedAllowed": false
+    }
+  ]
+}

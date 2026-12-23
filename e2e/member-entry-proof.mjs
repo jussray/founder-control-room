@@ -7,7 +7,13 @@ const publicDir = resolve(process.cwd(), 'public');
 const outputDir = resolve('test-results/fcr-member-entry');
 const staticPaths = new Map([
   ['/', 'index.html'],
-  ['/fcr-public-tabs.js', 'fcr-public-tabs.js'],
+  ['/assets/app-shell.css', 'assets/app-shell.css'],
+  ['/assets/app-shell.js', 'assets/app-shell.js'],
+  ['/assets/fcr-atmosphere.css', 'assets/fcr-atmosphere.css'],
+  ['/assets/fcr-atmosphere.js', 'assets/fcr-atmosphere.js'],
+  ['/assets/fcr-support.css', 'assets/fcr-support.css'],
+  ['/assets/fcr-support.js', 'assets/fcr-support.js'],
+  ['/assets/member-chatgpt-entry.js', 'assets/member-chatgpt-entry.js'],
   ['/cinematic-direction.css', 'cinematic-direction.css'],
   ['/assets/front-door-auth.js', 'assets/front-door-auth.js'],
   ['/assets/front-door/hero-peak.jpg', 'assets/front-door/hero-peak.jpg'],
@@ -102,12 +108,12 @@ try {
     })) throw Error('Scenery must remain centered and uncropped during motion');
     await publicPage.emulateMedia({ reducedMotion: 'reduce' });
     if (await publicPage.locator('.hero-art img').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on public entrance');
-    await publicPage.getByRole('tab', { name: 'Founder View' }).click();
-    await publicPage.locator('#view-founder:not([hidden])').waitFor();
-    const publicProjects = publicPage.locator('#view-founder #projects');
-    await publicProjects.getByText(/Private projects are not listed/).waitFor();
-    if (await publicProjects.locator('.row').count()) throw Error('Public founder preview leaks named projects');
-    await publicPage.screenshot({ path: outputDir + '/' + label + '-public-founder-preview.png', fullPage: true });
+    await publicPage.locator('[data-app-shell][data-shell-role="public"]').waitFor({ state: 'attached' });
+    const publicNav = publicPage.getByRole('navigation', { name: 'Public sections', exact: true });
+    await publicNav.getByRole('link', { name: 'Discover', exact: true }).waitFor();
+    if (await publicPage.locator('[data-user-nav], [data-app-shell-nav]').count() !== 1) throw Error('Duplicate public navigation: ' + label);
+    if (await publicPage.locator('[data-shell="private"], #view-founder, [data-private-messages]').count()) throw Error('Founder-only navigation or panels leaked into the public front door');
+    await publicPage.screenshot({ path: outputDir + '/' + label + '-public-shell.png', fullPage: true });
     await publicPage.close();
     const signedOut = await browser.newPage({ viewport });
     await signedOut.goto(origin + '/member/', { waitUntil: 'domcontentloaded' });
@@ -115,17 +121,23 @@ try {
     await signedOut.getByRole('heading', { name: 'Welcome to Founder Control Room' }).waitFor();
     await signedOut.getByRole('heading', { name: 'Your personal workspace' }).waitFor();
     await signedOut.locator('body[data-fcr-entry="welcome"]').waitFor();
-    await signedOut.waitForFunction(() => getComputedStyle(document.body).backgroundImage.includes('hero-peak.jpg'));
-    if (!await signedOut.evaluate(() => {
-      const style = getComputedStyle(document.body);
-      return style.backgroundSize.split(',').map(v => v.trim()).includes('contain') &&
-        style.backgroundRepeat.split(',').map(v => v.trim()).includes('no-repeat') &&
-        !style.backgroundSize.split(',').map(v => v.trim()).includes('cover');
-    })) throw Error('Welcome scenery must fit without crop or tiling');
+    await signedOut.waitForFunction(() => getComputedStyle(document.querySelector('.fcr-entry-vista')).backgroundImage.includes('hero-peak.jpg'));
+    await signedOut.getByRole('button', { name: 'Explore the view', exact: true }).click();
+    const vista = signedOut.getByRole('dialog', { name: 'Founder Control Room at sunrise' });
+    await vista.waitFor();
+    if (!await vista.locator('img').evaluate(async el => {
+      await el.decode();
+      return el.naturalWidth > 0 && getComputedStyle(el).objectFit === 'contain';
+    })) throw Error('Welcome panorama must show the original scene without cropping');
+    await vista.getByRole('button', { name: 'Back to sign-in' }).click();
+    await vista.waitFor({ state: 'hidden' });
     await signedOut.getByRole('link', { name: 'Explore Founder Control Room' }).waitFor();
     if (await signedOut.evaluate(() => document.documentElement.scrollWidth > document.documentElement.clientWidth)) throw Error('Welcome horizontal overflow: ' + label);
     await signedOut.emulateMedia({ reducedMotion: 'reduce' });
-    if (await signedOut.locator('.ambient').evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on welcome');
+    await signedOut.getByRole('button', { name: /scene motion/i }).waitFor({ state:'hidden' });
+    for (const layer of ['.fcr-horizon-reel', '.fcr-entry-landscape']) {
+      if (await signedOut.locator(layer).evaluate(el => getComputedStyle(el).animationName) !== 'none') throw Error('Reduced motion ignored on welcome: ' + layer);
+    }
     await signedOut.locator('#member-email').fill('member@example.com');
     await signedOut.getByRole('button', { name: 'Email me a sign-in link' }).click();
     await signedOut.getByRole('button', { name: 'Check your inbox' }).waitFor();

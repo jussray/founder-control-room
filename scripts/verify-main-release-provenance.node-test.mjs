@@ -464,7 +464,7 @@ test('deploy ratification boundary stays bound to the extended ratification veri
   const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
   assert.match(
     extension,
-    new RegExp(`const INCIDENT_TIP = '${TERMINAL_RATIFIED_MAIN_TIP}'`),
+    new RegExp(`const BASELINE_INCIDENT_TIP = '${TERMINAL_RATIFIED_MAIN_TIP}'`),
   );
 });
 
@@ -526,12 +526,13 @@ test('main provenance workflow observes every first-parent successor after histo
 test('main provenance workflow re-reads mutable main at the final decision boundary', () => {
   const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
   const verifier = workflow.indexOf('- name: Verify release provenance against live GitHub state');
-  const liveRead = workflow.indexOf('export CURRENT_MAIN_SHA="$(gh api', verifier);
+  const liveRead = workflow.indexOf('CURRENT_MAIN_SHA="$(fcr_provenance_get main-ref "repos/${GITHUB_REPOSITORY}/branches/main" --jq', verifier);
+  const exported = workflow.indexOf('export CURRENT_MAIN_SHA', liveRead);
   const classifier = workflow.indexOf('node scripts/verify-main-release-provenance.mjs', verifier);
 
   assert.ok(verifier >= 0, 'live provenance verifier step must exist');
   assert.ok(liveRead > verifier, 'verifier must re-read current main after successor observation');
-  assert.ok(classifier > liveRead, 'classifier must consume the final current-main read');
+  assert.ok(exported > liveRead && classifier > exported, 'classifier must consume the final current-main read');
 });
 
 test('main provenance workflow binds founder direct-main authority to trusted GitHub context', () => {
@@ -660,7 +661,10 @@ test('provenance workflow passes JSON file paths and never exports whole JSON pa
 
 test('visual-wonder historical recovery is exact, append-only, and non-authorizing', () => {
   const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
-  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, 'f12ac6025f534c65cabaf612d4ceaa284d796b0d');
+  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, '772e674f41371bc803fc17c42a2cbe6e25128fb3');
+  assert.match(extension, /const INCIDENT_TIP = 'f12ac6025f534c65cabaf612d4ceaa284d796b0d'/);
+  assert.match(extension, /equalList\(baselineCommits, baseline\.firstParentCommits/);
+  assert.match(extension, /equalList\(baselineFiles, baseline\.affectedFiles/);
   assert.match(extension, /const VISUAL_WONDER_INCIDENT_TIP = '9324ec906dd3294740983555c2a6071572e40cb1'/);
   assert.match(extension, /const BRIEF_IDENTITY_INCIDENT_TREE = '960fb385619c89acc1879547a76c6b70c1b8a877'/);
   assert.match(extension, /equalList\(briefIdentityCommits, \[INCIDENT_TIP\]/);
@@ -795,8 +799,9 @@ test('historical recovery rejects moved receipts, duplicate identities, and over
 
 test('obsolete main push avoids historical scan while current and manual runs remain enforced', () => {
   const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');
-  const start = workflow.indexOf('          initial_main_sha="$(gh api');
-  const end = workflow.indexOf('          gh api \\', start);
+  const provider = workflow.indexOf('- name: Read current main and reviewed first-parent successor chain');
+  const start = workflow.indexOf('          source scripts/main-release-provenance-provider-read.sh', provider);
+  const end = workflow.indexOf('          fcr_provenance_get target-pulls ', start);
   assert.ok(start >= 0 && end > start, 'provider preflight must be isolated before the historical scan');
   const preflight = workflow.slice(start, end);
   const dir = mkdtempSync(join(tmpdir(), 'provenance-preflight-'));
@@ -813,6 +818,7 @@ test('obsolete main push avoids historical scan while current and manual runs re
       const result = spawnSync('bash', ['-c',
         'set -euo pipefail\nfunction gh() { printf "%s\\n" "$OBSERVED_MAIN"; }\n' +
         preflight + '\nprintf "scan-started\\n"\n'], {
+        cwd: new URL('../', import.meta.url),
         encoding: 'utf8',
         env: { ...process.env, GITHUB_EVENT_NAME: event, GITHUB_REF: ref,
           GITHUB_REPOSITORY: 'jussray/founder-control-room', TARGET_SHA: SHA,

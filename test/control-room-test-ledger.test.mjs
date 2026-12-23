@@ -6,6 +6,8 @@ import {
   CheckSnapshotUnstableError,
   observeExactHeadChecks,
   fetchAllCheckRuns,
+  fetchExactHeadEvidence,
+  workflowStartupFailureChecks,
   githubJson,
   buildTestLedger,
   mapCheckState,
@@ -466,4 +468,213 @@ test('a successful replacement attempt must obtain a new stable observation', as
   assert.equal(result.runner.observerState, 'stable');
   assert.equal(result.checks[0].id, '2');
   assert.deepEqual(result.checkAttemptHistory.attempts.map(x => x.id), ['1', '2']);
+});
+
+test('jobless startup failure is not hidden by successful checks or a different workflow event', async () => {
+  const startup = {id: 1, workflow_id: 10, name: 'PR Continuity', event: 'pull_request_target',
+    path: '.github/workflows/pr-continuity.yml', head_branch: 'fix/proof', head_sha: SHA,
+    status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const green = {...startup, id: 2, event: 'pull_request', conclusion: 'success'};
+  const rows = await fetchExactHeadEvidence({repository: 'jussray/founder-control-room', sha: SHA,
+    token: 'synthetic', getJson: async url => url.pathname.endsWith('/check-runs')
+      ? {total_count: 1, check_runs: [check()]}
+      : {total_count: 2, workflow_runs: [startup, green]}});
+  const checks = selectLatestChecks(rows, SHA);
+  const failure = checks.find(row => row.evidenceKind === 'workflow-startup');
+  assert.equal(failure.state, 'failed');
+  assert.equal(failure.workflowRunId, '1');
+  assert.equal(failure.appId, null);
+  assert.equal(aggregateTestLedger(checks).counts.failed, 1);
+  assert.equal(selectCheckAttemptHistory(rows, SHA).length, 2, 'check ID and workflow run ID occupy different namespaces');
+  const ledger = buildTestLedger({repository: 'jussray/founder-control-room', sha: SHA, checks, observerState: 'stable'});
+  const lane = ledger.remediation.lanes.find(row => row.workflowRunId === '1');
+  assert.equal(lane.checkId, null);
+  assert.equal(lane.disposition, 'inspect-workflow-startup-and-job-existence');
+  assert.equal(ledger.runner.authoritativeForMerge, false);
+  for (const conclusion of ['skipped', 'cancelled', 'failure']) {
+    assert.equal(workflowStartupFailureChecks([startup, {...startup, id: 3, conclusion}], SHA, 'jussray/founder-control-room').length, 1);
+  }
+  assert.deepEqual(workflowStartupFailureChecks([startup, {...startup, id: 3, conclusion: 'success'}], SHA, 'jussray/founder-control-room'), []);
+  const pending = {...startup, run_attempt: 2, status: 'queued', conclusion: null};
+  assert.equal(mapCheckState(workflowStartupFailureChecks([pending], SHA, 'jussray/founder-control-room')[0]), 'queued');
+  assert.deepEqual(workflowStartupFailureChecks([{...startup, path: '.github/workflows/control-room-test-ledger.yml'}], SHA, 'jussray/founder-control-room'), []);
+});
+
+test('incomplete or wrong-head workflow enumeration invalidates current check evidence', async () => {
+  for (const workflowPayload of [
+    {total_count: 1, workflow_runs: []},
+    {total_count: 1, workflow_runs: [{id: 1, head_sha: 'b'.repeat(40)}]},
+  ]) {
+    await assert.rejects(fetchExactHeadEvidence({repository: 'jussray/founder-control-room', sha: SHA,
+      token: 'synthetic', getJson: async url => url.pathname.endsWith('/check-runs')
+        ? {total_count: 1, check_runs: [check()]} : workflowPayload}), /Incomplete, duplicate or mismatched/);
+  }
+});
+
+test('preserves startup failures on distinct branches of the same exact SHA', () => {
+  const first = {id: 1, workflow_id: 10, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/first', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const pending = {...first, id: 2, head_branch: 'fix/second', status: 'queued', conclusion: null, run_attempt: 2};
+  const checks = selectLatestChecks(workflowStartupFailureChecks([first, pending], SHA, 'jussray/founder-control-room'), SHA);
+  assert.equal(checks.length, 2);
+  assert.deepEqual(checks.map(row => row.state).sort(), ['failed', 'queued']);
+  assert.equal(aggregateTestLedger(checks).counts.failed, 1);
+  assert.equal(new Set(checks.map(row => row.name)).size, 2);
+});
+
+test('jobless startup failure retains history while a newer recovery is pending', () => {
+  const startup = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  for (const status of ['queued', 'in_progress']) {
+    for (const run_attempt of [1, 2]) {
+      const pending = {...startup, id: 11, status, conclusion: null, run_attempt};
+      for (const inputs of [[startup, pending], [pending, startup]]) {
+        const rows = workflowStartupFailureChecks(inputs, SHA, 'jussray/founder-control-room');
+        const current = selectLatestChecks(rows, SHA);
+        const history = selectCheckAttemptHistory(rows, SHA);
+        assert.equal(current.length, 1);
+        assert.equal(current[0].workflowRunId, '11');
+        assert.equal(current[0].state, status === 'queued' ? 'queued' : 'running');
+        assert.equal(history.length, 2);
+        assert.ok(history.some(row => row.workflowRunId === '10' && row.state === 'failed'));
+        assert.equal(history.find(row => row.workflowRunId === '11').workflowRunAttempt, run_attempt);
+      }
+    }
+  }
+});
+
+test('observer waits for jobless startup recovery before stabilizing', async () => {
+  const startup = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const pending = {...startup, id: 11, status: 'queued', conclusion: null};
+  const recovered = {...pending, status: 'completed', conclusion: 'success'};
+  let clock = 0, reads = 0;
+  const result = await observeExactHeadChecks({
+    GITHUB_REPOSITORY: 'jussray/founder-control-room', EXPECTED_HEAD_SHA: SHA,
+    GITHUB_TOKEN: 'fixture', CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100',
+    CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+  }, {
+    now: () => clock, sleepImpl: async ms => { clock += ms; },
+    readRequiredRule: async () => null, writeLedgerImpl: () => {},
+    fetchRuns: async () => [check(), ...workflowStartupFailureChecks([startup, ++reads <= 3 ? pending : recovered], SHA, 'jussray/founder-control-room')],
+  });
+  assert.ok(reads >= 5, 'must observe recovery and a stable successor snapshot');
+  assert.equal(result.runner.observerState, 'stable');
+  assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '10' && row.state === 'failed'));
+  assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '11' && row.state === 'queued'));
+});
+
+test('successful same-lane recovery cannot be undone by later non-startup outcomes', () => {
+  const repo = 'jussray/founder-control-room';
+  const startup = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const success = {...startup, id: 11, conclusion: 'success'};
+  for (const conclusion of ['cancelled', 'skipped', 'failure']) {
+    const later = {...startup, id: 12, conclusion};
+    for (const rows of [[startup, success, later], [later, success, startup]]) {
+      assert.deepEqual(workflowStartupFailureChecks(rows, SHA, repo), []);
+    }
+  }
+  assert.deepEqual(workflowStartupFailureChecks([startup, success, {...startup, id: 12}], SHA, repo).map(x => x.id), ['12']);
+  assert.deepEqual(workflowStartupFailureChecks([startup, success, {...startup, id: 12, status: 'queued', conclusion: null, run_attempt: 2}], SHA, repo).map(x => x.id), ['12']);
+  assert.deepEqual(workflowStartupFailureChecks([startup, {...success, head_branch: 'other'}], SHA, repo).map(x => x.id), ['10']);
+});
+
+test('startup recovery uses attempt chronology rather than original run ID', () => {
+  const repo = 'jussray/founder-control-room';
+  const at = minute => `2026-12-12T00:${String(minute).padStart(2, '0')}:00Z`;
+  const startup = {id: 11, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure',
+    run_attempt: 1, created_at: at(10), run_started_at: at(10), updated_at: at(11)};
+  const recovery = {...startup, id: 10, run_attempt: 2, created_at: at(1), run_started_at: at(20),
+    updated_at: at(21), conclusion: 'success'};
+  const later = {...startup, id: 12, created_at: at(30), run_started_at: at(30), updated_at: at(31),
+    conclusion: 'cancelled'};
+  for (const rows of [[startup, recovery, later], [later, recovery, startup]]) {
+    assert.deepEqual(workflowStartupFailureChecks(rows, SHA, repo), []);
+  }
+  const pending = {...recovery, status: 'queued', conclusion: null};
+  for (const rows of [[startup, pending], [pending, startup]]) {
+    const evidence = workflowStartupFailureChecks(rows, SHA, repo);
+    assert.equal(evidence.length, 2);
+    assert.equal(selectLatestChecks(evidence, SHA)[0].workflowRunId, '10');
+    assert.equal(selectLatestChecks(evidence, SHA)[0].state, 'queued');
+    assert.ok(selectCheckAttemptHistory(evidence, SHA).some(row => row.workflowRunId === '11' && row.state === 'failed'));
+  }
+  const early = {...recovery, run_started_at: at(5), updated_at: at(25)};
+  assert.deepEqual(workflowStartupFailureChecks([startup, early, later], SHA, repo).map(r => r.id), ['11']);
+  assert.deepEqual(workflowStartupFailureChecks([startup, recovery, {...later, conclusion: 'startup_failure'}], SHA, repo).map(r => r.id), ['12']);
+});
+
+test('first exact-head snapshot retains all recovered startup failures only in history', async () => {
+  const repository = 'jussray/founder-control-room';
+  const failed = {id: 10, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const laterFailure = {...failed, id: 11};
+  const recovered = {...failed, id: 12, conclusion: 'success'};
+  for (const workflow_runs of [[failed, laterFailure, recovered], [recovered, laterFailure, failed], [failed, laterFailure]]) {
+    const evidence = await fetchExactHeadEvidence({repository, sha: SHA, token: 'fixture',
+      getJson: async url => url.pathname.endsWith('/check-runs')
+        ? {total_count: 1, check_runs: [check()]}
+        : {total_count: workflow_runs.length, workflow_runs}});
+    const history = selectCheckAttemptHistory(evidence, SHA);
+    const checks = selectLatestChecks(evidence, SHA);
+    assert.deepEqual(history.filter(row => row.evidenceKind === 'workflow-startup').map(row => row.workflowRunId).sort(), ['10', '11']);
+    assert.deepEqual(checks.filter(row => row.evidenceKind === 'workflow-startup').map(row => row.workflowRunId),
+      workflow_runs.length === 2 ? ['11'] : []);
+    assert.equal(aggregateTestLedger(checks).counts.failed, workflow_runs.length === 2 ? 1 : 0);
+    const ledger = buildTestLedger({repository, sha: SHA, checks, checkAttempts: history, observerState: 'stable'});
+    assert.equal(ledger.remediation.lanes.filter(row => row.workflowRunId).length, workflow_runs.length === 2 ? 1 : 0);
+    assert.equal(ledger.checkAttemptHistory.attempts.filter(row => row.evidenceKind === 'workflow-startup').length, 2);
+  }
+});
+
+test('observer retains startup failure when a same-run retry is cancelled without jobs', async () => {
+  const repository = 'jussray/founder-control-room';
+  const failed = {id: 11, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  for (const conclusion of ['cancelled', 'skipped', 'failure', 'success']) {
+    let clock = 0, reads = 0;
+    const result = await observeExactHeadChecks({
+      GITHUB_REPOSITORY: repository, EXPECTED_HEAD_SHA: SHA, GITHUB_TOKEN: 'fixture',
+      CONTROL_ROOM_LEDGER_TIMEOUT_MS: '100', CONTROL_ROOM_LEDGER_POLL_MS: '10', CONTROL_ROOM_LEDGER_MINIMUM_MS: '0',
+    }, {
+      now: () => clock, sleepImpl: async ms => { clock += ms; },
+      readRequiredRule: async () => null, writeLedgerImpl: () => {},
+      fetchRuns: args => {
+        const current = ++reads === 1 ? failed : reads === 2
+          ? {...failed, run_attempt: 2, status: 'queued', conclusion: null}
+          : {...failed, run_attempt: 2, conclusion};
+        return fetchExactHeadEvidence({...args, getJson: async url => url.pathname.endsWith('/check-runs')
+          ? {total_count: 1, check_runs: [check()]}
+          : {total_count: 1, workflow_runs: [current]}});
+      },
+    });
+    assert.equal(result.runner.observerState, 'stable');
+    assert.ok(reads >= 4);
+    const failure = result.checks.find(row => row.evidenceKind === 'workflow-startup');
+    assert.equal(failure?.conclusion, conclusion === 'success' ? undefined : 'startup_failure');
+    assert.equal(result.aggregate.counts.failed, conclusion === 'success' ? 0 : 1);
+    assert.ok(result.checkAttemptHistory.attempts.some(row => row.workflowRunId === '11' && row.workflowRunAttempt === 1 && row.state === 'failed'));
+    assert.equal(result.runner.authoritativeForMerge, false);
+  }
+});
+
+test('recovery boundary survives subsequent replacement of successful retry', async () => {
+  const repository = 'jussray/founder-control-room';
+  const failed = {id: 11, workflow_id: 42, name: 'PR Continuity', event: 'pull_request_target',
+    head_branch: 'fix/proof', head_sha: SHA, status: 'completed', conclusion: 'startup_failure', run_attempt: 1};
+  const workflowAttemptHistory = new Map();
+  const snapshot = current => fetchExactHeadEvidence({repository, sha: SHA, token: 'fixture',
+    workflowAttemptHistory, getJson: async url => url.pathname.endsWith('/check-runs')
+      ? {total_count: 1, check_runs: [check()]}
+      : {total_count: 1, workflow_runs: [current]}});
+  await snapshot(failed);
+  await assert.rejects(snapshot({...failed, conclusion: 'success'}), /terminal workflow attempt changed/);
+  for (const current of [{...failed, run_attempt: 2, conclusion: 'success'},
+    {...failed, run_attempt: 3, conclusion: 'cancelled'}]) {
+    const rows = await snapshot(current);
+    assert.equal(selectLatestChecks(rows, SHA).filter(row => row.evidenceKind === 'workflow-startup').length, 0);
+    assert.ok(selectCheckAttemptHistory(rows, SHA).some(row => row.workflowRunId === '11' && row.workflowRunAttempt === 1 && row.state === 'failed'));
+  }
 });

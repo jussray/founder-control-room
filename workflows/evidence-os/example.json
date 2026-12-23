@@ -1,0 +1,24 @@
+{
+  "requests": [
+    {
+      "origin": "current-user",
+      "text": "skipped CI checks"
+    }
+  ],
+  "evidence": {
+    "target": {
+      "repo": "jussray/founder-control-room",
+      "sha": "f4d98439ce7146d42699ffd4f19ec0593041c3f1",
+      "notBefore": "2026-12-19T02:00:00Z"
+    },
+    "gates": [
+      {
+        "stage": "ci",
+        "environment": "pr",
+        "id": "example-required-check"
+      }
+    ],
+    "receipts": [],
+    "asOf": "2026-12-19T02:50:00Z"
+  }
+}

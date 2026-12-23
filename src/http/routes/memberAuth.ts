@@ -234,6 +234,50 @@ memberAuthRouter.post('/magic-link', rateLimitMagicLink, async (req, res) => {
   return respondSuccess(res, { message: GENERIC }, 202);
 });
 
+// Chief email-code parity: code login never enrolls (shouldCreateUser:false);
+// the existing magic-link route remains the member account-creation path.
+memberAuthRouter.post('/request-code', rateLimitMagicLink, async (req, res) => {
+  const email = emailFrom(req.body?.email);
+  if (!validMemberEmail(email)) return respondError(res, 400, 'BAD_REQUEST', 'A valid email is required.');
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    if (!(await isFounder(email))) {
+      await supabaseAuth.auth.signInWithOtp({
+        email, options: {
+          emailRedirectTo: MEMBER_CALLBACK_ORIGIN + '/auth/member/callback',
+          shouldCreateUser: false,
+        },
+      });
+    }
+  } catch { /* Generic response prevents account/founder enumeration. */ }
+  return respondSuccess(res, { message: 'If this address has an account, a sign-in code may arrive.' }, 202);
+});
+
+memberAuthRouter.post('/verify-code', sessionThrottle, async (req, res) => {
+  const email = emailFrom(req.body?.email);
+  const code = typeof req.body?.code === 'string' ? req.body.code.trim() : '';
+  res.setHeader('Cache-Control', 'no-store');
+  if (!validMemberEmail(email) || !/^\d{6,10}$/.test(code)) {
+    return respondError(res, 400, 'BAD_REQUEST', 'Email and sign-in code are required.');
+  }
+  try {
+    const { data, error } = await createSupabaseAuthClient().auth.verifyOtp({
+      email, token: code, type: 'email',
+    });
+    const identity = verifiedIdentity(data.user);
+    if (error || !data.session || !identity || identity.email !== email) {
+      return respondError(res, 401, 'UNAUTHENTICATED', 'Sign-in code invalid or expired.');
+    }
+    if (await isFounder(identity.email)) {
+      return respondError(res, 403, 'FORBIDDEN', 'Use founder sign-in for this account.');
+    }
+    await establishMemberSession(req, res, identity);
+    return respondSuccess(res, { member: identity }, 201);
+  } catch {
+    return respondError(res, 503, 'SESSION_UNAVAILABLE', 'Member session unavailable.');
+  }
+});
+
 memberAuthRouter.get('/callback.js', onboardingContentSecurityPolicy, (_req, res) => {
   res.setHeader('Cache-Control', 'no-store');
   return res.type('text/javascript').send(callbackJs);
