@@ -177,6 +177,7 @@ describe('SignalLoop FCR review inbox ingress', () => {
     const response = await request(app(createSignalLoopHandoffIngressHandler(handlerOptions({ store }))))
       .post('/ingest').set('Authorization', 'Bearer ' + TOKEN).send(handoff({ channel: 'bluesky', text: tooLong }));
     expect(response.status).toBe(422);
+    expect(response.body.issues).toContain('text exceeds the configured bluesky limit of 300 characters');
     expect(store).not.toHaveBeenCalled();
   });
 

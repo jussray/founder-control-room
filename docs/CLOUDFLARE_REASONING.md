@@ -422,6 +422,12 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
 
+## Whop commerce webhook secret boundary
+
+The FCR Whop money path follows the same Cloudflare authority rule as other provider-held runtime credentials: `FCR_WHOP_WEBHOOK_SECRET` is named as a feature-gated secret in `wrangler.worker.toml [secrets].optional`, but its value must remain only in the surviving Founder Control Room Worker secret store. It must be installed before Whop activation, and moving it into `[secrets].required` (so canonical deploy fails closed on its absence) belongs to the separate activation change; repository source, CI, PR text, and documentation must never contain the `ws_...` value.
+
+The source-mounted endpoint is `POST /webhooks/whop/fcr/payments-succeeded`. Its presence in source proves only that the Worker candidate can accept and verify Whop Standard Webhooks when correctly configured. It does not prove provider webhook registration, secret installation, production migration, signed delivery, checkout completion, or collected revenue. A missing or unobserved provider binding leaves activation BLOCKED/UNKNOWN rather than authorizing a fallback or secret copy through GitHub Actions.
+
 ## Founder Proof Audit and public information routes — source candidate
 
 The October 29, 2026 branch records the historical Shopify offer at $99 USD, SKU `FCR-PROOF-AUDIT-99`. Both slash variants of `/products/founder-proof-audit` belong to Pages ASSETS, along with the extensionless information paths `/about`, `/services`, `/faq`, `/support`, and `/delivery` after `.html` normalization. The inquiry-only page does not enable checkout or assert current offer availability, verified payment or delivery. The earlier wrong-store Shopify redirect observation remains historical; current provider and browser readback, exact-head checks and separate authorized deployment/theme activation remain required. Existing API routing and founder authentication are unchanged.
@@ -452,7 +458,23 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 
 FCR deployment proof uses a dedicated optional read-only Worker credential; it never uses the Git Builds audit credential or a deployment write token. Read access must include the production custom domain, the Worker deployment list and the active version detail. A provider denial or an untagged version remains unverified and cannot clear Gate 0.
 
+### SignalLoop review handoff
 
-## SignalLoop ingress secret boundary
+The SignalLoop review receiver uses a dedicated optional Worker secret, not a plaintext variable or a generic MCP credential. The checked-in registry is not evidence that either runtime has the binding or that the handoff is deployed.
 
-`SIGNAL_LOOP_FCR_INGRESS_TOKEN` is an optional server-held secret for the FCR review-only SignalLoop intake. It belongs in the Worker secret registry, never in `[vars]`, and must not be reused as `FOUNDER_SIGNAL_ENGINE_MCP_TOKEN`. The Cloudflare Worker entry point passes this optional binding explicitly into the Express route; it is not read from `process.env`. When absent, the route returns a closed configuration response and the SignalLoop UI does not expose its handoff action. The ingress stores only an unassigned `DRAFT`; it does not grant Buffer, scheduling, publishing, merge, or deployment authority. A source declaration is not proof of a deployed secret or live request/receipt.
+
+### Production Supabase connection preflight
+
+The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
+
+
+## Deploy failure receipt execution (December 17 candidate)
+
+The rollback receipt parser is tested by running the embedded writer with a failed migration and skipped downstream jobs. The expected head and per-job results remain evidence only; a generated receipt is not a provider action or rollback proof.
+
+
+## December 20, 2026 — Worker GitHub provider credential boundary
+
+The Worker repository-provider adapter requires the complete `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` pair for GitHub App authentication. `GITHUB_TOKEN` is a local/development fallback only; it is not a production Worker substitute. The Worker startup contract intentionally does not make these demand-driven provider credentials boot requirements, so a successful Worker boot does not establish GitHub repository-provider readiness. GitHub Actions secrets and Cloudflare Worker runtime bindings are separate credential planes and must be reconciled independently.
+
+A read-only Cloudflare binding-name/type observation on December 20, 2026 found `GITHUB_APP_ID` and did not find `GITHUB_PRIVATE_KEY` or `GITHUB_TOKEN`. No secret values were read. This establishes an incomplete observed binding set, not a request-level authentication failure or exact deployed-source identity. Do not rotate, copy, or infer credentials from GitHub Actions. Resolve the missing private-key binding only through the authorized Cloudflare secret-management path, then verify provider acceptance and exact Worker version identity independently.

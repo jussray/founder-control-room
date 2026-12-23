@@ -9,7 +9,7 @@
 **Log egress:** use fixed uppercase event codes rather than untrusted exception messages, user IDs, credentials, raw response bodies or payloads at logger sinks. `scripts/verify-sauce-guard-egress.mjs` rejects newly added dynamic logs in CI. This changed-line scanner does not certify all inherited logs or replace Sauce Guard publication approval; do not bypass either gate to turn CI green.
 
 
-Every AI agent working in this repository must read and apply [`docs/FOUNDER_INTELLIGENCE_CONSTITUTION.md`](docs/FOUNDER_INTELLIGENCE_CONSTITUTION.md) before material planning, implementation, review, automation, publishing, deployment, migration, or cross-repository coordination.
+Every AI agent working in this repository must read and apply [`docs/FOUNDER_INTELLIGENCE_CONSTITUTION.md`](docs/FOUNDER_INTELLIGENCE_CONSTITUTION.md) and [`docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md`](docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md), plus the portable [`agent-authority-boundary` skill](skills/juss-authored/authority-boundary/SKILL.md), before material planning, implementation, review, automation, publishing, deployment, migration, or cross-repository coordination.
 
 For portfolio or cross-repository work, also read [`config/founder-intelligence.inheritance.json`](config/founder-intelligence.inheritance.json) and [`docs/FCR_SINGLE_OS_COHESION_AUDIT.md`](docs/FCR_SINGLE_OS_COHESION_AUDIT.md). The registry records which active repositories fully load this constitution, which are only partially linked, and the exact focused repair still needed. The cohesion audit enforces Founder Control Room as the single founder operating system: internal subsystems and future add-ons must extend the shared founder-intent, authority, evidence, outcome, and next-gate loop rather than creating a competing operating system. Registry and cohesion classifications are instruction evidence only, not runtime or outcome proof.
 
@@ -240,6 +240,10 @@ ULTRATHINK
 A failed pass narrows, changes, or stops the work. No mode grants merge, deployment, publication, spending, provider mutation, credential, migration, destructive-write, or founder authority. Founder Control Room remains the single operating system; ULTRATHINK, Red Team, Lindy, L99, and OODA are coordinated internal reasoning/execution disciplines serving the same founder intent, not separate operating systems.
 
 This entrypoint supplements `AGENTS.md`, `GLOBAL_AI.md`, Juss Founder OS, Founder Merge Authority, and repository-local skills. It never weakens privacy, safety, approval, rollback, evidence, or non-deletion rules.
+
+## Portfolio bottleneck routing
+
+An explicit `/portfolio-bottleneck-finder` request routes through the canonical [Portfolio Bottleneck Finder](skills/portfolio-bottleneck-finder/SKILL.md). Use it for evidence-first cross-repository constraint discovery, skipped-check accounting, symptom-versus-root separation, leverage ranking, and smallest-safe remediation. Registry membership is routing evidence only: it does not prove that a child repository loaded the skill or authorize code, merge, deploy, provider, credential, publication, spending, outreach, deletion, or production-data mutation. Any selected repair continues through the existing repository-local authority and proof gates.
 
 ## Keyword continuation routing
 

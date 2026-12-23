@@ -50,6 +50,7 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
 
   for (const run of Array.isArray(checkRuns) ? checkRuns : []) {
     if (!run || normalizeSha(run.head_sha) !== exactSha) continue;
+    if (run._workflowHistoryOnly === true && Number.isSafeInteger(run._workflowRunAttempt)) continue;
     if (observerCheckName && clean(run.name) === observerCheckName) continue;
     if (!clean(run.name)) continue;
 
@@ -64,7 +65,9 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
     const newer = currentId !== null && candidateId !== null
       ? candidateId > currentId || (candidateId === currentId && candidateTime >= currentTime)
       : candidateTime >= currentTime;
-    if (!current || newer) selected.set(key, run);
+    const workflowAttempts = current && Number.isSafeInteger(run._workflowRunAttempt) &&
+      Number.isSafeInteger(current._workflowRunAttempt) && currentId !== null && candidateId !== null;
+    if (!current || (workflowAttempts ? compareWorkflowAttempts(run, current) >= 0 : newer)) selected.set(key, run);
   }
 
   return [...selected.values()]
@@ -81,6 +84,9 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
       completedAt: clean(run.completed_at) || null,
       detailsUrl: clean(run.details_url) || clean(run.html_url) || null,
       externalId: clean(run.external_id) || null,
+      ...(Number.isSafeInteger(run._workflowRunAttempt) ? {
+        evidenceKind: 'workflow-startup', workflowRunId: String(run.id), workflowRunAttempt: run._workflowRunAttempt,
+      } : {}),
     }))
     .sort((left, right) => left.name.localeCompare(right.name) || left.app.localeCompare(right.app));
 }
@@ -89,6 +95,11 @@ export function selectLatestChecks(checkRuns, expectedSha, observerCheckName = '
  * Preserve every provider-visible attempt for this exact commit by check-run ID.
  * A later green retry never erases an earlier red/skipped receipt.
  */
+function attemptIdentity(row) {
+  return row.evidenceKind === 'workflow-startup'
+    ? `workflow:${row.workflowRunId}:${row.workflowRunAttempt}` : `check:${row.id}`;
+}
+
 export function selectCheckAttemptHistory(checkRuns, expectedSha, observerCheckName = '') {
   const exactSha = normalizeSha(expectedSha);
   const attempts = new Map();
@@ -97,10 +108,11 @@ export function selectCheckAttemptHistory(checkRuns, expectedSha, observerCheckN
       || (observerCheckName && clean(run.name) === observerCheckName)) continue;
     const id = String(run.id ?? '');
     if (!/^\d+$/.test(id)) throw new Error('Check attempt missing provider ID.');
-    if (attempts.has(id)) throw new Error('Duplicate check attempt ID; refusing incomplete evidence.');
-    const normalized = selectLatestChecks([run], exactSha)[0];
+    const normalized = selectLatestChecks([{...run, _workflowHistoryOnly: false}], exactSha)[0];
     if (!normalized) throw new Error('Provider check attempt could not be normalized.');
-    attempts.set(id, normalized);
+    const identity = attemptIdentity(normalized);
+    if (attempts.has(identity)) throw new Error('Duplicate check attempt ID; refusing incomplete evidence.');
+    attempts.set(identity, normalized);
   }
   return [...attempts.values()].sort((a, b) => {
     const diff = timestamp(a.startedAt ?? a.completedAt) - timestamp(b.startedAt ?? b.completedAt);
@@ -149,7 +161,10 @@ export function buildRemediationPlan(checks, observerState, snapshotComplete) {
   const lanes = checks.filter(check => check.state !== 'passed').map(check => ({
     app: check.app,
     name: check.name,
-    checkId: check.id,
+    checkId: check.evidenceKind === 'workflow-startup' ? null : check.id,
+    ...(check.evidenceKind === 'workflow-startup' ? {
+      workflowRunId: check.workflowRunId, workflowRunAttempt: check.workflowRunAttempt,
+    } : {}),
     headSha: check.headSha,
     conclusion: check.conclusion,
     disposition: check.state === 'skipped' ? 'inspect-skip-condition-and-requiredness'
@@ -194,11 +209,13 @@ export function buildTestLedger({runtimeState = null,
     ...(runtimeState ? { runtimeState } : {}),
     source: {
       provider: 'github-check-runs',
+      additionalProvider: 'github-workflow-runs',
       exactRef: 'commit-sha',
       dedupe: 'latest-by-app-and-name',
       includesAllDiscoveredChecks: snapshotComplete,
       excludesObserverCheck: true,
       attemptHistory: 'all-observed-exact-head-provider-check-ids',
+      workflowRunHistory: 'observed-startup-failures-and-pending-retries',
       priorCommitHistoryIncluded: false,
       providerRetentionMayLimitHistory: true,
     },
@@ -335,8 +352,142 @@ function writeLedger(outputPath, ledger) {
   fs.writeFileSync(outputPath, `${JSON.stringify(ledger, null, 2)}\n`, 'utf8');
 }
 
+// Workflow startup failures may have no job or check-run record. Preserve the
+// failed startup by workflow identity and event until that same lane succeeds.
+// Workflow IDs identify the original run, not the execution of a rerun.
+function compareWorkflowAttempts(left, right) {
+  const leftId = BigInt(left.id);
+  const rightId = BigInt(right.id);
+  if (leftId === rightId) {
+    const attempt = (left.run_attempt ?? left._workflowRunAttempt ?? 1) - (right.run_attempt ?? right._workflowRunAttempt ?? 1);
+    if (attempt) return attempt;
+  }
+  const leftTime = timestamp(left.run_started_at ?? left.started_at ?? left.created_at);
+  const rightTime = timestamp(right.run_started_at ?? right.started_at ?? right.created_at);
+  if (leftTime && rightTime && leftTime !== rightTime) return leftTime - rightTime;
+  return leftId > rightId ? 1 : leftId < rightId ? -1 : 0;
+}
+
+export function workflowStartupFailureChecks(runs, sha, repository, {includeHistory = false} = {}) {
+  const historicalFailures = [];
+  const latest = new Map();
+  const latestStartupFailure = new Map();
+  const latestSuccess = new Map();
+  for (const run of runs) {
+    if (run?.head_sha !== sha) continue;
+    if (String(run.path ?? '').split('@')[0] === '.github/workflows/control-room-test-ledger.yml') continue;
+    if (!/^\d+$/.test(String(run.id ?? '')) || !/^\d+$/.test(String(run.workflow_id ?? '')) ||
+        !run.event || !run.name || !run.head_branch) {
+      throw new Error('Invalid exact-head workflow-run identity.');
+    }
+    const key = JSON.stringify([String(run.workflow_id), run.event, run.head_branch]);
+    const old = latest.get(key);
+    if (!old || compareWorkflowAttempts(run, old) > 0) latest.set(key, run);
+    const oldSuccess = latestSuccess.get(key);
+    if (run.status === 'completed' && run.conclusion === 'success' &&
+        (!oldSuccess || compareWorkflowAttempts(run, oldSuccess) > 0)) {
+      latestSuccess.set(key, run);
+    }
+    if (includeHistory && run.status === 'completed' && run.conclusion === 'startup_failure') historicalFailures.push(run);
+    const oldFailure = latestStartupFailure.get(key);
+    if (run.status === 'completed' && run.conclusion === 'startup_failure' &&
+        (!oldFailure || compareWorkflowAttempts(run, oldFailure) > 0)) {
+      latestStartupFailure.set(key, run);
+    }
+  }
+  const current = [...latest].flatMap(([key, newest]) => {
+    if (newest.status === 'completed' && newest.conclusion === 'success') return [];
+    // GitHub may return only the newer state of the same run ID on a rerun.
+    // A rerun pending before its first job must not vanish from the ledger.
+    const lastFailure = latestStartupFailure.get(key);
+    const recovery = latestSuccess.get(key);
+    const failure = lastFailure && (!recovery || compareWorkflowAttempts(lastFailure, recovery) >= 0)
+      ? lastFailure : undefined;
+    const pendingRecovery = ['queued', 'running'].includes(mapCheckState(newest)) &&
+      (failure || (Number.isSafeInteger(newest.run_attempt) && newest.run_attempt > 1));
+    // Preserve the failed attempt as history, while the newer pending run
+    // occupies the current lane and prevents premature terminal observation.
+    const selected = failure ? [failure] : [];
+    if (pendingRecovery) selected.push(newest);
+    return selected;
+  });
+  // Preserve provider-visible failures without reintroducing resolved lanes into current checks.
+  const currentSet = new Set(current);
+  return [...current, ...historicalFailures.filter(run => !currentSet.has(run))].map(run => ({
+      ...(currentSet.has(run) ? {} : {_workflowHistoryOnly: true}),
+      id: String(run.id),
+      name: `Workflow startup: ${run.name} (${run.event}, workflow ${run.workflow_id}, branch ${JSON.stringify(run.head_branch)})`,
+      app: {slug: 'github-actions-workflow'},
+      _workflowRunAttempt: Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 ? run.run_attempt : 1,
+      head_sha: sha,
+      status: run.status,
+      conclusion: run.conclusion ?? null,
+      started_at: run.run_started_at ?? run.created_at,
+      completed_at: run.updated_at,
+      details_url: `https://github.com/${repository}/actions/runs/${run.id}`,
+    }));
+}
+
+// Retain terminal startup and recovery evidence when the provider replaces a
+// run ID with a later attempt. Never retain obsolete pending rows as current.
+function reconcileWorkflowAttempts(workflows, history, sha) {
+  const attemptKey = run => `${run.id}:${Number.isSafeInteger(run.run_attempt) && run.run_attempt > 0 ? run.run_attempt : 1}`;
+  const rows = new Map(history);
+  for (const run of workflows) {
+    const key = attemptKey(run);
+    const prior = rows.get(key);
+    if (prior && (run.head_sha !== prior.head_sha || run.workflow_id !== prior.workflow_id ||
+        run.event !== prior.event || run.head_branch !== prior.head_branch ||
+        run.status !== prior.status || run.conclusion !== prior.conclusion)) {
+      throw new CheckSnapshotUnstableError('Previously observed terminal workflow attempt changed.');
+    }
+    rows.set(key, run);
+  }
+  const evidence = [...rows.values()];
+  if (evidence.some(run => run.head_sha !== sha)) {
+    throw new CheckSnapshotUnstableError('Workflow attempt history has mismatched head.');
+  }
+  for (const [key, run] of rows) {
+    if (run.status === 'completed' && ['startup_failure', 'success'].includes(run.conclusion)) history.set(key, run);
+  }
+  return evidence;
+}
+
+export async function fetchExactHeadEvidence({repository, sha, token, getJson = githubJson, sleepImpl = sleep, workflowAttemptHistory = new Map()}) {
+  const [owner, repo] = repository.split('/');
+  const [checks, workflows] = await Promise.all([
+    fetchAllCheckRuns({repository, sha, token, getJson, sleepImpl}),
+    (async () => {
+      const runs = [];
+      let total = null;
+      for (let page = 1; page <= 10; page += 1) {
+        const url = new URL(`https://api.github.com/repos/${owner}/${repo}/actions/runs`);
+        url.searchParams.set('head_sha', sha);
+        url.searchParams.set('per_page', '100');
+        url.searchParams.set('page', String(page));
+        const payload = await getJson(url, token);
+        if (!Array.isArray(payload?.workflow_runs) || !Number.isSafeInteger(payload.total_count) ||
+            payload.total_count < 0 || (total !== null && total !== payload.total_count)) {
+          throw new CheckSnapshotUnstableError('Incomplete or moving exact-head workflow-run snapshot.');
+        }
+        total = payload.total_count;
+        runs.push(...payload.workflow_runs);
+        if (payload.workflow_runs.length < 100) break;
+      }
+      const ids = runs.map(run => String(run?.id ?? ''));
+      if (runs.length !== total || ids.some(id => !/^\d+$/.test(id)) ||
+          new Set(ids).size !== ids.length || runs.some(run => run.head_sha !== sha)) {
+        throw new CheckSnapshotUnstableError('Incomplete, duplicate or mismatched exact-head workflow-run snapshot.');
+      }
+      return runs;
+    })(),
+  ]);
+  const reconciled = reconcileWorkflowAttempts(workflows, workflowAttemptHistory, sha);
+  return [...checks, ...workflowStartupFailureChecks(reconciled, sha, repository, {includeHistory: true})];
+}
+
 export async function observeExactHeadChecks(env = process.env, {
-  now = Date.now, sleepImpl = sleep, fetchRuns = fetchAllCheckRuns, writeLedgerImpl = writeLedger,
+  now = Date.now, sleepImpl = sleep, fetchRuns = fetchExactHeadEvidence, writeLedgerImpl = writeLedger,
   readRequiredRule = readFcrRequiredRuleset,
 } = {}) {
   const repository = clean(env.GITHUB_REPOSITORY);
@@ -376,23 +527,26 @@ export async function observeExactHeadChecks(env = process.env, {
   let previousFingerprint = '';
   let checks = [];
   const observedAttempts = new Map();
+  let workflowAttemptHistory = new Map();
   let reachedStableTerminal = false;
   let snapshotComplete = false;
 
   while (now() - startedAt < timeoutMs) {
     try {
-      const runs = await fetchRuns({repository, sha, token});
+      const nextWorkflowAttemptHistory = new Map(workflowAttemptHistory);
+      const runs = await fetchRuns({repository, sha, token, workflowAttemptHistory: nextWorkflowAttemptHistory});
       if (!Array.isArray(runs)) throw new Error('CONTROL_ROOM_CHECK_SNAPSHOT_INVALID');
       const nextChecks = selectLatestChecks(runs, sha, observerCheckName);
       const attempts = selectCheckAttemptHistory(runs, sha, observerCheckName);
       // Validate the entire poll before modifying historical attempt evidence.
       for (const attempt of attempts) {
-        const previous = observedAttempts.get(attempt.id);
+        const previous = observedAttempts.get(attemptIdentity(attempt));
         if (previous && (previous.name !== attempt.name || previous.app !== attempt.app || previous.headSha !== attempt.headSha)) {
           throw new Error('Provider check attempt identity changed between observations.');
         }
       }
-      for (const attempt of attempts) observedAttempts.set(attempt.id, attempt);
+      for (const attempt of attempts) observedAttempts.set(attemptIdentity(attempt), attempt);
+      workflowAttemptHistory = nextWorkflowAttemptHistory;
       checks = nextChecks;
     } catch (error) {
       // Invalid polls are never current evidence. Retain history separately.

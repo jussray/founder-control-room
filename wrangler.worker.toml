@@ -114,10 +114,13 @@ N8N_FOUNDER_CONTENT_EXPECTED_RUNTIME_VERSION = "2.32.6"
 # mutation when any provider-held binding is missing. Values are never read.
 #
 # Founder Path B ruling (2026-10-30): the deploy gate requires only the
-# boot/deploy-essential names below — every one is already installed on the
-# production Worker, and the Worker's startup bindings
-# (src/worker/handler.ts REQUIRED_STRING_BINDINGS) are fully satisfied by
-# these secrets plus the [vars] above. The feature names under
+# boot/deploy-essential names below. This registry is a deploy-preflight
+# contract, not proof that demand-driven provider features are provisioned.
+# Core startup bindings (src/worker/handler.ts REQUIRED_STRING_BINDINGS) are
+# separate from GitHub repository-provider authentication, which requires the
+# complete GITHUB_APP_ID + GITHUB_PRIVATE_KEY pair or a local-only GITHUB_TOKEN
+# fallback. See docs/SECRETS.md for the credential-plane and live-evidence rules.
+# The feature names under
 # Comment-only optional feature names are NOT a Wrangler secrets key; they must be
 # installed on the Worker before its named feature is activated, and the
 # feature stays dark until then. The project parsers recover these comments for safety checks.
@@ -164,6 +167,7 @@ required = [
 #   # Dedicated read-only project grant for SolContinuity.
 #   "FCR_SOLCONTINUITY_READ_TOKEN",
 #   "FCR_SHOPIFY_WEBHOOK_SECRET",
+#   "FCR_WHOP_WEBHOOK_SECRET",
 #   "FCR_COMMERCE_HASH_SALT",
 #   "JUSSPAY_RECEIPT_INGEST_KEY",
 #   "FCR_CLOUDFLARE_MCP_READ_TOKEN",

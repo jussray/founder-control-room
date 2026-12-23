@@ -26,7 +26,7 @@
     "deploy": "node scripts/assert-production-deploy-authority.mjs && wrangler deploy --config wrangler.worker.toml",
     "lint": "eslint 'src/**/*.ts'",
     "lint:design-os": "eslint 'src/design-os/**/*.ts' 'src/http/routes/designOs.ts' 'src/http/routes/designOs.test.ts' --max-warnings 0",
-    "test": "node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs && npm run verify:founder-ip-protection && vitest run",
+    "test": "node --test workflows/evidence-os/*.test.mjs && node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs tests/fcr-member-messages-intent.test.mjs tests/fcr-help-assistant.test.mjs && npm run verify:founder-ip-protection && vitest run",
     "test:e2e": "npm run build && npm run test:e2e:prepared",
     "setup:test-browser": "playwright install chromium",
     "verify:operator-continuation-auth": "node --import tsx e2e/operator-continuation-auth-proof.mjs && node --import tsx e2e/operator-continuation-founder-preview.mjs",
@@ -37,7 +37,7 @@
     "verify:capability-contract": "node scripts/verify-capability-contract.mjs",
     "verify:mcp": "node scripts/verify-mcp-config.mjs && node scripts/verify-remote-read-mcp-config.mjs && node scripts/verify-served-mcp-contract.mjs && node scripts/verify-cloudflare-mcp-read-contract.mjs && node --check scripts/probe-cloudflare-api-mcp.mjs && node scripts/verify-fcr-public-plugin.mjs && node --experimental-strip-types --test tests/publicTenantAccess.node.test.mjs && node --test tests/worker-binding-types.test.mjs && node --test tests/wrangler-secret-registry.test.mjs && node --test tests/worker-feature-binding-owners.test.mjs",
     "verify:served-mcp": "node scripts/verify-served-mcp-contract.mjs",
-    "verify:terminal-contract": "node --test test/extract-single-inline-script.test.mjs && node scripts/verify-guarded-terminal-contract.mjs",
+    "verify:terminal-contract": "node --test test/extract-single-inline-script.test.mjs scripts/local-workspace-remote.test.mjs && node scripts/verify-guarded-terminal-contract.mjs",
     "verify:juss-flow": "node scripts/verify-juss-flow-launch-loop.mjs",
     "verify:juss-os-registry": "vitest run src/founder-os-lab/__tests__/engine.test.ts src/founder-os-lab/__tests__/providerEvidence.review.test.ts src/founder-os-lab/__tests__/projectAdapters.direct-input.test.ts src/founder-os-lab/__tests__/projectAdapters.test.ts src/founder-os-lab/__tests__/registry.test.ts src/founder-os-lab/__tests__/v10Contracts.test.ts src/lib/__tests__/fcrSkillRouter.test.ts src/http/routes/__tests__/founderOsSkills.integration.test.ts src/http/routes/__tests__/founderOsSkills.evidence.integration.test.ts src/http/routes/__tests__/founderOsSkills.cloudflare.integration.test.ts src/http/routes/__tests__/founderOsSkills.project.integration.test.ts src/http/__tests__/server.integration.test.ts",
     "verify:v10-capability-kernel": "vitest run src/founder-os-lab/__tests__/capabilityKernel.test.ts src/founder-os-lab/__tests__/approvalBinding.test.ts src/founder-os-lab/__tests__/v10Contracts.test.ts src/http/middleware/__tests__/v10PrivilegedApprovalBinding.test.ts src/lib/__tests__/n8nConveyor.test.ts src/lib/__tests__/n8nConveyorRuntime.test.ts src/lib/__tests__/n8nWorkflowArtifact.test.ts src/lib/__tests__/productionMigrationLedger.contract.test.ts src/lib/__tests__/v10SupabaseGovernance.contract.test.ts src/worker/__tests__/cf-entry.test.ts src/founder-os-lab/__tests__/engine.test.ts src/founder-os-lab/__tests__/providerEvidence.review.test.ts src/founder-os-lab/__tests__/projectAdapters.direct-input.test.ts src/founder-os-lab/__tests__/projectAdapters.test.ts src/founder-os-lab/__tests__/registry.test.ts src/lib/__tests__/fcrSkillRouter.test.ts src/http/routes/__tests__/founderOsSkills.integration.test.ts src/http/routes/__tests__/founderOsSkills.evidence.integration.test.ts src/http/routes/__tests__/founderOsSkills.cloudflare.integration.test.ts src/http/routes/__tests__/founderOsSkills.project.integration.test.ts src/http/__tests__/server.integration.test.ts",
@@ -81,7 +81,10 @@
     "buffer:preflight": "node tools/buffer/buffer-cli-preflight.mjs",
     "verify:buffer-cli": "node --test tools/buffer/buffer-cli-preflight.test.mjs",
     "verify:asset-continuity": "node --test --test-isolation=none scripts/verify-asset-continuity.test.mjs && node scripts/verify-asset-continuity.mjs",
-    "verify:action-cost-ledger": "vitest run src/economics/__tests__/actionCostLedger.test.ts src/http/routes/__tests__/actionCostReceipts.integration.test.ts && node e2e/action-cost-ledger.pw.mjs"
+    "verify:action-cost-ledger": "vitest run src/economics/__tests__/actionCostLedger.test.ts src/http/routes/__tests__/actionCostReceipts.integration.test.ts && node e2e/action-cost-ledger.pw.mjs",
+    "verify:urlfix": "node scripts/verify-urlfix-skill.mjs && node --test test/urlfix-live-guard.test.mjs && vitest run src/lib/__tests__/urlfix.test.ts",
+    "proof:urlfix": "npm run verify:urlfix && tsx e2e/urlfix-proof.ts",
+    "verify:agent-authority": "node --test workflows/evidence-os/*.test.mjs"
   },
   "dependencies": {
     "@octokit/rest": "^21.0.2",
@@ -115,6 +118,15 @@
     "node": ">=20"
   },
   "overrides": {
-    "iconv-lite": "0.6.3"
+    "iconv-lite": "0.6.3",
+    "sharp": ">=0.35.6 <0.36.0",
+    "undici": ">=7.30.5 <8.0.0",
+    "ip-address": ">=10.7.7 <11.0.0",
+    "js-yaml": ">=4.3.3 <5.0.0",
+    "vite": ">=8.4.4 <9.0.0",
+    "axios": ">=1.22.0 <2.0.0",
+    "source-map-js": ">=1.2.4 <1.3.0",
+    "follow-redirects": ">=1.16.3 <2.0.0",
+    "body-parser": ">=1.20.9 <1.21.0"
   }
 }

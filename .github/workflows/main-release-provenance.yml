@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  schedule:
+    - cron: '17 */3 * * *'
   workflow_dispatch:
     inputs:
       target_sha:
@@ -27,7 +29,8 @@ permissions:
 
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
-  TARGET_SHA: ${{ inputs.target_sha || github.event.pull_request.head.sha || github.sha }}
+  # Dispatch and scheduled runs are pinned to the immutable event commit; only PRs use their exact head.
+  TARGET_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
 
 jobs:
   contract:
@@ -51,7 +54,9 @@ jobs:
         with:
           node-version: '24'
       - name: Run provenance adversarial tests
-        run: node --test scripts/verify-main-release-provenance.node-test.mjs
+        run: |
+          node --test scripts/verify-main-release-provenance.node-test.mjs
+          bash scripts/main-release-provenance-provider-read.test.sh
       - name: Verify immutable historical direct-main incident trees
         run: node scripts/verify-main-release-historical-ratification.mjs
 
@@ -81,17 +86,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          initial_main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
+          source scripts/main-release-provenance-provider-read.sh
+          initial_main_sha="$(fcr_provenance_get main-ref "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
           [[ "$initial_main_sha" =~ ^[0-9a-f]{40}$ && "$TARGET_SHA" =~ ^[0-9a-f]{40}$ ]] || exit 1
           # A superseded push is not a release candidate. Avoid the expensive historical scan.
           if [[ "$GITHUB_EVENT_NAME" == "push" && "$GITHUB_REF" == "refs/heads/main" && "$TARGET_SHA" != "$initial_main_sha" ]]; then
             printf 'current_main_sha=%s\n' "$initial_main_sha" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          gh api \
-            -H 'Accept: application/vnd.github+json' \
-            -H 'X-GitHub-Api-Version: 2022-11-28' \
-            "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
+          fcr_provenance_get target-pulls "repos/${GITHUB_REPOSITORY}/commits/${TARGET_SHA}/pulls" \
             > associated-pulls.json
 
           node scripts/verify-main-release-ratification-extension.mjs > historical-ratification.json
@@ -104,10 +107,7 @@ jobs:
             if [[ "$sha" == "$TARGET_SHA" ]]; then
               cp associated-pulls.json successor-pulls.json
             else
-              gh api \
-                -H 'Accept: application/vnd.github+json' \
-                -H 'X-GitHub-Api-Version: 2022-11-28' \
-                "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" \
+              fcr_provenance_get successor-pulls "repos/${GITHUB_REPOSITORY}/commits/${sha}/pulls" \
                 > successor-pulls.json
             fi
             node --input-type=module - "$sha" <<'NODE'
@@ -125,7 +125,7 @@ jobs:
           NODE
           done < <(git rev-list --reverse --first-parent "${terminal_tip}..${TARGET_SHA}")
 
-          current_main_sha="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
+          current_main_sha="$(fcr_provenance_get main-ref "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
           printf 'initial_main_sha=%s\ncurrent_main_sha=%s\n' "$initial_main_sha" "$current_main_sha"
           printf 'current_main_sha=%s\n' "$current_main_sha" >> "$GITHUB_OUTPUT"
           printf 'terminal_ratified_tip=%s\n' "$terminal_tip" >> "$GITHUB_OUTPUT"
@@ -174,7 +174,9 @@ jobs:
           SUCCESSOR_COMMITS_PATH: successor-commits.json
         run: |
           set -euo pipefail
-          export CURRENT_MAIN_SHA="$(gh api "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
+          source scripts/main-release-provenance-provider-read.sh
+          CURRENT_MAIN_SHA="$(fcr_provenance_get main-ref "repos/${GITHUB_REPOSITORY}/branches/main" --jq '.commit.sha')"
+          export CURRENT_MAIN_SHA
           node scripts/verify-main-release-provenance.mjs
       - name: Preserve failed provenance observation receipt
         if: ${{ failure() }}

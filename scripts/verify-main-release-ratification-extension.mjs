@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { readFileSync } from 'node:fs';
 
 const ANCHOR_COMMIT = '1143b2757ddb257019b62db7c31e6e19bc32c61a';
 const ANCHOR_TREE = '82e370ec22cedbb941288af593393ee502fb4a58';
@@ -23,6 +24,11 @@ const VISUAL_WONDER_AFFECTED_FILES = [
   'tools/founder-content-contracts/visual-wonder-contract.cjs',
 ];
 const INCIDENT_TREE = 'bda054422816188a6d0773018b4d42b1bb2ed311';
+// Founder-approved baseline (2026-12-22). Exact lists live in the JSON file below;
+// this constant is the terminal ratified tip bound by the provenance contract test.
+const BASELINE_INCIDENT_TIP = '772e674f41371bc803fc17c42a2cbe6e25128fb3';
+const BASELINE_INCIDENT_TREE = 'fb7bc5f323939a279637d8e7ff06ca7adc78e77e';
+const BASELINE_RATIFICATION_PATH = 'config/main-release-baseline-ratification.json';
 const CURRENT_INCIDENT_ANCHOR = '6ab517a381cd3068a1b5f39f386a8b5cd3e5d5f7';
 const CURRENT_INCIDENT_ANCHOR_TREE = '48225f9fd075911c0de4df6fd43de3445a9d201d';
 
@@ -273,16 +279,51 @@ const briefIdentityIncident = {
   affectedFileCount: BRIEF_IDENTITY_AFFECTED_FILES.length,
 };
 
+// Append the founder-approved baseline; no later successor is ratified.
+const baseline = JSON.parse(readFileSync(BASELINE_RATIFICATION_PATH, 'utf8'));
+if (baseline.kind !== 'fcr/main-release-baseline-ratification@v1'
+  || baseline.anchorCommit !== INCIDENT_TIP
+  || baseline.anchorTree !== BRIEF_IDENTITY_INCIDENT_TREE
+  || baseline.incidentTip !== BASELINE_INCIDENT_TIP
+  || baseline.incidentTree !== BASELINE_INCIDENT_TREE
+  || baseline.historicalProvenanceRelabeled !== false
+  || baseline.mergeAuthorityGranted !== false
+  || baseline.deployAuthorityGranted !== false) {
+  throw new Error('Baseline ratification record does not match the bound baseline constants');
+}
+if (git('show', '-s', '--format=%T', BASELINE_INCIDENT_TIP) !== BASELINE_INCIDENT_TREE) {
+  throw new Error('Baseline ratification tip tree mismatch');
+}
+const baselineCommits = lines(git('rev-list', '--reverse', '--first-parent', `${INCIDENT_TIP}..${BASELINE_INCIDENT_TIP}`));
+equalList(baselineCommits, baseline.firstParentCommits, 'baseline first-parent sequence');
+if (baseline.firstParentCommitCount !== baselineCommits.length) throw new Error('Baseline first-parent count mismatch');
+const baselineFiles = lines(git('-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', INCIDENT_TIP, BASELINE_INCIDENT_TIP)).sort();
+equalList(baselineFiles, baseline.affectedFiles, 'baseline affected paths');
+if (baseline.affectedFileCount !== baselineFiles.length) throw new Error('Baseline affected path count mismatch');
+execFileSync('git', ['merge-base', '--is-ancestor', INCIDENT_TIP, BASELINE_INCIDENT_TIP], { stdio: 'ignore' });
+execFileSync('git', ['merge-base', '--is-ancestor', BASELINE_INCIDENT_TIP, 'HEAD'], { stdio: 'ignore' });
+
+const baselineIncident = {
+  id: baseline.id,
+  anchorCommit: INCIDENT_TIP,
+  anchorTree: BRIEF_IDENTITY_INCIDENT_TREE,
+  incidentTip: BASELINE_INCIDENT_TIP,
+  incidentTree: BASELINE_INCIDENT_TREE,
+  firstParentCommitCount: baselineCommits.length,
+  affectedFileCount: baselineFiles.length,
+};
+
 const receipt = {
   kind: 'fcr/main-release-historical-ratification@v3',
   ok: true,
-  incidentCount: predecessor.incidentCount + 4,
-  incidents: [...predecessor.incidents, extensionIncident, currentDirectIncident, visualWonderIncident, briefIdentityIncident],
+  incidentCount: predecessor.incidentCount + 5,
+  incidents: [...predecessor.incidents, extensionIncident, currentDirectIncident, visualWonderIncident, briefIdentityIncident, baselineIncident],
   predecessorKind: predecessor.kind,
   directCommitCount: predecessor.directCommitCount + CURRENT_DIRECT_COMMITS.length + 2,
   firstParentSuccessorCommitCount: FIRST_PARENT_COMMITS.length,
   affectedPathInstances: predecessor.affectedPathInstances + AFFECTED_FILES.length + CURRENT_AFFECTED_FILES.length + VISUAL_WONDER_AFFECTED_FILES.length + BRIEF_IDENTITY_AFFECTED_FILES.length,
   extensionAffectedPathCount: AFFECTED_FILES.length + CURRENT_AFFECTED_FILES.length + VISUAL_WONDER_AFFECTED_FILES.length + BRIEF_IDENTITY_AFFECTED_FILES.length,
+  baselineFirstParentCommitCount: baselineCommits.length,
   candidateHead: git('rev-parse', 'HEAD'),
   historicalProvenanceRelabeled: false,
   mergeAuthorityGranted: false,

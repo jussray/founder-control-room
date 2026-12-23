@@ -381,6 +381,12 @@ Worker Reconcile retries its exact-SHA API proof for about four minutes, and pro
 
 The founder-only operations dashboard reads explicitly scoped provider data on demand. `wrangler.worker.toml` declares 30 optional operations bindings; none becomes a boot-required credential or plaintext assignment. Runtime authorization and exact-revision live evidence are separate gates. The alias Worker has a dedicated preview configuration; no production routing or deployment is authorized by its passing build. See [operations integration acceptance](../OPERATIONS_INTEGRATION.md) for provider scope and completion requirements.
 
+### Whop commerce ingress
+
+The canonical `founder-control-room` API Worker is the only intended runtime target for the Whop commerce witness route `POST /webhooks/whop/fcr/payments-succeeded`. The provider signing value is held as the Worker secret `FCR_WHOP_WEBHOOK_SECRET`; it is not a Pages variable, browser secret, GitHub Actions substitute, or product-wide credential.
+
+Repository declaration, route mounting, and exact-head CI are source/configuration evidence only. Production activation additionally requires provider-side Whop webhook registration, observed Worker secret-name presence, the additive external-commerce migration, at least one valid signed delivery/readback, and separate browser/runtime evidence for any checkout-return claim. No Whop provider state may be inferred from source configuration alone.
+
 The Deploy and Worker Reconcile authority gates run the focused proof-access tests and an unauthenticated, read-only preflight against the fixed canonical API `/health`, API `/version`, and public Pages `/version` endpoints. Explicit HTTP 401/403, redirects, and HTTP 200 without the canonical service identity stop promotion before mutation; transport failures and other response codes are `UNVERIFIED`, not runtime proof, and retain the existing approved recovery path. No credentials are forwarded, redirects followed, or response bodies retained. Mandatory post-deploy exact-SHA, health, identity, disabled-grant and approval checks remain unchanged. A preflight result is not deployment authority or proof that a historical 403 has been resolved.
 
 ## Founder Proof Audit and public information routes — source candidate
@@ -409,7 +415,23 @@ The canonical `wrangler.worker.toml` declares `FRIEND_MODELS_ENABLED = "false"`,
 
 The FCR launch tracker can read the active production Worker through the optional server-only `FCR_WORKER_DEPLOYMENT_READ_TOKEN`. Scope it to read the canonical account and Worker verification endpoints only; do not reuse the Builds or release-deploy token. Keep public API and browser verification separate. Missing access leaves this tracker signal unknown; it is not a deployment prerequisite or authority.
 
+### SignalLoop review handoff
 
-## Optional SignalLoop review intake
+The SignalLoop review ingress binding belongs only to the FCR Worker’s optional feature-secret registry. After both exact releases and their scoped bindings are independently verified, a repeated permitted test handoff must yield one unassigned review draft, not a provider publication.
 
-The `founder-control-room` Worker may carry `SIGNAL_LOOP_FCR_INGRESS_TOKEN` as an optional feature secret. Keep it in `wrangler.worker.toml [secrets].optional`, outside `[vars]` and `[secrets].required`. `src/worker/cf-entry.ts` passes the binding explicitly to the Express server. Missing configuration must keep the endpoint dark without affecting Worker boot. Provision the same random 32+ character value in SignalLoop as `FCR_HANDOFF_TOKEN`; do not reuse the FSE MCP token. The route verifies exact public source evidence and writes only an unassigned FCR `DRAFT`. It never calls Buffer or grants publication authority. Deployment, secret presence, and successful runtime receipt require separate proof.
+
+### Production Supabase connection preflight
+
+The protected Deploy workflow runs synthetic Supabase URL regression tests in a separate step that does not receive the database secret. The subsequent configuration step checks the real session URL on port 5432 without logging it or connecting to the database. It rejects unresolved host placeholders, known encoded password placeholders, control characters, malformed login encoding, and literal fragment markers. The migration ledger, migration preview, deployment approval, and live readback still run separately.
+
+
+## December 17, 2026 — failure receipt on the protected Deploy lane (candidate)
+
+When the database preflight fails, Worker, Pages, and smoke checks may be skipped. The rollback receipt must distinguish those skips from the failing step and omit credential values. This source-only repair neither changes the targets nor deploys or rolls back any Worker or Pages project.
+
+
+## December 20, 2026 — GitHub repository-provider runtime target
+
+The `founder-control-room` Worker GitHub repository adapter requires `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` together. `GITHUB_TOKEN` remains a local/development fallback and is not a production runtime credential. These are demand-driven provider credentials, separate from the Worker boot-secret registry: a healthy Worker startup does not prove that GitHub repository operations can authenticate.
+
+The December 20, 2026 read-only Cloudflare binding-name/type observation found `GITHUB_APP_ID` present and `GITHUB_PRIVATE_KEY` and `GITHUB_TOKEN` absent. This is a dated provider observation, not proof of request-level failure or current deployment/source identity. No credential values were read or changed. Production readiness remains blocked until the complete App credential pair is provisioned through the authorized Cloudflare secret path and provider authentication plus exact Worker version identity are independently verified.

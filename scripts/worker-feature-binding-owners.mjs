@@ -45,7 +45,11 @@ export const FEATURE_BINDING_OWNERS = Object.freeze({
   ],
   "commerce": [
     "FCR_SHOPIFY_WEBHOOK_SECRET",
+    "FCR_WHOP_WEBHOOK_SECRET",
     "FCR_COMMERCE_HASH_SALT"
+  ],
+  "signalloop_review": [
+    "SIGNAL_LOOP_FCR_INGRESS_TOKEN"
   ],
   "jusspay": [
     "JUSSPAY_RECEIPT_INGEST_KEY"
