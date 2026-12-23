@@ -94,7 +94,7 @@
       "visibility": "founder-and-public-separated"
     },
     {
-      "gate": "Never charge teens for safety. Any paid parent/family offer requires separately verified family merchant identity and isolation, explicit founder approval, valid consent, witnessed entitlement, and green main plus credential/drift gates. The $6.99 monthly parent offer after a $1 first month remains suggested only.",
+      "gate": "Never charge teens for safety. Any paid parent/family offer requires separately verified family merchant identity and isolation; no separate merchant is presumed verified; explicit founder approval of a separate family offer, valid consent, witnessed entitlement, and green main plus credential/drift gates. The $6.99 monthly parent offer after a $1 first month remains suggested only.",
       "name": "Se'kret Bip",
       "pricing": [
         {
