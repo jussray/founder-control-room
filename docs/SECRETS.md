@@ -481,6 +481,11 @@ This table covers GitHub Actions secret names that are referenced outside the ca
 - Store the value only as a provider-held Cloudflare Worker secret; never commit, print, echo, attach, or include it in proof artifacts.
 - Source declaration or documentation proves the required secret name only. Live presence requires a successful provider-side secret-name readback, and successful Council/Muse operation requires a separate authenticated runtime receipt.
 
+
+### Protect Me ingest secret
+
+`FCR_PROTECT_EVENT_INGEST_SECRET` is an optional server-only HMAC input for a separately deployed, authorized Protect Me event source. Never place the secret in browser code, GitHub source, logs, receipts or public responses. Its registry entry does not enable ingestion, perform any security test or authorize remote provider writes.
+
 ## Founder-only operations dashboard (candidate)
 
 All names below are optional provider-held Worker bindings, not evidence of installed credentials. Configure only after explicit scope approval; no values in Git or browser assets. Use separate read-only identities; do not reuse publishing, deploy, or ChatGPT connection credentials. See [Operations integration acceptance](OPERATIONS_INTEGRATION.md) for scopes, bounds and required runtime evidence.
@@ -553,3 +558,6 @@ The same inspection did not establish that the active deployed Worker version co
 4. Exercise a bounded, read-only repository-provider operation and retain its status/error receipt without logging credentials.
 
 Until these gates pass, GitHub-backed Worker repository-provider capability is **unverified / potentially unavailable**, even if core Worker startup and unrelated bindings are healthy. Do not describe the optional feature-secret inventory as proof that the App pair is provisioned.
+
+
+Whop FCR receipt scope: the non-secret identifier allowlist `FCR_WHOP_APPROVED_PRODUCT_IDS` is a reviewed comma-separated set of FCR product IDs. No default value is provided. The verified webhook must contain nonempty line items and every product must match; mixed, absent or invalid scope is rejected before persistence. This source contract does not configure any provider value, enable checkout, or grant release authority. See [Whop payment schema](https://docs.whop.com/api-reference/payments/retrieve-payment).

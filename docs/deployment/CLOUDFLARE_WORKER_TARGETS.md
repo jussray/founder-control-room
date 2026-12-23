@@ -368,6 +368,11 @@ The diagnostic workflow may inspect the production deployment credential only af
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
 
+### Protect Me source registration
+
+A new signed security event ingress may be mounted by the authorized FCR Worker only after exact target deploy and independent Cloudflare readback. Adding a route, optional binding or attack-policy JSON is not a deployed endpoint, protection verification or founder approval.
+
+
 ### JussPay commerce observations (source candidate)
 
 `wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.

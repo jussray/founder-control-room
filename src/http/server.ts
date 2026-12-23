@@ -13,6 +13,7 @@ import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
+import { handleProtectSecurityEventIngest } from './routes/protectSecurityEvents.js';
 import { handleActionCostReceiptIngest } from './routes/actionCostReceipts.js';
 import { createScheduledFailureReceiptIngestHandler } from './routes/scheduledFailureReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
@@ -263,6 +264,14 @@ export function createServer(options: CreateServerOptions = {}) {
     express.raw({ type: 'application/json', limit: '512kb' }),
     handleRepositoryVerificationIngest,
   );
+  // Signed, replay-bounded observation intake. Independent of browser sessions,
+  // founder approvals, and all privileged security response actions.
+  app.post(
+    '/ingest/protect-security-events',
+    rateLimitGeneral,
+    express.raw({ type: 'application/json', limit: '16kb' }),
+    handleProtectSecurityEventIngest,
+  );
   app.post(
     '/ingest/build-events/:slug',
     rateLimitGeneral,
@@ -325,6 +334,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.post(
     '/ingest/signalloop-handoffs',
     rateLimitGeneral,
+    rateLimit({ windowMs: 60 * 1_000, limit: 60, standardHeaders: true, legacyHeaders: false, message: { error: 'Rate limit exceeded.' } }),
     express.json({ type: 'application/json', limit: '16kb' }),
     createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
   );

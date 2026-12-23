@@ -1,0 +1,42 @@
+name: Gate 0 recovery
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+# New write capability is confined to this trusted main job — never PR code.
+permissions:
+  contents: read
+
+concurrency:
+  group: fcr-gate0-recovery-main
+  cancel-in-progress: false
+
+jobs:
+  reconcile:
+    if: github.repository == 'jussray/founder-control-room' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write
+    steps:
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
+      - name: Check out immutable trusted main workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - name: Confirm exact workflow source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Reconcile exact main diagnostic using authoritative verifier
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ensure-gate0-diagnostic.mjs

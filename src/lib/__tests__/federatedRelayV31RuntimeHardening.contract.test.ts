@@ -113,4 +113,17 @@ describe('federated relay v3.1 runtime hardening contract', () => {
     expect(protectedProof).toContain('if (!IMMUTABLE_FCR_HOST.test(fcrBase.hostname))');
     expect(protectedProof).toContain('if (!IMMUTABLE_CHIEF_HOST.test(chiefBase.hostname))');
   });
+  it('checks receiver key validity before signing and re-reads before durable acceptance', () => {
+    const keyRead = route.indexOf('const key = await localPublicKey(LOCAL_MEMBER, keyId)');
+    const initialCheck = route.indexOf('assertRelayKeyUsableV31(key, LOCAL_MEMBER');
+    const signer = route.indexOf('crypto.subtle.importKey', keyRead);
+    const lastRead = route.indexOf('const currentReceiverKey = await localPublicKey');
+    const lastCheck = route.indexOf('assertRelayKeyUsableV31(currentReceiverKey');
+    const persist = route.indexOf('const durable = await persist');
+    expect(initialCheck).toBeGreaterThan(keyRead);
+    expect(signer).toBeGreaterThan(initialCheck);
+    expect(lastCheck).toBeGreaterThan(lastRead);
+    expect(persist).toBeGreaterThan(lastCheck);
+  });
+
 });
