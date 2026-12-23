@@ -58,17 +58,7 @@ jobs:
           out="$(node scripts/verify-gate0-provider-authority.mjs 2>&1)" && rc=0 || rc=$?
           printf '%s\n' "$out" | tee /tmp/verify.out
           echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          if [ "$rc" -eq 0 ]; then
-            classification=verified
-          elif grep -q 'GATE0_AUDIT_MISSING' /tmp/verify.out; then
-            classification=audit_missing
-          elif grep -qE 'GATE0_(BASE_MISMATCH|BASE_NOT_LIVE_MAIN|MAIN_UNPROTECTED|REPO_MISMATCH|CONFIGURATION_INVALID|PROVIDER_CONFIGURATION_MISSING|MAIN_IDENTITY_UNAVAILABLE)' /tmp/verify.out; then
-            classification=config_error
-          elif grep -q 'GATE0_AUDIT_TAMPERED' /tmp/verify.out; then
-            classification=tampered
-          else
-            classification=blocked
-          fi
+          classification="$(node scripts/classify-gate0-recovery.mjs "$rc" /tmp/verify.out)"
           echo "classification=$classification" >> "$GITHUB_OUTPUT"
 
       - name: Gate 0 already verified
