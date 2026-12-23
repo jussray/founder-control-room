@@ -20,6 +20,7 @@ export interface SupabaseEnv {
   SUPABASE_URL: string;
   SUPABASE_SERVICE_ROLE_KEY: string;
   SUPABASE_ALLOW_LOCAL?: string;
+  FCR_GATE0_TEST_PROJECT_REF?: string;
   NODE_ENV?: string;
 }
 
@@ -44,7 +45,8 @@ export function makeSupabaseClient(env?: SupabaseEnv): SupabaseClient {
   }
 
   validateControlRoomSupabaseUrl(url, {
-    nodeEnv: env?.NODE_ENV ?? process.env.NODE_ENV,
+    nodeEnv: env ? env.NODE_ENV : process.env.NODE_ENV,
+    gate0TestProjectRef: env ? env.FCR_GATE0_TEST_PROJECT_REF : process.env.FCR_GATE0_TEST_PROJECT_REF,
     allowLocal: isExplicitlyEnabled(
       env?.SUPABASE_ALLOW_LOCAL ?? process.env.SUPABASE_ALLOW_LOCAL,
     ),

@@ -30,6 +30,26 @@ import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservati
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
+ 
+// Read-only messages for the authenticated founder. The queue remains the
+// existing service-role-only editorial staging table, never a publish grant.
+dashboardRouter.get('/signalloop-review-inbox', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { data, error } = await supabase.from('content_queue')
+      .select('id,platform,caption,status,status_note,updated_at')
+      .eq('project', 'signal-loop').eq('status', 'DRAFT')
+      .order('updated_at', { ascending: false }).limit(50);
+    if (error || !Array.isArray(data)) {
+      return res.status(503).json({ error: 'SignalLoop review inbox unavailable' });
+    }
+    return res.json({ schema: 'fcr/signalloop-review-inbox@1', items: data,
+      publication: 'not-authorized' });
+  } catch {
+    return res.status(503).json({ error: 'SignalLoop review inbox unavailable' });
+  }
+});
+
 
 // On-demand founder-only provider reads. Never treat an unavailable source as zero.
 dashboardRouter.get('/operations', async (_req, res) => {
@@ -88,7 +108,7 @@ function readProofSignal(metadata: unknown): ProofSignal | null {
   const label = metadata.label;
   const evidence = metadata.evidence;
 
-  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal'].includes(String(provider))) return null;
+  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal', 'atlassian'].includes(String(provider))) return null;
   if (!['verified', 'warning', 'blocked', 'unknown'].includes(String(status))) return null;
   if (typeof label !== 'string' || !label.trim()) return null;
 
@@ -173,7 +193,7 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
   for (const event of events ?? []) {
     const signal = readProofSignal(event.metadata);
     if (!signal) continue;
-    const key = `${signal.provider}:${signal.label}`;
+    const key = ['sekret-bip', 'founder-control-room'].includes(project.slug) ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
     if (!newest.has(key)) {
       // An event's ingestion timestamp is not a verifier readback timestamp.
       // Preserve missing verification time so the proof engine fails closed.

@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
 import { memberAuthRouter } from './routes/memberAuth.js';
+import { founderSupportRouter, memberSupportRouter } from './routes/privateSupport.js';
 import { onboardingRouter } from './routes/onboarding.js';
 import { founderOnboardingRouter } from './routes/founderOnboarding.js';
 import { paFundingReviewsRouter } from './routes/paFundingReviews.js';
@@ -12,6 +13,8 @@ import { projectShellStateRouter } from './routes/projectShellState.js';
 import { buildEventsRouter } from './routes/buildEvents.js';
 import { founderNotificationsRouter } from './routes/founderNotifications.js';
 import { handleBuildEventReceiptIngest } from './routes/buildEventReceipts.js';
+import { handleActionCostReceiptIngest } from './routes/actionCostReceipts.js';
+import { createScheduledFailureReceiptIngestHandler } from './routes/scheduledFailureReceipts.js';
 import { reasoningRunsRouter } from './routes/reasoningRuns.js';
 import { approvalsRouter } from './routes/approvals.js';
 import { founderEditorialGrantsRouter } from './routes/founderEditorialGrants.js';
@@ -51,10 +54,12 @@ import { handleFounderSignalEngineMcp } from './routes/founderSignalEngineMcp.js
 import { handleXEngagementSignalMcp } from './routes/xEngagementSignalMcp.js';
 import { handleFounderSignalReviewContextIngest } from './routes/founderSignalReviewContexts.js';
 import { handleFounderSignalReviewEmailIngest } from './routes/founderSignalReviewEmailIngress.js';
+import { createSignalLoopHandoffIngressHandler } from './routes/signalloopHandoffIngress.js';
 import { handleJiraWorkAutomationIngress } from './routes/jiraWorkAutomationIngress.js';
 import { createWebchatHandoffRouter, createWebchatMessageHandler } from './routes/webchatHandoff.js';
 import { createSupabaseWebchatHandoffStore } from '../growth/webchatHandoffStore.js';
 import { supabase as webchatSupabase } from '../lib/supabaseClient.js';
+import { BUILD_GIT_SHA } from '../worker/buildIdentity.js';
 import { handleHairCommerceReceiptIngest } from './routes/hairCommerceReceipts.js';
 import { handleJussPayReceiptIngest } from './routes/jusspayReceipts.js';
 import { handleFederatedRelayV3 } from './routes/federatedRelayV3.js';
@@ -98,6 +103,7 @@ import { requireFounderSignalEngineMcpToken } from './middleware/founderSignalEn
 import { requireFounderSignalReadMcpToken } from './middleware/founderSignalReadMcpAuth.js';
 import { requireFounderSignalEngineReviewOnly } from './middleware/founderSignalEngineWriteGate.js';
 import type { ChiefAiEvidenceServiceBinding } from '../worker/handler.js';
+import type { ScheduledFailureReceiptStore } from '../lib/scheduledFailureReceiptStore.js';
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SUPABASE_PROJECT_REF = /^[a-z0-9]{20}$/;
@@ -109,12 +115,41 @@ const rateLimitJiraWorkAutomationIngress = rateLimit({
   legacyHeaders: false,
   message: { error: 'Rate limit exceeded.' },
 });
+const rateLimitScheduledFailureReceiptIngress = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { accepted: false, error: 'rate_limit_exceeded' },
+});
 const rateLimitWebchatMessages = rateLimit({
   windowMs: 60 * 1_000,
   limit: 20,
   standardHeaders: true,
   legacyHeaders: false,
   message: { ok: false, error: 'Rate limit exceeded.' },
+});
+
+// Keep the observation-only X engagement MCP independently bounded. The
+// general limiter remains in place; this explicit route cap is also visible
+// to static security analysis.
+const rateLimitXEngagementSignalMcp = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
+});
+// The federated-relay handler performs authorization; keep an explicit
+// express-rate-limit route cap so static security analysis recognizes the
+// limiter (the custom general wrapper is not recognized). General limiter
+// remains in place on the route.
+const rateLimitFederatedRelay = rateLimit({
+  windowMs: 60 * 1_000,
+  limit: 60,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Rate limit exceeded.' },
 });
 const webchatHandoffStore = createSupabaseWebchatHandoffStore(webchatSupabase);
 const FCR_REVIEW_PROJECT = {
@@ -146,6 +181,7 @@ function founderSignalAutomationGrantStatus() {
 
 function deploymentVersion() {
   const configuredSha = process.env.GIT_SHA?.trim() ?? '';
+  const stampedSha = BUILD_GIT_SHA?.trim() ?? '';
   const supabaseProjectRef = process.env.SUPABASE_PROJECT_REF?.trim() ?? '';
   const maxRuntimeAuthority = process.env.FCR_V10_MAX_RUNTIME_AUTHORITY?.trim() ?? '';
   const registryResolutionRequired = process.env.FCR_V10_REGISTRY_RESOLUTION_REQUIRED?.trim() ?? '';
@@ -153,7 +189,11 @@ function deploymentVersion() {
 
   return {
     service: SERVICE_IDENTITY,
-    gitSha: EXACT_COMMIT_SHA.test(configuredSha) ? configuredSha.toLowerCase() : null,
+    gitSha: EXACT_COMMIT_SHA.test(configuredSha)
+      ? configuredSha.toLowerCase()
+      : EXACT_COMMIT_SHA.test(stampedSha)
+        ? stampedSha.toLowerCase()
+        : null,
     v10: {
       capabilityPlanContract: V10_CAPABILITY_PLAN_CONTRACT,
       conveyorContract: FOUNDER_CONVEYOR_CONTRACT,
@@ -177,9 +217,16 @@ export interface CreateServerOptions {
   serveStatic?: boolean;
   /** Private Cloudflare service binding used only for proposal-only PromptOS -> Chief intake. */
   chiefAiBinding?: ChiefAiEvidenceServiceBinding;
+  /** Explicit server-owned persistence adapter for scheduled-failure evidence. */
+  scheduledFailureReceiptStore?: ScheduledFailureReceiptStore;
+  /** Dedicated server-only credential for review-only SignalLoop intake. */
+  signalLoopHandoffIngressToken?: string;
 }
 
 export function createServer(options: CreateServerOptions = {}) {
+  const scheduledFailureReceiptIngest = createScheduledFailureReceiptIngestHandler({
+    store: options.scheduledFailureReceiptStore,
+  });
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', 1);
@@ -223,10 +270,23 @@ export function createServer(options: CreateServerOptions = {}) {
     handleBuildEventReceiptIngest,
   );
   app.post(
+    '/ingest/scheduled-failure-receipts',
+    rateLimitScheduledFailureReceiptIngress,
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '8kb' }),
+    scheduledFailureReceiptIngest,
+  );
+  app.post(
     '/ingest/jusspay-receipts',
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '8kb' }),
     handleJussPayReceiptIngest,
+  );
+  app.post(
+    '/ingest/action-cost-receipts/:slug',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '32kb' }),
+    handleActionCostReceiptIngest,
   );
   app.post(
     '/ingest/hair-commerce-receipts',
@@ -263,6 +323,12 @@ export function createServer(options: CreateServerOptions = {}) {
     handleFounderSignalReviewEmailIngest,
   );
   app.post(
+    '/ingest/signalloop-handoffs',
+    rateLimitGeneral,
+    express.json({ type: 'application/json', limit: '16kb' }),
+    createSignalLoopHandoffIngressHandler({ token: options.signalLoopHandoffIngressToken }),
+  );
+  app.post(
     '/ingest/jira-work-automation',
     rateLimitJiraWorkAutomationIngress,
     express.raw({ type: 'application/json', limit: '16kb' }),
@@ -284,6 +350,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/api/federated-relay/v3',
+    rateLimitFederatedRelay,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '64kb' }),
     handleFederatedRelayV3,
@@ -305,6 +372,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/mcp/founder-signal-x-engagement',
+    rateLimitXEngagementSignalMcp,
     rateLimitGeneral,
     express.json({ type: 'application/json', limit: '16kb' }),
     requireFounderSignalReadMcpToken,
@@ -327,6 +395,9 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use(commandCenterSiteRouter);
 
   app.use(requireSameOriginBrowserMutation);
+  // Private support bounds and sanitizes parse errors before the global JSON parser.
+  app.use('/auth/member/support', memberSupportRouter);
+  app.use('/api/founder/support', founderSupportRouter);
   app.use(express.json({ limit: BODY_LIMIT }));
 
   app.get('/health', (_req, res) => res.json({ ok: true }));
