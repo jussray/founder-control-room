@@ -34,7 +34,7 @@ function main() {
     return;
   }
 
-  process.stdout.write(classifyGate0VerifierResult(exitCode, output) + '\\n');
+  process.stdout.write(classifyGate0VerifierResult(exitCode, output) + String.fromCharCode(10));
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
