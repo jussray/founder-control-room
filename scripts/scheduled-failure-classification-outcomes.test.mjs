@@ -46,3 +46,27 @@ test('classifier workflow subscribes to critical main control-room checks and pr
   assert.match(workflow,/artifacts\/scheduled-failure-classification\.json/);
   assert.doesNotMatch(workflow,/contents:\s*write|actions:\s*write/);
 });
+
+
+test('main-only recovery listeners reject PR branches before creating follow-up runs',()=>{
+  for (const file of ['scheduled-failure-classification.yml','ai-failure-repair.yml']) {
+    const workflow=readFileSync(new URL('../.github/workflows/'+file,import.meta.url),'utf8');
+    const subscription=workflow.match(/^  workflow_run:\n(?:    [^\n]*\n|      [^\n]*\n)+/m)?.[0]??'';
+    assert.match(subscription,/^    branches:\s*\[main\]\s*$/m,file+' must filter source branch at the event boundary');
+    assert.match(subscription,/^    types:\s*\[completed\]\s*$/m);
+    assert.match(workflow,/^  pull_request:/m,file+' retains PR contract verification');
+    assert.match(workflow,/github\.event\.workflow_run\.head_repository\.full_name == github\.repository/);
+    assert.match(workflow,/github\.event\.workflow_run\.head_branch == 'main'/);
+  }
+});
+
+test('scheduled Main Release Provenance failures receive the non-authorizing classifier contract', () => {
+  const subject = {...run, name:'Main Release Provenance', event:'schedule', run_attempt:1};
+  const page = {total_count:1,jobs:[{...code,run_attempt:1}]};
+  const receipt = classifyCompletedAttempt(subject,page);
+  assert.equal(receipt.disposition,'executed-failure-review');
+  assert.equal(receipt.mutationAuthorized,false);
+  assert.equal(receipt.retryAuthorized,false);
+  assert.equal(receipt.mergeAuthorized,false);
+  assert.equal(receipt.deploymentVerified,false);
+});
