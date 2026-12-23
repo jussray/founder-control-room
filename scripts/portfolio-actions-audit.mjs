@@ -537,13 +537,14 @@ async function rateLimitRegression() {
 
 async function selfTest() {
   await rateLimitRegression();
-  assert.equal(installationCoverageReason('selected', 100, 72, 99, 71), 'INSTALLATION_SELECTED_REPOSITORIES_ONLY');
-  assert.equal(installationCoverageReason('unknown', 72, 72, 71, 71), 'INSTALLATION_SELECTION_UNVERIFIED');
-  assert.equal(installationCoverageReason('all', 71, 72, 70, 71), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
-  assert.equal(installationCoverageReason('all', 72, 72, 71, 71), null);
-  assert.equal(installationCoverageReason('all', 72, 72, 70, 71), 'INSTALLATION_ACTIVE_ACCESS_BELOW_ACCOUNT_INVENTORY');
-  assert.equal(installationCoverageReason('all', 73, 72, 72, 71), null);
-  assert.equal(installationCoverageReason('all', 72, 72, 73, 71), 'INSTALLATION_ACTIVE_INVENTORY_UNVERIFIED');
+  assert.equal(installationCoverageReason('selected', 100, 76, 99, 75), 'INSTALLATION_SELECTED_REPOSITORIES_ONLY');
+  assert.equal(installationCoverageReason('unknown', 76, 76, 75, 75), 'INSTALLATION_SELECTION_UNVERIFIED');
+  assert.equal(installationCoverageReason('all', 72, 76, 71, 75), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 75, 76, 74, 75), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 76, 76, 75, 75), null);
+  assert.equal(installationCoverageReason('all', 76, 76, 74, 75), 'INSTALLATION_ACTIVE_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 77, 76, 76, 75), null);
+  assert.equal(installationCoverageReason('all', 76, 76, 77, 75), 'INSTALLATION_ACTIVE_INVENTORY_UNVERIFIED');
   const inventoryRow = (id, extra = {}) => ({
     id, full_name: 'jussray/repo-' + id, private: id % 2 === 0, archived: false, ...extra
   });
@@ -812,9 +813,9 @@ async function selfTest() {
 async function main() {
   if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
-  // Founder inventory snapshot (2026-12-23): 72 total, 71 active, 1 archived. Floors are coverage alerts, not proof.
-  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '72');
-  const expectedActiveMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_ACTIVE_REPOSITORIES || '71');
+  // Founder inventory snapshot (2026-12-23): 76 total, 75 active, 1 archived. Floors are coverage alerts, not proof.
+  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '76');
+  const expectedActiveMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_ACTIVE_REPOSITORIES || '75');
   const selection = ['all', 'selected'].includes(process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION)
     ? process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION : 'unknown';
   const observedAt = new Date().toISOString();
@@ -1044,7 +1045,7 @@ async function main() {
     subject: 'GitHub App installation repositories only',
     expectedMinimum,
     expectedActiveMinimum,
-    nativeBaseline: {observedOn:'2026-12-23', total:72, active:71, archived:1, authority:'historical_coverage_floor_only'},
+    nativeBaseline: {observedOn:'2026-12-23', total:76, active:75, archived:1, authority:'historical_coverage_floor_only'},
     installationRepositories: accessible,
     installationActiveRepositories: accessibleActive,
     installationArchivedRepositories: accessibleArchived,
