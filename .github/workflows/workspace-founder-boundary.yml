@@ -38,6 +38,7 @@ jobs:
   workspace-founder-boundary:
     name: Workspace Founder Boundary
     runs-on: ubuntu-22.04
+    environment: production
     timeout-minutes: 20
 
     steps:
