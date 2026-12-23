@@ -35,7 +35,7 @@ export function projectPublicPortfolioPricing(feed: PortfolioPricingFeed) {
   // EXISTING-CANON alone is not proof a sandbox or unpublished app price is
   // public, live, or chargeable. Internal feed rows and gates never escape.
   const manual = feed.activationHold === true &&
-    feed.pricingPolicy?.introductoryOffers === 'disabled' &&
+    feed.pricingPolicy?.introductoryOffers === 'public-disabled' &&
     feed.servicesSpine.sellableManual === true &&
     feed.servicesSpine.sellableInApp === false;
   return feed.projects
