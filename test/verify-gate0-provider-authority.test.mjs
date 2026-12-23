@@ -191,7 +191,7 @@ test('recovery: bounded wait never upgrades missing or failed audit to green', a
 test('recovery workflow grants actions write only on trusted main; never a PR trigger', () => {
   const wf = readFileSync(new URL('../.github/workflows/gate0-recover.yml',import.meta.url),'utf8');
   assert.doesNotMatch(wf, /^  pull_request(?:_target)?:/m);
-  assert.match(wf, /^on:\\n  workflow_dispatch:\\s*$/m);
+  assert.match(wf, /^on:\n  workflow_dispatch:\s*$/m);
   assert.doesNotMatch(wf, /^  (?:push|schedule):/m);
   assert.match(wf, /github\.ref == 'refs\/heads\/main'/);
   assert.match(wf, /cancel-in-progress: false/);
