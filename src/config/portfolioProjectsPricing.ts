@@ -22,7 +22,7 @@ export type PortfolioPricingFeed = {
   priceTags: string[];
   pricingPolicy: { introductoryOffers: string };
   view: { founder: string; public: string; separation: string };
-  servicesSpine: { sellableManual: boolean; sellableInApp: boolean; offers: PortfolioPrice[] };
+  servicesSpine: { sellableManual: boolean; sellableInApp: boolean; offers: PortfolioPrice[]; leadCapture?: { verifiedAt: string; route: string; worker: string; database: string; reviewStatus: string; bookingsOrCharges: boolean } };
   projects: PortfolioPricingProject[];
 };
 
