@@ -1,0 +1,6 @@
+# Agent log — 2026-12-23
+- Scope: local follow-up to merged PR #1409 (review comments 5029705435, 5029705447, 5029705456), exact observed main b784f86838b7d8f6e9c8dcfc8da48da931430d3e.
+- Corrected FCR pricing feed: paid family offer gated on independent merchant isolation and explicit separate founder approval; SYNC continuity editions share canonical product identity; removed introductory offers from current feed and added fail-closed public manual-quote projection. Existing $49/$149/$399 manual quotes retained; no new prices or activation. Historical sandbox contract and commit history retained; no provider, checkout, payment or runtime changes.
+- Local verification: Vitest 4.1.10, src/config/portfolioProjectsPricing.test.ts, 6/6 passed, 0 failures/skips, git diff --check passed. Existing lockfile matched the isolated prior dependency install byte-for-byte.
+- Public projection is source-only; no runtime route, publication or deployment established. Account-specific merchant verification, price approval, checkout, fulfillment and independent review remain open.
+- Rollback: withhold this local candidate or revert its exact future commit through reviewed lane. Do not delete historical evidence.

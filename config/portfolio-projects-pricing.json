@@ -32,7 +32,7 @@
     },
     {
       "auth": "Parity sign-in/create-account flow; founder view never reaches public users.",
-      "gate": "Founder picks renewal ($19 suggested vs $29 alt); auth + durable sync + entitlement witnessed before charging.",
+      "gate": "Founder picks monthly price ($19 suggested vs $29 alt); auth + durable sync + entitlement witnessed before charging. No introductory offers.",
       "name": "Chief AI",
       "pricing": [
         {
@@ -46,14 +46,8 @@
           "tag": "EXISTING-CANON"
         },
         {
-          "amountUsd": 1,
-          "offer": "Chief app, first month",
-          "period": "first-month",
-          "tag": "EXISTING-CANON"
-        },
-        {
           "amountUsd": 19,
-          "offer": "Chief app renewal",
+          "offer": "Chief app monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -69,14 +63,8 @@
       "name": "Founder Control Room",
       "pricing": [
         {
-          "amountUsd": 1,
-          "offer": "FCR Operator, first month",
-          "period": "first-month",
-          "tag": "EXISTING-CANON"
-        },
-        {
           "amountUsd": 29,
-          "offer": "FCR Operator renewal",
+          "offer": "FCR Operator monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         },
@@ -94,7 +82,7 @@
       "visibility": "founder-and-public-separated"
     },
     {
-      "gate": "Never charge teens for safety. Main green + credential/drift gates before any paid tier.",
+      "gate": "Never charge teens for safety. Paid parent/family offer requires separately verified family merchant identity and isolation, explicit founder approval of a separate family offer, valid consent, and witnessed entitlement plus green main and credential/drift gates. No company subscription or introductory offer applies; no separate merchant is presumed verified.",
       "name": "Se'kret Bip",
       "pricing": [
         {
@@ -105,7 +93,7 @@
         },
         {
           "amountUsd": 6.99,
-          "offer": "Bip Parents renewal after $1 first month",
+          "offer": "Bip Parents monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -117,18 +105,12 @@
       "visibility": "public"
     },
     {
-      "gate": "Founder picks renewal $9/$14/$19 (lane recommends $14) and rules the direct-Stripe paywall question. No renewal price may publish before that pick.",
+      "gate": "Founder picks monthly price $9/$14/$19 (lane recommends $14) and rules the direct-Stripe paywall question. No monthly price may publish before that pick. No introductory offers.",
       "name": "PromptOS",
       "pricing": [
         {
-          "amountUsd": 1,
-          "offer": "PromptOS, first month",
-          "period": "first-month",
-          "tag": "EXISTING-CANON"
-        },
-        {
           "amountUsd": null,
-          "offer": "PromptOS renewal",
+          "offer": "PromptOS monthly plan",
           "optionsUsd": [
             9,
             14,
@@ -150,7 +132,7 @@
       "pricing": [
         {
           "amountUsd": 14,
-          "offer": "Starter renewal after $1 first month",
+          "offer": "Starter monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         },
@@ -179,7 +161,7 @@
       "pricing": [
         {
           "amountUsd": 14,
-          "offer": "SOL renewal after $1 first month",
+          "offer": "SOL monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -220,7 +202,7 @@
       "visibility": "public"
     },
     {
-      "gate": "Three different Sync games, never editions. Paid entitlement enforced before charging.",
+      "gate": "Canonical SYNC Party product; Chat SYNC is an edition and LOVABLE SYNC is an edition mirror, not independent commercial products. The same product entitlement must be witnessed before charging; no duplicate billing.",
       "name": "Sync Party",
       "pricing": [
         {
@@ -243,38 +225,26 @@
       "visibility": "public"
     },
     {
-      "gate": "Surface public-ness confirmed before selling.",
-      "name": "Chat-Sync",
-      "pricing": [
-        {
-          "amountUsd": 2.99,
-          "offer": "Premium pack",
-          "period": "one-time",
-          "tag": "SUGGESTED-NEW"
-        }
-      ],
+      "gate": "Continuity-only SYNC family edition or mirror. No standalone offer; canonical SYNC Party owns commercial identity and any future entitlement. Separate product requires approved identity and independent proof.",
+      "name": "Chat SYNC",
+      "pricing": [],
       "repository": "jussray/Chat-Sync",
       "sellableInApp": false,
       "slug": "chat-sync",
-      "status": "in-development",
-      "visibility": "public"
+      "status": "continuity-only",
+      "visibility": "continuity-only",
+      "commercialParent": "sync-party"
     },
     {
-      "gate": "Surface public-ness confirmed before selling.",
-      "name": "Loveable-Sync",
-      "pricing": [
-        {
-          "amountUsd": 2.99,
-          "offer": "Premium pack",
-          "period": "one-time",
-          "tag": "SUGGESTED-NEW"
-        }
-      ],
+      "gate": "Continuity-only SYNC family edition or mirror. No standalone offer; canonical SYNC Party owns commercial identity and any future entitlement. Separate product requires approved identity and independent proof.",
+      "name": "LOVABLE SYNC Mirror",
+      "pricing": [],
       "repository": "jussray/Loveable-Sync",
       "sellableInApp": false,
-      "slug": "loveable-sync",
-      "status": "in-development",
-      "visibility": "public"
+      "slug": "lovable-sync",
+      "status": "continuity-only",
+      "visibility": "continuity-only",
+      "commercialParent": "sync-party"
     },
     {
       "gate": "Store never armed by this feed. Vendor re-stamp, catalog, guest checkout, and founder arming word required.",
@@ -372,7 +342,7 @@
       "pricing": [
         {
           "amountUsd": 9,
-          "offer": "Talk2Me renewal after $1 first month",
+          "offer": "Talk2Me monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         }
@@ -431,7 +401,12 @@
   "activationHold": true,
   "view": {
     "founder": "full feed incl. gates and suggested/unapproved labels",
-    "public": "only visibility=public projects, canon prices only, no gates/internal status",
+    "public": "Only visibility=public projects; manual service quote prices only from the approved services spine. No standalone edition/mirror, sandbox or introductory prices, gates, internal status or activation claims.",
     "separation": "Founder view never reaches public users; FCR activation remains HOLD and no production deploy is authorized by this feed."
+  },
+  "pricingPolicy": {
+    "introductoryOffers": "disabled",
+    "effectiveDate": "2026-12-23",
+    "publicOfferScope": "Existing canonical manual service quotes only; no app pricing, sandbox offer, or activation claim."
   }
 }
