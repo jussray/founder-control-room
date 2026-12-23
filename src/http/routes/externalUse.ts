@@ -1,6 +1,7 @@
 import { Router, type Request, type Response } from "express";
 import { supabase } from "../../lib/supabaseClient.js";
 import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
+import { rateLimitFounderPermissions } from "../middleware/security.js";
 import { buildExternalUseSummary } from "../../external-use/summary.js";
 
 export const externalUseRouter = Router();
@@ -23,7 +24,7 @@ async function projectIdForSlug(slug: string): Promise<string | undefined> {
   return data ? String(data.id) : undefined;
 }
 
-externalUseRouter.get("/discoveries", requireFounder, async (req: Request, res: Response) => {
+externalUseRouter.get("/discoveries", rateLimitFounderPermissions, requireFounder, async (req: Request, res: Response) => {
   try {
     const projectSlug = typeof req.query.project === "string" ? req.query.project.trim() : "";
     const classification = typeof req.query.classification === "string"
@@ -55,7 +56,7 @@ externalUseRouter.get("/discoveries", requireFounder, async (req: Request, res: 
   }
 });
 
-externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Response) => {
+externalUseRouter.get("/summary", rateLimitFounderPermissions, requireFounder, async (_req: Request, res: Response) => {
   try {
     const { data, error, count } = await supabase
       .from("external_code_use_discoveries")
@@ -74,7 +75,7 @@ externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Res
   }
 });
 
-externalUseRouter.get("/digests", requireFounder, async (req: Request, res: Response) => {
+externalUseRouter.get("/digests", rateLimitFounderPermissions, requireFounder, async (req: Request, res: Response) => {
   try {
     const { data, error } = await supabase
       .from("external_code_use_digest_runs")
@@ -92,7 +93,7 @@ externalUseRouter.get("/digests", requireFounder, async (req: Request, res: Resp
 // the tenant namespace. The project slug selects a global registry row; only
 // this founder subject’s own scoped grants are queried. This is not a general
 // multi-tenant ownership/membership proof, and no write route is registered.
-externalUseRouter.get("/ip-control/summary", requireFounder, async (req: FounderRequest, res: Response) => {
+externalUseRouter.get("/ip-control/summary", rateLimitFounderPermissions, requireFounder, async (req: FounderRequest, res: Response) => {
   res.setHeader("Cache-Control", "no-store");
   const tenantId = req.founder?.userId;
   if (!tenantId) return res.status(403).json({ error: "founder_identity_required" });

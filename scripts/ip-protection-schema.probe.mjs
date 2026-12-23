@@ -5,7 +5,7 @@ const moduleRef = process.env.PGLITE_MODULE_PATH
   : '@electric-sql/pglite';
 const { PGlite } = await import(moduleRef);
 import {readFileSync} from 'node:fs';import assert from 'node:assert/strict';
-const db=new PGlite();let n=0;const step=async(name,f)=>{await f();n++;console.log('PASS '+name)};
+const db=new PGlite();let n=0;const step=async(_name,f)=>{await f();n++;};
 const a='00000000-0000-4000-8000-000000000001',b='00000000-0000-4000-8000-000000000002',asset='00000000-0000-4000-8000-000000000003',license='00000000-0000-4000-8000-000000000004',grant='00000000-0000-4000-8000-000000000005',event='00000000-0000-4000-8000-000000000006',other='00000000-0000-4000-8000-000000000007',digest='a'.repeat(64);
 try{
 await db.exec('create role anon; create role authenticated; create role service_role; create table public.projects(id uuid primary key);');
@@ -28,5 +28,6 @@ await step('pending reference cannot affect independent copies or different gran
 await db.query('update public.ip_access_grants set pending_event_id=$1 where id=$2',[event,grant]);
 await step('outcome for different grant cannot reuse authorization digest',async()=>await assert.rejects(db.query(eventSql,[event,'outcome',a,other,'ap1','out1',digest,'verified','fixture-provider'])));
 await step('valid scoped pending authorization and matching verified outcome can be stored in isolated fixture',async()=>{await db.query(eventSql,[event,'outcome',a,grant,'ap1','out1',digest,'verified','fixture-provider']);const r=await db.query('select count(*)::int as n from public.ip_control_events where event_id=$1',[event]);assert.equal(r.rows[0].n,2);});
-console.log(`${n} isolated schema assertions passed. Synthetic records; no production grants or provider action.`);
+assert.equal(n,9);
+console.log('IP_PROTECTION_SCHEMA_PROBE_PASS');
 }finally{await db.close();}

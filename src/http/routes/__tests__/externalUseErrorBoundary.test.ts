@@ -1,20 +1,22 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const { from, routes, requireFounder } = vi.hoisted(() => ({
+const { from, routes, requireFounder, rateLimitFounderPermissions } = vi.hoisted(() => ({
   from: vi.fn(),
-  routes: new Map<string, { middleware: unknown; handler: (req: unknown, res: unknown) => Promise<unknown> }>(),
+  routes: new Map<string, { middleware: unknown[]; handler: (req: unknown, res: unknown) => Promise<unknown> }>(),
   requireFounder: vi.fn(),
+  rateLimitFounderPermissions: vi.fn(),
 }));
 
 vi.mock("express", () => ({
   Router: () => ({
-    get(path: string, middleware: unknown, handler: (req: unknown, res: unknown) => Promise<unknown>) {
-      routes.set(path, { middleware, handler });
+    get(path: string, limiter: unknown, founder: unknown, handler: (req: unknown, res: unknown) => Promise<unknown>) {
+      routes.set(path, { middleware: [limiter, founder], handler });
     },
   }),
 }));
 vi.mock("../../../lib/supabaseClient.js", () => ({ supabase: { from } }));
 vi.mock("../../middleware/requireFounder.js", () => ({ requireFounder }));
+vi.mock("../../middleware/security.js", () => ({ rateLimitFounderPermissions }));
 
 import "../externalUse.js";
 
@@ -48,7 +50,7 @@ describe("founder External Code Ledger response boundary", () => {
     ["/digests", "external_use_digest_list_failed"],
   ])("retains the founder gate and does not echo provider diagnostics on %s", async (path, code) => {
     const route = routes.get(path)!;
-    expect(route.middleware).toBe(requireFounder);
+    expect(route.middleware).toEqual([rateLimitFounderPermissions, requireFounder]);
     const res = response();
     from.mockReturnValue(databaseQuery({ error: { message: marker } }));
     await route.handler({ query: {} }, res);
@@ -91,7 +93,7 @@ describe("IP grant control-room summary", () => {
   beforeEach(() => from.mockReset());
   it("rejects absent founder and omitted project before reading data", async () => {
     const route=routes.get("/ip-control/summary")!;
-    expect(route.middleware).toBe(requireFounder);
+    expect(route.middleware).toEqual([rateLimitFounderPermissions, requireFounder]);
     const denied=response();await route.handler({query:{project:"p1"}},denied);
     expect(denied.status).toHaveBeenCalledWith(403);
     const missing=response();await route.handler({query:{},founder:{userId:"founder-1"}},missing);
