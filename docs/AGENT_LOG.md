@@ -12,3 +12,7 @@
 ### 2026-12-23 18:04 UTC — exact-head MCP gate repair
 
 Hosted paired proof job 158816491272 and Type check job 158819077218 on e04261a40d09bcaa6fa2873e4674b0cc9ae8faf6 both failed the same optional binding ownership audit before later steps. Reproduced 66 optional names, eight boot names, one unmapped existing Protect observation name. Add exactly one dedicated name-only owner and test missing/duplicate ownership. No credential, registry or provider configuration changes. Rerun complete MCP verification locally; new hosted exact-head checks, Gate 0, independent review and deployment remain distinct. Rollback through reviewed revert commit, not force/reset.
+
+### 2026-12-23 19:42 UTC — exact-base diagnostic recovery candidate
+
+Recurring exact-base Gate 0 audit absence is a producer freshness problem. Add a trusted-main-only push/schedule reconciliation workflow, isolated actions:write dispatch capability, pinned actions, exact immutable main checks, authoritative verifier first and after dispatch; only literal AUDIT_MISSING permits one dispatch, pending waits, all other errors hold. New producer invocation is pinned via existing expected_head_sha input. Existing producer and verifier unchanged; no PR job write capability, secret change, live provider mutation, manual dispatch, or deployment. Scheduled workflow cannot activate until independently reviewed and merged; first exact-base audit still needs authorized dispatch. Rollback via reviewed revert, never force or delete.
