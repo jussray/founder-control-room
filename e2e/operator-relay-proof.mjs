@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict';
 
-const relayOperators = ['gemini', 'codex', 'claude-code', 'perplexity', 'deepseek'];
-const instructorOnly = 'deepseek-instructor';
+import { OPERATOR_RELAY_INSTRUCTOR as instructorOnly, OPERATOR_RELAY_PEERS as relayOperators } from '../src/lib/operatorRelayConstants.ts';
 
 function relayEnvelope(fromOperator, toOperator) {
   assert(relayOperators.includes(fromOperator), 'source must be a peer operator');
@@ -35,13 +34,19 @@ const deepseek = relayEnvelope('codex', 'deepseek');
 assert.equal(deepseek.toOperator, 'deepseek');
 assert.deepEqual(Object.values(deepseek.authority), [false, false, false, false, false]);
 
+for (const peer of relayOperators) {
+  const source = peer === 'codex' ? 'claude-code' : 'codex';
+  assert.deepEqual(Object.values(relayEnvelope(source, peer).authority), [false, false, false, false, false]);
+}
 assert.throws(() => relayEnvelope('codex', instructorOnly), /target must be a peer operator/);
 
 console.log(JSON.stringify({
   contract: 'fcr/operator-relay-playwright-preflight@v1',
   peerOperators: relayOperators,
   instructorLane: instructorOnly,
+  canonicalPath: '/mcp',
+  standaloneHttpRoute: 'UNMOUNTED_TEST_SCAFFOLD',
   authorityEscalation: false,
-  status: 'CONTRACT_ONLY',
-  nextGate: 'authenticated endpoint + real provider dispatch + browser round-trip',
+  status: 'SOURCE_WIRED_LIVE_UNPROVEN',
+  nextGate: 'same-head deployed runtime + OAuth-bound operator client + real provider evidence + founder-visible Playwright round-trip',
 }, null, 2));

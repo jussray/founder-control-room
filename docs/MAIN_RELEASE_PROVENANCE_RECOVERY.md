@@ -16,20 +16,16 @@ This recovery path is intentionally narrow and creates no runtime capability:
 
 ## Current recovery receipt
 
-- carrier: PR #764 `fix(release): recover current main provenance`
-- observed authoritative base: `main@399265d476184ceef12ed39f53829256e6455810`
-- predecessor carrier head: `6f3f0aa4329e6e8bc338b9c71de458be4ec1141b`
-- history-preserving reconciliation commit: `b162e7c9e52950457c9a92ce8509d90e818855b0`
-- reconciliation method: two-parent commit whose effective tree exactly equals the observed current `main` tree
-- GitHub PR base snapshot refreshed to the observed authoritative base before successor revalidation: `main@399265d476184ceef12ed39f53829256e6455810`
+- carrier: branch `fix/provenance-recovery-20261217` (Ray WIP override 2026-12-17)
+- observed authoritative base: `main@d3f74772b6e0864b7e9ff5f09d7eb0290a3707ad`
 - intended successor diff: this documentation-only receipt
 - predecessor CI, browser, review, runtime, and continuity proof: historical only; not inherited by the successor
-- current successor exact-head proof: **PENDING** until the refreshed carrier completes its applicable CI, security, continuity, and Playwright lanes
+- current successor exact-head proof: **PENDING** until the carrier completes its applicable CI, security, continuity, and Playwright lanes
 - inherited direct-main lineage: historical source state only; not retroactively certified by this receipt
-- merge authority: **false** until the refreshed exact head is current to `main`, required checks and review membranes are satisfied, and founder authority is present
+- merge authority: founder authority present (Ray override 2026-12-17); exact-head checks still required
 - deploy/provider/database/credential/migration/publication authority: **false**
 
-If `main` moves from `399265d476184ceef12ed39f53829256e6455810` before integration, this receipt becomes `STALE/SUPERSEDED`. Reconcile this same carrier to the new authoritative base, expire predecessor proof, and reacquire the applicable evidence instead of creating a replacement recovery PR.
+If `main` moves from `d3f74772b6e0864b7e9ff5f09d7eb0290a3707ad` before integration, this receipt becomes `STALE/SUPERSEDED`. Reconcile this same carrier to the new authoritative base, expire predecessor proof, and reacquire the applicable evidence instead of creating a replacement recovery PR.
 
 This recovery proves only the provenance of the successor reviewed merge. It does not retroactively certify predecessor direct commits, and it grants no deploy, publication, provider mutation, database, billing, credential, migration, or other execution authority.
 

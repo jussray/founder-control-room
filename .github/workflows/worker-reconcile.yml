@@ -123,6 +123,17 @@ jobs:
           test "$ACTUAL_HEAD_SHA" = "$EXPECTED_HEAD_SHA"
           test "$CURRENT_MAIN_SHA" = "$EXPECTED_HEAD_SHA"
 
+      - name: Run optional Launch72 exact-head preflight
+        if: ${{ vars.LAUNCH72_PREFLIGHT_ENABLED == 'true' }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.LAUNCH72_POLICY_READ_TOKEN }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REPOSITORY" = "jussray/founder-control-room"
+          test "$GITHUB_REF" = "refs/heads/main"
+          python3 scripts/launch72/launch72.py --preflight founder-control-room --expected-sha "$EXPECTED_HEAD_SHA" | tee -a "$GITHUB_STEP_SUMMARY"
+
       - name: Validate Worker-only production configuration
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
@@ -177,6 +188,12 @@ jobs:
 
           echo "Cloudflare Worker deploy token is present and header-safe."
           echo "Cloudflare account authority is declared in wrangler.worker.toml."
+
+      - name: Test Worker proof-access classification
+        run: node --test test/verify-worker-proof-access.test.mjs
+
+      - name: Preflight public Worker proof access (read-only)
+        run: node scripts/verify-worker-proof-access.mjs
 
       - name: Verify Cloudflare accepts the deploy credential (fail closed)
         env:

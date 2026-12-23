@@ -108,8 +108,9 @@ Execution/interface proof and outcome proof are separate states. A receipt for o
 Use only capabilities actually exposed in the current Claude/Claude Code/Cowork environment. File access, terminal execution, repository writes, long context, web access, Projects, Cowork, or artifacts are capabilities, not authority. Their presence never broadens permission to act.
 
 ## Cross-model bridge
-- ChatGPT/Codex, Claude/Claude Code/Cowork, and Perplexity may be peer operator lanes when explicitly connected and authorized.
-- DeepSeek is an Instructor/adversary lane, not a peer mutation operator.
+- The canonical peer registry is `gemini`, `codex`, `claude-code`, `perplexity`, `deepseek`, and `muse`; each requires its own connected, authorized runtime and never inherits mutation authority.
+- `deepseek` is the zero-authority peer; `deepseek-instructor` is the separate instructor/adversary identity, never a substituted provider or a peer mutation operator.
+- Muse is an independent challenger; adapter/source presence is not live provider proof. Require the actual authenticated, exact-head provider receipt before attributing output to Muse.
 - FCR remains the authority/control plane.
 - Remote MCP is the conversational front door; Federated Relay is the durable transport/truth layer.
 - Never silently substitute a requested peer provider.

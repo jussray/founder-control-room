@@ -131,3 +131,7 @@ npm run verify:rls-contract
 ```
 
 The integration tests and repository contracts verify the HTML and JSON status surfaces, secret minimization, public health, unauthenticated denial of project access, Supabase project-identity enforcement, migration-wide RLS inventory, typed bounded provider-event minimization, fail-closed founder project-read auditing, and provider-event persistence/status failure behavior. They do not substitute for a corrective RLS policy migration, transactional mutation auditing, deployment evidence, or authenticated production end-to-end evidence.
+
+### Isolated browser verification
+
+Run `npx --no-install playwright install chromium` after `npm ci`, then `node --import tsx e2e/guardrails-browser-proof.mjs`. The dedicated Guardrails Playwright workflow checks the exact candidate using the existing lockfile. It exercises the real Express server on loopback with synthetic credentials, verifies the public HTML/JSON contract, and checks anonymous project denial. This is local proof, not authenticated production, RLS, deployment, or merge-approval evidence.

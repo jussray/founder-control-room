@@ -59,6 +59,10 @@ async function waitForBridge() {
 
 async function openTruthTab(page, tab) {
   await requestBudget.beforeBurst();
+  // A legacy deep link can render its compatibility view before the async
+  // opaque-session bootstrap finishes importing the five-screen shell. Wait
+  // for the founder-facing navigation instead of racing that shell install.
+  await page.waitForSelector('.founder-screen-nav button', { state: 'visible' });
   // The legacy tab buttons remain present only for compatibility. Founders
   // navigate through the visible five-screen Proof surface and its subviews.
   const proof = page.locator('.founder-screen-nav button').filter({ hasText: /^Proof$/ });
@@ -118,6 +122,14 @@ try {
   await waitForServer(`${BASE_URL}/health`);
   browser = await chromium.launch({ headless: true, args: ['--no-sandbox'] });
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  // Cloudflare Pages normally serves these static assets, not the local API.
+  for (const [asset, contentType] of [['app-shell.js', 'text/javascript'], ['app-shell.css', 'text/css'], ['fcr-atmosphere.css', 'text/css']]) {
+    await page.route(`${BASE_URL}/assets/${asset}`, (route) => route.fulfill({
+      status: 200,
+      contentType,
+      body: readFileSync(join(REPO_ROOT, 'public/assets', asset), 'utf8'),
+    }));
+  }
   const jsErrors = [];
   page.on('response', (response) => {
     if (new URL(response.url()).origin !== BASE_URL) return;
@@ -225,7 +237,7 @@ try {
   await openTruthTab(page, 'truth-world');
   const worldText = await page.locator('[data-truth-screen="truth-world"]').innerText();
   assert(worldText.includes('No persisted world-radar records yet.'), 'world radar renders a truthful empty state instead of fixtures');
- 
+
   console.log('\n[truth-10] Legal research is founder-only, consent-gated, and dark without its optional credential');
   await openTruthTab(page, 'truth-legal-research');
   assert((await page.locator('#truthweaver-research').count()) === 1, 'Legal Research tab exposes the specialist request form');
@@ -244,8 +256,12 @@ try {
 
 
   console.log('\n[truth-11] Legacy legal-research deep link resolves to the canonical Proof view');
-  await requestBudget.beforeBurst();
-  await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`);
+  // This full page boot revalidates assets and loads dashboard data together.
+  // Use a fresh observed server window without changing the real limiter or assertions.
+  // Background polling need not stop for the deep link to become usable.
+  // Wait for the real request window and then for the target panel below.
+  await requestBudget.beforeFullNavigation();
+  await page.goto(`${BASE_URL}/control-room/?tab=truth-legal-research`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('[data-truth-screen="truth-legal-research"]', { state: 'visible' });
   const legalResearchUrl = new URL(page.url());
   assert(legalResearchUrl.searchParams.get('screen') === 'proof'
