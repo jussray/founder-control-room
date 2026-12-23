@@ -27,7 +27,8 @@ permissions:
 env:
   FORCE_JAVASCRIPT_ACTIONS_TO_NODE24: true
   EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
-  PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '62'
+  PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '72'
+  PORTFOLIO_EXPECTED_MIN_ACTIVE_REPOSITORIES: '71'
 
 concurrency:
   group: portfolio-action-truth-${{ github.event.pull_request.number || github.ref }}
