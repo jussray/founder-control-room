@@ -138,7 +138,7 @@ test('CLI failures log fixed labels and do not print supplied inputs', () => {
 
 // The trusted-main scheduler does not replace or weaken verifyGate0.
 import { ensureGate0 } from '../scripts/ensure-gate0-diagnostic.mjs';
-const recoveryContext = { repository, ref: 'refs/heads/main', event: 'schedule', sha };
+const recoveryContext = { repository, ref: 'refs/heads/main', event: 'workflow_dispatch', sha };
 function recovery(states, main = sha) {
   const dispatches = [];
   return { dispatches, verify: () => states.shift(), readMain: () => main,
@@ -171,7 +171,7 @@ test('recovery: provider configuration, identity, expired and unknown errors do 
   }
 });
 test('recovery: main drift or untrusted trigger cannot dispatch', async () => {
-  for (const patch of [{event:'pull_request'},{ref:'refs/heads/other'},{repository:'other/repo'}]) {
+  for (const patch of [{event:'pull_request'},{event:'push'},{event:'schedule'},{ref:'refs/heads/other'},{repository:'other/repo'}]) {
     const d = recovery(['GATE0_AUDIT_MISSING']);
     await assert.rejects(ensureGate0({...recoveryContext,...patch},d),{message:'GATE0_RECOVERY_CONTEXT_DENIED'});
     assert.deepEqual(d.dispatches,[]);
@@ -191,6 +191,8 @@ test('recovery: bounded wait never upgrades missing or failed audit to green', a
 test('recovery workflow grants actions write only on trusted main; never a PR trigger', () => {
   const wf = readFileSync(new URL('../.github/workflows/gate0-recover.yml',import.meta.url),'utf8');
   assert.doesNotMatch(wf, /^  pull_request(?:_target)?:/m);
+  assert.match(wf, /^on:\\n  workflow_dispatch:\\s*$/m);
+  assert.doesNotMatch(wf, /^  (?:push|schedule):/m);
   assert.match(wf, /github\.ref == 'refs\/heads\/main'/);
   assert.match(wf, /cancel-in-progress: false/);
   assert.match(wf, /      actions: write/);
