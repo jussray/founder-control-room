@@ -35,6 +35,9 @@ const env = {
     const mode = (request.headers.get('cookie') || '').match(/(?:^|; )fixture=(founder|revoked|outage)/)?.[1] || 'guest';
     calls.push({mode,path,method:request.method});
     if (request.method !== 'GET') return reply({error:'read only'},405);
+    if (path === '/auth/me') return mode === 'guest'
+      ? reply({error:'Founder session required'},401)
+      : reply({authenticated:true});
     if (path === '/security-posture') return mode === 'guest' ? reply({error:'Founder session required'},401) : reply({summary:{},stages:[],projects:[]});
     if (path === '/founder-os/security-skills/catalog') {
       if (mode === 'guest' || mode === 'revoked') return reply({error:'Founder session required'},403);
@@ -66,6 +69,21 @@ try {
       const context = await browser.newContext({viewport:{width,height:900}});
       try {
         if (mode !== 'guest') await context.addCookies([{name:'fixture',value:mode,url:origin,httpOnly:true,sameSite:'Strict'}]);
+        // The production Pages boundary rejects an anonymous static document
+        // before its JS loads. Verify the real redirect without following it.
+        if (mode === 'guest') {
+          const start = calls.length;
+          const denied = await context.request.get(origin+'/control-room/security.html', {
+            maxRedirects:0, headers:{Accept:'text/html'},
+          });
+          assert.equal(denied.status(),302);
+          assert.equal(denied.headers().location,'/welcome');
+          assert.equal(denied.headers()['cache-control'],'no-store');
+          assert.equal((await denied.text()).includes('Security Skills Library'),false);
+          assert.deepEqual(calls.slice(start).map(r=>r.path),['/auth/me']);
+          console.log(JSON.stringify({width,mode,result:'passed',scope:'anonymous document rejected by Pages edge'}));
+          continue;
+        }
         const page = await context.newPage();
         const errors = [], external = [];
         page.on('pageerror', e => errors.push(e.message));
@@ -93,7 +111,7 @@ try {
         }
         const requests = calls.slice(start);
         assert.equal(requests.filter(r=>r.path==='/security-posture').length,1);
-        assert.equal(requests.filter(r=>r.path==='/founder-os/security-skills/catalog').length,mode==='guest'?0:1);
+        assert.equal(requests.filter(r=>r.path==='/founder-os/security-skills/catalog').length,1);
         assert.ok(requests.every(r=>r.method==='GET'));
         assert.deepEqual(errors,[]);
         assert.deepEqual(external,[]);
