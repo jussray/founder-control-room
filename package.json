@@ -115,7 +115,7 @@
     "wrangler": "^4.110.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.6.0"
   },
   "overrides": {
     "iconv-lite": "0.6.3",
