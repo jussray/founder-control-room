@@ -52,6 +52,10 @@ function createProbeApp() {
     res.json({ snapshot: { contract: 'fcr/current-truth@v1' } });
   });
 
+  app.get('/projects/:slug/shell-state', (_req, res) => {
+    res.json({ project: { id: 'project-shell', slug: 'one' }, canonical: { classification: 'unknown' } });
+  });
+
   app.get('/projects/:slug/connections', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
