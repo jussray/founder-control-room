@@ -4,139 +4,39 @@ on:
   push:
     branches: [main]
   schedule:
-    - cron: "*/15 * * * *"
+    - cron: "7,22,37,52 * * * *"
   workflow_dispatch:
 
+# New write capability is confined to this trusted main job — never PR code.
 permissions:
   contents: read
-  actions: write
 
 concurrency:
-  group: gate0-recovery-main
+  group: fcr-gate0-recovery-main
   cancel-in-progress: false
 
 jobs:
-  recover:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
+  reconcile:
+    if: github.repository == 'jussray/founder-control-room' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      actions: write
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Install upstream Git security release before checkout
+        uses: jussray/founder-control-room/.github/actions/refresh-git-security@2beb5261c002de02a2a533045f06623dd64cd36f
+      - name: Check out immutable trusted main workflow commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          fetch-depth: 0
+          ref: ${{ github.sha }}
           persist-credentials: false
-
-      - name: Resolve and checkout exact live main SHA
-        id: main
+      - name: Confirm exact workflow source
+        run: test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Reconcile exact main diagnostic using authoritative verifier
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          repository="${GITHUB_REPOSITORY}"
-          sha="$(gh api "/repos/$repository/branches/main" --jq '.commit.sha')"
-          if ! [[ "$sha" =~ ^[0-9a-f]{40}$ ]]; then
-            echo "::error::Invalid live main SHA"
-            exit 1
-          fi
-          git fetch --no-tags origin refs/heads/main
-          git checkout --detach "$sha"
-          test "$(git rev-parse HEAD)" = "$sha"
-          echo "sha=$sha" >> "$GITHUB_OUTPUT"
-          echo "BASE_SHA=$sha" >> "$GITHUB_ENV"
-          echo "REPOSITORY=$repository" >> "$GITHUB_ENV"
-
-      - name: Run authoritative Gate 0 verifier
-        id: verify
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          REPOSITORY: ${{ github.repository }}
-          BASE_SHA: ${{ steps.main.outputs.sha }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          out="$(node scripts/verify-gate0-provider-authority.mjs 2>&1)" && rc=0 || rc=$?
-          printf '%s\n' "$out" | tee /tmp/verify.out
-          echo "rc=$rc" >> "$GITHUB_OUTPUT"
-          classification="$(node scripts/classify-gate0-recovery.mjs "$rc" /tmp/verify.out)"
-          echo "classification=$classification" >> "$GITHUB_OUTPUT"
-
-      - name: Gate 0 already verified
-        if: steps.verify.outputs.classification == 'verified'
-        run: echo "Gate 0 verified at $BASE_SHA; no recovery required."
-
-      - name: Block every failure except proven missing audit
-        if: steps.verify.outputs.classification != 'verified' && steps.verify.outputs.classification != 'audit_missing'
-        shell: bash
-        run: |
-          echo "::error::Gate 0 recovery blocked; verifier classification=${{ steps.verify.outputs.classification }}"
-          cat /tmp/verify.out
-          exit 1
-
-      - name: Recover only from GATE0_AUDIT_MISSING
-        if: steps.verify.outputs.classification == 'audit_missing'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          workflow=cloudflare-build-diagnostic.yml
-          echo "Verifier proved GATE0_AUDIT_MISSING at $BASE_SHA."
-
-          runs="$(gh run list --repo "$REPOSITORY" --workflow="$workflow" --event workflow_dispatch --limit 100 --json databaseId,headSha,event,status)"
-          inflight="$(jq -r --arg sha "$BASE_SHA" '[.[] | select(.headSha==$sha and .event=="workflow_dispatch" and .status!="completed")] | sort_by(.databaseId) | last | .databaseId // empty' <<<"$runs")"
-
-          if [ -n "$inflight" ]; then
-            runid="$inflight"
-            echo "Found existing in-flight diagnostic $runid for exact SHA; not dispatching again."
-          else
-            prior_max="$(jq -r --arg sha "$BASE_SHA" '[.[] | select(.headSha==$sha and .event=="workflow_dispatch") | .databaseId] | max // 0' <<<"$runs")"
-            echo "Dispatching diagnostic on main for $BASE_SHA; prior matching run ceiling=$prior_max."
-            gh workflow run "$workflow" --repo "$REPOSITORY" --ref main
-
-            runid=""
-            for i in $(seq 1 30); do
-              sleep 10
-              runs="$(gh run list --repo "$REPOSITORY" --workflow="$workflow" --event workflow_dispatch --limit 100 --json databaseId,headSha,event,status)"
-              runid="$(jq -r --arg sha "$BASE_SHA" --argjson prior "$prior_max" '[.[] | select(.headSha==$sha and .event=="workflow_dispatch" and .databaseId>$prior)] | sort_by(.databaseId) | last | .databaseId // empty' <<<"$runs")"
-              [ -n "$runid" ] && break
-            done
-            if [ -z "$runid" ]; then
-              echo "::error::New diagnostic run did not appear within five minutes."
-              exit 1
-            fi
-          fi
-
-          echo "Watching diagnostic run $runid."
-          if ! gh run watch "$runid" --repo "$REPOSITORY" --exit-status; then
-            echo "::error::Diagnostic run $runid failed; recovery remains blocked."
-            gh run view "$runid" --repo "$REPOSITORY" --log-failed | tail -200 || true
-            exit 1
-          fi
-
-          info="$(gh run view "$runid" --repo "$REPOSITORY" --json conclusion,headSha,attempt,event,databaseId)"
-          conclusion="$(jq -r '.conclusion' <<<"$info")"
-          headsha="$(jq -r '.headSha' <<<"$info")"
-          attempt="$(jq -r '.attempt' <<<"$info")"
-          event="$(jq -r '.event' <<<"$info")"
-          if [ "$conclusion" != success ] || [ "$headsha" != "$BASE_SHA" ] || [ "$attempt" != 1 ] || [ "$event" != workflow_dispatch ]; then
-            echo "::error::Diagnostic run failed exact identity/conclusion validation: $info"
-            exit 1
-          fi
-          echo "Diagnostic run $runid succeeded at exact SHA $BASE_SHA, attempt 1."
-
-      - name: Reconcile main and re-run Gate 0 verifier
-        if: steps.verify.outputs.classification == 'audit_missing'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        shell: bash
-        run: |
-          set -euo pipefail
-          live="$(gh api "/repos/$REPOSITORY/branches/main" --jq '.commit.sha')"
-          if [ "$live" != "$BASE_SHA" ]; then
-            echo "::error::Main advanced during recovery: expected $BASE_SHA, observed $live. No stale-SHA success claim."
-            exit 2
-          fi
-          test "$(git rev-parse HEAD)" = "$BASE_SHA"
-          node scripts/verify-gate0-provider-authority.mjs
-          echo "Gate 0 independently re-verified after recovery at $BASE_SHA."
+          GH_TOKEN: ${{ github.token }}
+        run: node scripts/ensure-gate0-diagnostic.mjs

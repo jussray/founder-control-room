@@ -29,3 +29,8 @@ test('unexpected exit/output combinations fail closed', () => {
   assert.equal(classifyGate0VerifierResult(1, ''), 'blocked');
   assert.equal(classifyGate0VerifierResult(NaN, 'GATE0_AUDIT_MISSING'), 'blocked');
 });
+
+test('pending is distinct; arbitrary exit code cannot authorize dispatch', () => {
+  assert.equal(classifyGate0VerifierResult(1, 'GATE0_AUDIT_PENDING' + NL), 'audit_pending');
+  assert.equal(classifyGate0VerifierResult(2, 'GATE0_AUDIT_MISSING'), 'blocked');
+});

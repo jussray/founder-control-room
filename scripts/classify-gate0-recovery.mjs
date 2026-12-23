@@ -9,10 +9,11 @@ export function classifyGate0VerifierResult(exitCode, output) {
     return 'verified';
   }
 
-  if (exitCode !== 0 && exactOutput === 'GATE0_AUDIT_MISSING') {
+  if (exitCode === 1 && exactOutput === 'GATE0_AUDIT_MISSING') {
     return 'audit_missing';
   }
 
+  if (exitCode === 1 && exactOutput === 'GATE0_AUDIT_PENDING') return 'audit_pending';
   return 'blocked';
 }
 

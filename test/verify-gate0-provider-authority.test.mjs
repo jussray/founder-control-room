@@ -135,3 +135,64 @@ test('CLI failures log fixed labels and do not print supplied inputs', () => {
   assert.equal(r.stderr.trim(), 'GATE0_CONFIGURATION_INVALID');
   assert.equal(r.stdout, '');
 });
+
+// The trusted-main scheduler does not replace or weaken verifyGate0.
+import { ensureGate0 } from '../scripts/ensure-gate0-diagnostic.mjs';
+const recoveryContext = { repository, ref: 'refs/heads/main', event: 'schedule', sha };
+function recovery(states, main = sha) {
+  const dispatches = [];
+  return { dispatches, verify: () => states.shift(), readMain: () => main,
+    dispatch: (value) => dispatches.push(value), sleep: async () => {} };
+}
+test('recovery: valid exact-base receipt does not dispatch', async () => {
+  const d = recovery(['GATE0_PROVIDER_AUTHORITY_VERIFIED']);
+  assert.deepEqual(await ensureGate0(recoveryContext, d), { verified: true, dispatched: false });
+  assert.deepEqual(d.dispatches, []);
+});
+test('recovery: explicitly missing audit dispatches exact sha once then re-verifies', async () => {
+  const d = recovery(['GATE0_AUDIT_MISSING','GATE0_AUDIT_MISSING','GATE0_AUDIT_PENDING','GATE0_PROVIDER_AUTHORITY_VERIFIED']);
+  assert.deepEqual(await ensureGate0(recoveryContext, d), { verified:true, dispatched:true });
+  assert.deepEqual(d.dispatches, [sha]);
+});
+test('recovery: pending audit or a competing dispatch does not duplicate', async () => {
+  for (const sequence of [['GATE0_AUDIT_PENDING','GATE0_PROVIDER_AUTHORITY_VERIFIED'],
+    ['GATE0_AUDIT_MISSING','GATE0_AUDIT_PENDING','GATE0_PROVIDER_AUTHORITY_VERIFIED']]) {
+    const d = recovery(sequence);
+    await ensureGate0(recoveryContext,d);
+    assert.deepEqual(d.dispatches,[]);
+  }
+});
+test('recovery: provider configuration, identity, expired and unknown errors do not dispatch', async () => {
+  for (const reason of ['GATE0_PROVIDER_CONFIGURATION_MISSING','GATE0_PROVIDER_AUTHORITY_UNVERIFIED',
+    'GATE0_AUDIT_IDENTITY_MISMATCH','GATE0_RECEIPT_EXPIRED','GATE0_GITHUB_PROVIDER_UNAVAILABLE','unknown']) {
+    const d = recovery([reason]);
+    await assert.rejects(ensureGate0(recoveryContext,d), {message:'GATE0_RECOVERY_VERIFIER_BLOCKED'});
+    assert.deepEqual(d.dispatches,[]);
+  }
+});
+test('recovery: main drift or untrusted trigger cannot dispatch', async () => {
+  for (const patch of [{event:'pull_request'},{ref:'refs/heads/other'},{repository:'other/repo'}]) {
+    const d = recovery(['GATE0_AUDIT_MISSING']);
+    await assert.rejects(ensureGate0({...recoveryContext,...patch},d),{message:'GATE0_RECOVERY_CONTEXT_DENIED'});
+    assert.deepEqual(d.dispatches,[]);
+  }
+  const d = recovery(['GATE0_AUDIT_MISSING'],'b'.repeat(40));
+  await assert.rejects(ensureGate0(recoveryContext,d),{message:'GATE0_RECOVERY_MAIN_ADVANCED'});
+  assert.deepEqual(d.dispatches,[]);
+});
+test('recovery: bounded wait never upgrades missing or failed audit to green', async () => {
+  const d = recovery(['GATE0_AUDIT_MISSING','GATE0_AUDIT_MISSING','GATE0_AUDIT_PENDING']);
+  await assert.rejects(ensureGate0(recoveryContext,d,{polls:1,intervalMs:0}),{message:'GATE0_RECOVERY_AUDIT_TIMEOUT'});
+  assert.deepEqual(d.dispatches,[sha]);
+  const f = recovery(['GATE0_AUDIT_MISSING','GATE0_AUDIT_MISSING','GATE0_AUDIT_NOT_SUCCESSFUL']);
+  await assert.rejects(ensureGate0(recoveryContext,f),{message:'GATE0_RECOVERY_VERIFIER_BLOCKED'});
+  assert.deepEqual(f.dispatches,[sha]);
+});
+test('recovery workflow grants actions write only on trusted main; never a PR trigger', () => {
+  const wf = readFileSync(new URL('../.github/workflows/gate0-recover.yml',import.meta.url),'utf8');
+  assert.doesNotMatch(wf, /^  pull_request(?:_target)?:/m);
+  assert.match(wf, /github\.ref == 'refs\/heads\/main'/);
+  assert.match(wf, /cancel-in-progress: false/);
+  assert.match(wf, /      actions: write/);
+  assert.match(wf, /persist-credentials: false/);
+});
