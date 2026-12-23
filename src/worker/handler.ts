@@ -41,10 +41,12 @@ export interface ControlRoomWorkerEnv {
   FCR_V10_RECEIPT_PERSISTENCE_REQUIRED: string;
   /** HMAC secret for POST /ingest/repository-verification. Optional — that route 401s without it. */
   REPOSITORY_INGEST_SECRET?: string;
+  /** Review-only intake; absent credential disables the route. */
+  SIGNAL_LOOP_FCR_INGRESS_TOKEN?: string;
 }
 
 interface ReconcilerModule {
-  runReconcilerCycle(): Promise<void>;
+  runReconcilerCycle(scheduledTime: number): Promise<void>;
 }
 
 type ReconcilerLoader = () => Promise<ReconcilerModule>;
@@ -194,9 +196,9 @@ export function composeWorkerHandler<Env>(
       return withServiceIdentity(response);
     },
 
-    async scheduled(_controller, _env, ctx) {
+    async scheduled(controller, _env, ctx) {
       const { runReconcilerCycle } = await loadReconciler();
-      ctx.waitUntil(runReconcilerCycle());
+      ctx.waitUntil(runReconcilerCycle(controller.scheduledTime));
     },
   };
 }

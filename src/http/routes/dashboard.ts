@@ -21,11 +21,35 @@ import {
   type ProofSignal,
   type ProofStatus,
 } from '../../proof-engine/readiness.js';
+import {
+  readSyncPartyGrowthOutcome,
+  resolveSyncPartyGrowthRuntimeConfig,
+} from '../../lib/syncPartyGrowthOutcome.js';
 import { truthConsoleRouter } from './truthConsole.js';
 import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservationSummary.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
+ 
+// Read-only messages for the authenticated founder. The queue remains the
+// existing service-role-only editorial staging table, never a publish grant.
+dashboardRouter.get('/signalloop-review-inbox', async (_req, res) => {
+  res.set('Cache-Control', 'no-store');
+  try {
+    const { data, error } = await supabase.from('content_queue')
+      .select('id,platform,caption,status,status_note,updated_at')
+      .eq('project', 'signal-loop').eq('status', 'DRAFT')
+      .order('updated_at', { ascending: false }).limit(50);
+    if (error || !Array.isArray(data)) {
+      return res.status(503).json({ error: 'SignalLoop review inbox unavailable' });
+    }
+    return res.json({ schema: 'fcr/signalloop-review-inbox@1', items: data,
+      publication: 'not-authorized' });
+  } catch {
+    return res.status(503).json({ error: 'SignalLoop review inbox unavailable' });
+  }
+});
+
 
 // On-demand founder-only provider reads. Never treat an unavailable source as zero.
 dashboardRouter.get('/operations', async (_req, res) => {
@@ -84,7 +108,7 @@ function readProofSignal(metadata: unknown): ProofSignal | null {
   const label = metadata.label;
   const evidence = metadata.evidence;
 
-  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal'].includes(String(provider))) return null;
+  if (!['github', 'supabase', 'cloudflare', 'playwright', 'legal', 'atlassian'].includes(String(provider))) return null;
   if (!['verified', 'warning', 'blocked', 'unknown'].includes(String(status))) return null;
   if (typeof label !== 'string' || !label.trim()) return null;
 
@@ -169,7 +193,7 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
   for (const event of events ?? []) {
     const signal = readProofSignal(event.metadata);
     if (!signal) continue;
-    const key = `${signal.provider}:${signal.label}`;
+    const key = ['sekret-bip', 'founder-control-room'].includes(project.slug) ? `${signal.provider}:${signal.id}` : `${signal.provider}:${signal.label}`;
     if (!newest.has(key)) {
       // An event's ingestion timestamp is not a verifier readback timestamp.
       // Preserve missing verification time so the proof engine fails closed.
@@ -181,6 +205,34 @@ dashboardRouter.get('/proof-engine', async (req: FounderRequest, res) => {
     project: { slug: project.slug, name: project.name },
     snapshot: buildProofEngineSnapshot(project.slug, [...newest.values()]),
   });
+});
+
+// ─── GET /dashboard/sync-party-growth ───────────────────────────────────────
+/**
+ * Founder-only, observation-only read of SYNC's first-party growth ledger.
+ *
+ * The read key remains provider-held. Each successful snapshot is bracketed by
+ * two SYNC /api/version reads so a stable URL cannot silently donate identity
+ * across a moving runtime. Product-native event counts are returned as-is;
+ * this route does not manufacture signups, returning users, referrals, or
+ * revenue semantics from room/rematch events.
+ */
+dashboardRouter.get('/sync-party-growth', async (req: FounderRequest, res) => {
+  const campaign = typeof req.query.campaign === 'string' ? req.query.campaign.trim() : '';
+  if (!campaign) return res.status(400).json({ error: 'campaign is required' });
+
+  const outcome = await readSyncPartyGrowthOutcome({
+    campaignId: campaign,
+    config: resolveSyncPartyGrowthRuntimeConfig(process.env),
+  });
+
+  res.setHeader('Cache-Control', 'no-store');
+  if (outcome.status === 'UNKNOWN') {
+    const status = outcome.reason === 'INVALID_CAMPAIGN' ? 400 : 503;
+    return res.status(status).json({ project: 'sync-party-game', outcome });
+  }
+
+  return res.status(200).json({ project: 'sync-party-game', outcome });
 });
 
 const COSTS_LIMIT = 1000;

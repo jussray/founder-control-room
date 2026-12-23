@@ -9,14 +9,22 @@ function record(value: unknown, keys: string[], label: string): Row {
   if (Object.keys(row).some(k => !keys.includes(k)) || keys.some(k => !(k in row))) throw new Error(label + ' fields invalid');
   return row;
 }
+function isDenseArray(value: unknown): value is unknown[] {
+  if (!Array.isArray(value)) return false;
+  for (let i = 0; i < value.length; i++) {
+    if (!Object.prototype.hasOwnProperty.call(value, i)) return false;
+  }
+  return true;
+}
 function unitVector(value: unknown, expected?: number): number[] {
-  if (!Array.isArray(value) || value.length < 2 || value.length > 512 || (expected !== undefined && value.length !== expected) ||
+  if (!Array.isArray(value) || value.length < 2 || value.length > 512 || !isDenseArray(value) || (expected !== undefined && value.length !== expected) ||
     value.some(v => typeof v !== 'number' || !Number.isFinite(v) || Math.abs(v) > 1)) {
     throw new Error('embedding vector invalid');
   }
-  const norm = Math.sqrt(value.reduce((sum: number, v: number) => sum + v * v, 0));
+  const vector = value as number[];
+  const norm = Math.sqrt(vector.reduce((sum, v) => sum + v * v, 0));
   if (norm < 1e-12) throw new Error('embedding vector must be nonzero');
-  return value.map((v: number) => v / norm);
+  return vector.map(v => v / norm);
 }
 
 /** Scores caller-provided, exact-text-bound embeddings, not provider-authenticated model results.
@@ -25,13 +33,13 @@ function unitVector(value: unknown, expected?: number): number[] {
 export function reviewJPromptOSSemanticFreshness(thesis: string, history: unknown, evidence?: unknown) {
   const base = {evidenceClass:'CALLER_SUPPLIED_UNVERIFIED',authorizing:false,threshold:THRESHOLD} as const;
   if (evidence === undefined) return {...base,status:'UNVERIFIED' as const,model:null,evidenceHash:null,comparisons:[]};
-  if (!Array.isArray(history) || history.length < 1 || history.length > 15) throw new Error('semantic history must contain 1 to 15 posts');
+  if (!Array.isArray(history) || history.length < 1 || history.length > 15 || !isDenseArray(history)) throw new Error('semantic history must contain 1 to 15 posts');
   const row = record(evidence,['model','candidate','prior'],'semantic evidence');
   if (typeof row.model !== 'string' || !/^[A-Za-z0-9._:/-]{1,80}$/.test(row.model) || /(?:sk-|token|secret|password|key)/i.test(row.model)) throw new Error('semantic model label invalid');
   const candidate = record(row.candidate,['thesisSha256','vector'],'candidate');
   if (candidate.thesisSha256 !== hash(thesis.trim())) throw new Error('candidate thesis binding mismatch');
   const vector = unitVector(candidate.vector);
-  if (!Array.isArray(row.prior) || row.prior.length !== history.length) throw new Error('semantic history coverage mismatch');
+  if (!Array.isArray(row.prior) || row.prior.length !== history.length || !isDenseArray(row.prior)) throw new Error('semantic history coverage mismatch');
   const posts = history.map(p => record(p,['thesis','publicPostUrl'],'history'));
   if (new Set(posts.map(p=>p.publicPostUrl)).size !== posts.length) throw new Error('semantic history duplicate URL');
   const matches = new Set<string>();

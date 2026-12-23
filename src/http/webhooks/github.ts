@@ -124,7 +124,9 @@ function routeToControllers(
       return [{
         controller: 'CheckRunController',
         resourceId: String(checkRun?.id ?? repoFullName),
-      }];
+      }, ...(repoFullName.toLowerCase() === 'jussray/sekret-bip'
+        ? [{ controller: 'ProjectController', resourceId: repoFullName }]
+        : [])];
     }
     case 'pull_request': {
       const pullRequest = payload.pull_request as Record<string, unknown> | undefined;
