@@ -1,0 +1,13 @@
+{
+  "contract": "juss/future-you-me-access-conformance@v7",
+  "synthetic": true,
+  "cases": [
+    {"name":"missing route registry proof","patch":{"routeEvidence":{"state":"missing"}},"expected":{"allowed":false,"status":403,"reason":"INSUFFICIENT_ROUTE_EVIDENCE"}},
+    {"name":"unavailable registry","patch":{"routeEvidence":{"state":"unavailable"}},"expected":{"allowed":false,"status":503,"reason":"ROUTE_EVIDENCE_UNAVAILABLE"}},
+    {"name":"cross tenant resource","patch":{"resource":{"state":"verified","tenantId":"tenant-a","resourceTenantId":"tenant-b","resourceId":"resource-a","expiresAt":1700000000100}},"expected":{"allowed":false,"status":403,"reason":"TENANT_MISMATCH"}},
+    {"name":"missing resource owner","patch":{"resource":{"state":"missing"}},"expected":{"allowed":false,"status":403,"reason":"RESOURCE_OWNERSHIP_REQUIRED"}},
+    {"name":"confirmed secret is a hard block","patch":{"securityEvidence":{"state":"secret-exposed"}},"expected":{"allowed":false,"status":403,"reason":"EXPOSED_SECRET"}},
+    {"name":"unknown security status fails closed","patch":{"securityEvidence":{"state":"unrecognized"}},"expected":{"allowed":false,"status":403,"reason":"INVALID_SECURITY_EVIDENCE"}},
+    {"name":"valid same tenant protected read","patch":{},"expected":{"allowed":true,"status":200,"reason":"AUTHORIZED"}}
+  ]
+}
