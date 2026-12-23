@@ -2590,7 +2590,7 @@
     {
       "path": ".github/workflows/cloudflare-build-diagnostic.yml",
       "claims": [
-        "`.github/workflows/cloudflare-build-diagnostic.yml` must default a blank expected_head_sha to the immutable FCR main workflow dispatch SHA, reject non-main dispatches and explicit cross-repository or mismatched SHA assertions before checkout, and require the checked-out SHA to equal live FCR main before any provider reads. The read-only production-environment audit does not grant release or deployment authority."
+        "`.github/workflows/cloudflare-build-diagnostic.yml` must require an explicit expected_head_sha that equals the immutable FCR main workflow dispatch SHA; blank, non-main, explicit cross-repository, and mismatched SHA assertions fail before provider reads. The checked-out SHA must equal live FCR main before any provider reads. The read-only production-environment audit does not grant release or deployment authority."
       ]
     },
     {

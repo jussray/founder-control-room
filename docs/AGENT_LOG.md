@@ -1,5 +1,10 @@
 # Agent Log
 
+## 2026-12-23 — founder-approved canonical Gate 0 recovery carrier
+- Ported verified recovery source from overlapping protected draft #979 into focused #1413 following founder approval. Preserve both histories. Scope: trusted main only, pinned checkout, exact expected_head_sha, authoritative verifier first/after, pending waits, only AUDIT_MISSING permits one dispatch, bounded retries, fail closed on every other reason. Producer/verifier unchanged.
+- Evidence: 37 focused Node regression tests passed on helper and test source; exact hosted successor still required. No dispatch, merge, deploy, secrets, provider mutation, or changes to branch protection. Rollback: reviewed revert; preserve all history. First exact-base native audit and independent approval still required.
+- Concurrent #1413 successor 06661ad had classifier tests using escaped literal backslash-n instead of newline; local reproduction failed. Preserve its classifier and package test integration, fix newline and exact exit-code policy, add pending classification, call classifier from trusted recovery helper. No unrelated source overwritten.
+
 ## 2026-12-23 — #1410 IP control and project awareness
 - Base: b784f86838b7d8f6e9c8dcfc8da48da931430d3e. Prior candidate fca5b29350f3011e774a04477c5f2817a56f42e5.
 - Why: founder requested separate project control-room awareness, legitimate controlled-grant recovery, exact evidence and no false-green outcomes. New schema remains review-only and no production write authority is exposed.

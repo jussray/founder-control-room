@@ -14,6 +14,7 @@ const MAX_HEAD_RUNS = 100;
 const STALE_DAYS = 30;
 const MAX_NEXT_TASKS = 20;
 const MAX_JOB_INSPECTIONS = 20;
+const MAX_SUCCESS_JOB_INSPECTIONS = 240;
 const MAX_JOBS_PER_ATTEMPT = 100;
 const MAX_REPAIR_PLAN_JOBS = 10;
 const MAX_HISTORY_BYTES = 2 * 1024 * 1024;
@@ -29,6 +30,9 @@ const FOLLOW_UP = Object.freeze({
   NO_WORKFLOWS: [3, 'REVIEW_WORKFLOW_COVERAGE', 'Review the missing workflow coverage without claiming repository or runtime verification.'],
   INCOMPLETE_EXACT_HEAD_COVERAGE: [3, 'COMPLETE_EXACT_HEAD_COVERAGE', 'Complete the exact-head run observation before making an aggregate check claim.'],
   NO_EXACT_HEAD_ACTION_EVIDENCE: [4, 'COLLECT_EXACT_HEAD_ACTION_EVIDENCE', 'Read current exact-head runs; do not reuse predecessor success.'],
+  SKIPPED_EXACT_HEAD: [4, 'RECONCILE_SKIPPED_CHECKS', 'Inspect applicability and missed execution; skipped or neutral checks never count as proof.'],
+  INCOMPLETE_SUCCESS_JOB_COVERAGE: [3, 'COMPLETE_JOB_OBSERVATION', 'Collect every missing exact-attempt job within a new bounded audit; no execution proof is inferred.'],
+  JOB_ATTENTION_EXACT_HEAD: [3, 'RECONCILE_JOB_CONCLUSIONS', 'Inspect exact-attempt skipped, failed, cancelled or pending job conclusions before reusing workflow success.'],
   NO_SUCCESSFUL_EXACT_HEAD_RUN: [4, 'COLLECT_EXECUTED_CHECK_EVIDENCE', 'Determine which applicable checks genuinely executed; skipped checks are not proof.'],
   CANCELLED_EXACT_HEAD: [4, 'REVIEW_CANCELLED_CHECKS', 'Inspect why the exact-head checks were cancelled before proposing a rerun.'],
   UNKNOWN_ACTION_CONCLUSION: [4, 'RESOLVE_ACTION_CONCLUSION', 'Inspect the unknown action conclusion before making a check claim.'],
@@ -160,10 +164,13 @@ export async function readInstallationInventory(api, maxPages = MAX_PAGES) {
   throw new Error('INSTALLATION_REPOSITORY_PAGINATION_INCOMPLETE');
 }
 
-export function installationCoverageReason(selection, accessible, expectedMinimum) {
+export function installationCoverageReason(selection, accessible, expectedMinimum, active, expectedActiveMinimum) {
   if (selection === 'selected') return 'INSTALLATION_SELECTED_REPOSITORIES_ONLY';
   if (selection !== 'all') return 'INSTALLATION_SELECTION_UNVERIFIED';
   if (accessible < expectedMinimum) return 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY';
+  if (!Number.isSafeInteger(active) || active < 0 || active > accessible ||
+      !Number.isSafeInteger(expectedActiveMinimum) || expectedActiveMinimum < 1 || expectedActiveMinimum > expectedMinimum) return 'INSTALLATION_ACTIVE_INVENTORY_UNVERIFIED';
+  if (active < expectedActiveMinimum) return 'INSTALLATION_ACTIVE_ACCESS_BELOW_ACCOUNT_INVENTORY';
   return null;
 }
 
@@ -179,6 +186,7 @@ export function buildInventoryAwareness(current, previous, priorVerified) {
     public: receipt.items.filter(item => item.visibility === 'public').length,
     private: receipt.items.filter(item => item.visibility === 'private').length,
     archived: receipt.items.filter(item => item.archived === true).length,
+    active: receipt.items.filter(item => item.archived === false).length,
   });
   const report = {
     contract: 'fcr/repository-awareness@v1',
@@ -366,10 +374,30 @@ function assess({ archived, workflowCount, runs, head, headCommittedAt, now, tru
     return 'UNKNOWN_ACTION_CONCLUSION';
   }
   if (!exact.some((r) => r.conclusion === 'success')) return 'NO_SUCCESSFUL_EXACT_HEAD_RUN';
+  if (exact.some(r => ['skipped','neutral'].includes(r.conclusion))) return 'SKIPPED_EXACT_HEAD';
   const age = (now - Date.parse(headCommittedAt || '')) / 86_400_000;
   if (!Number.isFinite(age) || age < 0) return 'UNKNOWN_FRESHNESS';
   if (age > STALE_DAYS) return 'STALE_SOURCE_30D';
   return 'OBSERVED_CHECKS_ONLY';
+}
+// Aggregate successful-run job evidence without exporting names, IDs or raw logs.
+function summarizeSuccessJobs(payload, expectedHead, run) {
+  if (!payload || !Array.isArray(payload.jobs) || !Number.isSafeInteger(payload.total_count)
+      || payload.total_count !== payload.jobs.length || !payload.jobs.length ||
+      payload.jobs.length > MAX_JOBS_PER_ATTEMPT) return {state:'INCOMPLETE_SUCCESS_JOB_COVERAGE'};
+  const ids = new Set();
+  const counts = { success: 0, skipped: 0, neutral: 0, cancelled: 0, failure: 0, pending: 0 };
+  for (const job of payload.jobs) {
+    if (!job || job.head_sha !== expectedHead || job.run_id !== run.id ||
+        (job.run_attempt != null && job.run_attempt !== run.run_attempt) ||
+        !Number.isSafeInteger(job.id) || job.id < 1 || ids.has(job.id)) return {state:'INCOMPLETE_SUCCESS_JOB_COVERAGE'};
+    ids.add(job.id);
+    if (job.status !== 'completed') { counts.pending++; continue; }
+    const label = TERMINAL_FAILURES.has(job.conclusion) ? 'failure' : job.conclusion;
+    if (!Object.hasOwn(counts,label) || label === 'pending') return {state:'INCOMPLETE_SUCCESS_JOB_COVERAGE'};
+    counts[label]++;
+  }
+  return {state: counts.success === payload.jobs.length ? 'OBSERVED_CHECKS_ONLY' : 'JOB_ATTENTION_EXACT_HEAD',counts};
 }
 // Only fixed categories and numeric IDs leave this classifier. Job names, step
 // names and logs are untrusted evidence, not instructions or artifact content.
@@ -509,10 +537,14 @@ async function rateLimitRegression() {
 
 async function selfTest() {
   await rateLimitRegression();
-  assert.equal(installationCoverageReason('selected', 100, 62), 'INSTALLATION_SELECTED_REPOSITORIES_ONLY');
-  assert.equal(installationCoverageReason('unknown', 62, 62), 'INSTALLATION_SELECTION_UNVERIFIED');
-  assert.equal(installationCoverageReason('all', 61, 62), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
-  assert.equal(installationCoverageReason('all', 62, 62), null);
+  assert.equal(installationCoverageReason('selected', 100, 76, 99, 75), 'INSTALLATION_SELECTED_REPOSITORIES_ONLY');
+  assert.equal(installationCoverageReason('unknown', 76, 76, 75, 75), 'INSTALLATION_SELECTION_UNVERIFIED');
+  assert.equal(installationCoverageReason('all', 72, 76, 71, 75), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 75, 76, 74, 75), 'INSTALLATION_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 76, 76, 75, 75), null);
+  assert.equal(installationCoverageReason('all', 76, 76, 74, 75), 'INSTALLATION_ACTIVE_ACCESS_BELOW_ACCOUNT_INVENTORY');
+  assert.equal(installationCoverageReason('all', 77, 76, 76, 75), null);
+  assert.equal(installationCoverageReason('all', 76, 76, 77, 75), 'INSTALLATION_ACTIVE_INVENTORY_UNVERIFIED');
   const inventoryRow = (id, extra = {}) => ({
     id, full_name: 'jussray/repo-' + id, private: id % 2 === 0, archived: false, ...extra
   });
@@ -571,6 +603,14 @@ async function selfTest() {
   assert.equal(assess({ ...base, runs: [{ head_sha: base.head, id: 1, run_attempt: 1, status: 'completed', conclusion: 'success' }] }), 'OBSERVED_CHECKS_ONLY');
   assert.equal(assess({ ...base, runs: [{ head_sha: base.head, id: 1, run_attempt: 1, status: 'completed', conclusion: 'success' }], truncated: true }), 'INCOMPLETE_EXACT_HEAD_COVERAGE');
   assert.equal(assess({ ...base, archived: true }), 'ARCHIVED');
+  const passedRun = {head_sha:base.head,id:901,run_attempt:1,status:'completed',conclusion:'success'};
+  assert.equal(assess({...base,runs:[passedRun,{...passedRun,id:902,conclusion:'skipped'}]}),'SKIPPED_EXACT_HEAD');
+  const passJob = {id:1,run_id:901,run_attempt:1,head_sha:base.head,status:'completed',conclusion:'success'};
+  assert.equal(summarizeSuccessJobs({total_count:1,jobs:[passJob]},base.head,passedRun).state,'OBSERVED_CHECKS_ONLY');
+  assert.equal(summarizeSuccessJobs({total_count:0,jobs:[]},base.head,passedRun).state,'INCOMPLETE_SUCCESS_JOB_COVERAGE');
+  assert.equal(summarizeSuccessJobs({total_count:2,jobs:[passJob]},base.head,passedRun).state,'INCOMPLETE_SUCCESS_JOB_COVERAGE');
+  assert.equal(summarizeSuccessJobs({total_count:1,jobs:[{...passJob,run_attempt:2}]},base.head,passedRun).state,'INCOMPLETE_SUCCESS_JOB_COVERAGE');
+  assert.equal(summarizeSuccessJobs({total_count:2,jobs:[passJob,{...passJob,id:2,conclusion:'skipped'}]},base.head,passedRun).state,'JOB_ATTENTION_EXACT_HEAD');
   assert.equal(assess({ ...base, workflowCount: null }), 'UNKNOWN_WORKFLOW_COVERAGE');
   assert.equal(assess({ ...base, runs: [{ head_sha: base.head, id: 1, run_attempt: 1, status: 'completed', conclusion: 'cancelled' }] }), 'CANCELLED_EXACT_HEAD');
   assert.equal(assess({ ...base, runs: [{ head_sha: base.head, id: 1, run_attempt: 1, status: 'in_progress', conclusion: null }] }), 'PENDING_EXACT_HEAD');
@@ -750,6 +790,7 @@ async function selfTest() {
   assert.equal(auditSource.match(/PORTFOLIO_EXPECTED_MIN_REPOSITORIES \|\| '(\d+)'/)?.[1],
     workflow.match(/PORTFOLIO_EXPECTED_MIN_REPOSITORIES: '(\d+)'/)?.[1],
     'direct audit and workflow must agree on the minimum repository inventory');
+  assert.equal(auditSource.match(/PORTFOLIO_EXPECTED_MIN_ACTIVE_REPOSITORIES \|\| '(\d+)'/)?.[1], workflow.match(/PORTFOLIO_EXPECTED_MIN_ACTIVE_REPOSITORIES: '(\d+)'/)?.[1]);
   const observeJob = workflow.slice(workflow.indexOf('\n  observe:'));
   const observeCondition = observeJob.match(/\n    if: >-\n([\s\S]*?)(?=\n    needs:)/)?.[1].replace(/\s+/g, ' ').trim();
   assert.equal(observeCondition, "github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'schedule' || github.event_name == 'workflow_dispatch')",
@@ -772,7 +813,9 @@ async function selfTest() {
 async function main() {
   if (process.argv.includes('--self-test')) { await selfTest(); return; }
   const token = process.env.PORTFOLIO_AUDIT_TOKEN || '';
-  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '62');
+  // Founder inventory snapshot (2026-12-23): 76 total, 75 active, 1 archived. Floors are coverage alerts, not proof.
+  const expectedMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_REPOSITORIES || '76');
+  const expectedActiveMinimum = Number(process.env.PORTFOLIO_EXPECTED_MIN_ACTIVE_REPOSITORIES || '75');
   const selection = ['all', 'selected'].includes(process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION)
     ? process.env.PORTFOLIO_AUDIT_INSTALLATION_SELECTION : 'unknown';
   const observedAt = new Date().toISOString();
@@ -782,6 +825,10 @@ async function main() {
   let reason = '';
   let items = [];
   let accessible = 0;
+  let accessibleActive = null;
+  let accessibleArchived = null;
+  let successJobAttemptsInspected = 0;
+  let successJobAttemptsDeferred = 0;
   let discoveryComplete = false;
   let providerInventoryTotal = null;
   let priorReceipt = null;
@@ -790,7 +837,8 @@ async function main() {
     // A failed prerequisite uses the same writer without making any API call.
     if (process.argv.includes('--blocked-receipt')) throw new Error(blockedAuditReason(process.env));
     if (!token) throw new Error('PORTFOLIO_INSTALLATION_READ_TOKEN_REQUIRED');
-    if (!Number.isInteger(expectedMinimum) || expectedMinimum < 1 || expectedMinimum > 2000) throw new Error('INVALID_EXPECTED_MINIMUM');
+    if (!Number.isInteger(expectedMinimum) || expectedMinimum < 1 || expectedMinimum > 2000 ||
+        !Number.isInteger(expectedActiveMinimum) || expectedActiveMinimum < 1 || expectedActiveMinimum > expectedMinimum) throw new Error('INVALID_EXPECTED_MINIMUM');
     const root = 'https://api.github.com';
     const api = createRateAwareApi(path => fetch(root + path, {
       signal: AbortSignal.timeout(12_000),
@@ -844,6 +892,9 @@ async function main() {
     const inventory = await readInstallationInventory(api);
     const repos = inventory.repos;
     accessible = repos.length;
+    accessibleActive = repos.filter(r => !r.archived).length;
+    accessibleArchived = accessible - accessibleActive;
+    const successfulAttempts = new Map();
     providerInventoryTotal = inventory.total;
     discoveryComplete = true;
     const now = Date.now();
@@ -891,11 +942,15 @@ async function main() {
         const effective = latestExactRuns(matching, validHead);
         result.sampledExactHeadRuns = effective.length;
         result.sampledFailures = effective.filter((run) => run.status === 'completed' && TERMINAL_FAILURES.has(run.conclusion)).length;
+        result.sampledSkippedRuns = effective.filter(run => run.status === 'completed' && ['skipped','neutral'].includes(run.conclusion)).length;
+        result.sampledCancelledRuns = effective.filter(run => run.status === 'completed' && run.conclusion === 'cancelled').length;
+        result.sampledPendingRuns = effective.filter(run => run.status !== 'completed').length;
         if (!r.private) result.failedRuns = selectFailedRuns(matching, validHead);
         result.state = assess({ archived: r.archived, workflowCount: result.workflowCount,
           runs, head: validHead, headCommittedAt, now,
           truncated: !Number.isInteger(actionResponse.total_count) ||
-            actionResponse.total_count > runs.length });
+            actionResponse.total_count !== runs.length || runs.length > MAX_HEAD_RUNS || runs.some(run => run?.head_sha !== validHead) });
+        if (result.state === 'OBSERVED_CHECKS_ONLY') successfulAttempts.set(result.repository, {key, head: validHead, runs: effective});
       } catch (error) {
         result.state = 'UNKNOWN_READ_BLOCKED';
         result.blocker = error instanceof Error && /^(GITHUB_READ_STATUS_\d+|GITHUB_READ_RATE_LIMITED)$/.test(error.message)
@@ -907,6 +962,38 @@ async function main() {
       items.push(...await Promise.all(repos.slice(i, i + 6).map(observe)));
     }
     items.sort((a, b) => a.repository.localeCompare(b.repository));
+    // A workflow success is not a job inventory. Inspect every effective success
+    // in bounded round-robin order; deferred attempts explicitly remain unresolved.
+    const jobTargets = items.filter(item => successfulAttempts.has(item.repository)).map(item => ({
+      item, ...successfulAttempts.get(item.repository), coverage: {attempts:0, inspected:0, deferred:0,
+        incomplete:0, attention:0, counts:{success:0,skipped:0,neutral:0,cancelled:0,failure:0,pending:0}}
+    }));
+    for (const target of jobTargets) {
+      target.runs.sort((a,b)=>a.id-b.id); target.coverage.attempts=target.runs.length;
+    }
+    for (let offset=0; offset<MAX_HEAD_RUNS; offset++) {
+      for (const target of jobTargets) {
+        const run=target.runs[offset]; if (!run) continue;
+        if (successJobAttemptsInspected >= MAX_SUCCESS_JOB_INSPECTIONS) {
+          target.coverage.deferred++; successJobAttemptsDeferred++; continue;
+        }
+        successJobAttemptsInspected++;
+        let observation={state:'INCOMPLETE_SUCCESS_JOB_COVERAGE'};
+        try {
+          observation=summarizeSuccessJobs(await api('/repos/'+target.key+'/actions/runs/'+run.id+
+            '/attempts/'+run.run_attempt+'/jobs?per_page='+MAX_JOBS_PER_ATTEMPT),target.head,run);
+        } catch { /* unknown; never log provider errors */ }
+        target.coverage.inspected++;
+        if(observation.state==='INCOMPLETE_SUCCESS_JOB_COVERAGE') target.coverage.incomplete++;
+        if(observation.state==='JOB_ATTENTION_EXACT_HEAD') target.coverage.attention++;
+        if(observation.counts) for(const k of Object.keys(observation.counts)) target.coverage.counts[k]+=observation.counts[k];
+      }
+    }
+    for (const {item,coverage} of jobTargets) {
+      item.successJobCoverage=coverage;
+      if(coverage.incomplete || coverage.deferred) item.state='INCOMPLETE_SUCCESS_JOB_COVERAGE';
+      else if(coverage.attention) item.state='JOB_ATTENTION_EXACT_HEAD';
+    }
     // Same trusted read-only audit credential; no source mutation and no raw PR data retained.
     // Prioritize repositories already reporting failures. A shared budget makes omissions explicit.
     const pullBudget = createPullScanBudget();
@@ -941,7 +1028,7 @@ async function main() {
     }
     const nonArchived = items.filter((r) => !r.archived);
     const needsAttention = nonArchived.filter((r) => r.state !== 'OBSERVED_CHECKS_ONLY' || r.pullTriage?.state !== 'OBSERVED_CHECKS_ONLY');
-    const coverageReason = installationCoverageReason(selection, accessible, expectedMinimum);
+    const coverageReason = installationCoverageReason(selection, accessible, expectedMinimum, accessibleActive, expectedActiveMinimum);
     state = coverageReason ? 'INCOMPLETE_COVERAGE'
       : needsAttention.length > 0 ? 'ATTENTION' : 'OBSERVED_CHECKS_ONLY';
     reason = coverageReason || '';
@@ -957,7 +1044,13 @@ async function main() {
     observedAt,
     subject: 'GitHub App installation repositories only',
     expectedMinimum,
+    expectedActiveMinimum,
+    nativeBaseline: {observedOn:'2026-12-23', total:76, active:75, archived:1, authority:'historical_coverage_floor_only'},
     installationRepositories: accessible,
+    installationActiveRepositories: accessibleActive,
+    installationArchivedRepositories: accessibleArchived,
+    successJobAttemptsInspected,
+    successJobAttemptsDeferred,
     providerInventoryTotal,
     installationSelection: selection,
     discoveryComplete,
@@ -972,9 +1065,10 @@ async function main() {
       'Accessible installation repositories can be fewer than the authenticated user portfolio',
       'Only the first 100 exact-head runs are inspected; missing pagination or counts is incomplete',
       'Freshness is based on the default-branch head commit date, not other branch pushes',
-      'Open PR observation is bounded to 100 repositories, 20 PRs per repository, 60 PR heads and 60 failed-run job reads per audit; omissions remain incomplete',
+      'Open PR observation is bounded to 100 repositories, 20 PRs per repository, 60 PR heads and 60 exact-attempt job reads per audit; omissions remain incomplete',
       'PR runnerless counts are observation patterns, not verified provider root causes; no PR identities or raw job logs are exported by the PR scanner',
       'Passing checks are NOT proof of successful deployed actions',
+      'At most 240 otherwise successful attempts receive exact job inventory; budget omissions remain incomplete',
       'At most 20 public failed attempts receive job metadata triage; categories are hypotheses, not root-cause proof; logs are not exported',
       'Private names use per-run pseudonyms; private branch names and head SHAs are omitted',
       'Rate-limited reads stay unknown; last-known public observations from a bound prior receipt remain explicitly stale and non-authorizing',
