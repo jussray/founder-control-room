@@ -103,9 +103,11 @@ describe("IP grant control-room summary", () => {
     const route=routes.get("/ip-control/summary")!;
     const project=databaseQuery({data:{id:"p1-id"}});
     const grants=databaseQuery({data:[{authority:"fcr-mediated",state:"active",pending_event_id:"event-1"},{authority:"independent-copy",state:"active",pending_event_id:null}],count:3});
-    from.mockReturnValueOnce(project).mockReturnValueOnce(grants);
+    const eventInsert=vi.fn().mockResolvedValue({error:null});
+    from.mockReturnValueOnce(project).mockReturnValueOnce(grants).mockReturnValueOnce({insert:eventInsert});
     const res=response();await route.handler({query:{project:"p1",tenant_id:"other"},founder:{userId:"founder-1"}},res);
     expect(grants.eq).toHaveBeenCalledWith("tenant_id","founder-1");expect(grants.eq).toHaveBeenCalledWith("project_id","p1-id");
+    expect(eventInsert).toHaveBeenCalledWith(expect.objectContaining({project_id:"p1-id",event_type:"project_ip_control_summary_read",severity:"info",metadata:expect.objectContaining({route:"GET /external-use/ip-control/summary",founder_user_id:"founder-1"})}));
     expect(res.json).toHaveBeenCalledWith({project:"p1",total:3,breakdownSampleSize:2,breakdownComplete:false,breakdown:{controlled:1,independentCopies:1,active:0,suspended:0,revoked:0,pending:1},executionEnabled:false,providerOutcome:"unverified"});
     expect(res.setHeader).toHaveBeenCalledWith("Cache-Control","no-store");
   });
