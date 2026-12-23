@@ -1,4 +1,5 @@
 import { Router, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import { supabase } from "../../lib/supabaseClient.js";
 import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
 import { rateLimitFounderPermissions } from "../middleware/security.js";
@@ -120,6 +121,20 @@ externalUseRouter.get("/ip-control/summary", rateLimitFounderPermissions, requir
       else if(row.state === "suspended")breakdown.suspended++;
       else breakdown.revoked++;
     }
+    const { error: auditError } = await supabase.from("project_events").insert({
+      project_id: projectId,
+      source_event_id: randomUUID(),
+      event_type: "project_ip_control_summary_read",
+      severity: "info",
+      screen: "control-room-api",
+      metadata: {
+        route: "GET /external-use/ip-control/summary",
+        actor: "founder",
+        founder_user_id: tenantId,
+      },
+    });
+    if (auditError) return res.status(503).json({error:"ip_control_audit_unavailable"});
+
     return res.json({project:projectSlug,total:count,breakdownSampleSize:data.length,breakdownComplete:count===data.length,breakdown,
       // Grant records do not establish current provider enforcement or permission.
       executionEnabled:false,providerOutcome:"unverified"});
