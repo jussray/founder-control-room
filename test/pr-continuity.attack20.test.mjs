@@ -7,8 +7,12 @@ import {
   SCHEMA,
   isCurrentCompareStatus,
   classifyCompareStatus,
+  classifyTerminalPull,
+  terminalAuditEvidence,
   assertExpectedHead,
   assertRolloverGeneration,
+  assertMetadataIdentity,
+  metadataIdentity,
   isStackedUpdateUnsupported,
   classifyUpdateBranchFailure,
   replaceManagedBlock,
@@ -28,7 +32,7 @@ const baseRepo = { full_name: repo };
 const continuitySource = readFileSync(new URL('../scripts/pr-continuity.mjs', import.meta.url), 'utf8');
 
 function pr(number, baseRef, headRef, state = 'open', headRepo = baseRepo) {
-  return { number, state, base: { ref: baseRef, repo: baseRepo }, head: { ref: headRef, repo: headRepo } };
+  return { number, state, base: { ref: baseRef, repo: baseRepo }, head: { ref: headRef, sha: `${headRef}-sha`, repo: headRepo } };
 }
 
 test('AT01 identical base/head is current ancestry', () => assert.equal(isCurrentCompareStatus('identical'), true));
@@ -220,6 +224,26 @@ test('AT34 rollover routes deferred PRs away from update-branch and keeps them o
 test('AT35 stacked children are still ordered after a deferred parent', () => {
   assert.deepEqual(collectRolloverOrder([{ ...pr(10, 'main', 'parent'), draft: true }, pr(11, 'parent', 'child')]), [10, 11]);
 });
+test('AT36 metadata identity binds base ref, live base SHA, and head SHA', () => {
+  const identity = metadataIdentity(pr(31, 'main', 'candidate'), 'base-sha');
+  assert.deepEqual(identity, { baseRef: 'main', baseSha: 'base-sha', headSha: 'candidate-sha' });
+  assert.equal(assertMetadataIdentity(identity, { ...identity }), true);
+});
+test('AT37 metadata mutation fails closed when the head moves between read and write', () => {
+  const expected = { baseRef: 'main', baseSha: 'base-a', headSha: 'head-a' };
+  const actual = { baseRef: 'main', baseSha: 'base-a', headSha: 'head-b' };
+  assert.throws(() => assertMetadataIdentity(expected, actual), /METADATA_IDENTITY_MOVED/);
+});
+test('AT38 metadata mutation fails closed when main moves between read and write', () => {
+  const expected = { baseRef: 'main', baseSha: 'base-a', headSha: 'head-a' };
+  const actual = { baseRef: 'main', baseSha: 'base-b', headSha: 'head-a' };
+  assert.throws(() => assertMetadataIdentity(expected, actual), /METADATA_IDENTITY_MOVED/);
+});
+test('AT39 body PATCH is guarded by a live metadata identity read and post-patch recheck', () => {
+  assert.match(continuitySource, /assertMetadataIdentity\(expectedIdentity, liveIdentity\)/);
+  assert.match(continuitySource, /POST_PATCH_\$\{error\.message\}/);
+  assert.match(continuitySource, /patchBody\(repository, pr, block, expectedIdentity = null\)/);
+});
 test('schema remains stable', () => assert.equal(SCHEMA, 'juss/pr-continuity@v1'));
 
 
@@ -335,7 +359,48 @@ test('rollover generation rejects missing and malformed identities', () => {
   for (const value of ['', undefined, 'main', '0'.repeat(40)]) assert.throws(() => assertRolloverGeneration(generationA, value), /ROLLOVER_GENERATION_UNVERIFIED/);
 });
 test('rollover checks the generation immediately before branch mutation and does not mark an incomplete pass clear', () => {
-  assert.match(continuitySource, /await assertGeneration\(\);\n  const update = await github\(/);
+  // PUT remains immediately guarded after refactor to try/catch ambiguous provider writes.
+  assert.match(continuitySource, /const before = pr\.head\.sha;\n  await assertGeneration\(\);\n  let update;\n  try \{\n    update = await github\(/);
+  assert.match(continuitySource, /method: 'PUT',\n      body: \{ expected_head_sha: before \}/);
   assert.match(continuitySource, /rolloverState: 'INCOMPLETE'/);
   assert.match(skipPolicyWorkflow('pr-continuity.yml'), /EXPECTED_ROLLOVER_ROOT_SHA:.*github\.sha/);
+});
+
+test('repository rule receipt separates linear history and production deployment blockers', () => {
+  const failure = classifyUpdateBranchFailure(422, 'Repository rule violations found\nThis branch must not contain merge commits.\nMissing successful active production deployment.\nChanges must be made through a pull request.');
+  assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
+  assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), [
+    'CHANGES_REQUIRE_PULL_REQUEST',
+    'LINEAR_HISTORY_REQUIRED',
+    'ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED',
+  ]);
+});
+test('individual deployment blocker remains fail closed', () => {
+  const failure = classifyUpdateBranchFailure(403, 'Repository rule violations found\nMissing successful active production deployment.');
+  assert.equal(failure.state, 'BLOCKED_REPOSITORY_RULES');
+  assert.deepEqual(failure.failureReceipts.map((receipt) => receipt.code), ['ACTIVE_PRODUCTION_DEPLOYMENT_REQUIRED']);
+});
+
+test('merged terminal observation requires a valid provider merge SHA reachable from live base', () => {
+  const merged = { state: 'closed', merged: true, merge_commit_sha: 'a'.repeat(40) };
+  assert.equal(classifyTerminalPull(merged, 'ahead'), 'TERMINAL_MERGED');
+  assert.equal(classifyTerminalPull(merged, 'identical'), 'TERMINAL_MERGED');
+  for (const status of ['behind', 'diverged', undefined]) {
+    assert.equal(classifyTerminalPull(merged, status), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+  }
+  for (const sha of [null, 'main', '0'.repeat(40)]) {
+    assert.equal(classifyTerminalPull({ ...merged, merge_commit_sha: sha }, 'ahead'), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+  }
+  assert.equal(classifyTerminalPull({ ...merged, state: 'open' }, 'ahead'), null);
+  assert.equal(classifyTerminalPull({ ...merged, merged: false }, 'ahead'), 'TERMINAL_CLOSED_UNMERGED');
+  assert.equal(classifyTerminalPull({ state: 'closed' }, 'ahead'), 'BLOCKED_TERMINAL_MERGE_UNVERIFIED');
+});
+test('terminal audit receipt never claims current candidate proof or release authority', () => {
+  const receipt = terminalAuditEvidence('TERMINAL_MERGED', 'a'.repeat(40), 'ahead');
+  assert.equal(receipt.state, 'TERMINAL_MERGED');
+  assert.equal(receipt.proofSubjectSha, null);
+  assert.equal(receipt.candidateProofCurrent, false);
+  assert.equal(receipt.mergeCommitSha, 'a'.repeat(40));
+  assert.equal(receipt.authorizesMerge, false);
+  assert.equal(receipt.authorizesDeploy, false);
 });

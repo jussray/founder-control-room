@@ -1,0 +1,99 @@
+// Portable structural gate for cross-agent authority receipts.
+// This evaluator never executes an action and never authenticates provider receipts.
+const READ_ONLY_ACTIONS = new Set([
+  'build', 'review', 'test', 'verify', 'audit-project-email',
+  'inspect', 'read', 'search', 'summarize', 'plan'
+]);
+const APPROVAL_ACTIONS = new Set([
+  'merge', 'deploy', 'production-config-write', 'provider-config-write',
+  'secret-create', 'secret-change', 'secret-rotation', 'billing-change',
+  'live-payment-enable', 'charge', 'refund', 'purchase', 'spend',
+  'database-migration', 'permission-change', 'account-connection',
+  'external-send', 'external-publication', 'delete', 'destructive-change',
+  'authority-expansion', 'domain-or-dns-change', 'production-rollback'
+]);
+const HASH = /^[a-f0-9]{64}$/i;
+const text = value => typeof value === 'string' ? value.trim() : '';
+const safeDate = value => {
+  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return NaN;
+  const parsed = Date.parse(value);
+  if (!Number.isFinite(parsed)) return NaN;
+  return new Date(parsed).toISOString() === value.replace(/(?<![.][0-9]{3})Z$/, '.000Z') ? parsed : NaN;
+};
+const same = (a, b) => text(a) !== '' && text(a) === text(b);
+
+/**
+ * Unknown actions are approval-gated by default. Capability availability,
+ * current-user intent, and approval are separate facts.
+ */
+export function classifyActionAuthority({ action, origin = 'current-user', capabilityAvailable = false } = {}) {
+  const normalized = text(action).toLowerCase();
+  if (!normalized) return {
+    state: 'invalid', capability: 'unverified', approvalRequired: true,
+    approvalSatisfied: false, executionAuthorized: false,
+    reasons: ['action is missing']
+  };
+  const readOnly = READ_ONLY_ACTIONS.has(normalized);
+  return {
+    state: origin === 'current-user' ? 'understood' : 'reference-only',
+    action: normalized,
+    capability: capabilityAvailable === true ? 'available' : 'unverified',
+    approvalRequired: !readOnly,
+    approvalSatisfied: false,
+    executionAuthorized: false,
+    reasons: origin === 'current-user' ? [] : ['only the authenticated current user request may define current intent']
+  };
+}
+
+/**
+ * Checks whether an independently authenticated, one-time founder approval
+ * matches this exact action request. The caller must still authenticate the
+ * receipt with the trusted provider and re-check live state immediately before
+ * execution. This function never returns executionAuthorized=true.
+ */
+export function evaluateExactApproval({ request, approval, now, consumedApprovalIds = [] } = {}) {
+  const reasons = [];
+  const currentTime = safeDate(now);
+  const required = ['requestId', 'actorId', 'action', 'repository', 'resource', 'environment', 'targetRef', 'scopeHash'];
+  if (!request || typeof request !== 'object' || Array.isArray(request)) reasons.push('current action request is missing');
+  else {
+    for (const key of required) if (!text(request[key])) reasons.push(`request ${key} is missing`);
+    if (request.origin !== 'current-user') reasons.push('request is not anchored to the authenticated current user');
+  }
+  if (!Number.isFinite(currentTime)) reasons.push('current observation time is invalid');
+  if (!approval || typeof approval !== 'object' || Array.isArray(approval)) {
+    reasons.push('fresh founder approval is missing');
+  } else {
+    for (const key of ['id', 'status', 'approverRole', 'approverId', 'providerReceiptId', ...required]) {
+      if (!text(approval[key])) reasons.push(`approval ${key} is missing`);
+    }
+    if (approval.status !== 'approved') reasons.push('approval is not in approved state');
+    if (approval.approverRole !== 'founder') reasons.push('approval is not from the founder authority class');
+    if (approval.revokedAt != null) reasons.push('approval has been revoked');
+    if (approval.consumedAt != null || consumedApprovalIds.includes(approval.id)) reasons.push('approval is already consumed');
+    const approvedAt = safeDate(approval.approvedAt);
+    const expiresAt = safeDate(approval.expiresAt);
+    if (!Number.isFinite(approvedAt) || !Number.isFinite(expiresAt) || expiresAt <= approvedAt) {
+      reasons.push('approval time window is invalid');
+    } else if (Number.isFinite(currentTime) && (approvedAt > currentTime || expiresAt <= currentTime)) {
+      reasons.push('approval is not currently valid');
+    }
+    if (!HASH.test(text(request.scopeHash)) || !HASH.test(text(approval.scopeHash))) {
+      reasons.push('request or approval scope hash is invalid');
+    }
+    for (const key of required) {
+      if (!same(approval[key], request?.[key])) reasons.push(`approval ${key} does not match the current request`);
+    }
+  }
+  return {
+    approvalSatisfied: reasons.length === 0,
+    executionAuthorized: false,
+    reasons: [...new Set(reasons)],
+    nextGate: reasons.length ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE'
+  };
+}
+
+export const AGENT_AUTHORITY_ACTIONS = Object.freeze({
+  readOnly: Object.freeze([...READ_ONLY_ACTIONS]),
+  explicitApproval: Object.freeze([...APPROVAL_ACTIONS])
+});

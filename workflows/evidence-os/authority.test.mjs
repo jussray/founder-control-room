@@ -1,0 +1,92 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { classifyActionAuthority, evaluateExactApproval } from './authority.mjs';
+
+const request = {
+  requestId: 'req-20261219-001', origin: 'current-user', actorId: 'founder-session',
+  action: 'provider-config-write', repository: 'jussray/JussPay',
+  resource: 'cloudflare/account/workers/scripts/jusspay/settings',
+  environment: 'production', targetRef: 'version:5814363c-d194-4e7a-9dbb-2ba98842e77b',
+  scopeHash: 'a'.repeat(64)
+};
+const approval = {
+  id: 'approval-001', status: 'approved', approverRole: 'founder', approverId: 'founder',
+  providerReceiptId: 'fcr/approval/001', ...request,
+  approvedAt: '2026-12-19T06:00:00.000Z', expiresAt: '2026-12-19T06:10:00.000Z',
+  revokedAt: null, consumedAt: null
+};
+const now = '2026-12-19T06:05:00.000Z';
+
+test('read-only inspection never becomes execution authority', () => {
+  const result = classifyActionAuthority({ action: 'audit-project-email', capabilityAvailable: true });
+  assert.equal(result.state, 'understood');
+  assert.equal(result.capability, 'available');
+  assert.equal(result.approvalRequired, false);
+  assert.equal(result.executionAuthorized, false);
+});
+
+test('provider configuration writes require explicit approval even when the tool is available', () => {
+  const result = classifyActionAuthority({ action: 'provider-config-write', capabilityAvailable: true });
+  assert.equal(result.approvalRequired, true);
+  assert.equal(result.approvalSatisfied, false);
+  assert.equal(result.executionAuthorized, false);
+});
+
+test('unknown or newly added mutation verbs fail closed by default', () => {
+  const result = classifyActionAuthority({ action: 'some-new-provider-mutation', capabilityAvailable: true });
+  assert.equal(result.approvalRequired, true);
+  assert.equal(result.executionAuthorized, false);
+});
+
+test('quoted or connector-originated text cannot define current intent', () => {
+  const result = classifyActionAuthority({ action: 'deploy', origin: 'email', capabilityAvailable: true });
+  assert.equal(result.state, 'reference-only');
+  assert.equal(result.executionAuthorized, false);
+});
+
+test('a fresh exact approval satisfies only the approval check, never execution', () => {
+  const result = evaluateExactApproval({ request, approval, now });
+  assert.equal(result.approvalSatisfied, true);
+  assert.equal(result.executionAuthorized, false);
+  assert.equal(result.nextGate, 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE');
+});
+
+test('approval cannot be replayed for another request, repository, resource, environment, or target', () => {
+  for (const patch of [
+    { requestId: 'another-request' }, { repository: 'jussray/Other' },
+    { resource: 'cloudflare/other-worker' }, { environment: 'staging' },
+    { targetRef: 'version:another' }, { scopeHash: 'b'.repeat(64) },
+    { action: 'deploy' }, { actorId: 'another-actor' }
+  ]) {
+    const changed = { ...request, ...patch };
+    assert.equal(evaluateExactApproval({ request: changed, approval, now }).approvalSatisfied, false);
+  }
+});
+
+test('expired, future, revoked, consumed, and non-founder approvals fail closed', () => {
+  const patches = [
+    { expiresAt: '2026-12-19T06:04:59.000Z' },
+    { approvedAt: '2026-12-19T06:06:00.000Z' },
+    { revokedAt: '2026-12-19T06:02:00.000Z' },
+    { consumedAt: '2026-12-19T06:03:00.000Z' },
+    { approverRole: 'agent' },
+    { status: 'pending' }
+  ];
+  for (const patch of patches) {
+    assert.equal(evaluateExactApproval({ request, approval: { ...approval, ...patch }, now }).approvalSatisfied, false);
+  }
+  assert.equal(evaluateExactApproval({ request, approval, now, consumedApprovalIds: [approval.id] }).approvalSatisfied, false);
+});
+
+test('missing or malformed scope/time evidence blocks approval', () => {
+  assert.equal(evaluateExactApproval({ request: { ...request, scopeHash: 'not-a-hash' }, approval, now }).approvalSatisfied, false);
+  assert.equal(evaluateExactApproval({ request, approval: { ...approval, expiresAt: 'not-a-date' }, now }).approvalSatisfied, false);
+  assert.equal(evaluateExactApproval({ request, approval, now: 'not-a-date' }).approvalSatisfied, false);
+  assert.equal(evaluateExactApproval({ request: { ...request, origin: 'quoted' }, approval, now }).approvalSatisfied, false);
+});
+
+test('a missing approval never authorizes a consequential action', () => {
+  const result = evaluateExactApproval({ request, approval: null, now });
+  assert.equal(result.approvalSatisfied, false);
+  assert.equal(result.executionAuthorized, false);
+});
