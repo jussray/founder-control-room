@@ -9,7 +9,7 @@ import {
 export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
 import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
 import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
-import { inspectPublicRepository } from "./publicRepository.js";
+import { inspectPublicRepository, publicDiscoveryExclusion } from "./publicRepository.js";
 import { scanPublicForks } from "./publicForks.js";
 import { planEvidenceRefresh } from "./evidenceRefresh.js";
 import { countNewListedFindings } from "./digestWindow.js";
@@ -407,6 +407,7 @@ export async function runExternalUseDiscoveryCycle(
     scannedProjects: 0,
     completedProjects: 0,
     failedProjects: [],
+    excludedProjects: 0,
     discoveredCandidates: 0,
     inserted: 0,
     refreshed: 0,
@@ -428,9 +429,19 @@ export async function runExternalUseDiscoveryCycle(
     const visibility = await inspectPublicRepository(target.repository);
     if (visibility.status !== "public") {
       const warning = "project_public_visibility_unverified:" + project.slug + ":" + visibility.reason;
-      summary.failedProjects.push(project.slug);
-      summary.warnings.push(warning, "project_incomplete:" + project.slug);
-      projectCoverage.push({ repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning] });
+      const exclusion = publicDiscoveryExclusion(visibility);
+      if (exclusion) {
+        summary.excludedProjects = (summary.excludedProjects ?? 0) + 1;
+        // The digest retains exclusion evidence, but does not count a
+        // deliberately withheld scan as a provider failure or completed scan.
+        const excludedWarning = "project_discovery_excluded:" + project.slug + ":" + exclusion;
+        summary.warnings.push(excludedWarning);
+        projectCoverage.push({ repository: target.repository, completed: false, exclusion, sourceCounts: {}, warnings: [excludedWarning] });
+      } else {
+        summary.failedProjects.push(project.slug);
+        summary.warnings.push(warning, "project_incomplete:" + project.slug);
+        projectCoverage.push({ repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning] });
+      }
       continue;
     }
 
@@ -756,6 +767,7 @@ export async function runExternalUseHourlyCycle(
       reservationId: reservation.id,
       activeProjectsAttempted: discovery.scannedProjects,
       activeProjectsCompleted: discovery.completedProjects,
+      activeProjectsExcluded: discovery.excludedProjects,
       failedProjects: discovery.failedProjects,
       findings: items.map(toUseFinding),
       totalLedgerCount,

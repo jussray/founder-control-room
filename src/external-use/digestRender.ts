@@ -12,6 +12,7 @@ export interface UseFinding {
 export interface DigestInput {
   generatedAt: string; windowStart: string; windowEnd: string; reservationId: string;
   activeProjectsAttempted: number; activeProjectsCompleted: number; failedProjects: string[];
+  activeProjectsExcluded?: number;
   warnings: string[]; findings: UseFinding[]; listLimit: number; totalLedgerCount: number;
   newItemCount: number;
   newLedgerCount?: number | null;
@@ -38,6 +39,11 @@ export function translateWarning(w: string): string {
   if (w === "github_rest_forks_partial") return "Public GitHub REST fork fallback returned partial coverage; additional forks or malformed records may remain.";
   if (w === "github_rest_forks_unavailable") return "Public GitHub REST fork fallback was unavailable; no zero-use conclusion is possible.";
   if (w === "github_rest_forks_disabled") return "Public GitHub REST fork fallback is not enabled; database and deployment approval are required.";
+  if (/^project_discovery_excluded:[^:]+:(restricted|not-public)$/.test(w)) {
+    return w.endsWith(":restricted")
+      ? "Excluded by the founder’s privacy rules; no external search performed."
+      : "Matching GitHub metadata established non-public visibility; no external search performed.";
+  }
   if (w.startsWith("project_public_visibility_unverified:")) {
     const reason = w.split(":")[2];
     const details: Readonly<Record<string, string>> = {
@@ -139,7 +145,11 @@ export function isCoverageWarning(warning: string): boolean {
 }
 function coverage(d: DigestInput) {
   const full = Number.isInteger(d.activeProjectsAttempted) && d.activeProjectsAttempted > 0 && d.activeProjectsCompleted === d.activeProjectsAttempted && d.failedProjects.length === 0 && !d.warnings.some(isCoverageWarning);
-  return { full, line: `Checked ${d.activeProjectsCompleted} of ${d.activeProjectsAttempted} active projects to configured provider completion. Not a scan of every GitHub repository.` };
+  const excluded = d.activeProjectsExcluded;
+  const exclusionLine = typeof excluded === "number" && Number.isInteger(excluded) && excluded >= 0 && excluded <= d.activeProjectsAttempted
+    ? ` ${excluded} excluded by privacy policy or affirmative non-public metadata; ${d.activeProjectsCompleted} of ${d.activeProjectsAttempted - excluded} remaining projects completed (unverified visibility remains unresolved).`
+    : "";
+  return { full, line: `Checked ${d.activeProjectsCompleted} of ${d.activeProjectsAttempted} active projects to configured provider completion.${exclusionLine} Not a scan of every GitHub repository.` };
 }
 function zeroExplain(d: DigestInput): string {
   return coverage(d).full ? "No public external-use evidence is currently tracked. This report covers only configured public discovery; it does not prove nobody is using your code." : "No public external-use evidence is currently tracked, but coverage is incomplete. Zero here does not mean your code is unused; zero tracked results do not establish absence of external use.";
@@ -154,6 +164,8 @@ function nextAction(d: DigestInput): string {
   if (!coverage(d).full) {
     if (d.warnings.some(w => w.startsWith("project_public_visibility_unverified:"))) {
       actions.push("Check the public GitHub metadata warnings before changing search-provider credentials. Keep restricted repositories excluded.");
+    } else if (d.activeProjectsExcluded && d.activeProjectsCompleted + d.activeProjectsExcluded === d.activeProjectsAttempted && d.failedProjects.length === 0) {
+      actions.push("Keep excluded repositories out of external discovery. Configured public scanning does not cover private or restricted code.");
     } else {
       actions.push("Review the provider warnings and restore the affected read-only connections before relying on scan coverage.");
     }
@@ -191,7 +203,7 @@ function projectCoverageLines(d: DigestInput): string[] {
   if (!d.projectCoverage) return ["Per-repository coverage unavailable."];
   return d.projectCoverage.map(p => {
     const counts = Object.entries(p.sourceCounts).sort(([a], [b]) => a.localeCompare(b)).map(([tool, count]) => `${tool}: ${count}`);
-    return `${p.repository} — ${p.completed ? "Configured scan complete" : "Incomplete"} | ${counts.length ? counts.join(" · ") : "No provider counts available"}${p.warnings.length ? " | " + p.warnings.map(translateWarning).join(" · ") : ""}`;
+    return `${p.repository} — ${p.exclusion ? "Not scanned (excluded)" : p.completed ? "Configured scan complete" : "Incomplete"} | ${counts.length ? counts.join(" · ") : "No provider counts available"}${p.warnings.length ? " | " + p.warnings.map(translateWarning).join(" · ") : ""}`;
   });
 }
 export function renderSubject(d: DigestInput): string {

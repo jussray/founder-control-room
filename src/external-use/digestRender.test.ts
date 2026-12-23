@@ -182,3 +182,17 @@ it("points a withheld scan at GitHub metadata before suggesting credential chang
   expect(renderSubject(d)).toContain("COVERAGE INCOMPLETE");
   expect(translateWarning("project_public_visibility_unverified:old-project")).toContain("external search withheld");
 });
+
+it("shows deliberate exclusions separately while never implying full portfolio coverage", () => {
+  const d: DigestInput = {
+    ...base, activeProjectsAttempted: 3, activeProjectsCompleted: 2, activeProjectsExcluded: 1,
+    warnings: ["project_discovery_excluded:restricted:restricted"],
+    projectCoverage: [{ repository: "jussray/restricted", completed: false, exclusion: "restricted", sourceCounts: {}, warnings: ["project_discovery_excluded:restricted:restricted"] }],
+  };
+  for (const rendered of [renderText(d), renderHtml(d)]) {
+    expect(rendered).toContain("Not scanned (excluded)");
+    expect(rendered).toContain("2 of 2 remaining projects completed");
+  }
+  expect(renderSubject(d)).toContain("COVERAGE INCOMPLETE");
+  expect(renderText(d)).toContain("Keep excluded repositories out of external discovery");
+});

@@ -20,13 +20,13 @@ import "../externalUse.js";
 
 const marker = "synthetic-private-provider-detail";
 const response = () => {
-  const res = { status: vi.fn(), json: vi.fn() };
+  const res = { status: vi.fn(), json: vi.fn(), setHeader: vi.fn() };
   res.status.mockReturnValue(res);
   res.json.mockReturnValue(res);
   return res;
 };
 
-function databaseQuery(result: { data?: unknown; error?: { message: string } }) {
+function databaseQuery(result: { data?: unknown; count?:number; error?: { message: string } }) {
   const promise = Promise.resolve(result);
   const query = Object.assign(promise, {
     select: vi.fn(),
@@ -83,5 +83,34 @@ describe("founder External Code Ledger response boundary", () => {
     await route.handler({ query: {} }, success);
     expect(success.json.mock.calls).toEqual([[{ discoveries: [row] }]]);
     expect(success.status).not.toHaveBeenCalled();
+  });
+});
+
+
+describe("IP grant control-room summary", () => {
+  beforeEach(() => from.mockReset());
+  it("rejects absent founder and omitted project before reading data", async () => {
+    const route=routes.get("/ip-control/summary")!;
+    expect(route.middleware).toBe(requireFounder);
+    const denied=response();await route.handler({query:{project:"p1"}},denied);
+    expect(denied.status).toHaveBeenCalledWith(403);
+    const missing=response();await route.handler({query:{},founder:{userId:"founder-1"}},missing);
+    expect(missing.status).toHaveBeenCalledWith(400);expect(from).not.toHaveBeenCalled();
+  });
+  it("uses verified founder and exact registered project, never caller tenant; omits sensitive records",async()=>{
+    const route=routes.get("/ip-control/summary")!;
+    const project=databaseQuery({data:{id:"p1-id"}});
+    const grants=databaseQuery({data:[{authority:"fcr-mediated",state:"active",pending_event_id:"event-1"},{authority:"independent-copy",state:"active",pending_event_id:null}],count:3});
+    from.mockReturnValueOnce(project).mockReturnValueOnce(grants);
+    const res=response();await route.handler({query:{project:"p1",tenant_id:"other"},founder:{userId:"founder-1"}},res);
+    expect(grants.eq).toHaveBeenCalledWith("tenant_id","founder-1");expect(grants.eq).toHaveBeenCalledWith("project_id","p1-id");
+    expect(res.json).toHaveBeenCalledWith({project:"p1",total:3,breakdownSampleSize:2,breakdownComplete:false,breakdown:{controlled:1,independentCopies:1,active:0,suspended:0,revoked:0,pending:1},executionEnabled:false,providerOutcome:"unverified"});
+    expect(res.setHeader).toHaveBeenCalledWith("Cache-Control","no-store");
+  });
+  it("does not turn missing tables into a zero-grant success",async()=>{
+    const route=routes.get("/ip-control/summary")!;
+    from.mockReturnValueOnce(databaseQuery({data:{id:"p1-id"}})).mockReturnValueOnce(databaseQuery({error:{message:marker}}));
+    const res=response();await route.handler({query:{project:"p1"},founder:{userId:"founder-1"}},res);
+    expect(res.status).toHaveBeenCalledWith(503);expect(res.json).toHaveBeenCalledWith({error:"ip_control_storage_unverified"});
   });
 });

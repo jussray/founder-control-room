@@ -111,3 +111,25 @@ describe('project shell state view', () => {
     expect(view.mayClaimVerifiedOutcome).toBe(false);
   });
 });
+
+describe('awareness truth cannot become green with untrusted freshness or conflicts', () => {
+  it.each([
+    { observed_at: 'garbage' },
+    { observed_at: '2026-09-11T23:00:00.000Z' },
+    { expires_at: 'garbage' },
+    { expires_at: null },
+    { conflicts: ['contradictory witness'] },
+    { conflicts: null },
+  ])('rejects malformed or contradictory truth: %j', (override) => {
+    const input = base();
+    const view = toProjectShellStateView({ ...input, truth: { ...input.truth, ...override } }, NOW);
+    expect(view.classification).not.toBe('verified');
+    expect(view.mayClaimVerifiedOutcome).toBe(false);
+  });
+  it('does not use an older or undated outcome to certify a fresh snapshot', () => {
+    for (const observed_at of [null, '2026-09-11T21:00:00.000Z']) {
+      const input = base();
+      expect(toProjectShellStateView({ ...input, outcome: { ...input.outcome, observed_at } }, NOW).mayClaimVerifiedOutcome).toBe(false);
+    }
+  });
+});

@@ -1,6 +1,6 @@
 import { Router, type Request, type Response } from "express";
 import { supabase } from "../../lib/supabaseClient.js";
-import { requireFounder } from "../middleware/requireFounder.js";
+import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
 import { buildExternalUseSummary } from "../../external-use/summary.js";
 
 export const externalUseRouter = Router();
@@ -85,5 +85,44 @@ externalUseRouter.get("/digests", requireFounder, async (req: Request, res: Resp
     return res.json({ digests: data ?? [] });
   } catch {
     return res.status(500).json({ error: "external_use_digest_list_failed" });
+  }
+});
+
+// Initial owner control-room projection: the authenticated founder subject is
+// the tenant namespace. The project slug selects a global registry row; only
+// this founder subject’s own scoped grants are queried. This is not a general
+// multi-tenant ownership/membership proof, and no write route is registered.
+externalUseRouter.get("/ip-control/summary", requireFounder, async (req: FounderRequest, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  const tenantId = req.founder?.userId;
+  if (!tenantId) return res.status(403).json({ error: "founder_identity_required" });
+  const projectSlug = typeof req.query.project === "string" ? req.query.project.trim() : "";
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(projectSlug)) {
+    return res.status(400).json({ error: "project_required" });
+  }
+  try {
+    const projectId = await projectIdForSlug(projectSlug);
+    if (!projectId) return res.status(404).json({ error: "Project is not registered" });
+    const {data,error,count} = await supabase.from("ip_access_grants")
+      .select("authority,state,pending_event_id", { count: "exact" })
+      .eq("tenant_id", tenantId).eq("project_id", projectId).limit(5_000);
+    if(error || !Array.isArray(data) || typeof count !== "number" || !Number.isSafeInteger(count) || count < data.length) {
+      return res.status(503).json({error:"ip_control_storage_unverified"});
+    }
+    const breakdown={controlled:0,independentCopies:0,active:0,suspended:0,revoked:0,pending:0};
+    for(const row of data){
+      if(!row || !["fcr-mediated","independent-copy"].includes(row.authority) || !["active","suspended","revoked"].includes(row.state) || (row.pending_event_id !== null && typeof row.pending_event_id !== "string")) return res.status(503).json({error:"ip_control_storage_unverified"});
+      if(row.authority === "independent-copy") {breakdown.independentCopies++;continue;}
+      breakdown.controlled++;
+      if(row.pending_event_id !== null)breakdown.pending++;
+      else if(row.state === "active")breakdown.active++;
+      else if(row.state === "suspended")breakdown.suspended++;
+      else breakdown.revoked++;
+    }
+    return res.json({project:projectSlug,total:count,breakdownSampleSize:data.length,breakdownComplete:count===data.length,breakdown,
+      // Grant records do not establish current provider enforcement or permission.
+      executionEnabled:false,providerOutcome:"unverified"});
+  } catch {
+    return res.status(503).json({error:"ip_control_storage_unverified"});
   }
 });
