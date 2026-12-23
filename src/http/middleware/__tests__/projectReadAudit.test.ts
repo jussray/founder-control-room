@@ -163,6 +163,24 @@ describe('requireProjectReadAudit', () => {
     ]);
   });
 
+  it('audits project shell-state reads before releasing the response', async () => {
+    const response = await request(createProbeApp()).get('/projects/one/shell-state');
+
+    expect(response.status).toBe(200);
+    expect(response.body.project.id).toBe('project-shell');
+    expect(mockInsert).toHaveBeenCalledWith([
+      expect.objectContaining({
+        project_id: 'project-shell',
+        event_type: 'project_shell_state_read',
+        metadata: expect.objectContaining({
+          route: 'GET /projects/:slug/shell-state',
+          actor: 'founder',
+          founder_user_id: 'founder-user-123',
+        }),
+      }),
+    ]);
+  });
+
   it('returns an audit-specific 500 instead of leaking a successful response when persistence fails', async () => {
     mockInsert.mockResolvedValue({ error: { message: 'database unavailable' } });
 
