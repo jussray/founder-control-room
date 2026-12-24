@@ -150,3 +150,61 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
     rmSync(temp,{recursive:true,force:true});
   }
 });
+
+test('403 diagnosis retains only fixed header observations and never reads denial body', async () => {
+  for (const [headers,expected] of [
+    [{},'NO_RECOGNIZED_HEADERS'],
+    [{'cf-mitigated':'challenge'},'CHALLENGE_HEADER_OBSERVED'],
+    [{'x-founder-control-room-service':'founder-control-room'},'SERVICE_HEADER_OBSERVED'],
+    [{'cf-mitigated':'challenge','x-founder-control-room-service':'founder-control-room'},'CONFLICTING_HEADERS_OBSERVED'],
+    [{'cf-mitigated':'private arbitrary value','x-founder-control-room-service':'unknown service'},'NO_RECOGNIZED_HEADERS'],
+  ]) {
+    const fetchImpl=async(url) => String(url)===SCHEDULED_FAILURE_INGEST_URL
+      ? {ok:false,status:403,headers:new Headers(headers),json:()=>assert.fail('do not read denial body')}
+      : Response.json({value:'fixture-token'});
+    await assert.rejects(publishScheduledFailureReceipt({
+      eventRun:run,classification,classifierSha:'b'.repeat(40),requestUrl:'https://actions.example/token',
+      requestToken:'fixture-request',fetchImpl,
+    }), failure=>{
+      assert.equal(failure.httpStatus,403);
+      assert.equal(failure.forbiddenObservation,expected);
+      assert.equal(scheduledReceiptFailureStage(failure),'INGRESS_RESPONSE');
+      assert.doesNotMatch(JSON.stringify(failure),/private arbitrary|unknown service|fixture-token/);
+      return true;
+    });
+  }
+});
+
+test('403 CLI emits fixed observations without converting denial to success', async () => {
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync,writeFileSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {fileURLToPath}=await import('node:url');
+  const temp=mkdtempSync(join(tmpdir(),'fcr-receipt-observation-'));
+  try {
+    const eventPath=join(temp,'event.json'), classificationPath=join(temp,'classification.json');
+    writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
+    writeFileSync(classificationPath,JSON.stringify(classification));
+    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?Response.json({value:"fixture-oidc-token"}):new Response("private-fixture-body",{status:403,headers:{"cf-mitigated":"challenge"}});';
+    const result=spawnSync(process.execPath,[
+      '--import','data:text/javascript,'+encodeURIComponent(preload),
+      fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url)),
+    ],{encoding:'utf8',env:{
+      GITHUB_EVENT_PATH:eventPath, CLASSIFICATION_RECEIPT_PATH:classificationPath,
+      GITHUB_SHA:'b'.repeat(40), ACTIONS_ID_TOKEN_REQUEST_URL:'https://actions.example/token',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN:'fixture-request-token',
+    }});
+    assert.equal(result.error,undefined);
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+    assert.deepEqual(result.stderr.trim().split(/\r?\n/),[
+      'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
+      'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
+      'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
+      'SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED',
+    ]);
+  } finally {
+    rmSync(temp,{recursive:true,force:true});
+  }
+});
