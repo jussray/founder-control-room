@@ -1,3 +1,4 @@
+import { guardianContractDirectory } from './guardianContracts.js';
 import {
   CRYPTOGRAPHIC_INVENTORY,
   CRYPTOGRAPHIC_REVIEW_REQUIRED,
@@ -60,6 +61,7 @@ export interface SecurityPostureSummary {
 
 export interface SecurityPostureSnapshot {
   contract: typeof SECURITY_POSTURE_CONTRACT;
+  guardians: ReturnType<typeof guardianContractDirectory>;
   summary: SecurityPostureSummary;
   stages: typeof STRATEGIC_SECURITY_STAGES;
   projects: SecurityPostureProject[];
@@ -119,6 +121,7 @@ export function buildSecurityPostureSnapshot(asOf: Date = new Date()): SecurityP
 
   return {
     contract: SECURITY_POSTURE_CONTRACT,
+    guardians: guardianContractDirectory(),
     summary: {
       totalProjects: projects.length,
       v8Targets: projects.filter((project) => project.targetVersion === 8).length,
