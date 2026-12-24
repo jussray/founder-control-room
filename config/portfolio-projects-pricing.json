@@ -1,6 +1,6 @@
 {
   "authority": "Founder project/pricing feed. Data only: grants no pricing, checkout, billing, publication, merge, deploy, or provider authority. Nothing here is sellable in-app until its gate is witnessed and the founder taps the exact price.",
-  "observedAt": "2026-12-22",
+  "observedAt": "2026-12-23",
   "priceTags": [
     "EXISTING-CANON",
     "SUGGESTED-NEW",
@@ -10,7 +10,7 @@
   ],
   "projects": [
     {
-      "gate": "Lead collection witness before form-yes; manual email/DM yes today.",
+      "gate": "Manual service quotes and live lead capture verified 2026-12-23. Form submissions enter pending_review; nothing is booked or charged. Scope is confirmed in writing; email and DM remain available.",
       "name": "Juss & Co Services",
       "pricing": [
         {
@@ -46,16 +46,16 @@
           "tag": "EXISTING-CANON"
         },
         {
+          "amountUsd": 19,
+          "offer": "Chief app monthly plan",
+          "period": "month",
+          "tag": "SUGGESTED-NEW"
+        },
+        {
           "amountUsd": 1,
           "offer": "Chief app, first month",
           "period": "first-month",
           "tag": "EXISTING-CANON"
-        },
-        {
-          "amountUsd": 19,
-          "offer": "Chief app renewal",
-          "period": "month",
-          "tag": "SUGGESTED-NEW"
         }
       ],
       "repository": "jussray/chief-ai-machine",
@@ -76,7 +76,7 @@
         },
         {
           "amountUsd": 29,
-          "offer": "FCR Operator renewal",
+          "offer": "FCR Operator monthly plan",
           "period": "month",
           "tag": "SUGGESTED-NEW"
         },
@@ -94,7 +94,7 @@
       "visibility": "founder-and-public-separated"
     },
     {
-      "gate": "Never charge teens for safety. Main green + credential/drift gates before any paid tier.",
+      "gate": "Never charge teens for safety. Any paid parent/family offer requires separately verified family merchant identity and isolation; no separate merchant is presumed verified; explicit founder approval of a separate family offer, valid consent, witnessed entitlement, and green main plus credential/drift gates. The $6.99 monthly parent offer after a $1 first month remains suggested only.",
       "name": "Se'kret Bip",
       "pricing": [
         {
@@ -128,7 +128,7 @@
         },
         {
           "amountUsd": null,
-          "offer": "PromptOS renewal",
+          "offer": "PromptOS monthly plan",
           "optionsUsd": [
             9,
             14,
@@ -220,7 +220,7 @@
       "visibility": "public"
     },
     {
-      "gate": "Three different Sync games, never editions. Paid entitlement enforced before charging.",
+      "gate": "Three distinct Sync experiences, not editions. Paid entitlement must be witnessed before charging; no duplicate billing.",
       "name": "Sync Party",
       "pricing": [
         {
@@ -272,7 +272,7 @@
       ],
       "repository": "jussray/Loveable-Sync",
       "sellableInApp": false,
-      "slug": "loveable-sync",
+      "slug": "lovable-sync",
       "status": "in-development",
       "visibility": "public"
     },
@@ -403,7 +403,7 @@
   ],
   "schema": "juss/portfolio-projects-pricing@v1",
   "servicesSpine": {
-    "door": "Manual reviewed inquiry only (founder@jussco.company / DM). Scope confirmed in writing first; nothing is booked or charged by a form. Lead-form collection is not yet witnessed.",
+    "door": "Manual reviewed inquiry via the live lead form, founder@jussco.company, or DM. Form submissions enter pending_review; scope is confirmed in writing first. Nothing is booked or charged by the form.",
     "offers": [
       {
         "amountUsd": 49,
@@ -425,13 +425,26 @@
       }
     ],
     "sellableInApp": false,
-    "sellableManual": true
+    "sellableManual": true,
+    "leadCapture": {
+      "verifiedAt": "2026-12-23",
+      "route": "www.jussco.company/api/leads",
+      "worker": "jussco-lead-receiver",
+      "database": "jussco-leads",
+      "reviewStatus": "pending_review",
+      "bookingsOrCharges": false
+    }
   },
   "surface": "founder-control-room",
   "activationHold": true,
   "view": {
     "founder": "full feed incl. gates and suggested/unapproved labels",
-    "public": "only visibility=public projects, canon prices only, no gates/internal status",
+    "public": "Only visibility=public projects; publish only the approved manual service quotes. No app subscriptions, first-month trials, sandbox prices, gates, internal status, or activation claims.",
     "separation": "Founder view never reaches public users; FCR activation remains HOLD and no production deploy is authorized by this feed."
+  },
+  "pricingPolicy": {
+    "introductoryOffers": "public-disabled",
+    "effectiveDate": "2026-12-23",
+    "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims."
   }
 }
