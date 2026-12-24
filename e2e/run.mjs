@@ -886,14 +886,15 @@ async function main() {
   assert(inReviewText.toLowerCase().includes('in_review'), 'a real signed webhook drove CheckRunController -> evidence -> MissionController -> in_review, through the real background reconciler (2s poll) — the frontend itself has no live refresh, so the test polls the way a founder would (Refresh, reopen)');
 
   console.log('\n[6e] Run the merge proof gate through the real UI — pins policy_snapshot.expectedHeadSha and approves');
-  // This app re-renders the WHOLE shell on every guarded() action, and a
-  // DOM click handler's async chain (fetch -> render) isn't awaited by
-  // Playwright's page.click() — it can resolve and re-render at any later
-  // point, including mid-fill of an unrelated form. Rather than chase every
-  // individual race, retry the whole fill+submit sequence as one unit: by
-  // the time a retry runs, any straggling render has long since settled.
-  let approvedText = '';
-  for (let attempt = 1; attempt <= 5 && !approvedText.toLowerCase().includes('approved'); attempt += 1) {
+  // The preceding webhook polling and detail reads share the real rate limiter.
+  // Leave capacity for the proof mutation, result refresh, and merge journey.
+  const proofHeadroom = await ensureRateLimitHeadroom(`${BASE_URL}/health`, { minimumRemaining: 45 });
+  if (proofHeadroom.waited) console.log(`  rate-limit reset before merge proof: ${proofHeadroom.waitedMs}ms`);
+  const missionId = await page.locator('#mission-detail').getAttribute('data-mission-id');
+  if (!missionId) throw new Error('Merge proof requires the selected mission identity');
+  const proofForm = page.locator('#proof-gate-form');
+  const fillMergeProof = async () => {
+    await proofForm.waitFor({ state: 'visible' });
     await page.selectOption('#proof-gate-form select[name=gateId]', 'merge');
     await page.fill('#proof-gate-form input[name=filesChanged]', 'src/index.ts');
     await page.fill('#proof-gate-form input[name=checksRun]', 'unit_test');
@@ -901,19 +902,41 @@ async function main() {
     await page.fill('#proof-gate-form input[name=securityImpact]', 'none');
     await page.fill('#proof-gate-form input[name=deploymentImpact]', 'none');
     await page.fill('#proof-gate-form input[name=rollbackPath]', 'git revert the merge commit');
-    if ((await page.locator('#proof-gate-form select[name=gateId]').inputValue()) !== 'merge') {
-      console.log(`  (attempt ${attempt}: gateId select got reset by a late re-render before submit — retrying the whole fill)`);
-      await sleep(500);
-      continue;
+    if ((await proofForm.locator('select[name=gateId]').inputValue()) !== 'merge') {
+      throw new Error('Merge proof form was reset before submission');
     }
+  };
+  const submitMergeProof = async () => {
+    await fillMergeProof();
+    const responsePromise = page.waitForResponse(response =>
+      response.request().method() === 'POST'
+      && new URL(response.url()).pathname.endsWith(`/${missionId}/run-proof-gate`),
+    { timeout: 15000 });
     await page.click('#proof-gate-form button[type=submit]');
-    try {
-      approvedText = await waitForText(page, '#mission-detail', 'approved', 5000);
-    } catch {
-      console.log(`  (attempt ${attempt}: mission not yet approved — retrying)`);
+    return responsePromise;
+  };
+  let proofResponse = await submitMergeProof();
+  if (proofResponse.status() === 429) {
+    // Retry only a confirmed limiter rejection, never an uncertain mutation.
+    const retryAfterSeconds = Number(await proofResponse.headerValue('retry-after'));
+    if (!Number.isSafeInteger(retryAfterSeconds) || retryAfterSeconds < 1 || retryAfterSeconds > 61) {
+      throw new Error('Merge proof limiter receipt missing or unbounded');
     }
+    await sleep(retryAfterSeconds * 1000 + 250);
+    await proofForm.waitFor({ state: 'visible' });
+    proofResponse = await submitMergeProof();
   }
-  assert(approvedText.toLowerCase().includes('approved'), 'proof gate passed and mission moved to approved');
+  if (!proofResponse.ok()) throw new Error(`Merge proof request failed: HTTP ${proofResponse.status()}`);
+  const proofReceipt = await proofResponse.json();
+  if (proofReceipt.ok !== true || proofReceipt.gateStatus !== 'converged') {
+    throw new Error('Merge proof did not return a converged receipt');
+  }
+  // The detail panel also contains unrelated uses of the word "approved".
+  // Require the selected mission's actual status badge and rendered merge form.
+  const approvedBadge = page.locator('#mission-detail > p.muted > span.badge').filter({ hasText: /^approved$/i });
+  await approvedBadge.waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('#execute-merge-form').waitFor({ state: 'visible' });
+  assert(true, 'merge proof receipt passed and the mission status badge is approved');
 
   console.log('\n[6f] Execute the real merge through the real UI');
   const resolvedHeadSha = fakeGitHubBranches.get(branchName)?.sha;
