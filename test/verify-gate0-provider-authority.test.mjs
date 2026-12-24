@@ -171,7 +171,7 @@ test('recovery: provider configuration, identity, expired and unknown errors do 
   }
 });
 test('recovery: main drift or untrusted trigger cannot dispatch', async () => {
-  for (const patch of [{event:'pull_request'},{event:'push'},{event:'schedule'},{ref:'refs/heads/other'},{repository:'other/repo'}]) {
+  for (const patch of [{event:'pull_request'},{event:'pull_request_target'},{event:'workflow_run'},{event:'repository_dispatch'},{ref:'refs/heads/other'},{repository:'other/repo'}]) {
     const d = recovery(['GATE0_AUDIT_MISSING']);
     await assert.rejects(ensureGate0({...recoveryContext,...patch},d),{message:'GATE0_RECOVERY_CONTEXT_DENIED'});
     assert.deepEqual(d.dispatches,[]);
@@ -191,10 +191,26 @@ test('recovery: bounded wait never upgrades missing or failed audit to green', a
 test('recovery workflow grants actions write only on trusted main; never a PR trigger', () => {
   const wf = readFileSync(new URL('../.github/workflows/gate0-recover.yml',import.meta.url),'utf8');
   assert.doesNotMatch(wf, /^  pull_request(?:_target)?:/m);
-  assert.match(wf, /^on:\n  workflow_dispatch:\s*$/m);
-  assert.doesNotMatch(wf, /^  (?:push|schedule):/m);
+  assert.match(wf, /^on:\n  push:\n    branches: \[main\]\n  schedule:/m);
+  assert.match(wf, /^    - cron: '7,22,37,52 \* \* \* \*'$/m);
+  assert.match(wf, /^  workflow_dispatch:\s*$/m);
+  assert.match(wf, /^permissions:\n  contents: read$/m);
   assert.match(wf, /github\.ref == 'refs\/heads\/main'/);
   assert.match(wf, /cancel-in-progress: false/);
   assert.match(wf, /      actions: write/);
   assert.match(wf, /persist-credentials: false/);
+});
+
+test('recovery: automatic main push and schedule retain verifier-first bounds', async () => {
+ for (const event of ['push','schedule']) {
+  const context = {...recoveryContext,event};
+  const d = recovery(['GATE0_AUDIT_MISSING','GATE0_AUDIT_MISSING','GATE0_PROVIDER_AUTHORITY_VERIFIED']);
+  assert.deepEqual(await ensureGate0(context,d),{verified:true,dispatched:true}); assert.deepEqual(d.dispatches,[sha]);
+  const pending = recovery(['GATE0_AUDIT_PENDING','GATE0_PROVIDER_AUTHORITY_VERIFIED']);
+  assert.deepEqual(await ensureGate0(context,pending),{verified:true,dispatched:false}); assert.deepEqual(pending.dispatches,[]);
+  const drift = recovery(['GATE0_AUDIT_MISSING'],'b'.repeat(40));
+  await assert.rejects(ensureGate0(context,drift),{message:'GATE0_RECOVERY_MAIN_ADVANCED'}); assert.deepEqual(drift.dispatches,[]);
+  const blocked = recovery(['GATE0_PROVIDER_CONFIGURATION_MISSING']);
+  await assert.rejects(ensureGate0(context,blocked),{message:'GATE0_RECOVERY_VERIFIER_BLOCKED'}); assert.deepEqual(blocked.dispatches,[]);
+ }
 });
