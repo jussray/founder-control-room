@@ -96,3 +96,15 @@ export async function verifyPublicRepository(
 ): Promise<"public" | "unverified"> {
   return (await inspectPublicRepository(repository, request)).status;
 }
+
+// A provider denial, 404 or invalid response is not affirmative evidence of
+// private status. Only explicit policy or matching non-public metadata qualifies.
+export function publicDiscoveryExclusion(
+  evidence: PublicRepositoryEvidence,
+): "restricted" | "not-public" | undefined {
+  if (evidence.status === "unverified" &&
+      (evidence.reason === "restricted" || evidence.reason === "not-public")) {
+    return evidence.reason;
+  }
+  return undefined;
+}

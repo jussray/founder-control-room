@@ -1,6 +1,8 @@
 import { Router, type Request, type Response } from "express";
+import { randomUUID } from "node:crypto";
 import { supabase } from "../../lib/supabaseClient.js";
-import { requireFounder } from "../middleware/requireFounder.js";
+import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
+import { rateLimitFounderPermissions } from "../middleware/security.js";
 import { buildExternalUseSummary } from "../../external-use/summary.js";
 
 export const externalUseRouter = Router();
@@ -23,7 +25,7 @@ async function projectIdForSlug(slug: string): Promise<string | undefined> {
   return data ? String(data.id) : undefined;
 }
 
-externalUseRouter.get("/discoveries", requireFounder, async (req: Request, res: Response) => {
+externalUseRouter.get("/discoveries", rateLimitFounderPermissions, requireFounder, async (req: Request, res: Response) => {
   try {
     const projectSlug = typeof req.query.project === "string" ? req.query.project.trim() : "";
     const classification = typeof req.query.classification === "string"
@@ -55,7 +57,7 @@ externalUseRouter.get("/discoveries", requireFounder, async (req: Request, res: 
   }
 });
 
-externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Response) => {
+externalUseRouter.get("/summary", rateLimitFounderPermissions, requireFounder, async (_req: Request, res: Response) => {
   try {
     const { data, error, count } = await supabase
       .from("external_code_use_discoveries")
@@ -74,7 +76,7 @@ externalUseRouter.get("/summary", requireFounder, async (_req: Request, res: Res
   }
 });
 
-externalUseRouter.get("/digests", requireFounder, async (req: Request, res: Response) => {
+externalUseRouter.get("/digests", rateLimitFounderPermissions, requireFounder, async (req: Request, res: Response) => {
   try {
     const { data, error } = await supabase
       .from("external_code_use_digest_runs")
@@ -85,5 +87,58 @@ externalUseRouter.get("/digests", requireFounder, async (req: Request, res: Resp
     return res.json({ digests: data ?? [] });
   } catch {
     return res.status(500).json({ error: "external_use_digest_list_failed" });
+  }
+});
+
+// Initial owner control-room projection: the authenticated founder subject is
+// the tenant namespace. The project slug selects a global registry row; only
+// this founder subject’s own scoped grants are queried. This is not a general
+// multi-tenant ownership/membership proof, and no write route is registered.
+externalUseRouter.get("/ip-control/summary", rateLimitFounderPermissions, requireFounder, async (req: FounderRequest, res: Response) => {
+  res.setHeader("Cache-Control", "no-store");
+  const tenantId = req.founder?.userId;
+  if (!tenantId) return res.status(403).json({ error: "founder_identity_required" });
+  const projectSlug = typeof req.query.project === "string" ? req.query.project.trim() : "";
+  if (!/^[A-Za-z0-9][A-Za-z0-9_-]{0,127}$/.test(projectSlug)) {
+    return res.status(400).json({ error: "project_required" });
+  }
+  try {
+    const projectId = await projectIdForSlug(projectSlug);
+    if (!projectId) return res.status(404).json({ error: "Project is not registered" });
+    const {data,error,count} = await supabase.from("ip_access_grants")
+      .select("authority,state,pending_event_id", { count: "exact" })
+      .eq("tenant_id", tenantId).eq("project_id", projectId).limit(5_000);
+    if(error || !Array.isArray(data) || typeof count !== "number" || !Number.isSafeInteger(count) || count < data.length) {
+      return res.status(503).json({error:"ip_control_storage_unverified"});
+    }
+    const breakdown={controlled:0,independentCopies:0,active:0,suspended:0,revoked:0,pending:0};
+    for(const row of data){
+      if(!row || !["fcr-mediated","independent-copy"].includes(row.authority) || !["active","suspended","revoked"].includes(row.state) || (row.pending_event_id !== null && typeof row.pending_event_id !== "string")) return res.status(503).json({error:"ip_control_storage_unverified"});
+      if(row.authority === "independent-copy") {breakdown.independentCopies++;continue;}
+      breakdown.controlled++;
+      if(row.pending_event_id !== null)breakdown.pending++;
+      else if(row.state === "active")breakdown.active++;
+      else if(row.state === "suspended")breakdown.suspended++;
+      else breakdown.revoked++;
+    }
+    const { error: auditError } = await supabase.from("project_events").insert({
+      project_id: projectId,
+      source_event_id: randomUUID(),
+      event_type: "project_ip_control_summary_read",
+      severity: "info",
+      screen: "control-room-api",
+      metadata: {
+        route: "GET /external-use/ip-control/summary",
+        actor: "founder",
+        founder_user_id: tenantId,
+      },
+    });
+    if (auditError) return res.status(503).json({error:"ip_control_audit_unavailable"});
+
+    return res.json({project:projectSlug,total:count,breakdownSampleSize:data.length,breakdownComplete:count===data.length,breakdown,
+      // Grant records do not establish current provider enforcement or permission.
+      executionEnabled:false,providerOutcome:"unverified"});
+  } catch {
+    return res.status(503).json({error:"ip_control_storage_unverified"});
   }
 });

@@ -93,6 +93,7 @@ try {
           assert.equal(response.status(),302);
           assert.equal(response.headers().location,'/welcome');
           assert.match(response.headers()['cache-control'],/no-store/);
+          assert.equal((await response.text()).includes('Security Skills Library'),false);
           assert.deepEqual(calls.slice(start).map(r=>r.path),['/auth/me']);
           assert.deepEqual(assetsFetched.slice(assetStart),[]);
           // The module containing the directory can't be fetched by a guest.

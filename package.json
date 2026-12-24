@@ -75,7 +75,7 @@
     "test:e2e:prepared": "npm run verify:direct-browser && node e2e/run-browser-proofs.mjs",
     "verify:pr-hygiene": "node --test tests/pr-hygiene.test.mjs",
     "verify:actual-flow": "node --test test/actual-flow-fcr-verify.test.mjs",
-    "verify:founder-ip-protection": "node --test scripts/verify-founder-ip-protection.test.mjs && node scripts/verify-founder-ip-protection.mjs",
+    "verify:founder-ip-protection": "tsx --test scripts/verify-founder-ip-protection.test.mjs scripts/ip-access-policy.test.mjs scripts/ip-control-transaction.test.mjs scripts/ip-control-ui.test.mjs scripts/ip-forensic-evidence.test.mjs scripts/project-shell-awareness.test.mjs && node scripts/verify-founder-ip-protection.mjs",
     "verify:fse-campaign": "vitest run src/lib/__tests__/founderSignalCampaignPlanner.test.ts src/lib/__tests__/founderSignalDraftHandoff.test.ts src/lib/__tests__/founderSignalPublicSourceCheck.test.ts src/lib/__tests__/founderSignalMediaByteCheck.test.ts src/lib/__tests__/founderSignalAuthenticatedMediaReader.test.ts src/lib/__tests__/founderSignalLocalRenderInspection.test.ts src/http/routes/__tests__/founderSignalEngineMcp.test.ts src/http/middleware/__tests__/founderSignalEngineWriteGate.test.ts",
     "verify:free-buffer-video": "node --test scripts/test_free_buffer_video.mjs",
     "buffer:preflight": "node tools/buffer/buffer-cli-preflight.mjs",
@@ -115,7 +115,7 @@
     "wrangler": "^4.110.0"
   },
   "engines": {
-    "node": ">=20"
+    "node": ">=22.13.0"
   },
   "overrides": {
     "iconv-lite": "0.6.3",

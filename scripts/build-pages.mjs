@@ -69,6 +69,8 @@ const requiredAssets = [
   'control-room/genesis.html',
   'control-room/genesis.css',
   'control-room/evidence-trust.html',
+  'control-room/ip-control.html',
+  'control-room/ip-control.js',
   'control-room/notifications.html',
   'control-room/notifications.css',
   'control-room/notifications.js',
