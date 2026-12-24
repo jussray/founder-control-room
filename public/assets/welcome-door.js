@@ -47,6 +47,13 @@
   }
 
   /* JSON 401/403 is a session response, not proof of email delivery. */
+  var readiness = { founder: false, member: false, workspace: false };
+  function applyReadiness(s) {
+    readiness = s.readiness || { founder: false, member: false, workspace: false };
+    $('member-tier').hidden = !readiness.member;
+    $('workspace-tier').hidden = !readiness.workspace;
+    $('partial-readiness').hidden = s.state !== 'signed_out' || (readiness.member && readiness.workspace);
+  }
   function resolveState() {
     if (!cfg.enabled) return Promise.resolve({ state: 'degraded' });
     return withTimeout(fetch(cfg.sessionUrl, {
@@ -60,21 +67,21 @@
             return withTimeout(fetch('/workspace/me', {
               credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
             }), cfg.timeoutMs).then(function (workspaceResponse) {
-              if ((workspaceResponse.status === 401 || workspaceResponse.status === 403) && isJsonResponse(workspaceResponse)) return { state: 'signed_out' };
-              if (!workspaceResponse.ok || !isJsonResponse(workspaceResponse)) return { state: 'degraded' };
+              if ((workspaceResponse.status === 401 || workspaceResponse.status === 403) && isJsonResponse(workspaceResponse)) return { state: 'signed_out', readiness: { founder: true, member: true, workspace: true } };
+              if (!workspaceResponse.ok || !isJsonResponse(workspaceResponse)) return { state: 'signed_out', readiness: { founder: true, member: true, workspace: false } };
               return workspaceResponse.json().then(function (payload) {
                 var owner = payload && (payload.founder || (payload.data && payload.data.founder));
                 return owner && owner.role === 'workspace_owner' && owner.workspaceId
-                  ? { state: 'signed_workspace' } : { state: 'degraded' };
+                  ? { state: 'signed_workspace' } : { state: 'signed_out', readiness: { founder: true, member: true, workspace: false } };
               });
-            });
+            }).catch(function () { return { state: 'signed_out', readiness: { founder: true, member: true, workspace: false } }; });
           }
-          if (!memberResponse.ok || !isJsonResponse(memberResponse)) return { state: 'degraded' };
+          if (!memberResponse.ok || !isJsonResponse(memberResponse)) return { state: 'signed_out', readiness: { founder: true, member: false, workspace: false } };
           return memberResponse.json().then(function (payload) {
             return payload && payload.success && payload.data && payload.data.member
-              ? { state: 'signed_member' } : { state: 'degraded' };
+              ? { state: 'signed_member' } : { state: 'signed_out', readiness: { founder: true, member: false, workspace: false } };
           });
-        });
+        }).catch(function () { return { state: 'signed_out', readiness: { founder: true, member: false, workspace: false } }; });
       }
       if (!r.ok || !isJsonResponse(r)) return { state: 'degraded' };
       return r.json().then(function (j) {
@@ -89,12 +96,14 @@
       if (s.state === 'signed_in') { location.replace(cfg.enterUrl); return; }
       if (s.state === 'signed_workspace') { location.replace('/app/'); return; }
       if (s.state === 'signed_member') { location.replace('/member/'); return; }
+      applyReadiness(s);
       setState(s.state);
     });
   }
 
   $('magic').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (door.dataset.state !== 'signed_out' || !readiness.founder) return;
     var email = $('email').value.trim();
     var err = $('formerr');
     err.hidden = true;
@@ -118,6 +127,7 @@
 
   $('member-magic').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (door.dataset.state !== 'signed_out' || !readiness.member) return;
     var email = $('member-email').value.trim();
     var err = $('member-formerr');
     err.hidden = true;
@@ -143,6 +153,7 @@
   });
   $('workspace-magic').addEventListener('submit', function (e) {
     e.preventDefault();
+    if (door.dataset.state !== 'signed_out' || !readiness.workspace) return;
     var email = $('workspace-email').value.trim();
     var err = $('workspace-formerr');
     var btn = $('workspace-primary');
@@ -165,6 +176,8 @@
       setState('degraded');
     }).catch(function () { btn.disabled = false; btn.textContent = 'Email me a secure link'; setState('degraded'); });
   });
-  $('retry').addEventListener('click', function () { setState('checking'); boot(); });
+  function retryReadiness() { applyReadiness({}); setState('checking'); boot(); }
+  $('retry').addEventListener('click', retryReadiness);
+  $('partial-retry').addEventListener('click', retryReadiness);
   boot();
 })();

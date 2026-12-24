@@ -108,7 +108,7 @@
   <a class="brand" href="/" aria-label="Founder Control Room home"><span class="mark" aria-hidden="true">F</span><span>Founder Control Room</span></a>
   <p class="eyebrow">Make ideas real.</p>
 
-  <section data-for="signed_out">
+  <section data-for="signed_out" hidden>
     <h1>Welcome to <span class="gradient">Founder Control Room</span></h1>
     <p class="lede">Turn your next idea into real progress. Choose how to sign in.</p>
     <section class="access-tier"><h2>Founder sign-in</h2><p>Your private control room. Enter your approved email for a one-time sign-in link.</p>
@@ -119,7 +119,7 @@
       <p class="err" id="formerr" hidden></p>
     </form>
     <a class="btn ghost google-link" href="/auth/google">Continue with Google as founder</a></section>
-    <section class="access-tier" aria-labelledby="member-title">
+    <section class="access-tier" id="member-tier" aria-labelledby="member-title" hidden>
       <h2 id="member-title">Your personal workspace</h2>
       <p>Start with one goal. Build at your pace. Your workspace is yours.</p>
       <form id="member-magic" novalidate>
@@ -129,7 +129,7 @@
         <p class="err" id="member-formerr" hidden></p>
       </form>
     </section>
-    <section class="access-tier" aria-labelledby="workspace-title">
+    <section class="access-tier" id="workspace-tier" aria-labelledby="workspace-title" hidden>
       <h2 id="workspace-title">Create or sign in to your Control Room</h2>
       <p>Build projects in your own account. Platform administration remains separate.</p>
       <form id="workspace-magic" novalidate>
@@ -140,6 +140,7 @@
       </form>
       <a class="btn ghost google-link" href="/auth/workspace/google">Continue with Google</a>
     </section>
+    <p id="partial-readiness" role="status" hidden>Some account sign-in options could not be verified. Founder session check completed; email delivery is not verified. <button class="btn ghost" id="partial-retry" type="button">Check again</button></p>
     <p class="note">Your workspace stays separate from private founder projects.</p>
   </section>
 
