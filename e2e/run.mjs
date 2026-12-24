@@ -668,8 +668,15 @@ async function main() {
     'opaque browser session is not accessible to JavaScript',
   );
   await page.goto(`${BASE_URL}/welcome`);
-  await page.waitForURL(`${BASE_URL}/control-room/`);
+  // The five-screen shell canonicalizes its query on startup. Require the
+  // exact same-origin founder route regardless of that presentation state.
+  await page.waitForURL((url) => url.origin === BASE_URL && url.pathname === '/control-room/');
   await page.waitForSelector('.shell');
+  await page.waitForFunction(
+    (expectedEmail) => document.querySelector('.founder-email')?.innerText === expectedEmail,
+    FOUNDER_EMAIL,
+    { timeout: 5000 },
+  );
   assert(
     await page.locator('.founder-email').innerText() === FOUNDER_EMAIL,
     'signed-in welcome redirects to the founder-only Control Room',
