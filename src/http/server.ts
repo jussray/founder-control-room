@@ -262,6 +262,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/ingest/repository-verification',
+    rateLimitGeneral,
     express.raw({ type: 'application/json', limit: '512kb' }),
     handleRepositoryVerificationIngest,
   );
