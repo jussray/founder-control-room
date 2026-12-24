@@ -43,6 +43,39 @@ function mergedMainPullsForCommit(associatedPulls, commitSha) {
   });
 }
 
+
+const HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS = Object.freeze([
+  'public/assets/fcr-atmosphere.css',
+  'public/assets/welcome-door.js',
+  'public/welcome.html',
+  'scripts/welcome-door-session-evidence.node-test.mjs',
+  'tests/fcr-welcome-glass-contract.test.mjs',
+]);
+
+function isExactNonAuthorizingHistoricalDirectMainRatification(record, sha) {
+  const paths = Array.isArray(record?.affectedFiles) ? [...record.affectedFiles].sort() : [];
+  const expectedPaths = [...HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS].sort();
+  return sha === 'fefc246f5c0fd17d57a8cecaa0ea6015ea0f0c8b'
+    && record?.kind === 'fcr/non-authorizing-historical-direct-main@v1'
+    && record.id === 'welcome-glass-historical-direct-main-fefc246f'
+    && record.anchorCommit === 'b7e8fb708d319256a8bec950801b92e3f739ca73'
+    && record.anchorTree === 'e8d1fcbc48b9666c99530e270d0499bc8ae7afcd'
+    && record.incidentTip === sha
+    && record.incidentTree === '74882c2aab0a54a64c77ea7e20dd3bf345d16ae6'
+    && record.directParentCommit === record.anchorCommit
+    && Array.isArray(record.firstParentCommits)
+    && record.firstParentCommits.length === 1
+    && record.firstParentCommits[0] === sha
+    && record.verificationScope === 'exact-single-first-parent-tree-and-path-set'
+    && paths.length === expectedPaths.length
+    && paths.every((path, index) => path === expectedPaths[index])
+    && record.historicalCiReceiptAvailable === false
+    && record.historicalCiClassification === 'historical_ci_missing'
+    && record.historicalProvenanceRelabeled === false
+    && record.mergeAuthorityGranted === false
+    && record.deployAuthorityGranted === false;
+}
+
 export function classifyReviewedFirstParentSuccessors({
   terminalRatifiedTip,
   targetSha,
@@ -86,6 +119,21 @@ export function classifyReviewedFirstParentSuccessors({
       continue;
     }
     if (matches.length === 0) {
+      if (isExactNonAuthorizingHistoricalDirectMainRatification(successor?.historicalRatification, sha)) {
+        const receipt = successor.historicalRatification;
+        successors.push({
+          sha,
+          provenance: 'non_authorizing_historical_ratification',
+          incidentId: receipt.id,
+          incidentTree: receipt.incidentTree,
+          historicalCiReceiptAvailable: false,
+          historicalCiClassification: 'historical_ci_missing',
+          historicalProvenanceRelabeled: false,
+          mergeAuthorityGranted: false,
+          deployAuthorityGranted: false,
+        });
+        continue;
+      }
       if (sha === target && directTargetProvenance?.ok === true) {
         successors.push({ sha, provenance: 'owner_direct_main_push', directMainActor: directTargetProvenance.directMainActor });
         continue;

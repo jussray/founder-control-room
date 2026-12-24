@@ -6,6 +6,8 @@ import { authRouter } from './routes/auth.js';
 import { memberAuthRouter } from './routes/memberAuth.js';
 import { founderSupportRouter, memberSupportRouter } from './routes/privateSupport.js';
 import { onboardingRouter } from './routes/onboarding.js';
+import { workspaceProjectsRouter } from './routes/workspaceProjects.js';
+import { workspaceTasksRouter } from './routes/workspaceTasks.js';
 import { founderOnboardingRouter } from './routes/founderOnboarding.js';
 import { paFundingReviewsRouter } from './routes/paFundingReviews.js';
 import { projectsRouter } from './routes/projects.js';
@@ -35,7 +37,7 @@ import { pluginCenterRouter } from './routes/pluginCenter.js';
 import { commandBridgeRouter } from './routes/commandBridge.js';
 import { designOsRouter } from './routes/designOs.js';
 import { cloudflareReasoningRouter } from './routes/cloudflareReasoning.js';
-import { mcpRouter } from './routes/mcp.js';
+import { createMcpRouter } from './routes/mcp.js';
 import { handleRemoteMcpProtectedResourceMetadata } from './routes/remoteReadMcp.js';
 import { publicMcpRouter } from './routes/publicMcp.js';
 import { commandCenterSiteRouter } from './routes/commandCenterSite.js';
@@ -260,6 +262,7 @@ export function createServer(options: CreateServerOptions = {}) {
   );
   app.post(
     '/ingest/repository-verification',
+    rateLimitGeneral,
     express.raw({ type: 'application/json', limit: '512kb' }),
     handleRepositoryVerificationIngest,
   );
@@ -498,6 +501,8 @@ export function createServer(options: CreateServerOptions = {}) {
   );
 
   app.use('/', onboardingRouter);
+  app.use('/workspace', workspaceProjectsRouter);
+  app.use('/workspace', workspaceTasksRouter);
   app.use('/auth', authRouter);
   app.use('/auth/member', memberAuthRouter);
   app.use('/onboarding', founderOnboardingRouter);
@@ -549,6 +554,7 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use('/browser-operator', browserOperatorRouter);
   app.use('/design-os', designOsRouter);
   app.use('/cloudflare', cloudflareReasoningRouter);
+  const mcpRouter = createMcpRouter(options.chiefAiBinding);
   app.use('/mcp', mcpRouter);
   app.use('/external-use', externalUseRouter);
   app.use('/economic-intelligence', economicIntelligenceRouter);

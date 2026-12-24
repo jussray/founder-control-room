@@ -557,9 +557,11 @@ export async function handleRepositoryVerificationIngest(
   res: Response,
 ): Promise<Response> {
   try {
-    const body = Buffer.isBuffer(req.body)
-      ? req.body
-      : Buffer.from(req.body ?? "");
+    // The HMAC authenticates exact wire bytes, never re-encoded parser output.
+    if (!Buffer.isBuffer(req.body)) {
+      return res.status(400).json({ error: "invalid_body_type" });
+    }
+    const body = req.body;
     if (body.length === 0 || body.length > 512_000) {
       return res.status(400).json({ error: "invalid_body_size" });
     }

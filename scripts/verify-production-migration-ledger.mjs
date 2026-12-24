@@ -325,6 +325,84 @@ export async function auditHistoricalRecoverySweep({
     deployAuthorityGranted: false };
 }
 
+
+const HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS = Object.freeze([
+  'public/assets/fcr-atmosphere.css',
+  'public/assets/welcome-door.js',
+  'public/welcome.html',
+  'scripts/welcome-door-session-evidence.node-test.mjs',
+  'tests/fcr-welcome-glass-contract.test.mjs',
+]);
+
+export async function observeNonAuthorizingHistoricalDirectMainException({
+  repository,
+  targetSha,
+  fetchImpl = globalThis.fetch,
+  token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '',
+} = {}) {
+  const repo = String(repository || '').trim();
+  const target = String(targetSha || '').trim().toLowerCase();
+  const anchorCommit = 'b7e8fb708d319256a8bec950801b92e3f739ca73';
+  const anchorTree = 'e8d1fcbc48b9666c99530e270d0499bc8ae7afcd';
+  const incidentTip = 'fefc246f5c0fd17d57a8cecaa0ea6015ea0f0c8b';
+  const incidentTree = '74882c2aab0a54a64c77ea7e20dd3bf345d16ae6';
+  if (!REPOSITORY_PATTERN.test(repo) || !FULL_SHA.test(target)) {
+    throw new Error('Invalid repository or target for historical direct-main exception');
+  }
+
+  const [commit, baselineToAnchor, anchorToIncident, incidentToTarget] = await Promise.all([
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/commits/${incidentTip}`, token),
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/compare/${TERMINAL_RATIFIED_MAIN_TIP}...${anchorCommit}`, token),
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/compare/${anchorCommit}...${incidentTip}`, token),
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/compare/${incidentTip}...${target}`, token),
+  ]);
+
+  const commitFiles = Array.isArray(commit?.files) ? commit.files.map(file => file.filename).sort() : [];
+  const compareFiles = Array.isArray(anchorToIncident?.files) ? anchorToIncident.files.map(file => file.filename).sort() : [];
+  const expectedFiles = [...HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS].sort();
+  const samePaths = (actual) => actual.length === expectedFiles.length
+    && actual.every((path, index) => path === expectedFiles[index]);
+
+  if (String(commit?.sha || '').toLowerCase() !== incidentTip
+    || String(commit?.commit?.tree?.sha || '').toLowerCase() !== incidentTree
+    || !Array.isArray(commit?.parents)
+    || commit.parents.length !== 1
+    || String(commit.parents[0]?.sha || '').toLowerCase() !== anchorCommit
+    || baselineToAnchor?.status !== 'ahead'
+    || String(baselineToAnchor?.merge_base_commit?.sha || '').toLowerCase() !== TERMINAL_RATIFIED_MAIN_TIP
+    || anchorToIncident?.status !== 'ahead'
+    || anchorToIncident?.ahead_by !== 1
+    || anchorToIncident?.total_commits !== 1
+    || String(anchorToIncident?.merge_base_commit?.sha || '').toLowerCase() !== anchorCommit
+    || !samePaths(commitFiles)
+    || !samePaths(compareFiles)) {
+    throw new Error('Historical direct-main exception failed exact live GitHub identity checks');
+  }
+
+  if (!['ahead', 'identical'].includes(incidentToTarget?.status)
+    || String(incidentToTarget?.merge_base_commit?.sha || '').toLowerCase() !== incidentTip) {
+    return null;
+  }
+
+  return {
+    kind: 'fcr/non-authorizing-historical-direct-main@v1',
+    id: 'welcome-glass-historical-direct-main-fefc246f',
+    anchorCommit,
+    anchorTree,
+    incidentTip,
+    incidentTree,
+    directParentCommit: anchorCommit,
+    firstParentCommits: [incidentTip],
+    verificationScope: 'exact-single-first-parent-tree-and-path-set',
+    affectedFiles: [...HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS],
+    historicalCiReceiptAvailable: false,
+    historicalCiClassification: 'historical_ci_missing',
+    historicalProvenanceRelabeled: false,
+    mergeAuthorityGranted: false,
+    deployAuthorityGranted: false,
+  };
+}
+
 async function observeReviewedFirstParentSuccessors({
   repository,
   targetSha,
@@ -332,6 +410,7 @@ async function observeReviewedFirstParentSuccessors({
   fetchImpl,
   token,
   trustedTargetRun = null,
+  ratifiedDirectMainSuccessors = [],
 }) {
   const target = String(targetSha || '').trim().toLowerCase();
   const terminal = String(terminalRatifiedTip || '').trim().toLowerCase();
@@ -370,7 +449,9 @@ async function observeReviewedFirstParentSuccessors({
       ? null
       : cursor === target && trustedTargetRun ? trustedTargetRun : await observeTrustedRunForSha({ repository, targetSha: cursor, fetchImpl });
 
-    newestFirst.push({ sha: cursor, associatedPulls, trustedRun });
+    const historicalRatification = ratifiedDirectMainSuccessors.find(record => record?.incidentTip === cursor) || null;
+    newestFirst.push({ sha: cursor, associatedPulls, trustedRun,
+      ...(historicalRatification ? { historicalRatification } : {}) });
 
     const parentSha = String(commit?.parents?.[0]?.sha || '').trim().toLowerCase();
     if (!FULL_SHA.test(parentSha)) {
@@ -440,6 +521,7 @@ export async function observeMainReleaseProvenance({
   terminalRatifiedTip = TERMINAL_RATIFIED_MAIN_TIP,
   fetchImpl = globalThis.fetch,
   token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '',
+  historicalRatificationReceipt = null,
 } = {}) {
   const repo = String(repository || '').trim();
   const target = String(targetSha || '').trim().toLowerCase();
@@ -471,6 +553,11 @@ export async function observeMainReleaseProvenance({
       return { ...tipResult, repository: repo, provider: 'github' };
     }
 
+    const ratifiedDirectMainSuccessors = historicalRatificationReceipt?.ratifiedDirectMainSuccessors
+      ?? (process.env.MIGRATION_LEDGER_PHASE === 'preflight'
+        ? [await observeNonAuthorizingHistoricalDirectMainException({ repository: repo, targetSha: target, fetchImpl, token })].filter(Boolean)
+        : []);
+
     if (!tipResult.ok) {
       // Direct tip: admitted only by its own exact-head trusted push run.
       // The run is public provider evidence, observed without widening the Deploy token.
@@ -485,7 +572,8 @@ export async function observeMainReleaseProvenance({
       }
       if (target === terminal) return { ok: false, reason: 'direct_or_unproven_main_commit', targetSha: target, repository: repo, provider: 'github' };
       const successorCommits = await observeReviewedFirstParentSuccessors({
-        repository: repo, targetSha: target, terminalRatifiedTip: terminal, fetchImpl, token, trustedTargetRun: directResult,
+        repository: repo, targetSha: target, terminalRatifiedTip: terminal, fetchImpl, token,
+        trustedTargetRun: directResult, ratifiedDirectMainSuccessors,
       });
       const successorChain = classifyReviewedFirstParentSuccessors({ terminalRatifiedTip: terminal, targetSha: target, successorCommits });
       if (!successorChain.ok) return { ...successorChain, repository: repo, provider: 'github' };
@@ -524,6 +612,7 @@ export async function observeMainReleaseProvenance({
       terminalRatifiedTip: terminal,
       fetchImpl,
       token,
+      ratifiedDirectMainSuccessors,
     });
 
     const finalMainBranch = await fetchGithubJson(
