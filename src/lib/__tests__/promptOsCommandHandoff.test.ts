@@ -64,6 +64,8 @@ function handoff() {
   return { ...payload, handoffFingerprint: hash(payload) };
 }
 
+const unexpectedCapabilityPlan = () => vi.fn(async () => { throw new Error('Unexpected capability-plan RPC'); });
+
 describe('PromptOS -> Chief -> FCR public command handoff', () => {
   it('accepts an exact Chief handoff only for capability planning', () => {
     const candidate = handoff();
@@ -121,7 +123,7 @@ describe('PromptOS -> Chief -> FCR public command handoff', () => {
     });
 
     const intake = await requestPromptOSCommandIntakeFromChief(
-      { version: vi.fn(), ingestBipEvidence: vi.fn(), acceptPromptOSCommandIntent },
+      { version: vi.fn(), ingestBipEvidence: vi.fn(), createCapabilityPlan: unexpectedCapabilityPlan(), acceptPromptOSCommandIntent },
       sourceIntent(),
     );
 
@@ -133,7 +135,7 @@ describe('PromptOS -> Chief -> FCR public command handoff', () => {
 
   it('rejects a valid but unrelated Chief handoff for the submitted intent', async () => {
     const binding = {
-      version: vi.fn(), ingestBipEvidence: vi.fn(),
+      version: vi.fn(), ingestBipEvidence: vi.fn(), createCapabilityPlan: unexpectedCapabilityPlan(),
       acceptPromptOSCommandIntent: vi.fn().mockResolvedValue({
         ok: true, service: 'chief-ai',
         rpcContract: 'juss-v10/chief-fcr-rpc@v1',
@@ -162,7 +164,7 @@ describe('PromptOS -> Chief -> FCR public command handoff', () => {
   it('rejects malformed Chief release SHA suffixes', async () => {
     for (const suffix of ['z', ' ', '\n']) {
       const binding = {
-        version: vi.fn(), ingestBipEvidence: vi.fn(),
+        version: vi.fn(), ingestBipEvidence: vi.fn(), createCapabilityPlan: unexpectedCapabilityPlan(),
         acceptPromptOSCommandIntent: vi.fn().mockResolvedValue({
           ok: true, service: 'chief-ai',
           rpcContract: 'juss-v10/chief-fcr-rpc@v1',
@@ -181,7 +183,7 @@ describe('PromptOS -> Chief -> FCR public command handoff', () => {
     await expect(requestPromptOSCommandIntakeFromChief(
       {
         version: vi.fn(),
-        ingestBipEvidence: vi.fn(),
+        ingestBipEvidence: vi.fn(), createCapabilityPlan: unexpectedCapabilityPlan(),
         acceptPromptOSCommandIntent: vi.fn().mockResolvedValue({
           ok: true,
           service: 'chief-ai',
@@ -201,7 +203,7 @@ describe('Chief metadata-only legal handoff',()=>{
   it('accepts the actual Chief wire shape for a different project without copying private arguments',async()=>{
     const intent={...sourceIntent(),project:'sekret-bip',arguments:'private-marker'};
     const result={schema:PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT,intentContract:PROMPTOS_PUBLIC_COMMAND_INTENT_CONTRACT,acceptedBy:'chief-ai-machine',commandId:'contract',project:'sekret-bip',capabilityId:'legal-navigation',specialistProduct:'truth-weaver',authorityPlane:'founder-control-room',authorityResolution:'unresolved',actionAuthority:false,executionAuthorized:false,nextRequiredContract:PROMPTOS_COMMAND_NEXT_CONTRACT};
-    const binding={version:vi.fn(),ingestBipEvidence:vi.fn(),acceptPromptOSCommandIntent:vi.fn().mockResolvedValue({ok:true,service:'chief-ai',rpcContract:'juss-v10/chief-fcr-rpc@v1',promptOSCommandIntentContract:PROMPTOS_PUBLIC_COMMAND_INTENT_CONTRACT,promptOSCommandHandoffContract:PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT,releaseSha:'a'.repeat(40),result})};
+    const binding={version:vi.fn(),ingestBipEvidence:vi.fn(),createCapabilityPlan:unexpectedCapabilityPlan(),acceptPromptOSCommandIntent:vi.fn().mockResolvedValue({ok:true,service:'chief-ai',rpcContract:'juss-v10/chief-fcr-rpc@v1',promptOSCommandIntentContract:PROMPTOS_PUBLIC_COMMAND_INTENT_CONTRACT,promptOSCommandHandoffContract:PROMPTOS_CHIEF_FCR_COMMAND_HANDOFF_CONTRACT,releaseSha:'a'.repeat(40),result})};
     const intake=await requestPromptOSCommandIntakeFromChief(binding,intent,'sekret-bip');
     expect(intake).toMatchObject({project:'sekret-bip',specialistProduct:'truth-weaver',executionAuthorized:false,requestedOutcome:'Contract'});
     expect(JSON.stringify(intake)).not.toContain('private-marker');

@@ -12,6 +12,9 @@ const RETRYABLE_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
 const NON_RETRYABLE_GET_PATHS = new Set(['/auth/callback']);
 const API_OWNED_ASSET_PATHS = new Set([
   '/assets/auth-callback.js',
+  '/assets/workspace-auth-callback.js',
+  '/assets/workspace-app.js',
+  '/assets/control-room.js',
   '/auth/member/callback.js',
   '/assets/control-room.css',
   '/assets/oauth-consent.js',
@@ -403,6 +406,76 @@ async function relaySyncControl(request, env) {
   return new Response(request.method === 'HEAD' ? null : JSON.stringify(snapshot), { status: 200, headers });
 }
 
+// Only server-verified sessions may open a private application document.
+// Public JS/CSS contain no account data; all account API routes retain their own authorization.
+function privatePageRole(request) {
+  if (!STATIC_METHODS.has(request.method)) return null;
+  let pathname;
+  try { pathname = decodeURIComponent(new URL(request.url).pathname).replace(/\\/g, '/').replace(/\/{2,}/g, '/').toLowerCase(); }
+  catch { return 'invalid'; }
+  if (STATIC_FILE_PATTERN.test(pathname) && !pathname.endsWith('.html')) return null;
+  if (/^\/(?:control-room|founder-onboarding)(?:\/|$)/.test(pathname)) return 'founder';
+  if (/^\/member(?:\/|$)/.test(pathname)) return 'member';
+  if (/^\/app(?:\/|$)/.test(pathname)) return 'workspace';
+  return null;
+}
+
+async function privatePageGate(request, env, role) {
+  if (role === 'invalid') return new Response(null, { status: 400 });
+  const redirect = (destination) => new Response(null, {
+    status: 302, headers: { Location: destination, 'Cache-Control': 'private, no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' },
+  });
+  const url = new URL(request.url);
+  if (url.origin === 'https://www.foundercontrolroom.org') {
+    return redirect('https://foundercontrolroom.org' + url.pathname + url.search);
+  }
+  const endpoint = { founder: '/auth/me', member: '/auth/member/me', workspace: '/workspace/me' }[role];
+  const headers = new Headers({ Accept: 'application/json' });
+  const cookie = request.headers.get('cookie');
+  if (cookie) headers.set('cookie', cookie);
+  try {
+    const probe = new Request(new URL(endpoint, url.origin), { headers });
+    const apiRequest = createApiRequest(probe);
+    const response = env?.FCR_API && typeof env.FCR_API.fetch === 'function'
+      ? await env.FCR_API.fetch(apiRequest)
+      : await fetch(apiRequest);
+    const failure = upstreamFailureCode(response);
+    if (failure) return degradedResponse(request, failure);
+    if (response.status === 401 || response.status === 403) return redirect('/welcome');
+    if (!response.ok) return degradedResponse(request, 'SESSION_VERIFICATION_UNAVAILABLE');
+    const payload = await response.json();
+    const identity = role === 'workspace' ? (payload?.founder ?? payload?.data?.founder)
+      : role === 'member' ? payload?.data?.member : payload?.data?.founder;
+    const valid = identity && typeof identity.email === 'string' && identity.email.length > 0 &&
+      (role === 'workspace' ? identity.role === 'workspace_owner' && typeof identity.workspaceId === 'string' && identity.workspaceId.length > 0
+        : payload.success === true && (role !== 'founder' || identity.role !== 'workspace_owner'));
+    if (!valid) return degradedResponse(request, 'SESSION_VERIFICATION_UNAVAILABLE');
+    // The identity endpoint may revoke the old cookie when refreshing it.
+    // Deliver every new cookie before the browser or API uses the next session.
+    if (response.headers.has('Set-Cookie')) {
+      const cookies = typeof response.headers.getSetCookie === 'function'
+        ? response.headers.getSetCookie()
+        : typeof response.headers.getAll === 'function' ? response.headers.getAll('Set-Cookie') : [];
+      if (!cookies.length) return degradedResponse(request, 'SESSION_COOKIE_HANDOFF_UNAVAILABLE');
+      const headers = new Headers({
+        Location: url.toString(), 'Cache-Control': 'private, no-store',
+        'Referrer-Policy': 'no-referrer', 'X-Robots-Tag': 'noindex, nofollow',
+      });
+      for (const cookie of cookies) headers.append('Set-Cookie', cookie);
+      return new Response(null, {status: 307, headers});
+    }
+    return null;
+  } catch { return degradedResponse(request, 'SESSION_VERIFICATION_UNAVAILABLE'); }
+}
+
+function privateDocumentResponse(response) {
+  const result = new Response(response.body, response);
+  result.headers.set('Cache-Control', 'private, no-store');
+  result.headers.set('X-Robots-Tag', 'noindex, nofollow');
+  result.headers.set('Referrer-Policy', 'no-referrer');
+  return result;
+}
+
 export default {
   async fetch(request, env) {
     if (!env?.ASSETS || typeof env.ASSETS.fetch !== 'function') {
@@ -500,12 +573,19 @@ export default {
       return env.ASSETS.fetch(new Request(assetUrl, request));
     }
 
+    const pageRole = privatePageRole(request);
+    if (pageRole) {
+      const denied = await privatePageGate(request, env, pageRole);
+      if (denied) return denied;
+    }
+
     if (shouldServeFromPages(request)) {
       if (isPrivateStaticPath(requestUrl.pathname)
           && !(await hasFounderSession(request, env))) {
         return privateSurfaceDenied(request);
       }
-      return env.ASSETS.fetch(request);
+      const response = await env.ASSETS.fetch(request);
+      return pageRole ? privateDocumentResponse(response) : response;
     }
 
     try {
@@ -520,7 +600,7 @@ export default {
         ? await env.FCR_API.fetch(apiRequest)
         : await fetch(apiRequest);
       const failureCode = upstreamFailureCode(response);
-      return failureCode ? degradedResponse(request, failureCode) : response;
+      return failureCode ? degradedResponse(request, failureCode) : pageRole ? privateDocumentResponse(response) : response;
     } catch {
       return degradedResponse(request, 'API_UPSTREAM_UNREACHABLE');
     }
