@@ -1,3 +1,4 @@
+import { guardianDirectoryMarkup } from './guardian-contract-cards.mjs';
 import { readSkillCatalog, renderSkillCatalog } from './security-skill-catalog.mjs';
 const root = document.querySelector('#security-root');
 const SESSION_KEY = 'fcr_session';
@@ -249,6 +250,8 @@ function render(snapshot) {
     </header>
 
     ${truthMarkup(snapshot)}
+
+    ${guardianDirectoryMarkup(snapshot.guardians)}
 
     <section class="section" id="security-skill-library" aria-live="polite"><p>Loading security skill catalog…</p></section>
 
