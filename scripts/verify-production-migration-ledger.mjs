@@ -325,6 +325,21 @@ export async function auditHistoricalRecoverySweep({
     deployAuthorityGranted: false };
 }
 
+
+function readHistoricalRatificationReceipt() {
+  const output = execFileSync(
+    process.execPath,
+    ['scripts/verify-main-release-ratification-extension.mjs'],
+    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
+  ).trim();
+  const receipt = JSON.parse(output);
+  if (receipt.kind !== 'fcr/main-release-historical-ratification@v3'
+    || !Array.isArray(receipt.ratifiedDirectMainSuccessors)) {
+    throw new Error('Historical direct-main ratification receipt is unavailable');
+  }
+  return receipt;
+}
+
 async function observeReviewedFirstParentSuccessors({
   repository,
   targetSha,
@@ -332,6 +347,7 @@ async function observeReviewedFirstParentSuccessors({
   fetchImpl,
   token,
   trustedTargetRun = null,
+  ratifiedDirectMainSuccessors = [],
 }) {
   const target = String(targetSha || '').trim().toLowerCase();
   const terminal = String(terminalRatifiedTip || '').trim().toLowerCase();
@@ -370,7 +386,9 @@ async function observeReviewedFirstParentSuccessors({
       ? null
       : cursor === target && trustedTargetRun ? trustedTargetRun : await observeTrustedRunForSha({ repository, targetSha: cursor, fetchImpl });
 
-    newestFirst.push({ sha: cursor, associatedPulls, trustedRun });
+    const historicalRatification = ratifiedDirectMainSuccessors.find(record => record?.incidentTip === cursor) || null;
+    newestFirst.push({ sha: cursor, associatedPulls, trustedRun,
+      ...(historicalRatification ? { historicalRatification } : {}) });
 
     const parentSha = String(commit?.parents?.[0]?.sha || '').trim().toLowerCase();
     if (!FULL_SHA.test(parentSha)) {
@@ -440,6 +458,7 @@ export async function observeMainReleaseProvenance({
   terminalRatifiedTip = TERMINAL_RATIFIED_MAIN_TIP,
   fetchImpl = globalThis.fetch,
   token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '',
+  historicalRatificationReceipt = null,
 } = {}) {
   const repo = String(repository || '').trim();
   const target = String(targetSha || '').trim().toLowerCase();
@@ -471,6 +490,11 @@ export async function observeMainReleaseProvenance({
       return { ...tipResult, repository: repo, provider: 'github' };
     }
 
+    const ratifiedDirectMainSuccessors = historicalRatificationReceipt?.ratifiedDirectMainSuccessors
+      ?? (process.env.MIGRATION_LEDGER_PHASE === 'preflight'
+        ? readHistoricalRatificationReceipt().ratifiedDirectMainSuccessors
+        : []);
+
     if (!tipResult.ok) {
       // Direct tip: admitted only by its own exact-head trusted push run.
       // The run is public provider evidence, observed without widening the Deploy token.
@@ -485,7 +509,8 @@ export async function observeMainReleaseProvenance({
       }
       if (target === terminal) return { ok: false, reason: 'direct_or_unproven_main_commit', targetSha: target, repository: repo, provider: 'github' };
       const successorCommits = await observeReviewedFirstParentSuccessors({
-        repository: repo, targetSha: target, terminalRatifiedTip: terminal, fetchImpl, token, trustedTargetRun: directResult,
+        repository: repo, targetSha: target, terminalRatifiedTip: terminal, fetchImpl, token,
+        trustedTargetRun: directResult, ratifiedDirectMainSuccessors,
       });
       const successorChain = classifyReviewedFirstParentSuccessors({ terminalRatifiedTip: terminal, targetSha: target, successorCommits });
       if (!successorChain.ok) return { ...successorChain, repository: repo, provider: 'github' };
@@ -524,6 +549,7 @@ export async function observeMainReleaseProvenance({
       terminalRatifiedTip: terminal,
       fetchImpl,
       token,
+      ratifiedDirectMainSuccessors,
     });
 
     const finalMainBranch = await fetchGithubJson(

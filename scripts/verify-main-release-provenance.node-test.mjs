@@ -24,6 +24,30 @@ const SHA = 'a'.repeat(40);
 const OTHER = 'b'.repeat(40);
 const TERMINAL = 'c'.repeat(40);
 const DIRECT = 'd'.repeat(40);
+const HISTORICAL_DIRECT_SHA = 'fefc246f5c0fd17d57a8cecaa0ea6015ea0f0c8b';
+const HISTORICAL_DIRECT_RATIFICATION = {
+  kind: 'fcr/non-authorizing-historical-direct-main@v1',
+  id: 'welcome-glass-historical-direct-main-fefc246f',
+  anchorCommit: 'b7e8fb708d319256a8bec950801b92e3f739ca73',
+  anchorTree: 'e8d1fcbc48b9666c99530e270d0499bc8ae7afcd',
+  incidentTip: HISTORICAL_DIRECT_SHA,
+  incidentTree: '74882c2aab0a54a64c77ea7e20dd3bf345d16ae6',
+  directParentCommit: 'b7e8fb708d319256a8bec950801b92e3f739ca73',
+  firstParentCommits: [HISTORICAL_DIRECT_SHA],
+  verificationScope: 'exact-single-first-parent-tree-and-path-set',
+  affectedFiles: [
+    'public/assets/fcr-atmosphere.css',
+    'public/assets/welcome-door.js',
+    'public/welcome.html',
+    'scripts/welcome-door-session-evidence.node-test.mjs',
+    'tests/fcr-welcome-glass-contract.test.mjs',
+  ],
+  historicalCiReceiptAvailable: false,
+  historicalCiClassification: 'historical_ci_missing',
+  historicalProvenanceRelabeled: false,
+  mergeAuthorityGranted: false,
+  deployAuthorityGranted: false,
+};
 
 function pr(overrides = {}) {
   return {
@@ -175,6 +199,52 @@ test('rejects ambiguous release provenance even with valid direct-main context',
   });
   assert.equal(result.reason, 'ambiguous_pr_provenance');
   assert.deepEqual(result.matchingPullRequestNumbers, [42, 43]);
+});
+
+
+test('accepts only the exact non-authorizing historical direct-main exception and still checks later PR successors', () => {
+  const result = classifyReviewedFirstParentSuccessors({
+    terminalRatifiedTip: TERMINAL,
+    targetSha: SHA,
+    successorCommits: [
+      {
+        sha: HISTORICAL_DIRECT_SHA,
+        associatedPulls: [],
+        trustedRun: { ok: false, reason: 'missing_trusted_direct_main_provenance_receipt', targetSha: HISTORICAL_DIRECT_SHA },
+        historicalRatification: HISTORICAL_DIRECT_RATIFICATION,
+      },
+      { sha: SHA, associatedPulls: [pr({ number: 52 })] },
+    ],
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.reason, 'reviewed_first_parent_successor_chain');
+  assert.deepEqual(result.successors.map(entry => entry.sha), [HISTORICAL_DIRECT_SHA, SHA]);
+  assert.equal(result.successors[0].provenance, 'non_authorizing_historical_ratification');
+  assert.equal(result.successors[0].historicalCiReceiptAvailable, false);
+  assert.equal(result.successors[0].mergeAuthorityGranted, false);
+  assert.equal(result.successors[0].deployAuthorityGranted, false);
+});
+
+test('rejects a historical direct-main exception if its tree, paths, or authority flags are changed', () => {
+  const invalidReceipts = [
+    { ...HISTORICAL_DIRECT_RATIFICATION, incidentTree: OTHER },
+    { ...HISTORICAL_DIRECT_RATIFICATION, affectedFiles: HISTORICAL_DIRECT_RATIFICATION.affectedFiles.slice(1) },
+    { ...HISTORICAL_DIRECT_RATIFICATION, mergeAuthorityGranted: true },
+  ];
+  for (const historicalRatification of invalidReceipts) {
+    const result = classifyReviewedFirstParentSuccessors({
+      terminalRatifiedTip: TERMINAL,
+      targetSha: SHA,
+      successorCommits: [
+        { sha: HISTORICAL_DIRECT_SHA, associatedPulls: [], historicalRatification },
+        { sha: SHA, associatedPulls: [pr({ number: 52 })] },
+      ],
+    });
+    assert.equal(result.ok, false);
+    assert.equal(result.reason, 'unreviewed_first_parent_successor');
+    assert.equal(result.successorSha, HISTORICAL_DIRECT_SHA);
+  }
 });
 
 test('accepts a fully reviewed first-parent successor chain after the terminal ratified tip', () => {
@@ -468,6 +538,34 @@ test('deploy ratification boundary stays bound to the extended ratification veri
   );
 });
 
+
+test('deploy observer consumes the same exact non-authorizing historical receipt without skipping later PR checks', async () => {
+  const fetchImpl = async (url) => {
+    const value = String(url);
+    if (value.endsWith('/branches/main')) return response({ commit: { sha: SHA } });
+    if (value.endsWith(`/commits/${SHA}/pulls`)) return response([pr({ number: 52 })]);
+    if (value.endsWith(`/commits/${HISTORICAL_DIRECT_SHA}/pulls`)) return response([]);
+    if (value.endsWith(`/commits/${SHA}`)) return response({ sha: SHA, parents: [{ sha: HISTORICAL_DIRECT_SHA }] });
+    if (value.endsWith(`/commits/${HISTORICAL_DIRECT_SHA}`)) return response({ sha: HISTORICAL_DIRECT_SHA, parents: [{ sha: TERMINAL }] });
+    if (value.includes('/actions/runs?')) return response({ workflow_runs: [] });
+    return response({}, 404);
+  };
+
+  const result = await observeMainReleaseProvenance({
+    repository: 'jussray/founder-control-room',
+    targetSha: SHA,
+    terminalRatifiedTip: TERMINAL,
+    historicalRatificationReceipt: { ratifiedDirectMainSuccessors: [HISTORICAL_DIRECT_RATIFICATION] },
+    fetchImpl,
+    token: '',
+  });
+
+  assert.equal(result.ok, true);
+  assert.equal(result.successorChain.reason, 'reviewed_first_parent_successor_chain');
+  assert.deepEqual(result.successorChain.successors.map(entry => entry.sha), [HISTORICAL_DIRECT_SHA, SHA]);
+  assert.equal(result.successorChain.successors[0].provenance, 'non_authorizing_historical_ratification');
+});
+
 test('preflight verifier is load-bearing before the first production mutation', () => {
   const deploy = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
   const preflight = deploy.indexOf('MIGRATION_LEDGER_PHASE: preflight');
@@ -511,6 +609,18 @@ test('main provenance workflow cancels stale push runs without weakening provena
   assert.ok(unenforced > receipt, 'superseded receipt must not claim provenance enforcement');
   assert.ok(verifier > unenforced, 'current candidates must still reach the provenance verifier');
   assert.ok(verifierGuard > verifier, 'the verifier may be skipped only for an explicitly superseded push');
+});
+
+
+test('Deploy migration preflight checks out full Git history for exact historical ratification', () => {
+  const deploy = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
+  const migrationJob = deploy.indexOf('supabase-migrate:');
+  const checkout = deploy.indexOf('actions/checkout', migrationJob);
+  const fetchDepth = deploy.indexOf('fetch-depth: 0', checkout);
+  const preflight = deploy.indexOf('MIGRATION_LEDGER_PHASE: preflight', checkout);
+  assert.ok(migrationJob >= 0);
+  assert.ok(checkout > migrationJob);
+  assert.ok(fetchDepth > checkout && fetchDepth < preflight);
 });
 
 test('main provenance workflow observes every first-parent successor after historical ratification', () => {
@@ -970,3 +1080,16 @@ test('historical sweep preserves partial checkpoint and resumes at the first una
   assert.equal(retry.complete, true);
   assert.equal(retry.deployAuthorityGranted, false);
 });
+
+
+test('welcome glass direct-main exception is exact, non-authorizing, and separate from the terminal baseline', () => {
+  const extension = readFileSync(new URL('./verify-main-release-ratification-extension.mjs', import.meta.url), 'utf8');
+  assert.equal(TERMINAL_RATIFIED_MAIN_TIP, '772e674f41371bc803fc17c42a2cbe6e25128fb3');
+  assert.match(extension, /const NON_AUTHORIZING_HISTORICAL_DIRECT_MAIN_EXCEPTION = Object\.freeze/);
+  assert.match(extension, /ratifiedDirectMainSuccessors: \[ratifiedDirectMainSuccessor\]/);
+  assert.match(extension, /historicalCiReceiptAvailable: false/);
+  assert.match(extension, /historicalProvenanceRelabeled: false/);
+  assert.match(extension, /mergeAuthorityGranted: false/);
+  assert.match(extension, /deployAuthorityGranted: false/);
+});
+
