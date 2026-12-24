@@ -16,6 +16,7 @@ import {
   auditHistoricalRecoveryBatch,
   auditHistoricalRecoverySweep,
   observeMainReleaseProvenance,
+  observeNonAuthorizingHistoricalDirectMainException,
   shouldEnforceMainReleaseProvenance,
   TERMINAL_RATIFIED_MAIN_TIP,
 } from './verify-production-migration-ledger.mjs';
@@ -539,6 +540,50 @@ test('deploy ratification boundary stays bound to the extended ratification veri
 });
 
 
+
+test('builds the historical exception receipt from exact live GitHub commit and compare evidence', async () => {
+  const fetchImpl = async (url) => {
+    const value = String(url);
+    if (value.endsWith(`/commits/${HISTORICAL_DIRECT_SHA}`)) {
+      return response({
+        sha: HISTORICAL_DIRECT_SHA,
+        commit: { tree: { sha: HISTORICAL_DIRECT_RATIFICATION.incidentTree } },
+        parents: [{ sha: HISTORICAL_DIRECT_RATIFICATION.anchorCommit }],
+        files: HISTORICAL_DIRECT_RATIFICATION.affectedFiles.map(filename => ({ filename })),
+      });
+    }
+    if (value.includes(`/compare/${TERMINAL_RATIFIED_MAIN_TIP}...${HISTORICAL_DIRECT_RATIFICATION.anchorCommit}`)) {
+      return response({ status: 'ahead', ahead_by: 15, merge_base_commit: { sha: TERMINAL_RATIFIED_MAIN_TIP } });
+    }
+    if (value.includes(`/compare/${HISTORICAL_DIRECT_RATIFICATION.anchorCommit}...${HISTORICAL_DIRECT_SHA}`)) {
+      return response({
+        status: 'ahead',
+        ahead_by: 1,
+        total_commits: 1,
+        merge_base_commit: { sha: HISTORICAL_DIRECT_RATIFICATION.anchorCommit },
+        files: HISTORICAL_DIRECT_RATIFICATION.affectedFiles.map(filename => ({ filename })),
+      });
+    }
+    if (value.includes(`/compare/${HISTORICAL_DIRECT_SHA}...${SHA}`)) {
+      return response({ status: 'ahead', ahead_by: 7, merge_base_commit: { sha: HISTORICAL_DIRECT_SHA } });
+    }
+    return response({}, 404);
+  };
+
+  const receipt = await observeNonAuthorizingHistoricalDirectMainException({
+    repository: 'jussray/founder-control-room',
+    targetSha: SHA,
+    fetchImpl,
+    token: '',
+  });
+
+  assert.equal(receipt.incidentTip, HISTORICAL_DIRECT_SHA);
+  assert.equal(receipt.historicalCiReceiptAvailable, false);
+  assert.equal(receipt.historicalProvenanceRelabeled, false);
+  assert.equal(receipt.mergeAuthorityGranted, false);
+  assert.equal(receipt.deployAuthorityGranted, false);
+});
+
 test('deploy observer consumes the same exact non-authorizing historical receipt without skipping later PR checks', async () => {
   const fetchImpl = async (url) => {
     const value = String(url);
@@ -611,17 +656,6 @@ test('main provenance workflow cancels stale push runs without weakening provena
   assert.ok(verifierGuard > verifier, 'the verifier may be skipped only for an explicitly superseded push');
 });
 
-
-test('Deploy migration preflight checks out full Git history for exact historical ratification', () => {
-  const deploy = readFileSync(new URL('../.github/workflows/deploy.yml', import.meta.url), 'utf8');
-  const migrationJob = deploy.indexOf('supabase-migrate:');
-  const checkout = deploy.indexOf('actions/checkout', migrationJob);
-  const fetchDepth = deploy.indexOf('fetch-depth: 0', checkout);
-  const preflight = deploy.indexOf('MIGRATION_LEDGER_PHASE: preflight', checkout);
-  assert.ok(migrationJob >= 0);
-  assert.ok(checkout > migrationJob);
-  assert.ok(fetchDepth > checkout && fetchDepth < preflight);
-});
 
 test('main provenance workflow observes every first-parent successor after historical ratification', () => {
   const workflow = readFileSync(new URL('../.github/workflows/main-release-provenance.yml', import.meta.url), 'utf8');

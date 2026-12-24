@@ -326,18 +326,81 @@ export async function auditHistoricalRecoverySweep({
 }
 
 
-function readHistoricalRatificationReceipt() {
-  const output = execFileSync(
-    process.execPath,
-    ['scripts/verify-main-release-ratification-extension.mjs'],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] },
-  ).trim();
-  const receipt = JSON.parse(output);
-  if (receipt.kind !== 'fcr/main-release-historical-ratification@v3'
-    || !Array.isArray(receipt.ratifiedDirectMainSuccessors)) {
-    throw new Error('Historical direct-main ratification receipt is unavailable');
+const HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS = Object.freeze([
+  'public/assets/fcr-atmosphere.css',
+  'public/assets/welcome-door.js',
+  'public/welcome.html',
+  'scripts/welcome-door-session-evidence.node-test.mjs',
+  'tests/fcr-welcome-glass-contract.test.mjs',
+]);
+
+export async function observeNonAuthorizingHistoricalDirectMainException({
+  repository,
+  targetSha,
+  fetchImpl = globalThis.fetch,
+  token = process.env.GITHUB_TOKEN || process.env.GH_TOKEN || '',
+} = {}) {
+  const repo = String(repository || '').trim();
+  const target = String(targetSha || '').trim().toLowerCase();
+  const anchorCommit = 'b7e8fb708d319256a8bec950801b92e3f739ca73';
+  const anchorTree = 'e8d1fcbc48b9666c99530e270d0499bc8ae7afcd';
+  const incidentTip = 'fefc246f5c0fd17d57a8cecaa0ea6015ea0f0c8b';
+  const incidentTree = '74882c2aab0a54a64c77ea7e20dd3bf345d16ae6';
+  if (!REPOSITORY_PATTERN.test(repo) || !FULL_SHA.test(target)) {
+    throw new Error('Invalid repository or target for historical direct-main exception');
   }
-  return receipt;
+
+  const [commit, baselineToAnchor, anchorToIncident, incidentToTarget] = await Promise.all([
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/commits/${incidentTip}`, token),
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/compare/${TERMINAL_RATIFIED_MAIN_TIP}...${anchorCommit}`, token),
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/compare/${anchorCommit}...${incidentTip}`, token),
+    fetchGithubJson(fetchImpl, `${GITHUB_API_BASE}/repos/${repo}/compare/${incidentTip}...${target}`, token),
+  ]);
+
+  const commitFiles = Array.isArray(commit?.files) ? commit.files.map(file => file.filename).sort() : [];
+  const compareFiles = Array.isArray(anchorToIncident?.files) ? anchorToIncident.files.map(file => file.filename).sort() : [];
+  const expectedFiles = [...HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS].sort();
+  const samePaths = (actual) => actual.length === expectedFiles.length
+    && actual.every((path, index) => path === expectedFiles[index]);
+
+  if (String(commit?.sha || '').toLowerCase() !== incidentTip
+    || String(commit?.commit?.tree?.sha || '').toLowerCase() !== incidentTree
+    || !Array.isArray(commit?.parents)
+    || commit.parents.length !== 1
+    || String(commit.parents[0]?.sha || '').toLowerCase() !== anchorCommit
+    || baselineToAnchor?.status !== 'ahead'
+    || String(baselineToAnchor?.merge_base_commit?.sha || '').toLowerCase() !== TERMINAL_RATIFIED_MAIN_TIP
+    || anchorToIncident?.status !== 'ahead'
+    || anchorToIncident?.ahead_by !== 1
+    || anchorToIncident?.total_commits !== 1
+    || String(anchorToIncident?.merge_base_commit?.sha || '').toLowerCase() !== anchorCommit
+    || !samePaths(commitFiles)
+    || !samePaths(compareFiles)) {
+    throw new Error('Historical direct-main exception failed exact live GitHub identity checks');
+  }
+
+  if (!['ahead', 'identical'].includes(incidentToTarget?.status)
+    || String(incidentToTarget?.merge_base_commit?.sha || '').toLowerCase() !== incidentTip) {
+    return null;
+  }
+
+  return {
+    kind: 'fcr/non-authorizing-historical-direct-main@v1',
+    id: 'welcome-glass-historical-direct-main-fefc246f',
+    anchorCommit,
+    anchorTree,
+    incidentTip,
+    incidentTree,
+    directParentCommit: anchorCommit,
+    firstParentCommits: [incidentTip],
+    verificationScope: 'exact-single-first-parent-tree-and-path-set',
+    affectedFiles: [...HISTORICAL_DIRECT_MAIN_EXCEPTION_PATHS],
+    historicalCiReceiptAvailable: false,
+    historicalCiClassification: 'historical_ci_missing',
+    historicalProvenanceRelabeled: false,
+    mergeAuthorityGranted: false,
+    deployAuthorityGranted: false,
+  };
 }
 
 async function observeReviewedFirstParentSuccessors({
@@ -492,7 +555,7 @@ export async function observeMainReleaseProvenance({
 
     const ratifiedDirectMainSuccessors = historicalRatificationReceipt?.ratifiedDirectMainSuccessors
       ?? (process.env.MIGRATION_LEDGER_PHASE === 'preflight'
-        ? readHistoricalRatificationReceipt().ratifiedDirectMainSuccessors
+        ? [await observeNonAuthorizingHistoricalDirectMainException({ repository: repo, targetSha: target, fetchImpl, token })].filter(Boolean)
         : []);
 
     if (!tipResult.ok) {
