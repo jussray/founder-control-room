@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import { guardianContractDirectory } from '../src/security/guardianContracts.ts';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const outputDir = resolve(here, '../test-results/security-posture');
@@ -14,6 +15,7 @@ const html = await readFile(htmlPath, 'utf8');
 const css = await readFile(cssPath, 'utf8');
 const atmosphereCss = await readFile(resolve(here, '../public/assets/fcr-atmosphere.css'), 'utf8');
 const js = await readFile(jsPath, 'utf8');
+const guardianModule = await readFile(resolve(here, '../public/control-room/guardian-contract-cards.mjs'), 'utf8');
 const catalogModule = await readFile(resolve(here, '../public/control-room/security-skill-catalog.mjs'), 'utf8');
 const catalog = JSON.parse(await readFile(resolve(here, '../docs/security-skill-catalog.v1.json'), 'utf8'));
 const origin = 'https://security-posture.fixture.invalid';
@@ -129,6 +131,7 @@ const providerPqcEvidence = [
 
 const fixture = {
   contract: 'juss-v10/security-posture@v1',
+  guardians: guardianContractDirectory(),
   generatedAt: '2026-08-16T06:30:00.000Z',
   summary: {
     totalProjects: 9,
@@ -221,6 +224,7 @@ async function installFetchFixture(page) {
       '/control-room/security.css': ['text/css', css],
       '/control-room/security.js': ['text/javascript', js],
       '/control-room/security-skill-catalog.mjs': ['text/javascript', catalogModule],
+      '/control-room/guardian-contract-cards.mjs': ['text/javascript', guardianModule],
       '/security-posture': ['application/json', JSON.stringify(fixture)],
       '/founder-os/security-skills/catalog': ['application/json', JSON.stringify(catalog)],
     };
@@ -246,12 +250,18 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   await page.getByRole('heading', { name: 'Security posture without the green-check theater.' }).waitFor({ state: 'visible' });
   await page.getByRole('heading', { name: 'Security Skills Library' }).waitFor({ state: 'visible' });
   assert.equal(await page.locator('#security-skill-library article').count(), 3, `${name}: all catalog metadata entries render`);
-  for (const path of ['/assets/fcr-atmosphere.css', '/control-room/security.js', '/control-room/security-skill-catalog.mjs', '/security-posture', '/founder-os/security-skills/catalog']) {
+  const guardians=page.getByRole('region',{name:'Guardian source contracts'});
+  assert.equal(await guardians.locator('article').count(),6,`${name}: six guardian source contracts`);
+  for(const name of ['Zeus','Poseidon','Hades','Persephone','Hermes','Athena'])assert.equal(await guardians.getByRole('heading',{name,exact:true}).count(),1);
+  assert.equal(await guardians.locator('a').count(),12,`${name}: exact source links`);
+  assert.equal(await guardians.locator('button,input,form').count(),0,`${name}: source directory is read only`);
+
+  for (const path of ['/assets/fcr-atmosphere.css', '/control-room/security.js', '/control-room/security-skill-catalog.mjs', '/control-room/guardian-contract-cards.mjs', '/security-posture', '/founder-os/security-skills/catalog']) {
     assert.equal(requests.filter(item => item === path).length, 1, `${name}: actual module/fixture request ${path}`);
   }
   assert.equal(requests.some(item => item.startsWith('denied:')), false, `${name}: no external or mutating requests`);
   assert.equal(await page.locator('.stage-card').count(), 10, `${name}: V1-V10 ladder renders all stages`);
-  assert.equal(await page.locator('.project-card:not(.crypto-entry-card):not(.crypto-review-card):not(.pqc-provider-card)').count(), 9, `${name}: registered portfolio renders all project cards`);
+  assert.equal(await page.locator('.project-card[data-target-version]').count(), 9, `${name}: registered portfolio renders all project cards`);
   assert.equal(await page.locator('.project-card[data-target-version="10"]').count(), 3, `${name}: V10 target count is visible`);
   assert.equal(await page.locator('.target-badge span', { hasText: 'NOT PROVEN' }).count(), 9, `${name}: every project denies maturity proof`);
   assert.match(await page.locator('.truth-grid').innerText(), /TARGET ≠ PROOF/i, `${name}: target/proof boundary is visible`);
