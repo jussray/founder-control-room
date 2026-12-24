@@ -81,7 +81,7 @@ test('canonical root serves the approved public FCR homepage without calling the
   await page.screenshot({ path: resolve(outputDir, 'mobile-public-front-door.png'), fullPage: true });
 });
 
-test('separate /welcome route serves founder sign-in without calling the API', async ({ page }) => {
+test('separate /welcome serves static HTML without calling the API and reveals only verified sign-in lanes', async ({ page }) => {
   const handler = await loadHandler();
   let apiCalls = 0;
   const fcrApi = {
@@ -98,11 +98,73 @@ test('separate /welcome route serves founder sign-in without calling the API', a
 
   expect(response.status).toBe(200);
   expect(apiCalls).toBe(0);
-  await page.setContent(await response.text());
+  const html = await response.text();
+  await page.setContent(html);
 
   await expect(page).toHaveTitle('Welcome | Founder Control Room');
+  // The raw Pages asset must stay fail-closed until the actual Welcome
+  // script checks the signed-out session. Relative scripts do not load
+  // from page.setContent('about:blank'); do not mistake raw markup for readiness.
+  await expect(page.locator('#door')).toHaveAttribute('data-state', 'checking');
+  await expect(page.locator('#statusline')).toHaveText('Checking session…');
+  await expect(page.locator('[data-for="signed_out"] h1')).toContainText('Welcome to Founder Control Room');
+  await expect(page.locator('#magic')).toBeHidden();
+  await expect(page.locator('#member-tier')).toBeHidden();
+  await expect(page.locator('#workspace-tier')).toBeHidden();
+
+  // Exercise the exact checked-out scripts and scenery in a deterministic
+  // browser fixture; every request is intercepted, no live provider or
+  // API binding is used, and no sign-in link is requested.
+  const fixtureAssets = new Map([
+    ['/cinematic-direction.css', 'text/css'],
+    ['/assets/fcr-atmosphere.css', 'text/css'],
+    ['/assets/fcr-atmosphere.js', 'application/javascript'],
+    ['/assets/welcome-door.js', 'application/javascript'],
+    ['/assets/member-chatgpt-entry.js', 'application/javascript'],
+    ['/assets/front-door/hero-peak.jpg', 'image/jpeg'],
+  ]);
+  const sessionReads: string[] = [];
+  const unexpectedRequests: string[] = [];
+  await page.route('**/*', async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    const path = url.pathname;
+    if (url.origin !== 'https://foundercontrolroom.org' || request.method() !== 'GET') {
+      unexpectedRequests.push(request.method() + ' ' + path);
+      return route.abort();
+    }
+    if (path === '/welcome') return route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: html });
+    const contentType = fixtureAssets.get(path);
+    if (contentType) return route.fulfill({ status: 200, contentType, body: readFileSync(resolve(repoRoot, 'public' + path)) });
+    if (path === '/auth/me') {
+      sessionReads.push(path);
+      return route.fulfill({ status: 401, contentType: 'application/json', body: JSON.stringify({ success: false, error: { code: 'UNAUTHENTICATED' } }) });
+    }
+    if (path === '/auth/member/me') {
+      sessionReads.push(path);
+      return route.fulfill({ status: 403, contentType: 'text/html', body: '<h1>Fixture: access unavailable</h1>' });
+    }
+    if (/^\/auth\/member\/(chatgpt|google|apple)\/status$/.test(path)) {
+      return route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ success: false }) });
+    }
+    if (path === '/favicon.ico') return route.fulfill({ status: 404 });
+    unexpectedRequests.push(request.method() + ' ' + path);
+    return route.abort();
+  });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await page.goto('https://foundercontrolroom.org/welcome');
+  await expect(page.locator('#door')).toHaveAttribute('data-state', 'signed_out');
   await expect(page.getByRole('heading', { name: /Welcome to Founder Control Room/ })).toBeVisible();
   await expect(page.getByRole('heading', { name: 'Founder sign-in' })).toBeVisible();
+  await expect(page.locator('#magic')).toBeVisible();
+  await expect(page.locator('#member-tier')).toBeHidden();
+  await expect(page.locator('#workspace-tier')).toBeHidden();
+  await expect(page.locator('#partial-readiness')).toBeVisible();
+  await expect(page.locator('#statusline')).toContainText('Email delivery not verified');
+  await expect(page).toHaveURL('https://foundercontrolroom.org/welcome');
+  expect(sessionReads).toEqual(['/auth/me', '/auth/member/me']);
+  expect(apiCalls).toBe(0);
+  expect(unexpectedRequests).toEqual([]);
   await expect(page.getByRole('link', { name: 'Explore public work' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Meet Juss Rayy' })).toHaveCount(0);
 
@@ -110,11 +172,19 @@ test('separate /welcome route serves founder sign-in without calling the API', a
   await page.screenshot({ path: resolve(outputDir, 'desktop-private-welcome-door.png'), fullPage: true });
 
   await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.locator('.fcr-entry-vista')).toHaveCSS('background-size', 'cover');
+  await expect(page.locator('.fcr-entry-vista')).toHaveCSS('position', 'fixed');
   const hasHorizontalOverflow = await page.evaluate(
     () => document.documentElement.scrollWidth > document.documentElement.clientWidth,
   );
   expect(hasHorizontalOverflow).toBe(false);
   await page.screenshot({ path: resolve(outputDir, 'mobile-private-welcome-door.png'), fullPage: true });
+  await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-name', 'fcr-landscape-depth');
+  await page.getByRole('button', { name: 'Pause scene motion' }).click();
+  await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-play-state', 'paused');
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-name', 'none');
+  expect(unexpectedRequests).toEqual([]);
 });
 
 test('serves the public work directory from Pages and keeps live/source states distinct', async ({ page }) => {
