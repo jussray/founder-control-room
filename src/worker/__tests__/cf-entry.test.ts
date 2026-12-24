@@ -29,6 +29,7 @@ const VALID_ENV: ControlRoomWorkerEnv = {
   FCR_EMAIL_FROM,
   CHIEF_AI: {
     version: vi.fn().mockResolvedValue({ ok: true }),
+    createCapabilityPlan: vi.fn().mockResolvedValue({ ok: true }),
     ingestBipEvidence: vi.fn().mockResolvedValue({ ok: true }),
   },
   FCR_V10_CAPABILITY_PLAN_CONTRACT: 'juss-v10/capability-plan@v1',
@@ -79,6 +80,10 @@ describe('Cloudflare Worker binding validation', () => {
       .toThrow('Missing required Worker binding: CHIEF_AI');
     expect(() => validateWorkerEnv({ ...VALID_ENV, CHIEF_AI: { version: vi.fn() } }))
       .toThrow('Missing required Worker binding: CHIEF_AI');
+    expect(() => validateWorkerEnv({
+      ...VALID_ENV,
+      CHIEF_AI: { version: vi.fn(), ingestBipEvidence: vi.fn() },
+    })).toThrow('Missing required Worker binding: CHIEF_AI');
   });
 
   it('rejects a sender identity that drifts away from the checked-in FCR identity', () => {

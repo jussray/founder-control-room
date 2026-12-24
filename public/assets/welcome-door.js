@@ -56,7 +56,19 @@
         return withTimeout(fetch(cfg.memberUrl, {
           credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
         }), cfg.timeoutMs).then(function (memberResponse) {
-          if ((memberResponse.status === 401 || memberResponse.status === 403) && isJsonResponse(memberResponse)) return { state: 'signed_out' };
+          if ((memberResponse.status === 401 || memberResponse.status === 403) && isJsonResponse(memberResponse)) {
+            return withTimeout(fetch('/workspace/me', {
+              credentials: 'same-origin', cache: 'no-store', headers: { accept: 'application/json' }
+            }), cfg.timeoutMs).then(function (workspaceResponse) {
+              if ((workspaceResponse.status === 401 || workspaceResponse.status === 403) && isJsonResponse(workspaceResponse)) return { state: 'signed_out' };
+              if (!workspaceResponse.ok || !isJsonResponse(workspaceResponse)) return { state: 'degraded' };
+              return workspaceResponse.json().then(function (payload) {
+                var owner = payload && (payload.founder || (payload.data && payload.data.founder));
+                return owner && owner.role === 'workspace_owner' && owner.workspaceId
+                  ? { state: 'signed_workspace' } : { state: 'degraded' };
+              });
+            });
+          }
           if (!memberResponse.ok || !isJsonResponse(memberResponse)) return { state: 'degraded' };
           return memberResponse.json().then(function (payload) {
             return payload && payload.success && payload.data && payload.data.member
@@ -75,6 +87,7 @@
   function boot() {
     resolveState().then(function (s) {
       if (s.state === 'signed_in') { location.replace(cfg.enterUrl); return; }
+      if (s.state === 'signed_workspace') { location.replace('/app/'); return; }
       if (s.state === 'signed_member') { location.replace('/member/'); return; }
       setState(s.state);
     });
@@ -127,6 +140,30 @@
       }
       setState('degraded');
     }).catch(function () { btn.disabled = false; setState('degraded'); });
+  });
+  $('workspace-magic').addEventListener('submit', function (e) {
+    e.preventDefault();
+    var email = $('workspace-email').value.trim();
+    var err = $('workspace-formerr');
+    var btn = $('workspace-primary');
+    err.hidden = true;
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) {
+      err.textContent = 'Enter a valid email.'; err.hidden = false; return;
+    }
+    btn.disabled = true; btn.textContent = 'Sending…';
+    withTimeout(fetch('/auth/workspace/magic-link', {
+      method: 'POST', credentials: 'same-origin', cache: 'no-store',
+      headers: { 'content-type': 'application/json', accept: 'application/json' },
+      body: JSON.stringify({ email: email })
+    }), cfg.timeoutMs).then(async function (r) {
+      if (await acceptedSignIn(r)) { btn.textContent = 'Check your inbox'; $('statusline').textContent = STATUS.sent; return; }
+      btn.disabled = false; btn.textContent = 'Email me a secure link';
+      if (r.status === 400 || r.status === 429) {
+        err.textContent = r.status === 429 ? 'Too many requests. Try later.' : 'Enter a valid email.';
+        err.hidden = false; return;
+      }
+      setState('degraded');
+    }).catch(function () { btn.disabled = false; btn.textContent = 'Email me a secure link'; setState('degraded'); });
   });
   $('retry').addEventListener('click', function () { setState('checking'); boot(); });
   boot();

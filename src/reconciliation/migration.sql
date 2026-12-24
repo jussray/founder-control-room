@@ -1,5 +1,5 @@
 -- Migration: reconciliation_events table
--- Run via Supabase dashboard or supabase db push
+-- Standalone bootstrap only; ordered Supabase migrations are authoritative.
 
 create table if not exists reconciliation_events (
   id            text        primary key,
@@ -18,11 +18,11 @@ comment on table reconciliation_events is
 create index if not exists idx_reconciliation_service_received
   on reconciliation_events (service, received_at desc);
 
--- RLS: only the service role can insert; authenticated users can read
+-- RLS: reconciliation events are server-only, including across workspaces.
 alter table reconciliation_events enable row level security;
 
 create policy "service_insert" on reconciliation_events
   for insert to service_role with check (true);
 
 create policy "auth_read" on reconciliation_events
-  for select to authenticated using (true);
+  for select to authenticated using (false);
