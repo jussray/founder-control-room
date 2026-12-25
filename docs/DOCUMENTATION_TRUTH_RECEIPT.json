@@ -2936,6 +2936,12 @@
       "claims": [
         "Workspace task migration must retain composite tenant/owner/project foreign keys, RLS and service-role-only grants; task drafts cannot silently enable background execution."
       ]
+    },
+    {
+      "path": "src/review/reviewerFailoverBroker.ts",
+      "claims": [
+        "`src/review/reviewerFailoverBroker.ts` must reject a selected executor whose uniquely configured identity, provider or runtime does not match the trusted candidate before invoking it; duplicate executors and outcomes that attempt to supply broker-owned review identity or head SHA must fail closed as configuration errors. This source check does not certify a live provider review, deterministic witness or founder-final approval."
+      ]
     }
   ]
 }
