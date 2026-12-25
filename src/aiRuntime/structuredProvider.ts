@@ -43,6 +43,8 @@ export interface StructuredProviderDependencies {
   fetchFn?: typeof fetch;
   timeoutMs?: number;
   maxResponseBytes?: number;
+  /** Require an explicitly completed OpenAI response for charged member turns. */
+  requireCompletedOpenAiResponse?: boolean;
 }
 
 interface JsonRecord {
@@ -363,6 +365,9 @@ async function runProvider(
   } else {
     if (payload.status === 'incomplete') {
       throw new StructuredProviderError('OpenAI structured output was incomplete', 'openai', 'OPENAI_INCOMPLETE_OUTPUT', response.status);
+    }
+    if (dependencies.requireCompletedOpenAiResponse && payload.status !== 'completed') {
+      throw new StructuredProviderError('OpenAI did not confirm a completed response', 'openai', 'OPENAI_OUTCOME_UNKNOWN', response.status);
     }
     if (openAiRefused(payload)) {
       throw new StructuredProviderError('OpenAI refused the structured request', 'openai', 'OPENAI_REFUSAL', response.status);

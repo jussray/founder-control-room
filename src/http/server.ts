@@ -4,6 +4,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { authRouter } from './routes/auth.js';
 import { memberAuthRouter } from './routes/memberAuth.js';
+import { memberAssistantRouter } from './routes/memberAssistant.js';
 import { founderSupportRouter, memberSupportRouter } from './routes/privateSupport.js';
 import { onboardingRouter } from './routes/onboarding.js';
 import { workspaceProjectsRouter } from './routes/workspaceProjects.js';
@@ -400,6 +401,8 @@ export function createServer(options: CreateServerOptions = {}) {
   app.use(requireSameOriginBrowserMutation);
   // Private support bounds and sanitizes parse errors before the global JSON parser.
   app.use('/auth/member/support', memberSupportRouter);
+  // Member AI transcript parsing is private and must never reach the global error logger.
+  app.use('/auth/member/assistant', memberAssistantRouter);
   app.use('/api/founder/support', founderSupportRouter);
   app.use(express.json({ limit: BODY_LIMIT }));
 

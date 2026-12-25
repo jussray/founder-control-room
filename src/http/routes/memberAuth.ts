@@ -9,6 +9,7 @@ import { respondError, respondSuccess } from '../apiResponse.js';
 import { FOUNDER_API_URL, rateLimitMagicLink } from '../middleware/security.js';
 import { onboardingContentSecurityPolicy } from '../middleware/onboardingSecurity.js';
 import { memberProjectsRouter } from './memberProjects.js';
+import { memberAssistantSubject } from '../../auth/memberAssistantSubject.js';
 
 export const memberAuthRouter = Router();
 memberAuthRouter.use('/projects', memberProjectsRouter);
@@ -343,7 +344,7 @@ memberAuthRouter.get('/me', memberSessionReadThrottle, async (req, res) => {
     return respondError(res, 503, 'AUTHORIZATION_UNAVAILABLE', 'Member identity check unavailable.');
   }
   // Deliberately no founder project/agent/receipt queries and no user seed data.
-  return respondSuccess(res, { member: identity, workspace: { projects: [], agents: [], activity: [] } });
+  return respondSuccess(res, { member: identity, assistantSubject: memberAssistantSubject(identity), workspace: { projects: [], agents: [], activity: [] } });
 });
 
 memberAuthRouter.post('/logout', memberSessionReadThrottle, async (req, res) => {

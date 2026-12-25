@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import express from 'express';
+import { createHash } from 'node:crypto';
 import { rateLimit } from 'express-rate-limit';
 import request from 'supertest';
 
@@ -314,7 +315,7 @@ describe('isolated member access', () => {
     const mine = await request(app()).get('/auth/member/me').set('Cookie', cookie);
     expect(mine.status).toBe(200);
     expect(mine.body.data).toEqual({
-      member: { userId: ID_A, email: EMAIL_A }, workspace: { projects: [], agents: [], activity: [] },
+      member: { userId: ID_A, email: EMAIL_A }, assistantSubject: createHash('sha256').update('fcr-member-assistant-subject-v1:'+ID_A).digest('hex'), workspace: { projects: [], agents: [], activity: [] },
     });
     expect(JSON.stringify(mine.body)).not.toContain('founder');
     const privateResponse = await request(app()).get('/founder-only').set('Cookie', cookie);
@@ -332,6 +333,11 @@ describe('isolated member access', () => {
     const readB = await request(app()).get('/auth/member/me').set('Cookie', cookieB);
     expect(readA.body.data.member.email).toBe(EMAIL_A);
     expect(readB.body.data.member.email).toBe(EMAIL_B);
+    expect(readA.body.data.assistantSubject).toMatch(/^[a-f0-9]{64}$/);
+    expect(readB.body.data.assistantSubject).toMatch(/^[a-f0-9]{64}$/);
+    expect(readA.body.data.assistantSubject).not.toBe(readB.body.data.assistantSubject);
+    expect(readA.body.data.assistantSubject).not.toContain(ID_A);
+    expect(readB.body.data.assistantSubject).not.toContain(ID_B);
     state.founders.add(EMAIL_B);
     const denyB = await request(app()).get('/auth/member/me').set('Cookie', cookieB);
     expect(denyB.status).toBe(403);
