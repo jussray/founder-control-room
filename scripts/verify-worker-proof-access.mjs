@@ -14,13 +14,43 @@ export function classifyProbe(status, service) {
 export function hasBlocker(results) {
   return results.some(result => result.state.startsWith('BLOCKED_'));
 }
+// Redacted diagnostic categories only. Do not record raw headers, cookies,
+// redirect locations, request identifiers, client IPs, or response bodies.
+export function describeProofResponse(headers, url) {
+  const service = headers.get('x-founder-control-room-service');
+  const mime = (headers.get('content-type') ?? '').split(';', 1)[0].trim().toLowerCase();
+  const mitigate = headers.get('cf-mitigated');
+  const location = headers.get('location');
+  let redirectClass = 'absent';
+  if (location !== null) {
+    try {
+      const target = new URL(location, url);
+      const original = new URL(url);
+      if (target.protocol !== 'https:' && target.protocol !== 'http:') redirectClass = 'other_scheme';
+      else if (target.hostname.endsWith('.cloudflareaccess.com')) redirectClass = 'access_login_host';
+      else if (target.origin === original.origin) redirectClass = 'same_origin';
+      else redirectClass = 'other_origin';
+    } catch { redirectClass = 'invalid'; }
+  }
+  return {
+    serviceIdentity: service === 'founder-control-room' ? 'canonical' : service === null ? 'absent' : 'other',
+    contentFamily: mime === 'application/json' || mime.endsWith('+json') ? 'json' : mime === 'text/html' ? 'html' : mime === 'text/plain' ? 'plain' : mime ? 'other' : 'absent',
+    edgeRequestMarkerPresent: headers.has('cf-ray'),
+    edgeMitigation: mitigate === null ? 'absent' : mitigate === 'challenge' ? 'challenge' : 'other',
+    redirectClass,
+  };
+}
 export async function probeProofAccess(fetcher = globalThis.fetch) {
   return Promise.all(PROOF_URLS.map(async url => {
     try {
       const response = await fetcher(url, { method: 'GET', redirect: 'manual', signal: AbortSignal.timeout(10000) });
-      const state = classifyProbe(response.status, response.headers.get('x-founder-control-room-service'));
-      await response.body?.cancel();
-      return { url, status: response.status, state };
+      const status = response.status;
+      const state = classifyProbe(status, response.headers.get('x-founder-control-room-service'));
+      const diagnostic = describeProofResponse(response.headers, url);
+      // Disposal is best-effort. A cleanup failure must not erase an already
+      // observed HTTP denial or identity result. Never read the response body.
+      try { await response.body?.cancel(); } catch { /* No raw cleanup errors. */ }
+      return { url, status, state, diagnostic };
     } catch {
       return { url, status: 0, state: 'UNVERIFIED' };
     }
