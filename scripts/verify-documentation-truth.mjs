@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { receiptClaimsDescribeRequiredDeploymentRemoval } from './documentation-truth-required-deployment-guard.mjs';
 import { hasFreshMeaningfulInvariant } from './documentation-truth-claim-fingerprint.mjs';
+import { publicDocumentationChecks } from './documentation-truth-public-boundary.mjs';
 
 const root = process.cwd();
 const FULL_SHA = /^[0-9a-f]{40}$/i;
@@ -70,6 +71,7 @@ const truthSensitiveRules = [
   { domain: 'truth-governance', match: /^scripts\/verify-documentation-truth\.mjs$/ },
   { domain: 'truth-governance', match: /^scripts\/documentation-truth-required-deployment-guard\.mjs$/ },
   { domain: 'truth-governance', match: /^scripts\/documentation-truth-claim-fingerprint\.mjs$/ },
+  { domain: 'truth-governance', match: /^scripts\/documentation-truth-public-boundary\.mjs$/ },
   { domain: 'truth-governance', match: /^\.ai\/skills\/ultrathink-devil\/SKILL\.md$/ },
   { domain: 'truth-governance', match: /^\.claude\/skills\/ultrathink\/SKILL\.md$/ },
   { domain: 'truth-governance', match: /^\.ai\/skills\/goalfix\/SKILL\.md$/ },
@@ -108,7 +110,12 @@ const truthSensitiveChanges = changedFiles
 const domains = new Set(truthSensitiveChanges.flatMap((entry) => entry.domains));
 const requiredDocs = new Set();
 
-if (truthSensitiveChanges.length > 0) requiredDocs.add('README.md');
+if (truthSensitiveChanges.length > 0) {
+  // Every source change still requires a substantive current narrative and
+  // path-bound receipt, but never force implementation detail into public copy.
+  requiredDocs.add('docs/TRUTH_DECAY_AUDIT.md');
+  if (changedFiles.includes('README.md')) requiredDocs.add('README.md');
+}
 if (domains.has('merge-authority') || domains.has('workflow-authority')) {
   requiredDocs.add('docs/FOUNDER_MERGE_AUTHORITY.md');
   requiredDocs.add('GLOBAL_AI.md');
@@ -364,12 +371,7 @@ const receiptDescribesRequiredDeploymentRemoval = receiptClaimsDescribeRequiredD
 
 const consistencyChecks = [
   [!githubProviderTruthChanged || !ownsLegacyRequiredDeployments || receiptDescribesRequiredDeploymentRemoval, 'documentation truth receipt must describe intentional removal of legacy pre-merge required_deployments when GitHubProvider owns that migration boundary'],
-  [!readme.includes('**Last refreshed:**'), 'README must not present a manually refreshed date as durable current repository authority'],
-  [readme.includes('Current identity is resolved at use time'), 'README must resolve current repository identity at use time'],
-  [readme.includes('Documentation truth gate'), 'README must describe the Documentation truth gate'],
-  [readme.includes('Economic Intelligence execution truth') && readme.includes('truth-sensitive'), 'README must describe Economic Intelligence as a truth-sensitive execution surface'],
-  [readme.includes('first-party LinkedIn') && readme.includes('provider-neutral n8n'), 'README must describe the current founder-content execution mesh'],
-  [readme.includes('`.control/capability.json`') && readme.includes('canonical capability authority'), 'README must name capability.json as canonical capability authority'],
+  ...publicDocumentationChecks({ readme, globalAi, truthDecay }),
   [portableFounderApprovals.includes('PromptOS workflow registry')
     && portableFounderApprovals.includes('server-side')
     && portableFounderApprovals.includes('executionAuthorized: false')
