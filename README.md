@@ -1,5 +1,7 @@
 # Founder Control Room
 
+Review results must come from a verified reviewer for the exact work being reviewed. A review does not authorize release; live third-party review execution remains separately verified.
+
 ## Current evidence snapshot — 2026-12-20
 
 **Application-code commit audited:** `93d38b3f7193c7e85c175534a914f814ce393efa`. This README status addition is documentation-only; it does not change FCR application code.
