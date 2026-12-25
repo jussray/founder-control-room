@@ -33,6 +33,7 @@ export function translateWarning(w: string): string {
   const provider = /exa/i.test(w) ? "Exa" : /github/i.test(w) ? "GitHub" : "Search provider";
   if (/^digest_capped_at_\d+$/.test(w)) return `Report limit: ${w.split("_").at(-1)} findings; more are in the ledger.`;
   if (w === "digest_new_count_unavailable") return "Whole-ledger new count could not be retrieved; displayed counts remain available.";
+  if (w.startsWith("project_registration_unverified:")) return "Exact registered repository identity was unavailable; external search was withheld.";
   if (w.startsWith("project_persist_failed:")) return `Evidence persistence incomplete for ${w.slice("project_persist_failed:".length)}; write totals may be incomplete.`;
   if (w === "digest_previous_receipt_unavailable") return "Previous delivery receipt could not be checked."; 
   if (w === "no_active_projects") return "No active projects were available to scan."; 

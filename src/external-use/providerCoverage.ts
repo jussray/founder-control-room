@@ -112,3 +112,172 @@ export async function runCoverageOperation<T>(
     }
   }
 }
+
+type SearchEnvelopeEvidence = { recognized: boolean; complete: boolean };
+const unrecognized: SearchEnvelopeEvidence = { recognized: false, complete: false };
+const partialEvidence: SearchEnvelopeEvidence = { recognized: true, complete: false };
+
+/**
+ * The extraction parser can retain candidate evidence without proving coverage.
+ * GitHub REST search has items/total_count/incomplete_results:
+ * https://docs.github.com/en/rest/search/search
+ * List-forks is a repository array (the existing MCP fixtures also wrap it as items/forks).
+ * https://docs.github.com/en/rest/repos/forks
+ * Exa structured search results use results; prose is not a zero-result receipt.
+ * https://docs.exa.ai/reference/search
+ * MCP may wrap JSON in structuredContent or text blocks. Unknown shapes fail closed.
+ */
+export function affirmativeSearchEnvelope(
+  provider: Provider, tool: string, input: unknown, requestedLimit?: number,
+): SearchEnvelopeEvidence {
+  const fork = provider === "github" && /(?:^|[_.])(?:list_forks|get_forks)$/.test(tool);
+  const search = provider === "github" && /(?:^|[_.])(?:search_code|search_repositories|search_repos)$/.test(tool);
+  const exa = provider === "exa" && /(?:^|[_.])(?:deep_search_exa|web_search_advanced_exa|web_search_exa)$/.test(tool);
+  if (!fork && !search && !exa) return unrecognized;
+  const code = /(?:^|[_.])search_code$/.test(tool);
+  let visited = 0;
+  const httpUrl = (value: unknown): URL | null => {
+    if (typeof value !== "string" || value.length > 2000) return null;
+    try {
+      const u = new URL(value);
+      return ["https:", "http:"].includes(u.protocol) && !u.username && !u.password ? u : null;
+    } catch { return null; }
+  };
+  function validRow(row: unknown): boolean {
+    if (!row || typeof row !== "object" || Array.isArray(row)) return false;
+    const r = row as Record<string, unknown>;
+    if (exa) return Boolean(httpUrl(r.url));
+    const href = httpUrl(r.html_url);
+    if (!href || href.hostname !== "github.com") return false;
+    const segments = href.pathname.split("/").filter(Boolean);
+    if (code) {
+      const repo = r.repository && typeof r.repository === "object" ? (r.repository as Record<string, unknown>).full_name : null;
+      return segments.length >= 5 && segments[2] === "blob" && typeof repo === "string" &&
+        repo.toLowerCase() === segments.slice(0,2).join("/").toLowerCase();
+    }
+    return segments.length === 2 && typeof r.full_name === "string" &&
+      r.full_name.toLowerCase() === segments.join("/").toLowerCase();
+  }
+  function list(value: unknown, meta?: Record<string, unknown>): SearchEnvelopeEvidence {
+    if (!Array.isArray(value) || value.length > 100 || !value.every(validRow)) return unrecognized;
+    if (search) {
+      if (!meta || !Number.isSafeInteger(meta.total_count) || typeof meta.total_count !== "number" ||
+          meta.total_count < value.length || typeof meta.incomplete_results !== "boolean") return partialEvidence;
+      return { recognized: true, complete: meta.total_count === value.length && !meta.incomplete_results };
+    }
+    // An explicit empty first-page list is valid; a nonempty capped/unknown
+    // page is only partial. No claim that search exhausts the public internet.
+    return { recognized: true, complete: value.length === 0 ||
+      (typeof requestedLimit === "number" && Number.isSafeInteger(requestedLimit) && requestedLimit > value.length) };
+  }
+  function walk(value: unknown, depth: number): SearchEnvelopeEvidence {
+    if (++visited > 100 || depth > 6) return unrecognized;
+    if (typeof value === "string") {
+      const text = value.trim();
+      if (text.length > 1_000_000) return unrecognized;
+      if (text.startsWith("{") || text.startsWith("[")) {
+        try { return walk(JSON.parse(text),depth+1); } catch { return unrecognized; }
+      }
+      // Existing Exa text result format can carry evidence, but has no
+      // affirmative result count/completion metadata. Never certify zero.
+      if (exa && /^Title\s*:/i.test(text)) {
+        const blocks = text.split(/(?=^\s*Title\s*:)/im).filter(Boolean);
+        if (blocks.length > 0 && blocks.length <= 100 && blocks.every(block =>
+          /^\s*Title\s*:\s*[^\r\n]+/i.test(block) &&
+          Boolean(httpUrl(/^\s*URL\s*:\s*(https?:\/\/[^\s<>"']+)/im.exec(block)?.[1])) &&
+          /^\s*(?:Text|Summary|Snippet)\s*:/im.test(block))) return partialEvidence;
+      }
+      return unrecognized;
+    }
+    if (Array.isArray(value)) return fork ? list(value) : unrecognized;
+    if (!value || typeof value !== "object") return unrecognized;
+    const obj = value as Record<string, unknown>;
+    if ((Object.hasOwn(obj,"isError") && obj.isError !== false) ||
+        (Object.hasOwn(obj,"success") && obj.success !== true) ||
+        (Object.hasOwn(obj,"status") && (typeof obj.status !== "string" || !["ok","success","completed"].includes(obj.status))) ||
+        ["error","notice","message","warning"].some(key => Object.hasOwn(obj,key) && obj[key] !== null) ||
+        ["errors","notices","warnings"].some(key => Object.hasOwn(obj,key) &&
+          !(Array.isArray(obj[key]) && obj[key].length === 0))) return unrecognized;
+    // Pagination metadata is protocol evidence at every envelope level,
+    // including an MCP text content block that wraps another JSON result.
+    const flags = ["incomplete_results","incompleteResults","hasMore","has_more","hasNextPage","has_next_page"];
+    const cursors = ["nextCursor","next_cursor","nextPageToken","next_page_token","next","nextPage","next_page","continuationToken","continuation_token","nextToken","next_token"];
+    const totalKeys = ["total_count","totalCount"].filter(key=>Object.hasOwn(obj,key));
+    if (flags.some(key=>Object.hasOwn(obj,key) && typeof obj[key] !== "boolean") ||
+        cursors.some(key=>Object.hasOwn(obj,key) && obj[key] !== null && typeof obj[key] !== "string") ||
+        totalKeys.some(key=>typeof obj[key] !== "number" || !Number.isSafeInteger(obj[key]) || (obj[key] as number)<0) ||
+        (totalKeys.length===2 && obj.total_count!==obj.totalCount)) return unrecognized;
+    const continuation = flags.some(key=>obj[key]===true) ||
+      cursors.some(key=>typeof obj[key]==="string" && (obj[key] as string).length>0);
+    const total = totalKeys.length ? obj[totalKeys[0]] as number : null;
+    const allowedLists = fork ? ["items","forks"] : search ? ["items"] : ["results"];
+    const allLists = ["items","forks","repositories","matches","results"];
+    const presentLists = allLists.filter(key=>Object.hasOwn(obj,key));
+    const wrapped = ["structuredContent","result","data","content","text"].filter(key=>Object.hasOwn(obj,key));
+    // MCP content type is an explicit protocol discriminator, not decorative
+    // metadata. Only a sole text payload may carry the literal text type.
+    if (Object.hasOwn(obj,"type") && (obj.type !== "text" || presentLists.length !== 0 ||
+        wrapped.length !== 1 || wrapped[0] !== "text" || typeof obj.text !== "string")) return unrecognized;
+    // Do not silently grant completeness to undocumented wrapper metadata.
+    // Unknown fields may contain pagination/partial indicators we cannot interpret.
+    // Recognized rows can still be retained as evidence with incomplete coverage.
+    const commonMetadata = ["isError","success","status","error","errors","notice","notices","message","warning","warnings",...flags,...cursors,...totalKeys];
+    // Exa's documented neutral descriptors may accompany structured results.
+    // A malformed descriptor or unverified/nonzero cost cannot certify completion;
+    // do not infer payment or spend from a provider message.
+    const knownLeafMetadata = exa ? ["requestId","searchType","resolvedSearchType","autopromptString","costDollars","searchTime"] : [];
+    function exaMetadataValid(): boolean {
+      if (!exa || !presentLists.length) return true;
+      if (["requestId","autopromptString"].some(key=>Object.hasOwn(obj,key) &&
+          (typeof obj[key]!=="string" || (obj[key] as string).length>10000))) return false;
+      if (["searchType","resolvedSearchType"].some(key=>Object.hasOwn(obj,key) &&
+          (typeof obj[key]!=="string" || !["auto","fast","instant","neural","keyword","deep","deep-reasoning"].includes(obj[key] as string)))) return false;
+      if (Object.hasOwn(obj,"searchTime") && (typeof obj.searchTime!=="number" || !Number.isFinite(obj.searchTime) || obj.searchTime<0)) return false;
+      if (Object.hasOwn(obj,"costDollars")) {
+        const cost=obj.costDollars;
+        if (!cost || typeof cost!=="object" || Array.isArray(cost)) return false;
+        const c=cost as Record<string,unknown>;
+        if (c.total!==0 || Object.keys(c).some(k=>!["total","search","summary","contents"].includes(k))) return false;
+        if (Object.hasOwn(c,"summary") && c.summary!==0) return false;
+        for (const [key,fields] of [["search",["neural","keyword"]],["contents",["text","highlights","summary"]]] as const) {
+          if (!Object.hasOwn(c,key)) continue;
+          const part=c[key];
+          if (!part || typeof part!=="object" || Array.isArray(part) ||
+              Object.entries(part).some(([k,v])=>!fields.includes(k as never)||v!==0)) return false;
+        }
+      }
+      return true;
+    }
+    const unknownFields = Object.keys(obj).some(key=>![
+      ...commonMetadata,...(presentLists.length ? [...allowedLists,...knownLeafMetadata] : [...wrapped,"type"])
+    ].includes(key));
+    if (presentLists.length) {
+      if (presentLists.length !== 1 || !allowedLists.includes(presentLists[0]) || wrapped.length) return unrecognized;
+      const evidence = list(obj[presentLists[0]],obj);
+      const rows = obj[presentLists[0]];
+      if (total!==null && (!Array.isArray(rows) || total<rows.length)) return unrecognized;
+      return {...evidence,complete:evidence.complete && !continuation && !unknownFields && exaMetadataValid() &&
+        !(total!==null && Array.isArray(rows) && total>rows.length)};
+    }
+    if (!wrapped.length) return unrecognized;
+    const children: SearchEnvelopeEvidence[] = [];
+    for (const key of wrapped) {
+      if (key === "content") {
+        if (!Array.isArray(obj.content) || !obj.content.length || obj.content.length > 100) return unrecognized;
+        for (const part of obj.content) {
+          if (!part || typeof part !== "object" || part.type !== "text" || typeof part.text !== "string") return unrecognized;
+          children.push(walk(part,depth+1));
+        }
+      } else {
+        children.push(walk(obj[key],depth+1));
+      }
+    }
+    // Wrapper totals or multiple representations/blocks cannot be reconciled
+    // safely. Even apparently identical children might be mirrored, partitioned,
+    // or contradictory. Retain recognized evidence, but certify completion only
+    // for one recognized payload representation, with no continuation or unknown metadata.
+    return { recognized: children.length > 0 && children.every(x=>x.recognized),
+      complete: !continuation && !unknownFields && total===null && children.length === 1 && children.every(x=>x.recognized && x.complete) };
+  }
+  return walk(input,0);
+}

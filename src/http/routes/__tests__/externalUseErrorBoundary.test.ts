@@ -59,6 +59,17 @@ describe("founder External Code Ledger response boundary", () => {
     expect(JSON.stringify(res.json.mock.calls)).not.toContain(marker);
   });
 
+  it("reports a legacy suppressed digest as unverified, not a completed zero scan", async () => {
+    const route=routes.get("/summary")!;
+    const res=response();
+    from.mockReturnValueOnce(databaseQuery({data:[],count:0}))
+      .mockReturnValueOnce(databaseQuery({data:{status:"suppressed",completed_at:new Date().toISOString(),scan_coverage:null}}));
+    await route.handler({query:{}},res);
+    expect(res.setHeader).toHaveBeenCalledWith("Cache-Control","no-store");
+    expect(res.json).toHaveBeenCalledWith(expect.objectContaining({total:0,discoveryCoverage:expect.objectContaining({
+      state:"unverified",deliveryState:"suppressed",portfolioComplete:false,licensesVerified:false,scope:null
+    })}));
+  });
   it("does not echo a project lookup error or a rejected provider query", async () => {
     const route = routes.get("/discoveries")!;
     for (const lookupFails of [true, false]) {
