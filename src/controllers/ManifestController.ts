@@ -75,16 +75,8 @@ export class ManifestController extends BaseController {
       const { runId, sourceStatus, effectiveStatus, unresolvedFindingCount } = persisted;
       const drifted = effectiveStatus !== "passed";
 
-      this.log(drifted ? "warn" : "info", "Repository manifest reconciled", {
-        projectId: project.id,
-        projectSlug: project.slug,
-        commitSha: inspection.commitSha,
-        sourceStatus,
-        overallStatus: effectiveStatus,
-        unresolvedFindingCount,
-        failedChecks,
-        driftedCapabilities,
-      });
+      if (drifted) this.log("warn", "REPOSITORY_MANIFEST_REVIEW_REQUIRED");
+      else this.log("info", "REPOSITORY_MANIFEST_RECONCILED");
 
       return {
         status: drifted ? "drifted" : "converged",
@@ -128,11 +120,7 @@ export class ManifestController extends BaseController {
       };
     } catch (error) {
       const message = error instanceof Error ? error.message : String(error);
-      this.log("warn", "Repository verification provider read failed", {
-        projectId: project.id,
-        projectSlug: project.slug,
-        error: message,
-      });
+      this.log("warn", "REPOSITORY_VERIFICATION_PROVIDER_READ_FAILED");
       return this.retry(message);
     }
   }

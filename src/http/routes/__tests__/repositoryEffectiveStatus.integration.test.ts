@@ -30,6 +30,29 @@ describe("effective repository evidence consumers", () => {
     expect(result.requiresApproval).toBe(true);
     expect(result.proposedActions[0].payload).toMatchObject({sourceStatus:"passed", effectiveStatus:"warning", unresolvedFindingCount:2});
   });
+  it("logs only opaque fixed events while retaining reconciliation evidence", async () => {
+    const events = vi.spyOn(console, "log").mockImplementation(() => undefined);
+    try {
+      const result = await new TestController().check(req);
+      expect(result.evidenceIds).toEqual(["run-id"]);
+      expect(result.proposedActions[0].payload).toMatchObject({commitSha:sha, effectiveStatus:"warning", unresolvedFindingCount:2});
+      expect(events.mock.calls).toHaveLength(1);
+      const warning = JSON.parse(events.mock.calls[0][0]);
+      expect(warning).toEqual({ts:expect.any(String), controller:"ManifestController", level:"warn", msg:"REPOSITORY_MANIFEST_REVIEW_REQUIRED"});
+      fixture.persist.mockResolvedValue({ runId:"run-id", sourceStatus:"passed", effectiveStatus:"passed", unresolvedFindingCount:0 });
+      const success = await new TestController().check(req);
+      expect(success.status).toBe("converged");
+      expect(JSON.parse(events.mock.calls[1][0])).toEqual({ts:expect.any(String), controller:"ManifestController", level:"info", msg:"REPOSITORY_MANIFEST_RECONCILED"});
+      fixture.persist.mockRejectedValueOnce(new Error("synthetic-sensitive-provider-context"));
+      const retry = await new TestController().check(req);
+      expect(retry.status).toBe("retry");
+      expect(retry.message).toBe("synthetic-sensitive-provider-context");
+      expect(JSON.parse(events.mock.calls[2][0])).toEqual({ts:expect.any(String), controller:"ManifestController", level:"warn", msg:"REPOSITORY_VERIFICATION_PROVIDER_READ_FAILED"});
+      expect(events.mock.calls).toHaveLength(3);
+    } finally {
+      events.mockRestore();
+    }
+  });
   it("manual scan preserves source status separately and exposes only effective status as overall", async () => {
     const app = express();
     app.use("/projects", repositoryVerificationRouter);
