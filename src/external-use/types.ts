@@ -1,3 +1,5 @@
+import type { DiscoveryScopeReceipt } from "./discoveryScope.js";
+
 export type ExternalUseSource = "github_mcp" | "github_rest" | "exa_mcp" | "manual";
 
 export type ExternalUseClassification =
@@ -50,6 +52,7 @@ export interface ExternalUseProjectCoverage {
 
 export interface ExternalUseDiscoverySummary {
   projectCoverage?: ExternalUseProjectCoverage[];
+  scanCoverage?: DiscoveryScopeReceipt;
   scannedProjects: number;
   completedProjects: number;
   failedProjects: string[];
