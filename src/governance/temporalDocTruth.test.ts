@@ -22,6 +22,7 @@ const cloudflareTargets = read('docs/deployment/CLOUDFLARE_WORKER_TARGETS.md');
 const ci = read('.github/workflows/ci.yml');
 const documentationWorkflow = read('.github/workflows/documentation-truth.yml');
 const documentationVerifier = read('scripts/verify-documentation-truth.mjs');
+const publicBoundaryPath = pathToFileURL(resolve(process.cwd(), 'scripts/documentation-truth-public-boundary.mjs')).href;
 const deploymentGuardPath = pathToFileURL(resolve(process.cwd(), 'scripts/documentation-truth-required-deployment-guard.mjs')).href;
 const documentationReceipt = JSON.parse(read('docs/DOCUMENTATION_TRUTH_RECEIPT.json')) as {
   changes: Array<{ path: string; claims: string[] }>;
@@ -60,17 +61,32 @@ describe('durable social-policy temporal truth', () => {
 describe('repository documentation truth control', () => {
   it('does not let a frozen refresh date masquerade as current repository truth', () => {
     expect(readme).not.toContain('**Last refreshed:**');
-    expect(readme).toContain('Current identity is resolved at use time');
-    expect(readme).toContain('Documentation truth gate');
+    expect(globalAi).toContain('current identity is resolved at use time');
+    expect(truthDecay).toContain('Documentation truth gate');
   });
 
   it('documents current capability and founder-content authority without promoting runtime assumptions', () => {
-    expect(readme).toContain('`.control/capability.json`');
-    expect(readme).toContain('canonical capability authority');
-    expect(readme).toContain('first-party LinkedIn');
-    expect(readme).toContain('provider-neutral n8n');
-    expect(readme).toContain('provider readback');
+    expect(truthDecay).toContain('`.control/capability.json`');
+    expect(truthDecay).toContain('canonical capability authority');
+    expect(truthDecay).toContain('first-party LinkedIn');
+    expect(truthDecay).toContain('provider-neutral n8n');
+    expect(truthDecay).toContain('provider readback');
     expect(readme).toContain('Sauce Guard');
+  });
+
+  it('requires exact public disclosure and all authoritative internal truth invariants', async () => {
+    const { publicDocumentationChecks } = await import(publicBoundaryPath);
+    const input = { readme, globalAi, truthDecay };
+    const passed = (fixture: typeof input) => publicDocumentationChecks(fixture).every(([ok]: [boolean, string]) => ok);
+    expect(passed(input)).toBe(true);
+    for (const unsafe of [readme + '\nInternal implementation details.', '# Founder Control Room\nLegacy operational copy.']) {
+      expect(passed({ ...input, readme: unsafe })).toBe(false);
+    }
+    expect(passed({ ...input, globalAi: globalAi.replaceAll('current identity is resolved at use time', 'identity not verified') })).toBe(false);
+    for (const marker of ['Documentation truth gate', 'Economic Intelligence is now explicitly part of the same truth-sensitive registry',
+      'first-party LinkedIn', 'provider-neutral n8n', 'provider readback', '`.control/capability.json`', 'canonical capability authority']) {
+      expect(passed({ ...input, truthDecay: truthDecay.replaceAll(marker, 'missing fixture marker') })).toBe(false);
+    }
   });
 
   it('documents the current FCR independent-review membrane and keeps live GitHub separate', () => {
