@@ -4,13 +4,28 @@ import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const source=readFileSync(new URL('../public/control-room/ip-control.js',import.meta.url),'utf8');
 const html=readFileSync(new URL('../public/control-room/ip-control.html',import.meta.url),'utf8');
-const ids=['workspace','login-gate','results','status','project','login-status','sign-in','refresh','lookup','total','controlled','copies','active','suspended','revoked','pending'];
+const ids=['workspace','login-gate','results','status','project','login-status','sign-in','refresh','lookup','total','controlled','copies','active','suspended','revoked','pending','tracker-status','tracker-refresh','tracker-results','tracker-total','tracker-configured','tracker-eligible','tracker-completed','tracker-excluded','tracker-unresolved','tracker-receipt'];
+const trackerData={total:0,discoveryCoverage:{state:'unverified',deliveryState:'suppressed',scanCompletedAt:null,scope:null,sourceMatchesRuntime:false,portfolioComplete:false,licensesVerified:false}};
 const data={project:'p1',total:3,breakdownSampleSize:2,breakdownComplete:false,breakdown:{controlled:1,independentCopies:1,active:0,suspended:0,revoked:0,pending:1},executionEnabled:false,providerOutcome:'unverified'};
 async function fixture(responses,query='?project=p1'){
- const nodes=Object.fromEntries(ids.map(id=>[id,{hidden: id==='workspace'||id==='results'||id==='sign-in',textContent:'',value:'',disabled:false,addEventListener(){}}]));
+ const nodes=Object.fromEntries(ids.map(id=>[id,{hidden: id==='workspace'||id==='results'||id==='sign-in'||id==='tracker-results',textContent:'',value:'',disabled:false,addEventListener(){}}]));
  const calls=[];const context={document:{getElementById:id=>nodes[id]},location:{search:query},URLSearchParams,Number,Object,String,Error,fetch:async (url,options)=>{calls.push({url,options});const r=responses.shift();if(!r)throw Error('unexpected_fetch');return{ok:r.status===200,status:r.status,json:async()=>r.data};}};
  await vm.runInNewContext(source.replace('void authenticate();','authenticate();'),context);return{nodes,calls};
 }
 test('unauthenticated UI does not read project grant data',async()=>{const f=await fixture([{status:401}]);assert.equal(f.calls.length,1);assert.equal(f.nodes.workspace.hidden,true);assert.equal(f.nodes.results.hidden,true);});
-test('project view uses same-origin session, exact slug, partial evidence and no live control',async()=>{const f=await fixture([{status:200,data:{founder:{email:'fixture@example.test'}}},{status:200,data}]);assert.equal(f.calls[1].url,'/external-use/ip-control/summary?project=p1');assert.equal(f.calls[1].options.credentials,'same-origin');assert.equal(f.nodes.pending.textContent,'1');assert.equal(f.nodes.active.textContent,'0');assert.match(f.nodes.status.textContent,/Partial breakdown/);assert.equal(f.nodes.results.hidden,false);});
-test('missing storage or invalid project cannot show a fake zero or stale data',async()=>{const f=await fixture([{status:200,data:{founder:{email:'fixture@example.test'}}},{status:503}]);assert.equal(f.nodes.results.hidden,true);assert.match(f.nodes.status.textContent,/No zero count/);const z=await fixture([{status:200,data:{founder:{email:'fixture@example.test'}}}],'?project=..%2Fprivate');assert.equal(z.calls.length,1);assert.match(html,/noindex,nofollow/);});
+test('project view uses same-origin session, exact slug, partial evidence and no live control',async()=>{const f=await fixture([{status:200,data:{founder:{email:'fixture@example.test'}}},{status:200,data:trackerData},{status:200,data}]);assert.equal(f.calls[2].url,'/external-use/ip-control/summary?project=p1');assert.equal(f.calls[2].options.credentials,'same-origin');assert.equal(f.nodes.pending.textContent,'1');assert.equal(f.nodes.active.textContent,'0');assert.match(f.nodes.status.textContent,/Partial breakdown/);assert.equal(f.nodes.results.hidden,false);});
+test('missing storage or invalid project cannot show a fake zero or stale data',async()=>{const f=await fixture([{status:200,data:{founder:{email:'fixture@example.test'}}},{status:200,data:trackerData},{status:503}]);assert.equal(f.nodes.results.hidden,true);assert.match(f.nodes.status.textContent,/No zero count/);const z=await fixture([{status:200,data:{founder:{email:'fixture@example.test'}}},{status:200,data:trackerData}],'?project=..%2Fprivate');assert.equal(z.calls.length,2);assert.match(html,/noindex,nofollow/);});
+
+test('founder-only tracker distinguishes legacy zero from scoped completion and real email state',async()=>{
+ const auth={status:200,data:{founder:{email:'fixture@example.test'}}};
+ const unknown=await fixture([auth,{status:200,data:trackerData}],'');
+ assert.equal(unknown.calls[1].url,'/external-use/summary');
+ assert.equal(unknown.nodes['tracker-total'].textContent,'0');assert.match(unknown.nodes['tracker-status'].textContent,/unverified/);
+ assert.equal(unknown.nodes['tracker-eligible'].textContent,'Unknown');
+ const scoped={total:2,discoveryCoverage:{...trackerData.discoveryCoverage,state:'incomplete',scope:{configured:10,eligible:7,completed:3,excluded:2,unresolved:1}}};
+ const f=await fixture([auth,{status:200,data:scoped}],'');
+ assert.equal(f.nodes['tracker-completed'].textContent,'3');assert.match(f.nodes['tracker-status'].textContent,/incomplete/);
+ assert.match(f.nodes['tracker-receipt'].textContent,/Email outcome: suppressed/);
+ const denied=await fixture([auth,{status:403}],'?project=p1');
+ assert.equal(denied.nodes.workspace.hidden,true);assert.equal(denied.nodes['tracker-results'].hidden,true);assert.equal(denied.calls.length,2);
+});
