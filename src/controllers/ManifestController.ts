@@ -1,7 +1,7 @@
 import { supabase } from "../lib/supabaseClient.js";
 import { providerForProject } from "../providers/providerFactory.js";
 import { persistActiveInspection } from "../services/repositoryEvidenceStore.js";
-import { inspectRepositoryManifest } from "../services/repositoryVerification.js";
+import { assertCurrentRepositoryHead, inspectRepositoryManifest } from "../services/repositoryVerification.js";
 import type { ReconcileRequest, ReconcileResult } from "../reconciliation/types.js";
 import { BaseController } from "./base.js";
 
@@ -52,12 +52,9 @@ export class ManifestController extends BaseController {
         slug: project.slug,
         repo_identifier: project.repo_identifier,
       });
-      const inspection = await inspectRepositoryManifest(provider, {
-        slug: project.slug,
-        repo_provider: project.repo_provider,
-        repo_identifier: project.repo_identifier,
-      });
-      const runId = await persistActiveInspection(
+      const identity = { slug: project.slug, repo_provider: project.repo_provider, repo_identifier: project.repo_identifier };
+      const inspection = await inspectRepositoryManifest(provider, identity);
+      const persisted = await persistActiveInspection(
         {
           id: project.id,
           slug: project.slug,
@@ -66,6 +63,7 @@ export class ManifestController extends BaseController {
           repo_identifier: project.repo_identifier,
         },
         inspection,
+        () => assertCurrentRepositoryHead(provider, identity, inspection),
       );
 
       const driftedCapabilities = inspection.capabilities
@@ -74,13 +72,16 @@ export class ManifestController extends BaseController {
       const failedChecks = inspection.checks
         .filter((check) => check.required && check.status !== "passed")
         .map((check) => check.id);
-      const drifted = inspection.overallStatus !== "passed";
+      const { runId, sourceStatus, effectiveStatus, unresolvedFindingCount } = persisted;
+      const drifted = effectiveStatus !== "passed";
 
       this.log(drifted ? "warn" : "info", "Repository manifest reconciled", {
         projectId: project.id,
         projectSlug: project.slug,
         commitSha: inspection.commitSha,
-        overallStatus: inspection.overallStatus,
+        sourceStatus,
+        overallStatus: effectiveStatus,
+        unresolvedFindingCount,
         failedChecks,
         driftedCapabilities,
       });
@@ -93,7 +94,7 @@ export class ManifestController extends BaseController {
             resourceId: project.repo_identifier,
             field: "overallStatus",
             previousValue: null,
-            newValue: inspection.overallStatus,
+            newValue: effectiveStatus,
           },
         ],
         proposedActions: drifted
@@ -113,6 +114,9 @@ export class ManifestController extends BaseController {
                 commitSha: inspection.commitSha,
                 failedChecks,
                 driftedCapabilities,
+                sourceStatus,
+                effectiveStatus,
+                unresolvedFindingCount,
               },
             }]
           : [],

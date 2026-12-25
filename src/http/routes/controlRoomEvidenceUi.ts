@@ -248,7 +248,7 @@ const JS = `(() => {
 
   function renderSummary() {
     byId('repoCount').textContent = String(state.repositories.length);
-    byId('passedCount').textContent = String(state.repositories.filter((repo) => repo.latestRun?.overall_status === 'passed').length);
+    byId('passedCount').textContent = String(state.repositories.filter((repo) => repo.truth?.state === 'verified' && repo.latestRun?.overall_status === 'passed' && repo.findings?.total === 0).length);
     byId('findingCount').textContent = String(state.repositories.reduce((sum, repo) => sum + (repo.findings?.total || 0), 0));
     byId('missionCount').textContent = String(state.repositories.reduce((sum, repo) => sum + (repo.openMissions?.length || 0), 0));
   }

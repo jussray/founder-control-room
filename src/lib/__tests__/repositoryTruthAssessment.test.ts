@@ -83,6 +83,12 @@ describe("assessRepositoryTruth", () => {
     expect(result.confidence).toBeLessThanOrEqual(60);
   });
 
+  it("does not surface a historical green as verified while even a routine finding remains open", () => {
+    const result = assessRepositoryTruth(base({ findings: { total: 1, critical: 0, high: 0 } }));
+    expect(result.state).toBe("attention");
+    expect(result.recommendation).toBe("review");
+    expect(result.reasons).toContain("1 unresolved finding(s) remain open (0 high-risk or critical).");
+  });
   it("marks fresh signed complete evidence verified but keeps promotion founder-gated", () => {
     const result = assessRepositoryTruth(base());
 
