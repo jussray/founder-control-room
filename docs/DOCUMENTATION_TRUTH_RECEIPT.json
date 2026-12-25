@@ -2942,6 +2942,18 @@
       "claims": [
         "`src/review/reviewerFailoverBroker.ts` must reject a selected executor whose uniquely configured identity, provider or runtime does not match the trusted candidate before invoking it; duplicate executors and outcomes that attempt to supply broker-owned review identity or head SHA must fail closed as configuration errors. This source check does not certify a live provider review, deterministic witness or founder-final approval."
       ]
+    },
+    {
+      "path": "scripts/verify-documentation-truth.mjs",
+      "claims": [
+        "`scripts/verify-documentation-truth.mjs` must require a substantive current internal truth-decay narrative and fresh path-bound receipt for every truth-sensitive source change, while the root README remains governed by the existing exact approved public-copy allowlist; public README changes require substantive refresh but unchanged approved copy must not be edited to disclose implementation."
+      ]
+    },
+    {
+      "path": "scripts/documentation-truth-public-boundary.mjs",
+      "claims": [
+        "`scripts/documentation-truth-public-boundary.mjs` must enforce the existing exact public README allowlist and reject missing authoritative current-identity, Documentation Truth, Economic Intelligence, founder-content and capability markers in internal governance documents. It cannot turn source checks into provider, publication, review or merge authority."
+      ]
     }
   ]
 }
