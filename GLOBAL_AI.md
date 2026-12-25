@@ -1,5 +1,7 @@
 # Founder Control Room Global AI Contract
 
+The semantic reviewer broker must verify one uniquely configured executor identity, provider and runtime before invoking review. Configuration mismatch, duplicate executors, or an outcome supplying broker-owned identity or head fields blocks the review; it cannot shop for a different verdict or grant founder, merge or deployment authority.
+
 ## Mandatory founder Sauce Guard (all contributors and agents)
 
 **Always read and apply the canonical founder-owned skill** `jussray/founder-control-room/.agents/skills/sauce-guard/SKILL.md` before any externally visible update, publication, outreach, progress claim, shared screenshot, link, evidence summary, or outgoing content derived from internal product work. This repository owns the skill; keep its source canonical. All humans, coding agents, reviewers, and automated contributors inherit this rule, including delegated subagents.
