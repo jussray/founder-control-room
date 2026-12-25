@@ -275,6 +275,23 @@ describe("exact-commit repository inspection", () => {
     }]);
   });
 
+  it("does not call a valid empty manifest or vacuous active capability a passing source scan", async () => {
+    const empty = JSON.parse(manifest());
+    empty.verification.requiredSignals = [];
+    empty.verification.testCatalog = [];
+    empty.capabilities = [];
+    const emptyProvider = new FakeProvider({ [REPOSITORY_MANIFEST_PATH]: JSON.stringify(empty) }, []);
+    const observedEmpty = await inspectRepositoryManifest(emptyProvider, project);
+    expect(observedEmpty.validation.valid).toBe(true);
+    expect(observedEmpty.overallStatus).toBe("warning");
+    const vacuous = JSON.parse(manifest());
+    vacuous.capabilities[0].evidencePaths = [];
+    vacuous.capabilities[0].requiredSignals = [];
+    vacuous.capabilities[0].usageAssertions = [];
+    const observedVacuous = await inspectRepositoryManifest(new FakeProvider({ [REPOSITORY_MANIFEST_PATH]: JSON.stringify(vacuous) }, [passingSignal]), project);
+    expect(observedVacuous.overallStatus).toBe("warning");
+    expect(observedVacuous.capabilities[0].observedStatus).toBe("unverified");
+  });
   it("pings drift when a claimed active capability has no code evidence", async () => {
     const provider = new FakeProvider({
       [REPOSITORY_MANIFEST_PATH]: manifest(["src/missing.ts"]),
@@ -303,5 +320,27 @@ describe("exact-commit repository inspection", () => {
       "entrypoint-import",
     ]);
     expect(result.capabilities[0]?.reason).toContain("failed usage assertions");
+  });
+});
+
+describe("active verification freshness", () => {
+  it("rejects a default branch that moved during provider observation", async () => {
+    class MovedProvider extends FakeProvider {
+      private readCount = 0;
+      override async getRef(): Promise<RepositoryRef> {
+        const ref = await super.getRef();
+        this.readCount += 1;
+        return this.readCount === 1 ? ref : { ...ref, commitSha: "b".repeat(40) };
+      }
+    }
+    const provider = new MovedProvider({ [REPOSITORY_MANIFEST_PATH]: manifest(), "src/index.ts": "fixture" }, [passingSignal]);
+    await expect(inspectRepositoryManifest(provider, project)).rejects.toThrow("repository_head_changed_during_inspection");
+  });
+
+  it("ignores provider signals bound to another exact commit", async () => {
+    const provider = new FakeProvider({ [REPOSITORY_MANIFEST_PATH]: manifest(), "src/index.ts": "fixture" }, [{ ...passingSignal, commitSha: "b".repeat(40) }]);
+    const observed = await inspectRepositoryManifest(provider, project);
+    expect(observed.checks[0].status).toBe("missing");
+    expect(observed.overallStatus).toBe("failed");
   });
 });

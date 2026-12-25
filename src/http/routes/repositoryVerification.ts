@@ -10,7 +10,7 @@ import {
   persistRepositoryPacket,
   type RegisteredProjectRow,
 } from "../../services/repositoryEvidenceStore.js";
-import { inspectRepositoryManifest } from "../../services/repositoryVerification.js";
+import { assertCurrentRepositoryHead, inspectRepositoryManifest } from "../../services/repositoryVerification.js";
 import {
   REPOSITORY_PACKET_SCHEMA_VERSION,
   type IngestedCapability,
@@ -48,8 +48,12 @@ repositoryVerificationRouter.post(
 
       const provider = providerForProject(project);
       const inspection = await inspectRepositoryManifest(provider, project);
-      const runId = await persistActiveInspection(project, inspection);
-      return res.status(200).json({ runId, project: project.slug, inspection });
+      const persisted = await persistActiveInspection(project, inspection,
+        () => assertCurrentRepositoryHead(provider, project, inspection));
+      // Preserve the source observation separately; the legacy status field is
+      // effective and cannot green a scan with unresolved historical findings.
+      return res.status(200).json({ ...persisted, project: project.slug,
+        inspection: { ...inspection, sourceOverallStatus: persisted.sourceStatus, overallStatus: persisted.effectiveStatus } });
     } catch (error) {
       return res.status(500).json({
         error: "repository_scan_failed",
@@ -71,7 +75,7 @@ repositoryVerificationRouter.get(
         });
       }
 
-      const [runs, capabilities, findings, manifest] = await Promise.all([
+      const [runs, capabilities, findings, manifest, openFindings] = await Promise.all([
         supabase
           .from("repository_verification_runs")
           .select("*")
@@ -96,18 +100,26 @@ repositoryVerificationRouter.get(
           .order("observed_at", { ascending: false })
           .limit(1)
           .maybeSingle(),
+        supabase.from("repository_findings").select("id", { count: "exact", head: true })
+          .eq("project_id", project.id).eq("status", "open"),
       ]);
 
       const firstError = runs.error
         ?? capabilities.error
         ?? findings.error
-        ?? manifest.error;
+        ?? manifest.error
+        ?? openFindings.error;
       if (firstError) throw new Error(firstError.message);
+      if (openFindings.count === null) throw new Error("repository_open_finding_count_unavailable");
+      const latest = runs.data?.[0] ?? null;
+      const effectiveOverallStatus = latest?.overall_status === "passed" && openFindings.count > 0 ? "warning" : latest?.overall_status ?? null;
 
       return res.json({
         project,
         manifest: manifest.data,
-        latestRun: runs.data?.[0] ?? null,
+        latestRun: latest ? { ...latest, recorded_overall_status: latest.overall_status, overall_status: effectiveOverallStatus } : null,
+        effectiveOverallStatus,
+        unresolvedFindingCount: openFindings.count,
         runs: runs.data ?? [],
         capabilities: capabilities.data ?? [],
         findings: findings.data ?? [],

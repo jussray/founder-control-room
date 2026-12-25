@@ -604,7 +604,7 @@ async function defaultGetCurrentTruth(slug: string) {
   const [runs, findings, manifest, legalEvidence] = await Promise.all([
     supabase
       .from('repository_verification_runs')
-      .select('id,source,repository_provider,repository_identifier,branch,commit_sha,manifest_hash,overall_status,signature_verified,scanned_at,received_at')
+      .select('id,source,repository_provider,repository_identifier,branch,commit_sha,manifest_hash,overall_status,signature_verified,runner,scanned_at,received_at')
       .eq('project_id', project.id)
       .order('received_at', { ascending: false })
       .limit(1),
@@ -612,6 +612,7 @@ async function defaultGetCurrentTruth(slug: string) {
       .from('repository_findings')
       .select('fingerprint,category,severity,status,title,suggested_action,first_seen_at,last_seen_at,resolved_at')
       .eq('project_id', project.id)
+      .eq('status', 'open')
       .order('last_seen_at', { ascending: false }),
     supabase
       .from('project_manifests')
@@ -647,7 +648,8 @@ async function defaultGetCurrentTruth(slug: string) {
     latestVerification: latestRun ? {
       id: latestRun.id,
       source: latestRun.source,
-      overallStatus: latestRun.overall_status,
+      sourceOverallStatus: isRecord(latestRun.runner) ? latestRun.runner.source_scan_status ?? null : null,
+      overallStatus: openFindings.length > 0 && latestRun.overall_status === "passed" ? "warning" : latestRun.overall_status,
       manifestHash: latestRun.manifest_hash,
       signatureVerified: latestRun.signature_verified,
       scannedAt: latestRun.scanned_at,

@@ -6,12 +6,14 @@ import type {
   FounderSignalEvidenceReceipt,
 } from '../../../lib/founderSignalAutomationPolicy.js';
 
+const { fromEvidence } = vi.hoisted(() => ({ fromEvidence: vi.fn() }));
 vi.mock('../../../lib/supabaseClient.js', () => ({
-  supabase: {},
+  supabase: { from: fromEvidence },
 }));
 
 import {
   createFounderSignalEngineWriteGate,
+  defaultResolveTrustedEvidence,
   type FounderSignalEngineWriteGateDependencies,
 } from '../founderSignalEngineWriteGate.js';
 
@@ -349,4 +351,31 @@ describe('Founder Signal Engine standing-policy write gate', () => {
       'Founder Signal policy audit could not be retained',
     );
   });
+});
+
+describe("current evidence hold", () => {
+  it.each([{ status: "warning", open: 0, allowed: false }, { status: "passed", open: 1, allowed: false }, { status: "passed", open: null, allowed: false }, { status: "passed", open: 0, allowed: true }])(
+    "binds historical passing proof to current result %j", async ({ status, open, allowed }) => {
+      const row = { project_id: "project-id", repository_identifier: "jussray/Sekret-Bip", repository_provider: "github",
+        commit_sha: SOURCE_SHA, overall_status: "passed", signature_verified: true, runner: { detailsUrl: PROOF_URL, provider: "github" }, checks: [] };
+      fromEvidence.mockImplementation((table: string) => {
+        const filters: Record<string, unknown> = {};
+        const chain = {
+          select: () => chain, eq: (key: string, value: unknown) => { filters[key] = value; return chain; },
+          order: () => chain, limit: () => chain,
+          maybeSingle: async () => { expect(filters.project_id).toBe("project-id"); return {data: {...row, overall_status: status}, error:null}; },
+          then: (resolve: (value: unknown) => void) => {
+            if (table === "repository_findings") {
+              expect(filters).toMatchObject({project_id:"project-id",status:"open"});
+              resolve({data:null,error:null,count:open});
+            } else resolve({data:[row],error:null});
+          },
+        };
+        return chain;
+      });
+      const value = await defaultResolveTrustedEvidence({ repository:"jussray/Sekret-Bip",sourceCommitSha:SOURCE_SHA,proofUrl:PROOF_URL });
+      if (allowed) expect(value).toMatchObject({ verified: true, sourceCommitSha: SOURCE_SHA });
+      else expect(value).toBeNull();
+    },
+  );
 });
