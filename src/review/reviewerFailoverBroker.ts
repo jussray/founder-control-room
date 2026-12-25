@@ -102,8 +102,8 @@ function attemptKey(attempt: ReviewerAttempt): string {
   return normalized(attempt.reviewerId);
 }
 
-function sameCandidate(candidate: ReviewerCandidate, attempt: ReviewerAttempt): boolean {
-  return candidateKey(candidate) === attemptKey(attempt)
+function sameCandidate(candidate: ReviewerCandidate, attempt: ReviewerCandidate): boolean {
+  return candidateKey(candidate) === candidateKey(attempt)
     && normalized(candidate.provider) === normalized(attempt.provider)
     && normalized(candidate.runtime) === normalized(attempt.runtime);
 }
@@ -257,9 +257,6 @@ export async function runReviewerFailover(
   policy: ReviewerFailoverPolicy,
 ): Promise<ReviewerFailoverRunResult> {
   const attempts: ReviewerAttempt[] = [];
-  const executorsById = new Map(
-    executors.map((executor) => [candidateKey(executor.candidate), executor]),
-  );
 
   while (true) {
     const decision = evaluateReviewerFailover(context.headSha, attempts, policy);
@@ -267,12 +264,12 @@ export async function runReviewerFailover(
       return { decision, attempts };
     }
 
-    const executor = executorsById.get(candidateKey(decision.nextReviewer));
-    if (!executor || !sameCandidate(decision.nextReviewer, {
-      ...decision.nextReviewer,
-      headSha: context.headSha,
-      state: "unavailable",
-    })) {
+    const nextReviewer = decision.nextReviewer;
+    const matchingExecutors = executors.filter((executor) =>
+      candidateKey(executor.candidate) === candidateKey(nextReviewer),
+    );
+    const executor = matchingExecutors[0];
+    if (matchingExecutors.length !== 1 || !executor || !sameCandidate(nextReviewer, executor.candidate)) {
       attempts.push({
         ...decision.nextReviewer,
         headSha: context.headSha,
@@ -285,14 +282,20 @@ export async function runReviewerFailover(
     let outcome: ReviewerExecutionOutcome;
     try {
       outcome = await executor.review(context);
+      // Outcomes cannot supply or overwrite the broker-owned receipt identity.
+      if (["reviewerId", "provider", "runtime", "headSha"].some((key) =>
+        Object.prototype.hasOwnProperty.call(outcome, key),
+      )) {
+        outcome = { state: "error", reasonCode: "configuration" };
+      }
     } catch {
       outcome = { state: "error", reasonCode: "unknown" };
     }
 
     attempts.push({
+      ...outcome,
       ...decision.nextReviewer,
       headSha: context.headSha,
-      ...outcome,
     });
   }
 }
