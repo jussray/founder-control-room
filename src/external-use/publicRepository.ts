@@ -20,6 +20,10 @@ const RESTRICTED_EXTERNAL_DISCOVERY = new Set([
   "jussray/sekret-bip-parents",
 ]);
 
+export function restrictedPublicDiscoveryTarget(repository: string): boolean {
+  return RESTRICTED_EXTERNAL_DISCOVERY.has(repository.toLowerCase());
+}
+
 /**
  * Public GitHub metadata is the visibility witness. Never send a private or
  * unverified repository identifier to an external search provider.
@@ -30,7 +34,7 @@ export async function inspectPublicRepository(
   request: PublicRepositoryRequest = fetch,
 ): Promise<PublicRepositoryEvidence> {
   if (!/^jussray\/[A-Za-z0-9_.-]+$/i.test(repository) || /\/\.{1,2}$/.test(repository)) return withheld("invalid-target");
-  if (RESTRICTED_EXTERNAL_DISCOVERY.has(repository.toLowerCase())) return withheld("restricted");
+  if (restrictedPublicDiscoveryTarget(repository)) return withheld("restricted");
   const controller = new AbortController();
   const timeout = setTimeout(() => controller.abort(), 5000);
   try {

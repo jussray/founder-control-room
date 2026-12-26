@@ -8,9 +8,11 @@ import {
 } from "./digestDelivery.js";
 export { EXTERNAL_USE_DIGEST_RECIPIENT } from "./digestDelivery.js";
 import { shouldSuppressEmptyDigest } from "./digestHeartbeat.js";
-import { inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
-import { inspectPublicRepository, publicDiscoveryExclusion } from "./publicRepository.js";
+import { affirmativeSearchEnvelope, inspectSearchCoverage, runCoverageOperation } from "./providerCoverage.js";
+import { inspectPublicRepository, publicDiscoveryExclusion, restrictedPublicDiscoveryTarget } from "./publicRepository.js";
 import { scanPublicForks } from "./publicForks.js";
+import { registeredDiscoveryId, buildDiscoveryScopeReceipt, type DiscoveryScopeReceipt } from "./discoveryScope.js";
+import { BUILD_GIT_SHA } from "../worker/buildIdentity.js";
 import { planEvidenceRefresh } from "./evidenceRefresh.js";
 import { countNewListedFindings } from "./digestWindow.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
@@ -179,16 +181,24 @@ async function invokeSearch(options: {
   args?: Record<string, unknown>;
   warnings: string[];
 }): Promise<ExternalUseCandidate[]> {
+  const args = options.args ?? searchArguments(options.tool, options.query);
   const invocation = await options.hub.invoke({
     serverId: options.serverId,
     projectId: options.project.slug,
     toolName: options.tool.name,
-    arguments: options.args ?? searchArguments(options.tool, options.query),
+    arguments: args,
   });
 
   const coverage = inspectSearchCoverage(invocation.result);
   if (coverage.error) throw new Error("MCP tool reported error");
+  const limit = [args.limit,args.per_page,args.perPage,args.num_results,args.numResults].find(value=>typeof value === "number");
+  const provider = options.serverId === "github" ? "github" : "exa";
+  const envelope = affirmativeSearchEnvelope(provider, options.tool.name, invocation.result, typeof limit === "number" ? limit : undefined);
+  if (!envelope.recognized || !envelope.complete) {
+    options.warnings.push(`${options.serverId}_mcp_result_unverified:${options.tool.name}`);
+  }
   if (coverage.partial) options.warnings.push(`${options.serverId}_mcp_incomplete_results:${options.tool.name}`);
+  if (!envelope.recognized) throw new Error("MCP tool result envelope unverified");
   return extractExternalUseCandidates({
     result: invocation.result,
     project: options.project,
@@ -282,23 +292,25 @@ function mergeCandidates(project: ExternalUseProject, candidates: ExternalUseCan
   return [...merged.values()].slice(0, 150);
 }
 
-async function projectUuid(slug: string): Promise<string> {
+async function projectUuid(project: ExternalUseProject): Promise<string> {
   const { data, error } = await supabase
     .from("projects")
-    .select("id")
-    .eq("slug", slug)
+    .select("id,slug,repo_identifier,status,repo_provider")
+    .eq("slug", project.slug)
     .maybeSingle();
-  if (error) throw new Error(`external_use_project_lookup_failed:${error.message}`);
-  if (!data) throw new Error(`external_use_project_missing:${slug}`);
-  return String(data.id);
+  const projectId = error ? null : registeredDiscoveryId(project, data);
+  if (!projectId) throw new Error("external_use_exact_registration_unverified");
+  return projectId;
 }
 
 async function persistCandidates(
   project: ExternalUseProject,
   candidates: ExternalUseCandidate[],
+  expectedProjectId: string,
 ): Promise<PersistResult> {
+  const projectId = await projectUuid(project);
+  if (projectId !== expectedProjectId) throw new Error("external_use_registration_changed");
   if (!candidates.length) return { inserted: 0, refreshed: 0 };
-  const projectId = await projectUuid(project.slug);
   const normalized = candidates.map((candidate) => normalizeExternalUse(project, candidate));
   const hashes = normalized.map((candidate) => candidate.evidenceHash);
   const { data: existingRows, error: existingError } = await supabase
@@ -402,6 +414,8 @@ export async function runExternalUseDiscoveryCycle(
 ): Promise<ExternalUseDiscoverySummary> {
   const retryBudget = new Set<"github" | "exa">();
   const projectCoverage: ExternalUseProjectCoverage[] = [];
+  let eligible = 0;
+  let restricted = 0, nonPublic = 0, registryUnverified = 0, visibilityUnverified = 0;
   const summary: ExternalUseDiscoverySummary = {
     projectCoverage,
     scannedProjects: 0,
@@ -424,6 +438,28 @@ export async function runExternalUseDiscoveryCycle(
     };
     summary.scannedProjects += 1;
 
+    // Explicitly restricted identifiers never leave this process.
+    if (restrictedPublicDiscoveryTarget(target.repository)) {
+      restricted += 1;
+      summary.excludedProjects = (summary.excludedProjects ?? 0) + 1;
+      const warning = "project_discovery_excluded:" + project.slug + ":restricted";
+      summary.warnings.push(warning);
+      projectCoverage.push({ repository: target.repository, completed: false, exclusion: "restricted", sourceCounts: {}, warnings: [warning] });
+      continue;
+    }
+    // An exact active registry match is required before external providers see
+    // the public repository identifier; registry drift is incomplete, not zero.
+    let expectedProjectId: string;
+    try {
+      expectedProjectId = await projectUuid(target);
+    } catch {
+      registryUnverified += 1;
+      const warning = "project_registration_unverified:" + project.slug;
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(warning, "project_incomplete:" + project.slug);
+      projectCoverage.push({repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning]});
+      continue;
+    }
     // Public visibility must be independently established before either provider
     // receives a repository identifier. A 404 is not evidence of no usage.
     const visibility = await inspectPublicRepository(target.repository);
@@ -431,6 +467,8 @@ export async function runExternalUseDiscoveryCycle(
       const warning = "project_public_visibility_unverified:" + project.slug + ":" + visibility.reason;
       const exclusion = publicDiscoveryExclusion(visibility);
       if (exclusion) {
+        if (exclusion === "restricted") restricted += 1;
+        else nonPublic += 1;
         summary.excludedProjects = (summary.excludedProjects ?? 0) + 1;
         // The digest retains exclusion evidence, but does not count a
         // deliberately withheld scan as a provider failure or completed scan.
@@ -438,6 +476,7 @@ export async function runExternalUseDiscoveryCycle(
         summary.warnings.push(excludedWarning);
         projectCoverage.push({ repository: target.repository, completed: false, exclusion, sourceCounts: {}, warnings: [excludedWarning] });
       } else {
+        visibilityUnverified += 1;
         summary.failedProjects.push(project.slug);
         summary.warnings.push(warning, "project_incomplete:" + project.slug);
         projectCoverage.push({ repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning] });
@@ -445,6 +484,19 @@ export async function runExternalUseDiscoveryCycle(
       continue;
     }
 
+    // Recheck after the asynchronous visibility read, immediately before
+    // invoking external discovery. The cross-provider observations cannot be atomic.
+    try {
+      if (await projectUuid(target) !== expectedProjectId) throw new Error("external_use_registration_changed");
+    } catch {
+      registryUnverified += 1;
+      const warning = "project_registration_unverified:" + project.slug;
+      summary.failedProjects.push(project.slug);
+      summary.warnings.push(warning, "project_incomplete:" + project.slug);
+      projectCoverage.push({repository: target.repository, completed: false, sourceCounts: {}, warnings: [warning]});
+      continue;
+    }
+    eligible += 1;
     const [github, exa] = await Promise.all([
       scanGitHubMcp(hub, target, retryBudget),
       scanExaMcp(hub, target, retryBudget),
@@ -469,9 +521,11 @@ export async function runExternalUseDiscoveryCycle(
     const warnings = [...github.warnings, ...exa.warnings];
     if (rawCandidates.length > 150 && candidates.length === 150) warnings.push("project_candidate_cap:" + project.slug);
     try {
-      const persisted = await persistCandidates(target, candidates);
+      const persisted = await persistCandidates(target, candidates, expectedProjectId);
       summary.inserted += persisted.inserted;
       summary.refreshed += persisted.refreshed;
+      // These checks bracket persistence; they are not a transaction.
+      if (await projectUuid(target) !== expectedProjectId) throw new Error("external_use_registration_changed");
     } catch {
       // A partial write may have occurred. Keep other repositories observable.
       warnings.push("project_persist_failed:" + project.slug);
@@ -502,6 +556,13 @@ export async function runExternalUseDiscoveryCycle(
 
   if (summary.scannedProjects === 0) summary.warnings.push("no_active_projects");
   summary.warnings = [...new Set(summary.warnings)].sort();
+  const excluded = summary.excludedProjects ?? 0;
+  summary.scanCoverage = buildDiscoveryScopeReceipt({
+    sourceSha: BUILD_GIT_SHA, observedAt: new Date().toISOString(), configured: summary.scannedProjects, eligible, excluded,
+    restricted, nonPublic, visibilityUnverified, registrationUnverified: registryUnverified,
+    unresolved: visibilityUnverified + registryUnverified, completed: summary.completedProjects,
+    registryPersistenceAtomic: false,
+  });
   return summary;
 }
 
@@ -558,6 +619,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
       new_item_count: 0,
       source_counts: {},
       warnings: [],
+      scan_coverage: null,
       resend_email_id: null,
       error_code: null,
     })
@@ -700,12 +762,18 @@ export async function runExternalUseHourlyCycle(
   if (!reservation) return { status: "skipped" };
 
   let sendAttempted = false;
+  let scanCoverage: DiscoveryScopeReceipt | null = null;
+  let currentWarnings: string[] = [];
+  let currentSourceCounts: Record<string, number> = {};
   try {
     const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv) : undefined);
+    scanCoverage = discovery.scanCoverage ?? null;
+    currentWarnings = [...discovery.warnings];
+    currentSourceCounts = discovery.sourceCounts;
     const generatedAt = new Date().toISOString();
     const { items, totalLedgerCount } = await digestItems();
     const newItemCount = countNewListedFindings(items, reservation.digestHour, generatedAt);
-    const warnings = [...discovery.warnings];
+    const warnings = currentWarnings;
     const { count: newCount, error: newCountError } = await supabase
       .from("external_code_use_discoveries")
       .select("id", { count: "exact", head: true })
@@ -744,6 +812,7 @@ export async function runExternalUseHourlyCycle(
             new_item_count: 0,
             source_counts: discovery.sourceCounts,
             warnings,
+            scan_coverage: scanCoverage,
             resend_email_id: null,
             error_code: null,
             completed_at: new Date().toISOString(),
@@ -831,6 +900,7 @@ export async function runExternalUseHourlyCycle(
         new_item_count: newItemCount,
         source_counts: discovery.sourceCounts,
         warnings,
+        scan_coverage: scanCoverage,
         resend_email_id: resendEmailId,
         error_code: null,
         completed_at: new Date().toISOString(),
@@ -849,6 +919,9 @@ export async function runExternalUseHourlyCycle(
       .from("external_code_use_digest_runs")
       .update({
         status: "failed",
+        scan_coverage: scanCoverage,
+        warnings: currentWarnings,
+        source_counts: currentSourceCounts,
         error_code: sendAttempted
           ? EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN
           : errorCode(error),

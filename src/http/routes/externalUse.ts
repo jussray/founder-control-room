@@ -4,6 +4,8 @@ import { supabase } from "../../lib/supabaseClient.js";
 import { requireFounder, type FounderRequest } from "../middleware/requireFounder.js";
 import { rateLimitFounderPermissions } from "../middleware/security.js";
 import { buildExternalUseSummary } from "../../external-use/summary.js";
+import { classifyDiscoveryReceipt } from "../../external-use/discoveryScope.js";
+import { BUILD_GIT_SHA } from "../../worker/buildIdentity.js";
 
 export const externalUseRouter = Router();
 
@@ -66,8 +68,14 @@ externalUseRouter.get("/summary", rateLimitFounderPermissions, requireFounder, a
       .limit(5_000);
     if (error || !Array.isArray(data)) throw new Error("external_use_summary_failed");
 
+    const { data: latestDigest, error: digestError } = await supabase
+      .from("external_code_use_digest_runs")
+      .select("status,completed_at,scan_coverage,warnings,source_counts")
+      .order("digest_hour", { ascending: false }).limit(1).maybeSingle();
+    res.setHeader("Cache-Control", "no-store");
     return res.json({
       ...buildExternalUseSummary(data, count),
+      discoveryCoverage: classifyDiscoveryReceipt(digestError ? null : latestDigest, BUILD_GIT_SHA),
       digestRecipient: "sekretbip@gmail.com",
       cadence: "hourly",
     });
