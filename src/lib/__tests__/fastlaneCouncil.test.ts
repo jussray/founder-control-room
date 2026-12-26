@@ -1,4 +1,13 @@
-import {describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { readEffectiveDesiredState } = vi.hoisted(() => ({ readEffectiveDesiredState: vi.fn() }));
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState }));
+beforeEach(async () => {
+  // Resolve the simulated module before concurrently dispatching seats. This does
+  // not cache a decision: each dispatcher must still read current authority.
+  await import('../../switchboard/store.js');
+  readEffectiveDesiredState.mockReset().mockResolvedValue('on');
+});
 import {runFastlaneCouncil} from '../fastlaneCouncil.js';
 import {buildOperatorRelayResponse} from '../operatorRelayProviderResult.js';
 import type {OperatorRelayAdapter, OperatorRelayAdapters} from '../operatorRelayDispatch.js';
@@ -81,11 +90,12 @@ describe('runFastlaneCouncil v1.1', () => {
 
   it('starts all Stage 1 requests before any verdict resolves', async () => {
     const seen: string[] = [];
-    const resolves: Array<() => void> = [];
+    let release!: () => void;
+    const verdictBarrier = new Promise<void>((resolve) => { release = resolve; });
     const slow = (name: string): OperatorRelayAdapter => async (request) => {
       if (request.goal.includes('STAGE 1')) {
         seen.push(name);
-        await new Promise<void>((resolve) => { resolves.push(resolve); });
+        await verdictBarrier;
       }
       return buildOperatorRelayResponse(request, {
         answer: request.goal.includes('STAGE 1') ?
@@ -94,10 +104,11 @@ describe('runFastlaneCouncil v1.1', () => {
       });
     };
     const pending = runFastlaneCouncil(input, {codex: slow('codex'), 'claude-code': slow('claude')});
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(seen.sort()).toEqual(['claude', 'codex']);
-    resolves.forEach((resolve) => resolve());
+    try {
+      await vi.waitFor(() => expect([...seen].sort()).toEqual(['claude', 'codex']));
+    } finally {
+      release();
+    }
     const result = await pending;
     expect(result.transcript.stage1.complete).toBe(true);
   });
@@ -156,6 +167,20 @@ describe('runFastlaneCouncil v1.1', () => {
     expect(result.transcript.stage3.tasks).toHaveLength(0);
   });
 
+  it.each(['off', 'unavailable'] as const)('blocks every Council seat when founder authority is %s', async (state) => {
+    if (state === 'off') readEffectiveDesiredState.mockResolvedValue('off');
+    else readEffectiveDesiredState.mockRejectedValue(new Error('authority unavailable'));
+    const seen: Array<{name: string; goal: string; context: string}> = [];
+    const result = await runFastlaneCouncil(input, adapters(seen));
+    expect(seen).toHaveLength(0);
+    expect(readEffectiveDesiredState).toHaveBeenCalledTimes(seats.length);
+    expect(result.transcript.stage1.complete).toBe(false);
+    expect(result.transcript.stage1.verdicts.every((reply) => reply.state === 'BLOCKED')).toBe(true);
+    expect(result.transcript.stage2.rounds).toHaveLength(0);
+    expect(result.transcript.stage3.tasks).toHaveLength(0);
+    expect(result.transcript.stage3.state).toBe('FOUNDER_RULING');
+  });
+
   it('rejects restricted context and duplicate seats without sending providers', async () => {
     const seen: Array<{name: string; goal: string; context: string}> = [];
     await expect(runFastlaneCouncil({...input, sensitivity: 'restricted'}, adapters(seen))).rejects.toThrow('restricted');
@@ -164,5 +189,3 @@ describe('runFastlaneCouncil v1.1', () => {
   });
 });
 
-// Simulate the existing authority reader only in this isolated unit-test module.
-vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState: async () => 'on' }));
