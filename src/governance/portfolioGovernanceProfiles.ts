@@ -94,8 +94,14 @@ export const PORTFOLIO_GOVERNANCE_PROFILES: readonly PortfolioGovernanceProfile[
   {
     id: 'chief-ai-machine', repositories: ['jussray/chief-ai-machine'], implementationState: 'active',
     humanAuthority: 'founder', objectiveTruthSources: ['provider_evidence', 'system_observation'], minimumRecoveryLevel: 'R1',
-    hardConstraints: ['company intelligence must preserve source and confidence boundaries', 'saved intelligence cannot self-promote into execution authority'],
-    blockedActions: [], requiredClaims: { production_claim: ['exact_production_version_verified'] },
+    hardConstraints: [
+      'company intelligence must preserve source and confidence boundaries',
+      'saved intelligence cannot self-promote into execution authority',
+      'Chief may propose and analyze but must never receive, store, or distribute private wallet credentials',
+      'Chief cannot authorize signing, broadcast, or movement of funds',
+    ],
+    blockedActions: ['load-private-key', 'store-private-key', 'share-wallet-credential', 'sign-transaction', 'broadcast-transaction', 'move-funds'],
+    requiredClaims: { production_claim: ['exact_production_version_verified'] },
     actionRiskFloors: { production_claim: 'observe' },
   },
   {
@@ -153,6 +159,18 @@ export const PORTFOLIO_GOVERNANCE_PROFILES: readonly PortfolioGovernanceProfile[
     hardConstraints: ['application-layer evidence must not be promoted into a claim about Solana consensus or universal inclusion', 'private keys must not become runtime inputs to the governed broadcast examples', 'registry publication, deployment, spending, grants, live transaction tests, and merge remain explicit founder decisions'],
     blockedActions: ['load-private-key'], requiredClaims: { broadcast_claim: ['signed_transaction_supplied', 'independent_confirmation_observed'] },
     actionRiskFloors: { broadcast_claim: 'observe' },
+  },
+  {
+    id: 'solwealth-meteora', repositories: ['jussray/SolWealth-Meteora-'], implementationState: 'bounded',
+    humanAuthority: 'human approval inside dry-run and Devnet research only', objectiveTruthSources: ['provider_evidence', 'system_observation'], minimumRecoveryLevel: 'R2',
+    hardConstraints: [
+      'dry-run and Devnet research only; mainnet execution is not authorized',
+      'private keys and seed phrases must never be accepted, stored, copied, or sent to trial providers',
+      'FCR observations are limited to repository, CI, and service-health metadata; wallet balances and transaction history are out of scope',
+      'model forecasts and repository receipts cannot authorize wallet or market actions',
+    ],
+    blockedActions: ['live-trade', 'mainnet-execution', 'load-private-key', 'store-private-key', 'share-wallet-credential', 'sign-transaction', 'broadcast-transaction', 'move-funds'],
+    requiredClaims: {}, actionRiskFloors: {},
   },
   {
     id: 'sleepwealth-agent', repositories: ['jussray/SleepWealth-Agent'], implementationState: 'bounded',
