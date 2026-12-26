@@ -26,6 +26,12 @@ const adapters = {
 
 const app = express();
 app.use(express.json());
+// Local-only database fixture: exercises the real switchboard read adapter, not live state.
+let proofAuthority = 'on';
+app.get('/rest/v1/founder_switch_overrides', (_req, res) => {
+  if (proofAuthority === 'unavailable') return res.status(503).json({ code: 'PROOF_UNAVAILABLE', message: 'isolated fixture unavailable' });
+  return res.json([{ switch_id: 'fcr-privileged-execution-master', desired_state: proofAuthority, reason: null, updated_by: null, updated_at: new Date().toISOString() }]);
+});
 app.use(createOperatorRelayRouter(adapters));
 app.get('/', (_req, res) => res.type('html').send('<!doctype html><title>Council relay proof</title><main>Council relay proof</main>'));
 app.post('/proof', async (req, res) => {
@@ -48,6 +54,12 @@ await new Promise((resolve) => server.once('listening', resolve));
 const address = server.address();
 if (!address || typeof address === 'string') throw new Error('proof server did not bind');
 const origin = `http://127.0.0.1:${address.port}`;
+// This standalone proof deliberately uses only a loopback authority fixture.
+process.env.NODE_ENV = 'test';
+process.env.SUPABASE_ALLOW_LOCAL = 'true';
+process.env.SUPABASE_URL = origin;
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated-browser-proof-not-a-production-key';
+delete process.env.FCR_GATE0_TEST_PROJECT_REF;
 
 const browser = await chromium.launch({ headless: true, args: ['--no-proxy-server'] });
 try {
@@ -134,11 +146,27 @@ try {
   assert.equal(allowed.body.status, 'completed');
   assert.equal(seen.length, beforeDenied + 1);
 
+  const dispatchCheck = async () => page.evaluate(async (payload) => {
+    const response = await fetch('/api/operator-relay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    return { status: response.status, code: (await response.json()).code };
+  }, internal);
+  const beforeSwitch = seen.length;
+  proofAuthority = 'off';
+  assert.deepEqual(await dispatchCheck(), { status: 423, code: 'relay_switch_off' });
+  assert.equal(seen.length, beforeSwitch);
+  proofAuthority = 'on';
+  assert.equal((await dispatchCheck()).status, 200);
+  assert.equal(seen.length, beforeSwitch + 1);
+  proofAuthority = 'unavailable';
+  assert.deepEqual(await dispatchCheck(), { status: 503, code: 'relay_switch_unavailable' });
+  assert.equal(seen.length, beforeSwitch + 1);
+
   console.log(JSON.stringify({
     contract: 'fcr/live-council-browser-proof@v1',
     status: 'PASS',
     witness: 'browser_functional',
     liveProviderProof: false,
+    switchboardFixture: { off: 423, on: 200, unavailable: 503, productionAuthorityProof: false },
     restrictedRelay: { httpStatus: blocked.status, code: blocked.body.code, adapterCalls: 0 },
     internalRelay: { httpStatus: allowed.status, adapterCalls: 1 },
     sourceRef: result.body.transcript.sourceRef,

@@ -1,4 +1,4 @@
-import {describe, expect, it} from 'vitest';
+import {describe, expect, it, vi } from 'vitest';
 import {runFastlaneCouncil} from '../fastlaneCouncil.js';
 import {buildOperatorRelayResponse} from '../operatorRelayProviderResult.js';
 import type {OperatorRelayAdapter, OperatorRelayAdapters} from '../operatorRelayDispatch.js';
@@ -163,3 +163,6 @@ describe('runFastlaneCouncil v1.1', () => {
     expect(seen).toHaveLength(0);
   });
 });
+
+// Simulate the existing authority reader only in this isolated unit-test module.
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState: async () => 'on' }));

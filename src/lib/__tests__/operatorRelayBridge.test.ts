@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { relayBetweenOperators } from '../operatorRelayBridge.js';
 import { buildOperatorRelayResponse } from '../operatorRelayProviderResult.js';
 
@@ -25,3 +25,6 @@ describe('relayBetweenOperators', () => {
     expect(result.response.requestHash).toBe(result.request.requestHash);
   });
 });
+
+// Simulate the existing authority reader only in this isolated unit-test module.
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState: async () => 'on' }));
