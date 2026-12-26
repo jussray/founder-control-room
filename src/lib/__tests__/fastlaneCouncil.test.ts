@@ -9,6 +9,8 @@ beforeEach(async () => {
   readEffectiveDesiredState.mockReset().mockResolvedValue('on');
 });
 import {runFastlaneCouncil} from '../fastlaneCouncil.js';
+import { relayBetweenOperators } from '../operatorRelayBridge.js';
+import { OperatorRelayDispatchError } from '../operatorRelayDispatch.js';
 import {buildOperatorRelayResponse} from '../operatorRelayProviderResult.js';
 import type {OperatorRelayAdapter, OperatorRelayAdapters} from '../operatorRelayDispatch.js';
 
@@ -63,6 +65,36 @@ function adapters(seen: Array<{name: string; goal: string; context: string}>, op
 const input = {goal: 'Review an opt-in independent Council mode', seed: 'ORIGINAL PROMPT', seats: [...seats]};
 
 describe('runFastlaneCouncil v1.1', () => {
+  it('reports the bounded failure class for each parallel simulated relay seat', async () => {
+    const seen: Array<{name: string; goal: string; context: string}> = [];
+    const peers = adapters(seen);
+    const results = await Promise.all(seats.map(async ({operator, capability}) => {
+      try {
+        await relayBetweenOperators({
+          fromOperator: 'fcr', toOperator: operator, capability,
+          goal: 'FASTLANE v1.1 STAGE 1: Give a BLIND independent verdict.',
+          contextSummary: input.seed,
+          sensitivity: 'internal',
+        }, peers);
+        return { operator, outcome: 'completed' };
+      } catch (error) {
+        // Print only the defined failure class for synthetic inputs, not
+        // provider errors, credentials, request contents or production data.
+        return {
+          operator,
+          outcome: error instanceof OperatorRelayDispatchError
+            ? error.code
+            : 'unexpected_test_error',
+        };
+      }
+    }));
+    expect(results).toEqual([
+      { operator: 'codex', outcome: 'completed' },
+      { operator: 'claude-code', outcome: 'completed' },
+    ]);
+    expect(readEffectiveDesiredState).toHaveBeenCalledTimes(seats.length);
+  });
+
   it('fans out blind verdicts and never passes one Stage 1 answer to another seat', async () => {
     const seen: Array<{name: string; goal: string; context: string}> = [];
     const written: unknown[] = [];
