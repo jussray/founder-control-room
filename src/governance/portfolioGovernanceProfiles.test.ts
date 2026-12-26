@@ -3,6 +3,7 @@ import {
   PORTFOLIO_GOVERNANCE_PROFILES,
   evaluatePortfolioGovernedAction,
   portfolioGovernanceProfile,
+  portfolioRepositoryAuthorityClass,
   portfolioHardConstraintViolations,
 } from './portfolioGovernanceProfiles.js';
 import {
