@@ -300,6 +300,13 @@ export const CONTINUITY_ONLY_PROJECTS: readonly PortfolioProject[] = [
     status: "continuity-only",
     capabilities: ["sync-family", "lovable-mirror", "continuity"],
   },
+  {
+    slug: "solwealth-meteora",
+    name: "SolWealth Meteora",
+    repository: "jussray/SolWealth-Meteora-",
+    status: "continuity-only",
+    capabilities: ["blockchain-research", "devnet", "dry-run", "continuity"],
+  },
 ] as const;
 
 export const ACTIVE_PROJECT_SLUGS = new Set(
