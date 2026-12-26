@@ -65,6 +65,7 @@ describe('founder repository index', () => {
       ['chat-sync', 'jussray/Chat-Sync'],
       ['sync-playtest', 'jussray/sync-playtest'],
       ['lovable-sync', 'jussray/Loveable-Sync'],
+      ['solwealth-meteora', 'jussray/SolWealth-Meteora-'],
     ] as const;
 
     for (const [slug, repository] of expectedContinuityOnly) {
