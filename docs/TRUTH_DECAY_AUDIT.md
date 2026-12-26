@@ -999,3 +999,7 @@ The isolated helper sends the exact approved head, explicitly prohibits reposito
 ## Goalfix continuation and Copilot source-profile boundary
 
 PR #965 accumulated unrelated mail-audit changes and diverged from verified main; predecessor CI and approval cannot transfer. Recover only the bounded Goalfix execution/outcome contract and repository-scoped Copilot profile from the current exact base; retain historical branch and unrelated mail-audit obligations independently. The three-cycle default and explicit OUTCOME are source instruction, not proof of actual enforcement by a model or runtime. Copilot availability, independent review, source CI, provider execution and production outcome remain separate gates. The existing tool-less founder-goalfix-gate extension remains advisory; no credential, mail workflow, production route or provider mutation belongs in this selective rollover.
+
+## Se’kret Bip welcome adapter freshness — December 26 candidate
+
+Source-only candidate review: pin Se’kret Bip main c10de5a10250c24843736d4f496b73f4e1367a8e and screens/WebWelcomeScreen.tsx blob 3e040344ea9dc1f96f4d041ea06572c859a0fef5 after comparing the welcome source to the preceding audited blob; the six other required contract blobs match. The welcome action rail remains presentation-only; retain the preview-only adapter, founder review, existing canon, age and account boundaries, and fail-closed freshness checks. No independent reviewer, hosted CI, production, merge, deployment or provider authority is established by this candidate.
