@@ -27,6 +27,9 @@ export interface CheckAudit {
 export function auditChecks(head: string, requiredNames: string[], runs: CheckRun[], evidenceId: string): CheckAudit {
   const blockers: string[] = [];
   const classified: Record<string, Gate> = {};
+  if (!/^[0-9a-f]{40}$/.test(head)) blockers.push('checks: exact head required');
+  if (requiredNames.length === 0) blockers.push('checks: required inventory unavailable');
+  if (!evidenceId?.trim()) blockers.push('checks: evidence receipt required');
   const exact = runs.filter((r) => r.headSha === head);
   if (runs.length > 0 && exact.length === 0) blockers.push('checks: no runs on exact head — stale proof does not transfer');
   for (const name of requiredNames) {
@@ -52,9 +55,12 @@ export function auditChecks(head: string, requiredNames: string[], runs: CheckRu
           blockers.push(`${name}: skipped without condition proof — not proof`);
         }
         break;
+      default:
+        classified[name] = 'UNKNOWN'; blockers.push(`${name}: unknown provider conclusion`);
+        break;
     }
   }
-  const status: Gate = blockers.some((b) => b.includes(': failure') || b.includes('startup_failure'))
+  const status: Gate = Object.values(classified).includes('FAIL')
     ? 'FAIL' : blockers.length ? 'UNKNOWN' : 'PASS';
   return {
     gate: { id: 'github:required-checks', required: true, status, verifiedSha: status === 'PASS' ? head : '', evidenceId: status === 'PASS' ? evidenceId : '' },
