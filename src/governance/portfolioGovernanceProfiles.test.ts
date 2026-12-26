@@ -139,9 +139,10 @@ describe('hard portfolio boundaries', () => {
     expect(verdict.reasons.join(' ')).toContain('explicitly blocks action: live-trade');
   });
 
-  it('keeps SleepWealth pooled funds and cross-account credentials blocked even with a valid-looking request', () => {
-    expect(portfolioHardConstraintViolations('jussray/SleepWealth-Agent', 'accept-pooled-funds')).toContain('project profile explicitly blocks action: accept-pooled-funds');
-    expect(portfolioHardConstraintViolations('jussray/SleepWealth-Agent', 'cross-account-credential-use')).toContain('project profile explicitly blocks action: cross-account-credential-use');
+  it('keeps SleepWealth pooled funds, wallet credentials, and transaction authority blocked', () => {
+    for (const action of ['accept-pooled-funds', 'cross-account-credential-use', 'load-private-key', 'store-private-key', 'share-wallet-credential', 'sign-transaction', 'broadcast-transaction', 'move-funds']) {
+      expect(portfolioHardConstraintViolations('jussray/SleepWealth-Agent', action)).toContain('project profile explicitly blocks action: ' + action);
+    }
   });
 
   it('keeps Bip Jr public social and permission escalation blocked', () => {
