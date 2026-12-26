@@ -106,7 +106,7 @@ describe('active portfolio governance registry', () => {
     expect(repositories).toEqual(expect.arrayContaining([
       'jussray/founder-control-room', 'jussray/chief-ai-machine', 'jussray/promptos', 'jussray/Sekret-Bip', 'jussray/Se-kretBip',
       'jussray/jussbeautifulhair-site', 'jussray/jbh-private', 'jussray/StoryEngine', 'jussray/solcontinuity', 'jussray/SleepWealth-Agent',
-      'jussray/untold-stories-storefront', 'jussray/Sweats',
+      'jussray/untold-stories-storefront', 'jussray/Sweats', 'jussray/SolWealth-Meteora-',
     ]));
     expect(repositories).not.toContain('jussray/jussbeautifulhair1');
     expect(repositories).not.toContain('jussray/sekret-bip-demo');
@@ -119,6 +119,19 @@ describe('active portfolio governance registry', () => {
 });
 
 describe('hard portfolio boundaries', () => {
+  it('keeps SolWealth Devnet-only and blocks wallet credentials and mainnet execution', () => {
+    for (const action of ['live-trade', 'mainnet-execution', 'load-private-key', 'store-private-key', 'share-wallet-credential', 'sign-transaction', 'broadcast-transaction', 'move-funds']) {
+      expect(portfolioHardConstraintViolations('jussray/SolWealth-Meteora-', action)).toContain('project profile explicitly blocks action: ' + action);
+    }
+    expect(portfolioRepositoryAuthorityClass('jussray/SolWealth-Meteora-')).toBe('continuity-only');
+  });
+
+  it('keeps Chief intelligence-only and blocks wallet credential or transaction authority', () => {
+    for (const action of ['load-private-key', 'store-private-key', 'share-wallet-credential', 'sign-transaction', 'broadcast-transaction', 'move-funds']) {
+      expect(portfolioHardConstraintViolations('jussray/chief-ai-machine', action)).toContain('project profile explicitly blocks action: ' + action);
+    }
+  });
+
   it('keeps SleepWealth paper-only by rejecting a live trade request before any proof can authorize it', () => {
     const verdict = evaluatePortfolioGovernedAction('jussray/SleepWealth-Agent', 'live-trade', request('live-trade'));
     expect(verdict.decision).toBe('deny');
