@@ -53,7 +53,7 @@ export const portfolioSwitchCatalog: readonly PortfolioSwitchDefinition[] = [
     auditedAt: SWITCHBOARD_AUDIT_AT,
     evidenceRef: 'src/http/server.ts + V10 approval binding',
     blocker: 'Production exact-SHA runtime remains separately unproven.',
-    offEffect: 'Blocks POST /approvals/:missionId/execute before privileged execution can reserve or perform work.',
+    offEffect: 'Blocks privileged mission execution and newly governed FCR operator relay dispatch before provider work; existing production proof must be refreshed.',
     onCondition: 'Founder may re-enable only when the intended execution lane remains healthy and separately authorized.',
   },
   {

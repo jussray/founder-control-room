@@ -151,3 +151,6 @@ describe('council round usage ledger', () => {
     expect(auditCouncilTranscriptUsage(altered)).toMatchObject({ measuredAttempts: 0, unknownAttempts: 1, totalTokens: null });
   });
 });
+
+// Simulate the existing authority reader only in this isolated unit-test module.
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState: async () => 'on' }));

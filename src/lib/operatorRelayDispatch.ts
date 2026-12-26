@@ -20,7 +20,9 @@ export class OperatorRelayDispatchError extends Error {
       | 'relay_request_invalid'
       | 'relay_target_unavailable'
       | 'relay_response_invalid'
-      | 'relay_disclosure_denied',
+      | 'relay_disclosure_denied'
+      | 'relay_switch_off'
+      | 'relay_switch_unavailable',
     message: string,
     public readonly externalProviderCall = false,
   ) {
@@ -46,6 +48,22 @@ export async function dispatchOperatorRelay(
       'relay_disclosure_denied',
       'relay context is not authorized for external operator dispatch',
     );
+  }
+
+  // Reuse the existing founder switchboard at the common dispatch boundary.
+  // No permission cache: each new provider call must observe current authority.
+  let switchState: unknown;
+  try {
+    const { readEffectiveDesiredState } = await import('../switchboard/store.js');
+    switchState = await readEffectiveDesiredState('fcr-privileged-execution-master');
+  } catch {
+    throw new OperatorRelayDispatchError('relay_switch_unavailable', 'Founder execution authority unavailable');
+  }
+  if (switchState === 'off') {
+    throw new OperatorRelayDispatchError('relay_switch_off', 'Founder execution switch is off');
+  }
+  if (switchState !== 'on') {
+    throw new OperatorRelayDispatchError('relay_switch_unavailable', 'Founder execution authority unavailable');
   }
 
   // Own-property lookup only: toOperator is allowlist-validated above, and this
