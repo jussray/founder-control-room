@@ -175,8 +175,15 @@ export const PORTFOLIO_GOVERNANCE_PROFILES: readonly PortfolioGovernanceProfile[
   {
     id: 'sleepwealth-agent', repositories: ['jussray/SleepWealth-Agent'], implementationState: 'bounded',
     humanAuthority: 'human approval inside simulation only', objectiveTruthSources: ['provider_evidence', 'system_observation'], minimumRecoveryLevel: 'R2',
-    hardConstraints: ['live execution is disabled', 'paper or mock results are not investment-performance claims', 'the project does not claim trading alpha', 'customer-connected and pooled-managed account models never share a scope or credentials; each requires its own trusted, subject-bound receipts before any live gate review'],
-    blockedActions: ['live-trade', 'enable-live-broker', 'auto-increase-ceiling', 'accept-pooled-funds', 'cross-account-credential-use'],
+    hardConstraints: [
+      'live execution is disabled',
+      'paper or mock results are not investment-performance claims',
+      'the project does not claim trading alpha',
+      'customer-connected and pooled-managed account models never share a scope or credentials; each requires its own trusted, subject-bound receipts before any live gate review',
+      'private keys and seed phrases must never be accepted, stored, copied, or distributed by the application',
+      'FCR observations are limited to repository, CI, and service-health metadata; wallet balances and transaction history are out of scope',
+    ],
+    blockedActions: ['live-trade', 'enable-live-broker', 'auto-increase-ceiling', 'accept-pooled-funds', 'cross-account-credential-use', 'load-private-key', 'store-private-key', 'share-wallet-credential', 'sign-transaction', 'broadcast-transaction', 'move-funds'],
     requiredClaims: {
       paper_execution: ['approval_verified', 'risk_gate_verified', 'mock_execution_receipt_verified'],
       customer_scope_eligibility: ['customer_consent', 'broker_oauth_grant', 'account_risk_ceiling'],
