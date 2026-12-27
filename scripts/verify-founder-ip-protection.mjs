@@ -1,3 +1,4 @@
+import { writeExclusivePrivateJson } from './private-cli-receipt.mjs';
 import { readFileSync, statSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
@@ -157,14 +158,15 @@ export function runFounderIpRegistryCheck() {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   if(process.argv.length===2)runFounderIpRegistryCheck();
-  else if(process.argv.length===4&&process.argv[2]==='--rights-evidence'){
+  else if(process.argv.length===6&&process.argv[2]==='--rights-evidence'&&process.argv[4]==='--output'){
     try {
       // Deliberate local invocation only; do not discover files, print source text, or change the registry.
       const inputPath=process.argv[3];
       if(!statSync(inputPath).isFile()||statSync(inputPath).size>1_048_576)throw Error('invalid_metadata_file');
       const result=reconcileRightsMetadata(JSON.parse(readFileSync(inputPath,'utf8')));
-      process.stdout.write(JSON.stringify(result,null,2)+'\n');
+      writeExclusivePrivateJson(process.argv[5],result);
+      console.log('RIGHTS_METADATA_RECEIPT_WRITTEN');
       if(result.state==='invalid_metadata')process.exitCode=1;
-    } catch {process.stderr.write('RIGHTS_METADATA_UNAVAILABLE\n');process.exitCode=1;}
-  }else{process.stderr.write('INVALID_FOUNDER_IP_CHECK_ARGUMENTS\n');process.exitCode=1;}
+    } catch {console.error('RIGHTS_METADATA_UNAVAILABLE');process.exitCode=1;}
+  }else{console.error('INVALID_FOUNDER_IP_CHECK_ARGUMENTS');process.exitCode=1;}
 }

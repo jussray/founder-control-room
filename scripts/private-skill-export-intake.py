@@ -12,6 +12,7 @@ import unicodedata
 import zipfile
 import shutil
 import subprocess
+import tempfile
 import time
 from decimal import Decimal
 
@@ -214,12 +215,19 @@ def run_similarity_bridge(originals, candidate, timeout):
                           ensure_ascii=False).encode("utf-8")
         if len(body) > MAX_BRIDGE_INPUT:
             return None
-        result = subprocess.run([binary, str(BRIDGE)], input=body, stdout=subprocess.PIPE,
-                                stderr=subprocess.DEVNULL, shell=False, check=True,
-                                timeout=min(30, timeout), env={"PATH": os.defpath, "LANG": "C.UTF-8"})
-        if len(result.stdout) > MAX_BRIDGE_OUTPUT:
-            return None
-        decoded = json.loads(result.stdout)
+        # Parent-controlled temporary directory (0700); bridge creates a new
+        # single private result file, not a stdout log or caller-chosen path.
+        with tempfile.TemporaryDirectory(prefix="fcr-private-bridge-") as private_dir:
+            result_path = Path(private_dir) / "result.json"
+            subprocess.run([binary, str(BRIDGE), "--output", str(result_path)], input=body,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, shell=False,
+                           check=True, timeout=min(30, timeout),
+                           env={"PATH": os.defpath, "LANG": "C.UTF-8"})
+            with result_path.open("rb") as stream:
+                output = stream.read(MAX_BRIDGE_OUTPUT + 1)
+            if len(output) > MAX_BRIDGE_OUTPUT:
+                return None
+            decoded = json.loads(output)
         if (not isinstance(decoded, dict) or set(decoded) != {"schema", "results"}
                 or decoded["schema"] != "fcr.private-skill-similarity-bridge.v1"
                 or not isinstance(decoded["results"], list) or len(decoded["results"]) != len(originals)):

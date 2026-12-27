@@ -141,9 +141,9 @@ async function main() {
   try {
     const page = await context.newPage();
     await page.goto(entry,{waitUntil:'domcontentloaded'});
-    console.log('Sign in yourself using the official UI. Select only a skill you are authorized to download.');
-    console.log('No account or page state is read. Do not click Download yet.');
-    const answer = await prompt.question('When you have selected an authorized skill, type READY, then manually click its official Download: ');
+    console.log('OWNER_AUTHORIZED_SKILL_SIGNIN_REQUIRED');
+    console.log('WAIT_FOR_DOWNLOAD_PROMPT');
+    const answer = await prompt.question('Sign in yourself using the official UI. No account or page state is read. Select only an authorized skill. Do not click Download yet. Type READY, then manually click its official Download: ');
     if (answer !== 'READY') return;
     const download = await page.waitForEvent('download',{timeout:600000});
     if (!allowedDownloadURL(download.url())) throw Error('Unsupported download origin. Use the manually downloaded file with offline intake.');
@@ -178,7 +178,8 @@ async function main() {
       const sourceClass=new URL(download.url()).protocol==='blob:'?sourceClasses[1]:sourceClasses[0];
       await writeReceipt(values.receipt,createDownloadReceipt(after,manifest,sourceClass,retention));
     }
-    console.log(retention==='owner-selected-new-private-copy'?'Private manifest and retained archive created.':'Private manifest created. Browser temporary archive is ephemeral; use offline intake or explicit retention to keep original bytes.');
+    if (retention==='owner-selected-new-private-copy') console.log('PRIVATE_MANIFEST_AND_ARCHIVE_CREATED');
+    else console.log('PRIVATE_MANIFEST_CREATED');
   } finally {
     prompt.close();
     await context.close();
@@ -186,5 +187,5 @@ async function main() {
   }
 }
 if (process.argv[1] && fileURLToPath(import.meta.url)===process.argv[1]) {
-  main().catch(()=>{ console.error('Manual intake stopped. Use offline intake for a trusted manually downloaded file.');process.exitCode=1; });
+  main().catch(()=>{ console.error('MANUAL_INTAKE_STOPPED');process.exitCode=1; });
 }

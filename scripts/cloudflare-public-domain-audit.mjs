@@ -1,4 +1,5 @@
 import { openSync, fstatSync, readSync, closeSync, constants } from 'node:fs';
+import { writeExclusivePrivateJson } from './private-cli-receipt.mjs';
 import { createHash } from 'node:crypto';
 import { pathToFileURL } from 'node:url';
 
@@ -223,6 +224,9 @@ export async function auditPublicDomains({ values = [], suppliedInventory, fetch
 if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) {
   try {
     const args = process.argv.slice(2);
+    if (args[0] !== '--output' || !args[1] || args[1].startsWith('--')) throw Error('OUTPUT_REQUIRED');
+    const output = args[1];
+    args.splice(0, 2);
     let suppliedInventory;
     if (args[0] === '--inventory') {
       const file = args[1];
@@ -243,6 +247,7 @@ if (process.argv[1] && pathToFileURL(process.argv[1]).href === import.meta.url) 
       } finally { closeSync(fd); }
       args.splice(0, 2);
     }
-    console.log(JSON.stringify(await auditPublicDomains({ values: args, suppliedInventory }), null, 2));
+    writeExclusivePrivateJson(output, await auditPublicDomains({ values: args, suppliedInventory }));
+    console.log('PUBLIC_DOMAIN_AUDIT_RECEIPT_WRITTEN');
   } catch { console.error('PUBLIC_DOMAIN_AUDIT_INPUT_OR_EXECUTION_INVALID'); process.exitCode = 1; }
 }

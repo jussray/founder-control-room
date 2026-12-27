@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /** Owner-local import only. Never calls GitHub, sends alerts, or claims native verification. */
+import {reserveExclusivePrivateJson} from './private-cli-receipt.mjs';
 import {open, lstat, link} from 'node:fs/promises';
 import {constants} from 'node:fs';
 import {createHash, randomBytes} from 'node:crypto';
-import {join, resolve} from 'node:path';
+import {basename, join, resolve} from 'node:path';
 import {parseArgs} from 'node:util';
 import {fileURLToPath} from 'node:url';
 import {trackCommitDiff} from '../src/mcp/github-truth/commitDiffLedger.ts';
@@ -69,5 +70,27 @@ export async function importLocalMetadata(inputPath,dir){
   if(result.state==='duplicate')return{...result,sourceAuthority:SOURCE,reminderSent:false,deploymentVerified:false};
   return result;
 }
-async function main(){const {values}=parseArgs({options:{input:{type:'string'},'ledger-dir':{type:'string'},'owner-approved':{type:'boolean'}},strict:true,allowPositionals:false});if(!values.input||!values['ledger-dir']||values['owner-approved']!==true)throw Error('explicit_owner_input_required');const result=await importLocalMetadata(resolve(values.input),resolve(values['ledger-dir']));console.log(JSON.stringify(result));if(result.state==='unverified')process.exitCode=1;}
-if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])main().catch(()=>{console.error('owner_local_metadata_intake_stopped');process.exitCode=1});
+async function main(){
+  const {values}=parseArgs({options:{input:{type:'string'},'ledger-dir':{type:'string'},'owner-approved':{type:'boolean'},output:{type:'string'}},strict:true,allowPositionals:false});
+  if(!values.input||!values.output||!values['ledger-dir']||values['owner-approved']!==true)throw Error('explicit_owner_input_required');
+  // An output reservation must not masquerade as an append-only ledger record.
+  if (/^(?:[a-f0-9]{64}\.json|\.staged-)/i.test(basename(values.output))) throw Error('reserved_ledger_receipt_name');
+  const output=reserveExclusivePrivateJson(values.output);
+  let result;
+  try {
+    result=await importLocalMetadata(resolve(values.input),resolve(values['ledger-dir']));
+    output.write(result);
+    output.close();
+  } catch {
+    // Import may already have published its immutable receipt. Do not claim
+    // success or roll back; the same bounded metadata can deduplicate on retry.
+    console.error('OWNER_LOCAL_METADATA_RESULT_UNRECORDED');
+    process.exitCode=1;
+    return;
+  } finally {
+    try { output.close(); } catch { console.error('OWNER_LOCAL_METADATA_RESULT_UNRECORDED'); process.exitCode=1; }
+  }
+  console.log('OWNER_LOCAL_METADATA_RECEIPT_WRITTEN');
+  if(result.state==='unverified')process.exitCode=1;
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])main().catch(()=>{console.error('OWNER_LOCAL_METADATA_INTAKE_STOPPED');process.exitCode=1});
