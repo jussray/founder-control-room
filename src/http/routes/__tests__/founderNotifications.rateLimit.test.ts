@@ -17,13 +17,13 @@ vi.mock('../../../services/webPushTransport.js', () => ({
 }));
 import { founderNotificationsRouter } from '../founderNotifications.js';
 
-it('shares a pre-authentication request budget across all five notification routes', async () => {
+it('shares a pre-authentication request budget across all six notification routes', async () => {
   mocks.auth.mockImplementation((_req, res) => res.status(401).json({ error: 'authentication_required' }));
   const app = express();
   app.use(express.json());
   app.use('/founder-notifications', founderNotificationsRouter);
-  const paths = ['/config', '/feed', '/subscribe', '/unsubscribe', '/test'];
-  const call = (path: string) => ['/config', '/feed'].includes(path)
+  const paths = ['/config', '/feed', '/glance', '/subscribe', '/unsubscribe', '/test'];
+  const call = (path: string) => ['/config', '/feed', '/glance'].includes(path)
     ? request(app).get('/founder-notifications' + path)
     : request(app).post('/founder-notifications' + path).send({});
   for (let i = 0; i < 60; i++) {
