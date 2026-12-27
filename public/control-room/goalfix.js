@@ -209,6 +209,47 @@ function renderDecisionKernel(kernel) {
   result.appendChild(section('DECISION GAPS', kernel.gaps));
 }
 
+function renderIncidentTriage(report) {
+  const triage=report?.incidentTriage;
+  const messages={
+    not_registered:'This project has no registered triage consumer.',
+    registry_mismatch:'Registered triage project identity could not be confirmed.',
+    not_found_or_denied:'Manifest unavailable: missing or access denied.',
+    read_unavailable:'The registered manifest read was unavailable.',
+    invalid_manifest:'The returned manifest did not match the reviewed contract.',
+  };
+  const sectionNode=node('section',undefined,'goalfix-section');
+  sectionNode.appendChild(node('h3','INCIDENT TRIAGE · READ-ONLY PREVIEW'));
+  sectionNode.appendChild(node('p','No switch state, retry, execution, or release is confirmed here. Only an authenticated founder can approve a kill-switch request.','goalfix-muted'));
+  const validId=value=>typeof value==='string'&&/^[a-z0-9][a-z0-9.-]{0,119}$/.test(value);
+  const safePreview=triage?.status==='preview'&&triage.schemaVersion==='fcr.incident-triage/v2'&&
+    typeof report.target?.commitSha==='string'&&triage.headSha===report.target.commitSha&&
+    triage.manifestSourceVerified===false&&triage.executionAllowed===false&&triage.mutationAuthorized===false&&
+    triage.retryAuthorized===false&&triage.killSwitchAuthorized===false&&triage.founderApprovalGranted===false&&
+    Array.isArray(triage.checks)&&triage.checks.length>0&&triage.checks.length<=64&&
+    triage.checks.every(row=>validId(row?.checkId)&&['P0','P1','P2'].includes(row.priority)&&
+      ['runtime','evaluation','provider','source'].includes(row.evidenceKind)&&row.lastResult==='UNKNOWN'&&
+      ['kill-switch','alert','auto-retry'].includes(row.declaredFailAction)&&
+      Array.isArray(row.blockedBy)&&row.blockedBy.length<=64&&row.blockedBy.every(validId)&&
+      Array.isArray(row.blastRadius)&&row.blastRadius.length<=64&&row.blastRadius.every(validId));
+  if(!safePreview){
+    const detail=triage?.status&&Object.hasOwn(messages,triage.status)?messages[triage.status]:'No bounded exact-head triage preview is available.';
+    sectionNode.appendChild(node('p',detail+' All incident evidence remains UNKNOWN.'));
+    result.appendChild(sectionNode);return;
+  }
+  sectionNode.appendChild(node('p','Fixed manifest read requested at the inspected head. Manifest source and all runtime/evaluation/provider checks remain UNKNOWN.'));
+  const actions={'kill-switch':'founder-only kill-switch request','alert':'alert proposal','auto-retry':'retry proposal'};
+  for(const row of triage.checks){
+    const entry=node('div');
+    entry.appendChild(node('h4',row.checkId+' · '+row.priority+' · UNKNOWN'));
+    entry.appendChild(node('p','Evidence: '+row.evidenceKind+' · declared intent: '+actions[row.declaredFailAction]+'. Not executed.'));
+    if(row.blockedBy.length)entry.appendChild(node('p','Awaiting upstream evidence: '+row.blockedBy.join(', ')));
+    if(row.blastRadius.length)entry.appendChild(node('p','Dependent preparation affected: '+row.blastRadius.join(', ')));
+    sectionNode.appendChild(entry);
+  }
+  result.appendChild(sectionNode);
+}
+
 function renderReport(report) {
   result.replaceChildren();
   const header = node('div');
@@ -230,6 +271,7 @@ function renderReport(report) {
   authority.append(authorityLevel, routing);
   result.appendChild(authority);
 
+  renderIncidentTriage(report);
   renderDecisionKernel(report.decisionKernel);
   result.appendChild(section('REALITY', report.reality));
   result.appendChild(section('FIX', report.fix));
@@ -277,6 +319,7 @@ function renderError(text) {
 
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
+  if(submit.disabled)return;
   message.replaceChildren();
   result.replaceChildren(); // Prior display is historical until this inspection completes.
   const values = Object.fromEntries(new FormData(form).entries());

@@ -6,6 +6,7 @@ const { mockGetUser, supabaseMock, providerMock, providerForProjectMock, auditIn
   providerMock: {
     getRef: vi.fn(),
     listVerificationSignals: vi.fn(),
+    readFile: vi.fn(),
   },
   providerForProjectMock: vi.fn(),
   auditInsertMock: vi.fn(),
@@ -109,6 +110,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   providerForProjectMock.mockReturnValue(providerMock);
   providerMock.getRef.mockResolvedValue({ name: 'main', commitSha: SHA });
+  providerMock.readFile.mockReset();
   providerMock.listVerificationSignals.mockResolvedValue([
     { id: 'check-1', name: 'Typecheck', status: 'passed', commitSha: SHA, provider: 'github' },
     { id: 'check-2', name: 'Playwright', status: 'passed', commitSha: SHA, provider: 'github' },
@@ -130,6 +132,7 @@ describe('POST /goalfix/inspect', () => {
 
     expect(response.status).toBe(401);
     expect(providerForProjectMock).not.toHaveBeenCalled();
+    expect(providerMock.readFile).not.toHaveBeenCalled();
     expect(auditInsertMock).not.toHaveBeenCalled();
   });
 
@@ -726,4 +729,93 @@ describe('POST /goalfix/inspect', () => {
     expect(JSON.stringify(blocked.body)).not.toContain('SYNTHETIC_PRIVATE');
   });
 
+});
+describe('GoalFix registered incident triage preview',()=>{
+  function chiefRegistry(repo='jussray/chief-ai-machine'){
+    supabaseMock.from.mockImplementation((table:string)=>{
+      if(table==='founder_users')return founderUsersRow();
+      if(table==='projects')return {select:()=>({eq:()=>({maybeSingle:()=>Promise.resolve({
+        data:{id:'project-1',slug:'chief-ai-machine',name:'Chief',repo_provider:'github',repo_identifier:repo},error:null
+      })})})};
+      if(table==='project_events')return {insert:auditInsertMock};
+      return {};
+    });
+  }
+  function chiefManifest(){
+    return {schemaVersion:'fcr.incident-triage/v2',product:'chief',checks:[
+      {checkId:'chief.auth.integrity',product:'chief',priority:'P0',evidenceKind:'runtime',failAction:'kill-switch',retryLimit:1,dependsOn:[],
+        description:'Authentication boundary',validationRule:{type:'http',endpoint:'registered:chief.auth.integrity',expected:'Authenticated identity and unauthorized denial match the current runtime contract'},lastRun:null,lastResult:'pending'},
+      {checkId:'chief.hallucination.drift',product:'chief',priority:'P1',evidenceKind:'evaluation',failAction:'alert',retryLimit:3,dependsOn:['chief.auth.integrity'],
+        description:'Reviewed evaluation',validationRule:{type:'logic',endpoint:'registered:chief.hallucination.drift',expected:'Current evaluation passes the approved factuality threshold'},lastRun:null,lastResult:'pending'},
+      {checkId:'chief.signal.loop',product:'chief',priority:'P1',evidenceKind:'runtime',failAction:'auto-retry',retryLimit:3,dependsOn:['chief.auth.integrity'],
+        description:'Signal evidence',validationRule:{type:'logic',endpoint:'registered:chief.signal.loop',expected:'Current signal loop completes with an exact evidence receipt'},lastRun:null,lastResult:'pending'},
+    ]};
+  }
+  const chiefRequest=()=>request(buildApp()).post('/goalfix/inspect').set('Authorization',BEARER)
+    .send({...validPayload(),projectSlug:'chief-ai-machine',manifestPath:'caller-controlled-do-not-read',incidentObservations:[{result:'PASS'}]});
+  it('reads one fixed manifest at the exact resolved head and returns only a nonauthorizing preview',async()=>{
+    founderSession();chiefRegistry();
+    providerMock.readFile.mockResolvedValueOnce(JSON.stringify(chiefManifest()));
+    const response=await chiefRequest();
+    expect(response.status).toBe(200);
+    expect(providerMock.readFile).toHaveBeenCalledExactlyOnceWith('chief-ai-machine',SHA,'.control-room/incident-triage.v2.json');
+    expect(response.headers['cache-control']).toBe('no-store');
+    const triage=response.body.incidentTriage;
+    expect(triage).toMatchObject({status:'preview',schemaVersion:'fcr.incident-triage/v2',product:'chief',headSha:SHA,
+      manifestSourceVerified:false,executionAllowed:false,mutationAuthorized:false,retryAuthorized:false,killSwitchAuthorized:false,founderApprovalGranted:false});
+    expect(triage.checks).toHaveLength(3);
+    expect(triage.checks.every((row:{lastResult:string})=>row.lastResult==='UNKNOWN')).toBe(true);
+    expect(triage.checks).toEqual(expect.arrayContaining([
+      expect.objectContaining({checkId:'chief.auth.integrity',declaredFailAction:'kill-switch',lastResult:'UNKNOWN'}),
+      expect.objectContaining({checkId:'chief.signal.loop',declaredFailAction:'auto-retry',blockedBy:['chief.auth.integrity']}),
+    ]));
+    expect(JSON.stringify(response.body)).not.toContain('caller-controlled-do-not-read');
+    expect(auditInsertMock.mock.calls[0]?.[0].metadata.incident_triage_status).toBe('preview');
+    expect(JSON.stringify(auditInsertMock.mock.calls[0]?.[0])).not.toContain('Authentication boundary');
+  });
+  it('does not probe unsupported or mismatched registered products',async()=>{
+    founderSession();
+    const unsupported=await request(buildApp()).post('/goalfix/inspect').set('Authorization',BEARER).send(validPayload());
+    expect(unsupported.status).toBe(200);
+    expect(unsupported.body.incidentTriage).toMatchObject({status:'not_registered',manifestSourceVerified:false});
+    expect(providerMock.readFile).not.toHaveBeenCalled();
+    providerForProjectMock.mockClear();
+    chiefRegistry('jussray/unrelated-fixture');
+    const mismatch=await chiefRequest();
+    expect(mismatch.status).toBe(409);
+    expect(mismatch.body.code).toBe('GOALFIX_TRIAGE_PROJECT_MISMATCH');
+    expect(providerForProjectMock).not.toHaveBeenCalled();
+    expect(providerMock.readFile).not.toHaveBeenCalled();
+  });
+  it('shows unknown for missing/denied, malformed, oversized, or unverified manifest reads without exposing data',async()=>{
+    founderSession();chiefRegistry();
+    providerMock.readFile.mockRejectedValueOnce(Object.assign(new Error('SYNTHETIC_PRIVATE_PROVIDER_ERROR'),{status:404}));
+    const missing=await chiefRequest();
+    expect(missing.status).toBe(200);
+    expect(missing.body.incidentTriage).toMatchObject({status:'not_found_or_denied',manifestSourceVerified:false,executionAllowed:false});
+    expect(JSON.stringify(missing.body)).not.toContain('SYNTHETIC_PRIVATE_PROVIDER_ERROR');
+    for(const raw of ['SYNTHETIC_PRIVATE_INVALID',JSON.stringify({...chiefManifest(),lastResult:'PASS'}),'x'.repeat(65537)]){
+      providerMock.readFile.mockResolvedValueOnce(raw);
+      const invalid=await chiefRequest();
+      expect(invalid.status).toBe(200);
+      expect(invalid.body.incidentTriage).toMatchObject({status:'invalid_manifest',manifestSourceVerified:false,killSwitchAuthorized:false});
+      expect(invalid.body.incidentTriage.checks).toBeUndefined();
+      expect(JSON.stringify(invalid.body)).not.toContain('SYNTHETIC_PRIVATE_INVALID');
+    }
+    const getter=vi.fn(()=>providerMock.readFile);
+    providerForProjectMock.mockReturnValueOnce(Object.defineProperty({getRef:providerMock.getRef,listVerificationSignals:providerMock.listVerificationSignals},'readFile',{get:getter}));
+    const unavailable=await chiefRequest();
+    expect(unavailable.status).toBe(200);
+    expect(unavailable.body.incidentTriage.status).toBe('read_unavailable');
+    expect(getter).not.toHaveBeenCalled();
+  });
+  it('withholds the triage preview when the existing completion audit fails',async()=>{
+    founderSession();chiefRegistry();
+    providerMock.readFile.mockResolvedValueOnce(JSON.stringify(chiefManifest()));
+    auditInsertMock.mockResolvedValueOnce({error:{message:'audit unavailable'}});
+    const response=await chiefRequest();
+    expect(response.status).toBe(500);
+    expect(response.body.code).toBe('AUDIT_PERSISTENCE_FAILED');
+    expect(response.body.incidentTriage).toBeUndefined();
+  });
 });
