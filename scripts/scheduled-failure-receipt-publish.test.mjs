@@ -147,9 +147,11 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
       'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 7a1b2c3d4e5f6789-ORD',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL',
     ]);
-    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|7a1b2c3d4e5f6789/);
+    assert.match(result.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 7a1b2c3d4e5f6789-ORD/);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
     const diagnostic=join(temp,'scheduled-failure-ingress-observation.json');
     assert.equal(existsSync(diagnostic),true);
     assert.deepEqual(JSON.parse(readFileSync(diagnostic,'utf8')),
@@ -212,9 +214,11 @@ test('403 CLI emits fixed observations without converting denial to success', as
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
       'SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 9f8e7d6c5b4a3210-ORD',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL',
     ]);
-    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|9f8e7d6c5b4a3210/);
+    assert.match(result.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 9f8e7d6c5b4a3210-ORD/);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
     const diagnostic=join(temp,'scheduled-failure-ingress-observation.json');
     assert.deepEqual(JSON.parse(readFileSync(diagnostic,'utf8')),
       {schema:'fcr/scheduled-failure-ingress-observation@v1',cfRay:'9f8e7d6c5b4a3210-ORD',httpStatus:403});
@@ -236,7 +240,7 @@ test('CF-Ray diagnostics reject unsafe header values', async () => {
 });
 
 
-test('runner-local capture never overwrites an existing observation and never spills to public logs',async()=>{
+test('sanitized CF-Ray IDs are logged while runner-local capture stays bounded',async()=>{
  const {spawnSync}=await import('node:child_process');
  const {mkdtempSync,rmSync,writeFileSync,existsSync}=await import('node:fs');
  const {tmpdir}=await import('node:os');
@@ -262,14 +266,16 @@ test('runner-local capture never overwrites an existing observation and never sp
   assert.equal(existsSync(diagnostic),false);
   const absent=launch('7a1b2c3d4e5f6789-ORD',undefined);
   assert.equal(absent.status,1);
+  assert.match(absent.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 7a1b2c3d4e5f6789-ORD/);
   assert.match(absent.stderr,/SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_NOT_RETAINED/);
-  assert.doesNotMatch(absent.stderr,/7a1b2c3d4e5f6789|fixture-oidc-token|private-fixture-body|fixture-request-token/);
+  assert.doesNotMatch(absent.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
   assert.equal(existsSync(diagnostic),false);
   writeFileSync(diagnostic,'prior-run-local-fixture');
   const occupied=launch('7a1b2c3d4e5f6789-ORD',temp);
   assert.equal(occupied.status,1);
+  assert.match(occupied.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 7a1b2c3d4e5f6789-ORD/);
   assert.match(occupied.stderr,/SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_NOT_RETAINED/);
-  assert.doesNotMatch(occupied.stderr,/7a1b2c3d4e5f6789|fixture-oidc-token|private-fixture-body|fixture-request-token/);
+  assert.doesNotMatch(occupied.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
   assert.equal(readFileSync(diagnostic,'utf8'),'prior-run-local-fixture');
  } finally { rmSync(temp,{recursive:true,force:true}); }
 });
