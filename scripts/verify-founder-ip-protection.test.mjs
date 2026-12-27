@@ -61,3 +61,42 @@ test('owner-supplied review still cannot assert title, copyrightability or publi
 test('restricted records are not inspected beyond repository name',()=>{const restricted={repo:'jussray/JBH-PRIVATE'};Object.defineProperty(restricted,'exactMain',{get(){throw Error('private field accessed')}});const r=audit(restricted).records[0];assert.equal(r.state,'restricted_metadata_only');assertNoAuthority(r);});
 test('noncanonical, duplicate, stale or incomplete reviewed metadata stays blocked',()=>{assert.equal(audit(rightsRecord({exactMain:'a'.repeat(39)+'\n'})).records[0].state,'unverified');assert.equal(audit(rightsRecord({treeComplete:false})).records[0].state,'unverified');assert.equal(audit(rightsRecord({reviewState:'pending'})).records[0].state,'unverified');assert.equal(audit(rightsRecord(),rightsRecord({repo:'JUSSRAY/EXAMPLE-PRODUCT'})).state,'invalid_metadata');assert.equal(audit(rightsRecord({repo:'other/example'})).state,'invalid_metadata');assert.equal(reconcileRightsMetadata({schema:'wrong',records:[]}).state,'invalid_metadata');});
 test('invalid package evidence is flagged rather than trusted or echoed',()=>{const record=rightsRecord({packageMetadata:[{path:'../package.json',sha:'c'.repeat(40),verified:true,license:'synthetic-notice-detail',private:true}]});const result=audit(record);assert.ok(result.records[0].reasons.includes('package_metadata_invalid'));assert.ok(!JSON.stringify(result).includes('synthetic-notice-detail'));assertNoAuthority(result);});
+
+
+test('explicit private output file is bounded and refuses overwrite or symlink', async () => {
+  const { mkdtemp, readFile, stat, symlink } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { writeExclusivePrivateJson } = await import('./private-cli-receipt.mjs');
+  const dir = await mkdtemp(join(tmpdir(),'fcr-receipt-test-'));
+  const file=join(dir,'review.json'), alias=join(dir,'alias.json');
+  writeExclusivePrivateJson(file,{state:'audit_only'});
+  const first=await readFile(file,'utf8');
+  assert.equal((await stat(file)).mode & 0o777,0o600);
+  assert.deepEqual(JSON.parse(first),{state:'audit_only'});
+  assert.throws(()=>writeExclusivePrivateJson(file,{state:'replaced'}));
+  await symlink(file,alias);
+  assert.throws(()=>writeExclusivePrivateJson(alias,{state:'replaced'}));
+  assert.throws(()=>writeExclusivePrivateJson(join(dir,'large.json'),{data:'long'},1));
+  assert.equal(await readFile(file,'utf8'),first);
+});
+
+test('rights metadata CLI emits fixed status only and requires distinct output', async () => {
+  const { mkdtemp, writeFile, readFile } = await import('node:fs/promises');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const dir=await mkdtemp(join(tmpdir(),'fcr-rights-cli-test-'));
+  const input=join(dir,'input.json'), output=join(dir,'output.json');
+  await writeFile(input,JSON.stringify({schema:'juss/rights-metadata-review@1',records:[]}),{mode:0o600});
+  const args=['scripts/verify-founder-ip-protection.mjs','--rights-evidence',input];
+  assert.notEqual(spawnSync(process.execPath,args,{encoding:'utf8'}).status,0);
+  const good=spawnSync(process.execPath,[...args,'--output',output],{encoding:'utf8'});
+  assert.equal(good.status,0);
+  assert.equal(good.stdout.trim(),'RIGHTS_METADATA_RECEIPT_WRITTEN');
+  assert.equal(good.stderr,'');
+  const receipt=await readFile(output,'utf8');
+  assert.equal(JSON.parse(receipt).state,'audit_only');
+  assert.notEqual(spawnSync(process.execPath,[...args,'--output',output],{encoding:'utf8'}).status,0);
+  assert.equal(await readFile(output,'utf8'),receipt);
+});

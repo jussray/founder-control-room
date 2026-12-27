@@ -1,12 +1,14 @@
 # Public-domain readback, not a release gate
 
-Run the Node diagnostic from the existing repository:
+Run the Node diagnostic from the existing repository. Set `PRIVATE_DIR="$HOME/.juss-private"` to an existing owner-only 0700 directory outside the Git checkout.
 
-`node scripts/cloudflare-public-domain-audit.mjs`
+`node scripts/cloudflare-public-domain-audit.mjs --output "$PRIVATE_DIR/private-domain-receipt.json"`
 
 Use a sanitized, separately collected provider inventory if available:
 
-`node scripts/cloudflare-public-domain-audit.mjs --inventory /path/to/owner-only-observation.json https://olympus.foundercontrolroom.org/`
+`node scripts/cloudflare-public-domain-audit.mjs --output "$PRIVATE_DIR/private-domain-receipt.json" --inventory "$PRIVATE_DIR/owner-only-observation.json" https://olympus.foundercontrolroom.org/`
+
+Choose a new output file for every run; the CLI refuses overwrites and emits only a fixed status code on stdout. The resulting JSON is private (0600); its parent must be owner-only (0700). Do not commit or publish the result.
 
 The explicit hostname list contains only designated public doors. It is not a
 publication list. Canonical comparisons are distinct from proposed aliases.
