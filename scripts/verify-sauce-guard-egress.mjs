@@ -57,14 +57,14 @@ function loggerTarget(expr, filename) {
   }
   if (name === 'log' && owner.kind === ts.SyntaxKind.ThisKeyword
     && filename.startsWith('src/controllers/')) {
-    return { fixedEventAllowed: true, controllerLevel: true };
+    return { fixedEventAllowed: true, controllerLevel: true, name };
   }
   if (ts.isIdentifier(owner)) {
     if (owner.text === 'console' && CONSOLE_OUTPUT_METHODS.has(name)) {
-      return { fixedEventAllowed: SAFE_EVENT_METHODS.has(name) };
+      return { fixedEventAllowed: SAFE_EVENT_METHODS.has(name), name, ownerName: owner.text };
     }
     if ((owner.text === 'logger' || owner.text === 'log') && SAFE_EVENT_METHODS.has(name)) {
-      return { fixedEventAllowed: true };
+      return { fixedEventAllowed: true, name, ownerName: owner.text };
     }
   }
   if (name === 'write'
@@ -75,6 +75,27 @@ function loggerTarget(expr, filename) {
     return { fixedEventAllowed: true };
   }
   return null;
+}
+
+// One exact diagnostic allowance: the scheduled-receipt publisher may log the
+// pattern-validated Cloudflare ray id (a correlation id, never a token or body)
+// as SCHEDULED_FAILURE_RECEIPT_CF_RAY=<id>. Only this file, this sink, this
+// prefix, and this exact property expression are allowed; every other dynamic
+// log argument remains blocked.
+function isExactCfRayDiagnostic(filename, target, node) {
+  if (filename !== 'scripts/scheduled-failure-receipt-publish.mjs') return false;
+  if (target.ownerName !== 'console' || target.name !== 'error') return false;
+  if (node.arguments.length !== 1) return false;
+  const arg = node.arguments[0];
+  if (!ts.isTemplateExpression(arg)) return false;
+  if (arg.head.text !== 'SCHEDULED_FAILURE_RECEIPT_CF_RAY=') return false;
+  if (arg.templateSpans.length !== 1) return false;
+  const [span] = arg.templateSpans;
+  if (span.literal.text !== '') return false;
+  const expr = span.expression;
+  return ts.isPropertyAccessExpression(expr)
+    && ts.isIdentifier(expr.expression) && expr.expression.text === 'failure'
+    && expr.name.text === 'cfRay';
 }
 
 function inspectSource(filename, text, added) {
@@ -93,11 +114,12 @@ function inspectSource(filename, text, added) {
         const arg = target.controllerLevel ? event : level;
         const fixedLevel = !target.controllerLevel
           || (level && ts.isStringLiteralLike(level) && ['info', 'warn', 'error'].includes(level.text));
-        const safe = target.fixedEventAllowed
+        const safe = (target.fixedEventAllowed
           && fixedLevel
           && node.arguments.length === (target.controllerLevel ? 2 : 1)
           && (ts.isStringLiteral(arg) || ts.isNoSubstitutionTemplateLiteral(arg))
-          && EVENT.test(arg.text);
+          && EVENT.test(arg.text))
+          || isExactCfRayDiagnostic(filename, target, node);
         if (!safe) findings.push({ path: filename, line: from, reason: 'SAUCE_GUARD_DYNAMIC_LOG' });
       }
     }

@@ -115,6 +115,10 @@ function logPublishFailure(failure) {
         case 503: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503'); break;
         default: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_OTHER');
       }
+      // Diagnostic only: the validated cf-ray id, never the token or response body.
+      if (typeof failure.cfRay === 'string' && /^[A-Za-z0-9-]{1,128}$/.test(failure.cfRay)) {
+        console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);
+      }
       break;
     default: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_UNCLASSIFIED');
   }
