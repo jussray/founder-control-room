@@ -202,8 +202,8 @@ test('403 CLI emits fixed observations without converting denial to success', as
     assert.deepEqual(result.stderr.trim().split(/\r?\n/),[
       'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
-      'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
       'SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 9f8e7d6c5b4a3210-ORD',
+      'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
       'SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED',
     ]);
   } finally {
