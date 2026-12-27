@@ -1020,3 +1020,7 @@ The exact commit-diff ledger separates native authenticated observations from ow
 ## December 27, 2026 — Bip adapter exact-source refresh
 
 The scheduled Portfolio Project Adapter Freshness run 52118351019 found exactly one drifted required Bip contract blob: `docs/COMPANION_NAME_CANON.md`. The source-only adapter refresh selects the independently observed main `183d6603c6f59e1f42885cc35c88a08ae0b73bc3` and canon blob `72452ab9634cb84d4ea4d809b4a22342901bd864`; all six other audited contract blobs match. The refreshed preview honors Jah and the distinct visible Se’kret continuity identity, preserves legacy internal identifiers, and leaves execution denied. Focused local reproduction and candidate checks are source proof, not independent approval, hosted runtime, or a production release. Any later mismatched contract blob still requires reviewed reconciliation.
+
+## GitHub App permission-scope evidence — December 27 source candidate
+
+Focused regression tests reproduce scope cache collisions, inadequate or broader grants, and stale cached-token reuse after installation suspension or permission narrowing, then verify the candidate contract using synthetic credentials and mocked provider responses. No real installation grant, credential rotation, token revocation, provider call, hosted release approval or production authorization is demonstrated by a source pass. Existing callers are unchanged until separately reviewed scope selection is integrated.

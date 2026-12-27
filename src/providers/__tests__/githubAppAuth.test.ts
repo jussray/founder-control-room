@@ -173,6 +173,111 @@ describe("GitHub App authentication", () => {
   });
 });
 
+describe("GitHub App explicit permission-scoped tokens", () => {
+  beforeEach(() => vi.resetAllMocks());
+
+  function activeInstallation(appId: number) {
+    const item = installation(appId);
+    return { data: { ...item.data, suspended_at: null } };
+  }
+
+  function grant(token: string, permissions: Record<string, string>) {
+    return { data: { token, expires_at: "2099-01-01T00:00:00Z", permissions } };
+  }
+
+  it("never aliases legacy, read and write permission scopes and reuses canonical order", async () => {
+    const app = "910010";
+    const key = generatePrivatePem();
+    const repo = "jussray/chief-ai-machine";
+    mockGetRepoInstallation.mockResolvedValue(activeInstallation(Number(app)));
+    mockCreateInstallationAccessToken.mockResolvedValueOnce(grant("legacy", { checks: "write", contents: "read" }))
+      .mockResolvedValueOnce(grant("read", { metadata: "read", checks: "read", contents: "read" }))
+      .mockResolvedValueOnce(grant("write", { checks: "write" }));
+    await expect(getGitHubInstallationToken(app, key, repo)).resolves.toBe("legacy");
+    await expect(getGitHubInstallationToken(app, key, repo, { contents: "read", checks: "read" })).resolves.toBe("read");
+    await expect(getGitHubInstallationToken(app, key, repo, { checks: "read", contents: "read" })).resolves.toBe("read");
+    await expect(getGitHubInstallationToken(app, key, repo, { checks: "write" })).resolves.toBe("write");
+    expect(mockCreateInstallationAccessToken.mock.calls.map(([request]) => request)).toEqual([
+      { installation_id: 321, repositories: ["chief-ai-machine"] },
+      { installation_id: 321, repositories: ["chief-ai-machine"], permissions: { checks: "read", contents: "read" } },
+      { installation_id: 321, repositories: ["chief-ai-machine"], permissions: { checks: "write" } },
+    ]);
+  });
+
+  it("rejects missing and broader returned token grants without caching a credential", async () => {
+    const app = "910011", key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    mockGetRepoInstallation.mockResolvedValue(activeInstallation(Number(app)));
+    mockCreateInstallationAccessToken
+      .mockResolvedValueOnce(grant("missing", { metadata: "read" }))
+      .mockResolvedValueOnce(grant("too-broad", { checks: "write" }))
+      .mockResolvedValueOnce(grant("extra", { checks: "read", contents: "read" }))
+      .mockResolvedValueOnce(grant("proper", { checks: "read", metadata: "read" }));
+    for (let attempt = 0; attempt < 3; attempt++) {
+      await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).rejects.toThrow(/permission scope/);
+    }
+    await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).resolves.toBe("proper");
+    expect(mockCreateInstallationAccessToken).toHaveBeenCalledTimes(4);
+  });
+
+  it("refuses a scope not granted by the installation before minting", async () => {
+    const app = "910012", key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    mockGetRepoInstallation.mockResolvedValue(activeInstallation(Number(app)));
+    mockCreateInstallationAccessToken.mockResolvedValue(grant("should-not-mint", { contents: "write" }));
+    await expect(getGitHubInstallationToken(app, key, repo, { contents: "write" })).rejects.toThrow(/installation permission/);
+    expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("refuses unknown or suspended installation status before scoped minting", async () => {
+    const app = "910013", key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    mockGetRepoInstallation
+      .mockResolvedValueOnce(installation(Number(app)))
+      .mockResolvedValueOnce({ data: { ...activeInstallation(Number(app)).data, suspended_at: "2026-12-27T00:00:00Z" } });
+    mockCreateInstallationAccessToken.mockResolvedValue(grant("should-not-mint", { checks: "read" }));
+    for (let attempt = 0; attempt < 2; attempt++) {
+      await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).rejects.toThrow(/active installation state/);
+    }
+    expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("fails closed for explicitly empty or malformed scope before any provider lookup", async () => {
+    const app = "910014", key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    mockGetRepoInstallation.mockResolvedValue(activeInstallation(Number(app)));
+    mockCreateInstallationAccessToken.mockResolvedValue(grant("should-not-mint", { checks: "read" }));
+    const bad = [{}, { checks: "admin" }, Object.fromEntries([["__proto__", "read"]]), { " checks": "read" }];
+    for (const permissions of bad) {
+      await expect(getGitHubInstallationToken(app, key, repo, permissions as Record<string, "read" | "write">)).rejects.toThrow(/permission declaration/);
+    }
+    expect(mockGetRepoInstallation).not.toHaveBeenCalled();
+    expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
+  });
+});
+
+  it("revalidates cached scoped tokens against current installation state and permissions", async () => {
+    const suspendedApp = "910015", narrowedApp = "910016";
+    const key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    mockGetRepoInstallation
+      .mockResolvedValueOnce(activeInstallation(Number(suspendedApp)))
+      .mockResolvedValueOnce({ data: { ...activeInstallation(Number(suspendedApp)).data, suspended_at: "2026-12-27T00:00:00Z" } })
+      .mockResolvedValueOnce(activeInstallation(Number(narrowedApp)))
+      .mockResolvedValueOnce({ data: { ...activeInstallation(Number(narrowedApp)).data, permissions: { contents: "read" } } });
+    mockCreateInstallationAccessToken
+      .mockResolvedValueOnce(grant("cached-before-suspension", { checks: "read" }))
+      .mockResolvedValueOnce(grant("cached-before-permission-change", { checks: "read" }));
+
+    await expect(getGitHubInstallationToken(suspendedApp, key, repo, { checks: "read" }))
+      .resolves.toBe("cached-before-suspension");
+    await expect(getGitHubInstallationToken(suspendedApp, key, repo, { checks: "read" }))
+      .rejects.toThrow(/active installation state/);
+
+    await expect(getGitHubInstallationToken(narrowedApp, key, repo, { checks: "read" }))
+      .resolves.toBe("cached-before-permission-change");
+    await expect(getGitHubInstallationToken(narrowedApp, key, repo, { checks: "read" }))
+      .rejects.toThrow(/installation permission/);
+
+    expect(mockGetRepoInstallation).toHaveBeenCalledTimes(4);
+    expect(mockCreateInstallationAccessToken).toHaveBeenCalledTimes(2);
+  });
+
 describe("shared GitHub App wrapper transports", () => {
   it("signs the same payload with the same key across all bounded wrappers", () => {
     const pem = generatePrivatePem();
