@@ -52,6 +52,31 @@ describe('dispatchOperatorRelay', () => {
     expect(readEffectiveDesiredState).toHaveBeenCalledTimes(5);
     expect(readEffectiveDesiredState).toHaveBeenLastCalledWith('fcr-privileged-execution-master');
   });
+  it('keeps concurrent decisions independent and never caches an allow result', async () => {
+    const now = Date.parse('2026-09-16T06:31:00.000Z');
+    const adapter = vi.fn(async () => { throw new Error('provider reached'); });
+    const adapters = { perplexity: adapter };
+    let release!: (state: 'off') => void;
+    const delayedDenial = new Promise<'off'>((resolve) => { release = resolve; });
+    readEffectiveDesiredState.mockImplementationOnce(() => delayedDenial)
+      .mockResolvedValueOnce('on');
+    const first = dispatchOperatorRelay(request(), adapters, now);
+    const firstCheck = expect(first).rejects.toMatchObject({ code: 'relay_switch_off', externalProviderCall: false });
+    const second = dispatchOperatorRelay(request(), adapters, now);
+    try {
+      await expect(second).rejects.toThrow('provider reached');
+      expect(readEffectiveDesiredState).toHaveBeenCalledTimes(2);
+      expect(adapter).toHaveBeenCalledTimes(1);
+    } finally {
+      release('off');
+      await firstCheck;
+    }
+    readEffectiveDesiredState.mockRejectedValueOnce(new Error('authority unavailable'));
+    await expect(dispatchOperatorRelay(request(), adapters, now)).rejects.toMatchObject({ code: 'relay_switch_unavailable', externalProviderCall: false });
+    expect(readEffectiveDesiredState).toHaveBeenCalledTimes(3);
+    expect(adapter).toHaveBeenCalledTimes(1);
+  });
+
   it('dispatches only to the explicitly requested adapter and validates its response', async () => {
     const req = request();
     let perplexityCalls = 0;
