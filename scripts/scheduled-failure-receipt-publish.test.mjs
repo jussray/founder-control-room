@@ -145,7 +145,9 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
       'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY=7a1b2c3d4e5f6789-ORD',
     ]);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
   } finally {
     rmSync(temp,{recursive:true,force:true});
   }
@@ -203,7 +205,9 @@ test('403 CLI emits fixed observations without converting denial to success', as
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
       'SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY=9f8e7d6c5b4a3210-ORD',
     ]);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
   } finally {
     rmSync(temp,{recursive:true,force:true});
   }

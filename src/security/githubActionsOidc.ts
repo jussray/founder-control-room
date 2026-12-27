@@ -16,10 +16,11 @@ export interface GitHubActionsOidcExpectation {
   sha?: string;
   eventName?: string;
   workflowRef?: string;
+  subject?: string | readonly string[];
 }
 export interface GitHubActionsOidcClaims {
   iss?: unknown; aud?: unknown; exp?: unknown; iat?: unknown; nbf?: unknown; jti?: unknown;
-  repository?: unknown; ref?: unknown; sha?: unknown; event_name?: unknown; workflow_ref?: unknown;
+  sub?: unknown; repository?: unknown; ref?: unknown; sha?: unknown; event_name?: unknown; workflow_ref?: unknown;
 }
 function base64UrlJson(segment: string): Record<string, unknown> {
   try {
@@ -69,6 +70,10 @@ export async function verifyGitHubActionsOidcToken(
   if (expectation.sha && claims.sha !== expectation.sha) throw new Error('github_oidc_sha_invalid');
   if (expectation.eventName && claims.event_name !== expectation.eventName) throw new Error('github_oidc_event_invalid');
   if (expectation.workflowRef && claims.workflow_ref !== expectation.workflowRef) throw new Error('github_oidc_workflow_invalid');
+  if (expectation.subject) {
+    const subjects = typeof expectation.subject === 'string' ? [expectation.subject] : expectation.subject;
+    if (typeof claims.sub !== 'string' || !subjects.includes(claims.sub)) throw new Error('github_oidc_subject_invalid');
+  }
   if (typeof claims.jti !== 'string' || !claims.jti) throw new Error('github_oidc_jti_missing');
   return claims;
 }
