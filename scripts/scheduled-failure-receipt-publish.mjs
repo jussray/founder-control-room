@@ -18,6 +18,10 @@ const HTTP_403_OBSERVATION = Object.freeze({
   ambiguous: 'CONFLICTING_HEADERS_OBSERVED',
   unattributed: 'NO_RECOGNIZED_HEADERS',
 });
+function safeCfRay(response) {
+  const value = response?.headers?.get?.('cf-ray');
+  return typeof value === 'string' && /^[A-Za-z0-9-]{1,128}$/.test(value) ? value : undefined;
+}
 function observeForbiddenResponse(response) {
   if (response?.status !== 403) return undefined;
   const header = (name) => response.headers?.get?.(name);
@@ -30,12 +34,13 @@ function observeForbiddenResponse(response) {
   return HTTP_403_OBSERVATION.unattributed;
 }
 class PublisherFailure extends Error {
-  constructor(message, stage, httpStatus, forbiddenObservation) {
+  constructor(message, stage, httpStatus, forbiddenObservation, cfRay) {
     super(message);
     this.stage = stage;
     if (Number.isInteger(httpStatus) && httpStatus >= 300 && httpStatus <= 599) {
       this.httpStatus = httpStatus;
     }
+    if (typeof cfRay === 'string' && /^[A-Za-z0-9-]{1,128}$/.test(cfRay)) this.cfRay = cfRay;
     if (httpStatus === 403 && Object.values(HTTP_403_OBSERVATION).includes(forbiddenObservation)) {
       this.forbiddenObservation = forbiddenObservation;
     }
@@ -71,7 +76,7 @@ export async function publishScheduledFailureReceipt({eventRun,classification,cl
   if(!envelope)return {persisted:false,reason:'non_persistable_disposition'};
   const token=await requestGitHubOidcToken({requestUrl,requestToken,fetchImpl});
   const response=await requestAtStage(fetchImpl,SCHEDULED_FAILURE_INGEST_URL,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json','user-agent':'fcr-scheduled-failure-classification'},body:JSON.stringify(envelope),redirect:'error',signal:AbortSignal.timeout(15000)},FAILURE_STAGE.ingressTransport);
-  if(!response.ok)throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressResponse,response.status,observeForbiddenResponse(response));
+  if(!response.ok)throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressResponse,response.status,observeForbiddenResponse(response),safeCfRay(response));
   const body=await response.json().catch(()=>null);if(body?.accepted!==true||body.contract!==SCHEDULED_FAILURE_RECEIPT_CONTRACT||body.mutationAuthorized!==false||body.mergeAuthorized!==false||body.deployAuthorized!==false||!((response.status===201&&body.storage==='stored'&&body.duplicate===false)||(response.status===200&&body.storage==='duplicate'&&body.duplicate===true)))throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressReceipt);
   return {persisted:true,duplicate:body.duplicate===true,storage:body.storage??null};
 }
