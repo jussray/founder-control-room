@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { reserveExclusivePrivateJson } from './private-cli-receipt.mjs';
 
 // Diagnostic only. This module is not imported by the release or migration gates.
 // These are exact immutable identity pins observed through GitHub; they do not
@@ -254,25 +255,41 @@ export function observeRetrospectiveRecoveryArtifact(bytes) {
 }
 
 async function main() {
-  if (process.argv.length !== 3 || process.argv[2] !== '--stdin') {
-    console.log(JSON.stringify(observeRetrospectiveRecoveryArtifact(null)));
+  if (process.argv.length !== 5 || process.argv[2] !== '--stdin' ||
+      process.argv[3] !== '--output' || !process.argv[4]) {
+    console.error('RETROSPECTIVE_OBSERVATION_OUTPUT_REQUIRED');
     process.exitCode = 2;
     return;
   }
-  let length = 0;
-  const chunks = [];
-  for await (const chunk of process.stdin) {
-    length += chunk.byteLength;
-    if (length > MAX_ARCHIVE_BYTES) {
-      const observation = result('artifact_unavailable', { artifactDigestVerified: false, reason: 'archive_size_limit' });
-      console.log(JSON.stringify(observation));
-      process.exitCode = 2;
-      return;
+  let output;
+  try {
+    output = reserveExclusivePrivateJson(process.argv[4], MAX_EXPANDED_BYTES);
+    let length = 0;
+    const chunks = [];
+    let observation;
+    for await (const chunk of process.stdin) {
+      length += chunk.byteLength;
+      if (length > MAX_ARCHIVE_BYTES) {
+        observation = result('artifact_unavailable', { artifactDigestVerified: false, reason: 'archive_size_limit' });
+        break;
+      }
+      chunks.push(chunk);
     }
-    chunks.push(chunk);
+    observation ??= observeRetrospectiveRecoveryArtifact(Buffer.concat(chunks));
+    output.write(observation);
+    output.close();
+    console.log('RETROSPECTIVE_OBSERVATION_RECEIPT_WRITTEN');
+    if (observation.state !== 'artifact_identity_observed') process.exitCode = 2;
+  } catch {
+    // An incomplete private result file is not a valid observation. Preserve
+    // it, fail closed and require a different selected path for retry.
+    console.error('RETROSPECTIVE_OBSERVATION_UNAVAILABLE');
+    process.exitCode = 2;
+  } finally {
+    try { output?.close(); } catch {
+      console.error('RETROSPECTIVE_OBSERVATION_UNAVAILABLE');
+      process.exitCode = 2;
+    }
   }
-  const observation = observeRetrospectiveRecoveryArtifact(Buffer.concat(chunks));
-  console.log(JSON.stringify(observation));
-  if (observation.state !== 'artifact_identity_observed') process.exitCode = 2;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) await main();
