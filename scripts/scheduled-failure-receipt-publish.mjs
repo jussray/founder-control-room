@@ -1,4 +1,5 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {isAbsolute,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 export const SCHEDULED_FAILURE_RECEIPT_CONTRACT='fcr/scheduled-failure-receipt@v2';
 export const SCHEDULED_FAILURE_INGEST_URL='https://api.foundercontrolroom.org/ingest/scheduled-failure-receipts';
@@ -18,9 +19,30 @@ const HTTP_403_OBSERVATION = Object.freeze({
   ambiguous: 'CONFLICTING_HEADERS_OBSERVED',
   unattributed: 'NO_RECOGNIZED_HEADERS',
 });
+function isCfRay(value) {
+  return typeof value === 'string' && /^[0-9a-fA-F]{16}(?:-[A-Z]{3})?$/.test(value);
+}
 function safeCfRay(response) {
   const value = response?.headers?.get?.('cf-ray');
-  return typeof value === 'string' && /^[A-Za-z0-9-]{1,128}$/.test(value) ? value : undefined;
+  return isCfRay(value) ? value : undefined;
+}
+// Runner-local only: neither a public log nor an uploaded artifact. Capture is
+// observation-only and cannot survive the job without a separately approved
+// private sink. Never include the response body, URL, request or token.
+function retainIngressObservation(failure) {
+  if (!isCfRay(failure.cfRay) || !Number.isInteger(failure.httpStatus)
+    || failure.httpStatus < 300 || failure.httpStatus > 599) return false;
+  const runnerTemp = process.env.RUNNER_TEMP;
+  if (!runnerTemp || !isAbsolute(runnerTemp)) return false;
+  try {
+    writeFileSync(join(runnerTemp, 'scheduled-failure-ingress-observation.json'),
+      JSON.stringify({schema:'fcr/scheduled-failure-ingress-observation@v1',
+        cfRay:failure.cfRay,httpStatus:failure.httpStatus})+'\n',
+      {encoding:'utf8',mode:0o600,flag:'wx'});
+    return true;
+  } catch {
+    return false;
+  }
 }
 function observeForbiddenResponse(response) {
   if (response?.status !== 403) return undefined;
@@ -40,7 +62,7 @@ class PublisherFailure extends Error {
     if (Number.isInteger(httpStatus) && httpStatus >= 300 && httpStatus <= 599) {
       this.httpStatus = httpStatus;
     }
-    if (typeof cfRay === 'string' && /^[A-Za-z0-9-]{1,128}$/.test(cfRay)) this.cfRay = cfRay;
+    if (isCfRay(cfRay)) this.cfRay = cfRay;
     if (httpStatus === 403 && Object.values(HTTP_403_OBSERVATION).includes(forbiddenObservation)) {
       this.forbiddenObservation = forbiddenObservation;
     }
@@ -115,9 +137,12 @@ function logPublishFailure(failure) {
         case 503: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503'); break;
         default: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_OTHER');
       }
-      // Diagnostic only: the validated cf-ray id, never the token or response body.
-      if (typeof failure.cfRay === 'string' && /^[A-Za-z0-9-]{1,128}$/.test(failure.cfRay)) {
-        console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);
+      if (isCfRay(failure.cfRay)) {
+        if (retainIngressObservation(failure)) {
+          console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL');
+        } else {
+          console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_NOT_RETAINED');
+        }
       }
       break;
     default: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_UNCLASSIFIED');
