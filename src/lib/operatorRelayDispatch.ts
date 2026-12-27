@@ -2,6 +2,7 @@ import type { OperatorRelayRequestV1, OperatorRelayResponseV1, RelayOperatorId }
 import { validateOperatorRelayRequest, validateOperatorRelayResponse } from './operatorRelay.js';
 import { createServerMuseRelayAdapter } from './operatorRelayMuseProvider.js';
 import { relayMayDispatch } from './operatorRelayPolicy.js';
+import { readEffectiveDesiredState } from '../switchboard/store.js';
 
 export type OperatorRelayAdapter = (request: OperatorRelayRequestV1) => Promise<OperatorRelayResponseV1>;
 
@@ -54,7 +55,6 @@ export async function dispatchOperatorRelay(
   // No permission cache: each new provider call must observe current authority.
   let switchState: unknown;
   try {
-    const { readEffectiveDesiredState } = await import('../switchboard/store.js');
     switchState = await readEffectiveDesiredState('fcr-privileged-execution-master');
   } catch {
     throw new OperatorRelayDispatchError('relay_switch_unavailable', 'Founder execution authority unavailable');
