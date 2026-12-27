@@ -126,7 +126,7 @@ describe('FCR portfolio incident triage ranking',()=>{
     const chief=target('chief',{'chief.auth.integrity':'FAIL'});
     const prompt=target('promptos',{'promptos.dns.alignment':'FAIL','promptos.cache.fresh':'PASS'});
     const sol=target('sol',{'sol.soulcoat.binding':'PASS','sol.mood.consistency':'DEGRADED'});
-    const rows=[sol,chief,prompt].map(({calls,...t})=>t);
+    const rows=[sol,chief,prompt].map(({raw,projectSlug,headSha,readers})=>({raw,projectSlug,headSha,readers}));
     const r=await evaluatePortfolioIncidentTriage(rows,now);
     expect(r.coverage).toEqual({expectedProducts:3,providedProducts:3,sourceVerifiedProducts:3,missingProducts:[]});
     expect(r.queue[0]).toMatchObject({product:'chief',priority:'P0',checkIds:['chief.auth.integrity'],affectedProducts:['chief'],affectedChecks:['chief.auth.integrity','chief.hallucination.drift','chief.signal.loop']});
