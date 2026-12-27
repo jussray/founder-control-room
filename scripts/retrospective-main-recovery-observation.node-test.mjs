@@ -105,3 +105,35 @@ test('existing production gate and historical extension do not import retrospect
   assert.doesNotMatch(deploy, /retrospective-main-recovery-observation/);
   assert.ok(deploy.indexOf('node scripts/verify-production-migration-ledger.mjs') < deploy.indexOf('- name: Push migrations'));
 });
+
+
+test('CLI requires explicit private new output; no structured stdout; blocked observations remain nonauthorizing', async () => {
+  const { mkdtempSync, mkdirSync, writeFileSync, statSync, symlinkSync, chmodSync } = await import('node:fs');
+  const { tmpdir } = await import('node:os');
+  const { join } = await import('node:path');
+  const { spawnSync } = await import('node:child_process');
+  const dir=mkdtempSync(join(tmpdir(),'fcr-historical-observation-'));
+  const args=['scripts/retrospective-main-recovery-observation.mjs','--stdin'];
+  const out=join(dir,'blocked.json');
+  const existing=join(dir,'existing.json');writeFileSync(existing,'keep',{mode:0o600});
+  const alias=join(dir,'alias.json');symlinkSync(existing,alias);
+  const unsafe=join(dir,'unsafe');mkdirSync(unsafe,{mode:0o755});chmodSync(unsafe,0o755);
+  const none=spawnSync(process.execPath,args,{input:'',encoding:'utf8'});
+  assert.equal(none.status,2);assert.equal(none.stdout,'');
+  for(const path of [existing,alias,join(unsafe,'blocked.json')]) {
+    const blocked=spawnSync(process.execPath,[...args,'--output',path],{input:'',encoding:'utf8'});
+    assert.equal(blocked.status,2);assert.equal(blocked.stdout,'');
+  }
+  assert.equal(readFileSync(existing,'utf8'),'keep');
+  const blocked=spawnSync(process.execPath,[...args,'--output',out],{input:'tampered bytes',encoding:'utf8'});
+  assert.equal(blocked.status,2);
+  assert.equal(blocked.stdout.trim(),'RETROSPECTIVE_OBSERVATION_RECEIPT_WRITTEN');
+  assert.equal(blocked.stderr,'');
+  const receipt=JSON.parse(readFileSync(out,'utf8'));
+  assert.notEqual(receipt.state,'artifact_identity_observed');assert.equal(receipt.artifactDigestVerified,false);
+  noAuthority(receipt);assert.equal(statSync(out).mode & 0o777,0o600);
+  const oversized=join(dir,'oversized.json');
+  const limited=spawnSync(process.execPath,[...args,'--output',oversized],{input:Buffer.alloc(128*1024+1),encoding:'utf8'});
+  assert.equal(limited.status,2);
+  assert.equal(JSON.parse(readFileSync(oversized,'utf8')).reason,'archive_size_limit');
+});

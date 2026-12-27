@@ -6,15 +6,16 @@ This standalone diagnostic is **read-only evidence preparation**, not a change t
 
 Native [run 52042484579](https://github.com/jussray/founder-control-room/actions/runs/52042484579) and [artifact 17948682341](https://github.com/jussray/founder-control-room/actions/runs/52042484579/artifacts/17948682341) reported nine unresolved first-parent successor identities. The original CI and trusted push provenance lists are empty. Their original missing-evidence classification remains `historical_ci_missing`. The previously ratified baseline 772e674f41371bc803fc17c42a2cbe6e25128fb3 is unchanged.
 
-Supply actual native ZIP bytes to the read-only CLI; do not construct a substitute archive:
+Supply actual native ZIP bytes to the read-only CLI; do not construct a substitute archive. Choose an existing owner-only directory (0700) outside the Git checkout and a new output filename for each invocation. Never commit the input archive or the receipt:
 
 ```sh
 set -o pipefail
+PRIVATE_DIR="$HOME/.juss-private"
 gh api repos/jussray/founder-control-room/actions/artifacts/17948682341/zip \
-  | node scripts/retrospective-main-recovery-observation.mjs --stdin
+  | node scripts/retrospective-main-recovery-observation.mjs --stdin --output "$PRIVATE_DIR/retrospective-observation.json"
 ```
 
-The script recomputes SHA-256 on the provided bytes, compares the known native artifact digest, decodes only three size-bounded JSON entries in memory using Python 3, and validates the exact nine ordered artifact commit/tree/parent/path identities. No bytes, digest mismatch, malformed content, or unavailable decoder is a blocked observation, not a pass. The parent tree pins came from separately observed native GitHub commit metadata; the artifact does not independently prove them. Provider freshness, reviewed ancestry, current-head CI, separate authorization, and live runtime remain unverified by this diagnostic.
+The CLI emits only a fixed status code to stdout/stderr. Structured observations are written privately (0600) to the exclusive, bounded output descriptor. Existing or nonprivate output destinations block the diagnostic; an incomplete output is not evidence and is preserved for review. A blocked observation exits nonzero even if its private receipt was written. The script recomputes SHA-256 on the provided bytes, compares the known native artifact digest, decodes only three size-bounded JSON entries in memory using Python 3, and validates the exact nine ordered artifact commit/tree/parent/path identities. No bytes, digest mismatch, malformed content, or unavailable decoder is a blocked observation, not a pass. The parent tree pins came from separately observed native GitHub commit metadata; the artifact does not independently prove them. Provider freshness, reviewed ancestry, current-head CI, separate authorization, and live runtime remain unverified by this diagnostic.
 
 ## Separate recovery decision
 
