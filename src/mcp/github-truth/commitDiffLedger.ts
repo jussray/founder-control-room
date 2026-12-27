@@ -154,7 +154,7 @@ export async function trackCommitDiff(repository: string, exactCommit: string, d
   if(!validScope(finalScope,repository,sha)||finalScope.repositoryId!==scope.repositoryId||finalScope.sourceAuthority!==scope.sourceAuthority||finalScope.defaultBranch!==scope.defaultBranch||fullSha(finalScope.finalHeadSha)!==scope.finalHeadSha)return fail('incomplete_metadata');
   let observedAt:string;
   try{observedAt=deps.now().toISOString();}catch{return fail('incomplete_metadata');}
-  const identity={contract:CONTRACT,repositoryId:scope.repositoryId,sourceAuthority:scope.sourceAuthority,commitSha:sha};
+  const identity: Pick<CommitDiffObservation, 'contract' | 'repositoryId' | 'sourceAuthority' | 'commitSha'>={contract:CONTRACT,repositoryId:scope.repositoryId,sourceAuthority:scope.sourceAuthority,commitSha:sha};
   const metadata={repository,commitSha:sha,parentShas:header.parentShas,authoredAt:header.authoredAt,committedAt:header.committedAt,authorAccount:header.authorAccount,files,counts};
   const evidenceId=digest(identity),metadataDigest=digest(metadata);
   const observation:CommitDiffObservation={...identity,...metadata,observedDefaultBranch:scope.defaultBranch,observedDefaultBranchHead:scope.finalHeadSha,visibility:'owner-private',observedAt,coverage:'complete-exact-commit-file-metadata',deployment:'not-verified-by-this-observation',evidenceId,metadataDigest,reminder:{kind:'source_change_observed',delivery:'not-sent',ownerOnly:true,key:`commit-diff:${evidenceId}`,evidenceUrl:`https://github.com/${repository}/commit/${sha}`}};
