@@ -306,16 +306,28 @@ export function productBuildReceiptHash(receipt: Omit<ProductBuildReceipt, 'rece
   return digest(receiptIdentity(receipt));
 }
 
-export function validateProductBuildReceipt(
+export interface ProductBuildReceiptExpectation {
+  directiveHash: string;
+  idempotencyKey: string;
+  founderDecisionHash: string;
+  proposalId: string;
+  capabilityPlanHash: string;
+  expectedHeadSha: string;
+  productControlRoomId: string;
+  repository: string;
+  changedResource: string;
+}
+
+export function validateProductBuildReceiptExpectation(
   receipt: ProductBuildReceipt,
-  directive: ProductBuildDirective,
+  expected: ProductBuildReceiptExpectation,
 ): string[] {
   const errors: string[] = [];
   if (receipt.contract !== PRODUCT_BUILD_RECEIPT_CONTRACT) errors.push('product build receipt contract is unsupported');
-  if (receipt.directiveHash !== directive.directiveHash) errors.push('product build receipt is not bound to the exact directive');
-  if (receipt.idempotencyKeyHash !== productBuildIdempotencyKeyHash(directive.idempotencyKey)) errors.push('product build receipt is not bound to the exact idempotency key');
-  if (receipt.productControlRoomId !== directive.productControlRoomId) errors.push('product build receipt control room identity mismatch');
-  if (receipt.repository !== directive.repository) errors.push('product build receipt repository mismatch');
+  if (receipt.directiveHash !== expected.directiveHash) errors.push('product build receipt is not bound to the exact directive');
+  if (receipt.idempotencyKeyHash !== productBuildIdempotencyKeyHash(expected.idempotencyKey)) errors.push('product build receipt is not bound to the exact idempotency key');
+  if (receipt.productControlRoomId !== expected.productControlRoomId) errors.push('product build receipt control room identity mismatch');
+  if (receipt.repository !== expected.repository) errors.push('product build receipt repository mismatch');
   if (!['completed', 'blocked'].includes(receipt.status)) errors.push('product build receipt status is unsupported');
   if (!text(receipt.executionReceiptId)) errors.push('product build receipt executionReceiptId is required');
   if (receipt.mergePerformed !== false) errors.push('product build receipt cannot claim merge authority');
@@ -339,5 +351,25 @@ export function validateProductBuildReceipt(
     providerMutationPerformed: false,
   });
   if (receipt.receiptHash !== expectedHash) errors.push('product build receipt hash does not match the canonical receipt identity');
+  if (receipt.changedResources.length !== 1 || receipt.changedResources[0] !== expected.changedResource) {
+    errors.push('product build receipt changed resources outside the exact bounded actuator');
+  }
   return [...new Set(errors)];
+}
+
+export function validateProductBuildReceipt(
+  receipt: ProductBuildReceipt,
+  directive: ProductBuildDirective,
+): string[] {
+  return validateProductBuildReceiptExpectation(receipt, {
+    directiveHash: directive.directiveHash,
+    idempotencyKey: directive.idempotencyKey,
+    founderDecisionHash: directive.founderDecisionHash,
+    proposalId: directive.proposal.proposalId,
+    capabilityPlanHash: directive.proposal.capabilityPlanHash ?? '',
+    expectedHeadSha: directive.proposal.expectedHeadSha ?? '',
+    productControlRoomId: directive.productControlRoomId,
+    repository: directive.repository,
+    changedResource: directive.allowedMutationScope[0] ?? '',
+  });
 }
