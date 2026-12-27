@@ -50,12 +50,12 @@ interface NormalizedContractUrls {
 
 const EXACT_COMMIT_SHA = /^[0-9a-f]{40}$/i;
 const SEKRET_BIP_REPOSITORY = 'jussray/Sekret-Bip';
-const SEKRET_BIP_AUDITED_HEAD = 'c10de5a10250c24843736d4f496b73f4e1367a8e';
+const SEKRET_BIP_AUDITED_HEAD = '183d6603c6f59e1f42885cc35c88a08ae0b73bc3';
 const SEKRET_BIP_AUDITED_CONTRACT_BLOBS = {
   'app/index.tsx': '33821c2bd69a02086c3f42c2d5ae421589d6d318',
   'screens/WebWelcomeScreen.tsx': '3e040344ea9dc1f96f4d041ea06572c859a0fef5',
   'constants/frontDoorTheme.ts': '8e296dc2a546766c1a4fbefafdd4e11e7ad73dc2',
-  'docs/COMPANION_NAME_CANON.md': 'fec910ecd3c99b08f1305225cfe3d1b1e82aa171',
+  'docs/COMPANION_NAME_CANON.md': '72452ab9634cb84d4ea4d809b4a22342901bd864',
   'docs/FRONT_DOOR_VARIANTS.md': '06fbb31f88d7f64a965a19f60d4fc480326eae78',
   'implementation-ledger.extensions/human-ai-identity-contract.json': '2266fb7f8bf51506011d976f5907e9656da5a67b',
   'test/dual-front-door-contract.test.mjs': '877c14583f63dcabcc2ca332615c403b6f60cfd8',
@@ -95,12 +95,14 @@ export const FOUNDER_OS_LAB_PROJECT_ADAPTERS: readonly FounderOsLabProjectAdapte
     capabilities: ['project-canon-validation', 'editable-design-preview'],
     requiredContractPaths: Object.keys(SEKRET_BIP_AUDITED_CONTRACT_BLOBS),
     rules: [
-      'Display canon remains Night, Suhana, Sy, and Cloud; Suhanna is forbidden.',
+      'Display canon is Night, Suhana, Sy, Cloud, and Jah; Suhanna is forbidden.',
+      'Jah is the canonical display spelling of the existing ja visual/lore identity; the legacy ja identifier stays intact.',
+      'Se’kret remains the distinct visible continuity identity; internal reasoning identity remains separate and non-public.',
       'Teen and Bip Jr are presentation audiences, not account roles.',
-      'Legacy internal companion identifiers remain preserved unless separately migrated.',
+      'Legacy internal companion identifiers remain preserved unless separately migrated; legacy display names are compatibility aliases only.',
       'Editable output, source trace, and factual AI identity boundaries remain required.',
     ],
-    canonicalDisplayNames: ['Night', 'Suhana', 'Sy', 'Cloud'],
+    canonicalDisplayNames: ['Night', 'Suhana', 'Sy', 'Cloud', 'Jah'],
     forbiddenDisplayNames: ['Suhanna'],
     legacyInternalIdsPreserved: true,
     editableOutputRequired: true,
