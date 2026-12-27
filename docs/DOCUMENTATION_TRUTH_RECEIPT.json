@@ -2956,6 +2956,24 @@
       "claims": [
         "`scripts/documentation-truth-public-boundary.mjs` must enforce the existing exact public README allowlist and reject missing authoritative current-identity, Documentation Truth, Economic Intelligence, founder-content and capability markers in internal governance documents. It cannot turn source checks into provider, publication, review or merge authority."
       ]
+    },
+    {
+      "path": "src/authority/engineeringGrantHostAdapter.ts",
+      "claims": [
+        "src/authority/engineeringGrantHostAdapter.ts must use only an injected trusted server host and bind the native owner, installed repository, exact head, narrow engineering action and bounded request identifier to a separately issued and atomically consumed grant. Every issued or consumed receipt remains non-authorizing; an unmounted source interface or synthetic store test cannot establish production authority, grant persistence, repository mutation, review, merge or release."
+      ]
+    },
+    {
+      "path": "src/futureyou/missionControl.ts",
+      "claims": [
+        "src/futureyou/missionControl.ts must reject impossible calendar dates, timezone-less timestamps and invalid time values before observations can contribute trusted freshness or recent completions. Valid timestamps retain explicit numeric UTC offsets and supported fractional seconds; the epoch value zero is valid, not missing evidence. A source timestamp validation test cannot establish runtime identity, approval or release."
+      ]
+    },
+    {
+      "path": "src/buildEvents/commitDiffReminderProjection.ts",
+      "claims": [
+        "src/buildEvents/commitDiffReminderProjection.ts must bind a native-authenticated inserted exact commit-diff receipt to the existing founder project and workspace scope, reject malformed or contradictory source events and file-count evidence, and hold reminder proposals until an independently implemented atomic cross-source incident claim is available. This source-only projection cannot queue, send, create live deployment evidence or authorize a provider operation."
+      ]
     }
   ]
 }

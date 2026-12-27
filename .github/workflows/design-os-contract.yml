@@ -8,6 +8,7 @@ on:
     paths:
       - '.github/workflows/design-os-contract.yml'
       - '.agents/skills/control-room-design-implementation/SKILL.md'
+      - 'skills/product-design-gate/SKILL.md'
       - 'src/design-os/**'
       - 'src/http/routes/designOs.ts'
       - 'src/http/routes/designOs.test.ts'

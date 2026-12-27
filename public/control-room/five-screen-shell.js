@@ -349,6 +349,38 @@ async function apiJson(path) {
   return unwrapApiData(await response.json());
 }
 
+// A bounded founder-only recorded-verification bar, never a launch percentage.
+function mountPortfolioProgress(mount) {
+  const section = document.createElement('section'); section.className = 'panel';
+  section.setAttribute('aria-label','Portfolio launch evidence');
+  const head=document.createElement('div'); head.className='panel-head';
+  const title=document.createElement('h2'); title.textContent='Portfolio progress';
+  const refresh=document.createElement('button'); refresh.type='button'; refresh.textContent='Refresh evidence';
+  head.append(title,refresh); section.append(head);
+  const status=document.createElement('p'); status.setAttribute('role','status'); section.append(status);
+  const details=document.createElement('div'); section.append(details);
+  const row=(label,value)=>{const p=document.createElement('p');p.textContent=label+': '+value;details.append(p);};
+  const unknown=()=>{row('Exact-main CI','Unknown — current checks and skips not established');row('Deployment','Unknown — no matching deployment census');row('Verified runtime','Unknown — no independent journey census');};
+  async function read(){
+    refresh.disabled=true; details.replaceChildren(); status.textContent='Reading registered repository scan evidence…';
+    try {
+      const data=await apiJson('/dashboard/portfolio-progress'); if(!section.isConnected)return;
+      const a=data?.audit,n=data?.registered, valid=x=>Number.isSafeInteger(x)&&x>=0;
+      if(data?.schema!=='fcr/portfolio-progress@2'||data.scope!=='verification_enabled_registered_github_repositories'||data.completePortfolioInventory!==false||data.releaseAuthority!==false||!valid(n)||!['observed','partial'].includes(a?.state)||![a?.freshRecorded,a?.activeScanObserved,a?.activeScanPassed,a?.activeScanAttention,a?.activeScanPendingFinalization,a?.authenticatedPackets,a?.packetWarning,a?.packetFailed,a?.unknown].every(valid)||a.activeScanPassed+a.activeScanAttention!==a.activeScanObserved||a.activeScanPendingFinalization>a.activeScanAttention||a.packetWarning+a.packetFailed!==a.authenticatedPackets||a.activeScanObserved+a.authenticatedPackets!==a.freshRecorded||a.freshRecorded+a.unknown!==n||a.receiptReadComplete!==(a.state==='observed')||a.skipped!==null||data.exactMainCi?.state!=='unknown'||data.deployment?.state!=='unknown'||data.runtime?.state!=='unknown'||!Number.isFinite(Date.parse(data.observedAt)))throw Error('invalid progress');
+      status.textContent='Observed '+data.observedAt+' · Verification-enabled registered GitHub repositories only; full portfolio inventory is not established.';
+      row('Fresh recorded verification evidence',a.freshRecorded+' / '+n+(a.state==='partial'?' (partial receipt read)':''));
+      if(n>0){const bar=document.createElement('progress');bar.max=n;bar.value=a.freshRecorded;bar.setAttribute('aria-label','Fresh recorded repository verification coverage');bar.setAttribute('style','display:block;width:min(100%,28rem);height:12px');details.append(bar);}
+      row('Provider active-scan observations',a.activeScanObserved+' · '+a.activeScanPassed+' recorded passed · '+a.activeScanAttention+' warning/failed ('+a.activeScanPendingFinalization+' pending finalization)');
+      row('Authenticated inbound repo_ping packets',a.authenticatedPackets+' · '+a.packetWarning+' warning · '+a.packetFailed+' failed (self-reported, not independent scans)');
+      row('Unknown or stale',String(a.unknown));
+      row('Skipped scan count','Not established'); unknown();
+      row('Launch readiness','Not established. Recorded scans or packets do not prove current CI, deployment, runtime or approval.');
+    } catch { if(section.isConnected){details.replaceChildren();status.textContent='Portfolio evidence unavailable. No current coverage percentage established.';row('Audit coverage','Unknown');unknown();} }
+    finally { refresh.disabled=false; }
+  }
+  refresh.addEventListener('click',read);mount.append(section);read();
+}
+
 function mountOperationsDashboard(mount) {
   const template = document.createElement('template');
   template.innerHTML = '<section class="panel" aria-labelledby="operations-heading"><div class="panel-head"><h2 id="operations-heading">Operations</h2><button type="button" data-operations-refresh>Refresh provider data</button></div><p role="status" data-operations-status>Not read. Refresh to request current provider evidence.</p><div data-operations-results></div></section>';
@@ -508,11 +540,13 @@ async function renderHome(home, content) {
       button.addEventListener('click', () => setLocation(button.dataset.homeTarget));
     });
     mountPrivateMessages(dashboard);
+    mountPortfolioProgress(dashboard);
     mountOperationsDashboard(dashboard);
   } catch (error) {
     if (token !== homeLoadToken || locationState.screen !== 'home') return;
     dashboard.innerHTML += `<p class="error">Home reality could not be established: ${escapeText(error instanceof Error ? error.message : String(error))}</p>`;
     mountPrivateMessages(dashboard);
+    mountPortfolioProgress(dashboard);
     mountOperationsDashboard(dashboard);
   }
 }

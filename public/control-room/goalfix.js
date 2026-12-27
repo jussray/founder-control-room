@@ -8,6 +8,9 @@ const message = document.getElementById('goalfix-message');
 const submit = document.getElementById('goalfix-submit');
 const IDLE_SUBMIT_LABEL = 'Confess reality';
 const BUSY_SUBMIT_LABEL = 'Classifying reality…';
+// Only this open page retains the last bounded failure reference. No storage or
+// polling, and the server independently verifies scope, identity and age.
+let lastRecovery = null;
 
 function lines(value) {
   return String(value ?? '').split('\n').map((item) => item.trim()).filter(Boolean);
@@ -248,6 +251,26 @@ function renderReport(report) {
   result.appendChild(next);
 }
 
+function recoveryMethodSummary(discovery) {
+  if (discovery?.contract !== 'fcr/goalfix-read-capability@v1') return null;
+  return `Registered provider: ${discovery.provider}; ref method: ${discovery.getRef} (${discovery.refRead}); check method: ${discovery.listVerificationSignals} (${discovery.checksRead}). Presence does not prove permissions or runtime authority.`;
+}
+function renderRecovery(body) {
+  renderError(typeof body?.error === 'string' ? body.error : 'Inspection recovery required.');
+  const recovery=body?.recovery;
+  if(recovery?.status!=='recovery_required')return;
+  result.replaceChildren();
+  const sectionNode=node('section',undefined,'goalfix-section');
+  sectionNode.appendChild(node('h3','RECOVERY · NEXT GATE'));
+  sectionNode.appendChild(node('p',recovery.corrective_action??'Re-observe authorized evidence.'));
+  sectionNode.appendChild(node('p',`Next gate: ${recovery.next_gate??'unknown'}`));
+  if(recovery.evidence_ref)sectionNode.appendChild(node('p',`Evidence reference: ${recovery.evidence_ref}`));
+  if(recovery.repeat_notification===true)sectionNode.appendChild(node('p',`Same reported blocker after a fresh read. Prior mutable history: ${recovery.prior_failure_observed_at??'unknown'}; current failure has its own receipt.`));
+  const summary=recoveryMethodSummary(body.capabilityDiscovery);
+  if(summary)sectionNode.appendChild(node('p',summary));
+  result.appendChild(sectionNode);
+}
+
 function renderError(text) {
   message.replaceChildren(node('span', text, 'goalfix-error'));
 }
@@ -255,6 +278,7 @@ function renderError(text) {
 form.addEventListener('submit', async (event) => {
   event.preventDefault();
   message.replaceChildren();
+  result.replaceChildren(); // Prior display is historical until this inspection completes.
   const values = Object.fromEntries(new FormData(form).entries());
   const expectedVerificationNames = lines(values.expectedVerificationNames);
   if (expectedVerificationNames.length === 0) {
@@ -277,6 +301,7 @@ form.addEventListener('submit', async (event) => {
     firstFilesOrLogs,
     expectedVerificationNames,
   });
+  const prior=lastRecovery?.projectSlug===projectSlug&&lastRecovery?.targetRef===targetRef&&lastRecovery?.scopeId===scopeId?lastRecovery.evidenceRef:null;
   const payload = {
     projectSlug,
     targetRef,
@@ -289,6 +314,7 @@ form.addEventListener('submit', async (event) => {
     expectedVerificationNames,
     stopCondition: String(values.stopCondition ?? '').trim() || undefined,
     attempts: loadAttempts(projectSlug, targetRef, scopeId),
+    ...(prior?{recoveryEvidenceRef:prior}:{}),
   };
 
   submit.disabled = true;
@@ -302,10 +328,22 @@ form.addEventListener('submit', async (event) => {
       body: JSON.stringify(payload),
     });
     const body = await response.json().catch(() => null);
-    if (response.status === 401) sessionStorage.removeItem(attemptStorageKey(projectSlug, targetRef, scopeId));
-    if (!response.ok) throw new Error(body?.error ?? `Inspection failed (${response.status})`);
+    if (response.status === 401) { sessionStorage.removeItem(attemptStorageKey(projectSlug, targetRef, scopeId)); lastRecovery=null; result.replaceChildren(); }
+    if (!response.ok) {
+      if(body?.recovery?.status==='recovery_required'){
+        const r=body.recovery;
+        if(r.stage==='list_verification_signals'&&typeof r.evidence_ref==='string'&&/^[a-f0-9-]{36}$/i.test(r.evidence_ref)&&typeof r.head_sha==='string'&&/^[a-f0-9]{40}$/i.test(r.head_sha)){
+          lastRecovery={projectSlug,targetRef,scopeId,evidenceRef:r.evidence_ref};
+        }else lastRecovery=null;
+        renderRecovery(body);return;
+      }
+      throw new Error(body?.error ?? `Inspection failed (${response.status})`);
+    }
+    lastRecovery=null;
     recordVerificationAttempts(body, projectSlug, targetRef, scopeId, expectedVerificationNames);
     renderReport(body);
+    const summary = recoveryMethodSummary(body.capabilityDiscovery);
+    if(summary)result.appendChild(node('p',summary,'goalfix-muted'));
   } catch (error) {
     renderError(error instanceof Error ? error.message : String(error));
   } finally {

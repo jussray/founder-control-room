@@ -2,6 +2,8 @@ import { readFile } from "node:fs/promises";
 
 const files = {
   workflow: await readFile(new URL("../.github/workflows/design-os-contract.yml", import.meta.url), "utf8"),
+  clarity: await readFile(new URL("../src/design-os/clarity.ts", import.meta.url), "utf8"),
+  productDesignGate: await readFile(new URL("../skills/product-design-gate/SKILL.md", import.meta.url), "utf8"),
   registry: await readFile(new URL("../src/design-os/registry.ts", import.meta.url), "utf8"),
   commands: await readFile(new URL("../src/design-os/commands.ts", import.meta.url), "utf8"),
   l99Repository: await readFile(new URL("../src/config/l99Repository.ts", import.meta.url), "utf8"),
@@ -95,6 +97,14 @@ requireFragment("registry", "sanitized fixture boundary", "syntheticOrSanitizedD
 requireFragment("registry", "exact-head evidence gate", 'reference.kind === "exact_head"');
 requireFragment("registry", "deployment evidence gate", 'reference.kind === "deployment_observation"');
 requireFragment("registry", "Code Connect evidence count", "codeConnectMappings");
+requireFragment("clarity", "screen clarity contract", "juss/design-clarity-evidence@v1");
+for (const criterion of ["purpose-primary-action", "progressive-disclosure", "mobile-fit", "readable-glass", "accessible-controls", "motion-without-obstruction", "distinct-approved-identity", "welcome-immersive-native-art", "welcome-real-entrance", "welcome-motion-responsive"]) {
+  requireFragment("clarity", "screen clarity criterion", `"${criterion}"`);
+}
+requireFragment("clarity", "clarity references are not proof", "references_present_unverified");
+requireFragment("clarity", "clarity cannot authorize release", "releaseAuthorized: false");
+requireFragment("productDesignGate", "product design review completeness boundary", "do not mark a screen passed from references alone");
+requireFragment("route", "mounted screen clarity contract", "PORTFOLIO_DESIGN_REGISTRY.map(describeDesignClarity)");
 requireFragment("route", "founder authentication", "designOsRouter.use(requireFounder)");
 requireFragment("route", "unknown-project failure", "DESIGN_OS_PROJECT_NOT_FOUND");
 requireFragment("route", "command deck response", "commands: DESIGN_COMMANDS");

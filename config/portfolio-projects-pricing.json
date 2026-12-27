@@ -4,6 +4,7 @@
   "priceTags": [
     "EXISTING-CANON",
     "SUGGESTED-NEW",
+    "OWNER-APPROVED-PROPOSAL",
     "UNAPPROVED",
     "UNDECIDED",
     "NOT-FOR-SALE"
@@ -65,26 +66,32 @@
       "visibility": "public"
     },
     {
-      "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine.",
+      "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine. Latest owner-approved proposed FCR Pro price is $15/month plus applicable tax, not an activated offer. No $1 first-month offer in the current launch scope. Prior introductory and operator/team suggestions remain historical only. Exact live price, entitlement and founder release gates still required.",
       "name": "Founder Control Room",
       "pricing": [
         {
+          "amountUsd": 15,
+          "offer": "FCR Pro monthly proposal (plus applicable tax)",
+          "period": "month",
+          "tag": "OWNER-APPROVED-PROPOSAL"
+        },
+        {
           "amountUsd": 1,
-          "offer": "FCR Operator, first month",
+          "offer": "Historical FCR Operator, first month (not in current launch scope)",
           "period": "first-month",
           "tag": "EXISTING-CANON"
         },
         {
           "amountUsd": 29,
-          "offer": "FCR Operator monthly plan",
+          "offer": "Historical FCR Operator monthly plan",
           "period": "month",
-          "tag": "SUGGESTED-NEW"
+          "tag": "UNAPPROVED"
         },
         {
           "amountUsd": 79,
-          "offer": "FCR Studio/Team",
+          "offer": "Historical FCR Studio/Team",
           "period": "month",
-          "tag": "SUGGESTED-NEW"
+          "tag": "UNAPPROVED"
         }
       ],
       "repository": "jussray/founder-control-room",
@@ -220,20 +227,20 @@
       "visibility": "public"
     },
     {
-      "gate": "Three distinct Sync experiences, not editions. Paid entitlement must be witnessed before charging; no duplicate billing.",
+      "gate": "Three distinct Sync experiences, not editions. Paid entitlement must be witnessed before charging; no duplicate billing. Free to play; no paid game offers until explicit founder approval. Historical premium suggestions do not authorize monetization or establish launch readiness.",
       "name": "Sync Party",
       "pricing": [
         {
           "amountUsd": 0,
           "offer": "Free play",
           "period": "free",
-          "tag": "SUGGESTED-NEW"
+          "tag": "EXISTING-CANON"
         },
         {
           "amountUsd": 2.99,
-          "offer": "Party Host pack",
+          "offer": "Historical Party Host pack",
           "period": "one-time",
-          "tag": "SUGGESTED-NEW"
+          "tag": "UNAPPROVED"
         }
       ],
       "repository": "jussray/sync-party-game",
@@ -243,14 +250,20 @@
       "visibility": "public"
     },
     {
-      "gate": "Surface public-ness confirmed before selling.",
+      "gate": "Surface public-ness confirmed before selling. Free to play; no paid game offers until explicit founder approval. Historical premium suggestions do not authorize monetization or establish launch readiness.",
       "name": "Chat-Sync",
       "pricing": [
         {
+          "amountUsd": 0,
+          "offer": "Free play",
+          "period": "free",
+          "tag": "EXISTING-CANON"
+        },
+        {
           "amountUsd": 2.99,
-          "offer": "Premium pack",
+          "offer": "Historical Premium pack",
           "period": "one-time",
-          "tag": "SUGGESTED-NEW"
+          "tag": "UNAPPROVED"
         }
       ],
       "repository": "jussray/Chat-Sync",
@@ -260,14 +273,20 @@
       "visibility": "public"
     },
     {
-      "gate": "Surface public-ness confirmed before selling.",
+      "gate": "Surface public-ness confirmed before selling. Free to play; no paid game offers until explicit founder approval. Historical premium suggestions do not authorize monetization or establish launch readiness.",
       "name": "Loveable-Sync",
       "pricing": [
         {
+          "amountUsd": 0,
+          "offer": "Free play",
+          "period": "free",
+          "tag": "EXISTING-CANON"
+        },
+        {
           "amountUsd": 2.99,
-          "offer": "Premium pack",
+          "offer": "Historical Premium pack",
           "period": "one-time",
-          "tag": "SUGGESTED-NEW"
+          "tag": "UNAPPROVED"
         }
       ],
       "repository": "jussray/Loveable-Sync",
@@ -445,6 +464,6 @@
   "pricingPolicy": {
     "introductoryOffers": "public-disabled",
     "effectiveDate": "2026-12-23",
-    "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims."
+    "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims. Historical introductory offers remain recorded for continuity only; no current public launch authority."
   }
 }

@@ -27,6 +27,7 @@ import {
 } from '../../lib/syncPartyGrowthOutcome.js';
 import { truthConsoleRouter } from './truthConsole.js';
 import { summarizeJussPayObservations } from '../../fcrCommerce/jusspayObservationSummary.js';
+import { readProgressScope, summarizePortfolioProgress } from '../../lib/portfolioProgress.js';
 
 export const dashboardRouter = Router();
 dashboardRouter.use(requireFounder);
@@ -59,6 +60,25 @@ dashboardRouter.get('/operations', async (_req, res) => {
     if (error) throw new Error('Stripe witness unavailable');
     return data;
   })));
+});
+
+// Aggregate only: no repository names, IDs, scans, customer data or authority enter the browser.
+dashboardRouter.get('/portfolio-progress', async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const unavailable = () => res.status(503).json({ schema:'fcr/portfolio-progress@2', state:'unavailable', releaseAuthority:false });
+  try {
+    const projects = await supabase.from('projects')
+      .select('id,repo_provider,repo_identifier,verification_cadence_minutes', {count:'exact'})
+      .eq('verification_enabled', true).eq('repo_provider','github').limit(1000);
+    if (projects.error) return unavailable();
+    const scope = readProgressScope(projects.data, projects.count);
+    if (!scope.size) return res.json(summarizePortfolioProgress(scope, [], 0));
+    const receipts = await supabase.from('repository_verification_runs')
+      .select('project_id,repository_provider,repository_identifier,source,delivery_id,branch,commit_sha,manifest_hash,overall_status,signature_verified,runner,scanned_at,received_at', {count:'exact'})
+      .in('project_id', [...scope.keys()]).order('received_at', {ascending:false}).limit(1000);
+    if (receipts.error) return unavailable();
+    return res.json(summarizePortfolioProgress(scope, receipts.data, receipts.count));
+  } catch { return unavailable(); }
 });
 
 const TASKS_LIMIT = 200;

@@ -436,11 +436,24 @@ textarea.code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; min
 .founder-chat-form button.primary { display:grid;place-items:center;min-height:44px;width:44px;padding:0;border-radius:50%;
   background:linear-gradient(145deg,#d6d0ff,#aaa7ee);color:#171733;border:1px solid #ece8ff;box-shadow:inset 0 1px #ffffffac}
 .founder-chat-latest {justify-self:end}
+/* Original Vesper blue butterfly from the historical FCR branch.
+   Decorates the observed request state only; no new agent or execution authority. */
+.founder-chat-companions { display:flex;align-items:center;gap:.5rem;min-width:0;color:#e3d4ff;flex-wrap:wrap }
+.fcr-companion-art {display:inline-flex;align-items:center;gap:.16rem;flex:none}
+.fcr-vesper-sprite {display:inline-block;flex:none;width:56px;height:56px;border-radius:12px;background:url(./assets/vesper-sprite.webp) no-repeat 0 0/448px 56px}
+.founder-chat-companion-copy {display:grid;gap:.12rem;min-width:0;flex:1}
+.founder-chat-companion-copy strong {font-size:.78rem;color:#f2d6a1}
+.founder-chat-companion-copy small {font-size:.69rem;line-height:1.25;overflow-wrap:anywhere}
+.founder-chat-companions [data-companion-motion-toggle] {min-height:44px;font-size:.68rem;flex:none}
+@keyframes fcr-vesper-flutter {from{background-position:0 0}to{background-position:-448px 0}}
+@media (prefers-reduced-motion:no-preference) {
+  [data-companion-busy="true"][data-companion-paused="false"] .fcr-vesper-sprite {animation:fcr-vesper-flutter .96s steps(8,end) infinite}
+}
+@media (prefers-reduced-motion:reduce) {.founder-chat-companions [data-companion-motion-toggle] {display:none}}
+
+
 .founder-chat-toolbar button,.founder-chat-latest {min-height:44px;border-radius:999px;background:#292546b0;border-color:#baabf452;backdrop-filter:blur(8px)}
 .council-chat-dot {width:.65rem;height:.65rem;border-radius:50%;background:#b7d5ff;box-shadow:0 0 10px #aabaffaa}
-.founder-chat-message[data-role='pending'] .council-chat-dot {animation:council-chat-wait 1s ease-in-out 3}
-@keyframes council-chat-wait {50%{transform:scale(1.24);opacity:.6}}
-@media (prefers-reduced-motion:reduce) {.founder-chat-message[data-role='pending'] .council-chat-dot {animation:none}}
 @media (prefers-reduced-transparency:reduce) {
   .founder-chat-form,.founder-chat-message > p,.founder-chat-toolbar button,.founder-chat-latest {backdrop-filter:none}
 }

@@ -38,6 +38,13 @@ describe("Portfolio Design OS API", () => {
       noApprovalCarriesAcrossProjects: true,
     });
     expect(response.body.projects).toHaveLength(7);
+    expect(response.body.clarity.contract).toMatchObject({ contract: "juss/design-clarity-evidence@v1", actualScreenshotAndTestInspectionRequired: true, independentReviewRequired: true, createsReleaseAuthority: false });
+    expect(response.body.clarity.contract.criteria).toHaveLength(7);
+    expect(response.body.clarity.contract.welcomeCriteria).toHaveLength(3);
+    expect(response.body.clarity.contract.welcomeStandardAppliesOnlyToApplicableWelcomeScreens).toBe(true);
+    expect(response.body.clarity.projects).toHaveLength(7);
+    expect(response.body.projects.every((p: Record<string, unknown>) => !Object.hasOwn(p, "screenClarityEvidence"))).toBe(true);
+    expect(response.body.clarity.projects.every((p: {status: string; screeningPassed: boolean}) => p.status === "not_reviewed" && p.screeningPassed === false)).toBe(true);
     expect(response.body.commands).toHaveLength(23);
     expect(response.body.commandContract).toMatchObject({
       contract: "juss/design-command-deck@v1",
@@ -59,6 +66,7 @@ describe("Portfolio Design OS API", () => {
     expect(response.body.project.codeConnectMappings).toBe(0);
     expect(response.body.commands).toHaveLength(23);
     expect(response.body.commandContract.sharedCapability).toBe("control-room-design-implementation");
+    expect(response.body.clarity.evidence).toMatchObject({ projectSlug: "founder-control-room", status: "not_reviewed", screens: [], screeningPassed: false, releaseAuthorized: false });
   });
 
   it("exposes exactly 23 bounded commands and can resolve one by id", async () => {
@@ -67,6 +75,7 @@ describe("Portfolio Design OS API", () => {
 
     expect(deck.status).toBe(200);
     expect(deck.body.commands).toHaveLength(23);
+    expect(deck.body.clarityContract.createsReleaseAuthority).toBe(false);
     expect(deck.body.commands.map((entry: { slash: string }) => entry.slash)).toContain("/prove");
     expect(layout.status).toBe(200);
     expect(layout.body.command).toMatchObject({
