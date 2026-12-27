@@ -253,7 +253,29 @@ async function proveViewport(browser, { name, width, height, isMobile = false })
   const guardians=page.getByRole('region',{name:'Guardian source contracts'});
   assert.equal(await guardians.locator('article').count(),6,`${name}: six guardian source contracts`);
   for(const name of ['Zeus','Poseidon','Hades','Persephone','Hermes','Athena'])assert.equal(await guardians.getByRole('heading',{name,exact:true}).count(),1);
-  assert.equal(await guardians.locator('a').count(),12,`${name}: exact source links`);
+  // The guardian evidence ribbon has one separate, read-only local navigation
+  // link. Source contracts retain exactly twelve immutable GitHub blob links.
+  const expectedSourceLinks = fixture.guardians.entries.flatMap(entry =>
+    entry.sourceFiles.map(file => ({
+      href: `https://github.com/${entry.repository}/blob/${entry.sourceCommit}/${file.path}`,
+      text: file.path,
+    })),
+  );
+  assert.equal(expectedSourceLinks.length, 12, `${name}: pinned source link count`);
+  const sourceLinks = await guardians.locator('article a').evaluateAll(links =>
+    links.map(link => ({ href: link.getAttribute('href'), text: link.textContent.trim() })),
+  );
+  assert.deepEqual(sourceLinks, expectedSourceLinks, `${name}: all exact immutable source links`);
+  const evidenceStatus = guardians.locator('[aria-label="Guardian evidence status"]');
+  assert.equal(await evidenceStatus.count(), 1, `${name}: single guardian evidence status`);
+  assert.equal(await evidenceStatus.locator('a').count(), 1, `${name}: one status navigation link`);
+  assert.equal(await evidenceStatus.getByRole('link', { name: 'Open Founder Switchboard', exact: true }).getAttribute('href'),
+    '/control-room/switchboard.html', `${name}: existing Switchboard remains the control surface`);
+  assert.equal(await evidenceStatus.locator('time').getAttribute('datetime'), fixture.guardians.sourceObservedAt,
+    `${name}: exact source observation timestamp`);
+  assert.match(await evidenceStatus.innerText(), /Runtime:\s*Unknown · No execution authority/,
+    `${name}: source observation is not execution authority`);
+  assert.equal(await guardians.locator('a').count(), 13, `${name}: twelve source links and one Switchboard navigation only`);
   assert.equal(await guardians.locator('button,input,form').count(),0,`${name}: source directory is read only`);
 
   for (const path of ['/assets/fcr-atmosphere.css', '/control-room/security.js', '/control-room/security-skill-catalog.mjs', '/control-room/guardian-contract-cards.mjs', '/security-posture', '/founder-os/security-skills/catalog']) {
