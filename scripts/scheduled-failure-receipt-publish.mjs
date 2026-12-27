@@ -97,7 +97,6 @@ function logPublishFailure(failure) {
     case FAILURE_STAGE.ingressReceipt: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RECEIPT'); break;
     case FAILURE_STAGE.ingressResponse:
       console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE');
-      if (failure.cfRay) console.error('SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID ' + failure.cfRay);
       switch (failure.httpStatus) {
         case 400: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_400'); break;
         case 401: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_401'); break;
