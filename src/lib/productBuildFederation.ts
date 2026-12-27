@@ -297,7 +297,7 @@ async function readStoryEngineProductBuildReceipt(
         `${input.baseUrl}/api/control-room/product-build/receipt/${idempotencyKeyHash}/${directive.directiveHash}`,
         { method: 'GET', headers: { Accept: 'application/json', 'X-API-Key': input.apiKey }, signal },
       );
-      const payload = await readBoundedJson(result, 'StoryEngine product-build receipt readback').catch(() => null);
+      const payload = await readBoundedJson(result, 'StoryEngine product-build receipt readback');
       return { ok: result.ok, status: result.status, payload };
     });
   } catch {

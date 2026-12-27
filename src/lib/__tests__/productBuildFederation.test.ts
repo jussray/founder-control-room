@@ -5,6 +5,7 @@ import {
 } from '../founderControlDecision.js';
 import {
   createProductBuildDirective,
+  productBuildIdempotencyKeyHash,
   productBuildReceiptHash,
   type ProductBuildDirective,
   type ProductBuildReceipt,
@@ -28,7 +29,8 @@ function directive(requiredProof = ['node-test', 'playwright']) {
   };
   const founderDecision = createFounderControlDecision({ proposal, surface: 'fcr', decision: 'approved' });
   return createProductBuildDirective({
-    directiveId: 'build-storyengine-001',
+    directiveId: 'chief-capability-plan:' + proposal.capabilityPlanHash,
+    idempotencyKey: 'chief-capability-plan:' + proposal.capabilityPlanHash,
     founderDecision,
     proposal,
     productControlRoomId: 'storyengine-control-room',
@@ -49,10 +51,11 @@ function actionAuthorization(buildDirective: ProductBuildDirective) {
   };
 }
 
-function receiptFor(directiveHash: string): ProductBuildReceipt {
+function receiptFor(buildDirective: ProductBuildDirective): ProductBuildReceipt {
   const withoutHash: Omit<ProductBuildReceipt, 'receiptHash'> = {
-    contract: 'juss-v10/product-build-receipt@v1',
-    directiveHash,
+    contract: 'juss-v10/product-build-receipt@v2',
+    directiveHash: buildDirective.directiveHash,
+    idempotencyKeyHash: productBuildIdempotencyKeyHash(buildDirective.idempotencyKey),
     productControlRoomId: 'storyengine-control-room',
     repository: 'jussray/StoryEngine',
     status: 'completed',
@@ -64,6 +67,33 @@ function receiptFor(directiveHash: string): ProductBuildReceipt {
     providerMutationPerformed: false,
   };
   return { ...withoutHash, receiptHash: productBuildReceiptHash(withoutHash) };
+}
+
+function readbackFor(buildDirective: ProductBuildDirective, receipt = receiptFor(buildDirective), founderDecisionHash = buildDirective.founderDecisionHash) {
+  const idempotencyKeyHash = productBuildIdempotencyKeyHash(buildDirective.idempotencyKey);
+  return response({
+    receipt,
+    readback: {
+      source: 'storyengine-event-log',
+      read_only: true,
+      event_log_outcome_verified: true,
+      product_goal_outcome_verified: false,
+      directive_hash: buildDirective.directiveHash,
+      idempotency_key_hash: idempotencyKeyHash,
+      event_id: 42,
+      event_created_at: Date.parse(STARTED_AT),
+      event_identity: {
+        idempotencyKeyHash,
+        founderDecisionHash,
+        proposalId: buildDirective.proposal.proposalId,
+        capabilityPlanHash: buildDirective.proposal.capabilityPlanHash,
+        expectedHeadSha: buildDirective.proposal.expectedHeadSha,
+        productControlRoomId: buildDirective.productControlRoomId,
+        repository: buildDirective.repository,
+        changedResource: buildDirective.allowedMutationScope[0],
+      },
+    },
+  });
 }
 
 function response(value: unknown, status = 200) {
@@ -83,7 +113,8 @@ describe('StoryEngine product-build federation', () => {
         service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
         persistence_contract: 'repo-local', started_at: STARTED_AT,
       }),
-      response({ receipt: receiptFor(buildDirective.directiveHash) }),
+      response({ accepted: true }),
+      readbackFor(buildDirective),
       response({
         service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
         persistence_contract: 'repo-local', started_at: STARTED_AT,
@@ -106,12 +137,16 @@ describe('StoryEngine product-build federation', () => {
     expect(reconciled.state).toBe('execution_reconciled');
     expect(reconciled.exactHeadVerified).toBe(true);
     expect(reconciled.receiptVerified).toBe(true);
+    expect(reconciled.eventLogOutcomeVerified).toBe(true);
+    expect(reconciled.productGoalOutcomeVerified).toBe(false);
     expect(reconciled.outcomeVerified).toBe(false);
+    expect(reconciled.readback).toMatchObject({ source: 'storyengine-event-log', eventId: 42, idempotencyKeyHash: productBuildIdempotencyKeyHash(buildDirective.idempotencyKey) });
     expect(reconciled.receipt.changedResources).toEqual(['control-room:event-log']);
     expect(reconciled.mergePerformed).toBe(false);
     expect(reconciled.deployPerformed).toBe(false);
     expect(reconciled.providerMutationPerformed).toBe(false);
-    expect(calls.map((call) => call.init?.method)).toEqual(['GET', 'POST', 'GET']);
+    expect(calls.map((call) => call.init?.method)).toEqual(['GET', 'POST', 'GET', 'GET']);
+    expect(calls[2]?.url).toBe(`http://127.0.0.1:3901/api/control-room/product-build/receipt/${productBuildIdempotencyKeyHash(buildDirective.idempotencyKey)}/${buildDirective.directiveHash}`);
     expect(calls[1]?.url).toBe('http://127.0.0.1:3901/api/control-room/product-build/execute');
     expect(calls[1]?.init?.body).toBe(JSON.stringify(buildDirective));
   });
@@ -225,7 +260,8 @@ describe('StoryEngine product-build federation', () => {
           persistence_contract: 'repo-local', started_at: STARTED_AT,
         });
       }
-      throw new Error('connection dropped after request');
+      if (call === 2) throw new Error('connection dropped after request');
+      return response({ error: 'product_build_receipt_not_found' }, 404);
     };
 
     await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
@@ -236,7 +272,9 @@ describe('StoryEngine product-build federation', () => {
     })).rejects.toMatchObject({
       code: 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
       mayHaveExecuted: true,
-    } satisfies Pick<ProductBuildFederationError, 'code' | 'mayHaveExecuted'>);
+      readbackRetryAllowed: true,
+      mutationRetryAllowed: false,
+    } satisfies Partial<ProductBuildFederationError>);
   });
 
   it('treats a server error after dispatch as ambiguous execution', async () => {
@@ -250,7 +288,8 @@ describe('StoryEngine product-build federation', () => {
           persistence_contract: 'repo-local', started_at: STARTED_AT,
         });
       }
-      return response({ error: 'internal failure after actuator boundary' }, 500);
+      if (call === 2) return response({ error: 'internal failure after actuator boundary' }, 500);
+      return response({ error: 'product_build_receipt_not_found' }, 404);
     };
 
     await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
@@ -261,7 +300,8 @@ describe('StoryEngine product-build federation', () => {
     })).rejects.toMatchObject({
       code: 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
       mayHaveExecuted: true,
-      message: expect.stringContaining('Do not blind-retry'),
+      readbackRetryAllowed: true,
+      mutationRetryAllowed: false,
     } satisfies Partial<ProductBuildFederationError>);
   });
 
@@ -278,6 +318,7 @@ describe('StoryEngine product-build federation', () => {
         service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
         persistence_contract: 'repo-local', started_at: STARTED_AT,
       });
+      if (calls === 2) return response({ accepted: true });
       return { ok: true, status: 200, text: read };
     };
     await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
@@ -286,10 +327,11 @@ describe('StoryEngine product-build federation', () => {
       actionAuthorization: actionAuthorization(buildDirective),
       fetchImpl,
     })).rejects.toMatchObject({
-      code: 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+      code: 'PRODUCT_BUILD_READBACK_UNAVAILABLE',
       mayHaveExecuted: true,
+      readbackRetryAllowed: true,
     });
-    expect(calls).toBe(2);
+    expect(calls).toBe(4);
   });
 
   it('marks an unreadable post-dispatch runtime identity as ambiguous execution', async () => {
@@ -301,7 +343,8 @@ describe('StoryEngine product-build federation', () => {
         service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
         persistence_contract: 'repo-local', started_at: STARTED_AT,
       });
-      if (calls === 2) return response({ receipt: receiptFor(buildDirective.directiveHash) });
+      if (calls === 2) return response({ accepted: true });
+      if (calls === 3) return readbackFor(buildDirective);
       return { ok: true, status: 200, text: async () => { throw new Error('synthetic read failure'); } };
     };
     await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
@@ -316,7 +359,7 @@ describe('StoryEngine product-build federation', () => {
     expect(calls).toBe(3);
   });
 
-  it.each([1, 2, 3])('bounds a stalled response body on request %i', async (stalledRequest) => {
+  it.each([1, 3, 4])('bounds a stalled response body on request %i', async (stalledRequest) => {
     vi.useFakeTimers();
     try {
       const buildDirective = directive();
@@ -328,7 +371,8 @@ describe('StoryEngine product-build federation', () => {
         if (calls === stalledRequest) {
           return { ok: true, status: 200, text: () => new Promise<string>(() => {}) };
         }
-        if (calls === 2) return response({ receipt: receiptFor(buildDirective.directiveHash) });
+        if (calls === 2) return response({ accepted: true });
+        if (calls === 3) return readbackFor(buildDirective);
         return response({
           service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
           persistence_contract: 'repo-local', started_at: STARTED_AT,
@@ -339,7 +383,7 @@ describe('StoryEngine product-build federation', () => {
         actionAuthorization: actionAuthorization(buildDirective), fetchImpl, timeoutMs: 1000,
       });
       const assertion = expect(result).rejects.toMatchObject({
-        code: stalledRequest === 1 ? 'PRODUCT_BUILD_RUNTIME_UNAVAILABLE' : 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+        code: stalledRequest === 1 ? 'PRODUCT_BUILD_RUNTIME_UNAVAILABLE' : stalledRequest === 3 ? 'PRODUCT_BUILD_READBACK_UNAVAILABLE' : 'PRODUCT_BUILD_EXECUTION_UNKNOWN',
         mayHaveExecuted: stalledRequest !== 1,
       });
       await vi.advanceTimersByTimeAsync(1001);
@@ -349,6 +393,32 @@ describe('StoryEngine product-build federation', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('treats an idempotency conflict as a terminal no-replay result', async () => {
+    const buildDirective = directive();
+    let call = 0;
+    const fetchImpl = async () => {
+      call += 1;
+      if (call === 1) return response({
+        service: 'l99-story-engine', release_sha: HEAD, runtime_mode: 'test', state_backend: 'sqlite',
+        persistence_contract: 'repo-local', started_at: STARTED_AT,
+      });
+      if (call === 2) return response({ accepted: true });
+      return response({ error: 'product_build_idempotency_conflict' }, 409);
+    };
+    await expect(dispatchStoryEngineProductBuildDirective(buildDirective, {
+      baseUrl: 'http://127.0.0.1:3901',
+      apiKey: 'scoped-fcr-key',
+      actionAuthorization: actionAuthorization(buildDirective),
+      fetchImpl,
+    })).rejects.toMatchObject({
+      code: 'PRODUCT_BUILD_IDEMPOTENCY_CONFLICT',
+      mayHaveExecuted: true,
+      mutationRetryAllowed: false,
+      readbackRetryAllowed: false,
+    });
+    expect(call).toBe(3);
   });
 
   it('keeps explicit client rejection distinct from ambiguous execution', async () => {
@@ -373,7 +443,7 @@ describe('StoryEngine product-build federation', () => {
     })).rejects.toMatchObject({
       code: 'PRODUCT_BUILD_EXECUTION_REJECTED',
       mayHaveExecuted: false,
-      message: 'directive rejected before actuator',
+      message: expect.stringContaining('HTTP 409'),
     } satisfies Partial<ProductBuildFederationError>);
   });
 });
