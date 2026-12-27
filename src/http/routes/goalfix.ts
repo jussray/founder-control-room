@@ -4,6 +4,7 @@ import { buildGoalfixReport, type FounderGoal } from '../../goalfix/engine.js';
 import { buildGoalfixSkillRuntimeDecision } from '../../goalfix/skillRuntime.js';
 import type { GoalfixAttempt } from '../../goalfix/stagnation.js';
 import { supabase } from '../../lib/supabaseClient.js';
+import { INCIDENT_VALIDATION_RULES, previewIncidentTriage } from '../../lib/incidentTriage.js';
 import { providerForProject } from '../../providers/providerFactory.js';
 import type {
   RepositoryProvider,
@@ -44,6 +45,7 @@ interface GoalfixAuditInput {
   errorClass?: string;
   recoveryScope?: string;
   recoveryReadOutcome?: ReadOutcome;
+  incidentTriageStatus?: string;
 }
 
 function optionalString(value: unknown, maxLength: number): string | undefined {
@@ -158,7 +160,7 @@ type ReadOutcome = 'not_attempted' | 'returned_unverified' | 'validated_ref' | '
 type MethodState = 'present' | 'absent' | 'unverified';
 type HistoryState = 'not_requested' | 'recent_mutable_history' | 'not_current' | 'unavailable';
 type Discovery = { provider: 'github' | 'gitlab' | 'unknown'; adapter: 'registered' | 'unavailable' | 'unverified'; getRef: MethodState; listVerificationSignals: MethodState; refRead: ReadOutcome; checksRead: ReadOutcome; priorContext: HistoryState };
-function readMethod<K extends 'getRef' | 'listVerificationSignals'>(adapter: RepositoryProvider, key: K): {state:MethodState; method:RepositoryProvider[K] | null} {
+function readMethod<K extends 'getRef' | 'listVerificationSignals' | 'readFile'>(adapter: RepositoryProvider, key: K): {state:MethodState; method:RepositoryProvider[K] | null} {
   try {
     let cursor: object | null = adapter;
     for(let i=0;cursor && cursor!==Object.prototype && i<8;i++,cursor=Object.getPrototypeOf(cursor)){
@@ -170,6 +172,52 @@ function readMethod<K extends 'getRef' | 'listVerificationSignals'>(adapter: Rep
     return {state:cursor&&cursor!==Object.prototype?'unverified':'absent',method:null};
   }catch{return {state:'unverified',method:null};}
 }
+// A triage manifest is additional descriptive data, never a command or a
+// provider/runtime/authorization receipt. Only the reviewed product rows may
+// request this one fixed path through the existing registered read adapter.
+const TRIAGE_MANIFEST_PATH = '.control-room/incident-triage.v2.json';
+const TRIAGE_REPOSITORIES: Readonly<Record<string,string>> = Object.freeze({
+  'chief-ai-machine':'jussray/chief-ai-machine',
+  solcontinuity:'jussray/solcontinuity',
+  promptos:'jussray/promptos',
+});
+type TriagePreviewStatus = 'not_registered'|'registry_mismatch'|'read_unavailable'|'not_found_or_denied'|'invalid_manifest'|'preview';
+function emptyIncidentTriage(status: TriagePreviewStatus,headSha:string) {
+  return {status,headSha,manifestSourceVerified:false as const,executionAllowed:false as const,
+    mutationAuthorized:false as const,retryAuthorized:false as const,killSwitchAuthorized:false as const,
+    founderApprovalGranted:false as const};
+}
+function triageRegistryMatches(project:ProjectRow,requestedSlug:string):boolean {
+  return Object.hasOwn(TRIAGE_REPOSITORIES,requestedSlug)&&project.slug===requestedSlug&&project.repo_provider==='github'&&
+    typeof project.repo_identifier==='string'&&project.repo_identifier.toLowerCase()===TRIAGE_REPOSITORIES[requestedSlug];
+}
+async function inspectIncidentTriage(provider:RepositoryProvider,project:ProjectRow,requestedSlug:string,target:RepositoryRef) {
+  if(!Object.hasOwn(TRIAGE_REPOSITORIES,requestedSlug))return emptyIncidentTriage('not_registered',target.commitSha);
+  if(!triageRegistryMatches(project,requestedSlug))return emptyIncidentTriage('registry_mismatch',target.commitSha);
+  const read=readMethod(provider,'readFile').method;
+  if(!read)return emptyIncidentTriage('read_unavailable',target.commitSha);
+  let timer:ReturnType<typeof setTimeout>|undefined;
+  let raw:unknown;
+  try {
+    // Bound this optional read without retrying or exposing provider errors.
+    const timeout=new Promise<never>((_resolve,reject)=>{timer=setTimeout(()=>reject(new Error('Manifest read unavailable')),5000);});
+    raw=await Promise.race([read.call(provider,project.slug,target.commitSha,TRIAGE_MANIFEST_PATH),timeout]);
+  }catch(error){
+    const status=failedRead(error)==='not_found_or_denied'?'not_found_or_denied':'read_unavailable';
+    return emptyIncidentTriage(status,target.commitSha);
+  }finally{if(timer!==undefined)clearTimeout(timer);}
+  try{
+    if(typeof raw!=='string'||Buffer.byteLength(raw,'utf8')>65536)throw Error('Invalid incident manifest');
+    const preview=previewIncidentTriage(JSON.parse(raw),project.slug,target.commitSha);
+    return {status:'preview' as const,...preview,checks:preview.checks.map(row=>{
+      const declared=INCIDENT_VALIDATION_RULES[row.checkId];
+      if(!declared||declared.product!==preview.product)throw Error('Invalid incident manifest');
+      // Static reviewed rule, not an observed Switchboard state or action.
+      return {...row,declaredFailAction:declared.failAction,evidenceKind:declared.evidenceKind};
+    })};
+  }catch{return emptyIncidentTriage('invalid_manifest',target.commitSha);}
+}
+
 function failedRead(error:unknown):ReadOutcome {
   // A status reported by the adapter is not an authenticated permission check.
   try{
@@ -334,6 +382,7 @@ async function persistGoalfixAudit(input: GoalfixAuditInput): Promise<string | n
         error_class: input.errorClass ?? null,
         recovery_scope: input.recoveryScope ?? null,
         recovery_read_outcome: input.recoveryReadOutcome ?? null,
+        ...(input.incidentTriageStatus ? {incident_triage_status:input.incidentTriageStatus} : {}),
         skill: 'goalfix',
         skill_runtime: 'goalfix-skill-runtime-v1',
       },
@@ -455,6 +504,12 @@ goalfixRouter.post('/inspect', async (req: FounderRequest, res) => {
   if (!project) return res.status(404).json({ error: `No project registered with slug "${projectSlug}"` });
   if (!project.repo_identifier) {
     return res.status(503).json({ error: 'Project has no repository configured.', code: 'REPOSITORY_PROVIDER_UNAVAILABLE' });
+  }
+  // A reviewed triage slug must never point to an unrelated repository.
+  // No provider lookup or invented project-scoped receipt on mismatch.
+  if(Object.hasOwn(TRIAGE_REPOSITORIES,projectSlug)&&!triageRegistryMatches(project,projectSlug)){
+    res.set('Cache-Control','no-store');
+    return res.status(409).json({error:'Registered triage project identity could not be confirmed.',code:'GOALFIX_TRIAGE_PROJECT_MISMATCH'});
   }
 
   const founderUserId = req.founder?.userId ?? null;
@@ -618,6 +673,7 @@ goalfixRouter.post('/inspect', async (req: FounderRequest, res) => {
     verificationSignals,
   });
 
+  const incidentTriage = await inspectIncidentTriage(provider,project,projectSlug,target);
   const audited = await persistGoalfixAudit({
     projectId: project.id,
     founderUserId,
@@ -629,6 +685,7 @@ goalfixRouter.post('/inspect', async (req: FounderRequest, res) => {
     readiness: report.readiness,
     exactHeadSignalCount,
     expectedSignalCount: expectedVerificationNames.length,
+    incidentTriageStatus: incidentTriage.status,
   });
 
   if (!audited) {
@@ -639,5 +696,5 @@ goalfixRouter.post('/inspect', async (req: FounderRequest, res) => {
   }
 
   res.set('Cache-Control', 'no-store');
-  return res.json({ ...report, skillRuntime: runtimeDecision, capabilityDiscovery:capabilityReceipt(discovery,project.repo_identifier,target) });
+  return res.json({ ...report, skillRuntime: runtimeDecision, capabilityDiscovery:capabilityReceipt(discovery,project.repo_identifier,target),incidentTriage });
 });
