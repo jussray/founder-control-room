@@ -5,8 +5,8 @@ import {
   type FounderControlProposalBinding,
 } from './founderControlDecision.js';
 
-export const PRODUCT_BUILD_DIRECTIVE_CONTRACT = 'juss-v10/product-build-directive@v1' as const;
-export const PRODUCT_BUILD_RECEIPT_CONTRACT = 'juss-v10/product-build-receipt@v1' as const;
+export const PRODUCT_BUILD_DIRECTIVE_CONTRACT = 'juss-v10/product-build-directive@v2' as const;
+export const PRODUCT_BUILD_RECEIPT_CONTRACT = 'juss-v10/product-build-receipt@v2' as const;
 
 const SHA256 = /^[0-9a-f]{64}$/i;
 const FULL_SHA = /^[0-9a-f]{40}$/i;
@@ -15,6 +15,7 @@ const REPOSITORY = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 export interface ProductBuildDirective {
   contract: typeof PRODUCT_BUILD_DIRECTIVE_CONTRACT;
   directiveId: string;
+  idempotencyKey: string;
   proposal: FounderControlProposalBinding;
   founderDecisionHash: string;
   productControlRoomId: string;
@@ -38,6 +39,7 @@ export interface ProductBuildDirective {
 export interface ProductBuildReceipt {
   contract: typeof PRODUCT_BUILD_RECEIPT_CONTRACT;
   directiveHash: string;
+  idempotencyKeyHash: string;
   productControlRoomId: string;
   repository: string;
   status: 'completed' | 'blocked';
@@ -95,12 +97,16 @@ function digest(value: unknown): string {
   return createHash('sha256').update(JSON.stringify(value)).digest('hex');
 }
 
+export function productBuildIdempotencyKeyHash(idempotencyKey: string): string {
+  return createHash('sha256').update(text(idempotencyKey)).digest('hex');
+}
+
 function directiveIdentity(input: Omit<ProductBuildDirective, 'directiveHash'>): unknown[] {
   return [
     PRODUCT_BUILD_DIRECTIVE_CONTRACT,
     input.directiveId,
+    input.idempotencyKey,
     normalizedProposal(input.proposal),
-    input.founderDecisionHash,
     input.productControlRoomId,
     input.repository,
     input.objective,
@@ -125,6 +131,7 @@ export function productBuildDirectiveHash(input: Omit<ProductBuildDirective, 'di
 
 export function createProductBuildDirective(input: {
   directiveId: string;
+  idempotencyKey: string;
   founderDecision: FounderControlDecision;
   proposal: FounderControlProposalBinding;
   productControlRoomId: string;
@@ -150,6 +157,7 @@ export function createProductBuildDirective(input: {
   }
 
   const directiveId = text(input.directiveId);
+  const idempotencyKey = text(input.idempotencyKey);
   const productControlRoomId = text(input.productControlRoomId);
   const repository = text(input.repository);
   const objective = text(input.objective);
@@ -160,6 +168,8 @@ export function createProductBuildDirective(input: {
   const rollback = text(input.rollback);
 
   if (!directiveId) throw new Error('directiveId is required');
+  if (!/^[A-Za-z0-9:._-]{1,128}$/.test(idempotencyKey)) throw new Error('idempotencyKey is required and must be a stable bounded identifier');
+  if (directiveId !== idempotencyKey) throw new Error('directiveId must equal the explicit idempotencyKey');
   if (!productControlRoomId) throw new Error('productControlRoomId is required');
   if (!REPOSITORY.test(repository)) throw new Error('repository must be an owner/name repository identity');
   if (!objective) throw new Error('objective is required');
@@ -172,6 +182,7 @@ export function createProductBuildDirective(input: {
   const withoutHash: Omit<ProductBuildDirective, 'directiveHash'> = {
     contract: PRODUCT_BUILD_DIRECTIVE_CONTRACT,
     directiveId,
+    idempotencyKey,
     proposal,
     founderDecisionHash: input.founderDecision.decisionHash,
     productControlRoomId,
@@ -201,6 +212,7 @@ export function validateProductBuildDirective(value: unknown): string[] {
   const errors: string[] = [];
   const proposal = proposalFromUnknown(candidate.proposal);
   const directiveId = text(candidate.directiveId);
+  const idempotencyKey = text(candidate.idempotencyKey);
   const founderDecisionHash = text(candidate.founderDecisionHash).toLowerCase();
   const productControlRoomId = text(candidate.productControlRoomId);
   const repository = text(candidate.repository);
@@ -214,6 +226,8 @@ export function validateProductBuildDirective(value: unknown): string[] {
 
   if (candidate.contract !== PRODUCT_BUILD_DIRECTIVE_CONTRACT) errors.push('product build directive contract is unsupported');
   if (!directiveId) errors.push('product build directiveId is required');
+  if (!/^[A-Za-z0-9:._-]{1,128}$/.test(idempotencyKey)) errors.push('product build idempotencyKey must be a stable bounded identifier');
+  if (directiveId !== idempotencyKey) errors.push('product build directiveId must equal the explicit idempotencyKey');
   if (!proposal) {
     errors.push('product build directive proposal is invalid');
   } else {
@@ -246,6 +260,7 @@ export function validateProductBuildDirective(value: unknown): string[] {
     const expectedHash = productBuildDirectiveHash({
       contract: PRODUCT_BUILD_DIRECTIVE_CONTRACT,
       directiveId,
+      idempotencyKey,
       proposal,
       founderDecisionHash,
       productControlRoomId,
@@ -274,6 +289,7 @@ function receiptIdentity(receipt: Omit<ProductBuildReceipt, 'receiptHash'>): unk
   return [
     PRODUCT_BUILD_RECEIPT_CONTRACT,
     receipt.directiveHash,
+    receipt.idempotencyKeyHash,
     receipt.productControlRoomId,
     receipt.repository,
     receipt.status,
@@ -297,6 +313,7 @@ export function validateProductBuildReceipt(
   const errors: string[] = [];
   if (receipt.contract !== PRODUCT_BUILD_RECEIPT_CONTRACT) errors.push('product build receipt contract is unsupported');
   if (receipt.directiveHash !== directive.directiveHash) errors.push('product build receipt is not bound to the exact directive');
+  if (receipt.idempotencyKeyHash !== productBuildIdempotencyKeyHash(directive.idempotencyKey)) errors.push('product build receipt is not bound to the exact idempotency key');
   if (receipt.productControlRoomId !== directive.productControlRoomId) errors.push('product build receipt control room identity mismatch');
   if (receipt.repository !== directive.repository) errors.push('product build receipt repository mismatch');
   if (!['completed', 'blocked'].includes(receipt.status)) errors.push('product build receipt status is unsupported');
@@ -310,6 +327,7 @@ export function validateProductBuildReceipt(
   const expectedHash = productBuildReceiptHash({
     contract: PRODUCT_BUILD_RECEIPT_CONTRACT,
     directiveHash: receipt.directiveHash,
+    idempotencyKeyHash: receipt.idempotencyKeyHash,
     productControlRoomId: receipt.productControlRoomId,
     repository: receipt.repository,
     status: receipt.status,
