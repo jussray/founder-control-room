@@ -1,10 +1,38 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import { chromium } from 'playwright';
-import { runCouncilRound } from '../dist/lib/councilRound.js';
-import { buildOperatorRelayResponse } from '../dist/lib/operatorRelayProviderResult.js';
-import { createOperatorRelayRouter } from '../dist/http/routes/operatorRelay.js';
-import { OPERATOR_RELAY_REQUEST_CONTRACT, operatorRelayRequestHash, relayContextFingerprint } from '../dist/lib/operatorRelay.js';
+
+// Start the isolated authority fixture before loading compiled modules. The
+// privileged Supabase client intentionally validates its environment at import.
+let proofAuthority = 'on';
+const authorityApp = express();
+authorityApp.use(express.json());
+authorityApp.get('/rest/v1/founder_switch_overrides', (_req, res) => {
+  if (proofAuthority === 'unavailable') return res.status(503).json({ code: 'PROOF_UNAVAILABLE', message: 'isolated fixture unavailable' });
+  return res.json([{ switch_id: 'fcr-privileged-execution-master', desired_state: proofAuthority, reason: null, updated_by: null, updated_at: new Date().toISOString() }]);
+});
+const authorityServer = authorityApp.listen(0, '127.0.0.1');
+await new Promise((resolve) => authorityServer.once('listening', resolve));
+const authorityAddress = authorityServer.address();
+if (!authorityAddress || typeof authorityAddress === 'string') throw new Error('authority fixture did not bind');
+const authorityOrigin = `http://127.0.0.1:${authorityAddress.port}`;
+process.env.NODE_ENV = 'test';
+process.env.SUPABASE_ALLOW_LOCAL = 'true';
+process.env.SUPABASE_URL = authorityOrigin;
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated-browser-proof-not-a-production-key';
+delete process.env.FCR_GATE0_TEST_PROJECT_REF;
+
+const [
+  { runCouncilRound },
+  { buildOperatorRelayResponse },
+  { createOperatorRelayRouter },
+  { OPERATOR_RELAY_REQUEST_CONTRACT, operatorRelayRequestHash, relayContextFingerprint },
+] = await Promise.all([
+  import('../dist/lib/councilRound.js'),
+  import('../dist/lib/operatorRelayProviderResult.js'),
+  import('../dist/http/routes/operatorRelay.js'),
+  import('../dist/lib/operatorRelay.js'),
+]);
 
 const seen = [];
 const adapter = (label, evidenceRef) => async (request) => {
@@ -26,12 +54,6 @@ const adapters = {
 
 const app = express();
 app.use(express.json());
-// Local-only database fixture: exercises the real switchboard read adapter, not live state.
-let proofAuthority = 'on';
-app.get('/rest/v1/founder_switch_overrides', (_req, res) => {
-  if (proofAuthority === 'unavailable') return res.status(503).json({ code: 'PROOF_UNAVAILABLE', message: 'isolated fixture unavailable' });
-  return res.json([{ switch_id: 'fcr-privileged-execution-master', desired_state: proofAuthority, reason: null, updated_by: null, updated_at: new Date().toISOString() }]);
-});
 app.use(createOperatorRelayRouter(adapters));
 app.get('/', (_req, res) => res.type('html').send('<!doctype html><title>Council relay proof</title><main>Council relay proof</main>'));
 app.post('/proof', async (req, res) => {
@@ -54,13 +76,6 @@ await new Promise((resolve) => server.once('listening', resolve));
 const address = server.address();
 if (!address || typeof address === 'string') throw new Error('proof server did not bind');
 const origin = `http://127.0.0.1:${address.port}`;
-// This standalone proof deliberately uses only a loopback authority fixture.
-process.env.NODE_ENV = 'test';
-process.env.SUPABASE_ALLOW_LOCAL = 'true';
-process.env.SUPABASE_URL = origin;
-process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated-browser-proof-not-a-production-key';
-delete process.env.FCR_GATE0_TEST_PROJECT_REF;
-
 const browser = await chromium.launch({ headless: true, args: ['--no-proxy-server'] });
 try {
   const page = await browser.newPage();
@@ -174,5 +189,8 @@ try {
   }, null, 2));
 } finally {
   await browser.close();
-  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  await Promise.all([
+    new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
+    new Promise((resolve, reject) => authorityServer.close((error) => error ? reject(error) : resolve())),
+  ]);
 }
