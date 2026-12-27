@@ -2974,6 +2974,12 @@
       "claims": [
         "src/buildEvents/commitDiffReminderProjection.ts must bind a native-authenticated inserted exact commit-diff receipt to the existing founder project and workspace scope, reject malformed or contradictory source events and file-count evidence, and hold reminder proposals until an independently implemented atomic cross-source incident claim is available. This source-only projection cannot queue, send, create live deployment evidence or authorize a provider operation."
       ]
+    },
+    {
+      "path": "src/founder-os-lab/projectAdapters.ts",
+      "claims": [
+        "src/founder-os-lab/projectAdapters.ts must pin Se’kret Bip exact main 183d6603c6f59e1f42885cc35c88a08ae0b73bc3 and docs/COMPANION_NAME_CANON.md blob 72452ab9634cb84d4ea4d809b4a22342901bd864 together with its six unchanged contract blobs, preserve Jah and Se’kret display canon and stable legacy identifiers, and retain preview-only authority and fail-closed drift. An exact source pin and focused fixture are not production runtime, independent approval, or release proof."
+      ]
     }
   ]
 }

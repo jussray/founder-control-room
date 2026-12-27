@@ -96,7 +96,7 @@ describe('POST /founder-os/preview project adapter', () => {
             contractPathsRequired: ADAPTER.requiredContractPaths,
             contractPathsObserved: ADAPTER.requiredContractPaths,
             contractPathsMissing: [],
-            canonicalDisplayNames: ['Night', 'Suhana', 'Sy', 'Cloud'],
+            canonicalDisplayNames: ['Night', 'Suhana', 'Sy', 'Cloud', 'Jah'],
             forbiddenDisplayNames: ['Suhanna'],
             legacyInternalIdsPreserved: true,
             editableOutputRequired: true,
