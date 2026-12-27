@@ -1,6 +1,7 @@
 import {
   validateProductBuildDirective,
   validateProductBuildReceipt,
+  productBuildIdempotencyKeyHash,
   type ProductBuildDirective,
   type ProductBuildReceipt,
 } from './productBuildDirective.js';
@@ -51,26 +52,40 @@ export interface ProductBuildFederationReconciliation {
   state: 'execution_reconciled';
   directive: ProductBuildDirective;
   receipt: ProductBuildReceipt;
+  readback: ProductBuildReadbackEvidence;
   runtimeIdentityBefore: StoryEngineRuntimeIdentity;
   runtimeIdentityAfter: StoryEngineRuntimeIdentity;
   exactHeadVerified: true;
   serviceIdentityVerified: true;
   receiptVerified: true;
+  eventLogOutcomeVerified: true;
+  productGoalOutcomeVerified: false;
+  readback: ProductBuildReadbackEvidence;
   outcomeVerified: false;
   mergePerformed: false;
   deployPerformed: false;
   providerMutationPerformed: false;
 }
 
+export interface ProductBuildReadbackEvidence {
+  source: 'storyengine-event-log';
+  eventId: number;
+  eventCreatedAt: number;
+  idempotencyKeyHash: string;
+}
+
 export class ProductBuildFederationError extends Error {
   readonly code: string;
   readonly mayHaveExecuted: boolean;
+  readonly mutationRetryAllowed = false;
+  readonly readbackRetryAllowed: boolean;
 
-  constructor(code: string, message: string, mayHaveExecuted = false) {
+  constructor(code: string, message: string, mayHaveExecuted = false, readbackRetryAllowed = false) {
     super(message);
     this.name = 'ProductBuildFederationError';
     this.code = code;
     this.mayHaveExecuted = mayHaveExecuted;
+    this.readbackRetryAllowed = readbackRetryAllowed;
   }
 }
 
@@ -83,6 +98,7 @@ export interface ProductBuildFederationOptions {
     approvalReceiptId: string;
     approvalValid: boolean;
   };
+  expectedFounderDecisionHash?: string;
 }
 
 function record(value: unknown): JsonRecord | null {
@@ -184,6 +200,7 @@ function receiptFromUnknown(value: unknown): ProductBuildReceipt | null {
   return {
     contract: candidate.contract as ProductBuildReceipt['contract'],
     directiveHash: text(candidate.directiveHash).toLowerCase(),
+    idempotencyKeyHash: text(candidate.idempotencyKeyHash).toLowerCase(),
     productControlRoomId: text(candidate.productControlRoomId),
     repository: text(candidate.repository),
     status: candidate.status as ProductBuildReceipt['status'],
@@ -254,6 +271,155 @@ async function withDeadline<T>(timeoutMs: number, operation: (signal: AbortSigna
 
 function defaultFetch(input: string, init?: Parameters<FetchLike>[1]) {
   return fetch(input, init);
+}
+
+type StoryEngineReceiptReadback =
+  | { status: 'verified'; receipt: ProductBuildReceipt; evidence: ProductBuildReadbackEvidence }
+  | { status: 'not_found' }
+  | { status: 'ambiguous' }
+  | { status: 'idempotency_conflict' };
+
+async function readStoryEngineProductBuildReceipt(
+  directive: ProductBuildDirective,
+  input: {
+    baseUrl: string;
+    apiKey: string;
+    fetchImpl: FetchLike;
+    timeoutMs: number;
+    expectedFounderDecisionHash?: string;
+  },
+): Promise<StoryEngineReceiptReadback> {
+  const idempotencyKeyHash = productBuildIdempotencyKeyHash(directive.idempotencyKey);
+  let response: { ok: boolean; status: number; payload: unknown };
+  try {
+    response = await withDeadline(input.timeoutMs, async (signal) => {
+      const result = await input.fetchImpl(
+        `${input.baseUrl}/api/control-room/product-build/receipt/${idempotencyKeyHash}/${directive.directiveHash}`,
+        { method: 'GET', headers: { Accept: 'application/json', 'X-API-Key': input.apiKey }, signal },
+      );
+      const payload = await readBoundedJson(result, 'StoryEngine product-build receipt readback').catch(() => null);
+      return { ok: result.ok, status: result.status, payload };
+    });
+  } catch {
+    throw new ProductBuildFederationError(
+      'PRODUCT_BUILD_READBACK_UNAVAILABLE',
+      'StoryEngine receipt readback could not be completed; preserve the task checkpoint and retry readback only.',
+      true,
+      true,
+    );
+  }
+
+  const body = record(response.payload);
+  if (response.status === 404) return { status: 'not_found' };
+  if (response.status === 409) {
+    return text(body?.error) === 'product_build_idempotency_conflict'
+      ? { status: 'idempotency_conflict' }
+      : { status: 'ambiguous' };
+  }
+  if (!response.ok) {
+    throw new ProductBuildFederationError(
+      'PRODUCT_BUILD_READBACK_REJECTED',
+      `StoryEngine receipt readback returned HTTP ${response.status}.`,
+      true,
+      false,
+    );
+  }
+
+  const receipt = receiptFromUnknown(body?.receipt);
+  const readback = record(body?.readback);
+  const identity = record(readback?.event_identity);
+  const expectedFounderDecisionHash = (input.expectedFounderDecisionHash ?? directive.founderDecisionHash).toLowerCase();
+  const errors: string[] = [];
+  if (!receipt) errors.push('StoryEngine receipt readback omitted the v2 receipt');
+  if (readback?.source !== 'storyengine-event-log') errors.push('StoryEngine receipt readback source is invalid');
+  if (readback?.read_only !== true) errors.push('StoryEngine receipt readback must be read-only');
+  if (readback?.event_log_outcome_verified !== true || readback?.product_goal_outcome_verified !== false) {
+    errors.push('StoryEngine receipt readback outcome scope is invalid');
+  }
+  if (readback?.directive_hash !== directive.directiveHash) errors.push('StoryEngine readback directive hash mismatch');
+  if (readback?.idempotency_key_hash !== idempotencyKeyHash) errors.push('StoryEngine readback idempotency-key hash mismatch');
+  if (!identity) errors.push('StoryEngine readback event identity is missing');
+  if (text(identity?.idempotencyKeyHash).toLowerCase() !== idempotencyKeyHash) errors.push('StoryEngine event idempotency-key identity mismatch');
+  if (text(identity?.founderDecisionHash).toLowerCase() !== expectedFounderDecisionHash) errors.push('StoryEngine event founder-decision identity mismatch');
+  if (text(identity?.proposalId) !== directive.proposal.proposalId) errors.push('StoryEngine event proposal identity mismatch');
+  if (text(identity?.capabilityPlanHash).toLowerCase() !== directive.proposal.capabilityPlanHash?.toLowerCase()) errors.push('StoryEngine event capability-plan identity mismatch');
+  if (text(identity?.expectedHeadSha).toLowerCase() !== directive.proposal.expectedHeadSha?.toLowerCase()) errors.push('StoryEngine event exact-head identity mismatch');
+  if (text(identity?.productControlRoomId) !== directive.productControlRoomId) errors.push('StoryEngine event product Control Room identity mismatch');
+  if (text(identity?.repository) !== directive.repository) errors.push('StoryEngine event repository identity mismatch');
+  if (text(identity?.changedResource) !== directive.allowedMutationScope[0]) errors.push('StoryEngine event changed-resource identity mismatch');
+
+  const eventId = Number(readback?.event_id);
+  const eventCreatedAt = Number(readback?.event_created_at);
+  if (!Number.isSafeInteger(eventId) || eventId <= 0) errors.push('StoryEngine readback event id is invalid');
+  if (!Number.isSafeInteger(eventCreatedAt) || eventCreatedAt <= 0) errors.push('StoryEngine readback event timestamp is invalid');
+  if (receipt) {
+    errors.push(...validateProductBuildReceipt(receipt, directive));
+    if (receipt.idempotencyKeyHash !== idempotencyKeyHash) errors.push('StoryEngine receipt idempotency-key hash mismatch');
+  }
+
+  if (errors.length > 0) {
+    throw new ProductBuildFederationError(
+      'PRODUCT_BUILD_READBACK_INVALID',
+      [...new Set(errors)].join('; '),
+      true,
+      false,
+    );
+  }
+
+  return {
+    status: 'verified',
+    receipt: receipt as ProductBuildReceipt,
+    evidence: {
+      source: 'storyengine-event-log',
+      eventId,
+      eventCreatedAt,
+      idempotencyKeyHash,
+    },
+  };
+}
+
+export type ProductBuildReceiptReconciliationResult =
+  | { status: 'verified'; reconciliation: ProductBuildFederationReconciliation }
+  | { status: 'not_found' }
+  | { status: 'ambiguous' }
+  | { status: 'idempotency_conflict' };
+
+export async function reconcileStoryEngineProductBuildReceipt(
+  directive: ProductBuildDirective,
+  options: ProductBuildFederationOptions = {},
+): Promise<ProductBuildReceiptReconciliationResult> {
+  const directiveErrors = [...validateProductBuildDirective(directive), ...storyEngineDirectiveBoundaryErrors(directive)];
+  if (directiveErrors.length > 0) {
+    throw new ProductBuildFederationError('PRODUCT_BUILD_DIRECTIVE_INVALID', [...new Set(directiveErrors)].join('; '));
+  }
+  const baseUrl = normalizedBaseUrl(options.baseUrl ?? process.env.STORYENGINE_PRODUCT_CONTROL_ROOM_URL ?? '');
+  const apiKey = (options.apiKey ?? process.env.STORYENGINE_PRODUCT_CONTROL_ROOM_API_KEY ?? '').trim();
+  if (!apiKey) {
+    throw new ProductBuildFederationError('PRODUCT_BUILD_FEDERATION_NOT_CONFIGURED', 'STORYENGINE_PRODUCT_CONTROL_ROOM_API_KEY is required before StoryEngine federation can reconcile.');
+  }
+  const fetchImpl = options.fetchImpl ?? defaultFetch;
+  const timeoutMs = Math.max(1_000, Math.min(options.timeoutMs ?? DEFAULT_TIMEOUT_MS, 60_000));
+  const runtimeIdentityBefore = await fetchStoryEngineRuntimeIdentity(baseUrl, fetchImpl, timeoutMs);
+  const expectedHead = directive.proposal.expectedHeadSha?.toLowerCase() ?? '';
+  if (runtimeIdentityBefore.release_sha.toLowerCase() !== expectedHead) {
+    throw new ProductBuildFederationError('PRODUCT_BUILD_STALE_RUNTIME', 'StoryEngine runtime head does not match the exact continuation checkpoint.');
+  }
+  const readback = await readStoryEngineProductBuildReceipt(directive, {
+    baseUrl, apiKey, fetchImpl, timeoutMs,
+    expectedFounderDecisionHash: options.expectedFounderDecisionHash,
+  });
+  if (readback.status !== 'verified') return readback;
+  const runtimeIdentityAfter = await fetchStoryEngineRuntimeIdentity(baseUrl, fetchImpl, timeoutMs);
+  return {
+    status: 'verified',
+    reconciliation: reconcileStoryEngineProductBuild({
+      directive,
+      receipt: readback.receipt,
+      readback: readback.evidence,
+      runtimeIdentityBefore,
+      runtimeIdentityAfter,
+    }),
+  };
 }
 
 async function fetchStoryEngineRuntimeIdentity(
@@ -330,6 +496,9 @@ export function reconcileStoryEngineProductBuild(input: {
     exactHeadVerified: true,
     serviceIdentityVerified: true,
     receiptVerified: true,
+    eventLogOutcomeVerified: true,
+    productGoalOutcomeVerified: false,
+    readback: input.readback,
     outcomeVerified: false,
     mergePerformed: false,
     deployPerformed: false,
@@ -377,55 +546,61 @@ export async function dispatchStoryEngineProductBuildDirective(
   // capability choice, model quality, and earlier validation cannot bypass this gate.
   requireStoryEngineActionAuthorization(directive, options.actionAuthorization);
 
-  let response: { ok: boolean; status: number; payload: unknown };
+  let postStatus: number | null = null;
   try {
-    response = await withDeadline(timeoutMs, async (signal) => {
-      const result = await fetchImpl(`${baseUrl}/api/control-room/product-build/execute`, {
-        method: 'POST',
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-API-Key': apiKey,
-        },
-        body: JSON.stringify(directive),
-        signal,
-      });
-      const payload = result.status >= 500 ? null
-        : result.ok
-          ? await readBoundedJson(result, 'StoryEngine product-build response')
-          : await readBoundedJson(result, 'StoryEngine product-build response').catch(() => null);
-      return { ok: result.ok, status: result.status, payload };
-    });
+    const response = await withDeadline(timeoutMs, async (signal) => fetchImpl(`${baseUrl}/api/control-room/product-build/execute`, {
+      method: 'POST',
+      headers: {
+        Accept: 'application/json',
+        'Content-Type': 'application/json',
+        'X-API-Key': apiKey,
+      },
+      body: JSON.stringify(directive),
+      signal,
+    }));
+    postStatus = response.status;
   } catch {
-    throw new ProductBuildFederationError(
-      'PRODUCT_BUILD_EXECUTION_UNKNOWN',
-      'StoryEngine product-build request did not return a terminal response; do not blind-retry because the event-log actuator may have executed.',
-      true,
-    );
+    // The POST may have committed before the connection failed. Reconcile by
+    // the durable idempotency key; never replay the mutation from this catch.
   }
 
-  if (!response.ok) {
-    if (response.status >= 500) {
+  const readback = await readStoryEngineProductBuildReceipt(directive, {
+    baseUrl,
+    apiKey,
+    fetchImpl,
+    timeoutMs,
+    expectedFounderDecisionHash: directive.founderDecisionHash,
+  });
+  if (readback.status === 'not_found') {
+    if (postStatus !== null && postStatus >= 400 && postStatus < 500) {
       throw new ProductBuildFederationError(
-        'PRODUCT_BUILD_EXECUTION_UNKNOWN',
-        `StoryEngine returned HTTP ${response.status} after product-build dispatch; execution may have occurred. Do not blind-retry without independent reconciliation.`,
+        'PRODUCT_BUILD_EXECUTION_REJECTED',
+        `StoryEngine rejected product-build execution with HTTP ${postStatus}; no matching event-log receipt was observed.`,
+        false,
         true,
       );
     }
-    const detail = record(response.payload);
     throw new ProductBuildFederationError(
-      'PRODUCT_BUILD_EXECUTION_REJECTED',
-      text(detail?.error) || `StoryEngine rejected product-build execution with HTTP ${response.status}.`,
+      'PRODUCT_BUILD_EXECUTION_UNKNOWN',
+      'No matching event-log receipt is visible yet. Preserve the continuation checkpoint and retry readback only; mutation replay is forbidden.',
+      true,
+      true,
+    );
+  }
+  if (readback.status === 'idempotency_conflict') {
+    throw new ProductBuildFederationError(
+      'PRODUCT_BUILD_IDEMPOTENCY_CONFLICT',
+      'The stable idempotency key is already bound to a different directive. No second mutation is permitted.',
+      true,
       false,
     );
   }
-
-  const receipt = receiptFromUnknown(record(response.payload)?.receipt);
-  if (!receipt) {
+  if (readback.status === 'ambiguous') {
     throw new ProductBuildFederationError(
-      'PRODUCT_BUILD_EXECUTION_UNKNOWN',
-      'StoryEngine returned no valid product-build receipt; do not blind-retry because the event-log actuator may have executed.',
+      'PRODUCT_BUILD_RECEIPT_AMBIGUOUS',
+      'StoryEngine returned ambiguous receipt evidence. Preserve the checkpoint and require manual reconciliation.',
       true,
+      false,
     );
   }
 
@@ -434,14 +609,16 @@ export async function dispatchStoryEngineProductBuildDirective(
       'PRODUCT_BUILD_EXECUTION_UNKNOWN',
       error instanceof ProductBuildFederationError
         ? error.message
-        : 'StoryEngine runtime identity could not be read after dispatch; do not blind-retry without independent reconciliation.',
+        : 'StoryEngine runtime identity could not be read after receipt reconciliation; preserve the checkpoint.',
+      true,
       true,
     );
   });
 
   return reconcileStoryEngineProductBuild({
     directive,
-    receipt,
+    receipt: readback.receipt,
+    readback: readback.evidence,
     runtimeIdentityBefore,
     runtimeIdentityAfter,
   });
