@@ -129,7 +129,7 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
     const eventPath=join(temp,'event.json'), classificationPath=join(temp,'classification.json');
     writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
     writeFileSync(classificationPath,JSON.stringify(classification));
-    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?new Response(JSON.stringify({value:"fixture-oidc-token"})):new Response("private-fixture-body",{status:503});';
+    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?new Response(JSON.stringify({value:"fixture-oidc-token"})):new Response("private-fixture-body",{status:503,headers:{"cf-ray":"7a1b2c3d4e5f6789-ORD"}});';
     const result=spawnSync(process.execPath,[
       '--import','data:text/javascript,'+encodeURIComponent(preload),
       fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url)),
