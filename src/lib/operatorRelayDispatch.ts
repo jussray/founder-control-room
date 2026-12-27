@@ -2,7 +2,6 @@ import type { OperatorRelayRequestV1, OperatorRelayResponseV1, RelayOperatorId }
 import { validateOperatorRelayRequest, validateOperatorRelayResponse } from './operatorRelay.js';
 import { createServerMuseRelayAdapter } from './operatorRelayMuseProvider.js';
 import { relayMayDispatch } from './operatorRelayPolicy.js';
-import { readEffectiveDesiredState } from '../switchboard/store.js';
 
 export type OperatorRelayAdapter = (request: OperatorRelayRequestV1) => Promise<OperatorRelayResponseV1>;
 
@@ -32,6 +31,18 @@ export class OperatorRelayDispatchError extends Error {
   }
 }
 
+// Share module initialization, not the authority decision. Concurrent relay
+// seats must not start competing lazy imports. A failed import is retryable;
+// each dispatch still reads the current switch state independently.
+type SwitchboardModule = typeof import('../switchboard/store.js');
+let switchboardImport: Promise<SwitchboardModule> | undefined;
+function loadSwitchboard(): Promise<SwitchboardModule> {
+  return switchboardImport ??= import('../switchboard/store.js').catch((error: unknown) => {
+    switchboardImport = undefined;
+    throw error;
+  });
+}
+
 export async function dispatchOperatorRelay(
   request: OperatorRelayRequestV1,
   adapters: OperatorRelayAdapters,
@@ -55,6 +66,7 @@ export async function dispatchOperatorRelay(
   // No permission cache: each new provider call must observe current authority.
   let switchState: unknown;
   try {
+    const { readEffectiveDesiredState } = await loadSwitchboard();
     switchState = await readEffectiveDesiredState('fcr-privileged-execution-master');
   } catch {
     throw new OperatorRelayDispatchError('relay_switch_unavailable', 'Founder execution authority unavailable');
