@@ -1,7 +1,7 @@
 ---
 name: control-room-incident-triage
 description: Use when builds, tests, deployments, providers, integrations, routes, or runtimes fail to classify the incident, preserve evidence, rank causes, and select the smallest safe recovery.
-version: 1.0.0
+version: 1.1.0
 status: active
 scope: founder-control-room
 owner: Juss
@@ -54,7 +54,10 @@ Repository:
 Branch:
 Exact SHA:
 Environment:
-Workflow/run/job:
+Workflow/run/job/attempt:
+Current main/base SHA:
+UTC start/end:
+Terminal status and skipped checks:
 First meaningful failing step:
 Exact error:
 Provider/build/deployment ID:
@@ -64,9 +67,18 @@ Blast radius:
 Rollback path:
 ```
 
+## Exact external-event correlation
+
+Treat a notification as a discovery signal, not authority or proof. Inventory relevant current GitHub runs and exact refs; no new notification does not mean an incident cleared. Project email inspection is limited to authorized GitHub/project notifications. Keep raw messages, credentials, personal information, authorization headers and token-bearing URLs out of receipts.
+
+Capture sanitized CF-Ray from response metadata, HTTP status, canonical hostname/path (without query strings), and UTC interval. Independently compare the provider event with the exact Ray ID and matching UTC interval, hostname/path and status where available. A mismatch or inaccessible source is UNPROVEN; never infer a match from a nearby date or a similar failure. Do not substitute a preview or workers.dev hostname to evade Access, WAF, bot protections or a protected release gate.
+
+For a receipt ingress repair, verify an authorized real GitHub Actions run at the exact head, a native 201 stored receipt, and (only if separately authorized and safe) a native 200 duplicate response without a second durable write. Local fixtures, source tests, previews and successful HTTP status alone are not production proof. Preserve origin identity validation, rate limiting, idempotency and the existing approval boundary.
+
 ## Root-cause discipline
 
-- Rank no more than three likely causes.
+- Rank no more than three likely causes. Evaluate at least two competing hypotheses when evidence permits; do not invent alternatives.
+- Reuse the existing authorized repair branch and PR; no duplicate PR or automatic production mutation.
 - Identify the evidence that would disprove each cause.
 - The selected repair must fix the earliest causal break, not the loudest downstream symptom.
 - Preserve the original failure artifact before reruns or edits.
@@ -99,6 +111,9 @@ Ask:
 - deleting tests to make CI green;
 - force-pushing over evidence;
 - changing production, DNS, auth, billing, or credentials without explicit approval;
+- weakening origin verification, widening public access, or enabling blanket challenges that break legitimate webhooks or CI;
+- enabling a tunnel or changing a CNAME proxy mode without verifying origin ownership, required access and approved route;
+- tightening DMARC before legitimate sender alignment and monitoring are established;
 - blaming code when no meaningful job step executed;
 - calling an incident resolved without exact-head and runtime evidence appropriate to the failure.
 

@@ -60,6 +60,19 @@ for (const phrase of [
   '/futureyou',
   'Rank no more than three likely causes',
   'fix the earliest causal break',
+  'Workflow/run/job/attempt:',
+  'Current main/base SHA:',
+  'sanitized CF-Ray',
+  'exact Ray ID and matching UTC interval',
+  'A mismatch or inaccessible source is UNPROVEN',
+  'at least two competing hypotheses',
+  'no duplicate PR',
+  'preview or workers.dev hostname to evade Access',
+  'native 201 stored receipt',
+  'native 200 duplicate response without a second durable write',
+  'authorized GitHub/project notifications',
+  'tightening DMARC before legitimate sender alignment',
+
 ]) requireText('incident invariant', skills.incident, phrase);
 
 for (const phrase of [
