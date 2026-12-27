@@ -138,7 +138,7 @@ function logPublishFailure(failure) {
         default: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_OTHER');
       }
       if (isCfRay(failure.cfRay)) {
-        console.error('SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED');
+        console.error('SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID', failure.cfRay);
         if (retainIngressObservation(failure)) {
           console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL');
         } else {
