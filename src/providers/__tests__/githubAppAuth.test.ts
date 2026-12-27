@@ -250,7 +250,7 @@ describe("GitHub App explicit permission-scoped tokens", () => {
     expect(mockGetRepoInstallation).not.toHaveBeenCalled();
     expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
   });
-});
+
 
   it("revalidates cached scoped tokens against current installation state and permissions", async () => {
     const suspendedApp = "910015", narrowedApp = "910016";
@@ -277,7 +277,7 @@ describe("GitHub App explicit permission-scoped tokens", () => {
     expect(mockGetRepoInstallation).toHaveBeenCalledTimes(4);
     expect(mockCreateInstallationAccessToken).toHaveBeenCalledTimes(2);
   });
-
+});
 describe("shared GitHub App wrapper transports", () => {
   it("signs the same payload with the same key across all bounded wrappers", () => {
     const pem = generatePrivatePem();
