@@ -5,7 +5,7 @@ export const GUARDIAN_CONTRACTS = [
     "id": "zeus",
     "name": "Zeus",
     "repository": "jussray/Zeus-",
-    "sourceCommit": "0a3db9b0452944482cc33eeab1d333deea4606cc",
+    "sourceCommit": "0e2d6f438cc727eda1627f8c540028cf23d56006",
     "capability": "Scoped approval and authorization receipts",
     "exports": "mintScopedApproval / issueScopedReceipt",
     "requirements": "Trusted actor, tenant/project/resource/action scope, durable nonce/receipt, key verification; no mint or issue from FCR posture.",
@@ -28,7 +28,7 @@ export const GUARDIAN_CONTRACTS = [
     "id": "poseidon",
     "name": "Poseidon",
     "repository": "jussray/Poseidon",
-    "sourceCommit": "d503fd819fa547c3a832ede13d937a0c86f2daf3",
+    "sourceCommit": "e14f346bb000a0ed671eba1a67ceb0d197ee8c1c",
     "capability": "Host-scoped edge verification",
     "exports": "createVerifier / configurationWitnessVerified / routeWitnessVerified",
     "requirements": "Enrolled hostname and read-only independent provider witnesses; no WAF mutations from posture.",
@@ -51,7 +51,7 @@ export const GUARDIAN_CONTRACTS = [
     "id": "hades",
     "name": "Hades",
     "repository": "jussray/Hades",
-    "sourceCommit": "47e56b0aa80cd3f8f9578d908ea8e34c15bda171",
+    "sourceCommit": "203a0755e7f9bad20971bc1622c96299f1ee2663",
     "capability": "Observation-only L0 scrutiny",
     "exports": "observe / PrivateAthenaClient",
     "requirements": "Authenticated producer, pinned Medusa evidence, non-executable signed receipt; no provider writes.",
@@ -74,7 +74,7 @@ export const GUARDIAN_CONTRACTS = [
     "id": "persephone",
     "name": "Persephone",
     "repository": "jussray/Persephone",
-    "sourceCommit": "dcba42078141995eb2060dabfcb0e596b40e47a5",
+    "sourceCommit": "11bdbea88b1cac0eeb80097bfdc8fca281c9a6fc",
     "capability": "Governed quarantine and recovery",
     "exports": "canAccess / recover",
     "requirements": "Only scoped canAccess reasoning in a local fixture. Recovery requires scoped approval, provider readback, signed outcome and stable-state CAS.",
@@ -97,7 +97,7 @@ export const GUARDIAN_CONTRACTS = [
     "id": "hermes",
     "name": "Hermes",
     "repository": "jussray/Hermes-",
-    "sourceCommit": "bd95b9b0ca16699d95f087f40218411e077d83cc",
+    "sourceCommit": "3316270ea2c1c4d0e6737490543f99c0ae113f30",
     "capability": "Tenant-scoped receipt delivery verification",
     "exports": "createReceiver / createD1Inbox",
     "requirements": "Authenticated recipient route, signed readback and replay-safe persistence; no actual dispatch or delivery initiated.",
@@ -120,14 +120,14 @@ export const GUARDIAN_CONTRACTS = [
     "id": "athena",
     "name": "Athena",
     "repository": "jussray/Athena",
-    "sourceCommit": "0dabd8eec21f8d8f49c8f807f9ec3d865a610961",
+    "sourceCommit": "791b21e27da9c6f7ba7d42f1e96fcc69e7d78b09",
     "capability": "Observation receipt persistence and readback",
     "exports": "createPrivateObservationService / createStagingHandler",
     "requirements": "Private service authentication, nonce/key registry, D1 persistence and immutable readback; no direct FCR access or migration.",
     "sourceFiles": [
       {
         "path": "src/private-service.mjs",
-        "blobSha": "a73e347f7b60a98910cd697ff2aca1f02abf3fff"
+        "blobSha": "1e48c481ac6246d2f34d654269b5908ca33c1075"
       },
       {
         "path": "src/staging-worker.mjs",
@@ -143,5 +143,6 @@ export const GUARDIAN_CONTRACTS = [
 
 export function guardianContractDirectory() {
   return {contract:'juss/guardian-source-directory@v1' as const, sourceEvidenceOnly:true as const,
+    sourceObservedAt:'2026-12-27T06:20:10.000Z' as const,
     executionAuthorized:false as const, entries:GUARDIAN_CONTRACTS.map(entry=>({ ...entry,sourceFiles:entry.sourceFiles.map(file=>({...file})) }))};
 }
