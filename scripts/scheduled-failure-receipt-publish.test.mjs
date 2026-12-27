@@ -144,6 +144,7 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
     assert.deepEqual(result.stderr.trim().split(/\r?\n/),[
       'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 7a1b2c3d4e5f6789-ORD',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503',
     ]);
   } finally {
@@ -186,7 +187,7 @@ test('403 CLI emits fixed observations without converting denial to success', as
     const eventPath=join(temp,'event.json'), classificationPath=join(temp,'classification.json');
     writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
     writeFileSync(classificationPath,JSON.stringify(classification));
-    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?Response.json({value:"fixture-oidc-token"}):new Response("private-fixture-body",{status:403,headers:{"cf-mitigated":"challenge"}});';
+    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?Response.json({value:"fixture-oidc-token"}):new Response("private-fixture-body",{status:403,headers:{"cf-mitigated":"challenge","cf-ray":"9f8e7d6c5b4a3210-ORD"}});';
     const result=spawnSync(process.execPath,[
       '--import','data:text/javascript,'+encodeURIComponent(preload),
       fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url)),
@@ -202,9 +203,21 @@ test('403 CLI emits fixed observations without converting denial to success', as
       'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID 9f8e7d6c5b4a3210-ORD',
       'SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED',
     ]);
   } finally {
     rmSync(temp,{recursive:true,force:true});
   }
+});
+
+test('CF-Ray diagnostics reject unsafe header values', async () => {
+  const fetchImpl=async(url) => String(url)===SCHEDULED_FAILURE_INGEST_URL
+    ? {ok:false,status:503,headers:new Headers({'cf-ray':'bad\\nINJECTED'})}
+    : Response.json({value:'fixture-token'});
+  await assert.rejects(publishScheduledFailureReceipt({eventRun:run,classification,classifierSha:'b'.repeat(40),requestUrl:'https://actions.example/token',requestToken:'fixture-request',fetchImpl}), failure=>{
+    assert.equal(failure.cfRay,undefined);
+    assert.equal(failure.httpStatus,503);
+    return true;
+  });
 });
