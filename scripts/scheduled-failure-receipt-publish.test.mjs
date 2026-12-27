@@ -218,7 +218,7 @@ test('403 CLI emits fixed observations without converting denial to success', as
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL',
     ]);
     assert.match(result.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED/);
-    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token/);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|7a1b2c3d4e5f6789|9f8e7d6c5b4a3210/);
     const diagnostic=join(temp,'scheduled-failure-ingress-observation.json');
     assert.deepEqual(JSON.parse(readFileSync(diagnostic,'utf8')),
       {schema:'fcr/scheduled-failure-ingress-observation@v1',cfRay:'9f8e7d6c5b4a3210-ORD',httpStatus:403});
