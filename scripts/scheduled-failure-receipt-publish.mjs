@@ -26,9 +26,9 @@ function safeCfRay(response) {
   const value = response?.headers?.get?.('cf-ray');
   return isCfRay(value) ? value : undefined;
 }
-// Runner-local only: neither a public log nor an uploaded artifact. Capture is
-// observation-only and cannot survive the job without a separately approved
-// private sink. Never include the response body, URL, request or token.
+// The full observation stays runner-local. Only the strictly validated CF-Ray
+// correlation ID is emitted to the public job log. Never log the response body,
+// URL, request, token, or an unvalidated header value.
 function retainIngressObservation(failure) {
   if (!isCfRay(failure.cfRay) || !Number.isInteger(failure.httpStatus)
     || failure.httpStatus < 300 || failure.httpStatus > 599) return false;
@@ -138,6 +138,7 @@ function logPublishFailure(failure) {
         default: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_OTHER');
       }
       if (isCfRay(failure.cfRay)) {
+        console.error('SCHEDULED_FAILURE_RECEIPT_CF_RAY_ID', failure.cfRay);
         if (retainIngressObservation(failure)) {
           console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL');
         } else {
