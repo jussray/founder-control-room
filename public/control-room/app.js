@@ -9,6 +9,8 @@
 
 const STORAGE_KEY = 'fcr_session';
 const root = document.getElementById('root');
+let proofGateIdentityGeneration = 0;
+let proofGateSelectionGeneration = 0;
 
 const state = {
   session: null,
@@ -78,11 +80,13 @@ function loadSession() {
 }
 
 function saveSession(session) {
+  proofGateIdentityGeneration += 1;
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   state.session = session;
 }
 
 function clearSession() {
+  proofGateIdentityGeneration += 1;
   sessionStorage.removeItem(STORAGE_KEY);
   state.session = null;
   state.founderChat.coverage = null;
@@ -277,7 +281,71 @@ const SURFACE_LINKS = [
   ['Johnstown pilot', '/control-room/johnstown-ai-pilot.html'],
 ];
 
+// Proof evidence is an ephemeral, view-scoped draft, never account storage or
+// authorization. A shell refresh may replace the DOM while the founder types.
+const proofGateFields = ['gateId', 'filesChanged', 'checksRun', 'behaviorChanged', 'securityImpact', 'deploymentImpact', 'rollbackPath'];
+const proofGateScopes = new WeakMap();
+function proofGateScope(mission) {
+  return {
+    identityGeneration: proofGateIdentityGeneration,
+    selectionGeneration: proofGateSelectionGeneration,
+    missionId: mission.id,
+    status: mission.status,
+    branch: mission.branch_ref ?? null,
+    head: mission.policy_snapshot?.expectedHeadSha ?? null,
+  };
+}
+function sameProofGateScope(a, b) {
+  return Boolean(a && b && a.identityGeneration === b.identityGeneration &&
+    a.selectionGeneration === b.selectionGeneration && a.missionId === b.missionId && a.status === b.status && a.branch === b.branch &&
+    a.head === b.head);
+}
+function activeProofGateForm(scope) {
+  if (!state.session || state.tab !== 'missions') return null;
+  const mission = state.missions.find(item => item.id === state.selectedMissionId);
+  const form = root.querySelector('#proof-gate-form');
+  return mission && form?.isConnected && sameProofGateScope(scope, proofGateScope(mission)) &&
+    sameProofGateScope(scope, proofGateScopes.get(form)) ? form : null;
+}
+function proofGateValues(form) {
+  return Object.fromEntries(proofGateFields.map(name => [name, form.elements.namedItem(name)?.value]));
+}
+function captureProofGateDraft() {
+  const scope = proofGateScopes.get(root.querySelector('#proof-gate-form'));
+  const form = activeProofGateForm(scope);
+  if (!form) return null;
+  const values = proofGateValues(form);
+  const active = document.activeElement;
+  const focus = form.contains(active) && proofGateFields.includes(active.name) ? active.name : null;
+  const selection = focus && active instanceof HTMLInputElement
+    ? [active.selectionStart, active.selectionEnd, active.selectionDirection]
+    : null;
+  return { scope, values, focus, selection };
+}
+function restoreProofGateDraft(draft) {
+  if (!draft) return;
+  const form = activeProofGateForm(draft.scope);
+  if (!form) return;
+  for (const name of proofGateFields) {
+    const field = form.elements.namedItem(name);
+    if (field && typeof draft.values[name] === 'string') field.value = draft.values[name];
+  }
+  const field = draft.focus && form.elements.namedItem(draft.focus);
+  if (field && document.activeElement === document.body) {
+    field.focus({ preventScroll: true });
+    if (draft.selection && field instanceof HTMLInputElement) field.setSelectionRange(...draft.selection);
+  }
+}
+function clearSubmittedProofGateDraft(scope, submitted) {
+  const form = activeProofGateForm(scope);
+  if (!form) return;
+  // A different new draft typed during the request must not be erased.
+  const current = proofGateValues(form);
+  if (proofGateFields.every(name => current[name] === submitted[name])) form.reset();
+}
+
 function renderShell() {
+  const proofGateDraft = captureProofGateDraft();
   const chatView = captureFounderChatView();
   root.innerHTML = '';
   const shell = el(`
@@ -328,6 +396,7 @@ function renderShell() {
   });
 
   renderTabContent();
+  restoreProofGateDraft(proofGateDraft);
   const thread = root.querySelector('[data-founder-chat-thread]');
   if (chatView && thread) {
     founderChatRestores.set(thread, chatView);
@@ -1220,6 +1289,7 @@ function renderMissionsTab(mount) {
 }
 
 async function selectMission(id) {
+  if (id !== state.selectedMissionId) proofGateSelectionGeneration += 1;
   state.selectedMissionId = id;
   state.missionFiles = { path: '', content: '', dirty: false };
   const [council, runs, costs, fastlaneReadiness] = await Promise.all([
@@ -1510,12 +1580,22 @@ function renderMissionDetail(mount) {
     });
   });
 
-  panel.querySelector('#proof-gate-form')?.addEventListener('submit', (e) => {
+  const proofGateForm = panel.querySelector('#proof-gate-form');
+  if (proofGateForm) proofGateScopes.set(proofGateForm, proofGateScope(mission));
+  proofGateForm?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const values = formValues(e.target);
+    const submittedScope = proofGateScopes.get(e.target);
+    // Mission selection changes before its asynchronous detail read finishes.
+    // A previously visible form must never submit proof for that stale view.
+    if (activeProofGateForm(submittedScope) !== e.target) {
+      setBanner('error', 'Proof gate view changed. Review the selected mission before submitting.');
+      render();
+      return;
+    }
+    const values = proofGateValues(e.target);
     const splitList = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
     guarded(async () => {
-      await api(`/approvals/${mission.id}/run-proof-gate`, {
+      const result = await api(`/approvals/${mission.id}/run-proof-gate`, {
         method: 'POST',
         body: JSON.stringify({
           gateId: values.gateId,
@@ -1531,6 +1611,7 @@ function renderMissionDetail(mount) {
           },
         }),
       });
+      if (result?.ok === true && result.gateStatus === 'converged') clearSubmittedProofGateDraft(submittedScope, values);
       await loadMissions();
       setBanner('notice', 'Proof gate evaluated.');
     });

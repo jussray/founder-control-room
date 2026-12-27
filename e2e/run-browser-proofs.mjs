@@ -10,13 +10,14 @@ const callback = 'pages-auth-callback-proof.mjs';
 const truth = 'truth-console-proof.mjs';
 const member = 'member-entry-proof.mjs';
 const home = 'founder-home-dashboard-proof.mjs';
+const proofGateDraft = 'proof-gate-draft-browser-proof.mjs';
 
-export const browserProofs = Object.freeze([callback, full, workbench, terminal, truth, member, home]);
+export const browserProofs = Object.freeze([callback, full, workbench, terminal, truth, member, home, proofGateDraft]);
 
 // The full journey and guarded terminal each wait for real limiter resets.
 // Run them on their own loopback servers and auth bridges. The third group
 // retains the existing order between the remaining independent proofs.
-const parallelGroups = [[full], [terminal], [callback, truth, workbench, member, home]];
+const parallelGroups = [[full], [terminal], [callback, truth, workbench, member, home, proofGateDraft]];
 
 async function runProof(name) {
   const start = performance.now();

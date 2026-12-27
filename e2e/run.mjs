@@ -893,6 +893,7 @@ async function main() {
   const missionId = await page.locator('#mission-detail').getAttribute('data-mission-id');
   if (!missionId) throw new Error('Merge proof requires the selected mission identity');
   const proofForm = page.locator('#proof-gate-form');
+  let exercisedSameMissionProofRefresh = false;
   const fillMergeProof = async () => {
     await proofForm.waitFor({ state: 'visible' });
     await page.selectOption('#proof-gate-form select[name=gateId]', 'merge');
@@ -902,8 +903,35 @@ async function main() {
     await page.fill('#proof-gate-form input[name=securityImpact]', 'none');
     await page.fill('#proof-gate-form input[name=deploymentImpact]', 'none');
     await page.fill('#proof-gate-form input[name=rollbackPath]', 'git revert the merge commit');
+    if (!exercisedSameMissionProofRefresh) {
+      // Force the real asynchronous Refresh path to replace this form while
+      // the founder has draft evidence. Verify every field survives before POST.
+      const previousForm = await proofForm.elementHandle();
+      if (!previousForm) throw new Error('Merge proof refresh requires a real prior form');
+      try {
+        await page.locator('#refresh-missions').click();
+        await page.waitForFunction(({ previousForm, missionId }) => {
+          const detail = document.querySelector('#mission-detail');
+          const current = detail?.querySelector('#proof-gate-form');
+          return detail?.dataset.missionId === missionId && current && current !== previousForm;
+        }, { previousForm, missionId });
+      } finally {
+        await previousForm.dispose();
+      }
+      exercisedSameMissionProofRefresh = true;
+    }
     if ((await proofForm.locator('select[name=gateId]').inputValue()) !== 'merge') {
       throw new Error('Merge proof form was reset before submission');
+    }
+    for (const [name, expected] of Object.entries({
+      filesChanged: 'src/index.ts', checksRun: 'unit_test',
+      behaviorChanged: 'index.ts now logs a different message',
+      securityImpact: 'none', deploymentImpact: 'none',
+      rollbackPath: 'git revert the merge commit',
+    })) {
+      if ((await proofForm.locator(`[name="${name}"]`).inputValue()) !== expected) {
+        throw new Error(`Merge proof form lost draft field before submission: ${name}`);
+      }
     }
   };
   const submitMergeProof = async () => {

@@ -7,6 +7,7 @@ const expectedProofs = [
   'direct-browser-run.mjs:capability-workbench', 'direct-browser-run.mjs:guarded-terminal',
   'truth-console-proof.mjs',
   'member-entry-proof.mjs', 'founder-home-dashboard-proof.mjs',
+  'proof-gate-draft-browser-proof.mjs',
 ];
 
 test('parallel mode runs every existing browser proof once, with a three-process cap', async () => {
