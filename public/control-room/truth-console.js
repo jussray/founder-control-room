@@ -1,3 +1,5 @@
+import {mountDomainReceiptViewer} from './domain-receipt-view.mjs';
+import {mountPartnerReadiness} from './partner-readiness-view.mjs';
 import {renderSeoIntelligence,renderEvidenceIntelligence,renderTruthWeaverResearch} from './seo-evidence.js';
 const API = '/dashboard/truth';
 
@@ -281,6 +283,9 @@ async function renderEvidence(root) {
       </form>
       ${tableHtml(['ID', 'Subject', 'Kind', 'Status', 'Provider', 'Claim links', 'Reference', 'Created'], rows)}`,
     );
+    const receiptMount = root.querySelector('.truth-screen-body');
+    if (receiptMount && activeTruthTab === 'truth-evidence') void mountDomainReceiptViewer(receiptMount);
+    if (receiptMount && activeTruthTab === 'truth-evidence') mountPartnerReadiness(receiptMount);
     const form = document.getElementById('truth-attach-evidence');
     form?.addEventListener('submit', async (event) => {
       event.preventDefault();

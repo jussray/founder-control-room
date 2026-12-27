@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { partnerGate } from '../../../partner-pilot/partner-pilot.mjs';
 import { intelligenceRouter } from './truthSeoEvidence.js';
 import { rateLimit } from 'express-rate-limit';
 import { supabase } from '../../lib/supabaseClient.js';
@@ -19,6 +20,31 @@ const rateLimitTruthConsole = rateLimit({
 });
 truthConsoleRouter.use(rateLimitTruthConsole, requireFounder);
 truthConsoleRouter.use('/intelligence', intelligenceRouter);
+
+// No authoritative customer evidence provider is mounted. Founder-editable
+// manual claims and the separate 90-day civic pilot are not customer receipts.
+// This read-only route presents the actual fail-closed gate, never a submission.
+truthConsoleRouter.get('/partner-readiness', (req: FounderRequest, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  // Body framing is authoritative even when Express does not parse the type,
+  // or body-parser produces an empty object. Express 4 may initialize req.body
+  // to {} for a genuine bodyless request, so only the empty default is exempt.
+  const length = req.headers['content-length'];
+  const framedBody = req.headers['transfer-encoding'] !== undefined ||
+    (length !== undefined && length !== '0');
+  const parsedBody = req.body !== undefined && (req.body === null ||
+    typeof req.body !== 'object' || Array.isArray(req.body) || Object.keys(req.body).length > 0);
+  if (Object.keys(req.query).length || framedBody || parsedBody) {
+    return res.status(400).json({ error: 'This readiness read does not accept evidence input.' });
+  }
+  return res.json({
+    ...partnerGate(),
+    adapterState: 'not_mounted',
+    customerEvidenceCount: null,
+    evaluatedAt: new Date().toISOString(),
+  });
+});
+
 
 const CLAIM_LIMIT = 200;
 const EVIDENCE_LIMIT = 300;

@@ -26,7 +26,7 @@
     "deploy": "node scripts/assert-production-deploy-authority.mjs && wrangler deploy --config wrangler.worker.toml",
     "lint": "eslint 'src/**/*.ts'",
     "lint:design-os": "eslint 'src/design-os/**/*.ts' 'src/http/routes/designOs.ts' 'src/http/routes/designOs.test.ts' --max-warnings 0",
-    "test": "node --test workflows/evidence-os/*.test.mjs && node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs tests/fcr-member-messages-intent.test.mjs tests/fcr-help-assistant.test.mjs && node --test scripts/classify-gate0-recovery.test.mjs && npm run verify:founder-ip-protection && vitest run",
+    "test": "node --test workflows/evidence-os/*.test.mjs && node --test test/repo-cycle-stale-receipt.test.mjs scripts/verify-bippin2grow-source.test.mjs test/truth-console-request-budget.test.mjs test/audit-jussco-rulesets.test.mjs test/gate-remote-writes.test.mjs test/external-skill-scan-gate.test.mjs test/external-skill-receipts.test.mjs test/external-skill-runner.test.mjs test/external-skill-review.test.mjs .agents/skills/control-room-token-efficient-execution/scripts/compare.test.mjs tests/fcr-member-messages-intent.test.mjs tests/fcr-help-assistant.test.mjs tests/fcr-founder-notification-sw.test.mjs && node --test scripts/classify-gate0-recovery.test.mjs scripts/cloudflare-public-domain-audit.node-test.mjs && npm run verify:founder-ip-protection && vitest run",
     "test:e2e": "npm run build && npm run test:e2e:prepared",
     "setup:test-browser": "playwright install chromium",
     "verify:operator-continuation-auth": "node --import tsx e2e/operator-continuation-auth-proof.mjs && node --import tsx e2e/operator-continuation-founder-preview.mjs",
@@ -75,7 +75,7 @@
     "test:e2e:prepared": "npm run verify:direct-browser && node e2e/run-browser-proofs.mjs",
     "verify:pr-hygiene": "node --test tests/pr-hygiene.test.mjs",
     "verify:actual-flow": "node --test test/actual-flow-fcr-verify.test.mjs",
-    "verify:founder-ip-protection": "tsx --test scripts/verify-founder-ip-protection.test.mjs scripts/ip-access-policy.test.mjs scripts/ip-control-transaction.test.mjs scripts/ip-control-ui.test.mjs scripts/ip-forensic-evidence.test.mjs scripts/project-shell-awareness.test.mjs && node scripts/verify-founder-ip-protection.mjs",
+    "verify:founder-ip-protection": "tsx --test scripts/verify-founder-ip-protection.test.mjs scripts/ip-access-policy.test.mjs scripts/ip-control-transaction.test.mjs scripts/ip-control-ui.test.mjs scripts/ip-forensic-evidence.test.mjs scripts/ip-access-observation.node-test.mjs scripts/project-shell-awareness.test.mjs && node scripts/verify-founder-ip-protection.mjs && node --test scripts/private-content-similarity.test.mjs test/private-skill-manual-download.test.mjs && python3 -B test/private-skill-export-intake.test.py",
     "verify:fse-campaign": "vitest run src/lib/__tests__/founderSignalCampaignPlanner.test.ts src/lib/__tests__/founderSignalDraftHandoff.test.ts src/lib/__tests__/founderSignalPublicSourceCheck.test.ts src/lib/__tests__/founderSignalMediaByteCheck.test.ts src/lib/__tests__/founderSignalAuthenticatedMediaReader.test.ts src/lib/__tests__/founderSignalLocalRenderInspection.test.ts src/http/routes/__tests__/founderSignalEngineMcp.test.ts src/http/middleware/__tests__/founderSignalEngineWriteGate.test.ts",
     "verify:free-buffer-video": "node --test scripts/test_free_buffer_video.mjs",
     "buffer:preflight": "node tools/buffer/buffer-cli-preflight.mjs",
@@ -84,7 +84,8 @@
     "verify:action-cost-ledger": "vitest run src/economics/__tests__/actionCostLedger.test.ts src/http/routes/__tests__/actionCostReceipts.integration.test.ts && node e2e/action-cost-ledger.pw.mjs",
     "verify:urlfix": "node scripts/verify-urlfix-skill.mjs && node --test test/urlfix-live-guard.test.mjs && vitest run src/lib/__tests__/urlfix.test.ts",
     "proof:urlfix": "npm run verify:urlfix && tsx e2e/urlfix-proof.ts",
-    "verify:agent-authority": "node --test workflows/evidence-os/*.test.mjs"
+    "verify:agent-authority": "node --test workflows/evidence-os/*.test.mjs",
+    "pretest": "node --test scripts/commit-diff-ledger.node-test.mjs scripts/commit-diff-reminder-projection.node-test.mjs"
   },
   "dependencies": {
     "@octokit/rest": "^21.0.2",

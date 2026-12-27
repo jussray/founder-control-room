@@ -1003,3 +1003,16 @@ PR #965 accumulated unrelated mail-audit changes and diverged from verified main
 ## Se’kret Bip welcome adapter freshness — December 26 candidate
 
 Source-only candidate review: pin Se’kret Bip main c10de5a10250c24843736d4f496b73f4e1367a8e and screens/WebWelcomeScreen.tsx blob 3e040344ea9dc1f96f4d041ea06572c859a0fef5 after comparing the welcome source to the preceding audited blob; the six other required contract blobs match. The welcome action rail remains presentation-only; retain the preview-only adapter, founder review, existing canon, age and account boundaries, and fail-closed freshness checks. No independent reviewer, hosted CI, production, merge, deployment or provider authority is established by this candidate.
+
+
+## 2026-12-26 source integration boundary
+
+The engineering grant host seam in `src/authority/engineeringGrantHostAdapter.ts` is an unmounted trusted-server contract, not an active execution service. Its scoped issuance and consumption receipts are non-authorizing; a real independently verified host, durable grant store, exact-head checks and separate protected review and release authority remain required. Synthetic store tests do not prove installation, runtime access or permission to modify a repository.
+
+Mission Control in `src/futureyou/missionControl.ts` now rejects impossible calendar dates, timezone-less inputs and invalid timestamps before counting fresh observations or completed work. Valid UTC offsets and supported sub-second formats still parse, including the epoch value zero. This is source-level observation validation only, not evidence of an actual deployment or founder decision.
+
+The accompanying shadow policy and public-opportunity research modules remain unmounted source seams, and pricing proposals remain unactivated. No source aggregation, local verification or documentation receipt grants execution, runtime access, payment activation, provider mutation, merge or deployment.
+
+## Owner-private commit-diff reminder proposal — source only
+
+The exact commit-diff ledger separates native authenticated observations from owner-supplied local metadata. The companion `src/buildEvents/commitDiffReminderProjection.ts` accepts only exact native inserted source receipts and exact founder project/workspace evidence. Malformed or contradictory event identity, duplicate incident evidence, file-count inconsistency and local imported metadata cannot establish a dispatch claim. Coalescence is an advisory candidate only; the current GitHub-only queue has no independent atomic cross-source incident claim, so the projection holds every proposal without sending or persisting a live notification. Source observations do not establish CI, deployment, owner identity signature or production activation.

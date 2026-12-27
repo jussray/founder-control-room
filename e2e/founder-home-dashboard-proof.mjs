@@ -22,6 +22,7 @@ import { createReadStream, existsSync, mkdirSync, readFileSync, statSync } from 
 import { dirname, extname, join, normalize, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { chromium } from 'playwright';
+import {readProgressScope,summarizePortfolioProgress} from '../src/lib/portfolioProgress.ts';
 
 for (const key of ['HTTP_PROXY', 'HTTPS_PROXY', 'ALL_PROXY', 'http_proxy', 'https_proxy', 'all_proxy']) delete process.env[key];
 process.env.NO_PROXY = '*';
@@ -43,10 +44,12 @@ if (!CSP) throw new Error('public/_headers no longer declares a Content-Security
 const MIME = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
+  '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
+  '.webp': 'image/webp',
   '.txt': 'text/plain; charset=utf-8',
 };
 
@@ -198,6 +201,15 @@ function startServer(mode) {
     const api = {
       '/projects': { projects: FIXTURE.projects },
       '/dashboard/tasks': { tasks: FIXTURE.tasks },
+      '/dashboard/portfolio-progress': (()=> {
+        const now=Date.now(), timestamp=new Date(now).toISOString();
+        const scope=readProgressScope(['alpha','beta','gamma'].map(id=>({id,repo_provider:'github',repo_identifier:'fixture/'+id,verification_cadence_minutes:15})),3);
+        const base={repository_provider:'github',branch:'main',commit_sha:'a'.repeat(40),manifest_hash:'b'.repeat(64),signature_verified:true,scanned_at:timestamp,received_at:timestamp};
+        return summarizePortfolioProgress(scope,[
+         {...base,project_id:'alpha',repository_identifier:'fixture/alpha',source:'active_scan',overall_status:'passed',runner:{provider:'github',mode:'control-room-active-scan',source_scan_status:'passed',resolution_complete:true,effective_status:'passed',unresolved_finding_count:0}},
+         {...base,project_id:'beta',repository_identifier:'fixture/beta',source:'repo_ping',delivery_id:'synthetic',overall_status:'warning',runner:{provider:'github-actions'}}
+        ],2,now);
+      })(),
       '/dashboard/operations': {schema:'fcr/operations@1',sections:{
         linear:{status:'observed',observedAt:iso(0),data:{openCount:4,issues:[]}},
         vercel:{status:'partial',observedAt:iso(0),data:{counts:{ready:7,failed:0,canceled:6,other:0}}},
@@ -355,6 +367,17 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'next gate and evidence count match the served mission and activity records');
     assert((await page.locator('.founder-email').innerText())===FOUNDER_EMAIL,
       'Home retains the founder-only session');
+    const progress=page.getByRole('region',{name:'Portfolio launch evidence'});
+    const bar=progress.locator('progress');
+    await bar.waitFor();
+    assert(await bar.evaluate(e=>e.value===2&&e.max===3),'actual reducer aggregate appears as 2/3 registered evidence, not launch completion');
+    const evidence=await progress.innerText();
+    assert(evidence.includes('Provider active-scan observations: 1')&&evidence.includes('Authenticated inbound repo_ping packets: 1'),'active scans and authenticated inbound packets are visually distinct');
+    assert(evidence.includes('Exact-main CI: Unknown')&&evidence.includes('Deployment: Unknown')&&evidence.includes('Verified runtime: Unknown'),'no unearned CI/deploy/runtime status');
+    assert(await chat.locator('[data-founder-chat-input]').inputValue()==='Keep this unsent draft while the dashboard loads','progress panel does not discard composer draft');
+    await progress.getByRole('button',{name:'Refresh evidence'}).click();
+    await bar.waitFor();
+    assert(await bar.evaluate(e=>e.value===2&&e.max===3),'real refresh re-reads valid scoped fixture');
     await noOverflow(page,'desktop Home');
     await page.screenshot({path:join(OUT_DIR,'founder-home-desktop.png'),fullPage:true});
 
@@ -408,6 +431,9 @@ console.log('\n[2] Old deep links migrate to five-screen routes on mobile');
       'legacy terminal URL migrates to Control Execution');
     await page.locator('.founder-screen-nav button').filter({hasText:/^Home$/}).click();
     await page.waitForSelector('.founder-home-grid',{state:'visible'});
+    const progressMobile=page.getByRole('region',{name:'Portfolio launch evidence'});
+    await progressMobile.locator('progress').waitFor();
+    assert(await progressMobile.locator('progress').evaluate(e=>e.value===2&&e.max===3),'mobile has same bounded aggregate');
     await noOverflow(page,'mobile Home');
     await page.screenshot({path:join(OUT_DIR,'founder-home-mobile.png'),fullPage:true});
     await page.goto(baseUrl+'/control-room/?tab=truth-claims',{waitUntil:'load'});
@@ -521,10 +547,34 @@ console.log('\n[Chat scroll] Phone follows sent messages and lets founders rerea
     });
     await send('Third: '+longMessage);
     await thread.getByText('Waiting for Council…',{exact:true}).waitFor();
-    assert(await atBottom(),'a new send brings the real pending Council dot into view');
+    assert(await atBottom(),'a new send brings the real pending Council status into view');
+    const guide=page.locator('[data-companion-state="waiting"]');
+    await guide.waitFor();
+    const spriteMotion=()=>page.locator('[data-companion-state="waiting"]').evaluate(el=>Array.from(el.querySelectorAll('.fcr-companion-art > span')).map(node=>getComputedStyle(node).animationName));
+    assert(await guide.getByText('Vesper · Atlas guide',{exact:true}).isVisible(),'Original electric-blue Vesper is the Atlas guide');
+    assert(await guide.getByText('Waiting for Council reply',{exact:true}).isVisible(),'Vesper reflects actual pending Council request');
+    assert(JSON.stringify(await spriteMotion())===JSON.stringify(['fcr-vesper-flutter']),'Exact Vesper sprite animation runs while request is pending');
+    assert(await guide.locator('.fcr-vesper-sprite').evaluate(el=>getComputedStyle(el).backgroundImage.includes('/assets/vesper-sprite.webp')),'Vesper original blue sprite is mounted');
+    assert(await guide.locator('.fcr-mcallea-flight').count()===0,'McAllea is not rendered inside FCR');
+    const actualArt=await page.evaluate(async()=>Promise.all(['/control-room/assets/vesper-sprite.webp'].map(async src=>{const image=new Image();image.src=src;await image.decode();return [image.naturalWidth,image.naturalHeight];})));
+    assert(JSON.stringify(actualArt)===JSON.stringify([[320,40]]),'Vesper source sprite decodes at verified original dimensions');
+    const motion=page.getByRole('button',{name:'Pause companion animation'});
+    await motion.click();
+    assert(JSON.stringify(await spriteMotion())===JSON.stringify(['none']),'Manual pause stops Vesper animation');
+    assert(await motion.getAttribute('aria-pressed')==='true','Founder can pause companion motion');
+    await guide.screenshot({path:join(OUT_DIR,'vesper-atlas-local-pending.png')});
+    await motion.click();
+    await page.emulateMedia({reducedMotion:'reduce'});
+    assert(JSON.stringify(await spriteMotion())===JSON.stringify(['none']),'Reduced-motion disables Vesper animation');
+    assert(!(await motion.isVisible()),'System reduced motion keeps the original static sprite without an override');
+    await page.emulateMedia({reducedMotion:'no-preference'});
+    assert(JSON.stringify(await spriteMotion())===JSON.stringify(['fcr-vesper-flutter']),'Restoring system motion preference resumes only pending sprite animation');
     await thread.evaluate(el=>{el.focus({preventScroll:true});el.scrollTop=48;});
     releaseReply();
     await replies.nth(2).waitFor();
+    assert(await page.locator('[data-companion-state="reply"]').isVisible(),'Only the established readable Council reply changes Vesper to reply received');
+    assert(await page.locator('[data-companion-busy="true"]').count()===0,'No pending animation after the request settled');
+    assert(await page.locator('[data-companion-state="reply"] .fcr-companion-art > span').evaluateAll(els=>els.every(el=>getComputedStyle(el).animationName==='none')),'The original sprite remains still after the real reply');
     await afterPaint();
     assert(await thread.evaluate(el=>Math.abs(el.scrollTop-48)<3 && document.activeElement===el),
       'a reply preserves reading position and transcript focus when the founder scrolls up');
@@ -682,6 +732,8 @@ console.log('\n[7] Founder Chat failures remain visible on five-screen Home');
     await page.waitForSelector('[data-founder-chat-feedback]',{state:'visible'});
     assert((await page.locator('[data-founder-chat-feedback]').innerText()).includes('Council unavailable'),
       'chat API failure is relocated beside visible Founder Chat instead of remaining in hidden legacy content');
+    assert(await page.locator('[data-companion-state="attention"]').isVisible(),'Failure remains an attention state, never a success animation');
+    assert(await page.locator('[data-companion-busy="true"]').count()===0,'Failure ends companion motion');
   });
   assert(pageErrors.length===0,'Founder Chat failure path has no JS exceptions: '+JSON.stringify(pageErrors));
   server.close();
@@ -698,6 +750,7 @@ console.log('\n[8] Signed-out founder cannot view private screens');
     assert((await page.locator('.founder-screen-nav').count())===0
       &&(await page.locator('.founder-home').count())===0,
       'private navigation is never rendered for signed-out visitors');
+    assert(await page.locator('[data-companion-state]').count()===0,'Private FCR companion is not mounted on the sign-in screen');
     await page.screenshot({path:join(OUT_DIR,'founder-home-signed-out.png'),fullPage:true});
   });
   assert(pageErrors.length===0,'no JS exceptions signed-out: '+JSON.stringify(pageErrors));

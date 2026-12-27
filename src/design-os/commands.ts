@@ -259,9 +259,9 @@ export const DESIGN_COMMANDS = [
     "Prove",
     "finish",
     "verify",
-    "Verify the approved result on the real rendered path and close the loop with exact-head evidence and continuity receipts.",
-    "Playwright proof, viewport/state coverage, exact-head binding, evidence classification, and design receipt",
-    "new design mutation, authority expansion, green claims without evidence, or treating fingerprints/cookies as authorization",
+    "Inspect the approved visual source, actual desktop and mobile captures, and interaction test results for per-screen clarity on the real rendered path; close the loop with exact-head evidence and continuity receipts.",
+    "Playwright proof, viewport/state coverage, screen clarity evidence checklist, exact-head binding, evidence classification, and design receipt",
+    "new design mutation, authority expansion, green claims from evidence references alone, or treating fingerprints/cookies as authorization",
   ),
 ] as const satisfies readonly DesignCommandSpec[];
 

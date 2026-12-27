@@ -29,3 +29,51 @@ test('founder-only tracker distinguishes legacy zero from scoped completion and 
  const denied=await fixture([auth,{status:403}],'?project=p1');
  assert.equal(denied.nodes.workspace.hidden,true);assert.equal(denied.nodes['tracker-results'].hidden,true);assert.equal(denied.calls.length,2);
 });
+
+
+test('contradictory grant counts and purported live provider outcome remain hidden',async()=>{
+ const auth={status:200,data:{founder:{email:'fixture@example.test'}}};
+ for(const bad of [{...data,providerOutcome:'verified'},{...data,breakdownComplete:true},{...data,breakdown:{...data.breakdown,active:99}},{...data,breakdown:{...data.breakdown,independentCopies:99}}]){
+  const f=await fixture([auth,{status:200,data:trackerData},{status:200,data:bad}]);
+  assert.equal(f.nodes.results.hidden,true);assert.match(f.nodes.status.textContent,/no zero count/);
+ }
+});
+
+test('late project response cannot replace the more recent project view',async()=>{
+ const nodes=Object.fromEntries(ids.map(id=>[id,{hidden:true,textContent:'',value:'',disabled:false,addEventListener(){}}]));
+ const deferred=()=>{let resolve;const promise=new Promise(r=>resolve=r);return{promise,resolve};};
+ const a=deferred(),b=deferred();let requests=0;
+ const ok=data=>({ok:true,status:200,json:async()=>data});
+ const context={document:{getElementById:id=>nodes[id]},location:{search:''},URLSearchParams,Number,Object,String,Error,fetch:async()=>{requests++;return requests===1?ok({founder:{email:'fixture@example.test'}}):requests===2?ok(trackerData):requests===3?a.promise:b.promise;}};
+ const refresh=await vm.runInNewContext(source.replace('void authenticate();','authenticate().then(()=>refresh);'),context);
+ const old=refresh('p1'),current=refresh('p2');
+ b.resolve(ok({...data,project:'p2',total:1,breakdownSampleSize:1,breakdownComplete:true,breakdown:{controlled:1,independentCopies:0,active:1,suspended:0,revoked:0,pending:0}}));await current;
+ a.resolve(ok(data));await old;assert.equal(nodes.total.textContent,'1');assert.equal(nodes.results.hidden,false);
+});
+
+test('completed discovery label requires a consistent projected scope and verified receipt fields',async()=>{
+ const auth={status:200,data:{founder:{email:'fixture@example.test'}}};
+ const observedAt='2026-12-26T09:00:00.000Z';
+ const scope={version:1,sourceSha:'a'.repeat(40),observedAt,configured:9,eligible:7,completed:7,excluded:2,restricted:1,nonPublic:1,unresolved:0,visibilityUnverified:0,registrationUnverified:0,registryPersistenceAtomic:false};
+ const coverage={...trackerData.discoveryCoverage,state:'configured_public_scope_complete',scope,sourceMatchesRuntime:true,scanCompletedAt:observedAt};
+ for(const deliveryState of ['sent','failed','suppressed']){
+  const f=await fixture([auth,{status:200,data:{total:2,discoveryCoverage:{...coverage,deliveryState}}}],'');
+  assert.equal(f.nodes['tracker-results'].hidden,false);assert.match(f.nodes['tracker-status'].textContent,/Configured public discovery scope completed/);
+  assert.equal(f.nodes['tracker-completed'].textContent,'7');assert.match(f.nodes['tracker-receipt'].textContent,new RegExp('Email outcome: '+deliveryState));
+ }
+ for(const bad of [{...coverage,scope:null},
+  {...coverage,scope:{...scope,configured:10,completed:3,unresolved:1,registrationUnverified:1}},
+  {...coverage,scope:{...scope,completed:6}},
+  {...coverage,scope:{...scope,configured:2,eligible:0,completed:0}},
+  {...coverage,scope:{...scope,restricted:2}},
+  {...coverage,scope:{...scope,registrationUnverified:1}},
+  {...coverage,scope:{...scope,sourceSha:'invalid'}},
+  {...coverage,sourceMatchesRuntime:false},{...coverage,deliveryState:'running'},
+  {...coverage,scanCompletedAt:'2026-02-30T09:00:00.000Z'},
+  {...coverage,scanCompletedAt:'2026-12-26T09:00:01.000Z'},{...coverage,scanCompletedAt:null},
+ ]){
+  const f=await fixture([auth,{status:200,data:{total:2,discoveryCoverage:bad}}],'');
+  assert.equal(f.nodes['tracker-results'].hidden,true);assert.match(f.nodes['tracker-status'].textContent,/No zero or completed scan is inferred/);
+  assert.equal(f.nodes['tracker-total'].textContent,'Unknown');
+ }
+});

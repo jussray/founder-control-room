@@ -36,6 +36,7 @@ const state = {
   costs: null,
   agents: [],
   authorityLevels: [],
+  companionMotionPaused: false, // transient preference; no storage or tracking
   founderChat: {
     projectSlug: null,
     missionId: null,
@@ -85,6 +86,7 @@ function clearSession() {
   sessionStorage.removeItem(STORAGE_KEY);
   state.session = null;
   state.founderChat.coverage = null;
+  state.companionMotionPaused = false;
 }
 
 /** Reads a session handed off in the URL fragment by GET /auth/callback, then strips it. */
@@ -540,6 +542,36 @@ function restoreFounderChatView(view, thread) {
   root.querySelector('[data-founder-chat-latest]').hidden =
     founderChatAtBottom(thread) || !(view.unread || replies > view.replies);
 }
+// Vesper is the original decorative guide for the founder-side Atlas engineering standard, not an agent or progress producer.
+// Every label follows an observed local request/reply boundary.
+function founderCompanionState(chat) {
+  if (chat.sending) return chat.waitUntil
+    ? { id: 'waiting', label: 'Waiting for Council reply', busy: true }
+    : { id: 'preparing', label: 'Preparing Council request', busy: true };
+  if (chat.error) return { id: 'attention', label: 'Request needs attention', busy: false };
+  if (chat.messages.at(-1)?.role === 'council') return { id: 'reply', label: 'Council reply received', busy: false };
+  return { id: 'idle', label: 'FCR guide', busy: false };
+}
+function founderCompanionMarkup(chat) {
+  const guide = founderCompanionState(chat);
+  const paused = state.companionMotionPaused;
+  return `<div class="founder-chat-companions" data-companion-state="${guide.id}" data-companion-busy="${guide.busy}" data-companion-paused="${paused}">
+    <span class="fcr-companion-art" aria-hidden="true"><span class="fcr-vesper-sprite"></span></span>
+    <span class="founder-chat-companion-copy"><strong>Vesper · Atlas guide</strong><small>${guide.label}</small></span>
+    ${guide.busy ? `<button type="button" class="link-button" data-companion-motion-toggle aria-label="Pause companion animation" aria-pressed="${paused}">Pause motion</button>` : ''}
+  </div>`;
+}
+function bindFounderCompanionMotion(mount) {
+  const button = mount.querySelector('[data-companion-motion-toggle]');
+  const guide = mount.querySelector('[data-companion-state]');
+  if (!button || !guide) return;
+  button.addEventListener('click', () => {
+    state.companionMotionPaused = !state.companionMotionPaused;
+    guide.setAttribute('data-companion-paused', String(state.companionMotionPaused));
+    button.setAttribute('aria-pressed', String(state.companionMotionPaused));
+  });
+}
+
 function founderChatMarkup() {
   const projectSlug = founderChatProjectSlug();
   const projectOptions = state.projects.map((project) => `
@@ -568,10 +600,11 @@ function founderChatMarkup() {
           New thread
         </button>
       </div>
+      ${founderCompanionMarkup(state.founderChat)}
       ${state.founderChat.sending && state.founderChat.waitUntil ? '<p data-council-wait>Client wait budget 03:00 — server ruling pending</p>' : ''}
       <div class="founder-chat-thread" data-founder-chat-thread aria-label="Council conversation" role="region" tabindex="0" aria-live="polite">
         ${messages || '<p class="founder-chat-empty">What are we moving forward?</p>'}
-        ${state.founderChat.sending ? `<div class="founder-chat-message" data-role="pending" role="status"><span>${councilDot}Council</span><p>Waiting for Council…</p></div>` : ''}
+        ${state.founderChat.sending ? `<div class="founder-chat-message" data-role="pending" role="status"><span>Council</span><p>Waiting for Council…</p></div>` : ''}
       </div>
       <button type="button" class="link-button founder-chat-latest" data-founder-chat-latest hidden>New Council reply</button>
       <form id="founder-chat-form" class="founder-chat-form">
@@ -678,6 +711,7 @@ async function sendFounderChatTurn(rawMessage) {
 }
 
 function bindFounderChat(mount) {
+  bindFounderCompanionMotion(mount);
   const thread = mount.querySelector('[data-founder-chat-thread]');
   const latest = mount.querySelector('[data-founder-chat-latest]');
   founderChatOwners.set(thread, state.founderChat);

@@ -108,3 +108,39 @@ describe('merged #1409 review corrections', () => {
     expect(projectPublicPortfolioPricing(feed).flatMap(p => p.pricing)).toEqual([]);
   });
 });
+
+describe('latest owner pricing proposals remain separate from activation', () => {
+  it('records the approved $15 monthly FCR proposal while preserving retired pricing history', async () => {
+    const feed = await readFeed();
+    const fcr = feed.projects.find(p => p.slug === 'founder-control-room')!;
+    expect(fcr.pricing.filter(p => p.tag === 'OWNER-APPROVED-PROPOSAL')).toEqual([
+      { amountUsd: 15, offer: 'FCR Pro monthly proposal (plus applicable tax)', period: 'month', tag: 'OWNER-APPROVED-PROPOSAL' },
+    ]);
+    for (const amount of [29, 79]) {
+      expect(fcr.pricing.find(p => p.amountUsd === amount)?.tag).toBe('UNAPPROVED');
+      expect(fcr.pricing.find(p => p.amountUsd === amount)?.offer).toContain('Historical');
+    }
+    expect(fcr.pricing.find(p => p.period === 'first-month' && p.amountUsd === 1)?.offer).toContain('Historical');
+    expect(fcr.gate).toContain('No $1 first-month offer in the current launch scope');
+    expect(fcr.sellableInApp).toBe(false);
+    expect(fcr.status).toBe('activation-hold');
+    expect(feed.pricingPolicy.introductoryOffers).toBe('public-disabled');
+    expect(projectPublicPortfolioPricing(feed).flatMap(p => p.pricing).map(p => p.amountUsd)).toEqual([49,149,399]);
+  });
+
+  it('retains historical premium suggestions without treating any game as a paid offer', async () => {
+    const feed = await readFeed();
+    for (const slug of ['sync-party', 'chat-sync', 'lovable-sync']) {
+      const game = feed.projects.find(p => p.slug === slug)!;
+      expect(game.pricing.find(p => p.amountUsd === 0 && p.period === 'free')?.tag).toBe('EXISTING-CANON');
+      expect(game.pricing.find(p => p.amountUsd === 2.99)?.tag).toBe('UNAPPROVED');
+      expect(game.pricing.find(p => p.amountUsd === 2.99)?.offer).toContain('Historical');
+      expect(game.gate).toContain('Free to play; no paid game offers until explicit founder approval');
+      expect(game.sellableInApp).toBe(false);
+      expect(game.commercialParent).toBeUndefined();
+    }
+    expect(feed.projects.find(p => p.slug === 'jusspay')?.status).toBe('internal-rail');
+    expect(feed.projects.every(p => p.sellableInApp === false)).toBe(true);
+    expect(projectPublicPortfolioPricing(feed).flatMap(p => p.pricing).map(p => p.amountUsd)).toEqual([49,149,399]);
+  });
+});

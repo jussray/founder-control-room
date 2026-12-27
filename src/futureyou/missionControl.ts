@@ -101,9 +101,21 @@ const DOMAIN_PATTERNS: Array<[MissionControlDomain, RegExp]> = [
   ['ship', /\b(ship|deploy|deployment|merge|pull request|\bpr\b|build|fix|release|github|supabase|cloudflare)\b/i],
 ];
 
-function safeTime(value: string): number {
+// Supabase timestamps may include a numeric UTC offset and microseconds.
+// Date.parse alone rolls impossible calendar dates forward and accepts local
+// timezone-less input, neither of which is trustworthy observation evidence.
+function safeTime(value: string): number | null {
+  if (typeof value !== 'string') return null;
+  const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/.exec(value);
+  if (!match) return null;
+  const [, y, m, d, h, min, sec] = match;
+  const [year, month, day, hour, minute, second] = [y,m,d,h,min,sec].map(Number);
+  const leap = year % 4 === 0 && (year % 100 !== 0 || year % 400 === 0);
+  const monthDays = [31, leap ? 29 : 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31];
+  if (year < 1 || month < 1 || month > 12 || day < 1 || day > monthDays[month - 1]! ||
+      hour > 23 || minute > 59 || second > 59) return null;
   const time = Date.parse(value);
-  return Number.isFinite(time) ? time : 0;
+  return Number.isFinite(time) ? time : null;
 }
 
 type Observation = {
@@ -114,7 +126,7 @@ type Observation = {
 
 function observeTime(value: string, now: Date): Observation {
   const time = safeTime(value);
-  if (!time) return { state: 'invalid', time: null, ageDays: null };
+  if (time === null) return { state: 'invalid', time: null, ageDays: null };
   if (time > now.getTime() + FUTURE_CLOCK_SKEW_MS) {
     return { state: 'future', time, ageDays: null };
   }
@@ -336,7 +348,7 @@ export function buildMissionControlBrief(input: {
   const agedOutCriticalEvents = input.activity.filter((event) => isAgedOutCriticalEvent(event, now)).length;
 
   const priorities = [...missionPriorities, ...eventPriorities]
-    .sort((a, b) => b.score - a.score || safeTime(b.observedAt) - safeTime(a.observedAt))
+    .sort((a, b) => b.score - a.score || (safeTime(b.observedAt) ?? Number.MIN_SAFE_INTEGER) - (safeTime(a.observedAt) ?? Number.MIN_SAFE_INTEGER))
     .slice(0, limit);
 
   const allObservations = [
