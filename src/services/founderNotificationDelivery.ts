@@ -20,6 +20,7 @@ export function founderPushConfig(env = process.env) {
 
 type Config = NonNullable<ReturnType<typeof founderPushConfig>>;
 type Claim = { delivery_id: string; subscription_id: string; user_id: string; encrypted_subscription: string; claim_token: string; attempt_count: number; metadata: unknown };
+const PLATFORM_FOUNDER_WORKSPACE = '00000000-0000-0000-0000-000000000001';
 const titles: Record<string, string> = {
   workflow_passed: 'Workflow passed',
   workflow_failed: 'Workflow failed',
@@ -58,9 +59,15 @@ async function dispatch(claim: Claim, config: Config) {
   const { data: subscription, error } = await supabase.from('founder_notification_subscriptions')
     .select('id,user_id,encrypted_subscription,revoked_at').eq('id', claim.subscription_id).maybeSingle();
   if (error) throw new Error('subscription_recheck_failed');
-  const { data: founder, error: founderError } = await supabase.from('founder_users').select('user_id').eq('user_id', claim.user_id).maybeSingle();
+  // Claim authorization can become stale before dispatch. Re-read the exact
+  // configured owner's platform membership, and independently check the row.
+  const { data: founder, error: founderError } = await supabase.from('founder_users')
+    .select('user_id,workspace_id,account_role').eq('user_id', claim.user_id)
+    .eq('workspace_id', PLATFORM_FOUNDER_WORKSPACE).eq('account_role', 'platform_owner').maybeSingle();
   if (founderError) throw new Error('founder_recheck_failed');
-  if (claim.user_id !== config.ownerId || !founder || !subscription || subscription.revoked_at || subscription.user_id !== claim.user_id ||
+  if (claim.user_id !== config.ownerId || !founder || founder.user_id !== claim.user_id ||
+      founder.workspace_id !== PLATFORM_FOUNDER_WORKSPACE || founder.account_role !== 'platform_owner' ||
+      !subscription || subscription.revoked_at || subscription.user_id !== claim.user_id ||
       subscription.encrypted_subscription !== claim.encrypted_subscription) {
     await finishClaim(claim, 'failed', null);
     return;
