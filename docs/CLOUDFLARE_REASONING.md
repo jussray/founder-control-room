@@ -486,3 +486,7 @@ A read-only Cloudflare binding-name/type observation on December 20, 2026 found 
 ### Protect Me boundary / Cloudflare runtime
 
 Source-only event ingest must stay isolated from public signup, founder identity, owner-only commands and Cloudflare Access rules. A signed event is evidence requiring independent validation, not a command to mutate a Worker, Access policy or vendor account. Server secrets remain private and activation requires exact deployed Worker readback.
+
+## December 28, 2026 — scoped public terms route candidate
+
+PR #1448 adds a Pages-owned static information route for the proposed membership terms, including extensionless and HTML aliases. Source tests exercise the isolated document boundary and preserve the existing private API and authentication gates. This does not change Worker bindings, Access policies, DNS or production routes. Exact source CI and independent anonymous HTTPS readback on the intended deployed Pages version are required before a live-document claim; legal approval, consent and payment readiness are separate and remain unverified.

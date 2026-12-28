@@ -118,7 +118,14 @@ try {
           assert.equal(await guardians.locator('article').count(),6);
           for (const name of ['Zeus','Poseidon','Hades','Persephone','Hermes','Athena']) await guardians.getByRole('heading',{name,exact:true}).waitFor();
           assert.equal(await guardians.locator('button,input,form').count(),0);
-          assert.equal(await guardians.locator('a').count(),12);
+          const sourceLinks = guardianContractDirectory().entries.flatMap(entry =>
+            entry.sourceFiles.map(file => `https://github.com/${entry.repository}/blob/${entry.sourceCommit}/${file.path}`));
+          assert.equal(sourceLinks.length,12);
+          assert.deepEqual(await guardians.locator('article a').evaluateAll(links => links.map(link => link.getAttribute('href'))),sourceLinks);
+          const switchboard = guardians.getByRole('link',{name:'Open Founder Switchboard',exact:true});
+          assert.equal(await switchboard.count(),1);
+          assert.equal(await switchboard.getAttribute('href'),'/control-room/switchboard.html');
+          assert.deepEqual(await guardians.locator('a').evaluateAll(links => links.map(link => link.getAttribute('href'))),['/control-room/switchboard.html',...sourceLinks]);
         } else if (mode === 'outage') {
           await page.getByText('Security Skills Library unavailable. No cached catalog is shown.',{exact:true}).waitFor();
           assert.equal(await page.locator('#security-skill-library article').count(),0);

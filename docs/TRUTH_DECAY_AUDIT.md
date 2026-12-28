@@ -1028,3 +1028,7 @@ Focused regression tests reproduce scope cache collisions, inadequate or broader
 ## Protect Me evidence intake and Gate 0 refresh — December 27 source candidate
 
 PR #979 carries a server-only, HMAC-bound Protect Me security-evidence intake, bounded replay and payload checks, product-bound commerce receipt hardening, relay key revalidation, and a trusted-main Gate 0 diagnostic recovery contract. These are source candidates only: they do not prove a configured secret, provider authority, payment activation, public endpoint, deployed Worker, accepted evidence, security coverage, merge or release. Public README disclosure remains limited by Sauce Guard; implementation methods stay in reviewed source and evidence records. Exact-head CI, independent review, current-base provider audit, deployment identity and runtime readback remain separate required gates.
+
+## December 28, 2026 — public membership terms source candidate
+
+PR #1448 adds a review-only public terms document in the Pages source. The route regression exercises GET and HEAD aliases and keeps unrelated private routing unchanged. This document is not final customer terms and neither browsing nor reading it establishes consent, account access, checkout, payment or renewal. Legal details and independent exact-head CI, approved publication, deployed route identity, anonymous edge readback, and provider checkout/cancellation receipts remain separate gates. No activation or deployment is claimed.
