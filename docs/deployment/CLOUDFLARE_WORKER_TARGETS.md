@@ -439,3 +439,7 @@ When the database preflight fails, Worker, Pages, and smoke checks may be skippe
 The `founder-control-room` Worker GitHub repository adapter requires `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` together. `GITHUB_TOKEN` remains a local/development fallback and is not a production runtime credential. These are demand-driven provider credentials, separate from the Worker boot-secret registry: a healthy Worker startup does not prove that GitHub repository operations can authenticate.
 
 The December 20, 2026 read-only Cloudflare binding-name/type observation found `GITHUB_APP_ID` present and `GITHUB_PRIVATE_KEY` and `GITHUB_TOKEN` absent. This is a dated provider observation, not proof of request-level failure or current deployment/source identity. No credential values were read or changed. Production readiness remains blocked until the complete App credential pair is provisioned through the authorized Cloudflare secret path and provider authentication plus exact Worker version identity are independently verified.
+
+### Protect Me source registration
+
+A new signed security event ingress may be mounted by the authorized FCR Worker only after exact target deploy and independent Cloudflare readback. Adding a route, optional binding or attack-policy JSON is not a deployed endpoint, protection verification or founder approval.

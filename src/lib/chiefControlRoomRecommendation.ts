@@ -53,7 +53,7 @@ type FetchLike = typeof fetch;
 
 const HASH = /^[0-9a-f]{64}$/;
 const MAX_RESPONSE_BYTES = 64 * 1024;
-const TRUSTED_CHIEF_ACCESS_HOST = /^chief-ai\.mcgill-raylene\.workers\.dev$/i;
+const TRUSTED_CHIEF_ACCESS_HOST = /^(?:chief-ai\.mcgill-raylene\.workers\.dev|chief\.foundercontrolroom\.org)$/i;
 
 function isRecord(value: unknown): value is JsonRecord {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
@@ -114,7 +114,7 @@ function chiefAccessHeaders(env: NodeJS.ProcessEnv, baseUrl: URL): Record<string
     throw new Error('Chief Cloudflare Access credential pair is incomplete');
   }
   if (!TRUSTED_CHIEF_ACCESS_HOST.test(baseUrl.hostname)) {
-    throw new Error('Chief Cloudflare Access credentials may only be sent to the trusted Chief workers.dev host');
+    throw new Error('Chief Cloudflare Access credentials may only be sent to a trusted Chief runtime host');
   }
 
   return {

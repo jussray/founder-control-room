@@ -48,6 +48,9 @@ export const FEATURE_BINDING_OWNERS = Object.freeze({
   "signalloop_review": [
     "SIGNAL_LOOP_FCR_INGRESS_TOKEN"
   ],
+  "protect_security_observation": [
+    "FCR_PROTECT_EVENT_INGEST_SECRET"
+  ],
   "jusspay": [
     "JUSSPAY_RECEIPT_INGEST_KEY"
   ],

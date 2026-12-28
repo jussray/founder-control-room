@@ -229,7 +229,9 @@ export function createWhopFcrCommerceWebhookHandler(
     const hashSaltConfigured = typeof hashSalt === 'string'
       && hashSalt.length >= 16
       && hashSalt === hashSalt.trim();
-    if (!secretConfigured || !hashSaltConfigured) {
+    const approvedProductIds = (process.env.FCR_WHOP_APPROVED_PRODUCT_IDS ?? "").split(",").map(id => id.trim()).filter(Boolean);
+    if (!secretConfigured || !hashSaltConfigured || !approvedProductIds.length
+      || approvedProductIds.some(id => !/^prod_[A-Za-z0-9_-]+$/.test(id))) {
       return res.status(503).json({ error: 'FCR Whop commerce ingest is not configured' });
     }
 
@@ -257,7 +259,7 @@ export function createWhopFcrCommerceWebhookHandler(
 
     let receipt: FcrWhopPaidReceipt;
     try {
-      receipt = buildFcrWhopPaidReceipt({ rawPayload: payload, webhookId, hashSalt });
+      receipt = buildFcrWhopPaidReceipt({ rawPayload: payload, webhookId, hashSalt, approvedProductIds });
     } catch (error) {
       const code = error instanceof FcrWhopMoneyPathError
         ? error.code

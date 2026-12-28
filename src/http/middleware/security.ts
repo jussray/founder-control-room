@@ -29,7 +29,6 @@
 
 import type { Request, Response, NextFunction, RequestHandler } from 'express';
 import { rateLimit } from 'express-rate-limit';
-import type { FounderRequest } from './requireFounder.js';
 
 const IS_PRODUCTION = process.env['NODE_ENV'] === 'production';
 
@@ -354,21 +353,8 @@ export function requestAudit(
   res: Response,
   next: NextFunction,
 ): void {
-  const start = Date.now();
-
   res.on('finish', () => {
-    const founder = (req as FounderRequest).founder;
-    console.log(
-      JSON.stringify({
-        ts: new Date().toISOString(),
-        method: req.method,
-        path: req.path,
-        status: res.statusCode,
-        durationMs: Date.now() - start,
-        ip: req.ip,
-        ...(founder ? { founder: founder.email } : {}),
-      }),
-    );
+    console.log('HTTP_REQUEST_COMPLETED');
   });
 
   rateLimitGeneral(req, res, next);

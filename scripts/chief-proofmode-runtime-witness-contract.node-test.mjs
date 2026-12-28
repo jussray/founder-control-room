@@ -6,6 +6,7 @@ const workflow = readFileSync('.github/workflows/chief-proofmode-runtime-witness
 const publisher = readFileSync('scripts/publish-chief-runtime-witness.mjs', 'utf8');
 const runtimeTest = readFileSync('e2e/chief-proofmode-runtime.pw.mjs', 'utf8');
 const selector = readFileSync('scripts/resolve-chief-proofmode-access-selector.mjs', 'utf8');
+const workspaceWorkflow = readFileSync('.github/workflows/workspace-founder-boundary.yml', 'utf8');
 
 const FULL_SHA = /\^\[0-9a-f\]\{40\}\$/;
 
@@ -100,4 +101,14 @@ test('evidence deployment cannot auto-merge or claim production deployment autho
   assert.match(publisher, /transient_environment:\s*true/);
   assert.match(publisher, /production_environment:\s*false/);
   assert.match(publisher, /authority:\s*\{[\s\S]*merge:\s*false,[\s\S]*deploy:\s*false,[\s\S]*rulesetMutation:\s*false,[\s\S]*bypass:\s*false/);
+});
+
+
+test('workspace founder boundary accepts protected Access client ID secret or variable while keeping the client secret secret-only', () => {
+  assert.ok(workspaceWorkflow.includes('CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID: ${{ secrets.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID || vars.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID || secrets.CLOUDFLARE_ACCESS_CLIENT_ID || vars.CLOUDFLARE_ACCESS_CLIENT_ID }}'));
+  assert.ok(workspaceWorkflow.includes('CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET }}'));
+  assert.ok(workspaceWorkflow.includes('CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET }}'));
+  assert.ok(!workspaceWorkflow.includes('CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET || vars.'));
+  assert.ok(!workspaceWorkflow.includes('CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET || vars.'));
+  assert.ok(workspaceWorkflow.includes('environment: production'));
 });

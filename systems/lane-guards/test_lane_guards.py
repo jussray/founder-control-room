@@ -176,5 +176,51 @@ check("merge gate executes only after gate passes, head pinned",
                (_ for _ in ()).throw(AssertionError) if not merged
                else None))
 
+# A shared display name is not a workflow identity.
+def duplicate_check_proof():
+    a = run(901, "Cloudflare bridge authority contract", concl="failure")
+    b = run(902, "Cloudflare bridge authority contract")
+    result = g.classify_census({"runs":[a,b],"total_count":2,"fetched":2,"pages":1})
+    assert not result["full_bar"] and result["deduped"] == 2
+    a.update(workflow_id=1, app={"id":11})
+    b.update(workflow_id=2, app={"id":11})
+    assert not g.classify_census({"runs":[a,b],"total_count":2,"fetched":2,"pages":1})["full_bar"]
+    b["workflow_id"] = 1
+    assert not g.classify_census({"runs":[a,b],"total_count":2,"fetched":2,"pages":1})["full_bar"]
+    a.update(workflow_run_id=11, workflow_job_key="bridge", run_attempt=1)
+    b.update(workflow_run_id=11, workflow_job_key="bridge", run_attempt=2)
+    assert g.classify_census({"runs":[a,b],"total_count":2,"fetched":2,"pages":1})["full_bar"]
+    b["run_attempt"] = 1
+    assert not g.classify_census({"runs":[a,b],"total_count":2,"fetched":2,"pages":1})["full_bar"]
+    b["run_attempt"] = 2
+    b["workflow_job_key"] = "other-bridge"
+    assert not g.classify_census({"runs":[a,b],"total_count":2,"fetched":2,"pages":1})["full_bar"]
+    collision = [run(901,"X",concl="failure"),run(902,"X"),run(903,"X [check:901]")]
+    verdict = g.classify_census({"runs":collision,"total_count":3,"fetched":3,"pages":1})
+    assert not verdict["full_bar"] and verdict["deduped"]==3
+check("identical display names preserve independent failure", duplicate_check_proof)
+
+def concurrent_claims_proof():
+    import multiprocessing as mp
+    with tempfile.TemporaryDirectory() as tmp:
+        path = os.path.join(tmp, "claims.json")
+        context = mp.get_context("fork")
+        start = context.Event()
+        results = context.Queue()
+        def worker(i):
+            start.wait()
+            try:
+                g.claim_fix(path, "fcr", ["same.ts"], f"lane-{i}", "repair")
+                results.put(True)
+            except g.GuardRefusal:
+                results.put(False)
+        procs = [context.Process(target=worker,args=(i,)) for i in range(16)]
+        for proc in procs: proc.start()
+        start.set()
+        for proc in procs: proc.join(10); assert proc.exitcode == 0
+        assert sum(results.get(timeout=2) for _ in procs)==1
+        with open(path,encoding="utf-8") as handle: assert len(json.load(handle))==1
+check("concurrent claims accept exactly one overlapping owner", concurrent_claims_proof)
+
 print(f"\n{PASS} passed, {FAIL} failed")
 sys.exit(1 if FAIL else 0)

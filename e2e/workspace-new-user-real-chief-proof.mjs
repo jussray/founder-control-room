@@ -89,7 +89,13 @@ async function proveChiefRuntime() {
       });
       const contentType = response.headers.get('content-type') || '';
       if (!response.ok || !contentType.includes('application/json')) {
-        attempts.push(`${baseUrl}: status=${response.status} content-type=${contentType}`);
+        const rawRayId = response.headers.get('cf-ray') || '';
+        const rayId = /^[A-Za-z0-9-]{1,128}$/.test(rawRayId) ? rawRayId : 'unavailable';
+        const mitigation = response.headers.get('cf-mitigated') === 'challenge' ? 'challenge' : 'none';
+        const accessCredentialPair = CHIEF_ACCESS_CLIENT_ID && CHIEF_ACCESS_CLIENT_SECRET ? 'configured' : 'absent';
+        attempts.push(
+          `${baseUrl}: status=${response.status} content-type=${contentType} cf-ray=${rayId} cf-mitigated=${mitigation} access-credential-pair=${accessCredentialPair}`,
+        );
         continue;
       }
       const identity = await response.json();

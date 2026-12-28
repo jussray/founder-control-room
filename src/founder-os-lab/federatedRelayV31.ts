@@ -136,8 +136,9 @@ const SHA40 = /^[0-9a-f]{40}$/;
 const SHA256 = /^[0-9a-f]{64}$/;
 const BASE64URL_64 = /^[A-Za-z0-9_-]{86}$/;
 const KEY_ID = /^[A-Za-z0-9._:-]{3,200}$/;
-const MAX_ENVELOPE_BYTES = 512 * 1024;
-const MAX_PAYLOAD_BYTES = 256 * 1024;
+// Match the mounted 64 KiB transport limit; reserve room for signed metadata.
+const MAX_ENVELOPE_BYTES = 64 * 1024;
+const MAX_PAYLOAD_BYTES = 48 * 1024;
 const MAX_TTL_MS = 5 * 60_000;
 const CLOCK_SKEW_MS = 30_000;
 
@@ -389,7 +390,7 @@ export function parseFederatedAgentRelayEnvelopeV31(value: unknown): FederatedAg
   const valueBase64Url = boundedString(signatureRecord.valueBase64Url, 86, 86, 'relay_signature_base64url_invalid');
   assert(BASE64URL_64.test(valueBase64Url), 'relay_signature_base64url_invalid');
 
-  return {
+  const envelope: FederatedAgentRelayEnvelopeV31 = {
     contract: FEDERATED_AGENT_RELAY_V31,
     messageId,
     ...(replyToMessageId ? { replyToMessageId } : {}),
@@ -408,6 +409,8 @@ export function parseFederatedAgentRelayEnvelopeV31(value: unknown): FederatedAg
     supersedesMessageIds,
     signature: { algorithm: 'Ed25519', keyId, valueBase64Url },
   };
+  assert(canonicalTransportByteLengthV31(envelope) <= MAX_ENVELOPE_BYTES, 'relay_envelope_too_large', 413);
+  return envelope;
 }
 
 export function assertRelayFreshnessV31(envelope: FederatedAgentRelayEnvelopeV31, now: Date): void {

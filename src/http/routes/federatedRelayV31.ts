@@ -7,6 +7,7 @@ import {
   FEDERATED_RELAY_KEY_QUERY_V31,
   FEDERATED_RELAY_V31_MEMBER_REPOSITORIES,
   FederatedRelayV31Error,
+  assertRelayKeyUsableV31,
   canonicalTransportByteLengthV31,
   deliveryFingerprintV31,
   parseFederatedAgentRelayEnvelopeV31,
@@ -138,7 +139,7 @@ async function sourcePublicKey(envelope: FederatedAgentRelayEnvelopeV31): Promis
   return localPublicKey(envelope.source.member, envelope.signature.keyId);
 }
 
-async function receiverSigner(runtimeHeadSha: string): Promise<{ key: FederatedRelayPublicKeyV31; privateKey: CryptoKey }> {
+async function receiverSigner(runtimeHeadSha: string, acceptedAt: Date): Promise<{ key: FederatedRelayPublicKeyV31; privateKey: CryptoKey }> {
   const keyId = process.env.FEDERATED_RELAY_RECEIVER_KEY_ID?.trim() ?? '';
   const privateJwkRaw = process.env.FEDERATED_RELAY_RECEIVER_PRIVATE_JWK?.trim() ?? '';
   if (!keyId || !privateJwkRaw) {
@@ -151,6 +152,7 @@ async function receiverSigner(runtimeHeadSha: string): Promise<{ key: FederatedR
     throw new FederatedRelayV31Error('relay_receiver_signing_key_invalid', 503);
   }
   const key = await localPublicKey(LOCAL_MEMBER, keyId);
+  assertRelayKeyUsableV31(key, LOCAL_MEMBER, acceptedAt.toISOString(), new Date().toISOString());
   if (
     privateJwk.kty !== key.publicKeyJwk.kty
     || privateJwk.crv !== key.publicKeyJwk.crv
@@ -340,7 +342,7 @@ export const handleFederatedRelayV31: RequestHandler = async function handleFede
     const acceptedAt = new Date();
     const sourceKey = await sourcePublicKey(envelope);
     const verified = await verifyRelayEnvelopeV31({ envelope, key: sourceKey, acceptedAt });
-    const signer = await receiverSigner(runtimeHeadSha);
+    const signer = await receiverSigner(runtimeHeadSha, acceptedAt);
     const receiptId = crypto.randomUUID();
     const unsignedReceipt: FederatedRelayUnsignedReceiptV31 = {
       contract: FEDERATED_AGENT_RELAY_RECEIPT_V31,
@@ -386,6 +388,15 @@ export const handleFederatedRelayV31: RequestHandler = async function handleFede
       signer.privateKey,
       signer.key.keyId,
     );
+    // Re-read the durable receiver key just before acceptance. Rotation or
+    // revocation observed while signing must not store an unusable receipt.
+    const currentReceiverKey = await localPublicKey(LOCAL_MEMBER, signer.key.keyId);
+    assertRelayKeyUsableV31(currentReceiverKey, LOCAL_MEMBER, acceptedAt.toISOString(), new Date().toISOString());
+    if (currentReceiverKey.publicKeyJwk.kty !== signer.key.publicKeyJwk.kty
+      || currentReceiverKey.publicKeyJwk.crv !== signer.key.publicKeyJwk.crv
+      || currentReceiverKey.publicKeyJwk.x !== signer.key.publicKeyJwk.x) {
+      throw new FederatedRelayV31Error('relay_receiver_signing_key_mismatch', 503);
+    }
     const durable = await persist({ envelope, ...verified, receipt });
     return res.status(durable.delivery === 'accepted' ? 201 : 200).json({
       contract: FEDERATED_AGENT_RELAY_V31,

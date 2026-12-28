@@ -158,4 +158,17 @@ describe('federated relay v3.1 protocol kernel', () => {
     expect('supersededByMessageId' in receipt).toBe(false);
     await expect(verifyRelayReceiptV31(receipt, { ...key, member: 'chief-ai-machine' })).resolves.toBeUndefined();
   });
+  it('rejects payloads beyond transport-compatible ceiling', async () => {
+    const { envelope } = await fixture();
+    envelope.payload.body = JSON.stringify({text: 'x'.repeat(48 * 1024)});
+    expectCode(() => parseFederatedAgentRelayEnvelopeV31(envelope), 'relay_payload_size_invalid');
+  });
+
+  it('rejects a short but heavily escaped payload whose canonical envelope exceeds 64KiB', async () => {
+    const { envelope } = await fixture();
+    envelope.payload.contentType = 'text/plain';
+    envelope.payload.body = '\u0001'.repeat(12 * 1024);
+    expectCode(() => parseFederatedAgentRelayEnvelopeV31(envelope), 'relay_envelope_too_large');
+  });
+
 });

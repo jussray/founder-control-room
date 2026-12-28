@@ -26,7 +26,7 @@ Transport is the authenticated GitHub MCP connector CLI
 (/opt/hatch/bin/github). Unauthenticated api.github.com is never used:
 it rate-limits mid-census and silently truncates.
 """
-import argparse, json, os, subprocess, sys
+import argparse, fcntl, json, os, subprocess, sys, tempfile
 
 OWNER = "jussray"
 GH = "/opt/hatch/bin/github"
@@ -106,12 +106,47 @@ def fetch_all_check_runs(repo, pr_number, fetch_page=None, per_page=100):
 
 
 def dedupe_latest(runs):
-    """Latest run per check name governs (SKIPPED != PROVEN law)."""
-    latest = {}
+    """Collapse only proven attempts of a specific workflow run/job.
+    Check display names, even within one workflow, can collide (matrix jobs).
+    Unidentified attempts remain separate evidence.
+    """
+    groups = {}
     for r in runs:
-        if r["name"] not in latest or r["id"] > latest[r["name"]]["id"]:
-            latest[r["name"]] = r
-    return latest
+        workflow = r.get("workflow_id")
+        run_id = r.get("workflow_run_id")
+        job_key = r.get("workflow_job_key")
+        attempt = r.get("run_attempt")
+        app = r.get("app")
+        app_id = app.get("id") if isinstance(app, dict) else None
+        stable = (type(workflow) is int and type(run_id) is int
+                  and isinstance(job_key, str) and bool(job_key)
+                  and type(attempt) is int and attempt > 0 and type(app_id) is int)
+        key = (r["name"], app_id, workflow, run_id, job_key) if stable else (r["name"], "check", r["id"])
+        groups.setdefault(key, []).append(r)
+    latest = []
+    for group in groups.values():
+        # Duplicate jobs within the same purported attempt invalidate the
+        # claimed identity. Keep each independently rather than guess.
+        attempts = [r.get("run_attempt") for r in group]
+        if len(group) > 1 and len(set(attempts)) == len(attempts):
+            latest.append(max(group, key=lambda r: r["run_attempt"]))
+        else:
+            latest.extend(group)
+    counts = {}
+    for r in latest:
+        counts[r["name"]] = counts.get(r["name"], 0) + 1
+    # Preserve ordinary names for unique checks and skip citations. Never let
+    # provider-controlled literal names overwrite a generated display label.
+    reserved = set(counts)
+    result = {}
+    for r in latest:
+        label = r["name"]
+        if counts[label] > 1:
+            label = f"{label} [check:{r['id']}]"
+            while label in reserved or label in result:
+                label += "#"
+        result[label] = r
+    return result
 
 
 # ---------------------------------------------------------------- guard 4
@@ -280,24 +315,32 @@ def claim_fix(registry_path, repo, files, lane, intent):
     """Claim-the-fix registry. A lane claims repo+files before creating a
     carrier; an overlapping live claim from another lane is refused.
     Registry is a JSON list on disk shared by the batch's lanes."""
-    claims = []
-    if os.path.exists(registry_path):
-        claims = json.load(open(registry_path))
-    for c in claims:
-        if c["repo"] == repo and c["lane"] != lane and \
-                set(c["files"]) & set(files):
-            raise GuardRefusal(
-                f"FIX ALREADY CLAIMED: {c['lane']} holds {repo} "
-                f"{sorted(set(c['files']) & set(files))} "
-                f"({c['intent']!r}). Join or stage behind that lane.")
-    claims = [c for c in claims
-              if not (c["repo"] == repo and c["lane"] == lane)]
-    claims.append({"repo": repo, "files": sorted(files), "lane": lane,
-                   "intent": intent})
-    os.makedirs(os.path.dirname(os.path.abspath(registry_path)),
-                exist_ok=True)
-    json.dump(claims, open(registry_path, "w"), indent=2)
-    return claims
+    path = os.path.abspath(registry_path)
+    directory = os.path.dirname(path)
+    os.makedirs(directory, exist_ok=True)
+    # Stable sidecar lock: atomic registry replacement cannot invalidate it.
+    with open(path + ".lock", "a", encoding="utf-8") as lock:
+        fcntl.flock(lock.fileno(), fcntl.LOCK_EX)
+        claims = []
+        if os.path.exists(path):
+            with open(path, encoding="utf-8") as existing:
+                claims = json.load(existing)
+            if not isinstance(claims, list):
+                raise GuardRefusal("invalid claim registry")
+        for c in claims:
+            if c["repo"] == repo and c["lane"] != lane and set(c["files"]) & set(files):
+                raise GuardRefusal(
+                    f"FIX ALREADY CLAIMED: {c['lane']} holds {repo} "
+                    f"{sorted(set(c['files']) & set(files))} "
+                    f"({c['intent']!r}). Join or stage behind that lane.")
+        claims = [c for c in claims if not (c["repo"] == repo and c["lane"] == lane)]
+        claims.append({"repo": repo, "files": sorted(files), "lane": lane, "intent": intent})
+        with tempfile.NamedTemporaryFile(mode="w", encoding="utf-8", dir=directory, prefix=".claim-", delete=False) as tmp:
+            json.dump(claims, tmp, indent=2)
+            tmp.flush()
+            os.fsync(tmp.fileno())
+        os.replace(tmp.name, path)
+        return claims
 
 
 # ---------------------------------------------------------------- guard 3

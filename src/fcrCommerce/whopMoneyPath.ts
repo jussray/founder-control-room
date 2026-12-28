@@ -125,6 +125,7 @@ export function buildFcrWhopPaidReceipt(input: {
   rawPayload: unknown;
   webhookId: string;
   hashSalt: string;
+  approvedProductIds: readonly string[];
 }): FcrWhopPaidReceipt {
   if (!input.hashSalt) throw new FcrWhopMoneyPathError('missing_hash_salt');
   if (!/^msg_[A-Za-z0-9_-]+$/.test(input.webhookId)) {
@@ -180,6 +181,26 @@ export function buildFcrWhopPaidReceipt(input: {
   const allowLegacy = apiVersionDate === null || apiVersionDate < '2026-09-02-1';
   const totalCents = parseUsdCents(data.total, data.currency, allowLegacy);
   if (totalCents === null) throw new FcrWhopMoneyPathError('invalid_total');
+  // A payment's total can cover multiple products. The provider-authenticated
+  // line items must all belong to an explicitly configured FCR product set.
+  const configured = input.approvedProductIds;
+  if (!Array.isArray(configured) || !configured.length
+    || configured.some(id => !/^prod_[A-Za-z0-9_-]+$/.test(id))) {
+    throw new FcrWhopMoneyPathError('fcr_product_scope_unconfigured');
+  }
+  const lines = data.line_items;
+  if (!Array.isArray(lines) || !lines.length || lines.some(line =>
+    !isRecord(line) || typeof line.product_id !== 'string'
+    || !configured.includes(line.product_id))) {
+    throw new FcrWhopMoneyPathError('payment_product_scope_unverified');
+  }
+  // A provider top-level product identifier must never contradict line scope.
+  if (data.product_id != null && (typeof data.product_id !== 'string'
+    || !configured.includes(data.product_id)
+    || !lines.some(line => isRecord(line) && line.product_id === data.product_id))) {
+    throw new FcrWhopMoneyPathError('payment_product_scope_unverified');
+  }
+
 
   return {
     contract: FCR_WHOP_MONEY_PATH_CONTRACT,
