@@ -2,6 +2,7 @@
   "name": "@jussray/founder-control-room-zapier-tooling",
   "version": "0.1.0",
   "private": true,
+  "license": "UNLICENSED",
   "type": "module",
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
