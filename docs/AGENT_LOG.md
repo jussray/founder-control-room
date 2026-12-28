@@ -43,3 +43,10 @@ Hosted paired proof job 158816491272 and Type check job 158819077218 on e04261a4
 ### 2026-12-23 19:42 UTC — exact-base diagnostic recovery candidate
 
 Recurring exact-base Gate 0 audit absence is a producer freshness problem. Add a trusted-main-only push/schedule reconciliation workflow, isolated actions:write dispatch capability, pinned actions, exact immutable main checks, authoritative verifier first and after dispatch; only literal AUDIT_MISSING permits one dispatch, pending waits, all other errors hold. New producer invocation is pinned via existing expected_head_sha input. Existing producer and verifier unchanged; no PR job write capability, secret change, live provider mutation, manual dispatch, or deployment. Scheduled workflow cannot activate until independently reviewed and merged; first exact-base audit still needs authorized dispatch. Rollback via reviewed revert, never force or delete.
+
+
+## 2026-12-28 — PR #1358 retained continuity proof
+- Exact base: 567cdf23517024f38af003803c2e80ae264dea95; original PR head 9e1eb671b8b07ed448687650e21f11ca9b9a00b1.
+- Restore two branch-only proof changes to the canonical main implementation: paired MCP workflow ownership-map path triggers and five-screen founder-only review-draft browser fixture/proof. No provider publication or credential authority changes.
+- Evidence: local ownership guard red on original trigger paths and green after addition; browser proof requires hosted Playwright execution; no runtime delivery established. This candidate is not a merge resolution of all stale conflicts, and no remote state changed.
+- Rollback in the approved GitHub lane: revert the narrow source commit; do not delete old branches or rewrite history.
