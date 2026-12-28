@@ -94,7 +94,7 @@ async function proveChiefRuntime() {
         const mitigation = response.headers.get('cf-mitigated') === 'challenge' ? 'challenge' : 'none';
         const accessCredentialPair = CHIEF_ACCESS_CLIENT_ID && CHIEF_ACCESS_CLIENT_SECRET ? 'configured' : 'absent';
         attempts.push(
-          \`${baseUrl}: status=\${response.status} content-type=\${contentType} cf-ray=\${rayId} cf-mitigated=\${mitigation} access-credential-pair=\${accessCredentialPair}\`,
+          `${baseUrl}: status=${response.status} content-type=${contentType} cf-ray=${rayId} cf-mitigated=${mitigation} access-credential-pair=${accessCredentialPair}`,
         );
         continue;
       }
