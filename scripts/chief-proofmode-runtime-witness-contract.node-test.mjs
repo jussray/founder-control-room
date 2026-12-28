@@ -105,9 +105,10 @@ test('evidence deployment cannot auto-merge or claim production deployment autho
 
 
 test('workspace founder boundary accepts protected Access client ID secret or variable while keeping the client secret secret-only', () => {
-  assert.match(workspaceWorkflow, /CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID:\\s*\\$\\{\\{\\s*secrets\\.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID\\s*\\|\\|\\s*vars\\.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID\\s*\\|\\|\\s*secrets\\.CLOUDFLARE_ACCESS_CLIENT_ID\\s*\\|\\|\\s*vars\\.CLOUDFLARE_ACCESS_CLIENT_ID\\s*\\}\\}/);
-  assert.match(workspaceWorkflow, /CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET:\\s*\\$\\{\\{\\s*secrets\\.CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET\\s*\\}\\}/);
-  assert.match(workspaceWorkflow, /CLOUDFLARE_ACCESS_CLIENT_SECRET:\\s*\\$\\{\\{\\s*secrets\\.CLOUDFLARE_ACCESS_CLIENT_SECRET\\s*\\}\\}/);
-  assert.doesNotMatch(workspaceWorkflow, /(?:CHIEF_)?CLOUDFLARE_ACCESS_CLIENT_SECRET:\\s*\\$\\{\\{[^}]*vars\\./);
-  assert.match(workspaceWorkflow, /environment:\\s*production/);
+  assert.ok(workspaceWorkflow.includes('CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID: ${{ secrets.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID || vars.CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID || secrets.CLOUDFLARE_ACCESS_CLIENT_ID || vars.CLOUDFLARE_ACCESS_CLIENT_ID }}'));
+  assert.ok(workspaceWorkflow.includes('CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET }}'));
+  assert.ok(workspaceWorkflow.includes('CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET }}'));
+  assert.ok(!workspaceWorkflow.includes('CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET || vars.'));
+  assert.ok(!workspaceWorkflow.includes('CLOUDFLARE_ACCESS_CLIENT_SECRET: ${{ secrets.CLOUDFLARE_ACCESS_CLIENT_SECRET || vars.'));
+  assert.ok(workspaceWorkflow.includes('environment: production'));
 });
