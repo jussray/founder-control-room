@@ -114,26 +114,31 @@ describe('requestChiefControlRoomRecommendation', () => {
     expect(JSON.stringify(init?.headers)).not.toMatch(/authorization|token|secret|password/i);
   });
 
-  it('adds the protected Cloudflare Access service-token pair only for a trusted Chief workers.dev origin', async () => {
-    const fetchImpl = fetchResponse(chiefPayload());
+  it('adds the protected Cloudflare Access service-token pair only for trusted Chief runtime origins', async () => {
     const clientId = 'chief-client-id.example.access';
     const clientSecret = 'chief-client-secret-value';
 
-    await requestChiefControlRoomRecommendation(input(), {
-      env: {
-        CHIEF_AI_BASE_URL: 'https://chief-ai.mcgill-raylene.workers.dev',
-        CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID: clientId,
-        CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: clientSecret,
-      },
-      fetchImpl,
-    });
+    for (const baseUrl of [
+      'https://chief-ai.mcgill-raylene.workers.dev',
+      'https://chief.foundercontrolroom.org',
+    ]) {
+      const fetchImpl = fetchResponse(chiefPayload());
+      await requestChiefControlRoomRecommendation(input(), {
+        env: {
+          CHIEF_AI_BASE_URL: baseUrl,
+          CHIEF_CLOUDFLARE_ACCESS_CLIENT_ID: clientId,
+          CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: clientSecret,
+        },
+        fetchImpl,
+      });
 
-    expect(fetchImpl).toHaveBeenCalledTimes(1);
-    const [, init] = vi.mocked(fetchImpl).mock.calls[0];
-    expect(init?.headers).toMatchObject({
-      'CF-Access-Client-Id': clientId,
-      'CF-Access-Client-Secret': clientSecret,
-    });
+      expect(fetchImpl).toHaveBeenCalledTimes(1);
+      const [, init] = vi.mocked(fetchImpl).mock.calls[0];
+      expect(init?.headers).toMatchObject({
+        'CF-Access-Client-Id': clientId,
+        'CF-Access-Client-Secret': clientSecret,
+      });
+    }
   });
 
   it('never sends Chief Access credentials to a preview deployment host', async () => {
@@ -145,7 +150,7 @@ describe('requestChiefControlRoomRecommendation', () => {
         CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: 'client-secret',
       },
       fetchImpl,
-    })).rejects.toThrow('only be sent to the trusted Chief workers.dev host');
+    })).rejects.toThrow('only be sent to a trusted Chief runtime host');
     expect(fetchImpl).not.toHaveBeenCalled();
   });
 
@@ -182,7 +187,7 @@ describe('requestChiefControlRoomRecommendation', () => {
         CHIEF_CLOUDFLARE_ACCESS_CLIENT_SECRET: 'client-secret',
       },
       fetchImpl,
-    })).rejects.toThrow('only be sent to the trusted Chief workers.dev host');
+    })).rejects.toThrow('only be sent to a trusted Chief runtime host');
 
     expect(fetchImpl).not.toHaveBeenCalled();
   });
