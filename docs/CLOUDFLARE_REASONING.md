@@ -266,9 +266,9 @@ Observe the contradiction
 
 ## Read-only hostname inventory and Request Trace
 
-The manual `Cloudflare Worker Git Authority Audit` has a bounded provider-observation lane for FCR hostnames. Its primary Worker Git authority readback depends only on the dedicated read-only Workers Builds user token. DNS inventory and Request Trace credentials are optional enrichment: when either is unavailable, hostname/trace enrichment is skipped and remains `UNKNOWN`, but that absence must not suppress the core Worker Git authority receipt. If optional enrichment is attempted and then fails because credentials are malformed, provider reads are rejected, the request method is unsafe, or the returned provider evidence is invalid, that failure remains visible inside the bounded `requestTrace` evidence lane but cannot downgrade or upgrade the snapshotted core Worker Git authority verdict.
+The manual `Cloudflare Worker Git Authority Audit` has a bounded provider-observation lane for FCR hostnames. The dispatch requires an explicit `expected_head_sha` equal to the immutable FCR `main` dispatch SHA; blank or mismatched pins block provider reads. The current live-main check and read-only authority boundary remain unchanged. Its primary Worker Git authority readback depends only on the dedicated read-only Workers Builds user token. DNS inventory and Request Trace credentials are optional enrichment: when either is unavailable, hostname/trace enrichment is skipped and remains `UNKNOWN`, but that absence must not suppress the core Worker Git authority receipt. If optional enrichment is attempted and then fails because credentials are malformed, provider reads are rejected, the request method is unsafe, or the returned provider evidence is invalid, that failure remains visible inside the bounded `requestTrace` evidence lane but cannot downgrade or upgrade the snapshotted core Worker Git authority verdict.
 
-The manual audit targets the immutable FCR `main` dispatch SHA by default. A supplied pin is an assertion rather than an alternate target. Wrong-ref, wrong-event and mismatched pins stop before checkout; if live `main` advances, the existing post-checkout comparison stops provider reads. A new dispatch must resolve the new head. The separate Cloudflare API MCP Read Diagnostic applies the same targeting rule with its own dedicated MCP read credential. Its fixed GET-only probe is not a substitute for the Workers Builds authority receipt.
+The manual audit requires an explicit `expected_head_sha` equal to the immutable FCR `main` dispatch SHA; there is no default target. Blank, wrong-ref, wrong-event and mismatched pins stop before provider reads; if live `main` advances, the existing post-checkout comparison stops provider reads. A new dispatch must resolve and supply the new head. The separate Cloudflare API MCP Read Diagnostic applies the same targeting rule with its own dedicated MCP read credential. Its fixed GET-only probe is not a substitute for the Workers Builds authority receipt.
 
 Its source contract:
 
@@ -409,11 +409,6 @@ The production Cloudflare credential diagnostic is founder-dispatched only. It c
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
 
-### Protect Me boundary / Cloudflare runtime
-
-Source-only event ingest must stay isolated from public signup, founder identity, owner-only commands and Cloudflare Access rules. A signed event is evidence requiring independent validation, not a command to mutate a Worker, Access policy or vendor account. Server secrets remain private and activation requires exact deployed Worker readback.
-
-
 ### JussPay commerce observations (source candidate)
 
 `wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
@@ -451,6 +446,10 @@ Cloudflare binding names, secret presence, scheduled handler, version/Worker ide
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
 
+## Account-bound Pages entry — PR #784 source candidate
+
+In this source candidate, the public homepage and `/welcome` would remain public. Direct document requests under `/control-room`, `/founder-onboarding`, `/member` and `/app` would require a successful identity response from the appropriate FCR_API session endpoint (`/auth/me`, `/auth/member/me`, or `/workspace/me`) with verified role. Missing or rejected sessions would return to welcome; malformed or unavailable identity evidence would fail closed. Session rotation must reach the browser before the protected page is retried, and protected documents must carry private/no-store headers. Static code is not account data; backend routes still enforce their own ownership and role checks. No live Cloudflare, Chief Access, Supabase enrollment or deployment is established by source changes or synthetic tests.
+
 ### FCR front-door exact runtime witness
 
 Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
@@ -483,3 +482,7 @@ The rollback receipt parser is tested by running the embedded writer with a fail
 The Worker repository-provider adapter requires the complete `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` pair for GitHub App authentication. `GITHUB_TOKEN` is a local/development fallback only; it is not a production Worker substitute. The Worker startup contract intentionally does not make these demand-driven provider credentials boot requirements, so a successful Worker boot does not establish GitHub repository-provider readiness. GitHub Actions secrets and Cloudflare Worker runtime bindings are separate credential planes and must be reconciled independently.
 
 A read-only Cloudflare binding-name/type observation on December 20, 2026 found `GITHUB_APP_ID` and did not find `GITHUB_PRIVATE_KEY` or `GITHUB_TOKEN`. No secret values were read. This establishes an incomplete observed binding set, not a request-level authentication failure or exact deployed-source identity. Do not rotate, copy, or infer credentials from GitHub Actions. Resolve the missing private-key binding only through the authorized Cloudflare secret-management path, then verify provider acceptance and exact Worker version identity independently.
+
+### Protect Me boundary / Cloudflare runtime
+
+Source-only event ingest must stay isolated from public signup, founder identity, owner-only commands and Cloudflare Access rules. A signed event is evidence requiring independent validation, not a command to mutate a Worker, Access policy or vendor account. Server secrets remain private and activation requires exact deployed Worker readback.

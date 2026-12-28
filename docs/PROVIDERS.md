@@ -160,3 +160,7 @@ The founder-only native approval count and independent deterministic review rema
 ### Async GitHub merge contract — bounded candidate (#857)
 
 The isolated helper sends `merge_method` as the final JSON body key, uses only canonical same-repository branch-name URL encoding, rejects unmerged 200 responses, and preserves bounded status/retry evidence. It is not wired into a provider, route, deployment, or merge-authorization path.
+
+## GitHub App explicit permission scope — reviewed source candidate
+
+An opt-in installation-token request uses a nonempty canonical read/write permission map and cache identity separate from legacy repository-scope callers. A newly minted scoped token must have the exact granted permission set and an active installation; missing, malformed or broader grants fail closed. Existing three-argument callers and private-key transport parsing are unchanged. Before returning a cached explicitly scoped token, FCR rechecks that the installation is active and still grants the requested permissions. This readback is not independent proof of token revocation or authorization to change provider credentials.

@@ -1,6 +1,9 @@
 import { supabase } from "../lib/supabaseClient.js";
+import { findingResolutionEligible, preservesHistoricalObligation, providerProvenFindingResolutions } from "./repositoryFindingResolution.js";
+import { parseRepositoryManifest } from "./repositoryVerification.js";
 import type {
   CapabilityObservation,
+  RepositoryManifest,
   CheckObservation,
   RepositoryManifestInspection,
   RepositoryVerificationPacket,
@@ -77,7 +80,8 @@ async function syncFindings(
   project: RegisteredProjectRow,
   runId: string,
   findings: FindingInput[],
-): Promise<void> {
+  resolution?: { proven: ReadonlySet<string>; observedAt: string; commitSha: string; manifest: RepositoryManifest | null; assertCurrentHead: () => Promise<void> },
+): Promise<string[]> {
   const now = new Date().toISOString();
 
   for (const finding of findings) {
@@ -99,10 +103,13 @@ async function syncFindings(
     if (error) throw new Error(`repository_finding_upsert_failed:${error.message}`);
   }
 
+  // Signed repo-local packets can report problems but cannot prove that an
+  // omitted prior obligation was resolved. Only a current independent scan can.
+  if (!resolution || !resolution.proven.size) return [];
   const active = new Set(findings.map((finding) => finding.fingerprint));
   const { data: existing, error: existingError } = await supabase
     .from("repository_findings")
-    .select("id,fingerprint,status")
+    .select("id,fingerprint,status,last_seen_at,verification_run_id")
     .eq("project_id", project.id)
     .in("category", ["manifest", "check", "capability"])
     .eq("status", "open");
@@ -110,14 +117,108 @@ async function syncFindings(
     throw new Error(`repository_finding_read_failed:${existingError.message}`);
   }
 
-  for (const finding of existing ?? []) {
-    if (active.has(String(finding.fingerprint))) continue;
-    const { error } = await supabase
-      .from("repository_findings")
-      .update({ status: "resolved", resolved_at: now, last_seen_at: now })
-      .eq("id", finding.id);
-    if (error) throw new Error(`repository_finding_resolve_failed:${error.message}`);
+  const eligible = (existing ?? []).filter((finding) =>
+    findingResolutionEligible(finding, active, resolution.proven, resolution.observedAt));
+  if (eligible.length === 0 || !resolution.manifest) return [];
+
+  // An existing unresolved finding may outlive several revisions of its
+  // declaration. Demand complete, scoped history; never resolve on a truncated
+  // response or when the linked historical active observation is unavailable.
+  const scoped = eligible.filter((finding) => finding.fingerprint !== "manifest:contract");
+  const candidates = eligible.filter((finding) => finding.fingerprint === "manifest:contract");
+  const historicalRunIds: string[] = [];
+  const historicalManifestHashes = new Set<string>();
+  if (scoped.length > 0) {
+    const { data: rows, count, error: historyError } = await supabase
+      .from("project_manifests")
+      .select("commit_sha,content_hash,parsed_manifest", { count: "exact" })
+      .eq("project_id", project.id)
+      .eq("repository_provider", project.repo_provider)
+      .eq("repository_identifier", project.repo_identifier)
+      .eq("validation_status", "valid")
+      .limit(101);
+    if (historyError) throw new Error(`repository_finding_history_read_failed:${historyError.message}`);
+    if (rows && count !== null && count === rows.length && count > 0 && count <= 100) {
+      const history = rows.map((row) => ({
+        commitSha: row.commit_sha, hash: row.content_hash,
+        parsed: parseRepositoryManifest(JSON.stringify(row.parsed_manifest), project),
+      }));
+      if (history.every((row) => row.parsed.valid && row.parsed.manifest
+        && row.parsed.manifest.repository.defaultBranch === resolution.manifest?.repository.defaultBranch)) {
+        for (const finding of scoped) {
+          if (!finding.verification_run_id) continue;
+          const { data: historical, error: historicalError } = await supabase
+            .from("repository_verification_runs")
+            .select("id,commit_sha,manifest_hash,checks,capabilities")
+            .eq("id", finding.verification_run_id)
+            .eq("project_id", project.id)
+            .eq("repository_provider", project.repo_provider)
+            .eq("repository_identifier", project.repo_identifier)
+            .eq("branch", resolution.manifest.repository.defaultBranch)
+            .eq("source", "active_scan")
+            .eq("signature_verified", true)
+            .maybeSingle();
+          if (historicalError) throw new Error(`repository_finding_history_run_read_failed:${historicalError.message}`);
+          const [category, id] = finding.fingerprint.split(":", 2);
+          const priorFailure = category === "check"
+            ? Array.isArray(historical?.checks) && historical.checks.some((check: CheckObservation) =>
+              check.id === id && check.required && check.status !== "passed")
+            : category === "capability" && Array.isArray(historical?.capabilities)
+              && historical.capabilities.some((capability: CapabilityObservation) =>
+                capability.id === id && capability.observedStatus === "drifted");
+          const linked = history.filter((row) => row.commitSha === historical?.commit_sha && row.hash === historical?.manifest_hash);
+          if (!historical || !priorFailure || linked.length !== 1 || !linked[0].parsed.manifest) continue;
+          if (!preservesHistoricalObligation(finding.fingerprint, resolution.manifest, linked[0].parsed.manifest,
+            history.map((row) => row.parsed.manifest!))) continue;
+          candidates.push(finding);
+          historicalRunIds.push(String(historical.id));
+          for (const row of history) historicalManifestHashes.add(row.hash);
+        }
+      }
+    }
   }
+  if (candidates.length === 0) return [];
+  await resolution.assertCurrentHead();
+
+  // Record the exact positive source proof before changing any finding. Unlike
+  // the general same-commit event, this id is scoped to this verification run.
+  // It records candidate eligibility, not a successful state transition.
+  const { error: proofError } = await supabase.from("project_events").insert({
+    project_id: project.id,
+    source_event_id: `repo-resolution-proof:${runId}`,
+    event_type: "repository_finding_resolution_proof",
+    severity: "info",
+    provider: project.repo_provider,
+    decision: "source_proof_only",
+    metadata: {
+      commit_sha: resolution.commitSha,
+      verified_at: resolution.observedAt,
+      verification_run_id: runId,
+      eligible_finding_fingerprints: candidates.map((finding) => finding.fingerprint),
+      candidate_bindings: candidates.map(({ id, fingerprint, last_seen_at, verification_run_id }) => ({ id, fingerprint, last_seen_at, verification_run_id })),
+      historical_verification_run_ids: [...new Set(historicalRunIds)],
+      historical_manifest_hashes: [...historicalManifestHashes],
+      outcome_state: "pending_post_update_receipt",
+    },
+  });
+  if (proofError) throw new Error(`repository_finding_resolution_proof_store_failed:${proofError.message}`);
+
+  // Re-observe the exact head before entering the single database-atomic CAS
+  // + outcome receipt operation. A missing RPC, exception, or failed outcome
+  // insert cannot resolve any finding; no fallback update is permitted.
+  await resolution.assertCurrentHead();
+  const { data: resolved, error: resolveError } = await supabase.rpc("resolve_repository_findings_with_receipt", {
+    p_project_id: project.id,
+    p_run_id: runId,
+    p_commit_sha: resolution.commitSha,
+  });
+  if (resolveError) throw new Error(`repository_finding_atomic_resolution_failed:${resolveError.message}`);
+  const approved = new Set(candidates.map((finding) => finding.fingerprint));
+  if (!Array.isArray(resolved) || resolved.some((fingerprint) => typeof fingerprint !== "string" || !approved.has(fingerprint))
+      || new Set(resolved).size !== resolved.length) {
+    throw new Error("repository_finding_atomic_resolution_invalid_receipt");
+  }
+  return resolved as string[];
 }
 
 async function upsertCapabilities(
@@ -151,12 +252,31 @@ async function upsertCapabilities(
   }
 }
 
+export interface PersistedRepositoryInspection {
+  runId: string;
+  sourceStatus: RepositoryManifestInspection["overallStatus"];
+  effectiveStatus: RepositoryManifestInspection["overallStatus"];
+  unresolvedFindingCount: number;
+}
+
+export function effectiveRepositoryStatus(
+  sourceStatus: RepositoryManifestInspection["overallStatus"],
+  unresolvedFindingCount: number,
+): RepositoryManifestInspection["overallStatus"] {
+  if (sourceStatus === "failed") return "failed";
+  return sourceStatus === "warning" || !Number.isSafeInteger(unresolvedFindingCount)
+    || unresolvedFindingCount !== 0 ? "warning" : "passed";
+}
+
 export async function persistActiveInspection(
   project: RegisteredProjectRow,
   inspection: RepositoryManifestInspection,
-): Promise<string> {
+  assertCurrentHead: () => Promise<void>,
+): Promise<PersistedRepositoryInspection> {
   const manifest = inspection.validation.manifest;
 
+  // Verify before any manifest, verification-run or capability state writes.
+  await assertCurrentHead();
   const { error: supersedeError } = await supabase
     .from("project_manifests")
     .update({ superseded_at: inspection.scannedAt })
@@ -196,10 +316,11 @@ export async function persistActiveInspection(
       branch: inspection.branch,
       commit_sha: inspection.commitSha,
       manifest_hash: inspection.manifestHash,
-      overall_status: inspection.overallStatus,
+      // The source scan is NOT the effective status until findings/outcomes are reconciled.
+      overall_status: inspection.overallStatus === "failed" ? "failed" : "warning",
       checks: inspection.checks,
       capabilities: inspection.capabilities,
-      runner: { provider: project.repo_provider, mode: "control-room-active-scan" },
+      runner: { provider: project.repo_provider, mode: "control-room-active-scan", source_scan_status: inspection.overallStatus, resolution_complete: false },
       signature_verified: true,
       scanned_at: inspection.scannedAt,
     })
@@ -215,43 +336,42 @@ export async function persistActiveInspection(
     inspection.scannedAt,
     inspection.capabilities,
   );
-  await syncFindings(project, String(run.id), inspectionFindings(inspection));
-
-  const { error: eventError } = await supabase.from("project_events").insert({
-    project_id: project.id,
-    source_event_id: `repo-scan:${inspection.commitSha}:${inspection.manifestHash}`,
-    event_type: `repository_verification_${inspection.overallStatus}`,
-    severity: inspection.overallStatus === "failed"
-      ? "error"
-      : inspection.overallStatus === "warning"
-        ? "warning"
-        : "info",
-    provider: project.repo_provider,
-    decision: inspection.overallStatus === "passed"
-      ? "verified"
-      : "attention_required",
-    metadata: {
-      commit_sha: inspection.commitSha,
-      branch: inspection.branch,
-      manifest_hash: inspection.manifestHash,
-      failed_checks: inspection.checks
-        .filter((check) => check.required && check.status !== "passed")
-        .map((check) => check.id),
-      drifted_capabilities: inspection.capabilities
-        .filter((capability) => capability.observedStatus === "drifted")
-        .map((capability) => capability.id),
-      failed_usage_assertions: inspection.capabilities.flatMap(
-        (capability) => capability.failedUsageAssertionIds.map(
-          (assertionId) => `${capability.id}:${assertionId}`,
-        ),
-      ),
+  await syncFindings(
+    project,
+    String(run.id),
+    inspectionFindings(inspection),
+    {
+      proven: providerProvenFindingResolutions(inspection, project.repo_provider),
+      observedAt: inspection.scannedAt,
+      commitSha: inspection.commitSha,
+      manifest,
+      assertCurrentHead,
     },
-  });
-  if (eventError && eventError.code !== "23505") {
-    throw new Error(`project_event_store_failed:${eventError.message}`);
-  }
+  );
 
-  return String(run.id);
+  // Finalization records an effective status and receipt atomically. Existing
+  // open findings (including prior obligations with missing/changed history)
+  // hold a passing source scan at warning. Failed finalization leaves the
+  // initially persisted non-green run and all previously committed evidence.
+  await assertCurrentHead();
+  const { data: finalized, error: finalizationError } = await supabase.rpc("finalize_repository_verification_run", {
+    p_project_id: project.id,
+    p_run_id: String(run.id),
+    p_commit_sha: inspection.commitSha,
+  });
+  if (finalizationError) throw new Error(`repository_verification_finalize_failed:${finalizationError.message}`);
+  const sourceStatus = finalized?.sourceStatus;
+  const effectiveStatus = finalized?.effectiveStatus;
+  const unresolvedFindingCount = finalized?.unresolvedFindingCount;
+  const recordedEffectiveStatus = finalized?.recordedEffectiveStatus;
+  const expectedEffective = effectiveRepositoryStatus(sourceStatus, unresolvedFindingCount);
+  const boundedEffective = recordedEffectiveStatus === "failed" || expectedEffective === "failed" ? "failed"
+    : recordedEffectiveStatus === "warning" || expectedEffective === "warning" ? "warning" : "passed";
+  if (sourceStatus !== inspection.overallStatus || !Number.isSafeInteger(unresolvedFindingCount)
+      || unresolvedFindingCount < 0 || !["passed","warning","failed"].includes(recordedEffectiveStatus) || effectiveStatus !== boundedEffective) {
+    throw new Error("repository_verification_finalize_invalid_receipt");
+  }
+  return { runId: String(run.id), sourceStatus, effectiveStatus, unresolvedFindingCount };
 }
 
 function packetOverallStatus(
@@ -265,13 +385,10 @@ function packetOverallStatus(
       (capability) => capability.observedStatus === "drifted",
     )
   ) return "failed";
-  if (
-    packet.checks.some((check) => check.required && check.status !== "passed")
-    || packet.capabilities.some(
-      (capability) => capability.observedStatus === "unverified",
-    )
-  ) return "warning";
-  return "passed";
+  // The packet is signed but its own check/capability list can be partial.
+  // Record self-reported observations without granting an overall green from
+  // omissions. Only the independent active inspection can establish that.
+  return "warning";
 }
 
 export async function persistRepositoryPacket(

@@ -1,3 +1,5 @@
+import type { DesignClarityReviewPacket } from "./clarity.js";
+
 export type DesignArtifactState =
   | "unregistered"
   | "registered"
@@ -65,6 +67,7 @@ export interface PortfolioDesignProject {
   codeConnectMappings: number;
   driftState: DriftState;
   verification: readonly VerificationReference[];
+  screenClarityEvidence?: readonly DesignClarityReviewPacket[];
   truthBoundaries: DesignTruthBoundaries;
   notes: readonly string[];
 }

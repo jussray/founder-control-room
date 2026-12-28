@@ -29,6 +29,23 @@ const INCIDENT_TREE = 'bda054422816188a6d0773018b4d42b1bb2ed311';
 const BASELINE_INCIDENT_TIP = '772e674f41371bc803fc17c42a2cbe6e25128fb3';
 const BASELINE_INCIDENT_TREE = 'fb7bc5f323939a279637d8e7ff06ca7adc78e77e';
 const BASELINE_RATIFICATION_PATH = 'config/main-release-baseline-ratification.json';
+
+// Exact identity-only exception for one historical direct-main successor.
+// Its trusted CI receipt is missing; no later candidate's CI is reused.
+const NON_AUTHORIZING_HISTORICAL_DIRECT_MAIN_EXCEPTION = Object.freeze({
+  "id": "welcome-glass-historical-direct-main-fefc246f",
+  "anchorCommit": "b7e8fb708d319256a8bec950801b92e3f739ca73",
+  "anchorTree": "e8d1fcbc48b9666c99530e270d0499bc8ae7afcd",
+  "incidentTip": "fefc246f5c0fd17d57a8cecaa0ea6015ea0f0c8b",
+  "incidentTree": "74882c2aab0a54a64c77ea7e20dd3bf345d16ae6",
+  "affectedFiles": [
+    "public/assets/fcr-atmosphere.css",
+    "public/assets/welcome-door.js",
+    "public/welcome.html",
+    "scripts/welcome-door-session-evidence.node-test.mjs",
+    "tests/fcr-welcome-glass-contract.test.mjs"
+  ]
+});
 const CURRENT_INCIDENT_ANCHOR = '6ab517a381cd3068a1b5f39f386a8b5cd3e5d5f7';
 const CURRENT_INCIDENT_ANCHOR_TREE = '48225f9fd075911c0de4df6fd43de3445a9d201d';
 
@@ -313,11 +330,45 @@ const baselineIncident = {
   affectedFileCount: baselineFiles.length,
 };
 
+
+const exception = NON_AUTHORIZING_HISTORICAL_DIRECT_MAIN_EXCEPTION;
+if (git('show', '-s', '--format=%T', exception.anchorCommit) !== exception.anchorTree) {
+  throw new Error('Historical direct-main exception anchor tree mismatch');
+}
+if (git('show', '-s', '--format=%T', exception.incidentTip) !== exception.incidentTree) {
+  throw new Error('Historical direct-main exception incident tree mismatch');
+}
+equalList(
+  lines(git('show', '-s', '--format=%P', exception.incidentTip)),
+  [exception.anchorCommit],
+  'historical direct-main exception exact parent',
+);
+const exceptionCommits = lines(git('rev-list', '--reverse', '--first-parent', `${exception.anchorCommit}..${exception.incidentTip}`));
+equalList(exceptionCommits, [exception.incidentTip], 'historical direct-main exception first-parent sequence');
+const exceptionFiles = lines(git('-c', 'core.quotePath=false', 'diff', '--no-renames', '--name-only', exception.anchorCommit, exception.incidentTip)).sort();
+equalList(exceptionFiles, [...exception.affectedFiles].sort(), 'historical direct-main exception affected paths');
+execFileSync('git', ['merge-base', '--is-ancestor', BASELINE_INCIDENT_TIP, exception.anchorCommit], { stdio: 'ignore' });
+execFileSync('git', ['merge-base', '--is-ancestor', exception.incidentTip, 'HEAD'], { stdio: 'ignore' });
+
+const ratifiedDirectMainSuccessor = {
+  kind: 'fcr/non-authorizing-historical-direct-main@v1',
+  ...exception,
+  directParentCommit: exception.anchorCommit,
+  firstParentCommits: [exception.incidentTip],
+  verificationScope: 'exact-single-first-parent-tree-and-path-set',
+  historicalCiReceiptAvailable: false,
+  historicalCiClassification: 'historical_ci_missing',
+  historicalProvenanceRelabeled: false,
+  mergeAuthorityGranted: false,
+  deployAuthorityGranted: false,
+};
+
 const receipt = {
   kind: 'fcr/main-release-historical-ratification@v3',
   ok: true,
   incidentCount: predecessor.incidentCount + 5,
   incidents: [...predecessor.incidents, extensionIncident, currentDirectIncident, visualWonderIncident, briefIdentityIncident, baselineIncident],
+  ratifiedDirectMainSuccessors: [ratifiedDirectMainSuccessor],
   predecessorKind: predecessor.kind,
   directCommitCount: predecessor.directCommitCount + CURRENT_DIRECT_COMMITS.length + 2,
   firstParentSuccessorCommitCount: FIRST_PARENT_COMMITS.length,

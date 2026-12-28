@@ -39,10 +39,11 @@ function base(overrides: Record<string, unknown> = {}) {
 }
 
 describe('project shell state view', () => {
-  it('allows a verified outcome claim only when truth is fresh and achieved outcome evidence exists', () => {
+  it('shows fresh canonical truth but does not verify an unbound outcome', () => {
     const view = toProjectShellStateView(base(), NOW);
     expect(view.classification).toBe('verified');
-    expect(view.mayClaimVerifiedOutcome).toBe(true);
+    expect(view.mayClaimVerifiedOutcome).toBe(false);
+    expect(view.outcomeEvidenceScope).toBe('unbound');
     expect(view.outcome).toEqual({
       classification: 'achieved',
       observedAt: '2026-09-11T21:55:00.000Z',
@@ -110,4 +111,34 @@ describe('project shell state view', () => {
     expect(view.reason).toBe('no_truth_snapshot');
     expect(view.mayClaimVerifiedOutcome).toBe(false);
   });
+});
+
+describe('awareness truth cannot become green with untrusted freshness or conflicts', () => {
+  it.each([
+    { observed_at: 'garbage' },
+    { observed_at: '2026-09-11T23:00:00.000Z' },
+    { expires_at: 'garbage' },
+    { expires_at: null },
+    { conflicts: ['contradictory witness'] },
+    { conflicts: null },
+  ])('rejects malformed or contradictory truth: %j', (override) => {
+    const input = base();
+    const view = toProjectShellStateView({ ...input, truth: { ...input.truth, ...override } }, NOW);
+    expect(view.classification).not.toBe('verified');
+    expect(view.mayClaimVerifiedOutcome).toBe(false);
+  });
+  it('does not use an older or undated outcome to certify a fresh snapshot', () => {
+    for (const observed_at of [null, '2026-09-11T21:00:00.000Z']) {
+      const input = base();
+      expect(toProjectShellStateView({ ...input, outcome: { ...input.outcome, observed_at } }, NOW).mayClaimVerifiedOutcome).toBe(false);
+    }
+  });
+});
+
+it.each(['unbound assertion', true, 7, ['receipt'], [{}], { }])('does not credit scalar or empty evidence: %j', (evidence) => {
+  const input = base();
+  const view = toProjectShellStateView({ ...input, outcome: { ...input.outcome, evidence } }, NOW);
+  expect(view.outcome?.hasEvidence).toBe(false);
+  expect(view.mayClaimVerifiedOutcome).toBe(false);
+  expect(view.outcomeEvidenceScope).toBe('none');
 });

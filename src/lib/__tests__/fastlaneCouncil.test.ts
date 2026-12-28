@@ -1,5 +1,16 @@
-import {describe, expect, it} from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const { readEffectiveDesiredState } = vi.hoisted(() => ({ readEffectiveDesiredState: vi.fn() }));
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState }));
+beforeEach(async () => {
+  // Resolve the simulated module before concurrently dispatching seats. This does
+  // not cache a decision: each dispatcher must still read current authority.
+  await import('../../switchboard/store.js');
+  readEffectiveDesiredState.mockReset().mockResolvedValue('on');
+});
 import {runFastlaneCouncil} from '../fastlaneCouncil.js';
+import { relayBetweenOperators } from '../operatorRelayBridge.js';
+import { OperatorRelayDispatchError } from '../operatorRelayDispatch.js';
 import {buildOperatorRelayResponse} from '../operatorRelayProviderResult.js';
 import type {OperatorRelayAdapter, OperatorRelayAdapters} from '../operatorRelayDispatch.js';
 
@@ -54,6 +65,36 @@ function adapters(seen: Array<{name: string; goal: string; context: string}>, op
 const input = {goal: 'Review an opt-in independent Council mode', seed: 'ORIGINAL PROMPT', seats: [...seats]};
 
 describe('runFastlaneCouncil v1.1', () => {
+  it('reports the bounded failure class for each parallel simulated relay seat', async () => {
+    const seen: Array<{name: string; goal: string; context: string}> = [];
+    const peers = adapters(seen);
+    const results = await Promise.all(seats.map(async ({operator, capability}) => {
+      try {
+        await relayBetweenOperators({
+          fromOperator: 'fcr', toOperator: operator, capability,
+          goal: 'FASTLANE v1.1 STAGE 1: Give a BLIND independent verdict.',
+          contextSummary: input.seed,
+          sensitivity: 'internal',
+        }, peers);
+        return { operator, outcome: 'completed' };
+      } catch (error) {
+        // Print only the defined failure class for synthetic inputs, not
+        // provider errors, credentials, request contents or production data.
+        return {
+          operator,
+          outcome: error instanceof OperatorRelayDispatchError
+            ? error.code
+            : 'unexpected_test_error',
+        };
+      }
+    }));
+    expect(results).toEqual([
+      { operator: 'codex', outcome: 'completed' },
+      { operator: 'claude-code', outcome: 'completed' },
+    ]);
+    expect(readEffectiveDesiredState).toHaveBeenCalledTimes(seats.length);
+  });
+
   it('fans out blind verdicts and never passes one Stage 1 answer to another seat', async () => {
     const seen: Array<{name: string; goal: string; context: string}> = [];
     const written: unknown[] = [];
@@ -81,11 +122,12 @@ describe('runFastlaneCouncil v1.1', () => {
 
   it('starts all Stage 1 requests before any verdict resolves', async () => {
     const seen: string[] = [];
-    const resolves: Array<() => void> = [];
+    let release!: () => void;
+    const verdictBarrier = new Promise<void>((resolve) => { release = resolve; });
     const slow = (name: string): OperatorRelayAdapter => async (request) => {
       if (request.goal.includes('STAGE 1')) {
         seen.push(name);
-        await new Promise<void>((resolve) => { resolves.push(resolve); });
+        await verdictBarrier;
       }
       return buildOperatorRelayResponse(request, {
         answer: request.goal.includes('STAGE 1') ?
@@ -94,10 +136,11 @@ describe('runFastlaneCouncil v1.1', () => {
       });
     };
     const pending = runFastlaneCouncil(input, {codex: slow('codex'), 'claude-code': slow('claude')});
-    await Promise.resolve();
-    await Promise.resolve();
-    expect(seen.sort()).toEqual(['claude', 'codex']);
-    resolves.forEach((resolve) => resolve());
+    try {
+      await vi.waitFor(() => expect([...seen].sort()).toEqual(['claude', 'codex']));
+    } finally {
+      release();
+    }
     const result = await pending;
     expect(result.transcript.stage1.complete).toBe(true);
   });
@@ -156,6 +199,20 @@ describe('runFastlaneCouncil v1.1', () => {
     expect(result.transcript.stage3.tasks).toHaveLength(0);
   });
 
+  it.each(['off', 'unavailable'] as const)('blocks every Council seat when founder authority is %s', async (state) => {
+    if (state === 'off') readEffectiveDesiredState.mockResolvedValue('off');
+    else readEffectiveDesiredState.mockRejectedValue(new Error('authority unavailable'));
+    const seen: Array<{name: string; goal: string; context: string}> = [];
+    const result = await runFastlaneCouncil(input, adapters(seen));
+    expect(seen).toHaveLength(0);
+    expect(readEffectiveDesiredState).toHaveBeenCalledTimes(seats.length);
+    expect(result.transcript.stage1.complete).toBe(false);
+    expect(result.transcript.stage1.verdicts.every((reply) => reply.state === 'BLOCKED')).toBe(true);
+    expect(result.transcript.stage2.rounds).toHaveLength(0);
+    expect(result.transcript.stage3.tasks).toHaveLength(0);
+    expect(result.transcript.stage3.state).toBe('FOUNDER_RULING');
+  });
+
   it('rejects restricted context and duplicate seats without sending providers', async () => {
     const seen: Array<{name: string; goal: string; context: string}> = [];
     await expect(runFastlaneCouncil({...input, sensitivity: 'restricted'}, adapters(seen))).rejects.toThrow('restricted');
@@ -163,3 +220,4 @@ describe('runFastlaneCouncil v1.1', () => {
     expect(seen).toHaveLength(0);
   });
 });
+

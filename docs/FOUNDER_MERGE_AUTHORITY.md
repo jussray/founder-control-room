@@ -32,6 +32,10 @@ deterministic independent review
 
 Founder final approval is a separate authority class. It must never be mislabeled as independent semantic review.
 
+## Supplemental semantic-review broker integrity
+
+A semantic review result may only be attributed to its uniquely configured executor identity and exact review subject. Mismatched or ambiguous executor configuration and outcomes attempting to supply broker-owned identity fields must block review without granting fallback or merge authority. A passing local broker regression is source evidence only; it is not a live external provider review, deterministic witness, or founder-final approval.
+
 ## Canonical merge-approval rule
 
 For every governed repository:

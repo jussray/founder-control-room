@@ -20,8 +20,11 @@ import { connectionVaultRouter } from "./connectionVault.js";
 import { founderAuthorityReceiptsRouter } from "./founderAuthorityReceipts.js";
 import { founderPermissionsRouter } from "./founderPermissions.js";
 import { createRemoteReadMcpHandler } from "./remoteReadMcp.js";
+import { createChiefCapabilityPlanPreview } from "../../mcp/chiefCapabilityPlanRpc.js";
+import type { ChiefAiEvidenceServiceBinding } from "../../worker/handler.js";
 
-export const mcpRouter = Router();
+export function createMcpRouter(chiefAiBinding?: ChiefAiEvidenceServiceBinding) {
+const mcpRouter = Router();
 // The public OAuth resource has one canonical identity, even for /mcp/read callers.
 const CANONICAL_MCP_RESOURCE = "https://api.foundercontrolroom.org/mcp";
 
@@ -35,6 +38,10 @@ const portfolioRemoteReadScope = PORTFOLIO_PROJECTS
 // MCP project scope. Supabase OAuth performs PKCE, dynamic client registration,
 // token signing, and user consent. FCR then validates founder identity and may
 // only narrow this server-owned portfolio grant.
+const previewCapabilityPlan = chiefAiBinding
+  ? createChiefCapabilityPlanPreview(chiefAiBinding)
+  : undefined;
+
 const portfolioRemoteMcpEnv: NodeJS.ProcessEnv = {
   ...process.env,
   FCR_REMOTE_MCP_READ_PROJECTS: portfolioRemoteReadScope,
@@ -67,11 +74,13 @@ const handlePairedRemoteMcp = pairedOAuthMetadata(createRemoteReadMcpHandler({
   authMode: "oauth",
   env: portfolioRemoteMcpEnv,
   authenticateOauth: verifyPairedSupabaseOauthToken,
+  ...(previewCapabilityPlan ? { previewCapabilityPlan } : {}),
 }));
 
 const handleLegacyStaticRemoteReadMcp = createRemoteReadMcpHandler({
   authMode: "static",
   env: portfolioRemoteMcpEnv,
+  ...(previewCapabilityPlan ? { previewCapabilityPlan } : {}),
 });
 
 // Legacy exact-token compatibility endpoint. Only an exact timing-safe match
@@ -248,3 +257,8 @@ mcpRouter.post(
     }
   },
 );
+
+return mcpRouter;
+}
+
+export const mcpRouter = createMcpRouter();

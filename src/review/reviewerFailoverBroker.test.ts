@@ -172,4 +172,43 @@ describe("reviewer failover broker", () => {
     expect(result.decision.state).toBe("blocked");
     expect(claudeReview).not.toHaveBeenCalled();
   });
+
+  it("blocks a substituted or duplicate executor before calling any provider", async () => {
+    const review = vi.fn().mockResolvedValue({ state: "clear", reviewHash: HASH });
+    const fallback = vi.fn();
+    for (const executors of [
+      [{ candidate: { ...CODEX, provider: "other" }, review }],
+      [{ candidate: { ...CODEX, runtime: "other" }, review }],
+      [{ candidate: CODEX, review }, { candidate: CODEX, review }],
+    ]) {
+      const result = await runReviewerFailover(
+        { repository: "fixture/repo", pullRequestNumber: 1, headSha: HEAD },
+        [...executors, { candidate: CLAUDE, review: fallback }],
+        policy,
+      );
+      expect(result.decision.state).toBe("blocked");
+      expect(result.attempts[0]?.state).toBe("error");
+      expect(result.attempts[0]?.reasonCode).toBe("configuration");
+    }
+    expect(review).not.toHaveBeenCalled();
+    expect(fallback).not.toHaveBeenCalled();
+  });
+
+  it("rejects an outcome attempting to supply the broker-owned receipt identity", async () => {
+    const review = vi.fn().mockResolvedValue({
+      state: "clear", reviewHash: HASH, provider: "other",
+      runtime: "other", reviewerId: "other", headSha: "c".repeat(40),
+    });
+    const result = await runReviewerFailover(
+      { repository: "fixture/repo", pullRequestNumber: 1, headSha: HEAD },
+      [{ candidate: CODEX, review }],
+      policy,
+    );
+    expect(result.decision.state).toBe("blocked");
+    expect(result.attempts[0]).toMatchObject({
+      ...CODEX, headSha: HEAD, state: "error", reasonCode: "configuration",
+    });
+    expect(result.decision.clearReviewerIds).toEqual([]);
+  });
+
 });

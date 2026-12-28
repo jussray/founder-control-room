@@ -103,6 +103,19 @@ describe('FutureYou V8 mission control', () => {
     expect(brief.blindSpots.some((item) => item.includes('invalid observation time'))).toBe(true);
   });
 
+  it('rejects impossible calendar dates and timezone-less evidence, preserving real Supabase formats', () => {
+    const now = new Date('2026-03-02T20:00:00.000Z');
+    const invalid = ['2026-02-30T19:00:00.000Z', '2026-03-02T19:00:00', '2026-03-02T24:00:00Z', '2026-03-02T19:00:00+99:00'];
+    const valid = ['2026-03-02T19:00:00.123456+00:00', '2026-03-02T14:00:00-05:00'];
+    const brief = buildMissionControlBrief({ now, missions: [...invalid,...valid].map((updated_at,i)=>mission({id:`time-${i}`,status:'deployed',updated_at})), activity: [] });
+    expect(brief.summary.invalidObservationTimes).toBe(4);
+    expect(brief.summary.recentCompletions).toBe(2);
+    expect(brief.summary.trustedObservationPercent).toBe(33);
+    expect(brief.priorities.filter(x=>x.observationState==='invalid').every(x=>x.confidence==='low')).toBe(true);
+    const leap = buildMissionControlBrief({ now: new Date('2024-03-01T00:00:00Z'), missions:[mission({updated_at:'2024-02-29T23:59:59.123456Z'})], activity:[] });
+    expect(leap.priorities[0].observationState).toBe('fresh');
+  });
+
   it('rejects future-dated observations as trusted evidence beyond bounded clock skew', () => {
     const brief = buildMissionControlBrief({
       now: NOW,

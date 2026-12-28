@@ -600,6 +600,14 @@ function capabilityObservations(
       };
     }
 
+    if (!capability.evidencePaths.length || (!requiredSignalIds.length && !usageAssertionIds.length)) {
+      return {
+        ...common,
+        observedStatus: "unverified",
+        reason: "active capability has no nonvacuous evidence and verification obligation",
+      };
+    }
+
     if (pendingSignal) {
       return {
         ...common,
@@ -637,7 +645,24 @@ function overallStatus(
   ) {
     return "warning";
   }
+  // A valid but empty manifest is only a parsed contract, not positive proof.
+  if (!checks.some((check) => check.required && check.status === "passed")
+      && !capabilities.some((capability) => capability.claimedStatus === "active" && capability.observedStatus === "verified")) {
+    return "warning";
+  }
   return "passed";
+}
+
+export async function assertCurrentRepositoryHead(
+  provider: RepositoryProvider,
+  project: RegistryProjectIdentity,
+  expected: Pick<RepositoryManifestInspection, "branch" | "commitSha">,
+): Promise<void> {
+  const latestProject = await provider.getProject(project.slug);
+  const latestRef = await provider.getRef(project.slug, expected.branch);
+  if (latestProject.defaultBranch !== expected.branch || latestRef.commitSha !== expected.commitSha) {
+    throw new Error("repository_head_changed_during_inspection");
+  }
 }
 
 export async function inspectRepositoryManifest(
@@ -663,7 +688,8 @@ export async function inspectRepositoryManifest(
     };
   }
 
-  const signals = await provider.listVerificationSignals(project.slug, ref.commitSha);
+  const signals = (await provider.listVerificationSignals(project.slug, ref.commitSha))
+    .filter((signal) => signal.commitSha === ref.commitSha && signal.provider === provider.name);
   const checks = validation.manifest
     ? checkObservations(validation.manifest.verification.requiredSignals, signals)
     : [];
@@ -682,6 +708,10 @@ export async function inspectRepositoryManifest(
   const capabilities = validation.manifest
     ? capabilityObservations(validation.manifest.capabilities, checks, files)
     : [];
+
+  // An exact-historical scan may still be useful to a human, but cannot be
+  // reported or persisted as a current-main inspection after the ref moves.
+  await assertCurrentRepositoryHead(provider, project, { branch, commitSha: ref.commitSha });
 
   return {
     manifestPath: REPOSITORY_MANIFEST_PATH,

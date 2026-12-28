@@ -1,4 +1,5 @@
 import { requestHash } from './safety.js';
+import { INCIDENT_TRIAGE_SCHEMA, previewIncidentTriage } from '../lib/incidentTriage.js';
 import { awarenessReadAuthorized, parseAwarenessWindow, readConfiguredAwarenessWindow } from '../awareness/remote-read.js';
 import { hubForMcpProject } from './vaultHub.js';
 import { auditGitHubChangeGenealogy } from './github-truth/changeGenealogy.js';
@@ -604,7 +605,7 @@ async function defaultGetCurrentTruth(slug: string) {
   const [runs, findings, manifest, legalEvidence] = await Promise.all([
     supabase
       .from('repository_verification_runs')
-      .select('id,source,repository_provider,repository_identifier,branch,commit_sha,manifest_hash,overall_status,signature_verified,scanned_at,received_at')
+      .select('id,source,repository_provider,repository_identifier,branch,commit_sha,manifest_hash,overall_status,signature_verified,runner,scanned_at,received_at')
       .eq('project_id', project.id)
       .order('received_at', { ascending: false })
       .limit(1),
@@ -612,6 +613,7 @@ async function defaultGetCurrentTruth(slug: string) {
       .from('repository_findings')
       .select('fingerprint,category,severity,status,title,suggested_action,first_seen_at,last_seen_at,resolved_at')
       .eq('project_id', project.id)
+      .eq('status', 'open')
       .order('last_seen_at', { ascending: false }),
     supabase
       .from('project_manifests')
@@ -647,7 +649,8 @@ async function defaultGetCurrentTruth(slug: string) {
     latestVerification: latestRun ? {
       id: latestRun.id,
       source: latestRun.source,
-      overallStatus: latestRun.overall_status,
+      sourceOverallStatus: isRecord(latestRun.runner) ? latestRun.runner.source_scan_status ?? null : null,
+      overallStatus: openFindings.length > 0 && latestRun.overall_status === "passed" ? "warning" : latestRun.overall_status,
       manifestHash: latestRun.manifest_hash,
       signatureVerified: latestRun.signature_verified,
       scannedAt: latestRun.scanned_at,
@@ -1032,6 +1035,16 @@ export function externalMcpToolDefinitions(allowedProjects?: ReadonlySet<string>
           expectedRegistryHash: { type: 'string', pattern: '^[0-9a-fA-F]{64}$' },
           capabilityPlan: { type: 'object', additionalProperties: true },
           provider: { type: 'string', minLength: 1, maxLength: 120 },
+          incidentTriageManifest: {
+            type: 'object', additionalProperties: false,
+            description: 'Optional data-only FCR triage v2 manifest preview; no observations, source verification or execution authority.',
+            required: ['schemaVersion', 'product', 'checks'],
+            properties: {
+              schemaVersion: { type: 'string', const: INCIDENT_TRIAGE_SCHEMA },
+              product: { type: 'string', maxLength: 80 },
+              checks: { type: 'array', minItems: 1, maxItems: 64, items: { type: 'object' } },
+            },
+          },
         },
       },
       annotations: readAnnotations,
@@ -1296,6 +1309,7 @@ export function createExternalMcpToolExecutor(
           'expectedRegistryHash',
           'capabilityPlan',
           'provider',
+          'incidentTriageManifest',
         ],
         input.name,
       );
@@ -1313,6 +1327,8 @@ export function createExternalMcpToolExecutor(
       if (!FULL_SHA.test(expectedHeadSha)) throw new Error('expectedHeadSha must be a full Git SHA');
       if (!HASH.test(expectedRegistryHash)) throw new Error('expectedRegistryHash must be sha256');
       if (!isRecord(input.arguments.capabilityPlan)) throw new Error('capabilityPlan must be an object');
+      const triage = input.arguments.incidentTriageManifest === undefined
+        ? null : previewIncidentTriage(input.arguments.incidentTriageManifest, receiptProject, expectedHeadSha.toLowerCase());
       result = await previewSkillRoute({
         goal: text(input.arguments.goal, 'goal', 2000),
         action,
@@ -1322,6 +1338,7 @@ export function createExternalMcpToolExecutor(
         capabilityPlan: input.arguments.capabilityPlan as unknown as V10CapabilityPlan,
         provider: optionalText(input.arguments.provider, 'provider', 120) ?? 'github',
       });
+      if (triage) result = { skillRoute: result, incidentTriage: triage };
     }
 
     const receipt = await recordEvidence({

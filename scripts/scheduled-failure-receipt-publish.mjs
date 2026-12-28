@@ -1,4 +1,5 @@
-import {readFileSync} from 'node:fs';
+import {readFileSync,writeFileSync} from 'node:fs';
+import {isAbsolute,join} from 'node:path';
 import {pathToFileURL} from 'node:url';
 export const SCHEDULED_FAILURE_RECEIPT_CONTRACT='fcr/scheduled-failure-receipt@v2';
 export const SCHEDULED_FAILURE_INGEST_URL='https://api.foundercontrolroom.org/ingest/scheduled-failure-receipts';
@@ -12,12 +13,58 @@ const FAILURE_STAGE = Object.freeze({
   ingressResponse: 'INGRESS_RESPONSE',
   ingressReceipt: 'INGRESS_RECEIPT',
 });
+const HTTP_403_OBSERVATION = Object.freeze({
+  challenge: 'CHALLENGE_HEADER_OBSERVED',
+  service: 'SERVICE_HEADER_OBSERVED',
+  ambiguous: 'CONFLICTING_HEADERS_OBSERVED',
+  unattributed: 'NO_RECOGNIZED_HEADERS',
+});
+function isCfRay(value) {
+  return typeof value === 'string' && /^[0-9a-fA-F]{16}(?:-[A-Z]{3})?$/.test(value);
+}
+function safeCfRay(response) {
+  const value = response?.headers?.get?.('cf-ray');
+  return isCfRay(value) ? value : undefined;
+}
+// The full observation stays runner-local. Only the strictly validated CF-Ray
+// correlation ID is emitted to the public job log. Never log the response body,
+// URL, request, token, or an unvalidated header value.
+function retainIngressObservation(failure) {
+  if (!isCfRay(failure.cfRay) || !Number.isInteger(failure.httpStatus)
+    || failure.httpStatus < 300 || failure.httpStatus > 599) return false;
+  const runnerTemp = process.env.RUNNER_TEMP;
+  if (!runnerTemp || !isAbsolute(runnerTemp)) return false;
+  try {
+    writeFileSync(join(runnerTemp, 'scheduled-failure-ingress-observation.json'),
+      JSON.stringify({schema:'fcr/scheduled-failure-ingress-observation@v1',
+        cfRay:failure.cfRay,httpStatus:failure.httpStatus})+'\n',
+      {encoding:'utf8',mode:0o600,flag:'wx'});
+    return true;
+  } catch {
+    return false;
+  }
+}
+function observeForbiddenResponse(response) {
+  if (response?.status !== 403) return undefined;
+  const header = (name) => response.headers?.get?.(name);
+  const challenge = header('cf-mitigated') === 'challenge';
+  const service = header('x-founder-control-room-service') === 'founder-control-room';
+  // These are observations, not authenticated provenance or permission to retry.
+  if (challenge && service) return HTTP_403_OBSERVATION.ambiguous;
+  if (challenge) return HTTP_403_OBSERVATION.challenge;
+  if (service) return HTTP_403_OBSERVATION.service;
+  return HTTP_403_OBSERVATION.unattributed;
+}
 class PublisherFailure extends Error {
-  constructor(message, stage, httpStatus) {
+  constructor(message, stage, httpStatus, forbiddenObservation, cfRay) {
     super(message);
     this.stage = stage;
     if (Number.isInteger(httpStatus) && httpStatus >= 300 && httpStatus <= 599) {
       this.httpStatus = httpStatus;
+    }
+    if (isCfRay(cfRay)) this.cfRay = cfRay;
+    if (httpStatus === 403 && Object.values(HTTP_403_OBSERVATION).includes(forbiddenObservation)) {
+      this.forbiddenObservation = forbiddenObservation;
     }
   }
 }
@@ -51,7 +98,7 @@ export async function publishScheduledFailureReceipt({eventRun,classification,cl
   if(!envelope)return {persisted:false,reason:'non_persistable_disposition'};
   const token=await requestGitHubOidcToken({requestUrl,requestToken,fetchImpl});
   const response=await requestAtStage(fetchImpl,SCHEDULED_FAILURE_INGEST_URL,{method:'POST',headers:{authorization:'Bearer '+token,'content-type':'application/json','user-agent':'fcr-scheduled-failure-classification'},body:JSON.stringify(envelope),redirect:'error',signal:AbortSignal.timeout(15000)},FAILURE_STAGE.ingressTransport);
-  if(!response.ok)throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressResponse,response.status);
+  if(!response.ok)throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressResponse,response.status,observeForbiddenResponse(response),safeCfRay(response));
   const body=await response.json().catch(()=>null);if(body?.accepted!==true||body.contract!==SCHEDULED_FAILURE_RECEIPT_CONTRACT||body.mutationAuthorized!==false||body.mergeAuthorized!==false||body.deployAuthorized!==false||!((response.status===201&&body.storage==='stored'&&body.duplicate===false)||(response.status===200&&body.storage==='duplicate'&&body.duplicate===true)))throw new PublisherFailure('SCHEDULED_FAILURE_RECEIPT_INGEST_FAILED',FAILURE_STAGE.ingressReceipt);
   return {persisted:true,duplicate:body.duplicate===true,storage:body.storage??null};
 }
@@ -75,12 +122,28 @@ function logPublishFailure(failure) {
       switch (failure.httpStatus) {
         case 400: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_400'); break;
         case 401: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_401'); break;
-        case 403: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403'); break;
+        case 403:
+          console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403');
+          switch (failure.forbiddenObservation) {
+            case HTTP_403_OBSERVATION.challenge: console.error('SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED'); break;
+            case HTTP_403_OBSERVATION.service: console.error('SCHEDULED_FAILURE_RECEIPT_403_SERVICE_HEADER_OBSERVED'); break;
+            case HTTP_403_OBSERVATION.ambiguous: console.error('SCHEDULED_FAILURE_RECEIPT_403_CONFLICTING_HEADERS_OBSERVED'); break;
+            default: console.error('SCHEDULED_FAILURE_RECEIPT_403_NO_RECOGNIZED_HEADERS');
+          }
+          break;
         case 404: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_404'); break;
         case 409: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_409'); break;
         case 429: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_429'); break;
         case 503: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503'); break;
         default: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_OTHER');
+      }
+      if (isCfRay(failure.cfRay)) {
+        console.error('SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED');
+        if (retainIngressObservation(failure)) {
+          console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL');
+        } else {
+          console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_NOT_RETAINED');
+        }
       }
       break;
     default: console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_UNCLASSIFIED');

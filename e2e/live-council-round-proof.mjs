@@ -1,10 +1,38 @@
 import assert from 'node:assert/strict';
 import express from 'express';
 import { chromium } from 'playwright';
-import { runCouncilRound } from '../dist/lib/councilRound.js';
-import { buildOperatorRelayResponse } from '../dist/lib/operatorRelayProviderResult.js';
-import { createOperatorRelayRouter } from '../dist/http/routes/operatorRelay.js';
-import { OPERATOR_RELAY_REQUEST_CONTRACT, operatorRelayRequestHash, relayContextFingerprint } from '../dist/lib/operatorRelay.js';
+
+// Start the isolated authority fixture before loading compiled modules. The
+// privileged Supabase client intentionally validates its environment at import.
+let proofAuthority = 'on';
+const authorityApp = express();
+authorityApp.use(express.json());
+authorityApp.get('/rest/v1/founder_switch_overrides', (_req, res) => {
+  if (proofAuthority === 'unavailable') return res.status(503).json({ code: 'PROOF_UNAVAILABLE', message: 'isolated fixture unavailable' });
+  return res.json([{ switch_id: 'fcr-privileged-execution-master', desired_state: proofAuthority, reason: null, updated_by: null, updated_at: new Date().toISOString() }]);
+});
+const authorityServer = authorityApp.listen(0, '127.0.0.1');
+await new Promise((resolve) => authorityServer.once('listening', resolve));
+const authorityAddress = authorityServer.address();
+if (!authorityAddress || typeof authorityAddress === 'string') throw new Error('authority fixture did not bind');
+const authorityOrigin = `http://127.0.0.1:${authorityAddress.port}`;
+process.env.NODE_ENV = 'test';
+process.env.SUPABASE_ALLOW_LOCAL = 'true';
+process.env.SUPABASE_URL = authorityOrigin;
+process.env.SUPABASE_SERVICE_ROLE_KEY = 'isolated-browser-proof-not-a-production-key';
+delete process.env.FCR_GATE0_TEST_PROJECT_REF;
+
+const [
+  { runCouncilRound },
+  { buildOperatorRelayResponse },
+  { createOperatorRelayRouter },
+  { OPERATOR_RELAY_REQUEST_CONTRACT, operatorRelayRequestHash, relayContextFingerprint },
+] = await Promise.all([
+  import('../dist/lib/councilRound.js'),
+  import('../dist/lib/operatorRelayProviderResult.js'),
+  import('../dist/http/routes/operatorRelay.js'),
+  import('../dist/lib/operatorRelay.js'),
+]);
 
 const seen = [];
 const adapter = (label, evidenceRef) => async (request) => {
@@ -48,7 +76,6 @@ await new Promise((resolve) => server.once('listening', resolve));
 const address = server.address();
 if (!address || typeof address === 'string') throw new Error('proof server did not bind');
 const origin = `http://127.0.0.1:${address.port}`;
-
 const browser = await chromium.launch({ headless: true, args: ['--no-proxy-server'] });
 try {
   const page = await browser.newPage();
@@ -134,11 +161,27 @@ try {
   assert.equal(allowed.body.status, 'completed');
   assert.equal(seen.length, beforeDenied + 1);
 
+  const dispatchCheck = async () => page.evaluate(async (payload) => {
+    const response = await fetch('/api/operator-relay', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(payload) });
+    return { status: response.status, code: (await response.json()).code };
+  }, internal);
+  const beforeSwitch = seen.length;
+  proofAuthority = 'off';
+  assert.deepEqual(await dispatchCheck(), { status: 423, code: 'relay_switch_off' });
+  assert.equal(seen.length, beforeSwitch);
+  proofAuthority = 'on';
+  assert.equal((await dispatchCheck()).status, 200);
+  assert.equal(seen.length, beforeSwitch + 1);
+  proofAuthority = 'unavailable';
+  assert.deepEqual(await dispatchCheck(), { status: 503, code: 'relay_switch_unavailable' });
+  assert.equal(seen.length, beforeSwitch + 1);
+
   console.log(JSON.stringify({
     contract: 'fcr/live-council-browser-proof@v1',
     status: 'PASS',
     witness: 'browser_functional',
     liveProviderProof: false,
+    switchboardFixture: { off: 423, on: 200, unavailable: 503, productionAuthorityProof: false },
     restrictedRelay: { httpStatus: blocked.status, code: blocked.body.code, adapterCalls: 0 },
     internalRelay: { httpStatus: allowed.status, adapterCalls: 1 },
     sourceRef: result.body.transcript.sourceRef,
@@ -146,5 +189,8 @@ try {
   }, null, 2));
 } finally {
   await browser.close();
-  await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+  await Promise.all([
+    new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())),
+    new Promise((resolve, reject) => authorityServer.close((error) => error ? reject(error) : resolve())),
+  ]);
 }

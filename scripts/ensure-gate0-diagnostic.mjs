@@ -1,6 +1,7 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
+import { classifyGate0VerifierResult } from './classify-gate0-recovery.mjs';
 
 const repository = 'jussray/founder-control-room';
 const workflow = 'cloudflare-build-diagnostic.yml';
@@ -8,7 +9,7 @@ const validSha = /^(?!0{40}$)[0-9a-f]{40}$/;
 const missing = 'GATE0_AUDIT_MISSING';
 const pending = 'GATE0_AUDIT_PENDING';
 const verified = 'GATE0_PROVIDER_AUTHORITY_VERIFIED';
-const acceptedEvents = new Set(['push', 'schedule', 'workflow_dispatch']);
+const acceptedEvents = new Set(['workflow_dispatch', 'push', 'schedule']);
 
 /** Trusted main-only reconciliation. The existing verifier is the sole authority.
  * A pending audit is awaited; only its explicit missing verdict permits dispatch.
@@ -67,9 +68,11 @@ function cli() {
       const result = spawnSync(process.execPath, ['scripts/verify-gate0-provider-authority.mjs'],
         { encoding: 'utf8', timeout: 90_000, maxBuffer: 128 * 1024,
           env: { ...process.env, REPOSITORY: repository, BASE_SHA: sha, GITHUB_OUTPUT: '' } });
-      if (result.status === 0 && result.stdout.trim() === verified) return verified;
-      if (result.status === 1 && result.stderr.trim() === missing) return missing;
-      if (result.status === 1 && result.stderr.trim() === pending) return pending;
+      const output = [result.stdout, result.stderr].filter(Boolean).join('');
+      const classification = classifyGate0VerifierResult(result.status, output);
+      if (classification === 'verified') return verified;
+      if (classification === 'audit_missing') return missing;
+      if (classification === 'audit_pending') return pending;
       return 'GATE0_RECOVERY_VERIFIER_BLOCKED';
     },
     dispatch: (sha) => gh(['workflow', 'run', workflow, '--repo', repository, '--ref', 'main',

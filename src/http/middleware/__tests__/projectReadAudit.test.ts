@@ -52,6 +52,10 @@ function createProbeApp() {
     res.json({ snapshot: { contract: 'fcr/current-truth@v1' } });
   });
 
+  app.get('/projects/:slug/shell-state', (_req, res) => {
+    res.json({ project: { id: 'project-shell', slug: 'one' }, canonical: { classification: 'unknown' } });
+  });
+
   app.get('/projects/:slug/connections', (_req, res) => {
     res.status(404).json({ error: 'Not found' });
   });
@@ -154,6 +158,24 @@ describe('requireProjectReadAudit', () => {
         metadata: expect.objectContaining({
           route: 'GET /projects/:slug/current-truth',
           actor: 'founder',
+        }),
+      }),
+    ]);
+  });
+
+  it('audits project shell-state reads before releasing the response', async () => {
+    const response = await request(createProbeApp()).get('/projects/one/shell-state');
+
+    expect(response.status).toBe(200);
+    expect(response.body.project.id).toBe('project-shell');
+    expect(mockInsert).toHaveBeenCalledWith([
+      expect.objectContaining({
+        project_id: 'project-shell',
+        event_type: 'project_shell_state_read',
+        metadata: expect.objectContaining({
+          route: 'GET /projects/:slug/shell-state',
+          actor: 'founder',
+          founder_user_id: 'founder-user-123',
         }),
       }),
     ]);

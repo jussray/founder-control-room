@@ -1,0 +1,67 @@
+name: Olympus public candidate
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - 'workers/olympus-public/**'
+      - '.github/workflows/olympus-public-candidate.yml'
+  workflow_dispatch:
+    inputs:
+      expected_head_sha:
+        description: Exact current main to prepare without upload
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          ref: ${{ github.event.pull_request.head.sha || inputs.expected_head_sha }}
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: 24
+      - name: Test exact head and isolated public boundary
+        env:
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha || inputs.expected_head_sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_HEAD_SHA"
+          node --test workers/olympus-public/worker.test.mjs
+      - name: Verify local browser journeys
+        run: |
+          set -euo pipefail
+          npm install --prefix "$RUNNER_TEMP/olympus-browser" --no-audit --no-fund --save-exact playwright@1.61.1
+          "$RUNNER_TEMP/olympus-browser/node_modules/.bin/playwright" install --with-deps chromium
+          OLYMPUS_PLAYWRIGHT_MODULE="$RUNNER_TEMP/olympus-browser/node_modules/playwright/index.mjs" node workers/olympus-public/browser.test.mjs
+      - name: Prepare only exact current main and seal public bundle
+        if: github.event_name == 'workflow_dispatch'
+        env:
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+        run: |
+          set -euo pipefail
+          node workers/olympus-public/prepare.mjs prepare "$RUNNER_TEMP/olympus-public"
+          cd "$RUNNER_TEMP/olympus-public/source"
+          WRANGLER_SEND_METRICS=false npx --yes wrangler@4.110.0 deploy --dry-run --config wrangler.jsonc --outdir "$RUNNER_TEMP/olympus-public/bundle"
+          cd "$GITHUB_WORKSPACE"
+          node workers/olympus-public/prepare.mjs check "$RUNNER_TEMP/olympus-public"
+          cd "$RUNNER_TEMP/olympus-public"
+          find source/public bundle -type f -print0 | sort -z | xargs -0 -r sha256sum > bundle-sha256sums.txt
+          test -s bundle-sha256sums.txt
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: github.event_name == 'workflow_dispatch'
+        with:
+          name: olympus-prepared-only-${{ inputs.expected_head_sha }}
+          path: |
+            ${{ runner.temp }}/olympus-public/source/public
+            ${{ runner.temp }}/olympus-public/bundle
+            ${{ runner.temp }}/olympus-public/bundle-sha256sums.txt
+            ${{ runner.temp }}/olympus-public/source-receipt.json
+          if-no-files-found: error
+          retention-days: 14

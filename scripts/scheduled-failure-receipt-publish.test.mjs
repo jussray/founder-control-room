@@ -29,6 +29,8 @@ test('workflow scopes OIDC to the trusted persistence job and never exposes data
   assert.match(persist,/needs:\s*classify/);
   assert.match(persist,/github\.event_name == 'workflow_run'/);
   assert.match(persist,/scheduled-failure-receipt-publish\.mjs/);
+  assert.doesNotMatch(persist,/upload-artifact|GITHUB_STEP_SUMMARY/);
+  assert.doesNotMatch(workflow,/scheduled-failure-ingress-observation\.json/);
   assert.doesNotMatch(workflow,/SUPABASE_SERVICE_ROLE_KEY|DATABASE_URL|SUPABASE_DB_URL/);
 });
 test('blocked disposition does not request OIDC or call FCR',async()=>{
@@ -120,7 +122,7 @@ test('ingress rejection retains an HTTP status without reading response content'
 
 test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () => {
   const {spawnSync}=await import('node:child_process');
-  const {mkdtempSync,rmSync,writeFileSync}=await import('node:fs');
+  const {mkdtempSync,rmSync,writeFileSync,statSync,existsSync}=await import('node:fs');
   const {tmpdir}=await import('node:os');
   const {join}=await import('node:path');
   const {fileURLToPath}=await import('node:url');
@@ -129,12 +131,12 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
     const eventPath=join(temp,'event.json'), classificationPath=join(temp,'classification.json');
     writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
     writeFileSync(classificationPath,JSON.stringify(classification));
-    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?new Response(JSON.stringify({value:"fixture-oidc-token"})):new Response("private-fixture-body",{status:503});';
+    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?new Response(JSON.stringify({value:"fixture-oidc-token"})):new Response("private-fixture-body",{status:503,headers:{"cf-ray":"7a1b2c3d4e5f6789-ORD"}});';
     const result=spawnSync(process.execPath,[
       '--import','data:text/javascript,'+encodeURIComponent(preload),
       fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url)),
     ],{encoding:'utf8',env:{
-      GITHUB_EVENT_PATH:eventPath, CLASSIFICATION_RECEIPT_PATH:classificationPath,
+      GITHUB_EVENT_PATH:eventPath, CLASSIFICATION_RECEIPT_PATH:classificationPath, RUNNER_TEMP:temp,
       GITHUB_SHA:'b'.repeat(40), ACTIONS_ID_TOKEN_REQUEST_URL:'https://actions.example/token',
       ACTIONS_ID_TOKEN_REQUEST_TOKEN:'fixture-request-token',
     }});
@@ -145,8 +147,135 @@ test('publisher CLI logs fixed ingress diagnostics and exits nonzero', async () 
       'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
       'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
       'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_503',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED',
+      'SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL',
     ]);
+    assert.match(result.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED/);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|7a1b2c3d4e5f6789|9f8e7d6c5b4a3210/);
+    const diagnostic=join(temp,'scheduled-failure-ingress-observation.json');
+    assert.equal(existsSync(diagnostic),true);
+    assert.deepEqual(JSON.parse(readFileSync(diagnostic,'utf8')),
+      {schema:'fcr/scheduled-failure-ingress-observation@v1',cfRay:'7a1b2c3d4e5f6789-ORD',httpStatus:503});
+    assert.equal(statSync(diagnostic).mode&0o777,0o600);
   } finally {
     rmSync(temp,{recursive:true,force:true});
   }
+});
+
+test('403 diagnosis retains only fixed header observations and never reads denial body', async () => {
+  for (const [headers,expected] of [
+    [{},'NO_RECOGNIZED_HEADERS'],
+    [{'cf-mitigated':'challenge'},'CHALLENGE_HEADER_OBSERVED'],
+    [{'x-founder-control-room-service':'founder-control-room'},'SERVICE_HEADER_OBSERVED'],
+    [{'cf-mitigated':'challenge','x-founder-control-room-service':'founder-control-room'},'CONFLICTING_HEADERS_OBSERVED'],
+    [{'cf-mitigated':'private arbitrary value','x-founder-control-room-service':'unknown service'},'NO_RECOGNIZED_HEADERS'],
+  ]) {
+    const fetchImpl=async(url) => String(url)===SCHEDULED_FAILURE_INGEST_URL
+      ? {ok:false,status:403,headers:new Headers(headers),json:()=>assert.fail('do not read denial body')}
+      : Response.json({value:'fixture-token'});
+    await assert.rejects(publishScheduledFailureReceipt({
+      eventRun:run,classification,classifierSha:'b'.repeat(40),requestUrl:'https://actions.example/token',
+      requestToken:'fixture-request',fetchImpl,
+    }), failure=>{
+      assert.equal(failure.httpStatus,403);
+      assert.equal(failure.forbiddenObservation,expected);
+      assert.equal(scheduledReceiptFailureStage(failure),'INGRESS_RESPONSE');
+      assert.doesNotMatch(JSON.stringify(failure),/private arbitrary|unknown service|fixture-token/);
+      return true;
+    });
+  }
+});
+
+test('403 CLI emits fixed observations without converting denial to success', async () => {
+  const {spawnSync}=await import('node:child_process');
+  const {mkdtempSync,rmSync,writeFileSync,statSync,existsSync}=await import('node:fs');
+  const {tmpdir}=await import('node:os');
+  const {join}=await import('node:path');
+  const {fileURLToPath}=await import('node:url');
+  const temp=mkdtempSync(join(tmpdir(),'fcr-receipt-observation-'));
+  try {
+    const eventPath=join(temp,'event.json'), classificationPath=join(temp,'classification.json');
+    writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
+    writeFileSync(classificationPath,JSON.stringify(classification));
+    const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?Response.json({value:"fixture-oidc-token"}):new Response("private-fixture-body",{status:403,headers:{"cf-mitigated":"challenge","cf-ray":"9f8e7d6c5b4a3210-ORD"}});';
+    const result=spawnSync(process.execPath,[
+      '--import','data:text/javascript,'+encodeURIComponent(preload),
+      fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url)),
+    ],{encoding:'utf8',env:{
+      GITHUB_EVENT_PATH:eventPath, CLASSIFICATION_RECEIPT_PATH:classificationPath, RUNNER_TEMP:temp,
+      GITHUB_SHA:'b'.repeat(40), ACTIONS_ID_TOKEN_REQUEST_URL:'https://actions.example/token',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN:'fixture-request-token',
+    }});
+    assert.equal(result.error,undefined);
+    assert.equal(result.status,1);
+    assert.equal(result.stdout,'');
+    assert.deepEqual(result.stderr.trim().split(/\r?\n/),[
+      'SCHEDULED_FAILURE_RECEIPT_PUBLISH_FAILED',
+      'SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE',
+      'SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403',
+      'SCHEDULED_FAILURE_RECEIPT_403_CHALLENGE_HEADER_OBSERVED',
+      'SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED',
+      'SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_LOCAL',
+    ]);
+    assert.match(result.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED/);
+    assert.doesNotMatch(result.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|7a1b2c3d4e5f6789|9f8e7d6c5b4a3210/);
+    const diagnostic=join(temp,'scheduled-failure-ingress-observation.json');
+    assert.deepEqual(JSON.parse(readFileSync(diagnostic,'utf8')),
+      {schema:'fcr/scheduled-failure-ingress-observation@v1',cfRay:'9f8e7d6c5b4a3210-ORD',httpStatus:403});
+    assert.equal(statSync(diagnostic).mode&0o777,0o600);
+  } finally {
+    rmSync(temp,{recursive:true,force:true});
+  }
+});
+
+test('CF-Ray diagnostics reject unsafe header values', async () => {
+  const fetchImpl=async(url) => String(url)===SCHEDULED_FAILURE_INGEST_URL
+    ? {ok:false,status:503,headers:new Headers({'cf-ray':'bad\\nINJECTED'})}
+    : Response.json({value:'fixture-token'});
+  await assert.rejects(publishScheduledFailureReceipt({eventRun:run,classification,classifierSha:'b'.repeat(40),requestUrl:'https://actions.example/token',requestToken:'fixture-request',fetchImpl}), failure=>{
+    assert.equal(failure.cfRay,undefined);
+    assert.equal(failure.httpStatus,503);
+    return true;
+  });
+});
+
+
+test('sanitized CF-Ray IDs are logged while runner-local capture stays bounded',async()=>{
+ const {spawnSync}=await import('node:child_process');
+ const {mkdtempSync,rmSync,writeFileSync,existsSync}=await import('node:fs');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {fileURLToPath}=await import('node:url');
+ const temp=mkdtempSync(join(tmpdir(),'fcr-receipt-local-only-'));
+ try {
+  const eventPath=join(temp,'event.json'),classificationPath=join(temp,'classification.json');
+  writeFileSync(eventPath,JSON.stringify({workflow_run:run}));
+  writeFileSync(classificationPath,JSON.stringify(classification));
+  const diagnostic=join(temp,'scheduled-failure-ingress-observation.json');
+  const launch=(ray,runnerTemp)=>{
+   const preload='globalThis.fetch=async(u)=>String(u).includes("actions.example")?Response.json({value:"fixture-oidc-token"}):new Response("private-fixture-body",{status:503,headers:{"cf-ray":'+JSON.stringify(ray)+'}});';
+   return spawnSync(process.execPath,['--import','data:text/javascript,'+encodeURIComponent(preload),
+    fileURLToPath(new URL('./scheduled-failure-receipt-publish.mjs',import.meta.url))],
+    {encoding:'utf8',env:{GITHUB_EVENT_PATH:eventPath,CLASSIFICATION_RECEIPT_PATH:classificationPath,
+      GITHUB_SHA:'b'.repeat(40),ACTIONS_ID_TOKEN_REQUEST_URL:'https://actions.example/token',
+      ACTIONS_ID_TOKEN_REQUEST_TOKEN:'fixture-request-token',...(runnerTemp?{RUNNER_TEMP:runnerTemp}:{})}});
+  };
+  const invalid=launch('fixture-oidc-token',temp);
+  assert.equal(invalid.status,1);
+  assert.doesNotMatch(invalid.stderr,/fixture-oidc-token|OBSERVATION_LOCAL|OBSERVATION_NOT_RETAINED/);
+  assert.equal(existsSync(diagnostic),false);
+  const absent=launch('7a1b2c3d4e5f6789-ORD',undefined);
+  assert.equal(absent.status,1);
+  assert.match(absent.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED/);
+  assert.match(absent.stderr,/SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_NOT_RETAINED/);
+  assert.doesNotMatch(absent.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|7a1b2c3d4e5f6789/);
+  assert.equal(existsSync(diagnostic),false);
+  writeFileSync(diagnostic,'prior-run-local-fixture');
+  const occupied=launch('7a1b2c3d4e5f6789-ORD',temp);
+  assert.equal(occupied.status,1);
+  assert.match(occupied.stderr,/SCHEDULED_FAILURE_RECEIPT_CF_RAY_OBSERVED/);
+  assert.match(occupied.stderr,/SCHEDULED_FAILURE_RECEIPT_INGRESS_OBSERVATION_NOT_RETAINED/);
+  assert.doesNotMatch(occupied.stderr,/fixture-oidc-token|private-fixture-body|fixture-request-token|7a1b2c3d4e5f6789/);
+  assert.equal(readFileSync(diagnostic,'utf8'),'prior-run-local-fixture');
+ } finally { rmSync(temp,{recursive:true,force:true}); }
 });

@@ -50,9 +50,10 @@ describe("Cloudflare Worker Git authority audit", () => {
     );
   });
 
-  it("defaults to the immutable dispatch SHA while preserving exact-head rejection", () => {
-    expect(workflow).toMatch(/expected_head_sha:\n[^\n]+\n\s+required: false/);
-    expect(workflow).toContain("EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha || github.sha }}");
+  it("requires explicit immutable dispatch SHA while preserving exact-head rejection", () => {
+    expect(workflow).toMatch(/expected_head_sha:\n[^\n]+\n\s+required: true/);
+    expect(workflow).toContain("EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}");
+    expect(workflow).not.toContain("inputs.expected_head_sha || github.sha");
     const preflight = workflow.split("      - name: Verify immutable main dispatch identity\n")[1]
       ?.split("\n      - name: Checkout exact audit head")[0]
       ?.split("        run: |\n")[1]?.trimEnd()

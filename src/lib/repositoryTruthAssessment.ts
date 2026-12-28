@@ -151,6 +151,7 @@ export function assessRepositoryTruth(
 
   const reasons: string[] = [];
   const highRiskFindings = nonNegativeInt(input.findings.critical) + nonNegativeInt(input.findings.high);
+  const openFindings = Math.max(highRiskFindings, nonNegativeInt(input.findings.total));
   const capabilityDrift = nonNegativeInt(input.capabilities.drifted)
     + nonNegativeInt(input.capabilities.unverified)
     + nonNegativeInt(input.capabilities.failedUsageAssertions);
@@ -158,11 +159,11 @@ export function assessRepositoryTruth(
   const unsigned = !run.signature_verified;
 
   if (runNeedsAttention) reasons.push(`Latest repository run is ${run.overall_status || "unverified"}.`);
-  if (highRiskFindings > 0) reasons.push(`${highRiskFindings} high-risk or critical finding(s) remain open.`);
+  if (openFindings > 0) reasons.push(`${openFindings} unresolved finding(s) remain open (${highRiskFindings} high-risk or critical).`);
   if (capabilityDrift > 0) reasons.push(`${capabilityDrift} capability or usage assertion(s) are not verified.`);
   if (unsigned) reasons.push("Latest evidence is not signature-verified.");
 
-  if (runNeedsAttention || highRiskFindings > 0 || capabilityDrift > 0 || unsigned) {
+  if (runNeedsAttention || openFindings > 0 || capabilityDrift > 0 || unsigned) {
     return {
       ...base,
       state: "attention",

@@ -18,6 +18,46 @@ export interface GitHubRepositoryInstallationEvidence {
 
 const tokenCache = new Map<string, CachedInstallationToken>();
 
+export type GitHubInstallationTokenPermissions = Readonly<Record<string, "read" | "write">>;
+
+function normalizeRequestedPermissions(value: GitHubInstallationTokenPermissions): GitHubInstallationTokenPermissions {
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+      ![Object.prototype, null].includes(Object.getPrototypeOf(value))) {
+    throw new Error("Invalid GitHub App permission declaration");
+  }
+  const entries = Object.entries(value);
+  if (!entries.length || entries.length > 64 || Reflect.ownKeys(value).length !== entries.length ||
+      entries.some(([name, level]) => !/^[a-z][a-z0-9_]{0,79}$/.test(name) ||
+        ["constructor", "prototype", "__proto__"].includes(name) ||
+        (level !== "read" && level !== "write"))) {
+    throw new Error("Invalid GitHub App permission declaration");
+  }
+  return Object.freeze(Object.fromEntries(entries.sort(([a], [b]) => a.localeCompare(b))));
+}
+
+function installationAllowsPermissions(
+  observed: Readonly<Record<string, unknown>> | undefined,
+  requested: GitHubInstallationTokenPermissions,
+): boolean {
+  return Object.entries(requested).every(([name, level]) =>
+    Object.hasOwn(observed ?? {}, name) &&
+    (observed?.[name] === level || (level === "read" && observed?.[name] === "write")));
+}
+
+function tokenMatchesPermissionScope(
+  observed: Readonly<Record<string, unknown>> | undefined,
+  requested: GitHubInstallationTokenPermissions,
+): boolean {
+  // GitHub may attach its implicit read-only metadata permission. Everything
+  // else must be exactly what this caller declared: never accept a wider token.
+  if (!observed || Object.entries(requested).some(([name, level]) =>
+    !Object.hasOwn(observed, name) || observed[name] !== level)) return false;
+  return Object.entries(observed).every(([name, level]) =>
+    (name === "metadata" && level === "read") ||
+    (Object.hasOwn(requested, name) && requested[name] === level));
+}
+
+
 function encodeBase64Url(value: string | Buffer): string {
   return Buffer.from(value)
     .toString("base64")
@@ -276,31 +316,52 @@ export async function observeGitHubRepositoryInstallation(
  * Resolves the installation owning one repository and returns a cached,
  * repository-scoped installation token. Tokens are refreshed five minutes
  * before GitHub's expiration timestamp. Cache identity includes BOTH App and
- * repository so credentials from separate Apps can never alias each other.
+ * repository, and when explicitly requested, the exact declared permission
+ * scope. Legacy three-argument callers retain existing repository-only behavior;
+ * scoped callers fail closed instead of inheriting broader cached grants.
  */
 export async function getGitHubInstallationToken(
   appId: string,
   privateKey: string,
   repositoryIdentifier: string,
+  requiredPermissions?: GitHubInstallationTokenPermissions,
 ): Promise<string> {
   const normalizedAppId = appId.trim();
   const repository = parseRepositoryIdentifier(repositoryIdentifier);
-  const cacheKey = `${normalizedAppId}:${repository.canonical.toLowerCase()}`;
+  const requested = requiredPermissions === undefined ? undefined : normalizeRequestedPermissions(requiredPermissions);
+  const scopeKey = requested === undefined ? "legacy" : JSON.stringify(requested);
+  const cacheKey = `${normalizedAppId}:${repository.canonical.toLowerCase()}:${scopeKey}`;
   const cached = tokenCache.get(cacheKey);
-  if (cached && cached.expiresAtMs - Date.now() > 5 * 60_000) return cached.token;
+  if (cached && cached.expiresAtMs - Date.now() > 5 * 60_000 && requested === undefined) return cached.token;
 
   const { appClient, installation } = await resolveGitHubRepositoryInstallation(
     normalizedAppId,
     privateKey,
     repository.canonical,
   );
+  if (requested !== undefined) {
+    if (installation.suspended_at !== null) {
+      throw new Error("GitHub App active installation state is unavailable");
+    }
+    if (!installationAllowsPermissions(installation.permissions, requested)) {
+      throw new Error("GitHub App installation permission declaration cannot be satisfied");
+    }
+  }
+  if (cached && cached.expiresAtMs - Date.now() > 5 * 60_000) return cached.token;
+
   const { data: access } = await appClient.apps.createInstallationAccessToken({
     installation_id: installation.id,
     repositories: [repository.repo],
+    ...(requested === undefined ? {} : { permissions: requested }),
   });
   const expiresAtMs = Date.parse(access.expires_at);
   if (!access.token || !Number.isFinite(expiresAtMs)) {
     throw new Error(`GitHub App returned an invalid installation token for ${repository.canonical}`);
+  }
+
+  if (requested !== undefined &&
+      (!tokenMatchesPermissionScope(access.permissions, requested) || expiresAtMs <= Date.now())) {
+    throw new Error("GitHub App returned a token outside the requested permission scope or already expired");
   }
 
   tokenCache.set(cacheKey, { token: access.token, expiresAtMs });

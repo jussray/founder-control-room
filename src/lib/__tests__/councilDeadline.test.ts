@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { councilRoundCountdown, prepareCouncilDeadlineHold, runCouncilRound } from '../councilRound.js';
 import { buildOperatorRelayResponse } from '../operatorRelayProviderResult.js';
 import type { OperatorRelayAdapter } from '../operatorRelayDispatch.js';
@@ -27,3 +27,6 @@ describe('Council deadline',()=>{
     expect(resumed.transcript.deadline).toEqual(row.transcript.deadline);
   });
 });
+
+// Simulate the existing authority reader only in this isolated unit-test module.
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState: async () => 'on' }));

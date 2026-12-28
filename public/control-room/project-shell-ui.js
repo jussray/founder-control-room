@@ -1,4 +1,3 @@
-const BIP_SLUG = 'sekret-bip';
 const STYLE_ID = 'fcr-project-shell-styles';
 
 function escapeHtml(value) {
@@ -41,16 +40,18 @@ function describeResources(resources) {
   if (!Array.isArray(resources) || resources.length === 0) return 'No canonical resource budget recorded.';
   return resources.map((r) => `${r.type}: ${r.consumed ?? 0}${r.ceiling == null ? '' : ` / ${r.ceiling}`} ${r.unit ?? ''}`.trim()).join(' · ');
 }
-async function loadCanonicalState() {
-  const response = await fetch(`/projects/${encodeURIComponent(BIP_SLUG)}/shell-state`, {
+export async function loadCanonicalState(slug) {
+  if (!/^[a-z0-9][a-z0-9-]{0,127}$/.test(slug)) throw new Error('invalid project slug');
+  const response = await fetch(`/projects/${encodeURIComponent(slug)}/shell-state`, {
     method: 'GET', credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' },
   });
   if (!response.ok) throw new Error(`shell-state HTTP ${response.status}`);
   const body = await response.json();
   if (body?.contract !== 'fcr/project-shell-state@v1') throw new Error('shell-state contract mismatch');
-  return body.canonical;
+  if (body.project?.slug !== slug || (body.definition && body.definition.projectSlug !== slug)) throw new Error('project scope mismatch');
+  return body;
 }
-function shellMarkup(canonical) {
+function shellMarkup(canonical, project, definition) {
   const classification = String(canonical?.classification ?? 'unknown').toUpperCase();
   const truth = canonical?.truth;
   const truthText = canonical?.available === false
@@ -67,40 +68,44 @@ function shellMarkup(canonical) {
     ? `${continuity.valid ? 'Valid' : 'Invalid or expired'}${continuity.validUntil ? ` · valid until ${continuity.validUntil}` : ''}. Continuity never renews authority.`
     : 'No continuity record. Authority is not inferred.';
   const nextGate = canonical?.mayClaimVerifiedOutcome
-    ? 'Verified outcome claim is permitted by current canonical truth and outcome evidence.'
-    : 'Require verified truth plus achieved outcome evidence before promoting this shell to VERIFIED.';
+    ? 'Verified canonical outcome evidence recorded; this is not release authority.'
+    : 'An exact outcome receipt linking the project, source commit, check and environment is required; current project state alone is not release proof.';
   return `
-    <div class="project-truth-shell__head"><div><p class="project-truth-shell__eyebrow">Se’kret Bip · individualized project shell</p><h3>TRUTHMODE / CONFESS</h3></div><span class="badge ${badgeClass(classification)}">${escapeHtml(classification)}</span></div>
-    <p class="muted">Customer safety and privacy stay inside Bip's boundary. FCR observes and operates only through bounded project authority.</p>
+    <div class="project-truth-shell__head"><div><p class="project-truth-shell__eyebrow">${escapeHtml(project?.name ?? project?.slug ?? 'Project')} · individualized project shell</p><h3>TRUTHMODE / CONFESS</h3></div><span class="badge ${badgeClass(classification)}">${escapeHtml(classification)}</span></div>
+    <p class="muted">${escapeHtml(definition?.identity ?? 'Project-specific identity is not registered; no inherited authority is assumed.')}</p>
     <div class="project-truth-shell__grid">
-      <div><strong>Intent</strong><span>Safe, verified emotional-wellness product progress</span></div>
+      <div><strong>Intent</strong><span>${escapeHtml(definition?.primaryOutcome ?? 'No canonical project mission registered.')}</span></div>
       <div><strong>Truth</strong><span>${escapeHtml(truthText)}</span></div>
       <div><strong>Continuity</strong><span>${escapeHtml(continuityText)}</span></div>
       <div><strong>Outcome</strong><span>${escapeHtml(outcomeText)}</span></div>
       <div><strong>Resources</strong><span>${escapeHtml(describeResources(canonical?.resources))}</span></div>
       <div><strong>Recovery</strong><span>${escapeHtml(describeRecovery(canonical?.recovery))}</span></div>
-      <div><strong>Safety</strong><span>Teen/family product boundary remains isolated from the FCR founder shell.</span></div>
+      <div><strong>Safety</strong><span>Product authority stays scoped to this project. No release or execution permission is inferred.</span></div>
       <div><strong>Next gate</strong><span>${escapeHtml(nextGate)}</span></div>
     </div>`;
 }
-async function renderBipShell(panel) {
-  if (panel.querySelector('[data-project-shell="sekret-bip"]')) return;
+async function renderProjectShell(panel, slug) {
+  if (!/^[a-z0-9][a-z0-9-]{0,127}$/.test(slug)) return;
+  if (panel.querySelector('[data-project-shell]')?.dataset.projectShell === slug) return;
   const shell = document.createElement('section');
   shell.className = 'panel project-truth-shell';
-  shell.dataset.projectShell = BIP_SLUG;
-  shell.setAttribute('aria-label', 'Se’kret Bip project truth shell');
-  shell.innerHTML = shellMarkup({ classification: 'unknown', reason: 'loading' });
+  shell.dataset.projectShell = slug;
+  shell.setAttribute('aria-label', slug + ' project truth shell');
+  shell.innerHTML = shellMarkup({ classification: 'unknown', reason: 'loading' }, {slug});
   panel.prepend(shell);
   try {
-    shell.innerHTML = shellMarkup(await loadCanonicalState());
+    const state = await loadCanonicalState(slug);
+    if (shell.isConnected && selectedProjectSlug(panel) === slug)
+      shell.innerHTML = shellMarkup(state.canonical, state.project, state.definition);
   } catch {
-    shell.innerHTML = shellMarkup({ available: false, classification: 'unknown', reason: 'canonical_shell_state_unavailable', mayClaimVerifiedOutcome: false });
+    shell.innerHTML = shellMarkup({ available: false, classification: 'unknown', reason: 'canonical_shell_state_unavailable', mayClaimVerifiedOutcome: false }, {slug});
   }
 }
 function reconcileProjectShell() {
   const panel = document.querySelector('#project-detail');
   if (!(panel instanceof HTMLElement) || panel.style.display === 'none') return;
-  if (selectedProjectSlug(panel) === BIP_SLUG) void renderBipShell(panel);
+  const slug = selectedProjectSlug(panel);
+  if (slug) void renderProjectShell(panel, slug);
 }
 export function installProjectShellUi() {
   const root = document.getElementById('root');

@@ -9,6 +9,7 @@ import {
 
 export interface ChiefAiEvidenceServiceBinding {
   version(): Promise<unknown>;
+  createCapabilityPlan(input: unknown): Promise<unknown>;
   ingestBipEvidence(input: unknown): Promise<unknown>;
   /** Optional until the paired Chief runtime carrying the public-command RPC is deployed. */
   acceptPromptOSCommandIntent?(input: unknown): Promise<unknown>;
@@ -30,7 +31,7 @@ export interface ControlRoomWorkerEnv {
   FOUNDER_API_URL: string;
   FCR_EMAIL: ProjectEmailBinding;
   FCR_EMAIL_FROM: string;
-  /** Private same-account RPC binding to Chief AI's evidence-only entrypoint. */
+  /** Private same-account RPC binding to Chief's proposal/evidence-only entrypoint; it grants no execution authority. */
   CHIEF_AI: ChiefAiEvidenceServiceBinding;
   /** Optional outbound credential for the consent-gated TruthWeaver specialist. */
   TRUTHWEAVER_FCR_SERVICE_TOKEN?: string;
@@ -75,7 +76,9 @@ function hasNonEmptyString(value: unknown): value is string {
 function isChiefAiEvidenceServiceBinding(value: unknown): value is ChiefAiEvidenceServiceBinding {
   if (!value || typeof value !== 'object') return false;
   const candidate = value as Partial<ChiefAiEvidenceServiceBinding>;
-  return typeof candidate.version === 'function' && typeof candidate.ingestBipEvidence === 'function';
+  return typeof candidate.version === 'function'
+    && typeof candidate.createCapabilityPlan === 'function'
+    && typeof candidate.ingestBipEvidence === 'function';
 }
 
 /** Fail closed before importing environment-backed application modules. */

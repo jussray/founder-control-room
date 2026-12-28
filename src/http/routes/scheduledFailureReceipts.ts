@@ -5,6 +5,13 @@ export const SCHEDULED_FAILURE_RECEIPT_CONTRACT='fcr/scheduled-failure-receipt@v
 export const SCHEDULED_FAILURE_RECEIPT_PATH='/ingest/scheduled-failure-receipts' as const;
 export const SCHEDULED_FAILURE_OIDC_AUDIENCE='https://api.foundercontrolroom.org/ingest/scheduled-failure-receipts' as const;
 export const SCHEDULED_FAILURE_WORKFLOW_REF='jussray/founder-control-room/.github/workflows/scheduled-failure-classification.yml@refs/heads/main' as const;
+// Exact OIDC subject for this repository on main, in both GitHub formats:
+// legacy name-only and immutable owner/repo-id. Either reinforces the same
+// repository+ref restriction checked below; no other subject is accepted.
+export const SCHEDULED_FAILURE_OIDC_SUBJECTS=[
+  'repo:jussray/founder-control-room:ref:refs/heads/main',
+  'repo:jussray@286642846/founder-control-room@1297073630:ref:refs/heads/main',
+] as const;
 const REPOSITORY='jussray/founder-control-room' as const, REF='refs/heads/main' as const, FULL_SHA=/^[a-f0-9]{40}$/;
 const RUN_CONCLUSIONS=new Set(["failure","cancelled","timed_out","action_required","stale","startup_failure","skipped","neutral"]), DISPOSITIONS=new Set<string>(SCHEDULED_FAILURE_RECEIPT_DISPOSITIONS);
 const BODY_KEYS=new Set(['contract','repository','classifierSha','runId','runAttempt','headSha','workflowId','workflowName','runConclusion','disposition','recommendedOwner']);
@@ -30,7 +37,7 @@ function parseBody(value:unknown):ScheduledFailureReceipt|null{
 function bearerToken(req:Request):string|null{const value=req.get('authorization')??'';if(!value.startsWith('Bearer '))return null;return value.slice(7).trim()||null;}
 export function createScheduledFailureReceiptIngestHandler(dependencies:ScheduledFailureReceiptIngressDependencies={}):RequestHandler{
   const store=dependencies.store??scheduledFailureReceiptStore;
-  const verifyOidc=dependencies.verifyOidc??(async(token,classifierSha,now)=>{await verifyGitHubActionsOidcToken(token,{audience:SCHEDULED_FAILURE_OIDC_AUDIENCE,repository:REPOSITORY,ref:REF,sha:classifierSha,eventName:'workflow_run',workflowRef:SCHEDULED_FAILURE_WORKFLOW_REF},{now});});
+  const verifyOidc=dependencies.verifyOidc??(async(token,classifierSha,now)=>{await verifyGitHubActionsOidcToken(token,{audience:SCHEDULED_FAILURE_OIDC_AUDIENCE,repository:REPOSITORY,ref:REF,sha:classifierSha,eventName:'workflow_run',workflowRef:SCHEDULED_FAILURE_WORKFLOW_REF,subject:SCHEDULED_FAILURE_OIDC_SUBJECTS},{now});});
   const now=dependencies.now??(()=>new Date());
   return async function handle(req,res){
     headers(res);const receipt=parseBody(req.body);if(!receipt)return res.status(400).json({accepted:false,error:'invalid_scheduled_failure_receipt'});

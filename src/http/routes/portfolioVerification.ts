@@ -82,7 +82,7 @@ portfolioVerificationRouter.get(
           .limit(Math.max(100, projectIds.length * 20)),
         supabase
           .from("repository_findings")
-          .select("project_id,severity,status,category,mission_id")
+          .select("project_id,severity,status,category,mission_id", { count: "exact" })
           .in("project_id", projectIds)
           .eq("status", "open"),
         supabase
@@ -105,6 +105,7 @@ portfolioVerificationRouter.get(
         ?? capabilities.error
         ?? missions.error;
       if (firstError) throw new Error(firstError.message);
+      if (findings.count === null || findings.count !== (findings.data ?? []).length) throw new Error("portfolio_open_findings_incomplete");
 
       const latestRunByProject = new Map<string, VerificationRunRow>();
       for (const rawRun of runs.data ?? []) {
@@ -195,7 +196,8 @@ portfolioVerificationRouter.get(
             branch: latestRun?.branch ?? null,
           },
           truth,
-          latestRun,
+          latestRun: latestRun ? { ...latestRun, recorded_overall_status: latestRun.overall_status,
+            overall_status: latestRun.overall_status === "passed" && findingSummary.total > 0 ? "warning" : latestRun.overall_status } : null,
           nextDueAt: receivedAt > 0
             ? new Date(receivedAt + cadenceMinutes * 60_000).toISOString()
             : new Date().toISOString(),

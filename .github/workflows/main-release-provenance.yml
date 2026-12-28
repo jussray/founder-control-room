@@ -115,12 +115,15 @@ jobs:
           import { observeTrustedRunForSha } from './scripts/verify-production-migration-ledger.mjs';
           const sha = process.argv[2];
           const successors = JSON.parse(readFileSync('successor-commits.json', 'utf8'));
+          const historicalReceipt = JSON.parse(readFileSync('historical-ratification.json', 'utf8'));
+          const historicalRatification = historicalReceipt.ratifiedDirectMainSuccessors?.find(record => record.incidentTip === sha) ?? null;
           const associatedPulls = JSON.parse(readFileSync('successor-pulls.json', 'utf8'));
           const reviewed = Array.isArray(associatedPulls) && associatedPulls.some(pull =>
             pull?.merged_at && pull.base?.ref === 'main' && pull.merge_commit_sha === sha);
           const trustedRun = !reviewed && sha !== process.env.TARGET_SHA
             ? await observeTrustedRunForSha({ repository: process.env.GITHUB_REPOSITORY, targetSha: sha, evidenceReadToken: process.env.GH_TOKEN }) : null;
-          successors.push({ sha, associatedPulls, trustedRun });
+          successors.push({ sha, associatedPulls, trustedRun,
+            ...(historicalRatification ? { historicalRatification } : {}) });
           writeFileSync('successor-commits.json', `${JSON.stringify(successors)}\n`, 'utf8');
           NODE
           done < <(git rev-list --reverse --first-parent "${terminal_tip}..${TARGET_SHA}")

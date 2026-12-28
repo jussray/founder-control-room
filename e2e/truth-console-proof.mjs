@@ -150,6 +150,13 @@ try {
   assert(Boolean(bridge?.tokenHash), 'server generated a real founder magic-link token hash');
   await page.goto(`${BASE_URL}/auth/callback?token_hash=${bridge.tokenHash}`);
   await page.waitForSelector('.topbar');
+  // The visible shell may precede its asynchronously verified founder identity.
+  // Require the exact expected identity before evaluating the existing assertion.
+  await page.waitForFunction(
+    (expectedEmail) => document.querySelector('.founder-email')?.innerText === expectedEmail,
+    FOUNDER_EMAIL,
+    { timeout: 5000 },
+  );
   assert((await page.locator('.founder-email').innerText()) === FOUNDER_EMAIL, 'founder landed in the signed-in Control Room shell');
 
   console.log('\n[truth-2] Canonical GitHub project identity is registered before truth work');

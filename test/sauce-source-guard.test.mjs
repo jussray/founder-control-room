@@ -4,6 +4,7 @@ import {
   evaluateRepositorySources,
   readRepositorySources,
   validatePublicDraft,
+  validatePublicReadme,
 } from '../scripts/verify-sauce-source-guard.mjs';
 
 const sources = readRepositorySources();
@@ -12,9 +13,36 @@ test('current repository evidence satisfies the bounded source contract', () => 
   assert.deepEqual(evaluateRepositorySources(sources), []);
 });
 
-test('missing README documentation links fail closed', () => {
-  const changed = { ...sources, 'README.md': sources['README.md'].replace('(docs/SOURCE_GUARD.md)', '(docs/missing.md)') };
-  assert.ok(evaluateRepositorySources(changed).some((error) => error.includes('docs/SOURCE_GUARD.md')));
+const safeReadme = "# Founder Control Room\n\n**Know what is ready, what is blocked, and what to do next.**\n\nFounder Control Room helps founders organize work, review evidence, govern approvals and make informed release decisions in one workspace.\n\n## Designed to help you\n- Prioritize actionable blockers and clear next steps.\n- Distinguish verified progress from work still requiring confirmation.\n- Keep consequential decisions in authorized human hands.\n\n## Sauce Guard + Source Guard\nSauce Guard requires verified evidence, human approval and protection of private information before public disclosure.\nSource Guard separates source implementation, configuration, activation and independently verified outcomes.\nPassing source checks does not establish authorization, deployment, live runtime behavior or publication readiness.\n\n## Availability\nFounder workspace access, hosted integrations and paid access are not independently confirmed. No general launch or execution authority is claimed.\n\nDiscuss a scoped pilot, integration or licensing through [Juss & Co](https://jussco.company).\n\nCopyright © 2024–2026 Juss Ray. All rights reserved. First-party material is governed by [LICENSE](LICENSE); applicable third-party terms and existing permissions remain effective. FCR does not own or relicense independent products. Public founder attribution: Juss Rayy · Juss & Co.\n";
+
+test('public README preserves claims, licensing and high-level policy/proof boundaries without internal links', () => {
+  assert.deepEqual(validatePublicReadme(safeReadme), []);
+  assert.deepEqual(evaluateRepositorySources({ ...sources, 'README.md': safeReadme }), []);
+});
+
+test('missing policy/proof disclosure fails closed independently of canonical documents', () => {
+  for (const line of safeReadme.split('\n').filter(line => /Guard|Passing source checks/.test(line))) {
+    const changed = safeReadme.replace(line + '\n', '');
+    assert.ok(evaluateRepositorySources({ ...sources, 'README.md': changed }).some(e => e.includes('missing public policy or proof boundary')));
+  }
+});
+
+test('unreviewed private identifiers and links cannot be added without review', () => {
+  for (const leak of ['INTERNAL_PROVIDER_BINDING_ID', '[internal](docs/SOURCE_GUARD.md)', '<!-- internal implementation -->', 'Launch verified for all users.']) {
+    const errors = evaluateRepositorySources({ ...sources, 'README.md': safeReadme + leak + '\n' });
+    assert.ok(errors.some(e => e.includes('reviewed allowlist')));
+    assert.ok(errors.every(e => !e.includes(leak)));
+  }
+});
+
+test('changing the current README without adopting reviewed safe disclosure fails closed', () => {
+  const changed = { ...sources, 'README.md': sources['README.md'] + '\nNew unreviewed text.\n' };
+  assert.ok(evaluateRepositorySources(changed).some(e => e.includes('reviewed allowlist')));
+});
+
+test('public overview does not exempt canonical source guard policy checks', () => {
+  const changed = { ...sources, 'README.md': safeReadme, 'docs/SOURCE_GUARD.md': 'missing policy' };
+  assert.ok(evaluateRepositorySources(changed).some(e => e.includes('docs/SOURCE_GUARD.md: missing boundary')));
 });
 
 test('silent deletion policy drift fails closed without changing files', () => {

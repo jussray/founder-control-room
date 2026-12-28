@@ -139,3 +139,20 @@ test('changed controller logs require a fixed level and event with no metadata',
     { [file]: "this.log('error', message);\n\nnext();" },
   ), []);
 });
+
+test('scheduled-receipt cf-ray dynamic logs are blocked, including the exact prior exception', () => {
+  const file = 'scripts/scheduled-failure-receipt-publish.mjs';
+  const scan = (f, source) => scanAddedLines(
+    '+++ b/' + f + '\n@@ -1,0 +1,1 @@\n+' + source + '\n', { [f]: source });
+  assert.equal(scan(file, 'console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);').length, 1);
+  for (const [f, source] of [
+    [file, 'console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);'],
+    [file, 'process.stderr.write(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);'],
+    ['src/other.ts', 'console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);'],
+    [file, 'console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.token}`);'],
+    [file, 'console.error(`OTHER=${failure.cfRay}`);'],
+    [file, 'console.log(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}`);'],
+    [file, 'console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${failure.cfRay}${extra}`);'],
+    [file, 'console.error(`SCHEDULED_FAILURE_RECEIPT_CF_RAY=${cfRay}`);'],
+  ]) assert.equal(scan(f, source).length, 1, source);
+});

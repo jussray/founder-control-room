@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { CouncilLineageError, recoverPersistedRelayResponses, runCouncilRound, sha256, type CouncilConversationRow } from '../councilRound.js';
 import { buildOperatorRelayResponse } from '../operatorRelayProviderResult.js';
 import type { OperatorRelayAdapter, OperatorRelayAdapters } from '../operatorRelayDispatch.js';
@@ -193,3 +193,6 @@ describe('runCouncilRound', () => {
     expect(row.transcript.hops[0].liveProviderEvidence).toBe(false);
   });
 });
+
+// Simulate the existing authority reader only in this isolated unit-test module.
+vi.mock('../../switchboard/store.js', () => ({ readEffectiveDesiredState: async () => 'on' }));

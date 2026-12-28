@@ -253,7 +253,7 @@ Do not infer live provider configuration from a workflow file, secret name, toke
 
 The manual `Cloudflare Worker Git Authority Audit` separates its core provider-authority receipt from optional hostname enrichment. The primary Worker Git inspection requires the dedicated read-only Workers Builds user token and may proceed without DNS inventory or Request Trace credentials. Missing enrichment credentials leave that evidence lane `UNKNOWN` without suppressing the core readback. If enrichment is attempted but its credentials or provider reads fail, the bounded inventory/trace evidence may record that failure, but it cannot downgrade or upgrade the snapshotted core Worker Git authority `ok`/`error` verdict. If the core receipt is absent or failed, enrichment can never manufacture successful core authority.
 
-For the read-only audit, choose the FCR `main` branch and leave the optional `expected_head_sha` empty unless deliberately pinning that same dispatch commit. The `production` environment, dedicated read-only Builds credential and exact live-main check still apply. This audit neither promotes a Worker version nor replaces separately approved deploy inputs.
+For the read-only audit, choose the FCR `main` branch and supply the required `expected_head_sha` equal to that immutable dispatch commit. A blank or mismatched pin blocks the audit. The `production` environment, dedicated read-only Builds credential and exact live-main check still apply. This audit neither promotes a Worker version nor replaces separately approved deploy inputs.
 
 When enrichment credentials are available, the audit may observe the live FCR zone without becoming deployment or DNS authority. On an exact SHA that is still current `main`, it may use dedicated read-only authorities to:
 
@@ -368,11 +368,6 @@ The diagnostic workflow may inspect the production deployment credential only af
 Worker Reconcile retries its exact-SHA API proof for about four minutes, and production Deploy waits read-only (up to about four minutes) for `api.foundercontrolroom.org/version` to report the exact deployed SHA before its unchanged fail-closed health, identity, SHA and grant checks. Two successful Reconcile deploys failed the earlier ~60-second window while the custom domain still served the prior version; minutes later both origins served the exact SHA. The wait proves nothing on its own.
 
 
-### Protect Me source registration
-
-A new signed security event ingress may be mounted by the authorized FCR Worker only after exact target deploy and independent Cloudflare readback. Adding a route, optional binding or attack-policy JSON is not a deployed endpoint, protection verification or founder approval.
-
-
 ### JussPay commerce observations (source candidate)
 
 `wrangler.worker.toml [secrets].optional` declares `JUSSPAY_RECEIPT_INGEST_KEY` as an optional server-held credential, never a public variable or boot requirement. The `/ingest/jusspay-receipts` route fails closed without the credential; it records redacted payment observations only, not charge, fulfillment or release authority. Source configuration is not proof of a deployed credential or receipt delivery.
@@ -408,6 +403,10 @@ Deploying this source does not prove the SYNC service is current or healthy. Pro
 
 `JBH_RECEIPT_INGEST_TOKEN` remains required by the fail-closed `/ingest/hair-commerce-receipts` receiver before feature activation. Under the current Path B secret registry it is optional for Worker boot/deploy. This source declaration cannot prove sender credential parity, a deployed receiver, database readiness or one sanitized sender-to-ledger receipt; those require separate exact-runtime evidence.
 
+## Account-bound Pages entry — PR #784 source candidate
+
+In this source candidate, the public homepage and `/welcome` would remain public. Direct document requests under `/control-room`, `/founder-onboarding`, `/member` and `/app` would require a successful identity response from the appropriate FCR_API session endpoint (`/auth/me`, `/auth/member/me`, or `/workspace/me`) with verified role. Missing or rejected sessions would return to welcome; malformed or unavailable identity evidence would fail closed. Session rotation must reach the browser before the protected page is retried, and protected documents must carry private/no-store headers. Static code is not account data; backend routes still enforce their own ownership and role checks. No live Cloudflare, Chief Access, Supabase enrollment or deployment is established by source changes or synthetic tests.
+
 ### FCR front-door exact runtime witness
 
 Anonymous browser recovery must independently verify the public Pages `/health` service identity and both public Pages and API `/version` JSON service and exact `gitSha` fields without redirect substitution. Only bounded status and boolean evidence is projected into the existing recovery receipt. This does not alter any Access application, bypass policy, provider authority, or deployment configuration; live proof requires an executed current-head recovery check.
@@ -440,3 +439,7 @@ When the database preflight fails, Worker, Pages, and smoke checks may be skippe
 The `founder-control-room` Worker GitHub repository adapter requires `GITHUB_APP_ID` and `GITHUB_PRIVATE_KEY` together. `GITHUB_TOKEN` remains a local/development fallback and is not a production runtime credential. These are demand-driven provider credentials, separate from the Worker boot-secret registry: a healthy Worker startup does not prove that GitHub repository operations can authenticate.
 
 The December 20, 2026 read-only Cloudflare binding-name/type observation found `GITHUB_APP_ID` present and `GITHUB_PRIVATE_KEY` and `GITHUB_TOKEN` absent. This is a dated provider observation, not proof of request-level failure or current deployment/source identity. No credential values were read or changed. Production readiness remains blocked until the complete App credential pair is provisioned through the authorized Cloudflare secret path and provider authentication plus exact Worker version identity are independently verified.
+
+### Protect Me source registration
+
+A new signed security event ingress may be mounted by the authorized FCR Worker only after exact target deploy and independent Cloudflare readback. Adding a route, optional binding or attack-policy JSON is not a deployed endpoint, protection verification or founder approval.

@@ -9,6 +9,8 @@
 
 const STORAGE_KEY = 'fcr_session';
 const root = document.getElementById('root');
+let proofGateIdentityGeneration = 0;
+let proofGateSelectionGeneration = 0;
 
 const state = {
   session: null,
@@ -36,6 +38,7 @@ const state = {
   costs: null,
   agents: [],
   authorityLevels: [],
+  companionMotionPaused: false, // transient preference; no storage or tracking
   founderChat: {
     projectSlug: null,
     missionId: null,
@@ -77,14 +80,17 @@ function loadSession() {
 }
 
 function saveSession(session) {
+  proofGateIdentityGeneration += 1;
   sessionStorage.setItem(STORAGE_KEY, JSON.stringify(session));
   state.session = session;
 }
 
 function clearSession() {
+  proofGateIdentityGeneration += 1;
   sessionStorage.removeItem(STORAGE_KEY);
   state.session = null;
   state.founderChat.coverage = null;
+  state.companionMotionPaused = false;
 }
 
 /** Reads a session handed off in the URL fragment by GET /auth/callback, then strips it. */
@@ -275,7 +281,71 @@ const SURFACE_LINKS = [
   ['Johnstown pilot', '/control-room/johnstown-ai-pilot.html'],
 ];
 
+// Proof evidence is an ephemeral, view-scoped draft, never account storage or
+// authorization. A shell refresh may replace the DOM while the founder types.
+const proofGateFields = ['gateId', 'filesChanged', 'checksRun', 'behaviorChanged', 'securityImpact', 'deploymentImpact', 'rollbackPath'];
+const proofGateScopes = new WeakMap();
+function proofGateScope(mission) {
+  return {
+    identityGeneration: proofGateIdentityGeneration,
+    selectionGeneration: proofGateSelectionGeneration,
+    missionId: mission.id,
+    status: mission.status,
+    branch: mission.branch_ref ?? null,
+    head: mission.policy_snapshot?.expectedHeadSha ?? null,
+  };
+}
+function sameProofGateScope(a, b) {
+  return Boolean(a && b && a.identityGeneration === b.identityGeneration &&
+    a.selectionGeneration === b.selectionGeneration && a.missionId === b.missionId && a.status === b.status && a.branch === b.branch &&
+    a.head === b.head);
+}
+function activeProofGateForm(scope) {
+  if (!state.session || state.tab !== 'missions') return null;
+  const mission = state.missions.find(item => item.id === state.selectedMissionId);
+  const form = root.querySelector('#proof-gate-form');
+  return mission && form?.isConnected && sameProofGateScope(scope, proofGateScope(mission)) &&
+    sameProofGateScope(scope, proofGateScopes.get(form)) ? form : null;
+}
+function proofGateValues(form) {
+  return Object.fromEntries(proofGateFields.map(name => [name, form.elements.namedItem(name)?.value]));
+}
+function captureProofGateDraft() {
+  const scope = proofGateScopes.get(root.querySelector('#proof-gate-form'));
+  const form = activeProofGateForm(scope);
+  if (!form) return null;
+  const values = proofGateValues(form);
+  const active = document.activeElement;
+  const focus = form.contains(active) && proofGateFields.includes(active.name) ? active.name : null;
+  const selection = focus && active instanceof HTMLInputElement
+    ? [active.selectionStart, active.selectionEnd, active.selectionDirection]
+    : null;
+  return { scope, values, focus, selection };
+}
+function restoreProofGateDraft(draft) {
+  if (!draft) return;
+  const form = activeProofGateForm(draft.scope);
+  if (!form) return;
+  for (const name of proofGateFields) {
+    const field = form.elements.namedItem(name);
+    if (field && typeof draft.values[name] === 'string') field.value = draft.values[name];
+  }
+  const field = draft.focus && form.elements.namedItem(draft.focus);
+  if (field && document.activeElement === document.body) {
+    field.focus({ preventScroll: true });
+    if (draft.selection && field instanceof HTMLInputElement) field.setSelectionRange(...draft.selection);
+  }
+}
+function clearSubmittedProofGateDraft(scope, submitted) {
+  const form = activeProofGateForm(scope);
+  if (!form) return;
+  // A different new draft typed during the request must not be erased.
+  const current = proofGateValues(form);
+  if (proofGateFields.every(name => current[name] === submitted[name])) form.reset();
+}
+
 function renderShell() {
+  const proofGateDraft = captureProofGateDraft();
   const chatView = captureFounderChatView();
   root.innerHTML = '';
   const shell = el(`
@@ -326,6 +396,7 @@ function renderShell() {
   });
 
   renderTabContent();
+  restoreProofGateDraft(proofGateDraft);
   const thread = root.querySelector('[data-founder-chat-thread]');
   if (chatView && thread) {
     founderChatRestores.set(thread, chatView);
@@ -540,6 +611,36 @@ function restoreFounderChatView(view, thread) {
   root.querySelector('[data-founder-chat-latest]').hidden =
     founderChatAtBottom(thread) || !(view.unread || replies > view.replies);
 }
+// Vesper is the original decorative guide for the founder-side Atlas engineering standard, not an agent or progress producer.
+// Every label follows an observed local request/reply boundary.
+function founderCompanionState(chat) {
+  if (chat.sending) return chat.waitUntil
+    ? { id: 'waiting', label: 'Waiting for Council reply', busy: true }
+    : { id: 'preparing', label: 'Preparing Council request', busy: true };
+  if (chat.error) return { id: 'attention', label: 'Request needs attention', busy: false };
+  if (chat.messages.at(-1)?.role === 'council') return { id: 'reply', label: 'Council reply received', busy: false };
+  return { id: 'idle', label: 'FCR guide', busy: false };
+}
+function founderCompanionMarkup(chat) {
+  const guide = founderCompanionState(chat);
+  const paused = state.companionMotionPaused;
+  return `<div class="founder-chat-companions" data-companion-state="${guide.id}" data-companion-busy="${guide.busy}" data-companion-paused="${paused}">
+    <span class="fcr-companion-art" aria-hidden="true"><span class="fcr-vesper-sprite"></span></span>
+    <span class="founder-chat-companion-copy"><strong>Vesper · Atlas guide</strong><small>${guide.label}</small></span>
+    ${guide.busy ? `<button type="button" class="link-button" data-companion-motion-toggle aria-label="Pause companion animation" aria-pressed="${paused}">Pause motion</button>` : ''}
+  </div>`;
+}
+function bindFounderCompanionMotion(mount) {
+  const button = mount.querySelector('[data-companion-motion-toggle]');
+  const guide = mount.querySelector('[data-companion-state]');
+  if (!button || !guide) return;
+  button.addEventListener('click', () => {
+    state.companionMotionPaused = !state.companionMotionPaused;
+    guide.setAttribute('data-companion-paused', String(state.companionMotionPaused));
+    button.setAttribute('aria-pressed', String(state.companionMotionPaused));
+  });
+}
+
 function founderChatMarkup() {
   const projectSlug = founderChatProjectSlug();
   const projectOptions = state.projects.map((project) => `
@@ -568,10 +669,11 @@ function founderChatMarkup() {
           New thread
         </button>
       </div>
+      ${founderCompanionMarkup(state.founderChat)}
       ${state.founderChat.sending && state.founderChat.waitUntil ? '<p data-council-wait>Client wait budget 03:00 — server ruling pending</p>' : ''}
       <div class="founder-chat-thread" data-founder-chat-thread aria-label="Council conversation" role="region" tabindex="0" aria-live="polite">
         ${messages || '<p class="founder-chat-empty">What are we moving forward?</p>'}
-        ${state.founderChat.sending ? `<div class="founder-chat-message" data-role="pending" role="status"><span>${councilDot}Council</span><p>Waiting for Council…</p></div>` : ''}
+        ${state.founderChat.sending ? `<div class="founder-chat-message" data-role="pending" role="status"><span>Council</span><p>Waiting for Council…</p></div>` : ''}
       </div>
       <button type="button" class="link-button founder-chat-latest" data-founder-chat-latest hidden>New Council reply</button>
       <form id="founder-chat-form" class="founder-chat-form">
@@ -678,6 +780,7 @@ async function sendFounderChatTurn(rawMessage) {
 }
 
 function bindFounderChat(mount) {
+  bindFounderCompanionMotion(mount);
   const thread = mount.querySelector('[data-founder-chat-thread]');
   const latest = mount.querySelector('[data-founder-chat-latest]');
   founderChatOwners.set(thread, state.founderChat);
@@ -1186,6 +1289,7 @@ function renderMissionsTab(mount) {
 }
 
 async function selectMission(id) {
+  if (id !== state.selectedMissionId) proofGateSelectionGeneration += 1;
   state.selectedMissionId = id;
   state.missionFiles = { path: '', content: '', dirty: false };
   const [council, runs, costs, fastlaneReadiness] = await Promise.all([
@@ -1476,12 +1580,22 @@ function renderMissionDetail(mount) {
     });
   });
 
-  panel.querySelector('#proof-gate-form')?.addEventListener('submit', (e) => {
+  const proofGateForm = panel.querySelector('#proof-gate-form');
+  if (proofGateForm) proofGateScopes.set(proofGateForm, proofGateScope(mission));
+  proofGateForm?.addEventListener('submit', (e) => {
     e.preventDefault();
-    const values = formValues(e.target);
+    const submittedScope = proofGateScopes.get(e.target);
+    // Mission selection changes before its asynchronous detail read finishes.
+    // A previously visible form must never submit proof for that stale view.
+    if (activeProofGateForm(submittedScope) !== e.target) {
+      setBanner('error', 'Proof gate view changed. Review the selected mission before submitting.');
+      render();
+      return;
+    }
+    const values = proofGateValues(e.target);
     const splitList = (s) => s.split(',').map((x) => x.trim()).filter(Boolean);
     guarded(async () => {
-      await api(`/approvals/${mission.id}/run-proof-gate`, {
+      const result = await api(`/approvals/${mission.id}/run-proof-gate`, {
         method: 'POST',
         body: JSON.stringify({
           gateId: values.gateId,
@@ -1497,6 +1611,7 @@ function renderMissionDetail(mount) {
           },
         }),
       });
+      if (result?.ok === true && result.gateStatus === 'converged') clearSubmittedProofGateDraft(submittedScope, values);
       await loadMissions();
       setBanner('notice', 'Proof gate evaluated.');
     });

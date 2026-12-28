@@ -70,6 +70,10 @@ function readSurface(pathname: string): ReadSurface | null {
       eventType: 'project_current_truth_read',
       routeTemplate: 'GET /projects/:slug/current-truth',
     },
+    'shell-state': {
+      eventType: 'project_shell_state_read',
+      routeTemplate: 'GET /projects/:slug/shell-state',
+    },
   };
 
   const surface = suffix ? surfaces[suffix] : undefined;

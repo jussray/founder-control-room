@@ -8,9 +8,10 @@ function normalizeTruthClassification(value: unknown) {
 }
 
 function hasEvidence(value: unknown) {
-  if (Array.isArray(value)) return value.length > 0;
-  if (value && typeof value === 'object') return Object.keys(value as Record<string, unknown>).length > 0;
-  return Boolean(value);
+  const record = (entry: unknown): boolean => Boolean(entry && typeof entry === 'object'
+    && !Array.isArray(entry) && Object.keys(entry as Record<string, unknown>).length > 0);
+  // Legacy evidence may be recorded but never proves an exact release by itself.
+  return Array.isArray(value) ? value.length > 0 && value.every(record) : record(value);
 }
 
 function hasRecoveryMode(value: unknown) {
@@ -25,23 +26,37 @@ export function toProjectShellStateView(raw: {
   recovery: any;
 }, now = new Date()) {
   const classification = normalizeTruthClassification(raw.truth?.classification);
-  const truthExpired = Boolean(raw.truth?.expires_at && new Date(raw.truth.expires_at).getTime() <= now.getTime());
+  const time = now.getTime();
+  const observed = Date.parse(raw.truth?.observed_at ?? '');
+  const expiry = Date.parse(raw.truth?.expires_at ?? '');
+  const invalidTruthTime = !Number.isFinite(time) || !Number.isFinite(observed)
+    || observed > time || !Number.isFinite(expiry) || expiry <= observed;
+  const truthExpired = Number.isFinite(expiry) && expiry <= time;
+  const conflicts = raw.truth?.conflicts;
+  const conflictCount = Array.isArray(conflicts) ? conflicts.length : 0;
+  const malformedConflicts = raw.truth != null && !Array.isArray(conflicts);
   const continuityPresent = Boolean(raw.continuity);
   const continuityValid = continuityPresent
     && !raw.continuity.invalidated_at
-    && (!raw.continuity.valid_until || new Date(raw.continuity.valid_until).getTime() > now.getTime());
+    && Number.isFinite(Date.parse(raw.continuity.valid_until ?? ''))
+    && Date.parse(raw.continuity.valid_until) > time;
   const continuityBreaksTruth = continuityPresent && !continuityValid;
   const outcomeHasEvidence = hasEvidence(raw.outcome?.evidence);
-  const outcomeAchieved = raw.outcome?.classification === 'achieved';
-  const effectiveClassification = (truthExpired || continuityBreaksTruth) && classification === 'verified'
-    ? 'stale'
+  const effectiveClassification = classification !== 'verified' ? classification
+    : conflictCount > 0 ? 'conflicted'
+    : malformedConflicts || invalidTruthTime ? 'unknown'
+    : truthExpired || continuityBreaksTruth ? 'stale'
     : classification;
 
   return {
     available: true as const,
     classification: effectiveClassification,
     reason: raw.truth
-      ? truthExpired
+      ? conflictCount > 0
+        ? 'truth_snapshot_conflict'
+        : malformedConflicts || invalidTruthTime
+          ? 'truth_snapshot_invalid'
+          : truthExpired
         ? 'truth_snapshot_expired'
         : continuityBreaksTruth
           ? 'continuity_invalidated'
@@ -50,7 +65,7 @@ export function toProjectShellStateView(raw: {
     truth: raw.truth ? {
       observedAt: raw.truth.observed_at ?? null,
       expiresAt: raw.truth.expires_at ?? null,
-      conflictCount: Array.isArray(raw.truth.conflicts) ? raw.truth.conflicts.length : 0,
+      conflictCount,
     } : null,
     continuity: {
       present: continuityPresent,
@@ -73,7 +88,11 @@ export function toProjectShellStateView(raw: {
       status: raw.recovery.status ?? 'planned',
       modesAvailable: ['rollback', 'retry', 'reconcile', 'compensate', 'abandon'].filter((mode) => hasRecoveryMode(raw.recovery?.[mode])),
     } : null,
-    mayClaimVerifiedOutcome: effectiveClassification === 'verified' && outcomeAchieved && outcomeHasEvidence,
+    // The current durable schema does not bind this independently selected
+    // outcome row to a truth snapshot, release SHA, check and environment.
+    // Never promote a project-level observation into an exact outcome claim.
+    outcomeEvidenceScope: outcomeHasEvidence ? 'unbound' as const : 'none' as const,
+    mayClaimVerifiedOutcome: false,
   };
 }
 
@@ -97,6 +116,7 @@ export async function readProjectShellState(projectId: string) {
       outcome: null,
       resources: [],
       recovery: null,
+      outcomeEvidenceScope: 'none' as const,
       mayClaimVerifiedOutcome: false,
     };
   }

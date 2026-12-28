@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { DESIGN_CLARITY_CONTRACT, describeDesignClarity } from "../../design-os/clarity.js";
 import {
   DESIGN_COMMAND_DECK_CONTRACT,
   DESIGN_COMMAND_SHARED_CAPABILITY,
@@ -12,6 +13,7 @@ import {
   validateDesignOsRegistry,
 } from "../../design-os/registry.js";
 import { requireFounder } from "../middleware/requireFounder.js";
+import type { PortfolioDesignProject } from "../../design-os/types.js";
 import { PRODUCT_DESIGNER_TEAM, validateProductDesignerTeam } from "../../design-os/team.js";
 
 export const designOsRouter = Router();
@@ -34,6 +36,22 @@ const DESIGN_COMMAND_CONTRACT = {
   scopeOwnershipIsExclusiveByDefault: true,
 } as const;
 
+// Raw review packets are never serialized in the API. Keep the existing
+// project fields and expose only the separately bounded clarity summaries.
+function projectMetadata(project: PortfolioDesignProject): Omit<PortfolioDesignProject, "screenClarityEvidence"> {
+  return {
+    slug: project.slug, name: project.name, repoIdentifier: project.repoIdentifier,
+    runtimeProfile: project.runtimeProfile, dataBoundary: project.dataBoundary,
+    capabilityBranch: project.capabilityBranch, capabilityPrUrl: project.capabilityPrUrl,
+    repositoryProfilePath: project.repositoryProfilePath,
+    ...(project.figma ? { figma: project.figma } : {}),
+    designState: project.designState, implementationState: project.implementationState,
+    codeConnectState: project.codeConnectState, codeConnectMappings: project.codeConnectMappings,
+    driftState: project.driftState, verification: project.verification,
+    truthBoundaries: project.truthBoundaries, notes: project.notes,
+  };
+}
+
 /**
  * GET /design-os
  *
@@ -54,7 +72,8 @@ designOsRouter.get("/", (_req, res) => {
 
   return res.json({
     summary: buildDesignOsSummary(),
-    projects: PORTFOLIO_DESIGN_REGISTRY,
+    projects: PORTFOLIO_DESIGN_REGISTRY.map(projectMetadata),
+    clarity: { contract: DESIGN_CLARITY_CONTRACT, projects: PORTFOLIO_DESIGN_REGISTRY.map(describeDesignClarity) },
     commands: DESIGN_COMMANDS,
     team: PRODUCT_DESIGNER_TEAM,
     commandContract: DESIGN_COMMAND_CONTRACT,
@@ -77,6 +96,7 @@ designOsRouter.get("/", (_req, res) => {
 designOsRouter.get("/commands", (_req, res) => {
   return res.json({
     commandContract: DESIGN_COMMAND_CONTRACT,
+    clarityContract: DESIGN_CLARITY_CONTRACT,
     commands: DESIGN_COMMANDS,
     team: PRODUCT_DESIGNER_TEAM,
   });
@@ -123,7 +143,8 @@ designOsRouter.get("/:slug", (req, res) => {
   }
 
   return res.json({
-    project,
+    project: projectMetadata(project),
+    clarity: { contract: DESIGN_CLARITY_CONTRACT, evidence: describeDesignClarity(project) },
     commands: DESIGN_COMMANDS,
     team: PRODUCT_DESIGNER_TEAM,
     commandContract: DESIGN_COMMAND_CONTRACT,

@@ -114,3 +114,30 @@ This is a targeted initial review of selected canonical files, not an exhaustive
 - **Supabase Edge Functions:** five functions were listed, including payment-related functions. Function inventory alone does not prove code/source parity, invocation authorization, or data handling.
 
 **Provider boundary:** no Cloudflare settings, routes, secrets, deployments, Supabase schemas, auth settings, functions, or data were changed. Provider/runtime claims remain separate from repository source and CI evidence.
+
+## External-use ledger enforcement candidate — December 23
+
+The existing registry remains the policy baseline. The candidate adds an
+authenticated, project-scoped FCR read-only ledger view and classifies
+affirmatively restricted repositories separately from unresolved visibility.
+The project registry is not a tenant-membership mapping; managed grant writes
+remain disabled until that mapping or a verified single-founder boundary is
+established.
+
+The PostgreSQL schema candidate uses ten tables, scoped composite references,
+versioned grant and barrier events, and separate authorization/outcome evidence.
+It is deliberately rolled back by default and grants no write access to the
+runtime roles. Local schema checks use an isolated PGlite database, not the
+production Supabase instance. To reproduce, provision the pinned PGlite 0.6.4
+dependency in an isolated test workspace and run
+`PGLITE_MODULE_PATH=/absolute/path/to/pglite/dist/index.js node scripts/ip-protection-schema.probe.mjs`.
+The fixture uses synthetic records and never proves cryptographic signing,
+provider control, or production authorization.
+
+The shared runtime contract rejects cross-project grants, expired reviews,
+stale versions, pending restores, and independent-copy control. The existing
+`verify:founder-ip-protection` lane now includes these source and UI contract
+tests. Actual provider adapters, atomic durable reservation, signed receipt
+verification, per-product control-room integration, schema approval and
+independent production readbacks are still required before control activation.
+No provider actions or live migration are part of this candidate.

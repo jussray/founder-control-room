@@ -295,13 +295,13 @@ function exactProofUrls(row: JsonRecord): string[] {
   return urls;
 }
 
-async function defaultResolveTrustedEvidence(
+export async function defaultResolveTrustedEvidence(
   lookup: TrustedEvidenceLookup,
 ): Promise<FounderSignalEvidenceReceipt | null> {
   const { data, error } = await supabase
     .from('repository_verification_runs')
     .select(
-      'repository_provider,repository_identifier,commit_sha,overall_status,signature_verified,runner,checks,scanned_at',
+      'project_id,repository_provider,repository_identifier,commit_sha,overall_status,signature_verified,runner,checks,scanned_at',
     )
     .eq('repository_identifier', lookup.repository)
     .eq('commit_sha', lookup.sourceCommitSha)
@@ -315,6 +315,21 @@ async function defaultResolveTrustedEvidence(
   for (const rawRow of data ?? []) {
     const row = rawRow as JsonRecord;
     if (!exactProofUrls(row).includes(lookup.proofUrl)) continue;
+    const projectId = boundedText(row.project_id, 100);
+    if (!projectId) continue;
+    // A historical passing receipt is not current authorization when a newer
+    // scan or retained finding still holds this repository.
+    const [latest, open] = await Promise.all([
+      supabase.from("repository_verification_runs")
+        .select("repository_identifier,commit_sha,overall_status,signature_verified")
+        .eq("project_id", projectId).order("received_at", { ascending: false }).limit(1).maybeSingle(),
+      supabase.from("repository_findings").select("id", { count: "exact", head: true })
+        .eq("project_id", projectId).eq("status", "open"),
+    ]);
+    if (latest.error || open.error) throw new Error("TRUSTED_EVIDENCE_CURRENT_STATE_LOOKUP_FAILED");
+    if (latest.data?.repository_identifier !== lookup.repository
+        || latest.data.commit_sha !== lookup.sourceCommitSha || latest.data.overall_status !== "passed"
+        || latest.data.signature_verified !== true || open.count !== 0) continue;
     const runner = isRecord(row.runner) ? runnerRecord(row.runner) : null;
     const rawProvider =
       boundedText(runner?.provider, 50) ?? boundedText(row.repository_provider, 50);

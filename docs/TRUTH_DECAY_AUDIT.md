@@ -388,6 +388,8 @@ Production governance now adds a production-specific composer on top of that gen
 
 ## Documentation truth gate
 
+Every truth-sensitive source change requires a substantive internal truth-decay update and a fresh path-bound receipt. Public README text remains within its exact reviewed disclosure boundary; change it only for a reviewed public-facing update, not merely to repeat private operating details. This policy supersedes earlier instructions below to refresh README for internal-only changes; those historical records remain as evidence. The payment policy assertion reads the canonical pricing feed and requires introductory offers to remain public-disabled; the root README may not advertise an introductory offer. The internal governance documents retain current-identity, documentation, capability, founder-content and Economic Intelligence controls, and their verification cannot certify provider execution or founder approval.
+
 Documentation is part of the product/control plane when humans or agents use it to make current decisions.
 
 The new Documentation Truth control uses this cycle:
@@ -406,7 +408,7 @@ The verifier classifies truth-sensitive changed files by domain and requires the
 
 Goalfix governance is explicitly part of that classification. Changes to `.ai/skills/goalfix/SKILL.md`, `.claude/skills/goalfix/SKILL.md`, `docs/FOUNDER_ADAPTIVE_KERNEL_V0.md`, `docs/GOALFIX_EXECUTION_WORKFLOW_V2.md`, `docs/CLAUDE_FOUNDER_CONTROL_ROOM_MASTER_BUILD_SPEC.md`, or `docs/PERPLEXITY_MCP_FOUNDER_CONTROL_ROOM_MASTER_BUILD_SPEC.md` must be treated as truth-sensitive because those files can change how future operators select targets, interpret proof, consume founder authority, or report post-merge state.
 
-Economic Intelligence is now explicitly part of the same truth-sensitive registry. Changes under `src/economic-intelligence/` or to `src/http/routes/economicIntelligence.ts` can change public-safe evidence receipts, provenance, freshness leases, initiative gate state, scoring contracts, or the decision framing used for civic and financing work. Those changes must therefore force a current README refresh and a path-bound Documentation Truth receipt instead of allowing `truthSensitiveFileCount: 0`. Registration proves documentation accountability only; it cannot prove City review, lender approval, site control, property eligibility, funding, hiring, merge, deployment, or any provider-side outcome.
+Economic Intelligence is now explicitly part of the same truth-sensitive registry. Changes under `src/economic-intelligence/` or to `src/http/routes/economicIntelligence.ts` can change public-safe evidence receipts, provenance, freshness leases, initiative gate state, scoring contracts, or the decision framing used for civic and financing work. Those changes must therefore force a substantive internal truth-decay refresh and a path-bound Documentation Truth receipt instead of allowing `truthSensitiveFileCount: 0`. Registration proves documentation accountability only; it cannot prove City review, lender approval, site control, property eligibility, funding, hiring, merge, deployment, or any provider-side outcome.
 
 Founder-permission authority is also explicitly part of the classification. Changes to `src/http/routes/founderPermissions.ts`, `src/lib/founderPermissionBroker.ts`, or `src/lib/founderPermissionExecution.ts` must require current portable-approval documentation and a path-bound receipt because those paths can change what a founder decision means, what live state is trusted, and whether a receipt can unlock an external effect.
 
@@ -997,3 +999,28 @@ The isolated helper sends the exact approved head, explicitly prohibits reposito
 ## Goalfix continuation and Copilot source-profile boundary
 
 PR #965 accumulated unrelated mail-audit changes and diverged from verified main; predecessor CI and approval cannot transfer. Recover only the bounded Goalfix execution/outcome contract and repository-scoped Copilot profile from the current exact base; retain historical branch and unrelated mail-audit obligations independently. The three-cycle default and explicit OUTCOME are source instruction, not proof of actual enforcement by a model or runtime. Copilot availability, independent review, source CI, provider execution and production outcome remain separate gates. The existing tool-less founder-goalfix-gate extension remains advisory; no credential, mail workflow, production route or provider mutation belongs in this selective rollover.
+
+## Se’kret Bip welcome adapter freshness — December 26 candidate
+
+Source-only candidate review: pin Se’kret Bip main c10de5a10250c24843736d4f496b73f4e1367a8e and screens/WebWelcomeScreen.tsx blob 3e040344ea9dc1f96f4d041ea06572c859a0fef5 after comparing the welcome source to the preceding audited blob; the six other required contract blobs match. The welcome action rail remains presentation-only; retain the preview-only adapter, founder review, existing canon, age and account boundaries, and fail-closed freshness checks. No independent reviewer, hosted CI, production, merge, deployment or provider authority is established by this candidate.
+
+
+## 2026-12-26 source integration boundary
+
+The engineering grant host seam in `src/authority/engineeringGrantHostAdapter.ts` is an unmounted trusted-server contract, not an active execution service. Its scoped issuance and consumption receipts are non-authorizing; a real independently verified host, durable grant store, exact-head checks and separate protected review and release authority remain required. Synthetic store tests do not prove installation, runtime access or permission to modify a repository.
+
+Mission Control in `src/futureyou/missionControl.ts` now rejects impossible calendar dates, timezone-less inputs and invalid timestamps before counting fresh observations or completed work. Valid UTC offsets and supported sub-second formats still parse, including the epoch value zero. This is source-level observation validation only, not evidence of an actual deployment or founder decision.
+
+The accompanying shadow policy and public-opportunity research modules remain unmounted source seams, and pricing proposals remain unactivated. No source aggregation, local verification or documentation receipt grants execution, runtime access, payment activation, provider mutation, merge or deployment.
+
+## Owner-private commit-diff reminder proposal — source only
+
+The exact commit-diff ledger separates native authenticated observations from owner-supplied local metadata. The companion `src/buildEvents/commitDiffReminderProjection.ts` accepts only exact native inserted source receipts and exact founder project/workspace evidence. Malformed or contradictory event identity, duplicate incident evidence, file-count inconsistency and local imported metadata cannot establish a dispatch claim. Coalescence is an advisory candidate only; the current GitHub-only queue has no independent atomic cross-source incident claim, so the projection holds every proposal without sending or persisting a live notification. Source observations do not establish CI, deployment, owner identity signature or production activation.
+
+## December 27, 2026 — Bip adapter exact-source refresh
+
+The scheduled Portfolio Project Adapter Freshness run 52118351019 found exactly one drifted required Bip contract blob: `docs/COMPANION_NAME_CANON.md`. The source-only adapter refresh selects the independently observed main `183d6603c6f59e1f42885cc35c88a08ae0b73bc3` and canon blob `72452ab9634cb84d4ea4d809b4a22342901bd864`; all six other audited contract blobs match. The refreshed preview honors Jah and the distinct visible Se’kret continuity identity, preserves legacy internal identifiers, and leaves execution denied. Focused local reproduction and candidate checks are source proof, not independent approval, hosted runtime, or a production release. Any later mismatched contract blob still requires reviewed reconciliation.
+
+## GitHub App permission-scope evidence — December 27 source candidate
+
+Focused regression tests reproduce scope cache collisions, inadequate or broader grants, and stale cached-token reuse after installation suspension or permission narrowing, then verify the candidate contract using synthetic credentials and mocked provider responses. No real installation grant, credential rotation, token revocation, provider call, hosted release approval or production authorization is demonstrated by a source pass. Existing callers are unchanged until separately reviewed scope selection is integrated.

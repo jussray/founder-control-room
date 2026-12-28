@@ -221,3 +221,82 @@ describe("untyped provider text envelopes", () => {
     expect(inspectSearchCoverage({ url: "https://example.invalid", text: '{"isError":true}' })).toEqual({ partial: false, error: false });
   });
 });
+
+describe("affirmative provider result contract", () => {
+  it("accepts explicit documented structured empties and bounded results", async()=>{
+    const {affirmativeSearchEnvelope: classify}=await import("./providerCoverage.js");
+    expect(classify("github","list_forks",{content:[{type:"text",text:"[]"}]},100)).toEqual({recognized:true,complete:true});
+    expect(classify("github","search_code",{items:[],total_count:0,incomplete_results:false},10)).toEqual({recognized:true,complete:true});
+    expect(classify("github","search_repositories",{items:[{full_name:"owner/repo",html_url:"https://github.com/owner/repo"}],total_count:1,incomplete_results:false},10)).toEqual({recognized:true,complete:true});
+    expect(classify("exa","web_search_exa",{results:[]},10)).toEqual({recognized:true,complete:true});
+    expect(classify("exa","web_search_exa",{results:[{url:"https://example.invalid"}]},10)).toEqual({recognized:true,complete:true});
+  });
+  it("rejects nullable, prose, wrong-tool, malformed or contradictory envelopes",async()=>{
+    const {affirmativeSearchEnvelope: classify}=await import("./providerCoverage.js");
+    for(const result of [null,{}, {message:"temporary failure"}, "no results", {items:[null],total_count:1,incomplete_results:false},
+      {results:[]}, {items:[],notice:"provider unavailable"},{items:[],total_count:0,incomplete_results:false,status:"failed"},{items:[],total_count:0,incomplete_results:false,hasMore:"true"}, {structuredContent:{items:[],total_count:0,incomplete_results:false},content:[{type:"text",text:"provider unavailable"}]}]){
+      expect(classify("github","search_code",result,10).complete).toBe(false);
+    }
+    expect(classify("exa","web_search_exa",{items:[]},10).recognized).toBe(false);
+    expect(classify("exa","web_search_exa",{results:[{}]},10).recognized).toBe(false);
+    expect(classify("github","list_forks",[{full_name:"owner/repo",html_url:"https://github.com/other/repo"}],100).recognized).toBe(false);
+  });
+  it("treats partial, capped or Exa evidence-only text as incomplete",async()=>{
+    const {affirmativeSearchEnvelope: classify}=await import("./providerCoverage.js");
+    expect(classify("github","search_code",{items:[]},10)).toEqual({recognized:true,complete:false});
+    expect(classify("github","search_code",{items:[],total_count:9,incomplete_results:false},10)).toEqual({recognized:true,complete:false});
+    expect(classify("exa","web_search_exa",{results:[{url:"https://example.invalid"}]},1)).toEqual({recognized:true,complete:false});
+    expect(classify("exa","web_search_exa",{text:"Title: Evidence\nURL: https://example.invalid\nText: public reference"},10)).toEqual({recognized:true,complete:false});
+    expect(classify("exa","web_search_exa",{text:"No result; provider unavailable"},10)).toEqual({recognized:false,complete:false});
+  });
+});
+
+describe("affirmative nested wrapper metadata",()=>{
+  it("never loses outer or intermediate count, cursor and continuation evidence",async()=>{
+    const {affirmativeSearchEnvelope: classify}=await import("./providerCoverage.js");
+    const valid={items:[],total_count:0,incomplete_results:false};
+    for(const result of [
+      {result:valid,total_count:17},{result:valid,next_cursor:123},{result:valid,total_count:-1},
+      {result:{structuredContent:valid,totalCount:99}},{result:valid,hasNextPage:true},
+      {content:[{type:"text",text:JSON.stringify(valid),next_page_token:"next"}]},
+      {result:valid,total_count:0,totalCount:1},{result:valid,nextPageToken:{}},
+      {result:valid,pagination:{next_cursor:"hidden"}},{...valid,pagination:{hasMore:true}},
+    ])expect(classify("github","search_code",result,10).complete).toBe(false);
+    expect(classify("github","search_code",{result:{structuredContent:valid},next_cursor:null,has_more:false},10)).toEqual({recognized:true,complete:true});
+    expect(classify("github","search_code",{content:[{type:"text",text:JSON.stringify(valid)}]},10)).toEqual({recognized:true,complete:true});
+  });
+});
+
+describe("single affirmative payload representation",()=>{
+  it("does not guess that parallel representations are equivalent or complete",async()=>{
+    const {affirmativeSearchEnvelope: classify}=await import("./providerCoverage.js");
+    const empty={items:[],total_count:0,incomplete_results:false};
+    const nonempty={items:[{html_url:"https://github.com/jussray/fixture/blob/main/file.ts",repository:{full_name:"jussray/fixture"}}],total_count:1,incomplete_results:false};
+    const text=(x:unknown)=>({type:"text",text:JSON.stringify(x)});
+    for(const result of [
+      {structuredContent:empty,result:nonempty},{structuredContent:empty,result:empty},
+      {content:[text(empty),text(nonempty)]},{content:[text(empty),text(empty)]},
+      {result:{structuredContent:empty,data:nonempty}},{result:empty,payload:nonempty}
+    ])expect(classify("github","search_code",result,10)).toEqual({recognized:true,complete:false});
+    expect(classify("github","search_code",{content:[text(empty)]},10)).toEqual({recognized:true,complete:true});
+    expect(classify("github","search_code",{result:{structuredContent:empty}},10)).toEqual({recognized:true,complete:true});
+  });
+});
+
+describe("typed provider protocol discriminators",()=>{
+  it("rejects explicit error types, wrong typed payload and coerced status",async()=>{
+    const {affirmativeSearchEnvelope: classify}=await import("./providerCoverage.js");
+    const valid={items:[],total_count:0,incomplete_results:false};
+    for(const result of [
+      {type:"error",result:valid},{type:"error",text:JSON.stringify(valid)},{type:123,result:valid},
+      {status:["ok"],result:valid},{status:{toString:"ok"},result:valid},
+      {type:"text",result:valid},{type:"text",text:JSON.stringify(valid),data:valid},
+      {type:"error",...valid},{error:[],...valid},{warnings:null,...valid},{notices:[{code:"RESTRICTIONS_RELAXED"}],...valid}
+    ])expect(classify("github","search_code",result,10)).toEqual({recognized:false,complete:false});
+    expect(classify("github","search_code",{status:"ok",content:[{type:"text",text:JSON.stringify(valid)}]},10)).toEqual({recognized:true,complete:true});
+    for (const extra of [{requestId:{}},{resolvedSearchType:["auto"]},{costDollars:{total:1}},{costDollars:{total:0,unknown:"error"}},{searchTime:"10"},{notices:[{code:"RESTRICTIONS_RELAXED"}]}]) {
+      expect(classify("exa","web_search_exa",{results:[],...extra},10).complete).toBe(false);
+    }
+    expect(classify("exa","web_search_exa",{results:[],requestId:"fixture",resolvedSearchType:"auto",costDollars:{total:0,search:{neural:0}},searchTime:10},10)).toEqual({recognized:true,complete:true});
+  });
+});

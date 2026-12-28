@@ -40,6 +40,8 @@ Move the authoritative product toward a truthful full app launch without replaci
 
 Keep Juss's flow direct, founder-readable, outcome-first, and evidence-aware. Preserve canon names, product intent, brand direction, and the reason the feature exists. Translate shorthand into explicit engineering contracts without sanding off the founder's actual objective.
 
+Before using a supplemental semantic reviewer, require its uniquely configured identity, provider and runtime to match the selected reviewer and preserve the exact evidence subject. A mismatched or duplicate executor, or outcome-supplied receipt identity, blocks review as a configuration error. Do not claim provider execution from local checks or transfer review results into merge approval.
+
 ## Parallel lenses, serialized authority
 
 Reasoning lenses may run in parallel when that reduces blind spots. Mutations, approvals, merges, deployments, publication, credentials, spending, and destructive actions remain serialized behind the applicable authority gate.

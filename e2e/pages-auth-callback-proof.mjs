@@ -11,7 +11,8 @@ const apiPaths = [];
 const assetPaths = [];
 const sessionBodies = [];
 const pageErrors = [];
-const fixtureCookie = '__Host-fcr_session=fixture-opaque-pages-session';
+const fixtureSession = 'fcr_callback_fixture=verified';
+const hasFixtureSession = (cookie = '') => cookie.split(';').some(value => value.trim() === fixtureSession);
 const authProbeStatuses = [];
 
 function apiResponse(body, init = {}) {
@@ -59,19 +60,21 @@ const env = {
       const url = new URL(request.url);
       apiPaths.push(url.pathname);
 
+      if (url.pathname === '/auth/me') {
+        const valid = hasFixtureSession(request.headers.get('cookie') ?? '') && sessionBodies.length === 1;
+        const status = valid ? 200 : 401;
+        authProbeStatuses.push(status);
+        return apiResponse(JSON.stringify(valid
+          ? { success: true, data: { founder: { email: 'proof@example.com', role: 'platform_owner' } } }
+          : { success: false }), {
+          status,
+          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
+        });
+      }
       if (url.pathname === '/auth/callback') {
         return apiResponse(callbackHtml, {
           status: 200,
           headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store' },
-        });
-      }
-      if (url.pathname === '/auth/me') {
-        const authorized = (request.headers.get('cookie') ?? '').split(';').some(value => value.trim() === fixtureCookie);
-        const status = authorized ? 200 : 401;
-        authProbeStatuses.push(status);
-        return apiResponse(JSON.stringify({ success: authorized }), {
-          status,
-          headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' },
         });
       }
       if (url.pathname === '/assets/auth-callback.js') {
@@ -113,9 +116,9 @@ const server = createServer(async (req, res) => {
         return;
       }
       res.statusCode = 201;
-      res.setHeader('set-cookie', fixtureCookie + '; Path=/; Secure; HttpOnly; SameSite=Strict');
       res.setHeader('content-type', 'application/json; charset=utf-8');
       res.setHeader('cache-control', 'private, no-store');
+      res.setHeader('Set-Cookie', fixtureSession + '; Path=/; HttpOnly; SameSite=Lax');
       res.end(JSON.stringify({
         success: true,
         data: { founder: { email: 'proof@example.com' } },
@@ -169,6 +172,7 @@ try {
 
   const requiredApiPaths = [
     '/auth/callback',
+    '/auth/me',
     '/assets/control-room.css',
     '/assets/auth-callback.js',
   ];

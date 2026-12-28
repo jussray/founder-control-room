@@ -41,6 +41,12 @@
         throw new Error('Unexpected member response');
       }
       $('member-email').textContent = member.email;
+      // Bind assistant-only UI to the identity returned with this workspace.
+      // This marker is non-authorizing, in-memory DOM state; never persisted.
+      const assistantSubject=payload.data.assistantSubject;
+      if(typeof assistantSubject==='string'&&/^[a-f0-9]{64}$/.test(assistantSubject)){
+        $('workspace').dataset.assistantSubject=assistantSubject;
+      }
       $('loading').hidden = true; $('workspace').hidden = false;
       restoreMessagesIntent();
       window.dispatchEvent(new Event('fcr-member-ready'));

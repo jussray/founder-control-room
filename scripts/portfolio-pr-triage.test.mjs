@@ -6,7 +6,7 @@ const pr = {number: 96,state:'open',head:{sha:head,repo:{full_name:repo}},base:{
 const run = (i, overrides={}) => ({id:i,run_attempt:2,head_sha:head,status:'completed',conclusion:'failure',...overrides});
 const job = (i,overrides={}) => ({id:i,run_id:i,run_attempt:2,head_sha:head,status:'completed',conclusion:'failure',runner_name:null,steps:[],...overrides});
 function reader({runs=Array.from({length:13},(_,i)=>run(i+1)),jobs={},pulls=[pr],after=pr,denied=false,total,jobTotal}={}) {
- return async p=>{ if(denied)throw Error('private error'); if(p.includes('/pulls?'))return pulls;if(p.endsWith('/pulls/96'))return after;if(p.includes('/actions/runs?'))return {total_count:total??runs.length,workflow_runs:runs};const id=Number(p.match(/runs\/(\d+)\//)?.[1]);const list=jobs[id]??[job(id)];return {total_count:jobTotal??list.length,jobs:list}; };
+ return async p=>{ if(denied)throw Error('private error'); if(p.includes('/pulls?'))return pulls;if(p.endsWith('/pulls/96'))return after;if(p.includes('/actions/runs?'))return {total_count:total??runs.length,workflow_runs:runs};const id=Number(p.match(/runs\/(\d+)\//)?.[1]);const effective=runs.filter(r=>r.id===id).sort((a,b)=>b.run_attempt-a.run_attempt)[0];const list=jobs[id]??[job(id,{conclusion:effective?.conclusion??'failure'})];return {total_count:jobTotal??list.length,jobs:list}; };
 }
 test('groups thirteen runnerless failures in one incident without exporting private identifiers',async()=>{const x=await scanPullRequests(repo,reader());assert.equal(x.state,'ATTENTION');assert.equal(x.runnerlessIncidents,1);assert.equal(x.runnerlessFailures,13);assert.equal(x.unclassifiedFailures,0);assert.equal(x.mutationAuthorized,false);assert.doesNotMatch(JSON.stringify(x),/example|private-fixture|aaaaaaaa|runId|jobId/);});
 test('missing job steps are unknown not runnerless',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1)],jobs:{1:[job(1,{steps:undefined})]}}));assert.equal(x.runnerlessIncidents,0);assert.equal(x.unclassifiedFailures,1);});
@@ -52,3 +52,8 @@ test('computed blocked state is not a content conflict or an authorization',asyn
  assert.equal(x.mergeabilityUnknown,0);
  assert.equal(x.mergeAuthorized,false);
 });
+
+test('mixed success and skipped workflow stays incomplete',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'}),run(2,{conclusion:'skipped'})]}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.skippedRuns,1);});
+test('successful workflow with zero jobs is not executed proof',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],jobs:{1:[]}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.zeroJobRuns,1);});
+test('successful workflow with skipped job is unresolved',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})],jobs:{1:[job(1,{conclusion:'skipped'})]}}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.skippedJobs,1);});
+test('successful job coverage budget defers rather than upgrades',async()=>{const x=await scanPullRequests(repo,reader({runs:[run(1,{conclusion:'success'})]}),createPullScanBudget({jobs:0}));assert.equal(x.state,'INCOMPLETE');assert.equal(x.deferredJobRuns,1);});

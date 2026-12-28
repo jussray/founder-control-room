@@ -378,6 +378,28 @@ describe('Founder Control Room paired remote MCP', () => {
     );
   });
 
+  it('routes Chief capability-plan proposals through the injected private RPC adapter', async () => {
+    const previewCapabilityPlan = vi.fn(async (proposal: Record<string, unknown>) => ({
+      service: 'chief-ai',
+      proposal,
+      governanceBoundary: { executionAuthorized: false, founderApprovalRequired: true },
+    }));
+    const proposal = {
+      goalPlan: {
+        goal: 'Review the exact FCR and Chief integration',
+        project: CHIEF,
+      },
+    };
+    const response = await legacyPost(buildApp({ previewCapabilityPlan }), rpc('tools/call', {
+      name: 'chief_preview_capability_plan',
+      arguments: { proposal },
+    }));
+
+    expect(response.status).toBe(200);
+    expect(previewCapabilityPlan).toHaveBeenCalledTimes(1);
+    expect(previewCapabilityPlan).toHaveBeenCalledWith(proposal);
+  });
+
   it('implements modern stateless discovery with private cache hints', async () => {
     const body = modernRpc('server/discover');
     const response = await modernPost(buildApp(), body);

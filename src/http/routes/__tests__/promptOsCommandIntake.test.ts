@@ -50,6 +50,7 @@ const sourceIntent = {
 function chiefBinding() {
   return {
     version: vi.fn(),
+    createCapabilityPlan: vi.fn(async () => { throw new Error('Unexpected capability-plan RPC'); }),
     ingestBipEvidence: vi.fn(),
     acceptPromptOSCommandIntent: vi.fn().mockResolvedValue({
       ok: true,

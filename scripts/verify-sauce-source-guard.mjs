@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { createHash } from 'node:crypto';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -21,6 +22,35 @@ function dated(value) {
   return typeof value === 'string' && ISO_DATE.test(value)
     && !Number.isNaN(Date.parse(value + 'T00:00:00Z'))
     && new Date(value + 'T00:00:00Z').toISOString().slice(0, 10) === value;
+}
+
+// One immutable historical baseline is accepted only during the source-first
+// migration. Its previous boundary checks still apply. It is NOT public-safe,
+// approval to republish, or evidence of runtime/launch readiness. Remove this
+// exception in a separately reviewed source change after the safe README lands.
+const LEGACY_README_SHA256 = 'a7153eb5c0fa71ae628e931538699171c4612fd529520a5d1208081c7bcdc61f';
+
+// Public-facing disclosure is deliberately bounded by an exact allowlist rather
+// than assuming a heuristic can identify every private identifier. Any new words,
+// links or claims require source contract review before the public README changes.
+const PUBLIC_README = "# Founder Control Room\n\n**Know what is ready, what is blocked, and what to do next.**\n\nFounder Control Room helps founders organize work, review evidence, govern approvals and make informed release decisions in one workspace.\n\n## Designed to help you\n- Prioritize actionable blockers and clear next steps.\n- Distinguish verified progress from work still requiring confirmation.\n- Keep consequential decisions in authorized human hands.\n\n## Sauce Guard + Source Guard\nSauce Guard requires verified evidence, human approval and protection of private information before public disclosure.\nSource Guard separates source implementation, configuration, activation and independently verified outcomes.\nPassing source checks does not establish authorization, deployment, live runtime behavior or publication readiness.\n\n## Availability\nFounder workspace access, hosted integrations and paid access are not independently confirmed. No general launch or execution authority is claimed.\n\nDiscuss a scoped pilot, integration or licensing through [Juss & Co](https://jussco.company).\n\nCopyright © 2024–2026 Juss Ray. All rights reserved. First-party material is governed by [LICENSE](LICENSE); applicable third-party terms and existing permissions remain effective. FCR does not own or relicense independent products. Public founder attribution: Juss Rayy · Juss & Co.\n";
+
+export function validatePublicReadme(text) {
+  const errors = [];
+  if (typeof text !== 'string') return ['README.md: public disclosure must be text'];
+  const required = [
+    '## Sauce Guard + Source Guard',
+    'Sauce Guard requires verified evidence, human approval and protection of private information before public disclosure.',
+    'Source Guard separates source implementation, configuration, activation and independently verified outcomes.',
+    'Passing source checks does not establish authorization, deployment, live runtime behavior or publication readiness.',
+  ];
+  const lines = new Set(text.split('\n'));
+  for (const [index, phrase] of required.entries()) {
+    if (!lines.has(phrase)) errors.push('README.md: missing public policy or proof boundary ' + (index + 1));
+  }
+  // Never echo unexpected text in CI, which might itself include sensitive data.
+  if (text !== PUBLIC_README) errors.push('README.md: public disclosure differs from the reviewed allowlist');
+  return errors;
 }
 
 // Review aid only: accepted claims are NOT authorized for publication.
@@ -64,10 +94,15 @@ export function evaluateRepositorySources(files) {
       errors.push(file + ': missing boundary: ' + phrase);
     }
   };
-  requireText('README.md', '## Sauce Guard + Source Guard');
-  requireText('README.md', '(docs/SAUCE_GUARD.md)');
-  requireText('README.md', '(docs/SOURCE_GUARD.md)');
-  requireText('README.md', 'does **not** establish');
+  const readme = files['README.md'];
+  if (createHash('sha256').update(readme, 'utf8').digest('hex') === LEGACY_README_SHA256) {
+    requireText('README.md', '## Sauce Guard + Source Guard');
+    requireText('README.md', '(docs/SAUCE_GUARD.md)');
+    requireText('README.md', '(docs/SOURCE_GUARD.md)');
+    requireText('README.md', 'does **not** establish');
+  } else {
+    errors.push(...validatePublicReadme(readme));
+  }
 
   const skill = '.agents/skills/sauce-guard/SKILL.md';
   for (const term of ['verified product evidence', 'Current You approves', 'provider readback', 'Private customer or user information', 'Never publish']) {
