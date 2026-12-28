@@ -1024,3 +1024,7 @@ The scheduled Portfolio Project Adapter Freshness run 52118351019 found exactly 
 ## GitHub App permission-scope evidence — December 27 source candidate
 
 Focused regression tests reproduce scope cache collisions, inadequate or broader grants, and stale cached-token reuse after installation suspension or permission narrowing, then verify the candidate contract using synthetic credentials and mocked provider responses. No real installation grant, credential rotation, token revocation, provider call, hosted release approval or production authorization is demonstrated by a source pass. Existing callers are unchanged until separately reviewed scope selection is integrated.
+
+## Protect Me evidence intake and Gate 0 refresh — December 27 source candidate
+
+PR #979 carries a server-only, HMAC-bound Protect Me security-evidence intake, bounded replay and payload checks, product-bound commerce receipt hardening, relay key revalidation, and a trusted-main Gate 0 diagnostic recovery contract. These are source candidates only: they do not prove a configured secret, provider authority, payment activation, public endpoint, deployed Worker, accepted evidence, security coverage, merge or release. Public README disclosure remains limited by Sauce Guard; implementation methods stay in reviewed source and evidence records. Exact-head CI, independent review, current-base provider audit, deployment identity and runtime readback remain separate required gates.
