@@ -20,6 +20,7 @@ on:
       - Portfolio Design OS Contract
       - Agent Contract v1
       - Cloudflare + Local Parallel Preflight
+      - FCR Worker Reconcile
       - Create/Delete Branch for Pull Request
       - Media Visual Grammar Contract
       - Work Supersession Contract
@@ -76,6 +77,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.conclusion != 'success' &&
       (github.event.workflow_run.event == 'schedule' ||
+      (github.event.workflow_run.event == 'workflow_dispatch' && github.event.workflow_run.name == 'FCR Worker Reconcile') ||
       (github.event.workflow_run.event == 'push' &&
       contains(fromJSON('["CI","Playwright E2E","Verification Core","Documentation Truth","PR Continuity","Control Room Test Ledger","Repo Reality Evidence","Founder Repo Cycle","Sauce Guard + Source Guard","Main Release Provenance","Portfolio Design OS Contract","Agent Contract v1","Cloudflare + Local Parallel Preflight","Create/Delete Branch for Pull Request","Media Visual Grammar Contract","Work Supersession Contract","Independent Review Contract Tests (advisory)","FCR Search Console and Evidence Intelligence","AI Skills README paths"]'), github.event.workflow_run.name))))
     runs-on: ubuntu-latest
@@ -147,7 +149,7 @@ jobs:
   persist-receipt:
     name: Persist classified receipt
     needs: classify
-    if: github.event_name == 'workflow_run' && needs.classify.result == 'success'
+    if: github.event_name == 'workflow_run' && needs.classify.result == 'success' && github.event.workflow_run.event != 'workflow_dispatch'
     permissions:
       contents: read
       id-token: write

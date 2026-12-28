@@ -366,7 +366,7 @@ jobs:
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           wranglerVersion: '4.110.0'
-          command: deploy --config wrangler.worker.toml --var GIT_SHA:${{ inputs.expected_head_sha }}
+          command: deploy --config wrangler.worker.toml --var GIT_SHA:${{ inputs.expected_head_sha }} --tag ${{ inputs.expected_head_sha }} --message fcr-reconcile-run-${{ github.run_id }}.${{ github.run_attempt }}
 
       - name: Verify repaired Worker binding types
         env:
@@ -376,6 +376,28 @@ jobs:
           set -euo pipefail
           # Strict mode: the temporary repair exception is intentionally absent here.
           node scripts/verify-worker-binding-types.mjs
+
+      - name: Read back active Worker version tag (fail closed)
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          umask 077
+          # Provider readback, names/ids/annotations only: the newest deployment
+          # must route 100% to one version whose workers/tag equals the exact SHA.
+          deployments_receipt="$RUNNER_TEMP/fcr-worker-deployments.json"
+          version_receipt="$RUNNER_TEMP/fcr-worker-active-version.json"
+          trap 'rm -f "$deployments_receipt" "$version_receipt"' EXIT
+          npx --yes wrangler@4.110.0 deployments list \
+            --config wrangler.worker.toml --json > "$deployments_receipt"
+          active_version_id="$(node scripts/worker-deployment-version-tag.mjs active-version "$deployments_receipt")"
+          npx --yes wrangler@4.110.0 versions view "$active_version_id" \
+            --config wrangler.worker.toml --json > "$version_receipt"
+          node scripts/worker-deployment-version-tag.mjs verify \
+            "$deployments_receipt" "$version_receipt" "$EXPECTED_HEAD_SHA"
+
 
   runtime-proof:
     name: Prove Canonical API Origin and Exact SHA
