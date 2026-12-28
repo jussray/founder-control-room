@@ -104,7 +104,21 @@ export function planGlobalControl(c:GlobalAccessControl|undefined,r:GlobalContro
 
 export type EligibleGrantPlan = Extract<GrantControlPlan,{eligible:true}>;
 export type ControlExecutionInput = GrantControlRequest & Readonly<{grantId:string;approvalId:string;reviewId:string}>;
-export type VerifiedAuthorization = Readonly<{
+// Construct only from verified server session, account row and private owner
+// configuration. Never populate from the action body or a delegated token.
+export type FounderContext = Readonly<{
+  pinnedUserId:string; userId:string; role:string; channel:string; delegated:boolean;
+}>;
+function isDirectFounder(f:FounderContext|undefined,tenantId:string):boolean {
+  return !!f && validId(f.pinnedUserId) && f.pinnedUserId===tenantId
+    && f.userId===f.pinnedUserId && f.role==='platform_owner'
+    && f.channel==='interactive' && f.delegated===false;
+}
+type FounderProof = Readonly<{approvedBy:string; approvalChannel:'interactive'; delegated:false}>;
+function directApproval(a:FounderProof,tenantId:string):boolean {
+  return a.approvedBy===tenantId && a.approvalChannel==='interactive' && a.delegated===false;
+}
+export type VerifiedAuthorization = FounderProof & Readonly<{
   id:string; approvalId:string; reviewId:string; tenantId:string; projectId:string; grantId:string;
   action:EligibleGrantPlan['action']; payloadDigest:string; expiresAt:string;
 }>;
@@ -114,6 +128,7 @@ export type ControlEvent = Readonly<{
 }>;
 export type ProviderWitness=Readonly<{verified:true;providerRef:string;eventId:string;payloadDigest:string;grantId:string;tenantId:string;projectId:string;assetId:string;recipientId:string;licenseId:string;artifactDigest:string;state:ManagedGrant['state'];version:number;observedAt:string}>;
 export interface ManagedControlDependencies {
+  readonly founder:FounderContext;
   /** Server-owned clock; caller timestamps are never authority. */
   now():string;
   /** Must load the authorized current record, never caller-supplied grant data. */
@@ -131,7 +146,7 @@ export interface ManagedControlDependencies {
 }
 export type ControlExecutionResult=Readonly<{ok:true;eventId:string;receiptId:string;version:number}>|Readonly<{ok:false;reason:string;eventId?:string}>;
 function authMatches(a:VerifiedAuthorization|undefined,p:EligibleGrantPlan,i:ControlExecutionInput):a is VerifiedAuthorization{
-  return !!a&&validId(a.id)&&a.approvalId===i.approvalId&&a.reviewId===i.reviewId&&a.tenantId===i.tenantId&&a.projectId===i.projectId&&a.grantId===i.grantId&&a.grantId===p.target.id&&a.action===p.action&&a.payloadDigest===p.payloadDigest&&timestamp(a.expiresAt)>timestamp(i.now);
+  return !!a&&directApproval(a,i.tenantId)&&validId(a.id)&&a.approvalId===i.approvalId&&a.reviewId===i.reviewId&&a.tenantId===i.tenantId&&a.projectId===i.projectId&&a.grantId===i.grantId&&a.grantId===p.target.id&&a.action===p.action&&a.payloadDigest===p.payloadDigest&&timestamp(a.expiresAt)>timestamp(i.now);
 }
 function witnessMatches(w:ProviderWitness|undefined,e:ControlEvent,startedAt:string,now:string):w is ProviderWitness{
   const g=e.target;return !!w&&w.verified===true&&validId(w.providerRef)&&w.eventId===e.id&&w.payloadDigest===e.authorization.payloadDigest&&w.grantId===g.id&&w.tenantId===g.tenantId&&w.projectId===g.projectId&&w.assetId===g.assetId&&w.recipientId===g.recipientId&&w.licenseId===g.licenseId&&w.artifactDigest===g.artifactDigest&&w.state===g.state&&w.version===g.version&&timestamp(w.observedAt)>=timestamp(startedAt)&&timestamp(w.observedAt)<=timestamp(now)&&timestamp(w.observedAt)>timestamp(now)-60_000;
@@ -143,17 +158,18 @@ function witnessMatches(w:ProviderWitness|undefined,e:ControlEvent,startedAt:str
 export async function executeManagedControl(input:ControlExecutionInput,deps:ManagedControlDependencies):Promise<ControlExecutionResult>{
   let event:ControlEvent|undefined;
   try{
+    if(!isDirectFounder(deps.founder,input.tenantId))return {ok:false,reason:'founder_required'};
     if(!validId(input.grantId)||!validId(input.approvalId)||!validId(input.reviewId))return {ok:false,reason:'invalid_authorization'};
-    const currentInput={...input,now:deps.now()};
+    const currentInput=Object.freeze({...input,now:deps.now()});
     if(!Number.isFinite(timestamp(currentInput.now)))return{ok:false,reason:'clock_unavailable'};
     const {grant,global,license}=await deps.load(currentInput);
     if(!grant||grant.id!==input.grantId)return{ok:false,reason:'grant_mismatch'};
     const plan=planManagedControl(grant,global,license,currentInput);
     if(!plan.eligible)return{ok:false,reason:plan.reason};
     if(input.reviewId!==plan.target.licenseId)return{ok:false,reason:'review_mismatch'};
-    const authorization=await deps.authorize(plan,currentInput);
+    const authorization=await deps.authorize(Object.freeze(plan),currentInput);
     if(!authMatches(authorization,plan,{...currentInput,now:deps.now()}))return{ok:false,reason:'authorization_unverified'};
-    event=Object.freeze({id:authorization.id,authorization,expectedVersion:plan.expectedVersion,expectedGlobalVersion:plan.expectedGlobalVersion,expectedProjectVersion:plan.expectedProjectVersion,target:plan.target,phase:'authorization'});
+    event=Object.freeze({id:authorization.id,authorization:Object.freeze({...authorization}),expectedVersion:plan.expectedVersion,expectedGlobalVersion:plan.expectedGlobalVersion,expectedProjectVersion:plan.expectedProjectVersion,target:plan.target,phase:'authorization'});
     if(await deps.reserve(event)!==true)return{ok:false,reason:'reservation_rejected',eventId:event.id};
     let witness:ProviderWitness|undefined;
     try{const startedAt=deps.now();if(!Number.isFinite(timestamp(startedAt))||timestamp(event.authorization.expiresAt)<=timestamp(startedAt))throw Error('authority_expired');await deps.apply(event);const observed=await deps.verify(event);const observedNow=deps.now();if(witnessMatches(observed,event,startedAt,observedNow)){
@@ -179,4 +195,52 @@ export function planProjectControl(c:GlobalAccessControl|undefined,r:ProjectCont
   if(p.mode===mode)return{eligible:false,authorizesExecution:false,reason:'already_in_state'} as const;
   const target=Object.freeze({tenantId:c.tenantId,projectId:r.projectId,mode,version:p.version+1});
   return{eligible:true,authorizesExecution:false,action:r.operation==='pause'?'ip.project.pause':'ip.project.resume',expectedGlobalVersion:c.version,expectedProjectVersion:p.version,target,payloadDigest:hash(['fcr.ip-project-control.v1',c.tenantId,r.projectId,c.mode,c.version,p.mode,p.version,target.mode,target.version]),plannedAt:r.now} as const;
+}
+
+type BarrierInput = (GlobalControlRequest & {scope:'global'} | ProjectControlRequest & {scope:'project'})
+  & Readonly<{approvalId:string}>;
+type BarrierPlan = Extract<GlobalControlPlan | ProjectControlPlan,{eligible:true}>;
+type BarrierReceipt = FounderProof & Readonly<{
+  id:string; approvalId:string; tenantId:string; action:BarrierPlan['action'];
+  payloadDigest:string; expiresAt:string;
+}>;
+export interface BarrierDependencies {
+  readonly founder:FounderContext;
+  now():string;
+  load(tenantId:string):Promise<GlobalAccessControl|undefined>;
+  /** Verify signed founder approval against the exact plan and persist authorization. */
+  authorize(plan:BarrierPlan,approvalId:string):Promise<BarrierReceipt|undefined>;
+  /** Atomically check revisions and expiry, consume approval once, change only
+   * the selected mode/version and append the outcome. Return its receipt ID. */
+  commit(plan:BarrierPlan,receipt:BarrierReceipt):Promise<string|undefined>;
+}
+
+/** Local FCR barriers only. No claim of third-party provider enforcement. */
+export async function executeBarrierControl(input:BarrierInput,deps:BarrierDependencies):Promise<ControlExecutionResult>{
+  try {
+    const request=Object.freeze({...input,now:deps.now()});
+    const {tenantId,approvalId,scope}=request;
+    if(!isDirectFounder(deps.founder,tenantId))return {ok:false,reason:'founder_required'};
+    if(!validId(approvalId)||!['global','project'].includes(scope)
+      ||(scope==='global' && 'projectId' in request))return {ok:false,reason:'invalid_scope'};
+    const current=await deps.load(tenantId);
+    const plan=request.scope==='global'?planGlobalControl(current,request):planProjectControl(current,request);
+    if(!plan.eligible)return {ok:false,reason:plan.reason};
+    Object.freeze(plan);
+    const auth=await deps.authorize(plan,approvalId);
+    if(!auth||!directApproval(auth,tenantId)||!validId(auth.id)||auth.approvalId!==approvalId
+      ||auth.tenantId!==tenantId||auth.action!==plan.action||auth.payloadDigest!==plan.payloadDigest
+      ||!(timestamp(auth.expiresAt)>timestamp(deps.now())))return {ok:false,reason:'authorization_unverified'};
+    const receiptId=await deps.commit(plan,Object.freeze({...auth}));
+    if(!validId(receiptId))return {ok:false,reason:'commit_unverified',eventId:auth.id};
+    const observed=await deps.load(tenantId);
+    if(!validGlobal(observed)||observed.tenantId!==tenantId)return {ok:false,reason:'readback_unverified',eventId:auth.id};
+    const record='projectId' in plan.target?projectControl(observed,plan.target.projectId):observed;
+    if(record?.mode!==plan.target.mode||record.version!==plan.target.version
+      ||('expectedGlobalVersion' in plan && observed.version!==plan.expectedGlobalVersion))
+      return {ok:false,reason:'readback_unverified',eventId:auth.id};
+    return {ok:true,eventId:auth.id,receiptId,version:record.version};
+  } catch {
+    return {ok:false,reason:'control_unverified'};
+  }
 }
