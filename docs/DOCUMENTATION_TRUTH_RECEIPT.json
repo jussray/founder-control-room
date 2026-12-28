@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority.",
+  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority. PR #1448 separately records the review-only static membership terms source boundary; provider, legal and payment proof remain independent.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -27,6 +27,7 @@
       "path": "public/_worker.js",
       "claims": [
         "`public/_worker.js` must serve public GET/HEAD `/` from Pages ASSETS and keep `/welcome` as the separate sign-in door, while `/auth/callback`, `/assets/auth-callback.js`, and `/assets/control-room.css` stay on the identity-checked FCR_API route; successful founder session handoff in `src/http/routes/onboardingAssets/callbackJs.ts` must target `/control-room/` rather than the public root, and neither routing code nor a synthetic Playwright fixture proves deployed authentication or Cloudflare binding state.",
+        "`public/_worker.js` must serve only the proposed public terms document aliases via its static asset boundary on GET and HEAD, avoid forwarding identity or mutations to billing or founder APIs, reject unexpected asset responses and preserve unrelated private routes. Source regression tests do not establish approved legal terms, deployed route identity, customer consent, checkout or activation.",
         "`public/_worker.js` must reject a SYNC control snapshot unless `active_rooms`, `connected_players`, `rooms_observed`, and `events_recorded` are non-negative safe integers; a `VERIFIED` runtime additionally requires a full 40-character hexadecimal Git SHA and a non-empty build identifier. Incomplete or failed snapshots are no-store blocked/unknown evidence rather than measured zero, while the browser clears stale runtime, continuity, count, and event state on failure. This source contract does not prove a live SYNC deployment or provider/runtime readback.",
         "FCR Pages edge must treat both /products/founder-proof-audit and /products/founder-proof-audit/ as exact Pages-owned static routes, preserving the API proxy boundary for private routes; this source contract does not prove deployed Pages or Shopify theme routing.",
         "`public/_worker.js` must serve both slash variants of `/products/founder-proof-audit` from Pages ASSETS before the authenticated API fallback. Anonymous storefront routing must preserve unrelated API ownership and cannot imply a verified payment or deployed checkout.",
