@@ -131,6 +131,7 @@ async function installRoutes(page, readCounts = null, options = {}) {
     }
     if (url.pathname === '/dashboard/tasks') return json(route, { tasks: [mission, missionB] });
     if (url.pathname === '/dashboard/activity') return json(route, { activity });
+    if (url.pathname === '/dashboard/signalloop-review-inbox') return json(route, { schema: 'fcr/signalloop-review-inbox@1', publication: 'not-authorized', items: [{ id: 'fixture-review', platform: 'linkedin', caption: 'Fixture review-only message', status: 'DRAFT', status_note: 'Independent review required' }] });
     if (url.pathname === '/dashboard/costs') return json(route, { totalUsd: 1.25, byAgent: [] });
     if (url.pathname === '/l99/status') {
       return json(route, { standaloneLaunchReady: false, redTeamVerdict: 'Evidence before authority.', oodaFiringOrder: [] });
@@ -188,6 +189,10 @@ async function proveDesktop(browser) {
     /Resolve review findings and bind fresh proof to the exact head/,
   );
   assert.match(await page.locator('.founder-home').textContent(), /bbbbbbbbbbbb/);
+  const inbox = page.locator('[data-private-messages]');
+  await inbox.getByText('Showing 1 latest review drafts (up to 50).').waitFor();
+  await inbox.getByText('SignalLoop · linkedin · Draft').click();
+  await inbox.getByText('Fixture review-only message', { exact: true }).waitFor();
 
   const settledHomeReads = Object.fromEntries(homeReadCounts);
   await page.waitForTimeout(350);
