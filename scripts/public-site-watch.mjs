@@ -100,4 +100,4 @@ export async function run(directory, ids=targets.map(t=>t.id), {fetcher=fetch, c
     return alerts;
   } finally {await handle.close();await unlink(lock);}
 }
-if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){try{const [directory,...ids]=process.argv.slice(2);if(!directory)throw Error('PRIVATE_DIRECTORY_REQUIRED');const alerts=await run(directory,ids.length?ids:undefined);for(const alert of alerts)console.log(JSON.stringify(alert));}catch{console.error('PUBLIC_SITE_WATCH_BLOCKED');process.exitCode=1;}}
+if(process.argv[1] && pathToFileURL(process.argv[1]).href===import.meta.url){try{const [directory,...ids]=process.argv.slice(2);if(!directory)throw Error('PRIVATE_DIRECTORY_REQUIRED');const alerts=await run(directory,ids.length?ids:undefined);if(alerts.length)console.log('PUBLIC_SITE_WATCH_ALERT');}catch{console.error('PUBLIC_SITE_WATCH_BLOCKED');process.exitCode=1;}}
