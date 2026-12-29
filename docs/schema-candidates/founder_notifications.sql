@@ -1,5 +1,5 @@
--- SCHEMA CANDIDATE ONLY: this is not a Supabase migration and not a Neon preview contract.
--- Generate a named Supabase migration from this reviewed source, then validate it on a disposable database before any production application.
+-- Reviewed schema source; a separately tracked Supabase migration must match these bytes.
+-- Validate the tracked migration on a disposable database before any production application; this is not a production or Neon-preview receipt.
 -- Server-only subscription material; no direct client table access.
 begin;
 create table public.founder_notification_subscriptions (
@@ -44,9 +44,12 @@ begin
   insert into public.founder_notification_deliveries(event_id, subscription_id)
   select e.id, s.id
     from public.project_events e
+    join public.projects p on p.id = e.project_id
+      and p.workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
     join public.founder_notification_subscriptions s
       on s.user_id = owner_user_id and s.revoked_at is null and s.enrolled_at <= e.created_at
     join public.founder_users f on f.user_id = s.user_id
+      and f.workspace_id = p.workspace_id and f.account_role = 'platform_owner'
    where e.event_type = 'founder_notification_intent'
      and e.created_at >= now() - interval '24 hours'
      and not exists (select 1 from public.founder_notification_deliveries d where d.event_id = e.id and d.subscription_id = s.id)
@@ -60,7 +63,11 @@ begin
      and exists (
        select 1 from public.founder_notification_subscriptions s
        join public.founder_users f on f.user_id = s.user_id
-       where s.id = d.subscription_id and s.user_id = owner_user_id
+       join public.project_events e on e.id = d.event_id
+       join public.projects p on p.id = e.project_id
+         and p.workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+       where f.workspace_id = p.workspace_id and f.account_role = 'platform_owner'
+         and s.id = d.subscription_id and s.user_id = owner_user_id
      );
 
   return query with candidates as (
@@ -69,7 +76,10 @@ begin
       join public.founder_notification_subscriptions s on s.id = d.subscription_id
       join public.founder_users f on f.user_id = s.user_id
       join public.project_events e on e.id = d.event_id
-     where s.user_id = owner_user_id and s.revoked_at is null and s.enrolled_at <= e.created_at
+      join public.projects p on p.id = e.project_id
+        and p.workspace_id = '00000000-0000-0000-0000-000000000001'::uuid
+     where f.workspace_id = p.workspace_id and f.account_role = 'platform_owner'
+       and s.user_id = owner_user_id and s.revoked_at is null and s.enrolled_at <= e.created_at
        and e.created_at >= now() - interval '24 hours'
        and d.attempt_count < 3
        and ((d.state in ('pending','retry') and d.next_attempt_at <= now())
