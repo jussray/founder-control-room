@@ -51,3 +51,15 @@ test('Protect observation binding must have exactly its own optional owner', () 
   const duplicated = { ...FEATURE_BINDING_OWNERS, project_bridges: [...FEATURE_BINDING_OWNERS.project_bridges, 'FCR_PROTECT_EVENT_INGEST_SECRET'] };
   assert.deepEqual(auditWorkerFeatureBindingOwners(wrangler, duplicated).duplicate, ['FCR_PROTECT_EVENT_INGEST_SECRET']);
 });
+
+
+test('paired MCP proof re-runs on ownership-map and ownership-test changes for both push and PR', () => {
+  const workflow = readFileSync(new URL('../.github/workflows/mcp-paired-oauth-bootstrap-proof.yml', import.meta.url), 'utf8');
+  for (const section of ['push', 'pull_request']) {
+    const match = workflow.match(new RegExp('^  ' + section + ':\\s*\\n([\\s\\S]*?)(?=^  [a-z_]+:|^jobs:|$(?![\\s\\S]))', 'm'));
+    assert.ok(match, 'workflow trigger is present: ' + section);
+    for (const path of ['scripts/worker-feature-binding-owners.mjs', 'tests/worker-feature-binding-owners.test.mjs']) {
+      assert.ok(match[1].split('\n').some(line => line.trim() === "- '" + path + "'"), section + ' misses ' + path);
+    }
+  }
+});

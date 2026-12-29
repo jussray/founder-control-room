@@ -87,6 +87,17 @@ function shouldServeFromPages(request) {
     || STATIC_FILE_PATTERN.test(pathname);
 }
 
+// Match only aliases of this one public document. Decode once and do not
+// resolve dot segments, nested paths, or rewrite any other API/private route.
+function isPublicTermsDocumentPath(pathname) {
+  try {
+    const decoded = decodeURIComponent(pathname);
+    return !/[\x00-\x1f\x7f]/.test(decoded) && /^\/+terms(?:\.html)?\/*$/i.test(decoded);
+  } catch {
+    return false;
+  }
+}
+
 function isBlockedMcpPath(pathname) {
   // Canonicalize encoding, case, repeated and trailing slashes before deciding.
   // An undecodable path is never a reason to open an unknown route.
@@ -538,6 +549,40 @@ export default {
 
     if (isBlockedMcpPath(requestUrl.pathname)) {
       return mcpRouteNotPublicResponse(request);
+    }
+
+    // Subscription terms are a public document only. Do not forward visitor
+    // identity, query strings, or mutations to the billing or founder API.
+    // Use the extensionless asset path to avoid Pages' .html redirect loop.
+    if (isPublicTermsDocumentPath(requestUrl.pathname)) {
+      const headers = {
+        'Cache-Control': 'no-store',
+        'Referrer-Policy': 'no-referrer',
+        'X-Content-Type-Options': 'nosniff',
+        'X-Robots-Tag': 'noindex, nofollow',
+        'X-Frame-Options': 'DENY',
+        'Content-Signal': 'ai-train=no, search=no, ai-input=no',
+        'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=(), usb=()',
+        'Content-Security-Policy': "default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      };
+      if (!STATIC_METHODS.has(request.method)) {
+        return new Response(null, { status: 405, headers: { ...headers, Allow: 'GET, HEAD' } });
+      }
+      const unavailable = () => new Response(request.method === 'HEAD' ? null : 'Membership terms unavailable.', {
+        status: 503, headers: { ...headers, 'Content-Type': 'text/plain; charset=utf-8' },
+      });
+      try {
+        const assetUrl = new URL('/terms', requestUrl.origin);
+        const response = await env.ASSETS.fetch(new Request(assetUrl, { method: request.method, redirect: 'manual' }));
+        // The public static boundary never relays a redirect, session cookie,
+        // auth challenge, arbitrary response header or non-HTML error body.
+        if (response.status !== 200 || !/^text\/html(?:\s*;|$)/i.test(response.headers.get('Content-Type') || '')) {
+          return unavailable();
+        }
+        return new Response(request.method === 'HEAD' ? null : response.body, {
+          status: 200, headers: { ...headers, 'Content-Type': 'text/html; charset=utf-8' },
+        });
+      } catch { return unavailable(); }
     }
 
     // Restore the already-published public home at the canonical root.

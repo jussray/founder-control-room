@@ -132,3 +132,23 @@ describe('deploy.yml Worker version tag wiring', () => {
     expect(step).not.toMatch(/secret (put|bulk|delete)|wrangler@\S+ deploy(?!ments)|versions (upload|deploy)/);
   });
 });
+
+describe('Worker active-version recurrence classification', () => {
+  it('distinguishes a known different active tag from missing or ambiguous evidence', () => {
+    const result = (version: unknown, deployments: unknown = [newDeployment]) => tag.evaluateWorkerVersionTag({
+      deployments, version, expectedSha: SHA,
+    });
+    expect(result({id:'v-new',annotations:{'workers/tag':SHA}})).toMatchObject({ok:true,evidenceState:'VERIFIED'});
+    expect(result({id:'v-new',annotations:{'workers/tag':OTHER_SHA}})).toMatchObject({ok:false,evidenceState:'CONFIRMED_MISMATCH'});
+    for (const version of [
+      {id:'v-new'}, {id:'v-new',annotations:{'workers/tag':'unverified arbitrary annotation'}},
+      {id:'v-old',annotations:{'workers/tag':OTHER_SHA}}, null,
+    ]) expect(result(version)).toMatchObject({ok:false,evidenceState:'MISSING_WITNESS'});
+    expect(result({id:'v-new',annotations:{'workers/tag':OTHER_SHA}}, [])).toMatchObject({ok:false,evidenceState:'MISSING_WITNESS'});
+  });
+
+  it('fails closed if newest provider deployment timestamps tie', () => {
+    const tie = deployment('2026-11-15T20:00:00.000Z', [{version_id:'v-old',percentage:100}]);
+    expect(() => tag.selectActiveVersionId([newDeployment,tie])).toThrow();
+  });
+});

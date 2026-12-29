@@ -8,8 +8,23 @@ const PROJECT_SLUG = /^[a-z0-9][a-z0-9-]{0,119}$/;
 export const PAIRED_MCP_OAUTH_AUDIENCE = 'authenticated';
 export const PAIRED_MCP_OAUTH_SCOPE = 'email';
 
+/** Verified delegated OAuth context, not interactive founder identity or enrollment.
+ * Kept server-side; never serialize it as a credential or grant. */
+export type DelegatedOAuthActorEvidence = Readonly<{
+  kind: 'delegated-oauth';
+  issuer: string;
+  subject: string;
+  audience: string;
+  clientId: string;
+  expiresAt: number; // milliseconds since Unix epoch
+  interactiveFounder: false;
+  ownerEnrollmentVerified: false;
+  executionAuthorized: false;
+}>;
+
 export interface PairedSupabaseOauthIdentity extends ExternalMcpIdentity {
   projectIds: string[];
+  delegatedActor: DelegatedOAuthActorEvidence;
 }
 
 type JsonRecord = Record<string, unknown>;
@@ -131,8 +146,9 @@ export async function verifyPairedSupabaseOauthToken(
 
   if (claims.iss !== issuer) throw new Error('OAuth issuer is not allowed');
   if (!claimAudience(claims.aud).includes(audience)) throw new Error('OAuth audience is not allowed');
-  if (!clientId) throw new Error('OAuth client identity is missing');
-  if (typeof claims.exp !== 'number' || claims.exp <= now) throw new Error('OAuth access token is expired');
+  if (!clientId || claims.client_id !== clientId) throw new Error('OAuth client identity is missing or noncanonical');
+  if (typeof claims.exp !== 'number' || !Number.isSafeInteger(claims.exp) || !Number.isSafeInteger(claims.exp * 1000) || claims.exp <= now) throw new Error('OAuth access token is expired or invalid');
+  const expiresAt = claims.exp * 1000;
   if (typeof claims.nbf === 'number' && claims.nbf > now + 30) throw new Error('OAuth access token is not active');
   if (!claimScopes(claims.scope).includes(requiredScope)) throw new Error('OAuth scope is insufficient');
 
@@ -155,7 +171,7 @@ export async function verifyPairedSupabaseOauthToken(
   const user = userData?.user;
   const email = typeof user?.email === 'string' ? user.email.trim().toLowerCase() : '';
   const userId = typeof user?.id === 'string' ? user.id.trim() : '';
-  if (userError || !email || !userId || !subject || subject !== userId) {
+  if (userError || !email || !userId || !subject || claims.sub !== subject || subject !== userId) {
     throw new Error('OAuth access token is invalid or revoked');
   }
 
@@ -171,5 +187,13 @@ export async function verifyPairedSupabaseOauthToken(
     throw new Error('OAuth identity is not on the founder allowlist');
   }
 
-  return { userId, email, clientId, projectIds, authMode: 'oauth' };
+  // Recheck after both awaited verifiers. Enrollment, payment and execution
+  // authority are separate; a delegated client bearing the founder user UUID
+  // is still not an interactive founder session.
+  if (expiresAt <= Date.now()) throw new Error('OAuth access token is expired');
+  const delegatedActor: DelegatedOAuthActorEvidence = Object.freeze({
+    kind: 'delegated-oauth', issuer, subject, audience, clientId, expiresAt,
+    interactiveFounder: false, ownerEnrollmentVerified: false, executionAuthorized: false,
+  });
+  return { userId, email, clientId, projectIds, authMode: 'oauth', delegatedActor };
 }
