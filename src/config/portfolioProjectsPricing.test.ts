@@ -69,9 +69,10 @@ describe('merged #1409 review corrections', () => {
     }
   });
 
-  it('preserves founder-feed first-month canon while public pricing stays manual-only', async () => {
+  it('preserves founder-feed first-month canon while public live pricing stays manual-only', async () => {
     const feed = await readFeed();
-    expect(feed.pricingPolicy.introductoryOffers).toBe('public-disabled');
+    expect(feed.pricingPolicy.introductoryOffers).toBe('founder-approved-paid-first-month-planned');
+    expect(feed.pricingPolicy.liveCheckoutEnabled).toBe(false);
     expect(feed.projects.find(p => p.slug === 'chief-ai')?.pricing.some(p => p.period === 'first-month' && p.amountUsd === 1)).toBe(true);
     expect(feed.projects.find(p => p.slug === 'founder-control-room')?.pricing.some(p => p.period === 'first-month' && p.amountUsd === 1)).toBe(true);
     expect(feed.projects.find(p => p.slug === 'promptos')?.pricing.some(p => p.period === 'first-month' && p.amountUsd === 1)).toBe(true);
@@ -121,10 +122,17 @@ describe('latest owner pricing proposals remain separate from activation', () =>
       expect(fcr.pricing.find(p => p.amountUsd === amount)?.offer).toContain('Historical');
     }
     expect(fcr.pricing.find(p => p.period === 'first-month' && p.amountUsd === 1)?.offer).toContain('Historical');
-    expect(fcr.gate).toContain('No $1 first-month offer in the current launch scope');
+    expect(fcr.gate).toContain('Company paid first-month plan remains included');
+    expect(fcr.gate).toContain('FCR Pro review terms document $1 first month then $15/month plus applicable tax');
+    expect(fcr.gate).toContain('proposed terms are not final, purchase-ready or proof of payment');
+    const terms = await readFile(new URL('../../public/terms.html', import.meta.url), 'utf8');
+    expect(terms).toContain('First month: $1.00 USD plus applicable tax.');
+    expect(terms).toContain('Then $15.00 USD per month');
+    expect(terms).toContain('not yet available for purchase');
     expect(fcr.sellableInApp).toBe(false);
     expect(fcr.status).toBe('activation-hold');
-    expect(feed.pricingPolicy.introductoryOffers).toBe('public-disabled');
+    expect(feed.pricingPolicy.introductoryOffers).toBe('founder-approved-paid-first-month-planned');
+    expect(feed.pricingPolicy.liveCheckoutEnabled).toBe(false);
     expect(projectPublicPortfolioPricing(feed).flatMap(p => p.pricing).map(p => p.amountUsd)).toEqual([49,149,399]);
   });
 
@@ -142,5 +150,100 @@ describe('latest owner pricing proposals remain separate from activation', () =>
     expect(feed.projects.find(p => p.slug === 'jusspay')?.status).toBe('internal-rail');
     expect(feed.projects.every(p => p.sellableInApp === false)).toBe(true);
     expect(projectPublicPortfolioPricing(feed).flatMap(p => p.pricing).map(p => p.amountUsd)).toEqual([49,149,399]);
+  });
+});
+
+const APPROVED_PLAN_FIXTURE = {
+  "status": "founder-approved-plan",
+  "firstInvoiceUsd": 1,
+  "term": "one-monthly-billing-period",
+  "firstTimeAccountOnly": true,
+  "oneTimePerCustomerPerProduct": true,
+  "renewalConsentRequired": true,
+  "renewalPriceAndDateDisclosureRequired": true,
+  "cancellationBeforeRenewalRequired": true,
+  "applicableTaxAtCheckout": true,
+  "renewalTiers": [
+    {
+      "name": "Everyday",
+      "amountUsd": 6.99
+    },
+    {
+      "name": "Pro",
+      "amountUsd": 12.99
+    },
+    {
+      "name": "Business",
+      "amountUsd": 29.99,
+      "eligibility": "eligible-feature-supported-account-only"
+    }
+  ],
+  "enterprise": "contact-for-custom-plan",
+  "liveCheckoutEnabled": false
+};
+
+describe('founder-approved PromptOS paid first month remains planned, never live', () => {
+  it('includes exact approved paid first month and renewal tiers without altering manual price display', async () => {
+    const feed = await readFeed();
+    const prompt = feed.projects.find(p => p.slug === 'promptos')!;
+    const expected = APPROVED_PLAN_FIXTURE;
+    expect(prompt.plannedIntroductoryOffer).toEqual(expected);
+    expect(prompt.sellableInApp).toBe(false);
+    expect(feed.activationHold).toBe(true);
+    expect(feed.pricingPolicy.liveCheckoutEnabled).toBe(false);
+    const pub = projectPublicPortfolioPricing(feed);
+    expect(pub.find(p => p.slug === 'promptos')?.plannedIntroductoryOffer).toEqual(expected);
+    expect(pub.find(p => p.slug === 'promptos')?.pricing).toEqual([]);
+    expect(pub.flatMap(p => p.pricing).map(p => p.amountUsd)).toEqual([49,149,399]);
+    expect(pub.filter(p => p.plannedIntroductoryOffer).map(p => p.slug)).toEqual(['promptos']);
+  });
+
+  it('retains superseded PromptOS renewal options rather than inventing or removing history', async () => {
+    const feed = await readFeed();
+    const prompt = feed.projects.find(p => p.slug === 'promptos')!;
+    const old = prompt.pricing.find(p => p.tag === 'UNDECIDED')!;
+    expect(old.amountUsd).toBeNull();
+    expect(old.optionsUsd).toEqual([9,14,19]);
+    expect(old.historicalOnly).toBe(true);
+    expect(old.offer).toContain('Historical');
+    expect(feed.pricingPolicy.previousPolicy).toMatchObject({
+      introductoryOffers: 'public-disabled', effectiveDate: '2026-12-23',
+    });
+  });
+
+  it.each([
+    'policy', 'live-policy', 'live-plan', 'consent', 'renewal-disclosure',
+    'one-time', 'first-time', 'cancellation', 'tax', 'price', 'business-eligibility',
+    'enterprise', 'wrong-repository', 'sellable',
+  ])('does not project a mismatched or unverified %s plan', async (defect) => {
+    const feed = await readFeed();
+    const prompt = feed.projects.find(p => p.slug === 'promptos')!;
+    const plan = prompt.plannedIntroductoryOffer ?? structuredClone(APPROVED_PLAN_FIXTURE);
+    prompt.plannedIntroductoryOffer = plan;
+    if (defect === 'policy') feed.pricingPolicy.introductoryOffers = 'unknown';
+    if (defect === 'live-policy') feed.pricingPolicy.liveCheckoutEnabled = true;
+    if (defect === 'live-plan') plan.liveCheckoutEnabled = true;
+    if (defect === 'consent') plan.renewalConsentRequired = false;
+    if (defect === 'renewal-disclosure') plan.renewalPriceAndDateDisclosureRequired = false;
+    if (defect === 'one-time') plan.oneTimePerCustomerPerProduct = false;
+    if (defect === 'first-time') plan.firstTimeAccountOnly = false;
+    if (defect === 'cancellation') plan.cancellationBeforeRenewalRequired = false;
+    if (defect === 'tax') plan.applicableTaxAtCheckout = false;
+    if (defect === 'price') plan.renewalTiers[0].amountUsd = 99;
+    if (defect === 'business-eligibility') delete plan.renewalTiers[2].eligibility;
+    if (defect === 'enterprise') plan.enterprise = 'automated-checkout';
+    if (defect === 'wrong-repository') prompt.repository = 'jussray/another';
+    if (defect === 'sellable') prompt.sellableInApp = true;
+    expect(projectPublicPortfolioPricing(feed).find(p => p.slug === 'promptos')?.plannedIntroductoryOffer).toBeUndefined();
+  });
+
+  it('does not copy approved PromptOS terms to any unrelated product, including family and retail', async () => {
+    const feed = await readFeed();
+    const prompt = feed.projects.find(p => p.slug === 'promptos')!;
+    for (const p of feed.projects.filter(p => p.slug !== 'promptos')) {
+      p.visibility = 'public';
+      p.plannedIntroductoryOffer = prompt.plannedIntroductoryOffer;
+    }
+    expect(projectPublicPortfolioPricing(feed).filter(p => p.plannedIntroductoryOffer).map(p => p.slug)).toEqual(['promptos']);
   });
 });
