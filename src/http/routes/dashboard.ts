@@ -81,6 +81,32 @@ dashboardRouter.get('/portfolio-progress', async (_req, res) => {
   } catch { return unavailable(); }
 });
 
+
+/** Founder-only live Juss Daily; reuse existing provider readers and receipt storage. */
+dashboardRouter.get('/juss-daily', (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  res.set('X-Robots-Tag', 'noindex, nofollow, noarchive');
+  return res.type('html').send(`<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Juss Daily · Live evidence</title><link rel="stylesheet" href="/control-room/styles.css"></head><body><main class="dashboard-shell"><header class="panel"><a href="/control-room/">Founder Control Room</a><h1>Juss Daily · Live evidence</h1><p>Authorized provider observations and recorded history, refreshed in this view. Historical receipts are not current release proof. Credentials stay server-side.</p><button id="daily-refresh" type="button">Refresh now</button><p id="daily-status" role="status">Reading authorized sources…</p></header><div id="daily-evidence" aria-live="polite"></div><section class="panel"><h2>Project email</h2><p>Project-mail connector not yet wired to this view. No inbox contents retrieved. Configure an explicitly authorized project scope before enabling it.</p><p>No merge, deployment, payment, or other execution authority is granted by this page.</p></section></main><script type="module" src="/control-room/juss-daily.js"></script></body></html>`);
+});
+
+dashboardRouter.get('/juss-daily/history', async (_req, res) => {
+  res.set('Cache-Control', 'private, no-store');
+  const unavailable = () => res.status(503).json({schema:'fcr/juss-daily-history@1',state:'unavailable',releaseAuthority:false});
+  try {
+    const projects = await supabase.from('projects').select('id,repo_provider,repo_identifier,verification_cadence_minutes',{count:'exact'})
+      .eq('verification_enabled',true).eq('repo_provider','github').limit(1000);
+    if(projects.error) return unavailable();
+    const scope = readProgressScope(projects.data,projects.count);
+    if(!scope.size) return res.json({schema:'fcr/juss-daily-history@1',state:'recorded',observedAt:new Date().toISOString(),items:[],complete:true,releaseAuthority:false});
+    const result = await supabase.from('repository_verification_runs')
+      .select('project_id,repository_provider,repository_identifier,source,branch,commit_sha,overall_status,signature_verified,scanned_at,received_at',{count:'exact'})
+      .in('project_id',[...scope.keys()]).order('received_at',{ascending:false}).limit(100);
+    if(result.error||!Array.isArray(result.data)||typeof result.count!=='number'||result.count<result.data.length) return unavailable();
+    if(result.data.some(row=>row.repository_provider!=='github'||typeof row.repository_identifier!=='string'||scope.get(row.project_id)?.identifier!==row.repository_identifier.toLowerCase())) return unavailable();
+    return res.json({schema:'fcr/juss-daily-history@1',state:'recorded',observedAt:new Date().toISOString(),scope:'registered verification-enabled repositories; latest 100 stored receipts',items:result.data.map(row=>({repository:row.repository_identifier,source:row.source,branch:row.branch,commitSha:row.commit_sha,recordedStatus:row.overall_status,signatureRecorded:row.signature_verified,scannedAt:row.scanned_at,receivedAt:row.received_at})),complete:result.count===result.data.length,totalRecorded:result.count,releaseAuthority:false});
+  } catch { return unavailable(); }
+});
+
 const TASKS_LIMIT = 200;
 const ACTIVITY_LIMIT = 100;
 const PROOF_EVENT_LIMIT = 200;
