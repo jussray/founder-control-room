@@ -90,13 +90,73 @@ describe('paired Supabase OAuth verifier', () => {
   it('accepts only an explicitly allowlisted client after current-user and founder checks', async () => {
     allowFounder();
 
-    await expect(verifyPairedSupabaseOauthToken(jwt(claims()), env())).resolves.toEqual({
+    const fixture = claims();
+    await expect(verifyPairedSupabaseOauthToken(jwt(fixture), env())).resolves.toEqual({
       userId: 'founder-user-1',
       email: 'founder@example.com',
       clientId: 'dcr-client-generated-by-supabase',
       projectIds: [CHIEF, FCR],
       authMode: 'oauth',
+      delegatedActor: {
+        kind: 'delegated-oauth', issuer: ISSUER, subject: 'founder-user-1',
+        audience: PAIRED_MCP_OAUTH_AUDIENCE, clientId: 'dcr-client-generated-by-supabase',
+        expiresAt: fixture.exp * 1000, interactiveFounder: false,
+        ownerEnrollmentVerified: false, executionAuthorized: false,
+      },
     });
+  });
+
+  it('keeps two delegated clients distinct even with the same founder subject and ignores asserted authority', async () => {
+    const config = env({ FCR_REMOTE_MCP_OAUTH_CLIENT_IDS: 'client-a,client-b' });
+    const extra = { role: 'founder', interactiveFounder: true, ownerEnrollmentVerified: true, executionAuthorized: true };
+    allowFounder(); allowFounder();
+    const a = await verifyPairedSupabaseOauthToken(jwt(claims({ ...extra, client_id: 'client-a' })), config);
+    const b = await verifyPairedSupabaseOauthToken(jwt(claims({ ...extra, client_id: 'client-b' })), config);
+    expect(a.delegatedActor.subject).toBe(b.delegatedActor.subject);
+    expect(a.delegatedActor.clientId).not.toBe(b.delegatedActor.clientId);
+    for (const identity of [a,b]) {
+      expect(identity.delegatedActor).toMatchObject({
+        interactiveFounder: false, ownerEnrollmentVerified: false, executionAuthorized: false,
+      });
+      expect(Object.isFrozen(identity.delegatedActor)).toBe(true);
+      expect(Object.keys(identity.delegatedActor).sort()).toEqual([
+        'audience','clientId','executionAuthorized','expiresAt','interactiveFounder',
+        'issuer','kind','ownerEnrollmentVerified','subject',
+      ]);
+    }
+  });
+
+  it('rejects expiry during the awaited provider checks', async () => {
+    vi.useFakeTimers();
+    try {
+      const exp = Math.floor(Date.now() / 1000) + 2;
+      allowFounder();
+      mockGetUser.mockReset();
+      mockGetUser.mockImplementationOnce(async () => {
+        vi.advanceTimersByTime(3000);
+        return { data: {user: {id: 'founder-user-1',email: 'founder@example.com'}}, error: null };
+      });
+      await expect(verifyPairedSupabaseOauthToken(jwt(claims({exp})),env()))
+        .rejects.toThrow('expired');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it.each([{ exp: 1.5e18 }, {exp: Math.floor(Date.now()/1000) + 3600.5}, {client_id: ' dcr-client-generated-by-supabase'}])
+  ('rejects noncanonical expiry or client evidence before verifier calls', async override => {
+    mockGetUser.mockClear(); mockFrom.mockClear();
+    await expect(verifyPairedSupabaseOauthToken(jwt(claims(override)), env())).rejects.toThrow();
+    expect(mockGetUser).not.toHaveBeenCalled();
+    expect(mockFrom).not.toHaveBeenCalled();
+  });
+
+  it('rejects padded subject despite the same provider-confirmed user ID', async () => {
+    mockGetUser.mockReset(); mockFrom.mockReset();
+    mockGetUser.mockResolvedValueOnce({
+      data: { user: {id: 'founder-user-1',email: 'founder@example.com'} }, error: null,
+    });
+    await expect(verifyPairedSupabaseOauthToken(jwt(claims({sub:' founder-user-1'})),env()))
+      .rejects.toThrow('invalid or revoked');
+    expect(mockFrom).not.toHaveBeenCalled();
   });
 
   it('lets an optional mcp_projects claim narrow but never widen server scope', async () => {

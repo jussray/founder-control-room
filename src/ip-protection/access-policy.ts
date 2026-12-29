@@ -180,3 +180,65 @@ export function planProjectControl(c:GlobalAccessControl|undefined,r:ProjectCont
   const target=Object.freeze({tenantId:c.tenantId,projectId:r.projectId,mode,version:p.version+1});
   return{eligible:true,authorizesExecution:false,action:r.operation==='pause'?'ip.project.pause':'ip.project.resume',expectedGlobalVersion:c.version,expectedProjectVersion:p.version,target,payloadDigest:hash(['fcr.ip-project-control.v1',c.tenantId,r.projectId,c.mode,c.version,p.mode,p.version,target.mode,target.version]),plannedAt:r.now} as const;
 }
+
+/**
+ * Additional temporary external-use barrier only. All inputs are trusted server
+ * verifier outputs, never a decoded request body, cookie, email, or UI flag.
+ * A pass-through DOES NOT authorize execution or waive the existing gates.
+ * Not mounted: an authoritative read and durable activation receipt adapter
+ * must be independently verified before the host may enforce this policy.
+ */
+export type SelectiveExecutionHold =
+  | Readonly<{state:'not_configured'}>
+  | Readonly<{state:'unavailable'}>
+  | Readonly<{state:'verified';tenantId:string;version:number;activationReceiptId:string;startedAt:string;expiresAt:string}>;
+export type SelectiveExecutionInput = Readonly<{
+  request:AccessRequest;
+  identity:import('../security/future-you-me.js').VerifiedIdentity;
+  resource:import('../security/future-you-me.js').ResourceBinding;
+  entitlement:import('../security/future-you-me.js').Entitlement;
+  product:string;environment:string;
+  hold:SelectiveExecutionHold;
+  grant?:ManagedGrant;global?:GlobalAccessControl;license?:LicenseWitness;
+}>;
+type SelectiveReason='founder_verified'|'paid_license_verified'|'hold_expired'|'hold_not_configured'|
+ 'invalid_scope'|'identity_unverified'|'hold_unverified'|'external_access_denied';
+export type SelectiveExecutionDecision=Readonly<{
+  restriction:'deny'|'pass_through';reason:SelectiveReason;receipt:string;durable:false;executionAuthorized:false;
+}>;
+const SELECTIVE_HOLD_MS=86_400_000;
+export function evaluateSelectiveExecutionHold(input:SelectiveExecutionInput):SelectiveExecutionDecision {
+  const r=input?.request;const h=input?.hold;const now=timestamp(r?.now);
+  const decide=(restriction:SelectiveExecutionDecision['restriction'],reason:SelectiveReason):SelectiveExecutionDecision=>{
+    // Nonpersonal, nonauthorizing correlation receipt; this is not an audit write.
+    const receipt=hash(['fcr.ip-selective-hold.v1',validId(r?.tenantId)?r.tenantId:null,validId(r?.projectId)?r.projectId:null,
+      validId(r?.assetId)?r.assetId:null,validDigest(r?.artifactDigest)?r.artifactDigest:null,
+      h?.state==='verified'&&validId(h.activationReceiptId)?h.activationReceiptId:null,
+      h?.state==='verified'&&validVersion(h.version)?h.version:null,Number.isFinite(now)?r.now:null,restriction,reason]);
+    return Object.freeze({restriction,reason,receipt,durable:false,executionAuthorized:false});
+  };
+  const deny=(reason:SelectiveReason)=>decide('deny',reason);
+  const pass=(reason:SelectiveReason)=>decide('pass_through',reason);
+  if(!validRequest(r)||!validId(input.product)||!validId(input.environment))return deny('invalid_scope');
+  const identity=input.identity; const resource=input.resource;
+  if(identity?.state!=='verified'||!validId(identity.subject)||typeof identity.issuer!=='string'||!identity.issuer.trim()||
+     identity.subject!==r.recipientId||identity.tenantId!==r.tenantId||
+     !['founder','member','operator'].includes(identity.role)||!Number.isFinite(identity.expiresAt)||identity.expiresAt<=now)
+    return deny('identity_unverified');
+  if(resource?.state!=='verified'||resource.tenantId!==r.tenantId||resource.resourceTenantId!==r.tenantId||
+     resource.resourceId!==r.assetId||!Number.isFinite(resource.expiresAt)||resource.expiresAt<=now)return deny('invalid_scope');
+  // Founder stays on the existing authenticated exact-scope execution path.
+  if(identity.role==='founder')return pass('founder_verified');
+  const payment=input.entitlement;
+  if(payment?.state==='verified'&&payment.subject===identity.subject&&payment.issuer===identity.issuer&&
+     payment.tenantId===r.tenantId&&payment.product===input.product&&payment.environment===input.environment&&
+     Number.isFinite(payment.expiresAt)&&payment.expiresAt>now&&
+     evaluateManagedAccess(input.grant,input.global,input.license,r).allowed)return pass('paid_license_verified');
+  if(h?.state==='not_configured')return pass('hold_not_configured');
+  if(h?.state!=='verified'||h.tenantId!==r.tenantId||!validVersion(h.version)||!validId(h.activationReceiptId))
+    return deny('hold_unverified');
+  const start=timestamp(h.startedAt),end=timestamp(h.expiresAt);
+  if(!Number.isFinite(start)||!Number.isFinite(end)||end-start!==SELECTIVE_HOLD_MS||now<start)return deny('hold_unverified');
+  if(now>=end)return pass('hold_expired');
+  return deny('external_access_denied');
+}
