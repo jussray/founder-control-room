@@ -154,3 +154,50 @@ describe("portfolio verification cadence after terminal work", () => {
     expect(fixture.enqueue).toHaveBeenCalledTimes(expected);
   });
 });
+
+describe("FCR recurring active deployment proof", () => {
+  const fcr = {
+    id: "fcr-fixture", slug: "founder-control-room", status: "active",
+    verification_enabled: true, repo_identifier: "jussray/founder-control-room",
+    verification_cadence_minutes: 15,
+  };
+  it.each([
+    { name:"same deployed version with no ProjectController work", minutesAgo:null,pending:false,enabled:true,expected:1 },
+    { name:"expired ProjectController observation", minutesAgo:16,pending:false,enabled:true,expected:1 },
+    { name:"recent ProjectController completion", minutesAgo:1,pending:false,enabled:true,expected:0 },
+    { name:"already pending ProjectController retry", minutesAgo:null,pending:true,enabled:true,expected:0 },
+    { name:"founder disabled repository verification", minutesAgo:null,pending:false,enabled:false,expected:0 },
+  ])("reobserves only due $name", async ({minutesAgo,pending,enabled,expected})=>{
+    fixture.enqueue.mockClear();
+    fixture.rows={
+      projects:[{...fcr,verification_enabled:enabled}],
+      controller_outbox:[
+        {project_id:fcr.id,controller:"ManifestController",completed_at:null},
+        ...(pending||minutesAgo!==null?[{project_id:fcr.id,controller:"ProjectController",
+          completed_at:pending?null:new Date(Date.now()-(minutesAgo??0)*60_000).toISOString()}]:[]),
+      ],
+      repository_verification_runs:[{project_id:fcr.id,received_at:new Date().toISOString()}],
+    };
+    const {enqueueDuePortfolioVerification}=await import("../portfolioVerificationScheduler.js");
+    expect(await enqueueDuePortfolioVerification()).toBe(expected);
+    expect(fixture.enqueue).toHaveBeenCalledTimes(expected);
+    if(expected)expect(fixture.enqueue).toHaveBeenCalledWith({
+      projectId:fcr.id,controller:"ProjectController",resourceId:fcr.repo_identifier,reason:"periodic_resync",
+    });
+  });
+
+  it("does not increase the existing 15 minute cadence for active deployment proof",async()=>{
+    fixture.enqueue.mockClear();
+    fixture.rows={
+      projects:[{...fcr,verification_cadence_minutes:5}],
+      controller_outbox:[
+        {project_id:fcr.id,controller:"ManifestController",completed_at:null},
+        {project_id:fcr.id,controller:"ProjectController",completed_at:new Date(Date.now()-10*60_000).toISOString()},
+      ],
+      repository_verification_runs:[],
+    };
+    const {enqueueDuePortfolioVerification}=await import("../portfolioVerificationScheduler.js");
+    expect(await enqueueDuePortfolioVerification()).toBe(0);
+    expect(fixture.enqueue).not.toHaveBeenCalled();
+  });
+});

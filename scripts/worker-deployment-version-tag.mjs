@@ -68,6 +68,9 @@ export function selectActiveVersionId(deployments) {
   const newest = [...dated].sort(
     (a, b) => Date.parse(b.created_on) - Date.parse(a.created_on),
   )[0];
+  if (dated.filter(deployment=>Date.parse(deployment.created_on)===Date.parse(newest.created_on)).length !== 1) {
+    throw new Error('provider returned ambiguous newest deployment timestamp');
+  }
   const versions = Array.isArray(newest.versions) ? newest.versions : [];
   if (versions.length !== 1) {
     throw new Error(
@@ -112,16 +115,25 @@ export function evaluateWorkerVersionTag({ deployments, version, expectedSha }) 
     const annotations =
       version.annotations && typeof version.annotations === 'object' ? version.annotations : {};
     const tag = annotations[VERSION_TAG_ANNOTATION];
-    observedTag = typeof tag === 'string' ? tag : null;
+    observedTag = typeof tag === 'string' && EXACT_SHA.test(tag) ? tag : null;
     if (observedTag === null) {
-      failures.push('active Worker version has no workers/tag annotation');
+      failures.push('active Worker version has no exact workers/tag SHA annotation');
     } else if (observedTag !== expectedSha) {
       failures.push('active Worker version tag does not equal the exact expected SHA');
     }
   }
 
+  const ok = failures.length === 0;
+  // A mismatch is confirmed only when the readback was bound to the active
+  // provider version and both identities are valid exact SHAs. Absent or
+  // ambiguous proof is never a confirmed mismatch and never becomes green.
+  const knownActiveTag = activeVersionId !== null && version?.id === activeVersionId &&
+    observedTag !== null && typeof expectedSha === 'string' && EXACT_SHA.test(expectedSha);
+  const evidenceState = ok ? 'VERIFIED' : knownActiveTag && observedTag !== expectedSha
+    ? 'CONFIRMED_MISMATCH' : 'MISSING_WITNESS';
   return {
-    ok: failures.length === 0,
+    ok,
+    evidenceState,
     expectedSha: typeof expectedSha === 'string' ? expectedSha : null,
     activeVersionId,
     observedTag,

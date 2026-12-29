@@ -70,3 +70,30 @@ test('scheduled Main Release Provenance failures receive the non-authorizing cla
   assert.equal(receipt.mergeAuthorized,false);
   assert.equal(receipt.deploymentVerified,false);
 });
+
+test('exact current-main manual Worker Reconcile failure receives only a non-authorizing repair handoff',async()=>{
+ const subject={...run,name:'FCR Worker Reconcile',event:'workflow_dispatch',run_attempt:1};
+ const page={total_count:1,jobs:[{...code,run_attempt:1,name:'Worker Reconcile Authority and Exact-Head Gate',steps:[{number:1,name:'Preflight public Worker proof access (read-only)',conclusion:'failure'}]}]};
+ const read=async path=>path.endsWith('/branches/main')?{name:'main',commit:{sha:subject.head_sha}}:path.includes('/jobs?')?page:subject;
+ const a=await readCompletedAttempt({eventRun:subject,read});
+ assert.equal(a.disposition,'security-or-authority-review');
+ assert.equal(a.handoff.state,'HOLD');
+ assert.equal(a.handoff.reason,'protected_worker_reconcile_review');
+ assert.equal(a.handoff.route,'FCR Worker Reconcile');
+ assert.equal(a.handoff.proposalEligible,false);
+ assert.match(a.handoff.fingerprint,/^sha256:[a-f0-9]{64}$/);
+ for(const flag of ['mutationAuthorized','retryAuthorized','mergeAuthorized','deployAuthorized'])assert.equal(a.handoff[flag],false);
+ assert.equal(a.deploymentVerified,false);
+ assert.equal((await readCompletedAttempt({eventRun:subject,read})).handoff.fingerprint,a.handoff.fingerprint);
+ const historical=await readCompletedAttempt({eventRun:subject,read:async path=>path.endsWith('/branches/main')?{name:'main',commit:{sha:'b'.repeat(40)}}:path.includes('/jobs?')?page:subject});
+ assert.equal(historical.disposition,'historical-head');assert.equal(historical.handoff,undefined);
+ for(const changed of [{name:'Other Workflow'},{head_branch:'feature'},{event:'push'},{conclusion:'success'}]){
+  const rejected=await readCompletedAttempt({eventRun:{...subject,...changed},read});
+  assert.equal(rejected.disposition,'unsupported-subject');
+ }
+ const workflow=readFileSync(new URL('../.github/workflows/scheduled-failure-classification.yml',import.meta.url),'utf8');
+ assert.match(workflow,/^      - FCR Worker Reconcile$/m);
+ assert.match(workflow,/github\.event\.workflow_run\.event == 'workflow_dispatch' && github\.event\.workflow_run\.name == 'FCR Worker Reconcile'/);
+ assert.match(workflow,/needs\.classify\.result == 'success' && github\.event\.workflow_run\.event != 'workflow_dispatch'/);
+ assert.doesNotMatch(workflow,/actions:\s*write|contents:\s*write/);
+});
