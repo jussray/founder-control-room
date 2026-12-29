@@ -74,13 +74,21 @@
     }
     const rows=Array.isArray(d.checks)?d.checks.filter(c=>typeof c?.headSha==='string'&&c.headSha.toLowerCase()===head.toLowerCase()):[];
     if(!rows.length){text.textContent='UNKNOWN — no observed exact-head checks.';return;}
+    // This endpoint does not expose producer or attempt identities. Equal
+    // check names are therefore ambiguous; never count them as separate passes.
+    const names=rows.map(c=>typeof c.name==='string'?c.name.trim():'');
+    if(names.some(n=>!n)||new Set(names).size!==names.length){
+      text.textContent='UNKNOWN — ambiguous observed check names; reconcile producer and attempt evidence.';return;
+    }
     const passed=rows.filter(c=>c.status==='passed').length;
     const failed=rows.filter(c=>c.status==='failed').length;
     const pending=rows.filter(c=>c.status==='queued'||c.status==='running').length;
     const cancelled=rows.filter(c=>c.status==='cancelled').length;
-    const other=rows.length-passed-failed-pending-cancelled;
+    const skipped=rows.filter(c=>c.status==='skipped').length;
+    const unknown=rows.length-passed-failed-pending-cancelled-skipped;
     bar.max=rows.length;bar.value=passed;bar.hidden=false;
-    text.textContent=passed+' of '+rows.length+' observed checks passed ('+Math.floor(100*passed/rows.length)+'%) · '+failed+' failed · '+pending+' queued/running · '+cancelled+' cancelled · '+other+' other/unknown.';
+    text.textContent=passed+' of '+rows.length+' observed checks passed ('+Math.floor(100*passed/rows.length)+'%) · '+failed+' failed · '+pending+' queued/running · '+cancelled+' cancelled · '+skipped+' skipped · '+unknown+' unknown. Required-check coverage remains unverified.';
+    return true;
   }
   function render(d){
     inspected=d;el('detail').hidden=false;
@@ -88,12 +96,14 @@
       +(d.pr?.draft?' / DRAFT':'')+(d.pr?.state==='closed'?' / CLOSED':'');
     const sha=el('sha');clear(sha);sha.append(cell('BASE SHA',d.exact.baseSha),cell('HEAD SHA',d.exact.headSha),cell('LIVE BASE',d.live.currentBaseSha),cell('LIVE HEAD',d.live.currentHeadSha));
     const counts=el('counts');clear(counts);counts.append(count('FAILING',d.counts.failing),count('QUEUED',d.counts.queued),count('CANCELLED',d.counts.cancelled),count('DUPLICATES',d.counts.duplicate));
-    renderProgress(d);
+    const progressCurrent=renderProgress(d);
     const checks=el('checks');clear(checks);if(!d.checks.length)checks.append(mk('p','unknown','No check evidence. Unknown is not green.'));
     for(const c of d.checks){const row=mk('div','check'),left=mk('div'),right=mk('div');left.append(mk('b','',c.name),mk('small','',c.observedAt||'Time unverified'));right.append(mk('strong',c.status,c.status));
       try{const url=new URL(c.url);if(url.protocol==='https:'&&url.host==='github.com'){const a=mk('a','','↗');a.href=url.toString();a.target='_blank';a.rel='noopener noreferrer';right.append(a)}}catch{}
       row.append(left,right);checks.append(row)}
-    const gates=el('gates');clear(gates);for(const [k,v] of [['GitHub checks',d.gate.observedChecksPassed?'PASS (PARTIAL)':'BLOCKED'],['Required rulesets','UNKNOWN'],['FCR founder approval','NOT GRANTED'],['Cloudflare production','UNKNOWN'],['Supabase / runtime','UNKNOWN']]){
+    const mergeObservation=progressCurrent&&typeof d.pr?.merged==='boolean'
+      ? (d.pr.merged?'OBSERVED MERGED':'OBSERVED NOT MERGED'):'UNKNOWN';
+    const gates=el('gates');clear(gates);for(const [k,v] of [['GitHub checks',progressCurrent&&d.gate.observedChecksPassed?'PASS (PARTIAL)':'BLOCKED'],['Required rulesets','UNKNOWN'],['FCR founder approval','NOT GRANTED'],['Initial PR merge observation',mergeObservation],['Cloudflare production','UNKNOWN'],['Supabase / runtime','UNKNOWN']]){
       const row=mk('div','gate');row.append(mk('span','',k),mk('b','',v));gates.append(row)}
     el('next').textContent=d.nextReversibleFix;const bs=el('blockers');clear(bs);for(const b of d.blockers)bs.append(mk('li','',b));
     el('source').textContent=d.evidenceStatus==='partial_current'?'PARTIAL':'STALE';

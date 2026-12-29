@@ -1,11 +1,12 @@
 // Read-only exact-attempt classification. Never authorizes execution or a retry.
+import {createHash} from "node:crypto";
 const REPOSITORY="jussray/founder-control-room";
 const scheduledWorkflows=new Set(["Se'kret Bip Adapter Freshness","Portfolio Project Adapter Freshness","Juss & Co portfolio evidence sync","Portfolio Actions and Stale Evidence Audit","PR Hygiene","Main Release Provenance"]);
 const mainPushWorkflows=new Set(["CI","Playwright E2E","Verification Core","Documentation Truth","PR Continuity","Control Room Test Ledger","Repo Reality Evidence","Founder Repo Cycle","Sauce Guard + Source Guard","Main Release Provenance","Portfolio Design OS Contract","Agent Contract v1","Cloudflare + Local Parallel Preflight","Create/Delete Branch for Pull Request","Media Visual Grammar Contract","Work Supersession Contract","Independent Review Contract Tests (advisory)","FCR Search Console and Evidence Intelligence","AI Skills README paths"]);
 const knownOutcomes=["success","failure","cancelled","timed_out","action_required","stale","startup_failure","skipped","neutral"];
 const validSha=v=>typeof v==='string'&&/^[a-f0-9]{40}$/.test(v);
 const positive=v=>Number.isSafeInteger(v)&&v>0;
-const eligibleRun=r=>r?.head_repository?.full_name===REPOSITORY&&r.head_branch==='main'&&r.status==='completed'&&((r.event==='schedule'&&scheduledWorkflows.has(r.name))||(r.event==='push'&&mainPushWorkflows.has(r.name)))&&validSha(r.head_sha)&&positive(r.id)&&positive(r.workflow_id)&&positive(r.run_attempt)&&knownOutcomes.includes(r.conclusion);
+const eligibleRun=r=>r?.head_repository?.full_name===REPOSITORY&&r.head_branch==='main'&&r.status==='completed'&&((r.event==='schedule'&&scheduledWorkflows.has(r.name))||(r.event==='push'&&mainPushWorkflows.has(r.name))||(r.event==='workflow_dispatch'&&r.name==='FCR Worker Reconcile'))&&validSha(r.head_sha)&&positive(r.id)&&positive(r.workflow_id)&&positive(r.run_attempt)&&knownOutcomes.includes(r.conclusion);
 export function classifyCompletedAttempt(run,jobsPage){
  const receipt=(disposition,owner,counts={})=>({disposition,recommendedOwner:owner,counts,mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deploymentVerified:false});
  if(!eligibleRun(run))return receipt('unsupported-subject','Founder Control Room');
@@ -30,6 +31,14 @@ export function classifyCompletedAttempt(run,jobsPage){
 // A recommendation is not approval. Only known source-check failures can enter the existing bounded proposal lane.
 export function deriveRepairHandoff(run,jobsPage,classification){
  const hold=reason=>({state:'HOLD',reason,proposalEligible:false,failedChecks:[],mutationAuthorized:false,retryAuthorized:false,mergeAuthorized:false,deployAuthorized:false});
+ // A manual production recovery failure is observation-only. Never dispatch
+ // the recovery workflow or feed operational credentials to a model repair.
+ if(eligibleRun(run)&&run.event==='workflow_dispatch'&&run.name==='FCR Worker Reconcile'){
+  const observed=classifyCompletedAttempt(run,jobsPage);
+  if(run.conclusion==='success'||observed.disposition!==classification?.disposition||observed.disposition==='evidence-missing')return hold('unbound_worker_reconcile_evidence');
+  const fingerprint='sha256:'+createHash('sha256').update(JSON.stringify([REPOSITORY,run.head_sha,run.id,run.run_attempt,run.workflow_id])).digest('hex');
+  return {...hold('protected_worker_reconcile_review'),route:'FCR Worker Reconcile',fingerprint};
+ }
  if(classification?.disposition!=='executed-failure-review'||run?.name!=='CI'||run.event!=='push'||run.conclusion!=='failure'||run.run_attempt!==1)return hold('non_proposal_classification');
  const observed=classifyCompletedAttempt(run,jobsPage);
  if(observed.disposition!==classification.disposition)return hold('classification_mismatch');

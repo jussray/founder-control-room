@@ -124,3 +124,20 @@ describe('canonical Worker reconcile credential preflight contract', () => {
     expect(authority).not.toContain("entry.get('value')");
   });
 });
+
+describe('protected Worker reconcile preserves exact provider-active witness', () => {
+  it('tags the explicitly approved deployment and verifies active 100% provider version before runtime proof', () => {
+    const deploy = workflow.indexOf('command: deploy --config wrangler.worker.toml');
+    const readback = workflow.indexOf('- name: Read back active Worker version tag (fail closed)');
+    const runtime = workflow.indexOf('  runtime-proof:');
+    expect(workflow).toContain('command: deploy --config wrangler.worker.toml --var GIT_SHA:${{ inputs.expected_head_sha }} --tag ${{ inputs.expected_head_sha }} --message fcr-reconcile-run-${{ github.run_id }}.${{ github.run_attempt }}');
+    expect(readback).toBeGreaterThan(deploy);
+    expect(runtime).toBeGreaterThan(readback);
+    const step = workflow.slice(readback, runtime);
+    expect(step).toContain('node scripts/worker-deployment-version-tag.mjs active-version');
+    expect(step).toContain('node scripts/worker-deployment-version-tag.mjs verify');
+    expect(step).toContain('EXPECTED_HEAD_SHA: ${{ inputs.expected_head_sha }}');
+    expect(step).not.toMatch(/continue-on-error|secret (put|bulk|delete)|versions (upload|deploy)/);
+    expect(workflow).toContain('needs: worker-deploy');
+  });
+});
