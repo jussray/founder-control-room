@@ -66,7 +66,7 @@
       "visibility": "public"
     },
     {
-      "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine. Latest owner-approved proposed FCR Pro price is $15/month plus applicable tax, not an activated offer. Company paid first-month plan remains included. FCR Pro review terms document $1 first month then $15/month plus applicable tax; proposed terms are not final, purchase-ready or proof of payment. Prior FCR Operator introductory and team suggestions remain historical only. Exact live price, entitlement and founder release gates still required.",
+      "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine. Latest owner-approved proposed FCR Pro price is $15/month plus applicable tax, not an activated offer. No $1 first-month offer in the current launch scope. Prior introductory and operator/team suggestions remain historical only. Exact live price, entitlement and founder release gates still required.",
       "name": "Founder Control Room",
       "pricing": [
         {
@@ -124,61 +124,32 @@
       "visibility": "public"
     },
     {
-      "gate": "Founder-approved PromptOS paid first month plan is $1 once per first-time eligible account and customer/product, then the selected monthly tier at the disclosed price and date only with verified renewal consent. Verify product-specific account, entitlement, checkout, cancellation, tax and webhook evidence before release; Business eligibility requires supported features. Enterprise is contact-only. Live checkout is not authorized by this source.",
+      "gate": "Founder picks renewal $9/$14/$19 (lane recommends $14) and rules the direct-Stripe paywall question. No renewal price may publish before that pick.",
       "name": "PromptOS",
       "pricing": [
         {
           "amountUsd": 1,
-          "offer": "PromptOS, first paid month (founder-approved plan; not live checkout)",
+          "offer": "PromptOS, first month",
           "period": "first-month",
           "tag": "EXISTING-CANON"
         },
         {
           "amountUsd": null,
-          "offer": "Historical PromptOS renewal options (superseded by founder-approved plan)",
+          "offer": "PromptOS monthly plan",
           "optionsUsd": [
             9,
             14,
             19
           ],
           "period": "month",
-          "tag": "UNDECIDED",
-          "historicalOnly": true
+          "tag": "UNDECIDED"
         }
       ],
       "repository": "jussray/promptos",
       "sellableInApp": false,
       "slug": "promptos",
       "status": "in-development",
-      "visibility": "public",
-      "plannedIntroductoryOffer": {
-        "status": "founder-approved-plan",
-        "firstInvoiceUsd": 1,
-        "term": "one-monthly-billing-period",
-        "firstTimeAccountOnly": true,
-        "oneTimePerCustomerPerProduct": true,
-        "renewalConsentRequired": true,
-        "renewalPriceAndDateDisclosureRequired": true,
-        "cancellationBeforeRenewalRequired": true,
-        "applicableTaxAtCheckout": true,
-        "renewalTiers": [
-          {
-            "name": "Everyday",
-            "amountUsd": 6.99
-          },
-          {
-            "name": "Pro",
-            "amountUsd": 12.99
-          },
-          {
-            "name": "Business",
-            "amountUsd": 29.99,
-            "eligibility": "eligible-feature-supported-account-only"
-          }
-        ],
-        "enterprise": "contact-for-custom-plan",
-        "liveCheckoutEnabled": false
-      }
+      "visibility": "public"
     },
     {
       "gate": "Begins with a book. No duplicate billing; durable jobs + paid-path witness before charging.",
@@ -487,18 +458,12 @@
   "activationHold": true,
   "view": {
     "founder": "full feed incl. gates and suggested/unapproved labels",
-    "public": "Only visibility=public projects; the pricing array contains only approved manual service quotes. Eligible founder-approved PromptOS paid first-month terms may appear separately as planned, never as a live price, free trial, sandbox price publication, checkout, gate, internal status, or activation claim.",
+    "public": "Only visibility=public projects; publish only the approved manual service quotes. No app subscriptions, first-month trials, sandbox prices, gates, internal status, or activation claims.",
     "separation": "Founder view never reaches public users; FCR activation remains HOLD and no production deploy is authorized by this feed."
   },
   "pricingPolicy": {
-    "introductoryOffers": "founder-approved-paid-first-month-planned",
-    "effectiveDate": "2026-12-29",
-    "publicOfferScope": "Existing canonical manual service quotes only in public pricing. Founder-approved eligible PromptOS first paid month and renewal terms may be described separately as planned, not live. Other product-specific offer eligibility and amounts require proof and approval; no blanket application or checkout authority.",
-    "liveCheckoutEnabled": false,
-    "previousPolicy": {
-      "introductoryOffers": "public-disabled",
-      "effectiveDate": "2026-12-23",
-      "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims. Historical introductory offers remain recorded for continuity only; no current public launch authority."
-    }
+    "introductoryOffers": "public-disabled",
+    "effectiveDate": "2026-12-23",
+    "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims. Historical introductory offers remain recorded for continuity only; no current public launch authority."
   }
 }

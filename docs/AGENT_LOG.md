@@ -140,3 +140,10 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Clarify source policy as planned-only, not live checkout authority, subject to founder permission for public disclosure and activation. Existing pricing feed, terms, checkout implementation and flags unchanged.
 - Regression: unchanged document with new assertion 0/1; expanded focused suite candidate 47/47, zero skips. Hosted exact head pending. Carry forward only exact evidence; review and protected CI still required.
 - Rollback: reviewed revert of this docs/test candidate; no production mutation.
+
+### 2026-12-29 — #1455 superseding founder pricing instruction (candidate)
+
+- Founder explicitly prohibits $1 trials and introductory offers; preserve existing manual $49/$149/$399 quotes, checkout hold, historical pricing and all prior evidence. This supersedes the preceding entries for current launch scope.
+- Restore exact current-main pricing config, public projection and payment policy test; restore main projection tests and add no-intro regression. Align documentation with the current launch restriction. No new prices, billing, public asset deployment or production changes.
+- Isolated local Node 22.16.0 proof using byte-verified previous and restored TypeScript source blobs: previous 2/4 passing, restored 4/4 passing, zero skips. Actual feed comparison independently confirms public-disabled policy, no planned offer, three unchanged quotes and all app checkout disabled. Full repository Vitest and hosted exact-head CI not yet verified; local checkout blocked by DNS resolution.
+- Rollback: preserve draft and history; if necessary revert this candidate commit on the draft branch through normal review. Do not merge, deploy or activate checkout without separate authorization.
