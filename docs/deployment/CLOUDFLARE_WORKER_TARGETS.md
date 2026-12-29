@@ -443,3 +443,7 @@ The December 20, 2026 read-only Cloudflare binding-name/type observation found `
 ### Protect Me source registration
 
 A new signed security event ingress may be mounted by the authorized FCR Worker only after exact target deploy and independent Cloudflare readback. Adding a route, optional binding or attack-policy JSON is not a deployed endpoint, protection verification or founder approval.
+
+## December 28, 2026 — membership terms Pages source target
+
+The terms document in PR #1448 is a Pages asset candidate, not a new API Worker or a new deployment target. The existing target, routing and service-binding authority remain unchanged; source tests are not proof of current Cloudflare configuration or public access. Verify the exact approved Pages commit and route independently after the protected release. This review-only document does not authorize paid membership, customer consent, legal clearance, checkout activation or provider changes.

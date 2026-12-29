@@ -25,6 +25,7 @@ const requiredAssets = [
   'crawlers.json',
   'site-identity.json',
   'work.html',
+  'terms.html',
   '.well-known/security.txt',
   '.well-known/sekret-bip-control-room.json',
   'control-room/index.html',
