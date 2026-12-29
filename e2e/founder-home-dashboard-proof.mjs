@@ -341,7 +341,14 @@ console.log('\n[1] Home summary uses current data and drills into visible Contro
       'dashboard results preserve the exact connected composer node');
     assert(await chat.isVisible(),'composer remains visible after dashboard data arrives');
     assert((await chat.locator('[data-founder-chat-input]').inputValue())==='Keep this unsent draft while the dashboard loads','dashboard hydration cannot erase an unsent founder turn');
-    await page.locator('.founder-home [data-operations-refresh]').click();
+    // Provider evidence must arrive on Home without an evidence-link click or manual refresh.
+    await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
+    const operationsRefresh=page.locator('.founder-home [data-operations-refresh]');
+    await operationsRefresh.waitFor({state:'visible'});
+    await page.waitForFunction(()=>!document.querySelector('[data-operations-refresh]')?.disabled);
+    const nextRead=page.waitForResponse(response=>new URL(response.url()).pathname==='/dashboard/operations'&&response.request().method()==='GET');
+    await operationsRefresh.click();
+    await nextRead;
     await page.locator('.founder-home [data-operations-results] [data-truth=observed]').waitFor({state:'visible'});
     assert((await page.locator('[data-operations-results]').innerText()).includes('"openCount": 4'),'Operations renders returned provider data');
     assert((await page.locator('[data-operations-status]').innerText()).includes('Integration incomplete'),'Partial and missing providers block completeness');
