@@ -383,13 +383,14 @@ function mountPortfolioProgress(mount) {
 
 function mountOperationsDashboard(mount) {
   const template = document.createElement('template');
-  template.innerHTML = '<section class="panel" aria-labelledby="operations-heading"><div class="panel-head"><h2 id="operations-heading">Operations</h2><button type="button" data-operations-refresh>Refresh provider data</button></div><p role="status" data-operations-status>Not read. Refresh to request current provider evidence.</p><div data-operations-results></div></section>';
+  template.innerHTML = '<section class="panel" aria-labelledby="operations-heading"><div class="panel-head"><h2 id="operations-heading">Operations</h2><button type="button" data-operations-refresh>Refresh provider data</button></div><p role="status" data-operations-status>Reading authorized provider evidence on opening…</p><div data-operations-results></div></section>';
   const panel = template.content.firstElementChild;
   const button = panel.querySelector('[data-operations-refresh]');
   const status = panel.querySelector('[data-operations-status]');
   const results = panel.querySelector('[data-operations-results]');
   const labels = { linear:'Linear', vercel:'Vercel', cloudflare:'Cloudflare', runtimeErrors:'Invocation error metrics', errorLogs:'Error telemetry', github:'GitHub', stripe:'Stripe', growth:'Website growth (GA4)', youtube:'YouTube analytics', facebook:'Facebook Page media views', calendar:'Calendar availability', meetings:'Scheduled work meetings', granola:'Granola' };
-  button.addEventListener('click', async () => {
+  async function readOperations() {
+    if (button.disabled || !panel.isConnected) return;
     button.disabled = true;
     results.replaceChildren();
     status.textContent = 'Reading configured providers…';
@@ -428,12 +429,14 @@ function mountOperationsDashboard(mount) {
         results.append(note);
       }
     } catch {
-      status.textContent = 'Provider dashboard unavailable. No live data verified.';
+      if (panel.isConnected) status.textContent = 'Provider dashboard unavailable. No live data verified.';
     } finally {
       button.disabled = false;
     }
-  });
+  }
+  button.addEventListener('click', readOperations);
   mount.append(panel);
+  void readOperations();
 }
 
 function mountPrivateMessages(home) {
