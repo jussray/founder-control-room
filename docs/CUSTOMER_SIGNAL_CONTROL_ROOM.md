@@ -41,3 +41,11 @@ WIP/budget law; each emitter is counts/themes only.
 Support Command + Ray Command show aggregate cards (trends, themes, help
 queue counts, stagnation pings) from this feed on refresh. Counts/themes
 only — customer stuff stays theirs.
+
+## Entitlement law (Ray, 2026-12-30)
+No unpaid use of any piece: aggregation and suggestions check a paid
+entitlement before capability access and fail closed (unpaid/missing =
+empty result, no partial output). Free tier = $1-intro entitled state via
+proper channels only; unpaid/no-intro denied. Entitlement state is
+checked, never charged — no payment activation here. Internal mechanics/sauce are never
+exposed in events, cards, or suggestions.

@@ -37,6 +37,9 @@ export const SIGNAL_POLICY = Object.freeze({
   minThemeCount: 3,
   piiAllowed: false,
   autoActOnCustomer: false,
+  // Ray Dec 30: no unpaid use of any piece. Capability access is
+  // entitlement-gated before aggregation/suggestion, fail-closed.
+  entitlementRequired: true,
 });
 
 const SLUG = /^[a-z0-9][a-z0-9-]{0,63}$/;
@@ -105,8 +108,20 @@ export interface AggregateCard {
   funnelDrops: number;
 }
 
-/** Aggregate validated events into founder cards: counts/themes only. */
-export function aggregateSignals(events: CustomerSignal[]): AggregateCard[] {
+/** Entitlement gate (Ray Dec 30): paid entitlement required before any
+ *  control-room capability is used. Missing/unpaid/unknown = denied. */
+export interface Entitlement { paid?: boolean; introEntitled?: boolean; plan?: string }
+/** Free tier = $1-intro entitled state via proper channels only (Ray Dec 30).
+ *  Paid or $1-intro entitled passes; unpaid/no-intro is denied fail-closed.
+ *  This checks entitlement state only — it never activates payment. */
+export function hasEntitlement(e: Entitlement | null | undefined): boolean {
+  return e?.paid === true || e?.introEntitled === true;
+}
+
+/** Aggregate validated events into founder cards: counts/themes only.
+ *  Unpaid callers get nothing — gate runs before any capability access. */
+export function aggregateSignals(events: CustomerSignal[], entitlement?: Entitlement | null): AggregateCard[] {
+  if (!hasEntitlement(entitlement)) return [];
   const byProduct = new Map<string, AggregateCard & { themeCounts: Map<string, number> }>();
   for (const e of events) {
     let card = byProduct.get(e.product);
@@ -139,7 +154,8 @@ export interface BuilderSuggestion {
   requiresFounderTap: true;
 }
 
-export function suggestFromCards(cards: AggregateCard[]): BuilderSuggestion[] {
+export function suggestFromCards(cards: AggregateCard[], entitlement?: Entitlement | null): BuilderSuggestion[] {
+  if (!hasEntitlement(entitlement)) return [];
   const out: BuilderSuggestion[] = [];
   for (const c of cards) {
     if (c.helpQueue > 0) out.push({ product: c.product, action: `Answer the ${c.product} help queue (${c.helpQueue} waiting)`, why: 'people first — a waiting customer is the money move', rank: 100 + c.helpQueue, requiresFounderTap: true });
