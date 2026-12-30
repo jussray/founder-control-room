@@ -121,7 +121,7 @@ function logPublishFailure(failure) {
       console.error('SCHEDULED_FAILURE_RECEIPT_STAGE_INGRESS_RESPONSE');
       switch (failure.httpStatus) {
         case 400: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_400'); break;
-        case 401: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_401'); break;
+        case 401: console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_401'); console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_OIDC_REJECTED_CHECK_DEPLOYED_WORKER_VERSION'); break;
         case 403:
           console.error('SCHEDULED_FAILURE_RECEIPT_INGRESS_HTTP_403');
           switch (failure.forbiddenObservation) {

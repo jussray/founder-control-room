@@ -3,11 +3,11 @@ export interface NamedScheduledTaskResult {
   result: PromiseSettledResult<unknown>;
 }
 
-type FailureStage = 'discovery' | 'search_tool_unavailable' | 'search' | 'persistence' | 'notification' | 'runtime_identity' | 'project_registration' | 'unknown';
+type FailureStage = 'github_app_key_absent' | 'discovery' | 'search_tool_unavailable' | 'search' | 'persistence' | 'notification' | 'runtime_identity' | 'project_registration' | 'unknown';
 type RuntimeSignalFailureReason = 'runtime_sha_unavailable' | 'project_unavailable';
 interface ScheduledFailure {
   task: string;
-  state: 'rejected' | 'reported_failed';
+  state: 'rejected' | 'reported_failed' | 'sentinel_config_blocked';
   stage: FailureStage;
   reason?: RuntimeSignalFailureReason;
 }
@@ -21,6 +21,24 @@ const TASK_NAMES = new Set([
   'monday-portfolio-orientation', 'cloudflare-runtime-signal', 'ai-provider-change-watch',
   'github-inbox-watch', 'founder-notification-delivery', 'firecrawl-monitor',
 ]);
+
+// Known founder-gated configuration absence (GitHub App private key not yet
+// installed on the Worker) is a sentinel, not a per-minute invocation throw:
+// the receipt below stays error-visible for alerting, but a cron tick whose
+// only failures are this named config block does not throw. Every other
+// failure keeps the red invocation. Exact providerFactory messages only;
+// raw reasons never enter the receipt.
+const GITHUB_APP_KEY_ABSENT_MESSAGES = [
+  'GitHub App authentication is incomplete; set both GITHUB_APP_ID and GITHUB_PRIVATE_KEY or neither',
+  'GitHub authentication is not configured; set GITHUB_APP_ID and GITHUB_PRIVATE_KEY or a local GITHUB_TOKEN fallback',
+  'GITHUB_APP_ID and GITHUB_PRIVATE_KEY must be configured together',
+] as const;
+
+function isGitHubAppKeyAbsent(value: unknown): boolean {
+  const message = value instanceof Error ? value.message : value;
+  return typeof message === 'string'
+    && (GITHUB_APP_KEY_ABSENT_MESSAGES as readonly string[]).includes(message);
+}
 
 function classifyStage(value: unknown): FailureStage {
   if (typeof value !== 'string') return 'unknown';
@@ -63,6 +81,10 @@ export function assertScheduledTaskResults(
     const name = TASK_NAMES.has(task.name) ? task.name : 'unknown';
     if (task.result.status === 'rejected') {
       const reason: unknown = task.result.reason;
+      if (isGitHubAppKeyAbsent(reason)) {
+        failures.push({ task: name, state: 'sentinel_config_blocked', stage: 'github_app_key_absent' });
+        continue;
+      }
       failures.push({ task: name, state: 'rejected', stage: classifyStage(reason instanceof Error ? reason.message : reason) });
       continue;
     }
@@ -71,7 +93,8 @@ export function assertScheduledTaskResults(
   }
   if (failures.length === 0) return;
   report({ event: 'scheduled-task-failures', failures });
-  const first = failures[0];
+  const first = failures.find(failure => failure.state !== 'sentinel_config_blocked');
+  if (!first) return; // sentinel-only tick: error-visible above, no throw
   // Keep the invocation red. Never propagate raw provider errors or warning payloads.
   throw new Error(`scheduled_task_${first.state}:${first.task}`);
 }

@@ -93,3 +93,23 @@ describe('runtime signal failure diagnostics', () => {
     expect(JSON.stringify(report.mock.calls)).not.toContain('private-provider-payload');
   });
 });
+
+describe('github app key absent sentinel', () => {
+  it('reports the named config block without throwing', () => {
+    const report = vi.fn();
+    expect(() => assertScheduledTaskResults([
+      { name: 'reconciler', result: { status: 'rejected', reason: new Error('GitHub App authentication is incomplete; set both GITHUB_APP_ID and GITHUB_PRIVATE_KEY or neither') } },
+    ], report)).not.toThrow();
+    expect(report).toHaveBeenCalledExactlyOnceWith({ event: 'scheduled-task-failures', failures: [
+      { task: 'reconciler', state: 'sentinel_config_blocked', stage: 'github_app_key_absent' },
+    ] });
+  });
+  it('still throws when any other failure rides along', () => {
+    const report = vi.fn();
+    expect(() => assertScheduledTaskResults([
+      { name: 'reconciler', result: { status: 'rejected', reason: new Error('GITHUB_APP_ID and GITHUB_PRIVATE_KEY must be configured together') } },
+      { name: 'external-use', result: { status: 'rejected', reason: new Error('boom') } },
+    ], report)).toThrow('scheduled_task_rejected:external-use');
+    expect(report.mock.calls[0]?.[0].failures).toHaveLength(2);
+  });
+});
