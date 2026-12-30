@@ -36,6 +36,7 @@ function installation(appId: number, id = 321) {
       id,
       app_id: appId,
       repository_selection: "selected",
+      suspended_at: null as string | null,
       permissions: { checks: "write", contents: "read" },
       account: { login: "jussray", type: "User" },
     },
@@ -129,6 +130,7 @@ describe("GitHub App authentication", () => {
       appId: "900001",
       installationId: "321",
       repositorySelection: "selected",
+      suspendedAt: null,
       permissions: { checks: "write", contents: "read" },
       accountLogin: "jussray",
       accountType: "User",
@@ -170,6 +172,114 @@ describe("GitHub App authentication", () => {
 
     expect(mockGetRepoInstallation).toHaveBeenCalledTimes(2);
     expect(mockCreateInstallationAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  it("mints the installation token with the exact declared permission subset", async () => {
+    mockGetRepoInstallation.mockResolvedValueOnce(installation(900201, 501));
+    mockCreateInstallationAccessToken.mockResolvedValueOnce({
+      data: {
+        token: "token-read-scope",
+        expires_at: "2099-01-01T00:00:00Z",
+        permissions: { contents: "read", checks: "read" },
+      },
+    });
+    const key = generatePrivatePem();
+
+    await expect(getGitHubInstallationToken(
+      "900201",
+      key,
+      "jussray/chief-ai-machine",
+      { contents: "read", checks: "read" },
+    )).resolves.toBe("token-read-scope");
+
+    expect(mockCreateInstallationAccessToken).toHaveBeenCalledWith({
+      installation_id: 501,
+      repositories: ["chief-ai-machine"],
+      permissions: { checks: "read", contents: "read" },
+    });
+  });
+
+  it("does not reuse a cached read token when a later operation requires write scope", async () => {
+    const writeInstallation = installation(900202, 502);
+    writeInstallation.data.permissions = { checks: "write", contents: "write" };
+    mockGetRepoInstallation
+      .mockResolvedValueOnce(writeInstallation)
+      .mockResolvedValueOnce(writeInstallation);
+    mockCreateInstallationAccessToken
+      .mockResolvedValueOnce({
+        data: {
+          token: "token-read-scope",
+          expires_at: "2099-01-01T00:00:00Z",
+          permissions: { contents: "read" },
+        },
+      })
+      .mockResolvedValueOnce({
+        data: {
+          token: "token-write-scope",
+          expires_at: "2099-01-01T00:00:00Z",
+          permissions: { contents: "write" },
+        },
+      });
+    const key = generatePrivatePem();
+
+    await expect(getGitHubInstallationToken(
+      "900202",
+      key,
+      "jussray/chief-ai-machine",
+      { contents: "read" },
+    )).resolves.toBe("token-read-scope");
+    await expect(getGitHubInstallationToken(
+      "900202",
+      key,
+      "jussray/chief-ai-machine",
+      { contents: "write" },
+    )).resolves.toBe("token-write-scope");
+
+    expect(mockGetRepoInstallation).toHaveBeenCalledTimes(2);
+    expect(mockCreateInstallationAccessToken).toHaveBeenCalledTimes(2);
+    expect(mockCreateInstallationAccessToken).toHaveBeenNthCalledWith(2, {
+      installation_id: 502,
+      repositories: ["chief-ai-machine"],
+      permissions: { contents: "write" },
+    });
+  });
+
+  it("fails closed if GitHub returns a token narrower than the declared permission scope", async () => {
+    const writeInstallation = installation(900203, 503);
+    writeInstallation.data.permissions = { checks: "write", contents: "write" };
+    mockGetRepoInstallation.mockResolvedValueOnce(writeInstallation);
+    mockCreateInstallationAccessToken.mockResolvedValueOnce({
+      data: {
+        token: "token-too-narrow",
+        expires_at: "2099-01-01T00:00:00Z",
+        permissions: { contents: "read" },
+      },
+    });
+
+    await expect(getGitHubInstallationToken(
+      "900203",
+      generatePrivatePem(),
+      "jussray/chief-ai-machine",
+      { contents: "write" },
+    )).rejects.toThrow(/outside the requested permission scope/);
+  });
+
+  it("rejects unknown suspension status and never treats a suspended installation as active", async () => {
+    const key = generatePrivatePem();
+    const suspended = installation(900701, 701);
+    suspended.data.suspended_at = "2026-10-16T11:00:00Z";
+    mockGetRepoInstallation.mockResolvedValueOnce(suspended);
+    await expect(getGitHubInstallationToken(
+      "900701", key, "jussray/chief-ai-machine", { contents: "read" },
+    )).rejects.toThrow(/active installation state/);
+    expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
+
+    const unknown = installation(900702, 702);
+    delete (unknown.data as { suspended_at?: string | null }).suspended_at;
+    mockGetRepoInstallation.mockResolvedValueOnce(unknown);
+    await expect(observeGitHubRepositoryInstallation(
+      "900702", key, "jussray/chief-ai-machine",
+    )).rejects.toThrow(/valid suspension state/);
   });
 });
 
@@ -229,12 +339,14 @@ describe("GitHub App explicit permission-scoped tokens", () => {
 
   it("refuses unknown or suspended installation status before scoped minting", async () => {
     const app = "910013", key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    const unknownInstallation = installation(Number(app));
+    delete (unknownInstallation.data as { suspended_at?: string | null }).suspended_at;
     mockGetRepoInstallation
-      .mockResolvedValueOnce(installation(Number(app)))
+      .mockResolvedValueOnce(unknownInstallation)
       .mockResolvedValueOnce({ data: { ...activeInstallation(Number(app)).data, suspended_at: "2026-12-27T00:00:00Z" } });
     mockCreateInstallationAccessToken.mockResolvedValue(grant("should-not-mint", { checks: "read" }));
     for (let attempt = 0; attempt < 2; attempt++) {
-      await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).rejects.toThrow(/active installation state/);
+      await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).rejects.toThrow(/active installation state|valid suspension state/);
     }
     expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
   });

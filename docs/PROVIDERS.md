@@ -124,6 +124,11 @@ Convenience is not ownership. Providers may help operate the Control Room; they 
 
 ## Shopify child-provider observation
 
+
+### GitHub App installation versus MCP consent — #852
+
+The GitHub App installation Setup URL is an owned, post-installation handoff into FCR Plugin Center; it does not authorize a GitHub API write or MCP token exchange. The app installation is verified server-side against owner, repository and app identity, suspension state and effective permission scopes. The FCR MCP OAuth consent is separate. A read-only genealogy capability does not donate merge or deploy authority; these require current exact-candidate founder consent and provider proof.
+
 Shopify commerce is a provider boundary, not inherited founder authority. `src/providers/ShopifyReadOnlyProvider.ts` is a source-only read-only preflight bound to the exact Founder Control Room store identity: permanent Shopify domain `vercel-store-93a908b0-wcrkkq76.myshopify.com` plus branded primary domain `foundercontrolroom.org`. Another portfolio store, matching display name, app title, or developer identity cannot satisfy that boundary.
 
 Child apps are reconciled by provider-account identity, installation identity, app identity, complete scope inventory, observation freshness, and founder-approved declaration evidence. Installation alone is never approval. A reinstall under a different installation ID surfaces as `IDENTITY_DRIFT`; added or removed scopes surface as `SCOPE_DRIFT`; missing declaration surfaces as `UNDECLARED`; incomplete provider evidence is `UNKNOWN`; expired provider evidence is `STALE`. Even `CURRENT` is evidence-only and retains `authorityGranted: false`.

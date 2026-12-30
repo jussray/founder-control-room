@@ -745,6 +745,11 @@ PR #945 is reused as the focused recovery carrier and rebinds only that evidence
 
 The first October 9 successor binding to StoryEngine `6852f350304d4d6103497fd5220ac9d7a6b92765` correctly passed live-ref equality and immutable checkout, then failed closed while starting the exact peer runtime because the peer contained a duplicate workspace-guard import. StoryEngine PR #129 repaired that syntax defect and the stale authenticated chapter-route test fixtures without weakening production workspace isolation, earned terminal green across its exact-head CI, Guardrails Playwright, Control Room Test Ledger, L99 Promotion Gates, and Agent Contract v1, and merged to `main@1a4a2d9a21ec13e10784f7c13c60a56191e14899`.
 
+
+
+### Capability-aware GitHub installation reconciliation — #852
+
+The provider-observed GitHub App installation, suspended state and token permission claims are required runtime evidence. Plugin Center's installation query string is an untrusted hint; it cannot prove authority, repository membership or owner consent. This candidate retains current security and repository provider behavior while adding fail-closed capability verification, regression tests and required workflow coverage. Neither code authorship nor a successful workflow alone proves a live installation, merge, deployment, or externally executed outcome.
 The October 9 FCR PR #945 successor treated `1a4a2d9a21ec13e10784f7c13c60a56191e14899` as its StoryEngine evidence subject; that pair is historical after subsequent peer movement. The successful StoryEngine repair packet does not donate federation/browser proof to FCR: the FCR successor head must independently pass live-ref equality, immutable peer checkout, peer runtime identity, directive/receipt reconciliation, replay safety, and the complete Playwright browser witness against `1a4a2d9a21ec13e10784f7c13c60a56191e14899`. No merge, deploy, production, publication, provider-mutation, billing, or approval authority transfers with this rebind.
 
 
