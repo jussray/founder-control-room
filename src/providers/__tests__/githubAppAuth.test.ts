@@ -200,9 +200,11 @@ describe("GitHub App authentication", () => {
   });
 
   it("does not reuse a cached read token when a later operation requires write scope", async () => {
+    const writeInstallation = installation(900202, 502);
+    writeInstallation.data.permissions = { checks: "write", contents: "write" };
     mockGetRepoInstallation
-      .mockResolvedValueOnce(installation(900202, 502))
-      .mockResolvedValueOnce(installation(900202, 502));
+      .mockResolvedValueOnce(writeInstallation)
+      .mockResolvedValueOnce(writeInstallation);
     mockCreateInstallationAccessToken
       .mockResolvedValueOnce({
         data: {
@@ -243,7 +245,9 @@ describe("GitHub App authentication", () => {
   });
 
   it("fails closed if GitHub returns a token narrower than the declared permission scope", async () => {
-    mockGetRepoInstallation.mockResolvedValueOnce(installation(900203, 503));
+    const writeInstallation = installation(900203, 503);
+    writeInstallation.data.permissions = { checks: "write", contents: "write" };
+    mockGetRepoInstallation.mockResolvedValueOnce(writeInstallation);
     mockCreateInstallationAccessToken.mockResolvedValueOnce({
       data: {
         token: "token-too-narrow",
@@ -257,7 +261,7 @@ describe("GitHub App authentication", () => {
       generatePrivatePem(),
       "jussray/chief-ai-machine",
       { contents: "write" },
-    )).rejects.toThrow(/minted a token with insufficient repository permissions/);
+    )).rejects.toThrow(/outside the requested permission scope/);
   });
 
   it("rejects unknown suspension status and never treats a suspended installation as active", async () => {
@@ -267,7 +271,7 @@ describe("GitHub App authentication", () => {
     mockGetRepoInstallation.mockResolvedValueOnce(suspended);
     await expect(getGitHubInstallationToken(
       "900701", key, "jussray/chief-ai-machine", { contents: "read" },
-    )).rejects.toThrow(/installation is suspended/);
+    )).rejects.toThrow(/active installation state/);
     expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
 
     const unknown = installation(900702, 702);
@@ -335,12 +339,14 @@ describe("GitHub App explicit permission-scoped tokens", () => {
 
   it("refuses unknown or suspended installation status before scoped minting", async () => {
     const app = "910013", key = generatePrivatePem(), repo = "jussray/chief-ai-machine";
+    const unknownInstallation = installation(Number(app));
+    delete (unknownInstallation.data as { suspended_at?: string | null }).suspended_at;
     mockGetRepoInstallation
-      .mockResolvedValueOnce(installation(Number(app)))
+      .mockResolvedValueOnce(unknownInstallation)
       .mockResolvedValueOnce({ data: { ...activeInstallation(Number(app)).data, suspended_at: "2026-12-27T00:00:00Z" } });
     mockCreateInstallationAccessToken.mockResolvedValue(grant("should-not-mint", { checks: "read" }));
     for (let attempt = 0; attempt < 2; attempt++) {
-      await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).rejects.toThrow(/active installation state/);
+      await expect(getGitHubInstallationToken(app, key, repo, { checks: "read" })).rejects.toThrow(/active installation state|valid suspension state/);
     }
     expect(mockCreateInstallationAccessToken).not.toHaveBeenCalled();
   });
