@@ -147,3 +147,9 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Restore exact current-main pricing config, public projection and payment policy test; restore main projection tests and add no-intro regression. Align documentation with the current launch restriction. No new prices, billing, public asset deployment or production changes.
 - Isolated local Node 22.16.0 proof using byte-verified previous and restored TypeScript source blobs: previous 2/4 passing, restored 4/4 passing, zero skips. Actual feed comparison independently confirms public-disabled policy, no planned offer, three unchanged quotes and all app checkout disabled. Full repository Vitest and hosted exact-head CI not yet verified; local checkout blocked by DNS resolution.
 - Rollback: preserve draft and history; if necessary revert this candidate commit on the draft branch through normal review. Do not merge, deploy or activate checkout without separate authorization.
+
+### 2026-12-29 — $1 trial STANDS (founder ruling, supersedes no-$1 candidate entry)
+
+- Founder ruled 2026-12-29: the approved $1 first-month trial terms STAND. The preceding "#1455 superseding founder pricing instruction" entry claiming a prohibition on $1 trials is superseded and must not be enacted; it is preserved above as history only.
+- Alignment on this branch: feed gate and public-offer scope now state approved $1 terms stand as planned, product-specific terms; `public-disabled` remains the public-projection disclosure state (not public, not live checkout) and is explicitly not a retirement. Regression renamed to assert planned $1 terms stay out of the public projection without being retired; manual $49/$149/$399 quotes unchanged.
+- No prices created, no billing/checkout activation, no switch flip, no deployment. Live checkout remains a separate founder-approved gate. Rollback: reviewed revert of this alignment commit; preserve all history.

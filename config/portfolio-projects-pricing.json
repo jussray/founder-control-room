@@ -66,7 +66,7 @@
       "visibility": "public"
     },
     {
-      "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine. Latest owner-approved proposed FCR Pro price is $15/month plus applicable tax, not an activated offer. No $1 first-month offer in the current launch scope. Prior introductory and operator/team suggestions remain historical only. Exact live price, entitlement and founder release gates still required.",
+      "gate": "Activation HOLD: deploy gates, provenance ruling, founder/public view separation witnessed. Standalone product; never presented as the company or as containing StoryEngine. Latest owner-approved proposed FCR Pro price is $15/month plus applicable tax, not an activated offer. Approved $1 first-month terms stand where product-specific approval exists (founder ruling 2026-12-29); they are planned terms, not a live FCR checkout or activated offer. Prior introductory and operator/team suggestions remain historical only. Exact live price, entitlement and founder release gates still required.",
       "name": "Founder Control Room",
       "pricing": [
         {
@@ -464,6 +464,6 @@
   "pricingPolicy": {
     "introductoryOffers": "public-disabled",
     "effectiveDate": "2026-12-23",
-    "publicOfferScope": "Existing canonical manual service quotes only; no app subscriptions, first-month trials, sandbox offers, or activation claims. Historical introductory offers remain recorded for continuity only; no current public launch authority."
+    "publicOfferScope": "Existing canonical manual service quotes only in the public projection; approved $1 first-month terms stand as planned, product-specific terms (founder ruling 2026-12-29) and are not retired by public-disabled disclosure. No live app subscription checkout, sandbox offer, or activation claim is authorized by this feed; exact live price, entitlement and founder release gates still required."
   }
 }

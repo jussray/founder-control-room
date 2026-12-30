@@ -121,7 +121,8 @@ describe('latest owner pricing proposals remain separate from activation', () =>
       expect(fcr.pricing.find(p => p.amountUsd === amount)?.offer).toContain('Historical');
     }
     expect(fcr.pricing.find(p => p.period === 'first-month' && p.amountUsd === 1)?.offer).toContain('Historical');
-    expect(fcr.gate).toContain('No $1 first-month offer in the current launch scope');
+    expect(fcr.gate).toContain('Approved $1 first-month terms stand');
+    expect(fcr.gate).toContain('not a live FCR checkout');
     expect(fcr.sellableInApp).toBe(false);
     expect(fcr.status).toBe('activation-hold');
     expect(feed.pricingPolicy.introductoryOffers).toBe('public-disabled');
@@ -145,9 +146,11 @@ describe('latest owner pricing proposals remain separate from activation', () =>
   });
 });
 
-// Latest founder instruction: no introductory offers in the launch scope.
-describe('no introductory offer launch policy', () => {
-  it('does not expose a stale planned introductory offer even if supplied in the feed', async () => {
+// Founder ruling 2026-12-29: the approved $1 first-month terms STAND.
+// public-disabled is a disclosure state (not public, not live checkout),
+// never a retirement of the approved planned terms.
+describe('approved $1 first-month terms stand, planned not live', () => {
+  it('keeps planned $1 terms out of the public projection without retiring them', async () => {
     const feed = await readFeed();
     const prompt = feed.projects.find(p => p.slug === 'promptos')!;
     Object.assign(prompt, { plannedIntroductoryOffer: {"status":"founder-approved-plan","firstInvoiceUsd":1,"term":"one-monthly-billing-period","firstTimeAccountOnly":true,"oneTimePerCustomerPerProduct":true,"renewalConsentRequired":true,"renewalPriceAndDateDisclosureRequired":true,"cancellationBeforeRenewalRequired":true,"applicableTaxAtCheckout":true,"renewalTiers":[{"name":"Everyday","amountUsd":6.99},{"name":"Pro","amountUsd":12.99},{"name":"Business","amountUsd":29.99,"eligibility":"eligible-feature-supported-account-only"}],"enterprise":"contact-for-custom-plan","liveCheckoutEnabled":false} });
@@ -156,5 +159,8 @@ describe('no introductory offer launch policy', () => {
     expect(publicRows.flatMap(p => p.pricing).map(p => p.amountUsd)).toEqual([49, 149, 399]);
     Object.assign(feed.pricingPolicy, { introductoryOffers: 'founder-approved-paid-first-month-planned', liveCheckoutEnabled: false });
     expect(projectPublicPortfolioPricing(feed).every(p => !('plannedIntroductoryOffer' in p))).toBe(true);
+    const fresh = await readFeed();
+    expect(fresh.pricingPolicy.introductoryOffers).toBe('public-disabled');
+    expect((fresh.pricingPolicy as { publicOfferScope?: string }).publicOfferScope).toContain('approved $1 first-month terms stand');
   });
 });
