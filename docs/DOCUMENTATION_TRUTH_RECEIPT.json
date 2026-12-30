@@ -3320,6 +3320,84 @@
       "claims": [
         "`src/http/routes/pluginCenter.ts` must validate a verified current founder identity and server-observed installation data before showing a GitHub App post-installation connection result; browser query parameters are never proof of installation."
       ]
+    },
+    {
+      "path": "docs/GITHUB_APP_AUTHORITY.md",
+      "claims": [
+        "`docs/GITHUB_APP_AUTHORITY.md` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "docs/PROVIDERS.md",
+      "claims": [
+        "`docs/PROVIDERS.md` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "docs/TRUTH_DECAY_AUDIT.md",
+      "claims": [
+        "`docs/TRUTH_DECAY_AUDIT.md` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "e2e/github-app-installation-handoff-proof.mjs",
+      "claims": [
+        "`e2e/github-app-installation-handoff-proof.mjs` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "public/control-room/plugin-center.html",
+      "claims": [
+        "`public/control-room/plugin-center.html` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/http/routes/__tests__/pluginCenter.githubInstallation.integration.test.ts",
+      "claims": [
+        "`src/http/routes/__tests__/pluginCenter.githubInstallation.integration.test.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/GitHubGenealogyProvider.ts",
+      "claims": [
+        "`src/providers/GitHubGenealogyProvider.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProviderFactory.test.ts",
+      "claims": [
+        "`src/providers/RepositoryProviderFactory.test.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/__tests__/githubAppAuth.test.ts",
+      "claims": [
+        "`src/providers/__tests__/githubAppAuth.test.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/__tests__/githubAppAuth.tokenFormat.test.ts",
+      "claims": [
+        "`src/providers/__tests__/githubAppAuth.tokenFormat.test.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/__tests__/githubAppCapabilities.test.ts",
+      "claims": [
+        "`src/providers/__tests__/githubAppCapabilities.test.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/__tests__/trustedGithubGovernanceObserver.test.ts",
+      "claims": [
+        "`src/providers/__tests__/trustedGithubGovernanceObserver.test.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/providers/trustedGithubGovernanceObserver.ts",
+      "claims": [
+        "`src/providers/trustedGithubGovernanceObserver.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
     }
   ]
 }
