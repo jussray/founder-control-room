@@ -13,21 +13,23 @@ describe('signalIngestion', () => {
     expect(r.accepted).toBe(0);
   });
   it('accepts aggregate, returns card + founder-tap suggestion', () => {
-    const r = ingestSignals([ev(), ev({ type: 'stagnation_signal', theme: 'no-progress', count: 1 })], { armed: true });
+    const r = ingestSignals([ev(), ev({ type: 'stagnation_signal', theme: 'no-progress', count: 1 })], { armed: true, entitlement: { kind: 'founder' } });
     expect(r.state).toBe('accepted');
     expect(r.cards[0].helpQueue).toBe(2);
     expect(r.cards[0].stagnationPings).toBe(1);
     expect(r.suggestions[0].requiresFounderTap).toBe(true);
   });
   it('PII/content events reject, valid siblings still aggregate', () => {
-    const r = ingestSignals([ev(), ev({ email: 'a@b.c' }), ev({ message: 'hi' })], { armed: true });
+    const r = ingestSignals([ev(), ev({ email: 'a@b.c' }), ev({ message: 'hi' })], { armed: true, entitlement: { kind: 'founder' } });
     expect(r.accepted).toBe(1);
     expect(r.rejected).toBe(2);
     expect(JSON.stringify(r)).not.toContain('a@b.c');
   });
   it('oversize/empty batch rejected; space feed is counts only', () => {
-    expect(ingestSignals([], { armed: true }).state).toBe('rejected');
-    const feed = spaceFeed(ingestSignals(ev(), { armed: true }), '2026-12-30T06:30:00Z');
+    expect(ingestSignals([], { armed: true, entitlement: { kind: 'founder' } }).state).toBe('rejected');
+    expect(ingestSignals(ev(), { armed: true }).state).toBe('entitlement_denied');
+    expect(ingestSignals(ev(), { armed: true, entitlement: { kind: 'none' } }).accepted).toBe(0);
+    const feed = spaceFeed(ingestSignals(ev(), { armed: true, entitlement: { kind: 'founder' } }), '2026-12-30T06:30:00Z');
     expect(feed.cards[0].product).toBe('jussco-site');
   });
 });

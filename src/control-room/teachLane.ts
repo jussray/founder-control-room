@@ -5,6 +5,8 @@
 // code once this lands; NOT live-taught to strangers until a door is
 // witnessed. Publishing a lesson outward is always a founder tap.
 
+import { checkEntitlement, type Entitlement } from './entitlementGate.js';
+
 export const TEACH_LANE_VERSION = 'fcr/teach-lane@v1' as const;
 
 export type TeachStage = 'plan' | 'explain' | 'practice' | 'check';
@@ -31,7 +33,9 @@ const LEVELS = ['beginner', 'intermediate', 'advanced'] as const;
 
 /** Build a lesson plan. Deterministic scaffold; content generation routes
  *  to the owning lanes at run time — this never fakes taught content. */
-export function planLesson(topic: string, learnerLevel: LessonPlan['learnerLevel'] = 'beginner'): LessonPlan {
+export function planLesson(topic: string, learnerLevel: LessonPlan['learnerLevel'] = 'beginner', entitlement?: Entitlement | null, at = new Date().toISOString()): LessonPlan {
+  const gate = checkEntitlement(entitlement, at);
+  if (!gate.allowed) throw new Error(`entitlement_denied: ${gate.reason}`);
   const clean = topic.trim();
   if (!clean) throw new Error('topic required');
   if (!LEVELS.includes(learnerLevel)) throw new Error(`unknown level: ${learnerLevel}`);

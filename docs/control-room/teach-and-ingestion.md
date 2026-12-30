@@ -20,3 +20,8 @@ wired 4, exists 7, missing 1 teach; customer-signal ingestion staged).
 
 Updated counts once merged: live 1, wired 4, exists 8, missing 0.
 Live teach/ingestion claims wait for deploy + witnessed signal.
+
+Entitlement law (Ray 2026-12-30): no unpaid use of any piece; free tier
+routes through active $1-intro entitlement only, proper channels;
+`entitlementGate.ts` fail-closed, guard tests prove unpaid denied.
+No sauce/internals in events or Space cards.
