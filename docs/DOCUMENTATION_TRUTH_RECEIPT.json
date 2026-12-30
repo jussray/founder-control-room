@@ -741,7 +741,8 @@
       "claims": [
         "src/providers/githubAppAuth.ts must recognize only bounded, transport-equivalent private-key wrappers, preserve RSA-only cryptographic parsing, reject ambiguous or malformed values without logging secret material, and never turn parsing or source tests into current provider or release proof.",
         "`src/providers/githubAppAuth.ts` must accept base64 DER and headerless private-key bodies only after Node parses their PKCS8 or PKCS1 structure, rewrap collapsed PEM before the existing RSA validation, and reject malformed transport without returning key bytes. Parser parity is local credential-shape evidence, never App issuer authentication or authorization to replace secrets.",
-        "src/providers/githubAppAuth.ts must revalidate the active installation and its declared permissions before returning a cached explicitly scoped token, so suspension or permission narrowing cannot reuse stale scoped authorization; legacy three-argument cache behavior remains unchanged. Synthetic tests prove only the local contract, not live token revocation or provider authorization."
+        "src/providers/githubAppAuth.ts must revalidate the active installation and its declared permissions before returning a cached explicitly scoped token, so suspension or permission narrowing cannot reuse stale scoped authorization; legacy three-argument cache behavior remains unchanged. Synthetic tests prove only the local contract, not live token revocation or provider authorization.",
+        "`src/providers/githubAppAuth.ts` must verify provider-observed GitHub App installation identity, suspension status and repository selection, and mint only explicitly requested scoped installation-token permissions; no caller-supplied installation ID may grant authority."
       ]
     },
     {
@@ -3300,6 +3301,24 @@
       "path": "systems/lane-guards/lane_guards.py",
       "claims": [
         "`systems/lane-guards/lane_guards.py` must retain independent same-name check results unless exact workflow-run/job identity and attempt relation are known, and serialize overlapping lane claims with an interprocess lock; a passing local test is not merge authority."
+      ]
+    },
+    {
+      "path": "src/providers/githubAppCapabilities.ts",
+      "claims": [
+        "`src/providers/githubAppCapabilities.ts` must reject missing or inadequate permission scopes and never infer repository mutation authority from an unrelated installation or permission label."
+      ]
+    },
+    {
+      "path": "src/providers/RepositoryProviderFactory.ts",
+      "claims": [
+        "`src/providers/RepositoryProviderFactory.ts` must require capability evidence and explicit read/write scopes before constructing a repository-scoped App provider, while preserving the current read-only genealogy adapter and rejecting suspended/mismatched installations."
+      ]
+    },
+    {
+      "path": "src/http/routes/pluginCenter.ts",
+      "claims": [
+        "`src/http/routes/pluginCenter.ts` must validate a verified current founder identity and server-observed installation data before showing a GitHub App post-installation connection result; browser query parameters are never proof of installation."
       ]
     }
   ]
