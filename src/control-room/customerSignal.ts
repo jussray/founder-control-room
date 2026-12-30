@@ -81,7 +81,7 @@ export const DEFAULT_THRESHOLDS: SignalThresholds = Object.freeze({
 
 /** Stagnation detector: progress facts in, signal (or null) out. Config, not blockers. */
 export function detectStagnation(
-  facts: { product: string; daysSinceProgress: number; repeatedErrors: number; abandonedFlows: number; at: string },
+  facts: { product: string; daysSinceProgress: number; repeatedErrors: number; abandonedFlows: number; at: string; basis?: CustomerSignal['basis'] },
   thresholds: SignalThresholds = DEFAULT_THRESHOLDS,
 ): CustomerSignal | null {
   const reasons: string[] = [];
@@ -92,7 +92,7 @@ export function detectStagnation(
   return validateSignal({
     v: 1, type: 'stagnation_signal', product: facts.product,
     theme: reasons.join('-'), count: Math.max(1, facts.abandonedFlows),
-    at: facts.at, basis: 'telemetry_opt_in',
+    at: facts.at, basis: facts.basis ?? 'telemetry_opt_in',
   });
 }
 
