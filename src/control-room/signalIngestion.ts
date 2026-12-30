@@ -31,7 +31,8 @@ export interface IngestResult {
  *  network, no customer-account action. Persistence/Space feed wiring is
  *  the caller's carrier; suggestions stay founder-tap. */
 export function ingestSignals(raw: unknown, opts: { armed: boolean; entitlement?: Entitlement | null; at?: string }): IngestResult {
-  const base = { version: SIGNAL_INGESTION_VERSION, cards: [], suggestions: [] } as const;
+  const base: Pick<IngestResult, 'version' | 'cards' | 'suggestions'> =
+    { version: SIGNAL_INGESTION_VERSION, cards: [], suggestions: [] };
   if (!opts.armed) {
     return { ...base, ok: false, state: 'fail_closed', accepted: 0, rejected: 0,
       honest: 'Ingestion not armed by founder config; nothing accepted, nothing stored.' };
@@ -56,11 +57,15 @@ export function ingestSignals(raw: unknown, opts: { armed: boolean; entitlement?
     return { ...base, ok: false, state: 'rejected', accepted: 0, rejected,
       honest: 'No valid aggregate events; PII/content-bearing events reject whole.' };
   }
-  const cards = aggregateSignals(valid);
+  // customerSignal re-checks entitlement in its own shape; map the
+  // already-passed gate decision ($1 intro stays intro, never paid).
+  const signalEntitlement = gate.reason === 'intro_1_active'
+    ? { introEntitled: true } : { paid: true };
+  const cards = aggregateSignals(valid, signalEntitlement);
   return {
     version: SIGNAL_INGESTION_VERSION, ok: true, state: 'accepted',
     accepted: valid.length, rejected, cards,
-    suggestions: suggestFromCards(cards),
+    suggestions: suggestFromCards(cards, signalEntitlement),
     honest: 'Aggregate counts/themes only; suggestions require founder tap; no customer account touched.',
   };
 }
