@@ -161,3 +161,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Both verification workflows read the policy indirectly or directly but omitted `security/attack-48000.workflow.json` from PR and main-push path filters. Added the missing input to both event filters in both workflows. Source check: four missing entries before, four present afterward, with no other workflow text changed. Full local repository tests blocked by GitHub DNS resolution in this environment; hosted exact-head checks pending.
 - Commits: `5dc260b98b9b690f2e6080140b310a213aa49b28`, `abb5b76e5b13c0e76fb4696b1f15d19e9481ab0c`. No main, provider, page, payment, secret, or runtime changes.
 - Rollback: normal reviewed reverts of the candidate commits (including this log entry); preserve history. Founder instruction: fix, prove, preserve product views and existing approval gates.
+
+
+### 2026-12-31 — Idempotent Protect event delivery acknowledgment
+
+- Base: `7faf968467fe68558b4037afac5bcd53b7e0491f`. Follow-up to unresolved Codex review on #979. Identical authenticated deliveries previously received the same HTTP 409 as conflicts.
+- Fix: acknowledge only a store-classified duplicate with HTTP 200 and the existing evidence-only receipt. New events remain 201; conflicts and unknown dispositions remain 409. Authentication, expiry, input validation, persistence and authority boundaries unchanged.
+- Local isolated Node 22.16.0 test on exact original Git blob `0ca61b3a8f0b0ca41fbc41b3de464ecf51f4cee0`: 7/8 before, 8/8 after, zero skipped; tested stored, duplicate, conflict, unexpected disposition, invalid signature, expired request, absent configuration and store error. Patched blob `260fd928b7716673b384c53ad57bdca30a8b6519` matches remote. Existing integration regression updated. Full repository checkout blocked by GitHub DNS resolution; hosted CI and actual durable-store/runtime proof remain unverified.
+- Candidate commits: `8a27584c1696966e3fd8180ec00054b10ece6199` (test), `9bbc7efd45b9f5745e97a36dd9f6efe7bf106125` (fix). Rollback: normal reviewed revert of candidate commits, including log entry, in reverse order. No secret access, database changes, payment activation, provider changes, page redesign or production mutation. Founder feedback: fix failures, prove exact head, retain approval gates.

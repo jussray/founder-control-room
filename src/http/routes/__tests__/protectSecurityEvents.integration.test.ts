@@ -130,7 +130,7 @@ describe('authenticated Protect Me evidence-only ingestion', () => {
     expect(store).not.toHaveBeenCalled();
   });
 
-  it('rejects validly signed replays and store conflicts without creating another action', async () => {
+  it('acknowledges identical signed retries and rejects conflicts without granting action authority', async () => {
     const store = vi.fn<ProtectSecurityEventStore>()
       .mockResolvedValueOnce('stored')
       .mockResolvedValueOnce('duplicate')
@@ -139,9 +139,15 @@ describe('authenticated Protect Me evidence-only ingestion', () => {
     const app = appFor(store);
     const send = () => request(app).post('/ingest/protect-security-events')
       .set(signed(raw)).set('Content-Type', 'application/json').send(raw);
-    expect((await send()).status).toBe(201);
-    expect((await send()).status).toBe(409);
-    expect((await send()).status).toBe(409);
+    const first = await send();
+    expect(first.status).toBe(201);
+    const duplicate = await send();
+    expect(duplicate.status).toBe(200);
+    expect(duplicate.body).toEqual({ accepted: true, eventId: EVENT_ID, authority: 'evidence_only' });
+    const conflict = await send();
+    expect(conflict.status).toBe(409);
+    expect(conflict.body.accepted).toBe(false);
+    expect(store).toHaveBeenCalledTimes(3);
   });
 
   it('fails closed when persistence is unavailable', async () => {
