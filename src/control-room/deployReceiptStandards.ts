@@ -23,7 +23,7 @@ export interface DeployVerdict {
   reason: string;
 }
 
-const SHA_RE = /^[0-9a-f]{7,40}$/i;
+const SHA_RE = /^[0-9a-f]{40}$/i;
 
 export function evaluateDeployStranding(w: DeployWitness): DeployVerdict {
   const live = (w.liveSha ?? '').trim().toLowerCase();
@@ -31,7 +31,7 @@ export function evaluateDeployStranding(w: DeployWitness): DeployVerdict {
   if (!SHA_RE.test(live) || !SHA_RE.test(main)) {
     return { state: 'UNKNOWN', mayClaimDeployed: false, alert: true, reason: 'live or main SHA missing/invalid; deployment unproven' };
   }
-  if (live === main || main.startsWith(live) || live.startsWith(main)) {
+  if (live === main) {
     return { state: 'LIVE_CURRENT', mayClaimDeployed: true, alert: false, reason: 'live SHA matches main' };
   }
   const mins = typeof w.strandedMinutes === 'number' ? ` for ${Math.round(w.strandedMinutes)}m` : '';
