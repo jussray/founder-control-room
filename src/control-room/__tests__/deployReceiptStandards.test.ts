@@ -23,10 +23,20 @@ describe('deploy stranded sentinel', () => {
 });
 
 describe('public evidence contract', () => {
-  it('fails the live 404 and shapeless bodies', () => {
+  const source = { name: 'Founder Control Room', repo: 'jussray/founder-control-room', sha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c', committedAt: '2026-12-31T00:00:00Z', kind: 'public_source_commit_only' };
+  const payload = { schema: 'jussco/public-evidence@v1', observedAt: '2026-12-31T00:00:00.000Z', limitation: 'Public source commits only. Not deployment, availability, purchase, or launch verification.', sources: [source] };
+  it('accepts the existing Worker schema as source-only evidence', () => {
+    expect(validatePublicEvidence(200, payload).ok).toBe(true);
+  });
+  it('rejects 404, malformed bodies and the legacy abbreviated-SHA false positive', () => {
     expect(validatePublicEvidence(404, null).ok).toBe(false);
     expect(validatePublicEvidence(200, { service: 'x' }).ok).toBe(false);
-    expect(validatePublicEvidence(200, { service: 'x', gitSha: '43e233d3', generatedAt: '2026-12-31T00:00:00Z', receipts: [] }).ok).toBe(true);
+    expect(validatePublicEvidence(200, { service: 'x', gitSha: '43e233d3', generatedAt: '2026-12-31T00:00:00Z', receipts: [] }).ok).toBe(false);
+  });
+  it('rejects empty coverage, malformed rows, duplicates and missing source-only limitation', () => {
+    for (const body of [{ ...payload, sources: [] }, { ...payload, sources: [{ ...source, sha: '43e233d3' }] }, { ...payload, sources: [source, source] }, { ...payload, observedAt: 'not-a-date' }, { ...payload, sources: [{ ...source, kind: 'deployment' }] }, { ...payload, limitation: '' }]) {
+      expect(validatePublicEvidence(200, body).ok).toBe(false);
+    }
   });
 });
 

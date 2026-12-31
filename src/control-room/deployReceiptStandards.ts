@@ -38,16 +38,29 @@ export function evaluateDeployStranding(w: DeployWitness): DeployVerdict {
   return { state: 'STRANDED', mayClaimDeployed: false, alert: true, reason: `live ${live.slice(0, 8)} != main ${main.slice(0, 8)}${mins}; merged is not deployed` };
 }
 
-/** Contract for GET /api/public-evidence; a 404 or shapeless 200 fails. */
+/** Validate the existing company Worker's source-only evidence contract.
+ * A structurally valid source observation never establishes deployment or launch. */
 export function validatePublicEvidence(status: number, body: unknown): { ok: boolean; reason: string } {
   if (status !== 200) return { ok: false, reason: `evidence endpoint status ${status}, expected 200` };
-  if (typeof body !== 'object' || body === null) return { ok: false, reason: 'evidence body is not an object' };
+  if (typeof body !== 'object' || body === null || Array.isArray(body)) return { ok: false, reason: 'evidence body is not an object' };
   const b = body as Record<string, unknown>;
-  for (const key of ['service', 'gitSha', 'generatedAt', 'receipts']) {
-    if (!(key in b)) return { ok: false, reason: `evidence body missing ${key}` };
+  const date = (v: unknown): boolean => typeof v === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v));
+  if (b.schema !== 'jussco/public-evidence@v1' || !date(b.observedAt)) return { ok: false, reason: 'source evidence schema or observation timestamp invalid' };
+  if (b.limitation !== 'Public source commits only. Not deployment, availability, purchase, or launch verification.') return { ok: false, reason: 'source-only limitation missing or changed' };
+  if (!Array.isArray(b.sources) || b.sources.length === 0) return { ok: false, reason: 'no observed source commits' };
+  const seen = new Set<string>();
+  for (const item of b.sources) {
+    if (typeof item !== 'object' || item === null || Array.isArray(item)) return { ok: false, reason: 'invalid source observation' };
+    const row = item as Record<string, unknown>;
+    if (typeof row.name !== 'string' || !row.name.trim() || typeof row.repo !== 'string' || !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(row.repo) ||
+        typeof row.sha !== 'string' || !SHA_RE.test(row.sha) || !date(row.committedAt) || row.kind !== 'public_source_commit_only') {
+      return { ok: false, reason: 'source identity, full SHA, timestamp or evidence kind invalid' };
+    }
+    const key = row.repo.toLowerCase();
+    if (seen.has(key)) return { ok: false, reason: 'duplicate source repository' };
+    seen.add(key);
   }
-  if (!Array.isArray(b.receipts)) return { ok: false, reason: 'evidence receipts is not an array' };
-  return { ok: true, reason: 'evidence contract satisfied' };
+  return { ok: true, reason: 'source-only contract satisfied; deployment, coverage and launch unproven' };
 }
 
 export type ReceiptStatus = 'VERIFIED' | 'INFERRED' | 'UNKNOWN' | 'BLOCKED';
