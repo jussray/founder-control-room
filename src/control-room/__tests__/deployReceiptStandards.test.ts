@@ -5,7 +5,7 @@ import {
   evaluateEntitlementAccess,
   evaluateReceiptPost,
   validatePublicEvidence,
-} from '../deployReceiptStandards';
+} from '../deployReceiptStandards.js';
 
 describe('deploy stranded sentinel', () => {
   it('flags live behind main as STRANDED and blocks deployed claims', () => {
