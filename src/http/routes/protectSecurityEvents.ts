@@ -173,7 +173,8 @@ export function createProtectSecurityEventIngestHandler(
 
     try {
       const disposition = await store(event);
-      // Valid replays never create a second event or grant any response authority.
+      // Acknowledge identical stored deliveries without creating another event.
+      if (disposition === 'duplicate') return res.status(200).json({ accepted: true, eventId: event.eventId, authority: 'evidence_only' });
       if (disposition !== 'stored') return res.status(409).json({ accepted: false, error: 'event_replay_or_conflict' });
       return res.status(201).json({ accepted: true, eventId: event.eventId, authority: 'evidence_only' });
     } catch {
