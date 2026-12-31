@@ -15,8 +15,10 @@ describe('deploy stranded sentinel', () => {
     expect(v.alert).toBe(true);
   });
   it('allows deployed claim only on exact match', () => {
-    expect(evaluateDeployStranding({ liveSha: '43e233d3', mainSha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c' }).mayClaimDeployed).toBe(true);
-    expect(evaluateDeployStranding({ liveSha: null, mainSha: '43e233d3' }).state).toBe('UNKNOWN');
+    expect(evaluateDeployStranding({ liveSha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c', mainSha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c' }).mayClaimDeployed).toBe(true);
+    expect(evaluateDeployStranding({ liveSha: '43e233d3', mainSha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c' }).state).toBe('UNKNOWN');
+    expect(evaluateDeployStranding({ liveSha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c', mainSha: '43e233d3' }).state).toBe('UNKNOWN');
+    expect(evaluateDeployStranding({ liveSha: null, mainSha: '43e233d368c89bd09664f4d1c7d028d9a4ad976c' }).state).toBe('UNKNOWN');
   });
 });
 
