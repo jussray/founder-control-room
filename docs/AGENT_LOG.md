@@ -155,6 +155,14 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - No prices created, no billing/checkout activation, no switch flip, no deployment. Live checkout remains a separate founder-approved gate. Rollback: reviewed revert of this alignment commit; preserve all history.
 
 
+### 2026-12-31 — Firewall policy verification trigger coverage
+
+- Base: `7faf968467fe68558b4037afac5bcd53b7e0491f`. Follow-up to the unresolved workflow-trigger review on #979; no matching open repair PR found.
+- Both verification workflows read the policy indirectly or directly but omitted `security/attack-48000.workflow.json` from PR and main-push path filters. Added the missing input to both event filters in both workflows. Source check: four missing entries before, four present afterward, with no other workflow text changed. Full local repository tests blocked by GitHub DNS resolution in this environment; hosted exact-head checks pending.
+- Commits: `5dc260b98b9b690f2e6080140b310a213aa49b28`, `abb5b76e5b13c0e76fb4696b1f15d19e9481ab0c`. No main, provider, page, payment, secret, or runtime changes.
+- Rollback: normal reviewed reverts of the candidate commits (including this log entry); preserve history. Founder instruction: fix, prove, preserve product views and existing approval gates.
+
+
 ### 2026-12-31 — Idempotent Protect event delivery acknowledgment
 
 - Base: `7faf968467fe68558b4037afac5bcd53b7e0491f`. Follow-up to unresolved Codex review on #979. Identical authenticated deliveries previously received the same HTTP 409 as conflicts.
