@@ -32,7 +32,8 @@ describe('receipt-synced posts', () => {
   const good = { channel: 'gossip' as const, status: 'VERIFIED' as const, contentHash: 'abc123', approvedHash: 'abc123', liveWitnessUrl: 'https://www.jussco.company/', moneyDoorUrl: 'https://www.jussco.company/services', mediaViewed: true };
   it('publishes only verified + exact-hash tap + viewed media + money door', () => {
     expect(evaluateReceiptPost(good).mayPublish).toBe(true);
-    expect(evaluateReceiptPost({ ...good, approvedHash: undefined }).mayPublish).toBe(false);
+    const { approvedHash: _omit, ...noTap } = good;
+    expect(evaluateReceiptPost(noTap).mayPublish).toBe(false);
     expect(evaluateReceiptPost({ ...good, approvedHash: 'changed' }).mayPublish).toBe(false);
     expect(evaluateReceiptPost({ ...good, status: 'INFERRED' }).mayPublish).toBe(false);
     expect(evaluateReceiptPost({ ...good, mediaViewed: false }).mayDraft).toBe(true);
