@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - security/firewall-v10.policy.json
+      - security/attack-48000.workflow.json
       - scripts/verify-firewall-v10.mjs
       - test/firewall.product-build.attack10.test.mjs
       - docs/FIREWALL_V10.md
@@ -19,6 +20,7 @@ on:
       - main
     paths:
       - security/firewall-v10.policy.json
+      - security/attack-48000.workflow.json
       - scripts/verify-firewall-v10.mjs
       - test/firewall.product-build.attack10.test.mjs
       - docs/FIREWALL_V10.md
