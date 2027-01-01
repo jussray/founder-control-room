@@ -91,10 +91,10 @@ export async function enqueueDuePortfolioVerification(client: SupabaseClient = s
   const founder = candidates.find(project => project.slug === "founder-control-room");
   if (founder) {
     const [{ data: pending, error: pendingError }, { data: completed, error: completedError }] = await Promise.all([
-      supabase.from("controller_outbox").select("project_id")
+      client.from("controller_outbox").select("project_id")
         .eq("controller", "ProjectController").eq("project_id", founder.id)
         .is("completed_at", null).limit(1),
-      supabase.from("controller_outbox").select("completed_at")
+      client.from("controller_outbox").select("completed_at")
         .eq("controller", "ProjectController").eq("project_id", founder.id)
         .not("completed_at", "is", null)
         .order("completed_at", { ascending: false }).limit(1),
