@@ -195,3 +195,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert this test-only commit through a normal reviewed revert on the same PR branch.
 - Founder feedback + reason: preserve the existing Worker repair PR, no new PR, no fake green, no production credentials or live switch changes.
 - Approvals needed: all exact-head required checks and Playwright green, independent human review, then separate founder approval for merge and production Worker promotion.
+
+## 2027-01-01 — scheduled Worker binding regression
+- Change: add three focused source-contract assertions to the existing Worker test suite; runtime implementation unchanged.
+- Why: #1465 diverged; current main already carries the explicit Worker-bound hub and shared store, but the focused regression assertions were absent.
+- Evidence: inspected historical source blob `61b951b714bcbc8b8d3231ab96e49acd6785c32d` (0/3 direct regex checks) and current-main source blob `e14f208439541d3e424663f0883d994a15e8df7c` (3/3 direct regex checks). Test commit `8e439ac151d9aade6fdfe9ed64db74fcd4955970`; full Vitest/CI and runtime proof not yet observed.
+- Rollback: reviewed revert of the test and log commits in reverse order; no force push.
+- Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
+- Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
