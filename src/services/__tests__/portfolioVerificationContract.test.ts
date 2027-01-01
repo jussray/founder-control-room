@@ -31,6 +31,7 @@ describe("scheduled portfolio repository verification", () => {
   it("passes the explicit Worker-bound client through scheduler reads and outbox writes", () => {
     expect(scheduler).toContain("client: SupabaseClient = supabase");
     expect(scheduler).toContain("}, {}, client)");
+    expect(scheduler).not.toContain('supabase.from("controller_outbox")');
     expect(outbox).toContain("client: SupabaseClient = supabase");
     expect(outbox).toContain("await client");
     expect(worker).toContain("const workerSupabase = makeSupabaseClient({");
@@ -218,6 +219,29 @@ describe("FCR recurring active deployment proof", () => {
     if(expected)expect(fixture.enqueue).toHaveBeenCalledWith({
       projectId:fcr.id,controller:"ProjectController",resourceId:fcr.repo_identifier,reason:"periodic_resync",
     }, {}, supabase);
+  });
+
+  it("uses the Worker-bound client for founder proof queue reads and writes", async () => {
+    fixture.enqueue.mockClear();
+    fixture.rows = {
+      projects: [fcr],
+      controller_outbox: [{ project_id: fcr.id, controller: "ManifestController", completed_at: null }],
+      repository_verification_runs: [{ project_id: fcr.id, received_at: new Date().toISOString() }],
+    };
+    const workerClient = {
+      from: vi.fn((table: string) => (supabase as any).from(table)),
+    };
+    const { enqueueDuePortfolioVerification } = await import("../portfolioVerificationScheduler.js");
+    expect(await enqueueDuePortfolioVerification(workerClient as never)).toBe(1);
+    expect(workerClient.from).toHaveBeenCalledWith("projects");
+    expect(workerClient.from).toHaveBeenCalledWith("controller_outbox");
+    expect(workerClient.from).toHaveBeenCalledWith("repository_verification_runs");
+    expect(fixture.enqueue).toHaveBeenCalledWith({
+      projectId: fcr.id,
+      controller: "ProjectController",
+      resourceId: fcr.repo_identifier,
+      reason: "periodic_resync",
+    }, {}, workerClient);
   });
 
   it("does not increase the existing 15 minute cadence for active deployment proof",async()=>{
