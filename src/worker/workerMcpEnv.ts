@@ -1,5 +1,5 @@
 const MCP_BINDINGS = [
-  'MCP_GITHUB_URL', 'MCP_GITHUB_TOKEN', 'MCP_EXA_URL', 'MCP_REQUEST_TIMEOUT_MS',
+  'MCP_GITHUB_URL', 'MCP_GITHUB_TOKEN', 'MCP_EXA_URL', 'MCP_EXA_API_KEY', 'MCP_REQUEST_TIMEOUT_MS',
 ] as const;
 
 /** Keep scheduled external-use discovery bound to the Worker, not ambient process state. */
