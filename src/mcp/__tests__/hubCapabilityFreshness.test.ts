@@ -88,4 +88,34 @@ describe("MCP capability freshness at invocation", () => {
     expect(result.policy).toMatchObject({ decision: "allow", risk: "read" });
     expect(io.insert).toHaveBeenCalledWith(expect.objectContaining({ status: "passed", risk: "read" }));
   });
+
+  it("uses the supplied Worker-bound database for project lookup and evidence writes", async () => {
+    const workerInsert = vi.fn().mockResolvedValue({ error: null });
+    const workerDb = {
+      from: vi.fn(() => {
+        const query = {
+          select() { return query; },
+          eq() { return query; },
+          async maybeSingle() {
+            return {
+              data: {
+                id: "11111111-1111-4111-8111-111111111111",
+                repo_identifier: "jussray/Sekret-Bip",
+              },
+              error: null,
+            };
+          },
+          insert: workerInsert,
+        };
+        return query;
+      }),
+    };
+    const hub = new McpHub(undefined, env, workerDb as never);
+    await hub.invoke(request);
+    expect(workerDb.from).toHaveBeenCalledWith("projects");
+    expect(workerDb.from).toHaveBeenCalledWith("mcp_tool_calls");
+    expect(workerInsert).toHaveBeenCalledOnce();
+    expect(io.insert).not.toHaveBeenCalled();
+  });
+
 });
