@@ -169,3 +169,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Fix: acknowledge only a store-classified duplicate with HTTP 200 and the existing evidence-only receipt. New events remain 201; conflicts and unknown dispositions remain 409. Authentication, expiry, input validation, persistence and authority boundaries unchanged.
 - Local isolated Node 22.16.0 test on exact original Git blob `0ca61b3a8f0b0ca41fbc41b3de464ecf51f4cee0`: 7/8 before, 8/8 after, zero skipped; tested stored, duplicate, conflict, unexpected disposition, invalid signature, expired request, absent configuration and store error. Patched blob `260fd928b7716673b384c53ad57bdca30a8b6519` matches remote. Existing integration regression updated. Full repository checkout blocked by GitHub DNS resolution; hosted CI and actual durable-store/runtime proof remain unverified.
 - Candidate commits: `8a27584c1696966e3fd8180ec00054b10ece6199` (test), `9bbc7efd45b9f5745e97a36dd9f6efe7bf106125` (fix). Rollback: normal reviewed revert of candidate commits, including log entry, in reverse order. No secret access, database changes, payment activation, provider changes, page redesign or production mutation. Founder feedback: fix failures, prove exact head, retain approval gates.
+
+
+## 2026-12-31 — #1465 exact-head follow-up
+- Change: align the scheduled Worker regression assertion with the explicit `ControlRoomWorkerEnv` binding passed to the Firecrawl event store. The missing `readFileSync` import was independently added on the branch before this follow-up.
+- Why: exact-head typecheck logs on the earlier head showed the two shared compile errors; the branch advanced during inspection and now contains the import plus the typed Worker binding. The regression expectation must match the corrected call.
+- Evidence: previous failing exact-head runs 53075702283, 53075702305, 53075702330, 53075702353, 53075702360 and 53075702369; new head proof pending. Current worker code uses `makeSupabaseClient(env as ControlRoomWorkerEnv)`; no credential values were read.
+- Rollback: revert this test/log follow-up on the same PR branch; no force-push.
+- Founder feedback + reason: repair the existing Worker PR in place; preserve the single promotion gate.
+- Approvals needed: merge and production promotion remain founder-only.
