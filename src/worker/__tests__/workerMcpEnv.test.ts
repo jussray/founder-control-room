@@ -17,6 +17,8 @@ test('retains only nonempty allowlisted string bindings', () => {
 test('wires scoped bindings into both scheduled MCP discovery paths', () => {
   const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
   assert.match(source, /runExternalUseHourlyCycle\(new Date\(\), \(env as unknown as ControlRoomWorkerEnv\)\.FCR_EMAIL, workerMcpEnv\(env\)\)/);
-  assert.match(source, /runPublicCoverageWatchCycle\(new Date\(\), new McpHub\(undefined, workerMcpEnv\(env\)\)\)/);
+  assert.match(source, /const workerMcpHub = new McpHub\(undefined, workerMcpEnv\(env\)\)/);
+  assert.match(source, /runPublicCoverageWatchCycle\(new Date\(\), workerMcpHub\)/);
+  assert.match(source, /runAiProviderChangeWatchCycle\(env as ControlRoomWorkerEnv, new Date\(\), workerMcpHub\)/);
   assert.match(source, /import\('\.\.\/mcp\/hub\.js'\)/);
 });
