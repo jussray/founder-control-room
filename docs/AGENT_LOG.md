@@ -186,3 +186,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the test-contract commit and mock-isolation commit in reverse order through normal reviewed reverts; preserve the existing branch history.
 - Founder feedback + reason: keep the repair on the existing PR, preserve all product/runtime behavior, and keep the single Founder Control Room promotion gate. No merge, deploy, publishing, payment activation, or production configuration change.
 - Approvals needed: none for this documentation-only log append; fresh exact-head required checks and Playwright must pass before a separate founder approval for merge or promotion.
+
+
+## 2026-12-31 — #1466 exact-head regression follow-up
+- Change: reset the module-level Supabase mock call history before asserting that the public-coverage Worker path reads through its injected Worker database. The scheduled path already passed the explicit Worker-bound client; earlier tests had called the module singleton, so the unreset shared mock made the negative assertion fail.
+- Why: exact-head run 53078403718 on 4c1c28066ce6674eac5cc69a98e0488b90501e41 passed typecheck and lint, but npm run test failed two assertions: this shared-mock call-history assertion and an outdated Worker MCP constructor regex. The latter was updated in the intervening exact branch commit 98ced34556e64b7f8b2c46409157affe808b36dd to include the injected Worker database.
+- Evidence: failing run artifact 18375629588 recorded 751/753 test files and 6,176/6,178 tests passing. This focused test-only change is committed on the existing PR branch; exact-head hosted rerun and Playwright are pending. No live Worker mutation or production proof.
+- Rollback: revert this test-only commit through a normal reviewed revert on the same PR branch.
+- Founder feedback + reason: preserve the existing Worker repair PR, no new PR, no fake green, no production credentials or live switch changes.
+- Approvals needed: all exact-head required checks and Playwright green, independent human review, then separate founder approval for merge and production Worker promotion.
