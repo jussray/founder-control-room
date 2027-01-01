@@ -75,7 +75,6 @@ const composed = composeWorkerHandler(
       { runFounderNotificationDeliveryCycle },
       { runFirecrawlMonitorCycle },
       { firecrawlEventStore },
-      { supabase },
     ] = await Promise.all([
       import('./reconciler.js'),
       import('../services/portfolioVerificationScheduler.js'),
@@ -89,7 +88,6 @@ const composed = composeWorkerHandler(
       import('../services/founderNotificationDelivery.js'),
       import('../capabilities/firecrawlObservationRun.js'),
       import('../capabilities/firecrawlEventStore.js'),
-      import('../lib/supabaseClient.js'),
     ]);
 
     const workerMcpHub = new McpHub(undefined, workerMcpEnv(env));
@@ -120,7 +118,14 @@ const composed = composeWorkerHandler(
             ? publishCloudflareRuntimeSignal()
             : Promise.resolve({ status: 'skipped', reason: 'outside_deployment_signal_window' }),
           runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv, new Date(), workerMcpHub),
-          runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
+          runFirecrawlMonitorCycle({
+            env: env as unknown as {
+              FCR_FIRECRAWL_ENABLED?: string;
+              FCR_FIRECRAWL_MONITOR_ENABLED?: string;
+              FCR_FIRECRAWL_API_KEY?: string;
+            },
+            store: firecrawlEventStore(workerSupabase),
+          }),
           runConfiguredGithubInboxWatch().then((result) => {
             // Worker runtime observation: only the sanitized watch summary is logged.
             // eslint-disable-next-line no-console -- retain bounded, metadata-only scheduled-task evidence
