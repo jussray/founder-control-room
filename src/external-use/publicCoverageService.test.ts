@@ -61,6 +61,8 @@ describe('public coverage failure stages', () => {
 
   it('uses the supplied Worker-bound database for event reads', async () => {
     const hub = fixture([{ name: 'web_search_exa' }]);
+    // Earlier cases intentionally exercise the module singleton; isolate this assertion.
+    db.from.mockClear();
     const workerRead = vi.fn().mockResolvedValue({ data: [], error: null });
     const workerDb = {
       from: vi.fn(() => ({
