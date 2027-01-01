@@ -170,11 +170,45 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Local isolated Node 22.16.0 test on exact original Git blob `0ca61b3a8f0b0ca41fbc41b3de464ecf51f4cee0`: 7/8 before, 8/8 after, zero skipped; tested stored, duplicate, conflict, unexpected disposition, invalid signature, expired request, absent configuration and store error. Patched blob `260fd928b7716673b384c53ad57bdca30a8b6519` matches remote. Existing integration regression updated. Full repository checkout blocked by GitHub DNS resolution; hosted CI and actual durable-store/runtime proof remain unverified.
 - Candidate commits: `8a27584c1696966e3fd8180ec00054b10ece6199` (test), `9bbc7efd45b9f5745e97a36dd9f6efe7bf106125` (fix). Rollback: normal reviewed revert of candidate commits, including log entry, in reverse order. No secret access, database changes, payment activation, provider changes, page redesign or production mutation. Founder feedback: fix failures, prove exact head, retain approval gates.
 
+## 2026-12-31 — #1466 Worker-bound Supabase follow-up
+- Change: route the founder ProjectController pending/completed outbox reads through the injected Worker-bound Supabase client; add regression coverage proving the Worker client is used for founder proof reads and enqueue writes.
+- Why: exact-head hosted tests exposed stale assertions and an outbox mock expectation mismatch. Source review also found two remaining module-level singleton reads in the founder proof queue, which would have bypassed the Worker binding despite the main scheduler path being injected.
+- Evidence: initial exact-head run 53076203892 reported 752/753 test files and 6,172/6,175 tests passing; three assertions failed. Focused repair commits: 74c7b805ded72496b6ccc59b08fed8c25103c6d9 and a604d553d5bbd800602bfbc4c2e0ffe7739ceb36. Hosted rerun on the resulting exact head is pending; no green claim yet.
+- Rollback: revert these two isolated commits in reverse order on the same PR branch; no production state changed.
+- Founder feedback + reason: repair the existing PR in place; no new PR, no production credentials, and no promotion without exact approval.
+- Approvals needed: exact-head required checks and Playwright green, independent review, then separate founder approval for merge and Worker promotion.
 
-## 2026-12-31 — #1465 exact-head follow-up
-- Change: align the scheduled Worker regression assertion with the explicit `ControlRoomWorkerEnv` binding passed to the Firecrawl event store. The missing `readFileSync` import was independently added on the branch before this follow-up.
-- Why: exact-head typecheck logs on the earlier head showed the two shared compile errors; the branch advanced during inspection and now contains the import plus the typed Worker binding. The regression expectation must match the corrected call.
-- Evidence: previous failing exact-head runs 53075702283, 53075702305, 53075702330, 53075702353, 53075702360 and 53075702369; new head proof pending. Current worker code uses `makeSupabaseClient(env as ControlRoomWorkerEnv)`; no credential values were read.
-- Rollback: revert this test/log follow-up on the same PR branch; no force-push.
-- Founder feedback + reason: repair the existing Worker PR in place; preserve the single promotion gate.
-- Approvals needed: merge and production promotion remain founder-only.
+
+## 2026-12-31 — #1466 exact-head Worker regression repair
+- Change: recorded the focused regression-test corrections on the existing #1466 branch: the Worker wiring contract now asserts the injected Supabase client is passed into the scheduled MCP hub and public-coverage watch; the public-coverage test clears the module-singleton mock call history before asserting that the supplied Worker client is used.
+- Why: exact-head run 53078403718 passed typecheck and lint but failed `npm run test` with 2 failures / 6,178 tests. One assertion still expected the pre-injection call signatures; the other counted four module-singleton calls left by earlier tests rather than calls from the Worker-bound path.
+- Evidence: fixes are present in commits 98ced34556e64b7f8b2c46409157affe808b36dd and cfb9832c09f9dc062f8ab2c4ed21234118f02f5a. Fresh exact-head CI, test-ledger, and Playwright checks on the final head remain pending; no green claim yet.
+- Rollback: revert the test-contract commit and mock-isolation commit in reverse order through normal reviewed reverts; preserve the existing branch history.
+- Founder feedback + reason: keep the repair on the existing PR, preserve all product/runtime behavior, and keep the single Founder Control Room promotion gate. No merge, deploy, publishing, payment activation, or production configuration change.
+- Approvals needed: none for this documentation-only log append; fresh exact-head required checks and Playwright must pass before a separate founder approval for merge or promotion.
+
+
+## 2026-12-31 — #1466 exact-head regression follow-up
+- Change: reset the module-level Supabase mock call history before asserting that the public-coverage Worker path reads through its injected Worker database. The scheduled path already passed the explicit Worker-bound client; earlier tests had called the module singleton, so the unreset shared mock made the negative assertion fail.
+- Why: exact-head run 53078403718 on 4c1c28066ce6674eac5cc69a98e0488b90501e41 passed typecheck and lint, but npm run test failed two assertions: this shared-mock call-history assertion and an outdated Worker MCP constructor regex. The latter was updated in the intervening exact branch commit 98ced34556e64b7f8b2c46409157affe808b36dd to include the injected Worker database.
+- Evidence: failing run artifact 18375629588 recorded 751/753 test files and 6,176/6,178 tests passing. This focused test-only change is committed on the existing PR branch; exact-head hosted rerun and Playwright are pending. No live Worker mutation or production proof.
+- Rollback: revert this test-only commit through a normal reviewed revert on the same PR branch.
+- Founder feedback + reason: preserve the existing Worker repair PR, no new PR, no fake green, no production credentials or live switch changes.
+- Approvals needed: all exact-head required checks and Playwright green, independent human review, then separate founder approval for merge and production Worker promotion.
+
+## 2027-01-01 — scheduled Worker binding regression
+- Change: add three focused source-contract assertions to the existing Worker test suite; runtime implementation unchanged.
+- Why: #1465 diverged; current main already carries the explicit Worker-bound hub and shared store, but the focused regression assertions were absent.
+- Evidence: inspected historical source blob `61b951b714bcbc8b8d3231ab96e49acd6785c32d` (0/3 direct regex checks) and current-main source blob `e14f208439541d3e424663f0883d994a15e8df7c` (3/3 direct regex checks). Test commit `8e439ac151d9aade6fdfe9ed64db74fcd4955970`; full Vitest/CI and runtime proof not yet observed.
+- Rollback: reviewed revert of the test and log commits in reverse order; no force push.
+- Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
+- Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
+
+
+## 2027-01-01 — Explicit Worker Supabase binding for external-use
+- Change: thread the existing Worker-scoped Supabase client through external-use discovery, digest reservation, ledger reads/writes, and receipt finalization; pass workerSupabase from the scheduled handler.
+- Why: the scheduled Worker supplied explicit MCP bindings but the external-use persistence path still referenced the module-level Supabase singleton.
+- Evidence: source inspection at main SHA 6f753d64f8ac5a7c8788b567e4e220e2d8236d17; read-only Supabase privilege check confirmed service_role SELECT/INSERT/UPDATE on projects and external-use tables; Jan 1 log query returned no 42501/permission-denied records. Exact-head CI and Worker runtime proof pending.
+- Rollback: revert the focused Worker-binding commit on the existing #1465 branch; do not force-push.
+- Founder feedback + reason: fix the real Worker binding path, preserve existing repositories and the single Founder Control Room promotion gate.
+- Approvals needed: merge, production deployment, Cloudflare security changes, database migrations, and payment activation remain founder-only.

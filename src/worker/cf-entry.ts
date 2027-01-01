@@ -40,12 +40,11 @@ export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
 validateWorkerEnv(env);
 
-const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(
-  makeSupabaseClient({
-    SUPABASE_URL: env.SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
-  }),
-);
+const workerSupabase = makeSupabaseClient({
+  SUPABASE_URL: env.SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+});
+const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(workerSupabase);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
@@ -89,13 +88,14 @@ const composed = composeWorkerHandler(
       import('../services/founderNotificationDelivery.js'),
       import('../capabilities/firecrawlObservationRun.js'),
       import('../capabilities/firecrawlEventStore.js'),
-      import('../lib/supabaseClient.js'),
     ]);
+
+    const workerMcpHub = new McpHub(undefined, workerMcpEnv(env), workerSupabase);
 
     return {
       runReconcilerCycle: async (scheduledTime) => {
         try {
-          await enqueueDuePortfolioVerification();
+          await enqueueDuePortfolioVerification(workerSupabase);
         } catch (reason) {
           assertScheduledTaskResults([{ name: 'portfolio-verification-enqueue', result: { status: 'rejected', reason } }]);
         }
@@ -111,24 +111,20 @@ const composed = composeWorkerHandler(
           founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
-          runPublicCoverageWatchCycle(new Date(), new McpHub(undefined, workerMcpEnv(env))),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env), workerSupabase),
+          runPublicCoverageWatchCycle(new Date(), workerMcpHub, workerSupabase),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           shouldPublishDeploymentSignal(scheduledTime)
             ? publishCloudflareRuntimeSignal()
             : Promise.resolve({ status: 'skipped', reason: 'outside_deployment_signal_window' }),
-          runAiProviderChangeWatchCycle(
-            env as ControlRoomWorkerEnv,
-            new Date(),
-            new McpHub(undefined, workerMcpEnv(env)),
-          ),
+          runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv, new Date(), workerMcpHub),
           runFirecrawlMonitorCycle({
             env: env as unknown as {
               FCR_FIRECRAWL_ENABLED?: string;
               FCR_FIRECRAWL_MONITOR_ENABLED?: string;
               FCR_FIRECRAWL_API_KEY?: string;
             },
-            store: firecrawlEventStore(makeSupabaseClient(env as ControlRoomWorkerEnv)),
+            store: firecrawlEventStore(workerSupabase),
           }),
           runConfiguredGithubInboxWatch().then((result) => {
             // Worker runtime observation: only the sanitized watch summary is logged.

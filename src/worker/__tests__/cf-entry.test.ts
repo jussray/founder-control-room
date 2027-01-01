@@ -214,17 +214,18 @@ describe('Cloudflare Worker handler composition', () => {
   });
 });
 
+describe('scheduled Worker binding regression', () => {
+  const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
 
-describe('Cloudflare Worker scheduled environment bindings', () => {
-  it('uses explicit Worker bindings for scheduled discovery and Firecrawl persistence', () => {
-    const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
+  it('passes the explicit Worker MCP hub to the AI provider watcher', () => {
+    expect(source).toMatch(/runAiProviderChangeWatchCycle\(\s*env as ControlRoomWorkerEnv,\s*new Date\(\),\s*workerMcpHub\s*,?\s*\)/);
+  });
 
-    expect(source).toMatch(
-      /runAiProviderChangeWatchCycle\(\s*env as ControlRoomWorkerEnv,\s*new Date\(\),\s*new McpHub\(undefined, workerMcpEnv\(env\)\),?\s*\)/,
-    );
-    expect(source).toContain('firecrawlEventStore(makeSupabaseClient(env as ControlRoomWorkerEnv))');
-    expect(source).toContain('env: env as unknown as');
-    expect(source).not.toContain('env: process.env');
-    expect(source).not.toContain('{ supabase }');
+  it('constructs that hub with the Worker-bound MCP environment and shared store', () => {
+    expect(source).toMatch(/new McpHub\(\s*undefined,\s*workerMcpEnv\(env\),\s*workerSupabase\s*,?\s*\)/);
+  });
+
+  it('passes the Worker environment and shared store to the Firecrawl monitor', () => {
+    expect(source).toMatch(/runFirecrawlMonitorCycle\(\{\s*env:\s*env as unknown as \{[^}]*\},\s*store:\s*firecrawlEventStore\(workerSupabase\),?\s*\}\)/);
   });
 });

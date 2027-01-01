@@ -195,12 +195,12 @@ function isPublicCoverageMention(value: unknown): value is PublicCoverageMention
     && typeof mention.sourceTool === "string";
 }
 
-async function loadStoredCoverageEvents(): Promise<Array<{
+async function loadStoredCoverageEvents(database = supabase): Promise<Array<{
   id: string;
   payload: StoredCoveragePayload;
   mention?: PublicCoverageMention;
 }>> {
-  const { data, error } = await supabase
+  const { data, error } = await database
     .from("events")
     .select("id,payload,observed_at")
     .eq("source", COVERAGE_SOURCE)
@@ -220,6 +220,7 @@ async function loadStoredCoverageEvents(): Promise<Array<{
 async function persistNewMentions(
   mentions: readonly PublicCoverageMention[],
   existing: readonly { payload: StoredCoveragePayload }[],
+  database = supabase,
 ): Promise<number> {
   const known = new Set(
     existing
@@ -243,7 +244,7 @@ async function persistNewMentions(
     }));
 
   if (!rows.length) return 0;
-  const { error } = await supabase.from("events").insert(rows);
+  const { error } = await database.from("events").insert(rows);
   if (error) throw new Error(`public_coverage_event_insert_failed:${error.message}`);
   return rows.length;
 }
@@ -317,9 +318,10 @@ async function markAlerted(
   events: readonly { id: string; payload: StoredCoveragePayload }[],
   resendEmailId: string,
   now: Date,
+  database = supabase,
 ): Promise<void> {
   const updates = await Promise.all(events.map(async (event) => {
-    const { error } = await supabase
+    const { error } = await database
       .from("events")
       .update({
         payload: {
@@ -340,6 +342,7 @@ async function markAlerted(
 export async function runPublicCoverageWatchCycle(
   now = new Date(),
   hub = new McpHub(),
+  database = supabase,
 ): Promise<CoverageCycleSummary> {
   if (now.getUTCMinutes() !== 0 || now.getUTCHours() % COVERAGE_INTERVAL_HOURS !== 0) {
     return { status: "skipped" };
@@ -347,12 +350,12 @@ export async function runPublicCoverageWatchCycle(
 
   let stage: CoverageFailureStage = "persistence";
   try {
-    const before = await loadStoredCoverageEvents();
+    const before = await loadStoredCoverageEvents(database);
     stage = "discovery";
     const discovery = await discoverCoverage(hub);
     stage = "persistence";
-    const persisted = await persistNewMentions(discovery.mentions, before);
-    const after = persisted ? await loadStoredCoverageEvents() : before;
+    const persisted = await persistNewMentions(discovery.mentions, before, database);
+    const after = persisted ? await loadStoredCoverageEvents(database) : before;
     const pending = pendingMeaningfulEvents(after);
 
     if (!pending.length) {
@@ -368,7 +371,7 @@ export async function runPublicCoverageWatchCycle(
     stage = "notification";
     const resendEmailId = await sendCoverageAlert(pending.map((event) => event.mention));
     stage = "persistence";
-    await markAlerted(pending, resendEmailId, now);
+    await markAlerted(pending, resendEmailId, now, database);
 
     return {
       status: "sent",

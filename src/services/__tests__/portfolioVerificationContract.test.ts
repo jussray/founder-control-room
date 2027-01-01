@@ -1,10 +1,12 @@
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, expect, it, vi } from "vitest";
+import { supabase } from "../../lib/supabaseClient.js";
 
 const read = (path: string): string => readFileSync(resolve(process.cwd(), path), "utf8");
 
 const scheduler = read("src/services/portfolioVerificationScheduler.ts");
+const outbox = read("src/events/outbox.ts");
 const manifestController = read("src/controllers/ManifestController.ts");
 const projectController = read("src/controllers/ProjectController.ts");
 const providerFactory = read("src/providers/providerFactory.ts");
@@ -26,14 +28,24 @@ describe("scheduled portfolio repository verification", () => {
     expect(scheduler).toContain('reason: "periodic_resync"');
   });
 
+  it("passes the explicit Worker-bound client through scheduler reads and outbox writes", () => {
+    expect(scheduler).toContain("client: SupabaseClient = supabase");
+    expect(scheduler).toContain("}, {}, client)");
+    expect(scheduler).not.toContain('supabase.from("controller_outbox")');
+    expect(outbox).toContain("client: SupabaseClient = supabase");
+    expect(outbox).toContain("await client");
+    expect(worker).toContain("const workerSupabase = makeSupabaseClient({");
+    expect(worker).toContain("enqueueDuePortfolioVerification(workerSupabase)");
+  });
+
   it("runs scheduler and reconciler through the same Cloudflare cron", () => {
-    expect(worker).toContain("enqueueDuePortfolioVerification()");
+    expect(worker).toContain("enqueueDuePortfolioVerification(workerSupabase)");
     expect(worker).toContain("runReconcilerCycle }");
     expect(reconciler).toContain('["ManifestController", new ManifestController()]');
   });
 
   it("fails portfolio enqueue through the sanitized scheduled-task boundary", () => {
-    expect(worker).toContain("try {\n          await enqueueDuePortfolioVerification();");
+    expect(worker).toContain("try {\n          await enqueueDuePortfolioVerification(workerSupabase);");
     expect(worker).toContain("name: 'portfolio-verification-enqueue'");
     expect(worker).toContain("status: 'rejected', reason");
     expect(worker).not.toContain("runReconcilerCycle: async () => {\n        await enqueueDuePortfolioVerification();");
@@ -153,6 +165,29 @@ describe("portfolio verification cadence after terminal work", () => {
     expect(await enqueueDuePortfolioVerification()).toBe(expected);
     expect(fixture.enqueue).toHaveBeenCalledTimes(expected);
   });
+
+  it("uses the Worker-bound client for project reads and durable enqueue writes", async () => {
+    fixture.enqueue.mockClear();
+    fixture.rows = {
+      projects: [project],
+      controller_outbox: [],
+      repository_verification_runs: [],
+    };
+    const workerClient = {
+      from: vi.fn((table: string) => (supabase as any).from(table)),
+    };
+    const { enqueueDuePortfolioVerification } = await import("../portfolioVerificationScheduler.js");
+    expect(await enqueueDuePortfolioVerification(workerClient as never)).toBe(1);
+    expect(workerClient.from).toHaveBeenCalledWith("projects");
+    expect(workerClient.from).toHaveBeenCalledWith("controller_outbox");
+    expect(workerClient.from).toHaveBeenCalledWith("repository_verification_runs");
+    expect(fixture.enqueue).toHaveBeenCalledWith({
+      projectId: project.id,
+      controller: "ManifestController",
+      resourceId: project.repo_identifier,
+      reason: "periodic_resync",
+    }, {}, workerClient);
+  });
 });
 
 describe("FCR recurring active deployment proof", () => {
@@ -183,7 +218,30 @@ describe("FCR recurring active deployment proof", () => {
     expect(fixture.enqueue).toHaveBeenCalledTimes(expected);
     if(expected)expect(fixture.enqueue).toHaveBeenCalledWith({
       projectId:fcr.id,controller:"ProjectController",resourceId:fcr.repo_identifier,reason:"periodic_resync",
-    });
+    }, {}, supabase);
+  });
+
+  it("uses the Worker-bound client for founder proof queue reads and writes", async () => {
+    fixture.enqueue.mockClear();
+    fixture.rows = {
+      projects: [fcr],
+      controller_outbox: [{ project_id: fcr.id, controller: "ManifestController", completed_at: null }],
+      repository_verification_runs: [{ project_id: fcr.id, received_at: new Date().toISOString() }],
+    };
+    const workerClient = {
+      from: vi.fn((table: string) => (supabase as any).from(table)),
+    };
+    const { enqueueDuePortfolioVerification } = await import("../portfolioVerificationScheduler.js");
+    expect(await enqueueDuePortfolioVerification(workerClient as never)).toBe(1);
+    expect(workerClient.from).toHaveBeenCalledWith("projects");
+    expect(workerClient.from).toHaveBeenCalledWith("controller_outbox");
+    expect(workerClient.from).toHaveBeenCalledWith("repository_verification_runs");
+    expect(fixture.enqueue).toHaveBeenCalledWith({
+      projectId: fcr.id,
+      controller: "ProjectController",
+      resourceId: fcr.repo_identifier,
+      reason: "periodic_resync",
+    }, {}, workerClient);
   });
 
   it("does not increase the existing 15 minute cadence for active deployment proof",async()=>{

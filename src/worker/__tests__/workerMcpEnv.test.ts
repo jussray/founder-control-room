@@ -16,7 +16,28 @@ test('retains only nonempty allowlisted string bindings', () => {
 // Both scheduled MCP entrypoints must receive explicit Worker bindings.
 test('wires scoped bindings into both scheduled MCP discovery paths', () => {
   const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
-  assert.match(source, /runExternalUseHourlyCycle\(new Date\(\), \(env as unknown as ControlRoomWorkerEnv\)\.FCR_EMAIL, workerMcpEnv\(env\)\)/);
-  assert.match(source, /runPublicCoverageWatchCycle\(new Date\(\), new McpHub\(undefined, workerMcpEnv\(env\)\)\)/);
+  assert.match(source, /runExternalUseHourlyCycle\(new Date\(\), \(env as unknown as ControlRoomWorkerEnv\)\.FCR_EMAIL, workerMcpEnv\(env\), workerSupabase\)/);
+  assert.match(source, /const workerMcpHub = new McpHub\(undefined, workerMcpEnv\(env\), workerSupabase\)/);
+  assert.match(source, /runPublicCoverageWatchCycle\(new Date\(\), workerMcpHub, workerSupabase\)/);
+  assert.match(source, /runAiProviderChangeWatchCycle\(env as ControlRoomWorkerEnv, new Date\(\), workerMcpHub\)/);
+  assert.match(source, /runFirecrawlMonitorCycle\(\{[\s\S]*?env: env as unknown as[\s\S]*?store: firecrawlEventStore\(workerSupabase\)/);
+  assert.doesNotMatch(source, /env: process\.env/);
+  assert.doesNotMatch(source, /firecrawlEventStore\(supabase\)/);
   assert.match(source, /import\('\.\.\/mcp\/hub\.js'\)/);
+});
+
+test('passes the Worker-bound Supabase client through external-use persistence', () => {
+  const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
+  const service = readFileSync(new URL('../../external-use/service.ts', import.meta.url), 'utf8');
+  assert.match(source, /runExternalUseHourlyCycle\(new Date\(\), \(env as unknown as ControlRoomWorkerEnv\)\.FCR_EMAIL, workerMcpEnv\(env\), workerSupabase\)/);
+  assert.match(service, /export async function runExternalUseHourlyCycle\([\s\S]*?client: SupabaseClient = supabase/);
+  assert.match(service, /runExternalUseDiscoveryCycle\(mcpEnv \? new McpHub\(undefined, mcpEnv\) : undefined, client\)/);
+  assert.match(service, /reserveDigest\(now, client\)/);
+  assert.match(service, /digestItems\(client\)/);
+  const hourly = service.slice(service.indexOf('export async function runExternalUseHourlyCycle'));
+  assert.doesNotMatch(hourly, /await supabase/);
+  const discovery = service.slice(service.indexOf('export async function runExternalUseDiscoveryCycle'), service.indexOf('function hourStart'));
+  assert.match(discovery, /projectUuid\(target, client\)/);
+  assert.match(discovery, /persistCandidates\(target, candidates, expectedProjectId, client\)/);
+  assert.doesNotMatch(discovery, /await supabase/);
 });
