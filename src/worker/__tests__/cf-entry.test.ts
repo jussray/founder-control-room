@@ -212,3 +212,18 @@ describe('Cloudflare Worker handler composition', () => {
     );
   });
 });
+
+
+describe('Cloudflare Worker scheduled environment bindings', () => {
+  it('uses explicit Worker bindings for scheduled discovery and Firecrawl persistence', () => {
+    const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
+
+    expect(source).toMatch(
+      /runAiProviderChangeWatchCycle\(\s*env as ControlRoomWorkerEnv,\s*new Date\(\),\s*new McpHub\(undefined, workerMcpEnv\(env\)\),?\s*\)/,
+    );
+    expect(source).toContain('firecrawlEventStore(makeSupabaseClient(env))');
+    expect(source).toContain('env: env as unknown as');
+    expect(source).not.toContain('env: process.env');
+    expect(source).not.toContain('{ supabase }');
+  });
+});
