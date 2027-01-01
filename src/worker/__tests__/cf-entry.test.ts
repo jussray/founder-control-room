@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { ExportedHandler } from '@cloudflare/workers-types';
 import { describe, expect, it, vi } from 'vitest';
 import { FCR_EMAIL_FROM } from '../projectEmail.js';
