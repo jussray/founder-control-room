@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   tableSelect: vi.fn(),
   tableUpdate: vi.fn(),
   upsertSelect: vi.fn(),
-  upsertSingle: vi.fn(),
+  upsertMaybeSingle: vi.fn(),
   lookupEq: vi.fn(),
   lookupMaybeSingle: vi.fn(),
   updateEq: vi.fn(),
@@ -53,7 +53,7 @@ const tableChain = {
 
 const upsertChain = {
   select: mocks.upsertSelect,
-  single: mocks.upsertSingle,
+  maybeSingle: mocks.upsertMaybeSingle,
 };
 
 const lookupChain = {
@@ -81,7 +81,7 @@ beforeEach(() => {
   mocks.updateEq.mockReturnValue(updateChain);
   mocks.updateSelect.mockReturnValue(updateChain);
 
-  mocks.upsertSingle.mockResolvedValue({ data: { id: 'event-1' }, error: null });
+  mocks.upsertMaybeSingle.mockResolvedValue({ data: { id: 'event-1' }, error: null });
   mocks.lookupMaybeSingle.mockResolvedValue({ data: { id: 'event-1' }, error: null });
   mocks.updateMaybeSingle.mockResolvedValue({ data: { id: 'event-1' }, error: null });
   mocks.rpc.mockResolvedValue({ error: null });
@@ -110,7 +110,7 @@ describe('persistProviderEvent', () => {
   });
 
   it('resolves a duplicate only after the existing row lookup succeeds', async () => {
-    mocks.upsertSingle.mockResolvedValue({
+    mocks.upsertMaybeSingle.mockResolvedValue({
       data: null,
       error: { code: 'PGRST116', message: 'No row returned' },
     });
@@ -131,6 +131,17 @@ describe('persistProviderEvent', () => {
     );
   });
 
+  it('resolves an ignored duplicate from a null maybeSingle result without a 406', async () => {
+    mocks.upsertMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.lookupMaybeSingle.mockResolvedValue({ data: storedEvent, error: null });
+
+    await expect(persistProviderEvent(event)).resolves.toEqual({
+      id: 'existing-event',
+      isDuplicate: true,
+    });
+    expect(mocks.upsertMaybeSingle).toHaveBeenCalledTimes(1);
+  });
+
   it.each([
     ['project_id', 'project-2'],
     ['provider', 'cloudflare'],
@@ -141,13 +152,13 @@ describe('persistProviderEvent', () => {
     ['payload', { action: 'closed' }],
     ['payload', null],
   ])('rejects a conflicting duplicate %s', async (field, value) => {
-    mocks.upsertSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
+    mocks.upsertMaybeSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
     mocks.lookupMaybeSingle.mockResolvedValue({data:{...storedEvent,[field as string]:value},error:null});
     await expect(persistProviderEvent(event)).rejects.toThrow('conflicting provider delivery identity');
   });
 
   it('uses the pre-await snapshot for duplicate matching', async () => {
-    mocks.upsertSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
+    mocks.upsertMaybeSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
     mocks.lookupMaybeSingle.mockResolvedValue({data:storedEvent,error:null});
     const input=structuredClone(event);
     const pending=persistProviderEvent(input);
@@ -157,13 +168,13 @@ describe('persistProviderEvent', () => {
   });
 
   it('compares JSON objects independently of property order and omitted optional properties', async () => {
-    mocks.upsertSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
+    mocks.upsertMaybeSingle.mockResolvedValue({data:null,error:{code:'PGRST116'}});
     mocks.lookupMaybeSingle.mockResolvedValue({data:{...storedEvent,payload:{b:2,a:1}},error:null});
     await expect(persistProviderEvent({...event,payload:{a:1,b:2,optional:undefined}})).resolves.toEqual({id:'existing-event',isDuplicate:true});
   });
 
   it('fails closed when the duplicate lookup errors', async () => {
-    mocks.upsertSingle.mockResolvedValue({
+    mocks.upsertMaybeSingle.mockResolvedValue({
       data: null,
       error: { code: 'PGRST116', message: 'No row returned' },
     });
@@ -178,7 +189,7 @@ describe('persistProviderEvent', () => {
   });
 
   it('fails closed when the duplicate lookup returns no row', async () => {
-    mocks.upsertSingle.mockResolvedValue({
+    mocks.upsertMaybeSingle.mockResolvedValue({
       data: null,
       error: { code: 'PGRST116', message: 'No row returned' },
     });
@@ -190,7 +201,7 @@ describe('persistProviderEvent', () => {
   });
 
   it('fails closed when a nominally successful insert returns no row', async () => {
-    mocks.upsertSingle.mockResolvedValue({ data: null, error: null });
+    mocks.upsertMaybeSingle.mockResolvedValue({ data: null, error: null });
 
     await expect(persistProviderEvent(event)).rejects.toThrow(
       'Failed to persist provider event: database returned no row id',
@@ -198,7 +209,7 @@ describe('persistProviderEvent', () => {
   });
 
   it('propagates ordinary persistence errors', async () => {
-    mocks.upsertSingle.mockResolvedValue({
+    mocks.upsertMaybeSingle.mockResolvedValue({
       data: null,
       error: { code: 'XX000', message: 'write unavailable' },
     });
