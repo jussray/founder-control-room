@@ -212,3 +212,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the focused Worker-binding commit on the existing #1465 branch; do not force-push.
 - Founder feedback + reason: fix the real Worker binding path, preserve existing repositories and the single Founder Control Room promotion gate.
 - Approvals needed: merge, production deployment, Cloudflare security changes, database migrations, and payment activation remain founder-only.
+
+## 2027-01-01 — Remove expected duplicate-event HTTP 406 from Worker telemetry
+
+- Change: use Supabase `maybeSingle()` for the provider-event `upsert(ignoreDuplicates)` result; resolve a null row through the existing strict duplicate lookup and preserve fail-closed identity checks. Add regression coverage for the null/no-error duplicate result.
+- Why: Cloudflare telemetry repeatedly recorded HTTP 406 from PostgREST because `single()` requested exactly one row when `ignoreDuplicates` intentionally returned none. The existing fallback lookup succeeded; this was noisy error telemetry, not evidence of lost events.
+- Evidence: live Worker version `f0c9e984-8992-48e2-99f5-1db154f617b9`; Jan 1 traces show POST `/rest/v1/provider_events` with `Accept: application/vnd.pgrst.object+json` returning 406; source at main `6f753d64f8ac5a7c8788b567e4e220e2d8236d17` confirms `.single()` and PGRST116 duplicate fallback. Exact-head CI/Playwright rerun pending.
+- Rollback: revert the focused source, test, and log commits on PR #1465; do not force-push.
+- Founder feedback + reason: remove genuine Worker error noise without changing provider identity, database schema, production settings, or event-processing semantics.
+- Approvals needed: PR merge and production deployment remain behind the single Founder Control Room promotion gate.
