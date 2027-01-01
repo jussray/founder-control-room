@@ -222,7 +222,7 @@ describe('Cloudflare Worker scheduled environment bindings', () => {
     expect(source).toMatch(
       /runAiProviderChangeWatchCycle\(\s*env as ControlRoomWorkerEnv,\s*new Date\(\),\s*new McpHub\(undefined, workerMcpEnv\(env\)\),?\s*\)/,
     );
-    expect(source).toContain('firecrawlEventStore(makeSupabaseClient(env))');
+    expect(source).toContain('firecrawlEventStore(makeSupabaseClient(env as ControlRoomWorkerEnv))');
     expect(source).toContain('env: env as unknown as');
     expect(source).not.toContain('env: process.env');
     expect(source).not.toContain('{ supabase }');
