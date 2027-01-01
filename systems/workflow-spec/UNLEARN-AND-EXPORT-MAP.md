@@ -16,7 +16,7 @@ outside agents pay/no control/less founder ties; (6) Bot Fight off as a tap —
 struck, ON is her exact word; (7) free Academy = free everything — fenced to
 foundational pathways, no billing there, entitlement elsewhere; (8) standards
 named = compliance/accreditation — preference only until witnessed.
-Guard: workflow-spec.guard.test.mjs fails if these struck phrases re-enter as
+Guard: workflow-spec.guard.check.mjs fails if these struck phrases re-enter as
 operative text or required clauses vanish. Chat/staged ≠ implanted.
 
 ## Export map (one creation slot each; budget/WIP re-read at fire, Ray watching)
