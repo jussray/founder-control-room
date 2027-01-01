@@ -58,4 +58,25 @@ describe('public coverage failure stages', () => {
     expect(hub.discoverCapabilities).not.toHaveBeenCalled();
     expect(JSON.stringify(result)).not.toContain('synthetic-db-detail');
   });
+
+  it('uses the supplied Worker-bound database for event reads', async () => {
+    const hub = fixture([{ name: 'web_search_exa' }]);
+    const workerRead = vi.fn().mockResolvedValue({ data: [], error: null });
+    const workerDb = {
+      from: vi.fn(() => ({
+        select: () => ({
+          eq: () => ({
+            eq: () => ({
+              order: () => ({ limit: workerRead }),
+            }),
+          }),
+        }),
+      })),
+    };
+    const result = await runPublicCoverageWatchCycle(due, hub, workerDb as never);
+    expect(result.status).toBe('quiet');
+    expect(workerDb.from).toHaveBeenCalledWith('events');
+    expect(db.from).not.toHaveBeenCalled();
+  });
+
 });
