@@ -128,7 +128,7 @@ const composed = composeWorkerHandler(
               FCR_FIRECRAWL_MONITOR_ENABLED?: string;
               FCR_FIRECRAWL_API_KEY?: string;
             },
-            store: firecrawlEventStore(makeSupabaseClient(env)),
+            store: firecrawlEventStore(makeSupabaseClient(env as ControlRoomWorkerEnv)),
           }),
           runConfiguredGithubInboxWatch().then((result) => {
             // Worker runtime observation: only the sanitized watch summary is logged.
