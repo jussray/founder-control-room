@@ -41,8 +41,8 @@ test('the mobile scene spans the viewport behind signed-out and degraded content
 });
 
 test('existing scene controls and reduced motion remain intact, without altering sign-in wiring',()=>{
-  assert.match(css,/@keyframes fcr-landscape-depth\\{0%\\{transform:translate3d\\(0,0,0\\) scale\\(1\\.012\\)\\}50%\\{transform:translate3d\\(-\\.2%,-\\.12%,0\\) scale\\(1\\.032\\)\\}100%\\{transform:translate3d\\(-\\.45%,\\.08%,0\\) scale\\(1\\.048\\)\\}\\}/);
-  assert.match(css,/animation:fcr-landscape-depth 30s cubic-bezier\\(\\.45,0,\\.55,1\\) infinite alternate/);
+  assert.ok(css.includes('@keyframes fcr-landscape-depth{0%{transform:translate3d(0,0,0) scale(1.012)}50%{transform:translate3d(-.2%,-.12%,0) scale(1.032)}100%{transform:translate3d(-.45%,.08%,0) scale(1.048)}}'));
+  assert.ok(css.includes('animation:fcr-landscape-depth 30s cubic-bezier(.45,0,.55,1) infinite alternate'));
   assert.match(css,/animation:fcr-sunbreath 14s/);
   assert.match(css,/prefers-reduced-motion:reduce/);
   assert.match(css,/body\[data-fcr-motion="paused"\] \.fcr-entry-landscape\{animation-play-state:paused\}/);
