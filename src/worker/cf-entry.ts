@@ -40,12 +40,11 @@ export { ReleaseProofWorkflowV0 } from '../workflows/releaseProofWorkflow.js';
 
 validateWorkerEnv(env);
 
-const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(
-  makeSupabaseClient({
-    SUPABASE_URL: env.SUPABASE_URL,
-    SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
-  }),
-);
+const workerSupabase = makeSupabaseClient({
+  SUPABASE_URL: env.SUPABASE_URL,
+  SUPABASE_SERVICE_ROLE_KEY: env.SUPABASE_SERVICE_ROLE_KEY,
+});
+const scheduledFailureReceiptStore = createScheduledFailureReceiptStore(workerSupabase);
 
 const { createServer: createExpressApp } = await import('../http/server.js');
 const app = express();
@@ -96,7 +95,7 @@ const composed = composeWorkerHandler(
     return {
       runReconcilerCycle: async (scheduledTime) => {
         try {
-          await enqueueDuePortfolioVerification();
+          await enqueueDuePortfolioVerification(workerSupabase);
         } catch (reason) {
           assertScheduledTaskResults([{ name: 'portfolio-verification-enqueue', result: { status: 'rejected', reason } }]);
         }

@@ -1,5 +1,6 @@
 import { enqueueReconcile } from "../events/outbox.js";
 import { supabase } from "../lib/supabaseClient.js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 
 interface VerificationProject {
   id: string;
@@ -13,8 +14,8 @@ interface VerificationProject {
  * The minute-level Cloudflare cron is therefore cheap: most cycles enqueue
  * nothing, while provider outages keep their bounded retry timestamp intact.
  */
-export async function enqueueDuePortfolioVerification(): Promise<number> {
-  const { data: projects, error: projectError } = await supabase
+export async function enqueueDuePortfolioVerification(client: SupabaseClient = supabase): Promise<number> {
+  const { data: projects, error: projectError } = await client
     .from("projects")
     .select("id,slug,repo_identifier,verification_cadence_minutes")
     .eq("status", "active")
@@ -27,13 +28,13 @@ export async function enqueueDuePortfolioVerification(): Promise<number> {
 
   const projectIds = candidates.map((project) => project.id);
   const [{ data: activeRows, error: activeError }, { data: recentRuns, error: runError }] = await Promise.all([
-    supabase
+    client
       .from("controller_outbox")
       .select("project_id")
       .eq("controller", "ManifestController")
       .is("completed_at", null)
       .in("project_id", projectIds),
-    supabase
+    client
       .from("repository_verification_runs")
       .select("project_id,received_at")
       .in("project_id", projectIds)
@@ -60,7 +61,7 @@ export async function enqueueDuePortfolioVerification(): Promise<number> {
     if (lastRunAt > 0 && now - lastRunAt < cadenceMs) continue;
 
     // Completed work may be a terminal failure; throttle attempts without renewing evidence.
-    const { data: completedRows, error: completedError } = await supabase
+    const { data: completedRows, error: completedError } = await client
       .from("controller_outbox")
       .select("completed_at")
       .eq("controller", "ManifestController")
@@ -77,7 +78,7 @@ export async function enqueueDuePortfolioVerification(): Promise<number> {
       controller: "ManifestController",
       resourceId: project.repo_identifier,
       reason: "periodic_resync",
-    });
+    }, {}, client);
     enqueued += 1;
   }
 
@@ -110,7 +111,7 @@ export async function enqueueDuePortfolioVerification(): Promise<number> {
         controller: "ProjectController",
         resourceId: founder.repo_identifier,
         reason: "periodic_resync",
-      });
+      }, {}, client);
       enqueued += 1;
     }
   }
