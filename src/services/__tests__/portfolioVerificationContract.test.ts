@@ -44,7 +44,7 @@ describe("scheduled portfolio repository verification", () => {
   });
 
   it("fails portfolio enqueue through the sanitized scheduled-task boundary", () => {
-    expect(worker).toContain("try {\n          await enqueueDuePortfolioVerification();");
+    expect(worker).toContain("try {\n          await enqueueDuePortfolioVerification(workerSupabase);");
     expect(worker).toContain("name: 'portfolio-verification-enqueue'");
     expect(worker).toContain("status: 'rejected', reason");
     expect(worker).not.toContain("runReconcilerCycle: async () => {\n        await enqueueDuePortfolioVerification();");
@@ -217,7 +217,7 @@ describe("FCR recurring active deployment proof", () => {
     expect(fixture.enqueue).toHaveBeenCalledTimes(expected);
     if(expected)expect(fixture.enqueue).toHaveBeenCalledWith({
       projectId:fcr.id,controller:"ProjectController",resourceId:fcr.repo_identifier,reason:"periodic_resync",
-    });
+    }, {}, supabase);
   });
 
   it("does not increase the existing 15 minute cadence for active deployment proof",async()=>{
