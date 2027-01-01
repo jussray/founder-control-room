@@ -20,5 +20,8 @@ test('wires scoped bindings into both scheduled MCP discovery paths', () => {
   assert.match(source, /const workerMcpHub = new McpHub\(undefined, workerMcpEnv\(env\)\)/);
   assert.match(source, /runPublicCoverageWatchCycle\(new Date\(\), workerMcpHub\)/);
   assert.match(source, /runAiProviderChangeWatchCycle\(env as ControlRoomWorkerEnv, new Date\(\), workerMcpHub\)/);
+  assert.match(source, /runFirecrawlMonitorCycle\(\{[\s\S]*?env: env as unknown as[\s\S]*?store: firecrawlEventStore\(workerSupabase\)/);
+  assert.doesNotMatch(source, /env: process\.env/);
+  assert.doesNotMatch(source, /firecrawlEventStore\(supabase\)/);
   assert.match(source, /import\('\.\.\/mcp\/hub\.js'\)/);
 });
