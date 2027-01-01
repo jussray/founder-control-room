@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import type { ExportedHandler } from '@cloudflare/workers-types';
 import { describe, expect, it, vi } from 'vitest';
 import { FCR_EMAIL_FROM } from '../projectEmail.js';
@@ -210,5 +211,21 @@ describe('Cloudflare Worker handler composition', () => {
     expect(() => composeWorkerHandler({}, vi.fn())).toThrow(
       'Cloudflare HTTP handler is missing fetch',
     );
+  });
+});
+
+describe('scheduled Worker binding regression', () => {
+  const source = readFileSync(new URL('../cf-entry.ts', import.meta.url), 'utf8');
+
+  it('passes the explicit Worker MCP hub to the AI provider watcher', () => {
+    expect(source).toMatch(/runAiProviderChangeWatchCycle\(\s*env as ControlRoomWorkerEnv,\s*new Date\(\),\s*workerMcpHub\s*,?\s*\)/);
+  });
+
+  it('constructs that hub with the Worker-bound MCP environment and shared store', () => {
+    expect(source).toMatch(/new McpHub\(\s*undefined,\s*workerMcpEnv\(env\),\s*workerSupabase\s*,?\s*\)/);
+  });
+
+  it('passes the Worker environment and shared store to the Firecrawl monitor', () => {
+    expect(source).toMatch(/runFirecrawlMonitorCycle\(\{\s*env:\s*env as unknown as \{[^}]*\},\s*store:\s*firecrawlEventStore\(workerSupabase\),?\s*\}\)/);
   });
 });
