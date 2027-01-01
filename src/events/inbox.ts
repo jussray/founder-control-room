@@ -104,34 +104,36 @@ export async function persistProviderEvent(
       },
     )
     .select('id, processing_status')
-    .single();
+    .maybeSingle();
 
-  if (error) {
-    // PostgREST returns PGRST116 when ignoreDuplicates produces no row.
+  if (error && error.code !== 'PGRST116') {
+    throw new Error(`Failed to persist provider event: ${error.message}`);
+  }
+
+  if (error?.code === 'PGRST116' || !data) {
+    // With maybeSingle(), an ignored duplicate normally returns null without
+    // an HTTP 406. Keep the legacy PGRST116 branch for client compatibility.
     // Resolve the existing row, but never treat a failed or empty lookup as a
     // successful duplicate receipt.
-    if (error.code === 'PGRST116') {
-      const { data: existing, error: existingError } = await supabase
-        .from('provider_events')
-        .select('id,provider,project_id,provider_event_id,event_type,resource_type,resource_id,payload')
-        .eq('provider', envelope.provider)
-        .eq('provider_event_id', envelope.provider_event_id)
-        .maybeSingle();
+    const { data: existing, error: existingError } = await supabase
+      .from('provider_events')
+      .select('id,provider,project_id,provider_event_id,event_type,resource_type,resource_id,payload')
+      .eq('provider', envelope.provider)
+      .eq('provider_event_id', envelope.provider_event_id)
+      .maybeSingle();
 
-      if (existingError) {
-        throw new Error(
-          `Failed to resolve duplicate provider event: ${existingError.message}`,
-        );
-      }
-
-      const id = requiredRowId(existing, 'Failed to resolve duplicate provider event');
-      const stored = existing as Record<string, unknown>;
-      if (Object.entries(envelope).some(([key, value]) => !isDeepStrictEqual(stored[key], value))) {
-        throw new Error('conflicting provider delivery identity');
-      }
-      return { id, isDuplicate: true };
+    if (existingError) {
+      throw new Error(
+        `Failed to resolve duplicate provider event: ${existingError.message}`,
+      );
     }
-    throw new Error(`Failed to persist provider event: ${error.message}`);
+
+    const id = requiredRowId(existing, 'Failed to resolve duplicate provider event');
+    const stored = existing as Record<string, unknown>;
+    if (Object.entries(envelope).some(([key, value]) => !isDeepStrictEqual(stored[key], value))) {
+      throw new Error('conflicting provider delivery identity');
+    }
+    return { id, isDuplicate: true };
   }
 
   return {
