@@ -10,6 +10,7 @@
  */
 
 import { supabase } from '../lib/supabaseClient.js';
+import type { SupabaseClient } from '@supabase/supabase-js';
 import type { OutboxEntry } from '../reconciliation/types.js';
 
 export type OutboxHandler = (payload: unknown) => void | Promise<void>;
@@ -60,10 +61,11 @@ export interface EnqueueOptions {
 export async function enqueueReconcile(
   entry: OutboxEntry,
   opts: EnqueueOptions = {},
+  client: SupabaseClient = supabase,
 ): Promise<string> {
   const availableAt = opts.availableAt ?? new Date().toISOString();
 
-  const { data, error } = await supabase
+  const { data, error } = await client
     .from('controller_outbox')
     .insert({
       project_id: entry.projectId,
