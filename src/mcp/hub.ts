@@ -53,8 +53,9 @@ function summarizeResponse(
 async function missionForProject(
   missionId: string,
   projectUuid: string,
+  database = supabase,
 ): Promise<{ id: string; project_id: string }> {
-  const { data, error } = await supabase
+  const { data, error } = await database
     .from("missions")
     .select("id, project_id")
     .eq("id", missionId)
@@ -76,8 +77,9 @@ async function approvalForProject(
   approvalId: string,
   projectUuid: string,
   requestedMissionId?: string,
+  database = supabase,
 ): Promise<void> {
-  const { data: approval, error: approvalError } = await supabase
+  const { data: approval, error: approvalError } = await database
     .from("approvals")
     .select("id, mission_id, change_proposal_id")
     .eq("id", approvalId)
@@ -93,7 +95,7 @@ async function approvalForProject(
   let approvalMissionId = approval.mission_id ?? undefined;
 
   if (approval.change_proposal_id) {
-    const { data: proposal, error: proposalError } = await supabase
+    const { data: proposal, error: proposalError } = await database
       .from("change_proposals")
       .select("id, project_id, mission_id")
       .eq("id", approval.change_proposal_id)
@@ -126,7 +128,7 @@ async function approvalForProject(
     );
   }
 
-  await missionForProject(approvalMissionId, projectUuid);
+  await missionForProject(approvalMissionId, projectUuid, database);
 
   if (requestedMissionId && requestedMissionId !== approvalMissionId) {
     throw new Error(
@@ -139,8 +141,9 @@ async function resolveEvidenceProject(
   projectId: string,
   missionId?: string,
   approvalId?: string,
+  database = supabase,
 ): Promise<McpEvidenceProject> {
-  const { data: project, error: projectError } = await supabase
+  const { data: project, error: projectError } = await database
     .from("projects")
     .select("id,repo_identifier")
     .eq("slug", projectId)
@@ -154,10 +157,10 @@ async function resolveEvidenceProject(
   }
 
   if (missionId) {
-    await missionForProject(missionId, project.id);
+    await missionForProject(missionId, project.id, database);
   }
   if (approvalId) {
-    await approvalForProject(approvalId, project.id, missionId);
+    await approvalForProject(approvalId, project.id, missionId, database);
   }
 
   return {
@@ -173,17 +176,19 @@ export async function validateEvidenceReferences(
   projectId: string,
   missionId?: string,
   approvalId?: string,
+  database = supabase,
 ): Promise<string> {
-  const project = await resolveEvidenceProject(projectId, missionId, approvalId);
+  const project = await resolveEvidenceProject(projectId, missionId, approvalId, database);
   return project.id;
 }
 
 async function writeEvidence(
   input: McpEvidenceInput,
   projectUuid: string,
+  database = supabase,
 ): Promise<string> {
   const evidenceId = randomUUID();
-  const { error } = await supabase.from("mcp_tool_calls").insert({
+  const { error } = await database.from("mcp_tool_calls").insert({
     id: evidenceId,
     project_id: projectUuid,
     mission_id: input.missionId ?? null,
@@ -211,6 +216,7 @@ export class McpHub {
   constructor(
     private readonly registry = new McpRegistry(),
     private readonly env: NodeJS.ProcessEnv = process.env,
+    private readonly database = supabase,
   ) {}
 
   listServers() {
@@ -268,6 +274,7 @@ export class McpHub {
       request.projectId,
       request.missionId,
       request.approvalId,
+      this.database,
     );
     const server = this.registry.get(request.serverId);
     const policy = evaluateMcpPolicy({
@@ -294,7 +301,7 @@ export class McpHub {
       requestHash: hash,
       requestSummary: summarizeRequest(request),
       estimatedCostUsd: 0,
-    }, evidenceProject.id);
+    }, evidenceProject.id, this.database);
 
     return {
       policy,
@@ -309,6 +316,7 @@ export class McpHub {
       request.projectId,
       request.missionId,
       request.approvalId,
+      this.database,
     );
     const server = this.registry.get(request.serverId);
     let policy = evaluateMcpPolicy({
@@ -337,7 +345,7 @@ export class McpHub {
         requestHash: hash,
         requestSummary: summarizeRequest(request),
         estimatedCostUsd: 0,
-      }, evidenceProject.id);
+      }, evidenceProject.id, this.database);
       throw new Error(`MCP invocation blocked (${evidenceId}): ${policy.reason}`);
     }
 
@@ -381,7 +389,7 @@ export class McpHub {
           requestSummary: summarizeRequest(request),
           durationMs: Date.now() - started,
           estimatedCostUsd: 0,
-        }, evidenceProject.id);
+        }, evidenceProject.id, this.database);
         throw new McpInvocationBlockedError(
           `MCP invocation blocked (${evidenceId}) after capability discovery: ${policy.reason}`,
         );
@@ -416,7 +424,7 @@ export class McpHub {
         responseSummary: summarizeResponse(result, federatedProof),
         durationMs,
         estimatedCostUsd: 0,
-      }, evidenceProject.id);
+      }, evidenceProject.id, this.database);
 
       return {
         serverId: request.serverId,
@@ -448,7 +456,7 @@ export class McpHub {
         durationMs,
         estimatedCostUsd: 0,
         errorCode: requestHash(message).slice(0, 16),
-      }, evidenceProject.id);
+      }, evidenceProject.id, this.database);
       throw error;
     }
   }
