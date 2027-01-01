@@ -2,8 +2,9 @@ import { it as test } from 'vitest';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { workerMcpEnv } from '../workerMcpEnv.js';
+import { McpRegistry } from '../../mcp/registry.js';
 test('uses explicit worker bindings without ambient environment', () => {
-  assert.deepEqual(workerMcpEnv({ MCP_GITHUB_URL: 'https://github.example/mcp', MCP_GITHUB_TOKEN: 'test-only', MCP_EXA_URL: 'https://exa.example/mcp' }), { NODE_ENV: 'production', MCP_GITHUB_URL: 'https://github.example/mcp', MCP_GITHUB_TOKEN: 'test-only', MCP_EXA_URL: 'https://exa.example/mcp' });
+  assert.deepEqual(workerMcpEnv({ MCP_GITHUB_URL: 'https://github.example/mcp', MCP_GITHUB_TOKEN: 'test-only', MCP_EXA_URL: 'https://exa.example/mcp', MCP_EXA_API_KEY: 'test-only' }), { NODE_ENV: 'production', MCP_GITHUB_URL: 'https://github.example/mcp', MCP_GITHUB_TOKEN: 'test-only', MCP_EXA_URL: 'https://exa.example/mcp', MCP_EXA_API_KEY: 'test-only' });
 });
 test('does not substitute unrelated or ambient credentials', () => {
   const env = workerMcpEnv({ GITHUB_TOKEN: 'unrelated', SUPABASE_SERVICE_ROLE_KEY: 'unrelated', MCP_GITHUB_URL: '   ' });
@@ -40,4 +41,8 @@ test('passes the Worker-bound Supabase client through external-use persistence',
   assert.match(discovery, /projectUuid\(target, client\)/);
   assert.match(discovery, /persistCandidates\(target, candidates, expectedProjectId, client\)/);
   assert.doesNotMatch(discovery, /await supabase/);
+});
+
+test('declares optional Exa authentication through the Worker binding allowlist', () => {
+  assert.equal(new McpRegistry().get('exa').authTokenEnv, 'MCP_EXA_API_KEY');
 });
