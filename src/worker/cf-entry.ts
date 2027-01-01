@@ -92,6 +92,8 @@ const composed = composeWorkerHandler(
       import('../lib/supabaseClient.js'),
     ]);
 
+    const workerMcpHub = new McpHub(undefined, workerMcpEnv(env));
+
     return {
       runReconcilerCycle: async (scheduledTime) => {
         try {
@@ -112,12 +114,12 @@ const composed = composeWorkerHandler(
         ] = await Promise.allSettled([
           runReconcilerCycle(),
           runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
-          runPublicCoverageWatchCycle(new Date(), new McpHub(undefined, workerMcpEnv(env))),
+          runPublicCoverageWatchCycle(new Date(), workerMcpHub),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           shouldPublishDeploymentSignal(scheduledTime)
             ? publishCloudflareRuntimeSignal()
             : Promise.resolve({ status: 'skipped', reason: 'outside_deployment_signal_window' }),
-          runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv),
+          runAiProviderChangeWatchCycle(env as ControlRoomWorkerEnv, new Date(), workerMcpHub),
           runFirecrawlMonitorCycle({ env: process.env, store: firecrawlEventStore(supabase) }),
           runConfiguredGithubInboxWatch().then((result) => {
             // Worker runtime observation: only the sanitized watch summary is logged.
