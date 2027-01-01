@@ -177,3 +177,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert these two isolated commits in reverse order on the same PR branch; no production state changed.
 - Founder feedback + reason: repair the existing PR in place; no new PR, no production credentials, and no promotion without exact approval.
 - Approvals needed: exact-head required checks and Playwright green, independent review, then separate founder approval for merge and Worker promotion.
+
+
+## 2026-12-31 — #1466 exact-head Worker regression repair
+- Change: recorded the focused regression-test corrections on the existing #1466 branch: the Worker wiring contract now asserts the injected Supabase client is passed into the scheduled MCP hub and public-coverage watch; the public-coverage test clears the module-singleton mock call history before asserting that the supplied Worker client is used.
+- Why: exact-head run 53078403718 passed typecheck and lint but failed `npm run test` with 2 failures / 6,178 tests. One assertion still expected the pre-injection call signatures; the other counted four module-singleton calls left by earlier tests rather than calls from the Worker-bound path.
+- Evidence: fixes are present in commits 98ced34556e64b7f8b2c46409157affe808b36dd and cfb9832c09f9dc062f8ab2c4ed21234118f02f5a. Fresh exact-head CI, test-ledger, and Playwright checks on the final head remain pending; no green claim yet.
+- Rollback: revert the test-contract commit and mock-isolation commit in reverse order through normal reviewed reverts; preserve the existing branch history.
+- Founder feedback + reason: keep the repair on the existing PR, preserve all product/runtime behavior, and keep the single Founder Control Room promotion gate. No merge, deploy, publishing, payment activation, or production configuration change.
+- Approvals needed: none for this documentation-only log append; fresh exact-head required checks and Playwright must pass before a separate founder approval for merge or promotion.
