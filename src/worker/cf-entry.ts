@@ -90,7 +90,7 @@ const composed = composeWorkerHandler(
       import('../capabilities/firecrawlEventStore.js'),
     ]);
 
-    const workerMcpHub = new McpHub(undefined, workerMcpEnv(env));
+    const workerMcpHub = new McpHub(undefined, workerMcpEnv(env), workerSupabase);
 
     return {
       runReconcilerCycle: async (scheduledTime) => {
@@ -112,7 +112,7 @@ const composed = composeWorkerHandler(
         ] = await Promise.allSettled([
           runReconcilerCycle(),
           runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
-          runPublicCoverageWatchCycle(new Date(), workerMcpHub),
+          runPublicCoverageWatchCycle(new Date(), workerMcpHub, workerSupabase),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           shouldPublishDeploymentSignal(scheduledTime)
             ? publishCloudflareRuntimeSignal()
