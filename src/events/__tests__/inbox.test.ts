@@ -200,11 +200,12 @@ describe('persistProviderEvent', () => {
     );
   });
 
-  it('fails closed when a nominally successful insert returns no row', async () => {
+  it('fails closed when a null upsert result has no matching duplicate row', async () => {
     mocks.upsertMaybeSingle.mockResolvedValue({ data: null, error: null });
+    mocks.lookupMaybeSingle.mockResolvedValue({ data: null, error: null });
 
     await expect(persistProviderEvent(event)).rejects.toThrow(
-      'Failed to persist provider event: database returned no row id',
+      'Failed to resolve duplicate provider event: database returned no row id',
     );
   });
 
