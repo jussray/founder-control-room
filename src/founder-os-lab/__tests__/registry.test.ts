@@ -25,6 +25,8 @@ const EXPECTED_COMMANDS = [
   'v10',
   'goalfix',
   'ultrathink',
+  'superthink',
+  'superspeed',
   'truthmode',
   'confess',
   'redteam',
@@ -92,6 +94,8 @@ describe('portable Founder OS registry', () => {
     expect(founderOsLabCommand('futureyou').class).toBe('founder');
     expect(founderOsLabCommand('elonmusk').role).toMatch(/first-principles/i);
     expect(founderOsLabCommand('elonmusk').role).toMatch(/without simulating a person/i);
+    expect(founderOsLabCommand('superthink')).toMatchObject({ class: 'strategic', mayExecute: false });
+    expect(founderOsLabCommand('superspeed')).toMatchObject({ class: 'execution', mayExecute: false });
   });
 
   it('registers URLFIX as a founder-native non-executing skill', () => {
