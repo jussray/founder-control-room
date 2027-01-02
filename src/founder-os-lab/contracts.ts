@@ -32,6 +32,8 @@ export type FounderOsLabCommandId =
   | 'v10'
   | 'goalfix'
   | 'ultrathink'
+  | 'superthink'
+  | 'superspeed'
   | 'truthmode'
   | 'confess'
   | 'redteam'
