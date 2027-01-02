@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   DELEGATED_AGENT_AUTHORITY,
+  DELEGATED_AGENT_TRUSTED_REVIEWERS,
   evaluateDelegatedAgentPolicyEligibility,
   type DelegatedAgentAction,
   type DelegatedAgentPolicyInput,
@@ -27,7 +28,7 @@ function base(overrides: Partial<DelegatedAgentPolicyInput> = {}): DelegatedAgen
     evidenceCheckedAt: '2026-09-12T23:05:00.000Z',
     exactHeadChecksPassed: true,
     independentReviewPassed: true,
-    reviewerPrincipalId: 'claude',
+    reviewerPrincipalId: 'deterministic-witness',
     reviewAttestationVerified: true,
     unresolvedBlockingFindings: 0,
     rollbackReady: true,
@@ -85,13 +86,11 @@ function deploy(overrides: Partial<DelegatedAgentPolicyInput> = {}): DelegatedAg
 }
 
 describe('delegated agent policy eligibility', () => {
-  it('records merge capability but never authorizes provider mutation', () => {
+  it('keeps merge authority founder-only even with fresh exact approval and proof', () => {
     expect(evaluateDelegatedAgentPolicyEligibility(base(), now)).toMatchObject({
-      eligibleForTrustedResolver: true,
-      activationState: 'policy-only',
-      principalId: 'codex-chat',
-      founderDecisionRef: 'founder:merge:797:0001',
-      merge_authority: true,
+      eligibleForTrustedResolver: false,
+      reason: 'principal_not_authorized',
+      merge_authority: false,
       deploy_authority: false,
       executionAuthorized: false,
       completionClaimAllowed: false,
@@ -99,7 +98,7 @@ describe('delegated agent policy eligibility', () => {
     });
   });
 
-  it('records deploy capability but remains non-authorizing until a trusted activation layer exists', () => {
+  it('keeps deploy authority founder-only even with fresh exact approval and proof', () => {
     expect(evaluateDelegatedAgentPolicyEligibility(deploy({
       principal: {
         id: 'claude',
@@ -108,10 +107,10 @@ describe('delegated agent policy eligibility', () => {
         attestationVerified: true,
       },
     }), now)).toMatchObject({
-      eligibleForTrustedResolver: true,
-      activationState: 'policy-only',
-      principalId: 'claude',
-      deploy_authority: true,
+      eligibleForTrustedResolver: false,
+      reason: 'principal_not_authorized',
+      merge_authority: false,
+      deploy_authority: false,
       executionAuthorized: false,
       completionClaimAllowed: false,
     });
@@ -146,8 +145,10 @@ describe('delegated agent policy eligibility', () => {
       .toMatchObject({ eligibleForTrustedResolver: false, reason: 'review_not_trusted' });
     expect(evaluateDelegatedAgentPolicyEligibility(base({ reviewAttestationVerified: false }), now))
       .toMatchObject({ eligibleForTrustedResolver: false, reason: 'review_not_trusted' });
-    expect(evaluateDelegatedAgentPolicyEligibility(base({ reviewerPrincipalId: 'codex-chat' }), now))
-      .toMatchObject({ eligibleForTrustedResolver: false, reason: 'self_review_forbidden' });
+    expect(evaluateDelegatedAgentPolicyEligibility(base({
+      principal: { ...base().principal, id: 'deterministic-witness' },
+      reviewerPrincipalId: 'deterministic-witness',
+    }), now)).toMatchObject({ eligibleForTrustedResolver: false, reason: 'self_review_forbidden' });
     expect(evaluateDelegatedAgentPolicyEligibility(base({ unresolvedBlockingFindings: 1 }), now))
       .toMatchObject({ eligibleForTrustedResolver: false, reason: 'blocking_findings_present' });
     expect(evaluateDelegatedAgentPolicyEligibility(base({ rollbackReady: false }), now))
@@ -184,7 +185,8 @@ describe('delegated agent policy eligibility', () => {
   it('cannot promote any policy-eligibility packet into a completion claim', () => {
     const eligible = evaluateDelegatedAgentPolicyEligibility(deploy(), now);
     expect(eligible).toMatchObject({
-      eligibleForTrustedResolver: true,
+      eligibleForTrustedResolver: false,
+      reason: 'principal_not_authorized',
       executionAuthorized: false,
       completionClaimAllowed: false,
       activationRequired: true,
@@ -194,6 +196,16 @@ describe('delegated agent policy eligibility', () => {
 
 
 describe('founder-only human and money authority', () => {
+  it('does not delegate merge or deploy capability to Codex, Claude, or the deterministic witness', () => {
+    for (const principal of ['codex-chat', 'claude', 'deterministic-witness'] as const) {
+      expect(DELEGATED_AGENT_AUTHORITY.principals[principal]).toEqual({
+        merge_authority: false,
+        deploy_authority: false,
+      });
+    }
+    expect(DELEGATED_AGENT_TRUSTED_REVIEWERS).toEqual(['deterministic-witness']);
+  });
+
   it('denies autonomous money movement and human-consequence decisions even when requested as restricted capabilities', () => {
     for (const capability of ['billing_or_spend', 'automatic_money_movement', 'human_consequence_decision'] as const) {
       expect(DELEGATED_AGENT_AUTHORITY.deniedCapabilities).toContain(capability);
