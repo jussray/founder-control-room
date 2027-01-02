@@ -25,6 +25,7 @@ For material repository, research, review, design, data, or delegated work, appl
 Read these before changing code, configuration, schemas, providers, verification contracts, commercial plans, launch surfaces, or documentation:
 
 - [`Juss Founder OS`](.ai/skills/juss-founder-os/SKILL.md) first
+- When invoked, load the distinct [`/superthink`](.ai/skills/superthink/SKILL.md), [`/superspeed`](.ai/skills/superspeed/SKILL.md), or [`/makeover`](.ai/skills/makeover/SKILL.md) mode contract. These modes change reasoning/workflow only and never expand founder authority.
 - [`Outcome-First`](skills/outcome-first/SKILL.md) for outcome, bounded delegation, proportional proof, and an explicit stop condition; it does not weaken any existing founder or evidence gate
 - [`Founder Intelligence Agent Entry Point`](./AGENTS_FOUNDER_INTELLIGENCE.md) for the portfolio constitution, remembrance loop, and inheritance registry
 - [`founder-control-room-operator`](.agents/skills/founder-control-room-operator/SKILL.md) for the repository-scoped 5W1H operating contract
