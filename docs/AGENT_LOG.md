@@ -203,3 +203,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: reviewed revert of the test and log commits in reverse order; no force push.
 - Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
 - Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
+
+
+## 2027-01-02 — Portfolio OS rollout status reconciliation
+- Change: update the portfolio ledger with the exact current heads for FCR #1473 and eight product-specific Superthink/Superspeed/Makeover candidate branches; record the archived merch-store blocker and background-task limitation.
+- Why: previous ledger heads were stale after the focused Makeover OS additions. Current evidence shows nine candidate repositories, not 76 completed installations.
+- Evidence: FCR #1473 head `74bca78264d404fc704da7a8c8f57af1af753f06` has 28 checks pending; the eight product candidate heads each return zero workflow runs and compare ahead of main with zero behind. Archived `Juss-beautiful-hair-` remains read-only/archived. Existing hourly automation remains active but rejected prompt update due plan schedule support.
+- Rollback: revert the ledger/log commit only; no product branch, PR, deployment, payment, or runtime state changes.
+- Founder feedback + reason: build from existing repos, unique project OSs, absolute no-agent-money rule, founder-controlled killswitches, no PR closures, one explicit FCR promotion gate.
+- Approvals needed: exact-head verification; archive write access for the merch store; independent review; founder-only merge/promotion gates.
