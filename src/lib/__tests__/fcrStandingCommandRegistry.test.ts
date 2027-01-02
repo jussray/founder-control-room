@@ -19,6 +19,7 @@ describe('FCR standing command and OS registry', () => {
       'design-os',
       'superthink-os',
       'superspeed-os',
+      'makeover-os',
     ]);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.class === 'operating-system')).toBe(true);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.identityLocked)).toBe(true);
