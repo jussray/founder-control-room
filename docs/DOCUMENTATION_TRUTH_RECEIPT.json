@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority. PR #1448 separately records the review-only static membership terms source boundary; provider, legal and payment proof remain independent.",
+  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority. PR #1448 separately records the review-only static membership terms source boundary; provider, legal and payment proof remain independent. The delegated-agent authority contract also permanently denies automatic money movement and human-consequence decisions; eligibility remains policy-only and never grants provider execution authority.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -14,7 +14,8 @@
     "founder-permission-authority",
     "external-surface-authority",
     "economic-intelligence",
-    "founder-ui-auth-boundary"
+    "founder-ui-auth-boundary",
+    "human-impact-authority"
   ],
   "changes": [
     {
@@ -2483,13 +2484,6 @@
       ]
     },
     {
-      "path": "src/authority/delegatedAgentAuthority.ts",
-      "claims": [
-        "The delegated agent policy evaluator must remain policy-only with executionAuthorized=false and completionClaimAllowed=false; server-held principal verification and fresh founder exact-candidate approval remain external execution gates.",
-        "`src/authority/delegatedAgentAuthority.ts` must return executionAuthorized=false and completionClaimAllowed=false for caller-provided eligibility observations and must never transform a caller boolean, historic review or provider acceptance into current merge or deploy authority."
-      ]
-    },
-    {
       "path": "security/delegated-agent-authority.json",
       "claims": [
         "Standing capability for Codex Chat and Claude does not imply standing execution approval; live merge/deploy requires independent review, exact base/head binding, provider preflight, single-use reservation and independent outcome verification.",
@@ -3397,6 +3391,12 @@
       "path": "src/providers/trustedGithubGovernanceObserver.ts",
       "claims": [
         "`src/providers/trustedGithubGovernanceObserver.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/authority/delegatedAgentAuthority.ts",
+      "claims": [
+        "`DELEGATED_AGENT_AUTHORITY.deniedCapabilities` must include `automatic_money_movement` and `human_consequence_decision`; `evaluateDelegatedAgentPolicyEligibility` must fail closed with `restricted_capability_requested`, `executionAuthorized: false`, and `completionClaimAllowed: false` when either capability is requested. The evaluator remains policy-only and cannot execute provider mutations, move money, decide an individual's outcome, or prove runtime adoption outside this repository."
       ]
     }
   ]
