@@ -1,8 +1,9 @@
 export const DELEGATED_AGENT_AUTHORITY_CONTRACT = 'fcr/delegated-agent-authority@v1' as const;
 export const DELEGATED_AGENT_ACTIVATION_STATE = 'policy-only' as const;
 
-export const DELEGATED_AGENT_PRINCIPALS = ['codex-chat', 'claude'] as const;
-export const DELEGATED_AGENT_TRUSTED_REVIEWERS = ['codex-chat', 'claude', 'deterministic-witness'] as const;
+export const DELEGATED_AGENT_PRINCIPALS = ['codex-chat', 'claude', 'deterministic-witness'] as const;
+// No external agent is delegated merge or deploy authority. Founder remains the sole approver.
+export const DELEGATED_AGENT_TRUSTED_REVIEWERS = ['deterministic-witness'] as const;
 export type DelegatedAgentPrincipalId = (typeof DELEGATED_AGENT_PRINCIPALS)[number];
 export type DelegatedAgentAction = 'merge' | 'deploy';
 
@@ -11,8 +12,9 @@ export const DELEGATED_AGENT_AUTHORITY = Object.freeze({
   activationState: DELEGATED_AGENT_ACTIVATION_STATE,
   repository: 'jussray/founder-control-room',
   principals: Object.freeze({
-    'codex-chat': Object.freeze({ merge_authority: true, deploy_authority: true }),
-    claude: Object.freeze({ merge_authority: true, deploy_authority: true }),
+    'codex-chat': Object.freeze({ merge_authority: false, deploy_authority: false }),
+    claude: Object.freeze({ merge_authority: false, deploy_authority: false }),
+    'deterministic-witness': Object.freeze({ merge_authority: false, deploy_authority: false }),
   }),
   trustedReviewers: Object.freeze(DELEGATED_AGENT_TRUSTED_REVIEWERS),
   deniedCapabilities: Object.freeze([
@@ -21,6 +23,8 @@ export const DELEGATED_AGENT_AUTHORITY = Object.freeze({
     'credential_or_secret_mutation',
     'authentication_or_rls_policy_mutation',
     'billing_or_spend',
+    'automatic_money_movement',
+    'human_consequence_decision',
     'public_publication_or_external_message',
     'dns_or_provider_ownership_mutation',
     'destructive_delete',
@@ -99,6 +103,7 @@ export type DelegatedAgentPolicyFailure =
   | 'unsupported_action'
   | 'principal_not_registered'
   | 'principal_not_authenticated'
+  | 'principal_not_authorized'
   | 'repository_out_of_scope'
   | 'invalid_sha'
   | 'invalid_action_target'
@@ -271,6 +276,9 @@ export function evaluateDelegatedAgentPolicyEligibility(
 
   const principalId = input.principal.id as DelegatedAgentPrincipalId;
   const grant = DELEGATED_AGENT_AUTHORITY.principals[principalId];
+  if (input.action === 'merge' ? !grant.merge_authority : !grant.deploy_authority) {
+    return deny('principal_not_authorized');
+  }
   return Object.freeze({
     eligibleForTrustedResolver: true,
     activationState: DELEGATED_AGENT_ACTIVATION_STATE,

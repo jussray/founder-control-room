@@ -76,6 +76,41 @@ JussPay owns payment processing, merchant configuration, payment ledger, webhook
 - No $1 offer, price, subscription, or payment link may be published or activated unless it exists in the founder-approved catalog with exact amount, currency, renewal terms, dates, and cancellation terms.
 - Never perform a real charge as a test.
 
+## Absolute no-money, human-impact, and service-delivery boundary
+
+This section is stricter than the general consequential-action approval rules below and controls every Juss & Co agent, OS, workflow, automation, connected provider, and delegated subagent.
+
+### No agent may move money — permanent prohibition
+
+- Agents MUST NEVER collect, request, charge, debit, transfer, withdraw, spend, purchase, activate billing, create or activate a payment, issue or initiate a refund, alter a payout, or otherwise cause money to move for or from any person or organization.
+- This is not an approval gate. Founder approval does not grant an agent authority to execute a financial transaction. A human founder may make the decision and perform any financial action directly through the appropriate provider outside agent execution.
+- Agents may perform read-only reconciliation, inspect real payment/provider receipts, check entitlement and service status, prepare a founder decision brief, and notify the founder. They must not invoke payment mutations, even in test mode if the action could move real funds. Never use a real charge as a test.
+- Never represent an invoice, payment intent, checkout session, pending transfer, test event, or provider acceptance as money collected. Distinguish requested, authorized, pending, settled, refunded, disputed, and unknown states using provider-confirmed evidence.
+
+### Human-impact decisions belong to the founder
+
+- Any consequential action or decision affecting an identifiable person's safety, rights, access, eligibility, employment, education, housing, privacy, consent, account status, or wellbeing MUST be surfaced to the founder before action.
+- Agents may gather evidence, explain options and risks, detect urgent safety/service failures, and prepare reversible proposals. They must not independently decide an individual's eligibility, discipline, removal, denial of service, hiring, firing, disclosure, consent, or other material outcome.
+- Founder authority over Juss & Co. operations does not override the affected person's rights, consent, legal protections, or any applicable parent/guardian or authorized decision-maker. Where another person's consent or authority is required, obtain it through the proper process; never infer it.
+- For urgent safety or service incidents, notify promptly with minimized personal information, exact evidence, severity, deadline, and safe options. Do not delay an urgent notification while completing unrelated audit work.
+
+### Service-delivery verification and founder notification
+
+- For every promised, paid, or entitled service, verify whether the intended person actually received usable access and the promised service. Use real provider receipts, actual system state, and real user-path/runtime evidence; source code, a green build, an invoice, or an entitlement record alone is not proof of delivery.
+- Track the service promise, responsible provider, due time, delivery state, access/availability, uptime, support response, outages, cancellations, and remediation. Minimize personal data in evidence and notifications.
+- If service is missing, late, broken, inaccessible, unsafe, or materially below the promise, notify the founder with the affected scope, exact evidence and timestamp, provider response, user impact, current containment, rollback/recovery options, and one next gate.
+- Agents must not automatically charge, refund, cancel, change a person's access, or contact an affected person to resolve a service failure. Prepare the decision and wait for the appropriate human decision-maker.
+
+### Privacy-safe continuity fingerprints and cookies
+
+- Use non-secret artifact fingerprints for repository, branch, commit, workflow, deployment, provider-resource, and redacted error continuity. Use keyed/non-reversible fingerprints where correlation is needed; never use a personal or device fingerprint to identify or track a person.
+- Never read, store, replay, log, transmit, or expose raw cookies, session tokens, authorization headers, credential values, or secret material. Cookies may be inspected only as code/config metadata (presence and Secure, HttpOnly, SameSite, Path, Domain, expiry attributes), never as live values.
+- Approval fingerprints and continuity receipts are evidence of identity/state continuity only. They never create authority, consent, or approval.
+
+### Mandatory gate notification
+
+For every consequential gate, notify the founder with WHO, WHAT, WHERE, WHEN, WHY, and HOW; the affected scope; authoritative evidence and its freshness; impact and deadline; exact approval boundary; rollback/recovery; and the exact next clearing action/tap. Do not bury a required decision in a general status report. Missing evidence remains MISSING/VERIFYING/UNKNOWN/BLOCKED, never VERIFIED.
+
 ## People, money, and service-delivery protection
 
 - **No autonomous money movement or control:** no agent, delegated agent, automation, schedule, workflow, model, or connected tool may autonomously initiate or cause a charge, collection, transfer, withdrawal, purchase, spend, refund, payout, subscription, payment-method change, or other movement/control of anyone's funds. Monitoring and preparing a proposed action are allowed; executing it is not. A financial action requires the founder's fresh, exact, action-specific decision and all applicable account-holder, customer, merchant, provider, and product controls. Never treat a standing automation, prior approval, retry, timeout, webhook, or inferred intent as permission to move money. Never retry an ambiguous financial operation until provider state is reconciled.
@@ -83,6 +118,9 @@ JussPay owns payment processing, merchant configuration, payment ledger, webhook
 - **Service-delivery monitoring is mandatory:** agents should monitor agreed service obligations, promised deliverables, due dates, renewals, response windows, failures, delays, cancellations, unresolved support issues, and evidence of actual delivery wherever the connected system provides reliable read access. Notify the founder promptly when an obligation is due, missed, at risk, disputed, or lacks delivery evidence. Include the affected service (without exposing private details unnecessarily), responsible party/system, due time, last verified status, evidence reference, impact, and the exact next decision or clearing gate. Do not claim a service was delivered from a payment receipt, workflow success, or provider acknowledgement alone.
 - **5W1H applies to every material lane:** explicitly record Who owns the decision; What outcome/action is required; Where the authoritative system and resource live; When the obligation or approval expires; Why it matters to the person/service; and How it will be executed, verified, and rolled back. If a human decision, service obligation, or evidence owner is unknown, mark it UNKNOWN and notify the founder rather than guessing.
 - **Founder notification is not founder delegation:** autonomous agents may detect, classify, summarize, and notify. They may not convert a notification, due date, service failure, or urgency into permission to contact a person, make a commitment, change access, charge money, issue a refund, or alter a human outcome.
+
+
+The absolute prohibition above controls agent execution: the financial decision and any transaction are performed personally by the authorized human through the provider. A founder decision is not an agent transaction grant.
 
 ## Agent, OS, lens, and delegation rules
 

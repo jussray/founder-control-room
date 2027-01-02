@@ -25,6 +25,143 @@ describe("MCP Phase 1 policy", () => {
     expect(inferToolRisk("generate_typescript_types", "read")).toBe("read");
   });
 
+  it("permanently denies money tools even when allowlisted and marked read-only by the provider", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    const actions = [
+      "charge",
+      "create_payment_intent",
+      "capture_payment",
+      "refund",
+      "transfer_funds",
+      "create_checkout_session",
+      "send_invoice",
+      "update_payment_method",
+      "create_subscription",
+      "activate_billing",
+      "payout",
+      "pay_invoice",
+      "schedule_payment",
+      "send_money",
+      "move_money",
+      "pay_user",
+      "cash_out",
+      "cashout",
+      "release_funds",
+      "initiate_refund",
+      "execute_transfer",
+      "run_payroll",
+      "create_transaction",
+      "reimburse_customer",
+      "withdraw_account",
+      "purchase_product",
+      "buy_product",
+      "place_order",
+      "subscribe_user",
+      "renew_subscription",
+      "create_bill",
+    ];
+
+    for (const toolName of actions) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({
+        decision: "deny",
+        risk: "write",
+        reason: "Agent-initiated money movement is permanently prohibited.",
+      });
+    }
+  });
+
+  it("permanently denies human-impact tools even when allowlisted and marked read-only by the provider", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    const actions = [
+      "disable_account", "suspend_user", "ban_user", "grant_access",
+      "revoke_access", "approve_eligibility", "record_consent",
+      "share_personal_data", "send_customer_message", "terminate_employee",
+      "delete_user", "change_user_status",
+    ];
+    for (const toolName of actions) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({
+        decision: "deny",
+        risk: "write",
+        reason: "Human-impact actions require the founder's decision and direct human execution.",
+      });
+    }
+  });
+
+  it("keeps explicit read-only human and service-delivery evidence inspection available", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    for (const toolName of [
+      "get_user", "list_customers", "get_account_status",
+      "verify_guardian_consent_status", "check_service_delivery_status",
+    ]) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({ decision: "allow", risk: "read" });
+    }
+  });
+
+  it("keeps explicit read-only payment and service evidence inspection available", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    for (const toolName of [
+      "get_payment_intent",
+      "list_invoices",
+      "payment_status",
+      "get_checkout_session",
+      "refund_status",
+      "reconcile_payment_receipts",
+      "get_cash_balance",
+      "get_money_report",
+      "get_transaction_history",
+      "list_payroll_records",
+      "get_payment_receipt",
+      "get_credit_score",
+      "get_purchase_history",
+      "get_order_status",
+      "get_account_balance",
+      "get_deposit_status",
+      "get_bill_status",
+    ]) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({ decision: "allow", risk: "read" });
+    }
+  });
+
   it("allows an allowlisted read tool for an active project", () => {
     expect(
       evaluateMcpPolicy({

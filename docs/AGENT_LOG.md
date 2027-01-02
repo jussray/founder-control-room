@@ -203,3 +203,77 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: reviewed revert of the test and log commits in reverse order; no force push.
 - Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
 - Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
+
+
+## 2027-01-02 — Absolute no-money, human-impact, service-delivery authority guard
+- Change: add a permanent no-agent-money-movement prohibition, founder escalation for consequential human-impact decisions, real service-delivery verification/notification duty, privacy-safe continuity fingerprint and cookie rules, and mandatory 5W1H gate notifications to the canonical authority contract and portable authority-boundary skill.
+- Why: founder requires autonomous engineering and verification without agents ever taking anyone's money or making consequential decisions about people; service promises must be checked against real delivery evidence.
+- Evidence: current main source SHA `6f753d64f8ac5a7c8788b567e4e220e2d8236d17`; exact file/blob identities captured before edit. Implementation is a candidate on `fix/absolute-money-human-service-guard-20270102`; no other repository runtime is presumed to have loaded it.
+- Rollback: revert this focused documentation/skill commit through a normal reviewed revert; no force-push. The existing main contract and agent entrypoints remain unchanged until reviewed merge.
+- Founder feedback + reason: agents can autonomously inspect, build, test and prepare; humans retain decisions over people and money; no agent moves money.
+- Approvals needed: independent review and exact-head checks before merge; separate exact founder approval for any later merge/promotion. No deployment, payment, provider, DNS, secret, or live-data mutation is included.
+
+
+## 2027-01-02 — Runtime authority evaluator regression guard
+- Change: add explicit action classification for prohibited money movement and consequential human-impact decisions; keep service-delivery evidence checks in the read-only action set; add regression tests proving an exact founder approval cannot authorize money movement and human-impact actions remain non-self-authorizing.
+- Why: portable policy must be reflected in the shared FCR authority evaluator, not left as documentation alone.
+- Evidence: candidate PR #1470; exact branch `fix/absolute-money-human-service-guard-20270102`; source and test changes are subject to current-head GitHub Actions verification. No external runtime enforcement is claimed.
+- Rollback: revert the focused `workflows/evidence-os/authority.mjs` and `workflows/evidence-os/authority.test.mjs` changes through a normal reviewed revert; no force-push.
+- Founder feedback + reason: agents must never move money; founder decides consequential human-impact outcomes; service-delivery checks should remain inspectable without payment authority.
+- Approvals needed: exact-head tests and Playwright where required, independent review, then a separate founder merge decision. No production promotion or payment/provider action.
+
+
+## 2027-01-02 — Normalize human-impact action aliases
+- Change: normalize dotted, underscored, and hyphenated action names before human-impact classification; add regression coverage for common account, access, privacy, consent, and eligibility aliases.
+- Why: action naming differences must not bypass the explicit founder-decision classification.
+- Evidence: exact branch `fix/absolute-money-human-service-guard-20270102`; source and test changes trigger fresh exact-head verification.
+- Rollback: revert the focused authority evaluator and test changes through a normal reviewed revert; no force-push.
+- Founder feedback + reason: consequential decisions about people belong to the founder and must always produce a visible notification gate.
+- Approvals needed: fresh exact-head checks and independent review; no merge or deployment authorized by this change.
+
+
+## 2027-01-02 — keep delegated merge/deploy founder-only
+- Change: removed merge/deploy capability from Codex, Claude, and the deterministic witness; only the deterministic witness remains in the machine-review allowlist. Added a fail-closed `principal_not_authorized` result and regression coverage.
+- Why: the current founder instruction is “only me and you”; external agents must not receive delegated merge/deploy authority. Founder approval remains the only approval source, and no agent gains execution authority from a policy packet.
+- Evidence: candidate PR #1470, source commit `1a580d624836881bc22e105c34ade4621e1697a7`, test commit `c06b473ca0f90d4607eb780b85d223b14c1a798b`; hosted exact-head checks are required and have not yet been claimed green.
+- Rollback: revert the two focused source/test commits in reverse order through normal review; preserve branch history.
+- Founder feedback + reason: keep decisions over people and all money with the human founder; no third-party agent merge/deploy authority.
+- Approvals needed: exact-head checks and Playwright where required, then founder's exact merge decision. No deployment, payment, external provider mutation, or PR closure.
+
+## 2027-01-02 UTC — FCR MCP hard deny for agent money movement
+- Change: add a local deny at the shared MCP policy boundary for money-related tool names unless they explicitly describe read-only evidence inspection; provider `readOnlyHint` metadata cannot override the deny. Add regression cases for charge, payment creation/capture, refunds, transfers, checkout, invoices, subscriptions, billing and payout, plus read-only receipt/status inspection.
+- Why: `McpHub.invoke` evaluates `evaluateMcpPolicy` before `client.callTool`, but the previous classifier did not recognize several money verbs. A broadly allowlisted tool named `charge` or `refund` could otherwise retain a read fallback. The new rule blocks it before provider invocation.
+- Evidence: source commit `e9d2ac5a69a3968443ec4a39a443b513eafeae57`; regression test commit `8f22e14cb8edee5533f2b995aad6ba1f193eb7f8`. Exact-head workflow and focused test receipts pending.
+- Rollback: revert the test commit, then the policy commit, on the existing candidate branch; no force-push.
+- Founder feedback + reason: agents must never move money, even with approval; they may inspect real receipts and notify the founder.
+- Approvals needed: merge and any deployment/promotion remain separate founder gates. No payment action is authorized.
+
+
+## 2027-01-02 UTC — FCR MCP hard deny for human-impact tools
+- Change: add a shared MCP policy deny for human-impact mutations and external contact affecting people, including account/access, eligibility, consent, privacy, moderation, employment, and customer messaging. Explicitly read-only inspection remains available. Provider `readOnlyHint` metadata cannot override the deny.
+- Why: `McpHub.invoke` rechecks the local policy before provider invocation, but name inference alone did not classify verbs such as `disable`, `suspend`, `grant`, `record`, or `send` as writes. With permissive provider metadata, those could be mislabeled read-only.
+- Evidence: source commit `8f4f78ec449b9844658952664934bed1f9e80189`, test commit `d29e9994a045b8287304f7da4fd63d617516c245`; exact-head hosted CI and focused test results pending. Tests cover human-impact writes with provider read-only hints and permitted read-only user/service status inspection.
+- Rollback: revert the test commit, then the MCP policy commit on this existing branch; no force-push.
+- Founder feedback + reason: decisions affecting people remain with the founder; agents may inspect real status and notify the founder but may not execute the human-impact action.
+- Approvals needed: exact-head tests, independent review, and the single FCR promotion gate. No human-impact action, external message, payment, deployment, or PR closure was performed.
+
+
+## 2027-01-01 — FCR authority skill distribution checksum
+- Change: refresh the existing SHA-256 manifest entry for the modified portable authority-boundary skill; leave all other manifest entries and executable code unchanged.
+- Why: the exact PR #1470 candidate skill bytes did not match the recorded hash, preventing trustworthy distribution integrity checks.
+- Evidence: exact parent `52189787ffe22c6dc4e1043413793575236068af`; targeted SHA-256 comparison reproduced the mismatch and passed with the corrected entry. Hosted successor checks, independent review, and runtime inheritance remain unverified. Prior exact-head Repo Reality rerun: https://github.com/jussray/founder-control-room/actions/runs/53228752002.
+- Rollback: revert this focused commit on the existing PR branch; do not rewrite history or close the PR.
+- Founder feedback + reason: preserve absolute no-agent-money and human-decision authority; agents monitor service delivery and report next gates, never self-authorize promotion.
+- Approvals needed: exact successor CI, independent review and the single founder promotion gate. No payment, production, credential, DNS, deployment or publishing action.
+
+## 2027-01-01 — delegated authority documentation-truth receipt
+- Change: append a path-bound invariant and current truth-decay record for the existing delegated authority candidate; preserve historical claims.
+- Why: successor `d04d9feaa66dc160aa75a870515c419853d6e67e` failed Documentation Truth step 6 because the current path-bound receipt and truth-decay refresh were missing.
+- Evidence: https://github.com/jussray/founder-control-room/actions/runs/53245899362/job/164891727950; receipt JSON parses and retains prior invariants. Hosted successor verification is pending. Source and candidate deployment outcomes remain separate.
+- Rollback: reviewed revert of this focused documentation commit on PR #1470. No branch deletion or force-push.
+- Founder feedback + reason: do not let an agent charge, move money, decide consequential human outcomes or self-promote; monitor service delivery and notify the founder.
+- Approvals needed: complete exact-head CI, reconcile the historical authority declaration and overlapping candidates, independently verify runtime adoption, then obtain the single exact-candidate founder promotion decision.
+
+## January 2, 2027 — reconcile authority candidates on PR #1470
+
+Source-only reconciliation: preserve the main-branch people, money and service-delivery policy from #1472; the stricter absolute no-agent-money rule controls execution. Carry forward the unique founder-intelligence entrypoint and inheritance registry guidance from #1471 without closing or rewriting that branch. Existing #1470 evaluator and tests remain unchanged. Exact-head CI, independent review, runtime adoption and founder-final release approval remain required; no deployment or provider action.

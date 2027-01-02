@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyActionAuthority, evaluateExactApproval } from './authority.mjs';
+import { AGENT_AUTHORITY_ACTIONS, classifyActionAuthority, evaluateExactApproval } from './authority.mjs';
 
 const request = {
   requestId: 'req-20261219-001', origin: 'current-user', actorId: 'founder-session',
@@ -89,4 +89,143 @@ test('a missing approval never authorizes a consequential action', () => {
   const result = evaluateExactApproval({ request, approval: null, now });
   assert.equal(result.approvalSatisfied, false);
   assert.equal(result.executionAuthorized, false);
+});
+
+
+test('money movement is permanently prohibited even with an exact founder approval', () => {
+  const actions = [
+    'collect', 'collect-payment', 'request-payment', 'charge', 'debit', 'transfer', 'withdraw',
+    'spend', 'purchase', 'payment-create', 'create-payment', 'payment-activate', 'activate-payment',
+    'billing-activate', 'activate-billing', 'subscription-create', 'create-subscription',
+    'checkout-create', 'create-checkout-session', 'refund', 'issue-refund', 'payout-change', 'alter-payout'
+  ];
+  for (const action of actions) {
+    assert.ok(AGENT_AUTHORITY_ACTIONS.moneyMovementProhibited.includes(action));
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.approvalRequired, false, action);
+    assert.equal(classification.moneyMovementProhibited, true, action);
+    assert.equal(classification.founderNotificationRequired, true, action);
+    assert.equal(classification.nextGate, 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT', action);
+    assert.equal(classification.executionAuthorized, false, action);
+
+    const actionRequest = { ...request, action };
+    const exactApproval = { ...approval, action };
+    const result = evaluateExactApproval({ request: actionRequest, approval: exactApproval, now });
+    assert.equal(result.approvalSatisfied, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+    assert.equal(result.nextGate, 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT', action);
+    assert.ok(result.reasons.includes('agent execution of money movement is permanently prohibited'), action);
+  }
+});
+
+
+test('service-delivery verification is read-only and may proceed without a consequential approval', () => {
+  for (const action of ['verify-service-delivery', 'audit-service-fulfillment', 'check-service-status', 'verify-entitlement-delivery']) {
+    const result = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(result.approvalRequired, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+  }
+});
+
+test('human-impact decisions require a founder decision and never self-authorize', () => {
+  const actions = [
+    'hire', 'fire', 'terminate-employment', 'employment-change', 'promote-person',
+    'discipline-person', 'eligibility-decision', 'approve-eligibility', 'deny-eligibility',
+    'suspend-user', 'disable-account', 'delete-account', 'revoke-access', 'deny-access',
+    'grant-access', 'change-access', 'change-user-status', 'moderate-user', 'ban-user',
+    'unban-user', 'disclose-personal-data', 'share-personal-data', 'consent-change',
+    'record-consent', 'housing-decision', 'education-decision', 'safety-decision',
+    'health-decision', 'guardian-decision', 'customer-service-cancel', 'user-removal'
+  ];
+  for (const action of actions) {
+    assert.ok(AGENT_AUTHORITY_ACTIONS.humanDecisionRequired.includes(action));
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.approvalRequired, true, action);
+    assert.equal(classification.humanDecisionRequired, true, action);
+    assert.equal(classification.executionAuthorized, false, action);
+
+    const actionRequest = { ...request, action };
+    const noApproval = evaluateExactApproval({ request: actionRequest, approval: null, now });
+    assert.equal(noApproval.approvalSatisfied, false, action);
+    assert.equal(noApproval.executionAuthorized, false, action);
+    assert.equal(noApproval.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
+
+    const exactFounderDecision = { ...approval, action };
+    const founderDecision = evaluateExactApproval({ request: actionRequest, approval: exactFounderDecision, now });
+    assert.equal(founderDecision.approvalSatisfied, true, action);
+    assert.equal(founderDecision.executionAuthorized, false, action);
+  }
+});
+
+test('human-impact action aliases require founder escalation and human execution', () => {
+  const actions = [
+    'customer.contact', 'student.enroll', 'employee.terminate',
+    'tenant.access.revoke', 'patient.data.disclose', 'guardian.consent.change',
+    'user.account.delete', 'client.message.send'
+  ];
+  for (const action of actions) {
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.humanDecisionRequired, true, action);
+    assert.equal(classification.agentExecutionProhibited, true, action);
+    assert.equal(classification.founderNotificationRequired, true, action);
+    assert.equal(classification.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
+    const actionRequest = { ...request, action };
+    const result = evaluateExactApproval({
+      request: actionRequest,
+      approval: { ...approval, action },
+      now
+    });
+    assert.equal(result.approvalSatisfied, true, action);
+    assert.equal(result.executionAuthorized, false, action);
+    assert.equal(result.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
+  }
+});
+
+test('financial namespaces and separator variants fail closed without an approval escape hatch', () => {
+  const actions = [
+    'payment.capture', 'payments.capture', 'billing.activate', 'invoice.create',
+    'subscription.renew', 'wallet.transfer', 'bank.transfer', 'payment_method.attach',
+    'payout.release', 'money.move', 'checkout.session.create', 'payment_intent.confirm'
+  ];
+  for (const action of actions) {
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.moneyMovementProhibited, true, action);
+    assert.equal(classification.approvalRequired, false, action);
+    assert.equal(classification.founderNotificationRequired, true, action);
+    assert.equal(classification.executionAuthorized, false, action);
+    const actionRequest = { ...request, action };
+    const exactApproval = { ...approval, action };
+    const result = evaluateExactApproval({ request: actionRequest, approval: exactApproval, now });
+    assert.equal(result.approvalSatisfied, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+    assert.equal(result.nextGate, 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT', action);
+  }
+});
+
+test('explicit financial readback actions remain read-only', () => {
+  for (const action of [
+    'payment-status-read', 'payment-reconcile-read', 'invoice-status-read',
+    'entitlement-read', 'provider-receipt-read', 'billing-status-read',
+    'subscription-status-read', 'payout-status-read', 'bank-balance-read',
+    'bank-statement-read'
+  ]) {
+    const result = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(result.approvalRequired, false, action);
+    assert.equal(result.moneyMovementProhibited, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+  }
+});
+
+
+test('human-impact action aliases normalize dots and underscores before founder gating', () => {
+  for (const action of [
+    'user.delete', 'account_disable', 'user.suspend', 'access_revoke',
+    'personal_data.disclose', 'consent_update', 'housing_decision'
+  ]) {
+    const result = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(result.humanDecisionRequired, true, action);
+    assert.equal(result.founderNotificationRequired, true, action);
+    assert.equal(result.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
+    assert.equal(result.executionAuthorized, false, action);
+  }
 });

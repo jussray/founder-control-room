@@ -59,6 +59,92 @@ function toolNameTokens(toolName: string): string[] {
     .filter(Boolean);
 }
 
+const MONEY_DOMAIN_WORDS = new Set([
+  "payment", "payments", "payment_intent", "payment_method", "payment_link",
+  "invoice", "invoices", "billing", "subscription", "subscriptions", "checkout",
+  "charge", "charges", "refund", "refunds", "payout", "payouts", "transfer",
+  "debit", "withdrawal", "wallet", "bank", "fund", "funds", "price", "discount",
+  "topup", "top_up", "money", "cash", "cashout", "pay", "payroll",
+  "transaction", "transactions", "salary", "wage", "reimburse", "reimbursement",
+  "reimbursements", "disburse", "disbursement", "remittance", "deposit", "credit",
+  "purchase", "buy", "order", "bill", "spend", "settle", "settlement", "account",
+  "subscribe",
+]);
+const MONEY_READ_VERBS = new Set([
+  "get", "list", "read", "search", "inspect", "status", "verify", "audit",
+  "view", "fetch", "retrieve", "show", "lookup", "check", "reconcile",
+  "report", "summarize", "summary", "find", "preview", "balance", "history",
+  "ledger", "receipt", "receipts", "statement", "statements",
+]);
+const MONEY_MUTATION_VERBS = new Set([
+  "process", "issue", "schedule", "enable", "disable", "modify", "set",
+  "send", "move", "capture", "authorize", "initiate", "execute", "settle",
+  "release", "disburse", "reimburse", "redeem", "withdraw", "place",
+  "subscribe", "renew", "activate", "collect",
+]);
+const HUMAN_DOMAIN_WORDS = new Set([
+  "user", "users", "person", "people", "customer", "customers", "client", "clients",
+  "employee", "employees", "worker", "workers", "candidate", "applicant", "student",
+  "learner", "tenant", "patient", "guardian", "parent", "child", "member", "members",
+  "account", "profile", "identity", "consent", "privacy", "personal", "safety", "eligibility",
+  "employment", "housing", "education", "health", "access", "message", "messages",
+  "email", "sms", "phone", "call", "contact", "notification", "recipient", "service",
+]);
+const HUMAN_READ_VERBS = new Set([
+  "get", "list", "read", "search", "inspect", "status", "verify", "audit",
+  "view", "fetch", "retrieve", "show", "lookup", "check", "report", "summarize",
+  "summary", "find", "preview",
+]);
+const HUMAN_MUTATION_VERBS = new Set([
+  "create", "update", "write", "set", "modify", "change", "delete", "destroy",
+  "remove", "revoke", "grant", "deny", "approve", "reject", "suspend", "disable",
+  "ban", "unban", "hire", "fire", "terminate", "discipline", "promote", "demote",
+  "assign", "unassign", "enroll", "exclude", "select", "moderate", "disclose",
+  "share", "consent", "record", "contact", "notify", "message", "send", "email",
+  "call", "cancel", "close", "restrict", "publish", "invite", "kick", "block",
+  "unblock",
+]);
+
+/**
+ * Money-related tools are read-only only when their name explicitly describes
+ * an observation. Ambiguous money tools fail closed. Provider readOnlyHint
+ * metadata cannot override this local rule.
+ */
+export function isMoneyMovementToolName(toolName: string): boolean {
+  const tokens = toolNameTokens(toolName);
+  if (!tokens.some((word) => MONEY_DOMAIN_WORDS.has(word))) return false;
+  // An account alone is not necessarily financial. Preserve the human-impact
+  // denial for account mutations without a separate financial domain marker.
+  if (tokens.includes("account") &&
+    !tokens.some((word) => word !== "account" && MONEY_DOMAIN_WORDS.has(word)) &&
+    tokens.some((word) => HUMAN_MUTATION_VERBS.has(word)) &&
+    !tokens.some((word) => MONEY_MUTATION_VERBS.has(word) && !HUMAN_MUTATION_VERBS.has(word))) {
+    return false;
+  }
+  if (tokens.some((word) => WRITE_WORDS.has(word) || MONEY_MUTATION_VERBS.has(word))) {
+    return true;
+  }
+  return !tokens.some((word) => MONEY_READ_VERBS.has(word));
+}
+
+/**
+ * Human-impact mutations and external contact stay with the founder.
+ * Ambiguous tools touching a person's account, access, privacy, consent,
+ * eligibility, safety, or communications fail closed. Explicit read-only
+ * inspection remains available.
+ */
+function isHumanImpactToolName(toolName: string): boolean {
+  const tokens = toolNameTokens(toolName);
+  if (!tokens.some((word) => HUMAN_DOMAIN_WORDS.has(word))) return false;
+  // Consent is the object of this explicitly observational operation, not a
+  // consent mutation. All normal project, server, allowlist and risk gates remain.
+  if (tokens.join("_") === "verify_guardian_consent_status") return false;
+  if (tokens.some((word) =>
+    WRITE_WORDS.has(word) || DESTRUCTIVE_WORDS.has(word) || HUMAN_MUTATION_VERBS.has(word)
+  )) return true;
+  return !tokens.some((word) => HUMAN_READ_VERBS.has(word));
+}
+
 export function inferToolRisk(toolName: string, fallback: McpRisk): McpRisk {
   const tokens = toolNameTokens(toolName);
   if (tokens.some((word) => DESTRUCTIVE_WORDS.has(word))) {
@@ -91,6 +177,22 @@ export function evaluateMcpPolicy(options: {
   const { server, projectId, toolName, tool } = options;
   const env = options.env ?? process.env;
   const risk = inferAdvertisedToolRisk(tool, inferToolRisk(toolName, server.defaultRisk));
+
+  if (isMoneyMovementToolName(toolName)) {
+    return {
+      decision: "deny",
+      risk: "write",
+      reason: "Agent-initiated money movement is permanently prohibited.",
+    };
+  }
+
+  if (isHumanImpactToolName(toolName)) {
+    return {
+      decision: "deny",
+      risk: "write",
+      reason: "Human-impact actions require the founder's decision and direct human execution.",
+    };
+  }
 
   if (!ACTIVE_PROJECT_SLUGS.has(projectId)) {
     return {
