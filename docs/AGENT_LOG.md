@@ -239,3 +239,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the two focused source/test commits in reverse order through normal review; preserve branch history.
 - Founder feedback + reason: keep decisions over people and all money with the human founder; no third-party agent merge/deploy authority.
 - Approvals needed: exact-head checks and Playwright where required, then founder's exact merge decision. No deployment, payment, external provider mutation, or PR closure.
+
+## 2027-01-02 UTC — FCR MCP hard deny for agent money movement
+- Change: add a local deny at the shared MCP policy boundary for money-related tool names unless they explicitly describe read-only evidence inspection; provider `readOnlyHint` metadata cannot override the deny. Add regression cases for charge, payment creation/capture, refunds, transfers, checkout, invoices, subscriptions, billing and payout, plus read-only receipt/status inspection.
+- Why: `McpHub.invoke` evaluates `evaluateMcpPolicy` before `client.callTool`, but the previous classifier did not recognize several money verbs. A broadly allowlisted tool named `charge` or `refund` could otherwise retain a read fallback. The new rule blocks it before provider invocation.
+- Evidence: source commit `e9d2ac5a69a3968443ec4a39a443b513eafeae57`; regression test commit `8f22e14cb8edee5533f2b995aad6ba1f193eb7f8`. Exact-head workflow and focused test receipts pending.
+- Rollback: revert the test commit, then the policy commit, on the existing candidate branch; no force-push.
+- Founder feedback + reason: agents must never move money, even with approval; they may inspect real receipts and notify the founder.
+- Approvals needed: merge and any deployment/promotion remain separate founder gates. No payment action is authorized.
