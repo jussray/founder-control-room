@@ -64,14 +64,14 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 56. `jussray/visual-makeover` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 57. `jussray/sarissa` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 58. `jussray/aegis` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-59. `jussray/medusa` — public; default branch `main`; active; T0 discovery pending.
-60. `jussray/moodboard-to-mockup-magic` — public; default branch `main`; active; T0 discovery pending.
-61. `jussray/juss-co-ai-studio` — public; default branch `main`; active; T0 discovery pending.
-62. `jussray/fastlane` — public; default branch `main`; active; T0 discovery pending.
-63. `jussray/repo-guardian` — public; default branch `main`; active; T0 discovery pending.
-64. `jussray/GRIDPROOF` — public; default branch `main`; active; T0 discovery pending.
-65. `jussray/Talk2Me` — public; default branch `main`; active; T0 discovery pending.
-66. `jussray/MASTERS` — public; default branch `main`; active; T0 discovery pending.
+59. `jussray/medusa` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+60. `jussray/moodboard-to-mockup-magic` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+61. `jussray/juss-co-ai-studio` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+62. `jussray/fastlane` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+63. `jussray/repo-guardian` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+64. `jussray/GRIDPROOF` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+65. `jussray/Talk2Me` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+66. `jussray/MASTERS` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 67. `jussray/Zeus-` — public; default branch `main`; active; T0 discovery pending.
 68. `jussray/Poseidon` — public; default branch `main`; active; T0 discovery pending.
 69. `jussray/Persephone` — public; default branch `main`; active; T0 discovery pending.
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**56 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**64 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **20 repositories**.
+Remaining profile discovery: **12 repositories**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -184,3 +184,13 @@ Remaining profile discovery: **20 repositories**.
 - `jussray/visual-makeover` — branch `feat/os-visual-makeover-consent-20270102`; Consent Canvas OS; profile committed and read-back verified.
 - `jussray/sarissa` — branch `feat/os-sarissa-risk-evidence-20270102`; Sarissa Risk Ledger OS; profile committed and read-back verified.
 - `jussray/aegis` — branch `feat/os-aegis-remediation-20270102`; Aegis Remediation OS; profile committed and read-back verified.
+
+### Eighth profile batch (8)
+- `jussray/medusa` — branch `feat/os-medusa-assurance-20270102`; Medusa Assurance OS; profile committed and read-back verified.
+- `jussray/moodboard-to-mockup-magic` — branch `feat/os-moodboard-studio-20270102`; Moodboard Alchemist OS; profile committed and read-back verified.
+- `jussray/juss-co-ai-studio` — branch `feat/os-ai-studio-editorial-20270102`; Portfolio Press OS; profile committed and read-back verified.
+- `jussray/fastlane` — branch `feat/os-fastlane-advisory-20270102`; Fastlane Advisory OS; profile committed and read-back verified.
+- `jussray/repo-guardian` — branch `feat/os-repoguardian-ci-20270102`; Guardian CI Sentinel OS; profile committed and read-back verified.
+- `jussray/GRIDPROOF` — branch `feat/os-gridproof-synthetic-20270102`; Grid Evidence Lab OS; profile committed and read-back verified.
+- `jussray/Talk2Me` — branch `feat/os-talk2me-private-room-20270102`; Quiet Room OS; profile committed and read-back verified.
+- `jussray/MASTERS` — branch `feat/os-masters-recovery-manifest-20270102`; Continuity Vault OS; profile committed and read-back verified.
