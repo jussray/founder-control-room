@@ -255,3 +255,14 @@ An explicit user request beginning with a standalone case-insensitive `CONT`, `C
 - Emit the successor checkpoint through the existing receipt mechanism: goal/scope, revision, observed and unverified evidence, failures/skips, rollback, next action and next approval gate. If the receipt mechanism is unavailable, state that and return a non-sensitive handoff without claiming persistence.
 
 This is an instruction-level extension of the single FCR operating loop, not a second memory store, autonomous listener, new permission class, or evidence of runtime activation.
+
+
+## Specialized PromptOS operating modes
+
+For `/superthink`, `/superspeed`, and `/makeover`, apply the FCR governance adapter at [`skills/super-command-governance/SKILL.md`](skills/super-command-governance/SKILL.md) and resolve the corresponding versioned PromptOS workflow before use.
+
+- `/superthink` is the strategic intelligence lane for option analysis, architecture, and two-pass Red Team review.
+- `/superspeed` is the bounded execution lane for narrow diagnosis, focused repair, and cheapest-valid verification. It never skips Goalfix, exact-head, regression, or Playwright requirements.
+- `/makeover` is the product-experience lane for existing-asset-first UX, screen/state coverage, accessibility, and real-path verification.
+
+These modes extend the single FCR founder OS; they do not create competing authority, approval, payment, or release systems. Their tiers affect depth only, never permissions. FCR and repository-local policy retain all founder approval and kill-switch authority. Source registration does not prove runtime activation; report registration, availability, invocation, verification, provider execution, and outcome separately.
