@@ -8,7 +8,10 @@ export type FcrOperatingSystemId =
   | 'video-production-os'
   | 'media-router-os'
   | 'promptos'
-  | 'design-os';
+  | 'design-os'
+  | 'superthink-os'
+  | 'superspeed-os'
+  | 'makeover-os';
 
 export type FcrStandingCommandKind = 'entrypoint' | 'workflow' | 'mode' | 'lens' | 'control';
 
@@ -18,6 +21,7 @@ export interface FcrOperatingSystemDescriptor {
   parentId: FcrOperatingSystemId | null;
   northStar: string;
   identityLocked: true;
+  founderKillSwitch?: 'fcr-authority-revocation';
 }
 
 export interface FcrStandingCommandDescriptor {
@@ -80,6 +84,30 @@ export const FCR_OPERATING_SYSTEM_REGISTRY: readonly FcrOperatingSystemDescripto
     northStar: 'Translate product intent into bounded editable design changes with exact rendered proof.',
     identityLocked: true,
   },
+  {
+    id: 'superthink-os',
+    class: 'operating-system',
+    parentId: 'founder-control-room',
+    northStar: 'Run deep, evidence-led strategy and two-pass adversarial reasoning without creating authority or a competing founder lifecycle.',
+    identityLocked: true,
+    founderKillSwitch: 'fcr-authority-revocation',
+  },
+  {
+    id: 'superspeed-os',
+    class: 'operating-system',
+    parentId: 'founder-control-room',
+    northStar: 'Execute the smallest authorized reversible slice, parallelize safe reads, and verify the exact path before reporting.',
+    identityLocked: true,
+    founderKillSwitch: 'fcr-authority-revocation',
+  },
+  {
+    id: 'makeover-os',
+    class: 'operating-system',
+    parentId: 'design-os',
+    northStar: 'Improve product experience while preserving original identity, assets, accessibility, and tested behavior.',
+    identityLocked: true,
+    founderKillSwitch: 'fcr-authority-revocation',
+  },
 ] as const;
 
 export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
@@ -105,6 +133,9 @@ export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
 
 export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescriptor[] = [
   { id: 'ultrathink', aliases: ['/ultrathink', 'ultrathink', 'ultrathink/solutions'], owningOs: 'council-os', kind: 'mode', autoTrigger: 'substantial, multi-step, architecture, or consequential founder work', mayExecute: false },
+  { id: 'superthink', aliases: ['/superthink', 'superthink'], owningOs: 'superthink-os', kind: 'mode', autoTrigger: 'explicit deep reasoning, portfolio architecture, strategic challenge, or multi-repository planning', mayExecute: false },
+  { id: 'superspeed', aliases: ['/superspeed', 'superspeed'], owningOs: 'superspeed-os', kind: 'mode', autoTrigger: 'explicit fast execution, focused repair, exact-path verification, or bounded parallel work', mayExecute: false },
+  { id: 'makeover', aliases: ['/makeover', 'makeover'], owningOs: 'makeover-os', kind: 'mode', autoTrigger: 'explicit product polish, visual refresh, responsive UX, motion, or interaction refinement', mayExecute: false },
   { id: 'truthmode', aliases: ['/truthmode', 'truthmode', '/truth'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'audits, status claims, evidence checks, and factual reconciliation', mayExecute: false },
   { id: 'confess', aliases: ['/confess', 'confess'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'self-audits, drift checks, uncertainty, and overclaim review', mayExecute: false },
   { id: 'redteam', aliases: ['/redteam', 'redteam', 'redteam i', 'redteam ii'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'material decisions and proposed fixes before and after selection', mayExecute: false },
@@ -229,7 +260,7 @@ function explicitCommandIdsFromGoal(goal: string): string[] {
   }
   if (/^repair-to-proof\b/.test(goal.trim())) pushUnique(ids, 'repair-to-proof');
 
-  for (const marker of ['ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize', 'brokefounder']) {
+  for (const marker of ['ultrathink', 'superthink', 'superspeed', 'makeover', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize', 'brokefounder']) {
     if (new RegExp(`\\b${marker}\\b`).test(withoutUrls(goal))) pushUnique(ids, marker);
   }
   if (/\battack\s+(?:\d+|ten)\b/.test(goal) || goal.includes('attack against itself ten times')) pushUnique(ids, 'attack');
@@ -277,7 +308,10 @@ export function routeFcrStandingCommands(rawGoal: string, action: FcrStandingCom
     pushUnique(autoRoutedCommandIds, 'attack');
     pushUnique(autoRoutedCommandIds, 'devil');
   }
-  if (/\b(strategy|strategic)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'strategy');
+  if (/\b(strategy|strategic|architecture|portfolio-wide|multi-repository)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'strategy');
+  if (/\b(deep reasoning|superthink|ultrathink|architecture review)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'superthink');
+  if (/\b(fast execution|superspeed|focused repair|exact-path verification)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'superspeed');
+  if (/\b(makeover|visual refresh|motion polish|responsive ux|interaction refinement)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'makeover');
   if (/\b(ui|design|visual|image|layout|screen|figma)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'visualize');
   if (/\b(content|social|audience|distribution|creator)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'garyvee');
   if (/\b(sales|offer|pricing|revenue|conversion|checkout|commercial)\b/.test(goal)) pushUnique(autoRoutedCommandIds, 'sales');
