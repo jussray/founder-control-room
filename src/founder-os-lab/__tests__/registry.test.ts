@@ -98,6 +98,13 @@ describe('portable Founder OS registry', () => {
     expect(founderOsLabCommand('superspeed')).toMatchObject({ class: 'execution', mayExecute: false });
   });
 
+  it('registers superthink and superspeed as founder-native non-executing skills', () => {
+    expect(FOUNDER_OS_LAB_SKILLS).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'superthink', mayExecute: false }),
+      expect.objectContaining({ id: 'superspeed', mayExecute: false }),
+    ]));
+  });
+
   it('registers URLFIX as a founder-native non-executing skill', () => {
     expect(FOUNDER_OS_LAB_SKILLS).toEqual(expect.arrayContaining([
       expect.objectContaining({
