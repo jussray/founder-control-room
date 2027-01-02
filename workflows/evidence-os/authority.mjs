@@ -4,6 +4,12 @@ const READ_ONLY_ACTIONS = new Set([
   'build', 'review', 'test', 'verify', 'audit-project-email',
   'inspect', 'read', 'search', 'summarize', 'plan'
 ]);
+const MONEY_MOVEMENT_ACTIONS = new Set([
+  'collect', 'collect-payment', 'request-payment', 'charge', 'debit', 'transfer', 'withdraw',
+  'spend', 'purchase', 'payment-create', 'create-payment', 'payment-activate', 'activate-payment',
+  'billing-activate', 'activate-billing', 'subscription-create', 'create-subscription',
+  'checkout-create', 'create-checkout-session', 'refund', 'issue-refund', 'payout-change', 'alter-payout'
+]);
 const APPROVAL_ACTIONS = new Set([
   'merge', 'deploy', 'production-config-write', 'provider-config-write',
   'secret-create', 'secret-change', 'secret-rotation', 'billing-change',
@@ -21,6 +27,7 @@ const safeDate = value => {
   return new Date(parsed).toISOString() === value.replace(/(?<![.][0-9]{3})Z$/, '.000Z') ? parsed : NaN;
 };
 const same = (a, b) => text(a) !== '' && text(a) === text(b);
+const isMoneyMovementAction = action => MONEY_MOVEMENT_ACTIONS.has(text(action).toLowerCase());
 
 /**
  * Unknown actions are approval-gated by default. Capability availability,
@@ -34,11 +41,13 @@ export function classifyActionAuthority({ action, origin = 'current-user', capab
     reasons: ['action is missing']
   };
   const readOnly = READ_ONLY_ACTIONS.has(normalized);
+  const moneyMovementProhibited = isMoneyMovementAction(normalized);
   return {
     state: origin === 'current-user' ? 'understood' : 'reference-only',
     action: normalized,
     capability: capabilityAvailable === true ? 'available' : 'unverified',
     approvalRequired: !readOnly,
+    moneyMovementProhibited,
     approvalSatisfied: false,
     executionAuthorized: false,
     reasons: origin === 'current-user' ? [] : ['only the authenticated current user request may define current intent']
@@ -54,6 +63,7 @@ export function classifyActionAuthority({ action, origin = 'current-user', capab
 export function evaluateExactApproval({ request, approval, now, consumedApprovalIds = [] } = {}) {
   const reasons = [];
   const currentTime = safeDate(now);
+  if (isMoneyMovementAction(request?.action)) reasons.push('agent execution of money movement is permanently prohibited');
   const required = ['requestId', 'actorId', 'action', 'repository', 'resource', 'environment', 'targetRef', 'scopeHash'];
   if (!request || typeof request !== 'object' || Array.isArray(request)) reasons.push('current action request is missing');
   else {
@@ -89,11 +99,14 @@ export function evaluateExactApproval({ request, approval, now, consumedApproval
     approvalSatisfied: reasons.length === 0,
     executionAuthorized: false,
     reasons: [...new Set(reasons)],
-    nextGate: reasons.length ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE'
+    nextGate: isMoneyMovementAction(request?.action)
+      ? 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT'
+      : reasons.length ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE'
   };
 }
 
 export const AGENT_AUTHORITY_ACTIONS = Object.freeze({
   readOnly: Object.freeze([...READ_ONLY_ACTIONS]),
-  explicitApproval: Object.freeze([...APPROVAL_ACTIONS])
+  explicitApproval: Object.freeze([...APPROVAL_ACTIONS]),
+  moneyMovementProhibited: Object.freeze([...MONEY_MOVEMENT_ACTIONS])
 });
