@@ -2,6 +2,8 @@
 name: makeover
 description: Public FCR command registration for product-experience review. Detailed design methods remain in the private founder-controlled profile.
 version: 1.0.0
+status: candidate
+scope: founder-control-room
 owner: Juss
 ---
 
