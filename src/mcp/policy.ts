@@ -81,6 +81,28 @@ const MONEY_MUTATION_VERBS = new Set([
   "release", "disburse", "reimburse", "redeem", "withdraw", "place",
   "subscribe", "renew", "activate", "collect",
 ]);
+const HUMAN_DOMAIN_WORDS = new Set([
+  "user", "users", "person", "people", "customer", "customers", "client", "clients",
+  "employee", "employees", "worker", "workers", "candidate", "applicant", "student",
+  "learner", "tenant", "patient", "guardian", "parent", "child", "member", "members",
+  "account", "profile", "identity", "consent", "privacy", "safety", "eligibility",
+  "employment", "housing", "education", "health", "access", "message", "messages",
+  "email", "sms", "phone", "call", "contact", "notification", "recipient", "service",
+]);
+const HUMAN_READ_VERBS = new Set([
+  "get", "list", "read", "search", "inspect", "status", "verify", "audit",
+  "view", "fetch", "retrieve", "show", "lookup", "check", "report", "summarize",
+  "summary", "find", "preview",
+]);
+const HUMAN_MUTATION_VERBS = new Set([
+  "create", "update", "write", "set", "modify", "change", "delete", "destroy",
+  "remove", "revoke", "grant", "deny", "approve", "reject", "suspend", "disable",
+  "ban", "unban", "hire", "fire", "terminate", "discipline", "promote", "demote",
+  "assign", "unassign", "enroll", "exclude", "select", "moderate", "disclose",
+  "share", "consent", "record", "contact", "notify", "message", "send", "email",
+  "call", "cancel", "close", "restrict", "publish", "invite", "kick", "block",
+  "unblock",
+]);
 
 /**
  * Money-related tools are read-only only when their name explicitly describes
@@ -94,6 +116,21 @@ export function isMoneyMovementToolName(toolName: string): boolean {
     return true;
   }
   return !tokens.some((word) => MONEY_READ_VERBS.has(word));
+}
+
+/**
+ * Human-impact mutations and external contact stay with the founder.
+ * Ambiguous tools touching a person's account, access, privacy, consent,
+ * eligibility, safety, or communications fail closed. Explicit read-only
+ * inspection remains available.
+ */
+function isHumanImpactToolName(toolName: string): boolean {
+  const tokens = toolNameTokens(toolName);
+  if (!tokens.some((word) => HUMAN_DOMAIN_WORDS.has(word))) return false;
+  if (tokens.some((word) =>
+    WRITE_WORDS.has(word) || DESTRUCTIVE_WORDS.has(word) || HUMAN_MUTATION_VERBS.has(word)
+  )) return true;
+  return !tokens.some((word) => HUMAN_READ_VERBS.has(word));
 }
 
 export function inferToolRisk(toolName: string, fallback: McpRisk): McpRisk {
@@ -134,6 +171,14 @@ export function evaluateMcpPolicy(options: {
       decision: "deny",
       risk: "write",
       reason: "Agent-initiated money movement is permanently prohibited.",
+    };
+  }
+
+  if (isHumanImpactToolName(toolName)) {
+    return {
+      decision: "deny",
+      risk: "write",
+      reason: "Human-impact actions require the founder's decision and direct human execution.",
     };
   }
 
