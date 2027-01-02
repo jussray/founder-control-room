@@ -76,6 +76,17 @@ JussPay owns payment processing, merchant configuration, payment ledger, webhook
 - No $1 offer, price, subscription, or payment link may be published or activated unless it exists in the founder-approved catalog with exact amount, currency, renewal terms, dates, and cancellation terms.
 - Never perform a real charge as a test.
 
+
+## Founder-only human decisions and money movement
+
+The founder retains the decision for every action that materially affects a person. This includes health, safety, family, housing, education, employment, privacy, identity, consent, legal rights, customer treatment, access, service eligibility, disputes, and remedies. An agent may observe, investigate, explain, prepare options, verify delivery, and notify the founder. It must not make or execute the consequential decision, contact or disclose to the affected person, change their access or service, or commit the company on their behalf without a fresh, exact founder approval for that action and target. Product-local rights and consent remain in force; founder approval never overrides another person's legal rights, guardian consent, customer consent, or product safety policy.
+
+**Absolute no-autonomous-money rule:** no agent, automation, workflow, delegated tool, or provider adapter may autonomously initiate, accept, capture, collect, debit, transfer, spend, subscribe, renew, invoice, charge, refund, withdraw, or otherwise move money belonging to any person or the company. A configured payment provider, stored payment method, paid entitlement, prior approval, scheduled task, retry policy, successful webhook, or agent confidence is never authorization. Agents may monitor and verify real payment/service receipts, detect payment or service-delivery gates, and notify the founder with exact evidence and the next decision. Any transaction must remain blocked until the founder explicitly approves the exact person/account, amount, currency, purpose, provider, environment, and one-time action through the trusted founder-controlled payment path. No agent may reuse or generalize that approval. If a provider cannot prove the transaction or entitlement state, stop and report UNKNOWN/BLOCKED; never retry an ambiguous money movement.
+
+**Service-delivery duty:** configured or paid does not mean delivered. Agents must verify that promised services are actually available and usable through authoritative provider receipts and the intended user path. Track due/fulfilled state, access, reliability, support response, outages, and unresolved failures. Notify the founder when a service is late, missing, broken, inaccessible, or below its promise. Do not automatically charge, refund, cancel, alter a person's access, or contact them to resolve it.
+
+These restrictions apply across every Juss & Co agent, OS, workflow, automation, and connected provider. The policy is portable guidance until each runtime and enforcement path is independently tested; documentation alone does not prove deployment or runtime adoption.
+
 ## Agent, OS, lens, and delegation rules
 
 - ULTRATHINK, GODMODE, Devil, Red Team, Lindy, OODA, L99, Bill Gates, Elon Musk, and other registered lenses are reasoning/review methods only. They grant no tools, credentials, execution, approval, merge, or deploy authority. Hermes is not yet identified as a registered skill or connected agent in the inspected FCR/tool registries; classify it as UNKNOWN until its exact owner, runtime, and permission surface are verified.
