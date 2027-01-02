@@ -32,14 +32,14 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 24. `jussray/Ayure` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 25. `jussray/juss-protect-me` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 26. `jussray/juss-protect-me-2` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-27. `jussray/exact-match-engine-` — public; default branch `main`; active; T0 discovery pending.
-28. `jussray/exact-match-engine` — public; default branch `main`; active; T0 discovery pending.
-29. `jussray/SolWealth-Meteora-` — public; default branch `main`; active; T0 discovery pending.
-30. `jussray/ULTRATHINK-` — public; default branch `main`; active; T0 discovery pending.
-31. `jussray/sync-playtest` — public; default branch `main`; active; T0 discovery pending.
-32. `jussray/Living-Truth` — public; default branch `main`; active; T0 discovery pending.
-33. `jussray/Entitled` — public; default branch `main`; active; T0 discovery pending.
-34. `jussray/water-truth` — public; default branch `main`; active; T0 discovery pending.
+27. `jussray/exact-match-engine-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+28. `jussray/exact-match-engine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+29. `jussray/SolWealth-Meteora-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+30. `jussray/ULTRATHINK-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+31. `jussray/sync-playtest` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+32. `jussray/Living-Truth` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+33. `jussray/Entitled` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+34. `jussray/water-truth` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 35. `jussray/juss-content-engine-` — public; default branch `main`; active; T0 discovery pending.
 36. `jussray/Loveable-Sync` — public; default branch `main`; active; T0 discovery pending.
 37. `jussray/Chat-Sync` — public; default branch `main`; active; T0 discovery pending.
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**24 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**32 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **52 repositories**.
+Remaining profile discovery: **44 repositories**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -144,3 +144,13 @@ Remaining profile discovery: **52 repositories**.
 - `jussray/Ayure` — branch `feat/os-ayure-discovery-20270102`; AYURE Match OS; profile committed, pending readback verification.
 - `jussray/juss-protect-me` — branch `feat/os-protect-model-one-20270102`; Shieldline Personal OS; profile committed, pending readback verification.
 - `jussray/juss-protect-me-2` — branch `feat/os-protect-model-two-20270102`; Release Sentinel OS; profile committed, pending readback verification.
+
+### Fourth profile batch (8)
+- `jussray/exact-match-engine-` — branch `feat/os-placeholder-stewardship-20270102`; Canonical Steward OS; profile committed and read-back verified.
+- `jussray/exact-match-engine` — branch `feat/os-exact-match-reconciliation-20270102`; Matchproof OS; profile committed and read-back verified.
+- `jussray/SolWealth-Meteora-` — branch `feat/os-solwealth-lab-20270102`; Solwealth Lab OS; profile committed and read-back verified.
+- `jussray/ULTRATHINK-` — branch `feat/os-ultrathink-governance-20270102`; ULTRATHINK Governance OS; profile committed and read-back verified.
+- `jussray/sync-playtest` — branch `feat/os-sync-playtest-20270102`; SYNC Session Lab OS; profile committed and read-back verified.
+- `jussray/Living-Truth` — branch `feat/os-living-truth-evidence-20270102`; Living Ledger OS; profile committed and read-back verified.
+- `jussray/Entitled` — branch `feat/os-entitlement-evidence-20270102`; Requirement Navigator OS; profile committed and read-back verified.
+- `jussray/water-truth` — branch `feat/os-watertruth-shadow-20270102`; Water Sentinel Shadow OS; profile committed and read-back verified.
