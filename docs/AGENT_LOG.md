@@ -256,3 +256,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the test commit, then the MCP policy commit on this existing branch; no force-push.
 - Founder feedback + reason: decisions affecting people remain with the founder; agents may inspect real status and notify the founder but may not execute the human-impact action.
 - Approvals needed: exact-head tests, independent review, and the single FCR promotion gate. No human-impact action, external message, payment, deployment, or PR closure was performed.
+
+
+## 2027-01-01 — FCR authority skill distribution checksum
+- Change: refresh the existing SHA-256 manifest entry for the modified portable authority-boundary skill; leave all other manifest entries and executable code unchanged.
+- Why: the exact PR #1470 candidate skill bytes did not match the recorded hash, preventing trustworthy distribution integrity checks.
+- Evidence: exact parent `52189787ffe22c6dc4e1043413793575236068af`; targeted SHA-256 comparison reproduced the mismatch and passed with the corrected entry. Hosted successor checks, independent review, and runtime inheritance remain unverified. Prior exact-head Repo Reality rerun: https://github.com/jussray/founder-control-room/actions/runs/53228752002.
+- Rollback: revert this focused commit on the existing PR branch; do not rewrite history or close the PR.
+- Founder feedback + reason: preserve absolute no-agent-money and human-decision authority; agents monitor service delivery and report next gates, never self-authorize promotion.
+- Approvals needed: exact successor CI, independent review and the single founder promotion gate. No payment, production, credential, DNS, deployment or publishing action.
