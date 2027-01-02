@@ -40,14 +40,14 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 32. `jussray/Living-Truth` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 33. `jussray/Entitled` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 34. `jussray/water-truth` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-35. `jussray/juss-content-engine-` — public; default branch `main`; active; T0 discovery pending.
-36. `jussray/Loveable-Sync` — public; default branch `main`; active; T0 discovery pending.
-37. `jussray/Chat-Sync` — public; default branch `main`; active; T0 discovery pending.
-38. `jussray/jussray-bip-and-seek` — public; default branch `main`; active; T0 discovery pending.
-39. `jussray/make-video-` — public; default branch `main`; active; T0 discovery pending.
-40. `jussray/make-image` — public; default branch `main`; active; T0 discovery pending.
-41. `jussray/Sekret-Bip-Gov` — public; default branch `main`; active; T0 discovery pending.
-42. `jussray/signal-loop` — public; default branch `main`; active; T0 discovery pending.
+35. `jussray/juss-content-engine-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+36. `jussray/Loveable-Sync` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+37. `jussray/Chat-Sync` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+38. `jussray/jussray-bip-and-seek` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+39. `jussray/make-video-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+40. `jussray/make-image` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+41. `jussray/Sekret-Bip-Gov` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+42. `jussray/signal-loop` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 43. `jussray/Council-Bus` — public; default branch `main`; active; T0 discovery pending.
 44. `jussray/LUMORA` — public; default branch `main`; active; T0 discovery pending.
 45. `jussray/chatQuest` — public; default branch `main`; active; T0 discovery pending.
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**32 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**40 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **44 repositories**.
+Remaining profile discovery: **36 repositories**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -154,3 +154,13 @@ Remaining profile discovery: **44 repositories**.
 - `jussray/Living-Truth` — branch `feat/os-living-truth-evidence-20270102`; Living Ledger OS; profile committed and read-back verified.
 - `jussray/Entitled` — branch `feat/os-entitlement-evidence-20270102`; Requirement Navigator OS; profile committed and read-back verified.
 - `jussray/water-truth` — branch `feat/os-watertruth-shadow-20270102`; Water Sentinel Shadow OS; profile committed and read-back verified.
+
+### Fifth profile batch (8)
+- `jussray/juss-content-engine-` — branch `feat/os-content-engine-trust-20270102`; Proof-to-Publish OS; profile committed and read-back verified.
+- `jussray/Loveable-Sync` — branch `feat/os-lovable-sync-mirror-20270102`; Vibe Mirror Steward OS; profile committed and read-back verified.
+- `jussray/Chat-Sync` — branch `feat/os-chat-sync-design-20270102`; Room Reader OS; profile committed and read-back verified.
+- `jussray/jussray-bip-and-seek` — branch `feat/os-bip-seek-game-20270102`; Bip Quest OS; profile committed and read-back verified.
+- `jussray/make-video-` — branch `feat/os-animatic-studio-20270102`; Frameflow OS; profile committed and read-back verified.
+- `jussray/make-image` — branch `feat/os-image-composition-20270102`; Framecraft OS; profile committed and read-back verified.
+- `jussray/Sekret-Bip-Gov` — branch `feat/os-bip-institutional-governance-20270102`; Civic Care Boundary OS; profile committed and read-back verified.
+- `jussray/signal-loop` — branch `feat/os-signal-loop-proof-20270102`; Signal-to-Story OS; profile committed and read-back verified.
