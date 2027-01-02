@@ -230,3 +230,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the focused authority evaluator and test changes through a normal reviewed revert; no force-push.
 - Founder feedback + reason: consequential decisions about people belong to the founder and must always produce a visible notification gate.
 - Approvals needed: fresh exact-head checks and independent review; no merge or deployment authorized by this change.
+
+
+## 2027-01-02 — keep delegated merge/deploy founder-only
+- Change: removed merge/deploy capability from Codex, Claude, and the deterministic witness; only the deterministic witness remains in the machine-review allowlist. Added a fail-closed `principal_not_authorized` result and regression coverage.
+- Why: the current founder instruction is “only me and you”; external agents must not receive delegated merge/deploy authority. Founder approval remains the only approval source, and no agent gains execution authority from a policy packet.
+- Evidence: candidate PR #1470, source commit `1a580d624836881bc22e105c34ade4621e1697a7`, test commit `c06b473ca0f90d4607eb780b85d223b14c1a798b`; hosted exact-head checks are required and have not yet been claimed green.
+- Rollback: revert the two focused source/test commits in reverse order through normal review; preserve branch history.
+- Founder feedback + reason: keep decisions over people and all money with the human founder; no third-party agent merge/deploy authority.
+- Approvals needed: exact-head checks and Playwright where required, then founder's exact merge decision. No deployment, payment, external provider mutation, or PR closure.
