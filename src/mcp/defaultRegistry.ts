@@ -115,6 +115,7 @@ export const DEFAULT_MCP_SERVERS: readonly McpServerDefinition[] = [
     role: "public-web-external-code-use-discovery",
     endpointEnv: "MCP_EXA_URL",
     authTokenEnv: "MCP_EXA_API_KEY",
+    authTokenRequired: true,
     enabledProjects: ALL_ACTIVE_PROJECTS,
     allowedToolPatterns: [
       "deep_search_exa",
