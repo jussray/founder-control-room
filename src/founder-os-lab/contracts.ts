@@ -26,7 +26,8 @@ export type FounderOsLabSkillId =
   | 'proof-led-publishing'
   | 'review-verify-merge'
   | 'superthink'
-  | 'superspeed';
+  | 'superspeed'
+  | 'makeover';
 
 export type FounderOsLabCommandId =
   | 'human'
@@ -51,7 +52,8 @@ export type FounderOsLabCommandId =
   | 'unlearn'
   | 'loop'
   | 'superthink'
-  | 'superspeed';
+  | 'superspeed'
+  | 'makeover';
 
 export type FounderOsLabProviderId =
   | 'chatgpt'
