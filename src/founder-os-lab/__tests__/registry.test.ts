@@ -25,6 +25,9 @@ const EXPECTED_COMMANDS = [
   'v10',
   'goalfix',
   'ultrathink',
+  'superthink',
+  'superspeed',
+  'makeover',
   'truthmode',
   'confess',
   'redteam',
@@ -92,6 +95,17 @@ describe('portable Founder OS registry', () => {
     expect(founderOsLabCommand('futureyou').class).toBe('founder');
     expect(founderOsLabCommand('elonmusk').role).toMatch(/first-principles/i);
     expect(founderOsLabCommand('elonmusk').role).toMatch(/without simulating a person/i);
+  });
+
+  it('registers Superthink, Superspeed, and Makeover as non-executing founder skills and commands', () => {
+    expect(FOUNDER_OS_LAB_SKILLS).toEqual(expect.arrayContaining([
+      expect.objectContaining({ id: 'superthink', mayExecute: false }),
+      expect.objectContaining({ id: 'superspeed', mayExecute: false }),
+      expect.objectContaining({ id: 'makeover', mayExecute: false }),
+    ]));
+    expect(founderOsLabCommand('superthink').class).toBe('strategic');
+    expect(founderOsLabCommand('superspeed').class).toBe('execution');
+    expect(founderOsLabCommand('makeover').class).toBe('creative');
   });
 
   it('registers URLFIX as a founder-native non-executing skill', () => {
