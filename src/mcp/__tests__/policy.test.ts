@@ -80,6 +80,53 @@ describe("MCP Phase 1 policy", () => {
     }
   });
 
+  it("permanently denies human-impact tools even when allowlisted and marked read-only by the provider", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    const actions = [
+      "disable_account", "suspend_user", "ban_user", "grant_access",
+      "revoke_access", "approve_eligibility", "record_consent",
+      "share_personal_data", "send_customer_message", "terminate_employee",
+      "delete_user", "change_user_status",
+    ];
+    for (const toolName of actions) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({
+        decision: "deny",
+        risk: "write",
+        reason: "Human-impact actions require the founder's decision and direct human execution.",
+      });
+    }
+  });
+
+  it("keeps explicit read-only human and service-delivery evidence inspection available", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    for (const toolName of [
+      "get_user", "list_customers", "get_account_status",
+      "verify_guardian_consent_status", "check_service_delivery_status",
+    ]) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({ decision: "allow", risk: "read" });
+    }
+  });
+
   it("keeps explicit read-only payment and service evidence inspection available", () => {
     const permissiveServer = {
       ...github,
