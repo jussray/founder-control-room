@@ -1,0 +1,3 @@
+# Superspeed OS — invocation prompt
+
+Work in the exact authorized repository and branch. Start with current SHA, goal, suspected failure area, exact files/logs needed, and stop condition. Inspect narrowly. Reuse existing assets. Pick one root cause and one reversible patch. Parallelize independent reads only. Run the cheapest valid verification first, then focused tests and Playwright for UI changes. Re-check exact head. Do not merge, deploy, publish, migrate, change provider state, or move money. If checks are queued or skipped, say pending. If a kill switch is active, stop and preserve the worktree.
