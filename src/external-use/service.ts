@@ -17,6 +17,7 @@ import { planEvidenceRefresh } from "./evidenceRefresh.js";
 import { countNewListedFindings } from "./digestWindow.js";
 import { PORTFOLIO_PROJECTS } from "../config/portfolio.js";
 import { supabase } from "../lib/supabaseClient.js";
+import type { SupabaseClient } from "@supabase/supabase-js";
 import { McpHub } from "../mcp/hub.js";
 import type { McpToolDefinition } from "../mcp/types.js";
 import {
@@ -292,8 +293,8 @@ function mergeCandidates(project: ExternalUseProject, candidates: ExternalUseCan
   return [...merged.values()].slice(0, 150);
 }
 
-async function projectUuid(project: ExternalUseProject): Promise<string> {
-  const { data, error } = await supabase
+async function projectUuid(project: ExternalUseProject, client: SupabaseClient = supabase): Promise<string> {
+  const { data, error } = await client
     .from("projects")
     .select("id,slug,repo_identifier,status,repo_provider")
     .eq("slug", project.slug)
@@ -307,13 +308,14 @@ async function persistCandidates(
   project: ExternalUseProject,
   candidates: ExternalUseCandidate[],
   expectedProjectId: string,
+  client: SupabaseClient = supabase,
 ): Promise<PersistResult> {
-  const projectId = await projectUuid(project);
+  const projectId = await projectUuid(project, client);
   if (projectId !== expectedProjectId) throw new Error("external_use_registration_changed");
   if (!candidates.length) return { inserted: 0, refreshed: 0 };
   const normalized = candidates.map((candidate) => normalizeExternalUse(project, candidate));
   const hashes = normalized.map((candidate) => candidate.evidenceHash);
-  const { data: existingRows, error: existingError } = await supabase
+  const { data: existingRows, error: existingError } = await client
     .from("external_code_use_discoveries")
     .select("id,evidence_hash,classification,confidence,source,last_seen_at")
     .eq("project_id", projectId)
@@ -355,7 +357,7 @@ async function persistCandidates(
     }));
 
   if (newRows.length) {
-    const { error } = await supabase.from("external_code_use_discoveries").insert(newRows);
+    const { error } = await client.from("external_code_use_discoveries").insert(newRows);
     if (error) throw new Error(`external_use_insert_failed:${error.message}`);
   }
 
@@ -392,7 +394,7 @@ async function persistCandidates(
     };
     // Compare the observed row version before replacing evidence. Concurrent
     // founder decisions or stronger observations must not be overwritten.
-    const { data, error } = await supabase
+    const { data, error } = await client
       .from("external_code_use_discoveries")
       .update(changes)
       .eq("id", String(row.id))
@@ -411,6 +413,7 @@ async function persistCandidates(
 
 export async function runExternalUseDiscoveryCycle(
   hub = new McpHub(),
+  client: SupabaseClient = supabase,
 ): Promise<ExternalUseDiscoverySummary> {
   const retryBudget = new Set<"github" | "exa">();
   const projectCoverage: ExternalUseProjectCoverage[] = [];
@@ -451,7 +454,7 @@ export async function runExternalUseDiscoveryCycle(
     // the public repository identifier; registry drift is incomplete, not zero.
     let expectedProjectId: string;
     try {
-      expectedProjectId = await projectUuid(target);
+      expectedProjectId = await projectUuid(target, client);
     } catch {
       registryUnverified += 1;
       const warning = "project_registration_unverified:" + project.slug;
@@ -487,7 +490,7 @@ export async function runExternalUseDiscoveryCycle(
     // Recheck after the asynchronous visibility read, immediately before
     // invoking external discovery. The cross-provider observations cannot be atomic.
     try {
-      if (await projectUuid(target) !== expectedProjectId) throw new Error("external_use_registration_changed");
+      if (await projectUuid(target, client) !== expectedProjectId) throw new Error("external_use_registration_changed");
     } catch {
       registryUnverified += 1;
       const warning = "project_registration_unverified:" + project.slug;
@@ -521,11 +524,11 @@ export async function runExternalUseDiscoveryCycle(
     const warnings = [...github.warnings, ...exa.warnings];
     if (rawCandidates.length > 150 && candidates.length === 150) warnings.push("project_candidate_cap:" + project.slug);
     try {
-      const persisted = await persistCandidates(target, candidates, expectedProjectId);
+      const persisted = await persistCandidates(target, candidates, expectedProjectId, client);
       summary.inserted += persisted.inserted;
       summary.refreshed += persisted.refreshed;
       // These checks bracket persistence; they are not a transaction.
-      if (await projectUuid(target) !== expectedProjectId) throw new Error("external_use_registration_changed");
+      if (await projectUuid(target, client) !== expectedProjectId) throw new Error("external_use_registration_changed");
     } catch {
       // A partial write may have occurred. Keep other repositories observable.
       warnings.push("project_persist_failed:" + project.slug);
@@ -570,11 +573,11 @@ function hourStart(date: Date): string {
   return new Date(Math.floor(date.getTime() / 3_600_000) * 3_600_000).toISOString();
 }
 
-async function reserveDigest(date: Date): Promise<DigestReservation | undefined> {
+async function reserveDigest(date: Date, client: SupabaseClient = supabase): Promise<DigestReservation | undefined> {
   const id = randomUUID();
   const digestHour = hourStart(date);
   const startedAt = date.toISOString();
-  const { error } = await supabase.from("external_code_use_digest_runs").insert({
+  const { error } = await client.from("external_code_use_digest_runs").insert({
     id,
     digest_hour: digestHour,
     recipient: EXTERNAL_USE_DIGEST_RECIPIENT,
@@ -587,7 +590,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
     throw new Error(`external_use_digest_reservation_failed:${error.message}`);
   }
 
-  const { data: existingData, error: existingError } = await supabase
+  const { data: existingData, error: existingError } = await client
     .from("external_code_use_digest_runs")
     .select("id,digest_hour,status,started_at,updated_at,attempt_count,error_code")
     .eq("digest_hour", digestHour)
@@ -607,7 +610,7 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
   }
 
   const nextAttempt = Math.max(1, Number(existing.attempt_count) || 1) + 1;
-  const { data: reclaimed, error: reclaimError } = await supabase
+  const { data: reclaimed, error: reclaimError } = await client
     .from("external_code_use_digest_runs")
     .update({
       status: "running",
@@ -638,8 +641,8 @@ async function reserveDigest(date: Date): Promise<DigestReservation | undefined>
   };
 }
 
-async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLedgerCount: number }> {
-  const { data: rows, error, count } = await supabase
+async function digestItems(client: SupabaseClient = supabase): Promise<{ items: ExternalUseDigestItem[]; totalLedgerCount: number }> {
+  const { data: rows, error, count } = await client
     .from("external_code_use_discoveries")
     .select("id,project_id,source_tool,title,evidence_url,evidence_summary,external_owner,classification,confidence,who_text,what_text,where_text,when_text,why_text,how_text,first_seen_at,last_seen_at", { count: "exact" })
     .neq("classification", "dismissed")
@@ -655,7 +658,7 @@ async function digestItems(): Promise<{ items: ExternalUseDigestItem[]; totalLed
   const projectIds = [...new Set(digestRows.map((row) => String(row.project_id)))];
   const projectById = new Map<string, { name: string; repository: string }>();
   if (projectIds.length) {
-    const { data: projects, error: projectsError } = await supabase
+    const { data: projects, error: projectsError } = await client
       .from("projects")
       .select("id,name,repo_identifier")
       .in("id", projectIds);
@@ -757,8 +760,9 @@ export async function runExternalUseHourlyCycle(
   now = new Date(),
   emailBinding?: ProjectEmailBinding,
   mcpEnv?: NodeJS.ProcessEnv,
+  client: SupabaseClient = supabase,
 ): Promise<{ status: "sent" | "skipped" | "failed"; itemCount?: number; newItemCount?: number }> {
-  const reservation = await reserveDigest(now);
+  const reservation = await reserveDigest(now, client);
   if (!reservation) return { status: "skipped" };
 
   let sendAttempted = false;
@@ -766,15 +770,15 @@ export async function runExternalUseHourlyCycle(
   let currentWarnings: string[] = [];
   let currentSourceCounts: Record<string, number> = {};
   try {
-    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv) : undefined);
+    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv, client) : undefined, client);
     scanCoverage = discovery.scanCoverage ?? null;
     currentWarnings = [...discovery.warnings];
     currentSourceCounts = discovery.sourceCounts;
     const generatedAt = new Date().toISOString();
-    const { items, totalLedgerCount } = await digestItems();
+    const { items, totalLedgerCount } = await digestItems(client);
     const newItemCount = countNewListedFindings(items, reservation.digestHour, generatedAt);
     const warnings = currentWarnings;
-    const { count: newCount, error: newCountError } = await supabase
+    const { count: newCount, error: newCountError } = await client
       .from("external_code_use_discoveries")
       .select("id", { count: "exact", head: true })
       .neq("classification", "dismissed")
@@ -789,7 +793,7 @@ export async function runExternalUseHourlyCycle(
     // Keep hourly scans and durable receipts. Only repeated empty, unchanged
     // reports with recent acknowledged delivery may skip the email side effect.
     if (totalLedgerCount === 0 && newItemCount === 0 && newLedgerCount === 0) {
-      const { data: previous, error: previousError } = await supabase
+      const { data: previous, error: previousError } = await client
         .from("external_code_use_digest_runs")
         .select("item_count,new_item_count,warnings,completed_at,resend_email_id")
         .eq("status", "sent")
@@ -804,7 +808,7 @@ export async function runExternalUseHourlyCycle(
         previous,
         now,
       )) {
-        const { data: suppressed, error: suppressionError } = await supabase
+        const { data: suppressed, error: suppressionError } = await client
           .from("external_code_use_digest_runs")
           .update({
             status: "suppressed",
@@ -864,7 +868,7 @@ export async function runExternalUseHourlyCycle(
     // Both transports require a fenced no-resend marker before any send.
     // A provider acceptance may be unknowable after a timeout or crash.
     {
-      const { data: sending, error: sendMarkError } = await supabase
+      const { data: sending, error: sendMarkError } = await client
         .from("external_code_use_digest_runs")
         .update({ error_code: EXTERNAL_USE_EMAIL_OUTCOME_UNKNOWN })
         .eq("id", reservation.id)
@@ -883,7 +887,7 @@ export async function runExternalUseHourlyCycle(
       : await sendWithResend({ digestHour: reservation.digestHour, ...rendered });
 
     if (items.length) {
-      const { error: digestMarkError } = await supabase
+      const { error: digestMarkError } = await client
         .from("external_code_use_discoveries")
         .update({ last_digest_at: now.toISOString() })
         .in("id", items.map((item) => item.id));
@@ -892,7 +896,7 @@ export async function runExternalUseHourlyCycle(
       }
     }
 
-    const { data: finalized, error } = await supabase
+    const { data: finalized, error } = await client
       .from("external_code_use_digest_runs")
       .update({
         status: "sent",
@@ -915,7 +919,7 @@ export async function runExternalUseHourlyCycle(
 
     return { status: "sent", itemCount: items.length, newItemCount };
   } catch (error) {
-    const { data: failedReceipt, error: failedReceiptError } = await supabase
+    const { data: failedReceipt, error: failedReceiptError } = await client
       .from("external_code_use_digest_runs")
       .update({
         status: "failed",

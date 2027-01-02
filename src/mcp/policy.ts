@@ -27,6 +27,24 @@ const DESTRUCTIVE_WORDS = new Set([
   "rollback",
   "revoke",
 ]);
+const MONEY_MOVEMENT_ACTIONS = new Set([
+  "charge", "capture", "transfer", "payout", "refund", "withdraw",
+  "pay", "purchase", "subscribe", "collect", "debit", "settle", "bill",
+]);
+const MONEY_MOVEMENT_TARGETS = new Set([
+  "payment", "payments", "invoice", "invoices", "subscription", "subscriptions",
+  "checkout", "billing", "wallet", "funds", "balance", "charge", "charges",
+  "refund", "refunds", "payout", "payouts", "transfer", "bank", "card", "funding",
+]);
+const MONEY_MUTATION_WORDS = new Set([
+  "create", "update", "write", "submit", "send", "start", "activate",
+  "cancel", "process", "initiate", "issue", "authorize", "execute", "run",
+  "charge", "capture", "transfer", "payout", "refund", "withdraw", "pay",
+  "purchase", "subscribe", "collect", "debit", "settle", "bill", "confirm",
+  "attach", "detach", "renew", "set", "add", "link", "remove", "delete",
+  "enable", "disable", "change", "modify", "configure", "verify",
+]);
+
 const WRITE_WORDS = new Set([
   "create",
   "update",
@@ -57,6 +75,14 @@ function toolNameTokens(toolName: string): string[] {
     .toLowerCase()
     .split(/[^a-z0-9]+/)
     .filter(Boolean);
+}
+
+function isMoneyMovementTool(toolName: string): boolean {
+  const tokens = toolNameTokens(toolName);
+  if (!tokens.length) return false;
+  return MONEY_MOVEMENT_ACTIONS.has(tokens[0]!)
+    || (tokens.some((token) => MONEY_MUTATION_WORDS.has(token))
+      && tokens.some((token) => MONEY_MOVEMENT_TARGETS.has(token)));
 }
 
 export function inferToolRisk(toolName: string, fallback: McpRisk): McpRisk {
@@ -90,7 +116,10 @@ export function evaluateMcpPolicy(options: {
 }): McpPolicyResult {
   const { server, projectId, toolName, tool } = options;
   const env = options.env ?? process.env;
-  const risk = inferAdvertisedToolRisk(tool, inferToolRisk(toolName, server.defaultRisk));
+  const moneyMovement = isMoneyMovementTool(toolName);
+  const risk: McpRisk = moneyMovement
+    ? "write"
+    : inferAdvertisedToolRisk(tool, inferToolRisk(toolName, server.defaultRisk));
 
   if (!ACTIVE_PROJECT_SLUGS.has(projectId)) {
     return {
@@ -106,11 +135,25 @@ export function evaluateMcpPolicy(options: {
       reason: "Server is not enabled for this project.",
     };
   }
+  if (moneyMovement) {
+    return {
+      decision: "deny",
+      risk,
+      reason: "Money movement is permanently disabled; notify the founder instead.",
+    };
+  }
   if (!env[server.endpointEnv]?.trim()) {
     return {
       decision: "deny",
       risk,
       reason: `Server endpoint ${server.endpointEnv} is not configured.`,
+    };
+  }
+  if (server.authTokenRequired && (!server.authTokenEnv || !env[server.authTokenEnv]?.trim())) {
+    return {
+      decision: "deny",
+      risk,
+      reason: `Server credential ${server.authTokenEnv ?? "required auth token"} is not configured.`,
     };
   }
   if (server.developmentOnly && env.NODE_ENV === "production") {

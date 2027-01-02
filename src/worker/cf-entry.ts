@@ -111,7 +111,7 @@ const composed = composeWorkerHandler(
           founderNotificationResult,
         ] = await Promise.allSettled([
           runReconcilerCycle(),
-          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env)),
+          runExternalUseHourlyCycle(new Date(), (env as unknown as ControlRoomWorkerEnv).FCR_EMAIL, workerMcpEnv(env), workerSupabase),
           runPublicCoverageWatchCycle(new Date(), workerMcpHub, workerSupabase),
           runMondayPortfolioOrientationCycle(env as unknown as ControlRoomWorkerEnv),
           shouldPublishDeploymentSignal(scheduledTime)

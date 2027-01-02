@@ -26,7 +26,10 @@ export class McpRegistry {
 
   isConfigured(serverId: string, env: NodeJS.ProcessEnv = process.env): boolean {
     const definition = this.get(serverId);
-    return Boolean(env[definition.endpointEnv]?.trim());
+    const endpointConfigured = Boolean(env[definition.endpointEnv]?.trim());
+    const credentialConfigured = !definition.authTokenRequired
+      || Boolean(definition.authTokenEnv && env[definition.authTokenEnv]?.trim());
+    return endpointConfigured && credentialConfigured;
   }
 
   publicView(env: NodeJS.ProcessEnv = process.env) {
@@ -34,7 +37,7 @@ export class McpRegistry {
       id: definition.id,
       label: definition.label,
       role: definition.role,
-      configured: Boolean(env[definition.endpointEnv]?.trim()),
+      configured: this.isConfigured(definition.id, env),
       developmentOnly: Boolean(definition.developmentOnly),
       enabledProjects: [...definition.enabledProjects],
       monthlyBudgetUsd: definition.monthlyBudgetUsd,

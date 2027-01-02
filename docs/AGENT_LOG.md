@@ -203,3 +203,48 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: reviewed revert of the test and log commits in reverse order; no force push.
 - Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
 - Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
+
+
+## 2027-01-01 — Explicit Worker Supabase binding for external-use
+- Change: thread the existing Worker-scoped Supabase client through external-use discovery, digest reservation, ledger reads/writes, and receipt finalization; pass workerSupabase from the scheduled handler.
+- Why: the scheduled Worker supplied explicit MCP bindings but the external-use persistence path still referenced the module-level Supabase singleton.
+- Evidence: source inspection at main SHA 6f753d64f8ac5a7c8788b567e4e220e2d8236d17; read-only Supabase privilege check confirmed service_role SELECT/INSERT/UPDATE on projects and external-use tables; Jan 1 log query returned no 42501/permission-denied records. Exact-head CI and Worker runtime proof pending.
+- Rollback: revert the focused Worker-binding commit on the existing #1465 branch; do not force-push.
+- Founder feedback + reason: fix the real Worker binding path, preserve existing repositories and the single Founder Control Room promotion gate.
+- Approvals needed: merge, production deployment, Cloudflare security changes, database migrations, and payment activation remain founder-only.
+
+## 2027-01-01 — Remove expected duplicate-event HTTP 406 from Worker telemetry
+
+- Change: use Supabase `maybeSingle()` for the provider-event `upsert(ignoreDuplicates)` result; resolve a null row through the existing strict duplicate lookup and preserve fail-closed identity checks. Add regression coverage for the null/no-error duplicate result.
+- Why: Cloudflare telemetry repeatedly recorded HTTP 406 from PostgREST because `single()` requested exactly one row when `ignoreDuplicates` intentionally returned none. The existing fallback lookup succeeded; this was noisy error telemetry, not evidence of lost events.
+- Evidence: live Worker version `f0c9e984-8992-48e2-99f5-1db154f617b9`; Jan 1 traces show POST `/rest/v1/provider_events` with `Accept: application/vnd.pgrst.object+json` returning 406; source at main `6f753d64f8ac5a7c8788b567e4e220e2d8236d17` confirms `.single()` and PGRST116 duplicate fallback. Exact-head CI/Playwright rerun pending.
+- Rollback: revert the focused source, test, and log commits on PR #1465; do not force-push.
+- Founder feedback + reason: remove genuine Worker error noise without changing provider identity, database schema, production settings, or event-processing semantics.
+- Approvals needed: PR merge and production deployment remain behind the single Founder Control Room promotion gate.
+
+
+## 2027-01-01 — Founder-only money boundary and Exa authentication fail-closed guard
+
+- Change: require the declared Exa API-key binding before the provider is considered configured or can be invoked; add an explicit policy denial for MCP tool names that initiate money movement (charges, captures, transfers, payouts, refunds, invoices, checkout, and subscription mutations). Payment-status reads remain read-only. Add tests for missing/present Exa credentials, registry readiness, money-action denial, and read-only payment-event access.
+- Why: live Cloudflare telemetry repeatedly showed POST https://mcp.exa.ai/mcp returning HTTP 403 while the production Worker had no MCP_EXA_API_KEY binding. Endpoint-only readiness allowed unauthenticated calls. The founder also requires that no agent autonomously take or move anyone's money.
+- Evidence: Cloudflare Worker telemetry query IDs `fcr-exa-403` and `fcr-provider-events-406`; current Worker deployment `f0c9e984-8992-48e2-99f5-1db154f617b9`; exact candidate source commit `2d09e83b2312840f0ef627ca11c9b46cd8fe2a80`. Exact-head CI/Playwright for the final log commit must pass; no production credential was read or set.
+- Rollback: revert the focused auth/policy/test/log commits on the existing #1465 branch in reverse order; do not force-push.
+- Founder feedback + reason: agents may notify the founder about money and service events, but must never charge, collect, transfer, spend, refund, or activate billing autonomously; all consequential human decisions remain founder-owned.
+- Approvals needed: independent human review, production exact-SHA witness, PR merge, and production Worker promotion remain separate gates. No Cloudflare switch, credential, payment, DNS, or publishing change is authorized by this code patch.
+
+## 2027-01-01
+- Change: Forward the scheduled Worker database client to the external-use MCP hub.
+- Why: Its third argument otherwise defaults to the ambient database during approval and evidence checks.
+- Evidence: PR #1465 base for repair 89975f7ccd02284ffdd3aec63584e224b4580849. Updated source assertion fails before and passes after locally. Hosted CI and runtime pending.
+- Rollback: git revert <commit containing this entry>
+- Founder feedback + reason: Preserve founder control of human and financial actions.
+- Approvals needed: Exact-head merge and deployment. No production change.
+
+
+## 2027-01-02 — #1465 refresh onto current FCR main
+- Change: merge current FCR main `ee2d09c4fa5fe6d257a43eeb4b957aafc8c6ce0b` into the existing #1465 branch with a non-force, two-parent merge commit. Preserve the candidate's existing history and add the four non-overlapping main-side files: canonical authority contract, public work-directory Playwright spec, atmosphere CSS, and welcome-glass contract test. Append this receipt to the existing agent log.
+- Why: current main advanced seven commits from the branch's merge base `6f753d64f8ac5a7c8788b567e4e220e2d8236d17`. Exact comparison showed 26 candidate commits ahead and seven main commits behind; the four main-side changed paths do not overlap the candidate's twelve changed paths, so the tree refresh is conflict-free without dropping either side.
+- Evidence: GitHub compare `6f753d64..ee2d09c4fa5fe6d257a43eeb4b957aafc8c6ce0b` reports seven main commits and four changed paths; compare `ee2d09c4fa5fe6d257a43eeb4b957aafc8c6ce0b..ef7fee49a5ab11f3b0eb1c50eae531b748958e40` reports 26 candidate commits and seven behind. The live Worker remains on version `f0c9e984-8992-48e2-99f5-1db154f617b9`. Read-only Cloudflare binding-name inventory shows `GITHUB_APP_ID` present but `GITHUB_PRIVATE_KEY` absent, and `MCP_EXA_API_KEY` absent; no secret values were read or changed. Candidate source passes Worker-bound MCP env and database clients to scheduled watchers, including Exa auth when the founder supplies the required binding.
+- Rollback: revert this merge commit on the same PR branch with a normal revert; do not force-push or delete history.
+- Founder feedback + reason: preserve existing PRs, no new PR, no production credentials, no fake provider, no live promotion, and one explicit FCR promotion gate.
+- Approvals needed: exact-head CI, required Playwright, and review must pass; founder-only PR merge and production promotion remain separate. Founder must configure the missing secret bindings directly in Cloudflare before the affected provider reads can succeed.
