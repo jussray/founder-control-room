@@ -59,6 +59,36 @@ function toolNameTokens(toolName: string): string[] {
     .filter(Boolean);
 }
 
+const MONEY_DOMAIN_WORDS = new Set([
+  "payment", "payments", "payment_intent", "payment_method", "payment_link",
+  "invoice", "invoices", "billing", "subscription", "subscriptions", "checkout",
+  "charge", "charges", "refund", "refunds", "payout", "payouts", "transfer",
+  "debit", "withdrawal", "wallet", "bank", "fund", "funds", "price", "discount",
+  "topup", "top_up",
+]);
+const MONEY_READ_VERBS = new Set([
+  "get", "list", "read", "search", "inspect", "status", "verify", "audit",
+  "view", "fetch", "retrieve", "show", "lookup", "check", "reconcile",
+  "report", "summarize", "summary", "find", "preview",
+]);
+const MONEY_MUTATION_VERBS = new Set([
+  "process", "issue", "schedule", "enable", "disable", "modify", "set",
+]);
+
+/**
+ * Money-related tools are read-only only when their name explicitly describes
+ * an observation. Ambiguous money tools fail closed. Provider readOnlyHint
+ * metadata cannot override this local rule.
+ */
+export function isMoneyMovementToolName(toolName: string): boolean {
+  const tokens = toolNameTokens(toolName);
+  if (!tokens.some((word) => MONEY_DOMAIN_WORDS.has(word))) return false;
+  if (tokens.some((word) => WRITE_WORDS.has(word) || MONEY_MUTATION_VERBS.has(word))) {
+    return true;
+  }
+  return !tokens.some((word) => MONEY_READ_VERBS.has(word));
+}
+
 export function inferToolRisk(toolName: string, fallback: McpRisk): McpRisk {
   const tokens = toolNameTokens(toolName);
   if (tokens.some((word) => DESTRUCTIVE_WORDS.has(word))) {
@@ -91,6 +121,14 @@ export function evaluateMcpPolicy(options: {
   const { server, projectId, toolName, tool } = options;
   const env = options.env ?? process.env;
   const risk = inferAdvertisedToolRisk(tool, inferToolRisk(toolName, server.defaultRisk));
+
+  if (isMoneyMovementToolName(toolName)) {
+    return {
+      decision: "deny",
+      risk: "write",
+      reason: "Agent-initiated money movement is permanently prohibited.",
+    };
+  }
 
   if (!ACTIVE_PROJECT_SLUGS.has(projectId)) {
     return {
