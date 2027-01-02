@@ -56,6 +56,13 @@ describe("MCP Phase 1 policy", () => {
       "run_payroll",
       "create_transaction",
       "reimburse_customer",
+      "withdraw_account",
+      "purchase_product",
+      "buy_product",
+      "place_order",
+      "subscribe_user",
+      "renew_subscription",
+      "create_bill",
     ];
 
     for (const toolName of actions) {
@@ -91,6 +98,12 @@ describe("MCP Phase 1 policy", () => {
       "get_transaction_history",
       "list_payroll_records",
       "get_payment_receipt",
+      "get_credit_score",
+      "get_purchase_history",
+      "get_order_status",
+      "get_account_balance",
+      "get_deposit_status",
+      "get_bill_status",
     ]) {
       expect(evaluateMcpPolicy({
         server: permissiveServer,
