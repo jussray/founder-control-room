@@ -8,6 +8,9 @@ const skills = {
   handoff: await readFile(new URL('../.agents/skills/control-room-agent-handoff/SKILL.md', import.meta.url), 'utf8'),
   tokens: await readFile(new URL('../.agents/skills/control-room-token-efficient-execution/SKILL.md', import.meta.url), 'utf8'),
   futureyou: await readFile(new URL('../.agents/skills/control-room-futureyou-leverage/SKILL.md', import.meta.url), 'utf8'),
+  superthink: await readFile(new URL('../.agents/skills/superthink/SKILL.md', import.meta.url), 'utf8'),
+  superspeed: await readFile(new URL('../.agents/skills/superspeed/SKILL.md', import.meta.url), 'utf8'),
+  makeover: await readFile(new URL('../.agents/skills/makeover/SKILL.md', import.meta.url), 'utf8'),
 };
 
 const failures = [];
@@ -52,6 +55,30 @@ for (const phrase of [
   'Do not call work done while required proof remains queued or in progress',
   'reacquire authority before continuing',
 ]) requireText('proof invariant', skills.proof, phrase);
+
+for (const phrase of [
+  'Public command registration',
+  'executionAllowed: false',
+  'private founder-controlled profile',
+  'Founder STOP/revocation',
+  'Definition of done',
+]) requireText('superthink public boundary', skills.superthink, phrase);
+
+for (const phrase of [
+  'Public command registration',
+  'executionAllowed: false',
+  'private founder-controlled profile',
+  'speed never bypasses required checks',
+  'Definition of done',
+]) requireText('superspeed public boundary', skills.superspeed, phrase);
+
+for (const phrase of [
+  'Public command registration',
+  'executionAllowed: false',
+  'private founder-controlled profile',
+  'preserve the product',
+  'Definition of done',
+]) requireText('makeover public boundary', skills.makeover, phrase);
 
 for (const phrase of [
   'ULTRATHINK',

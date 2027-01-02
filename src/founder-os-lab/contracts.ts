@@ -24,7 +24,10 @@ export type FounderOsLabSkillId =
   | 'repo-truth'
   | 'truth-decay-audit'
   | 'proof-led-publishing'
-  | 'review-verify-merge';
+  | 'review-verify-merge'
+  | 'superthink'
+  | 'superspeed'
+  | 'makeover';
 
 export type FounderOsLabCommandId =
   | 'human'
@@ -47,7 +50,10 @@ export type FounderOsLabCommandId =
   | 'antiadvice'
   | 'hormozi'
   | 'unlearn'
-  | 'loop';
+  | 'loop'
+  | 'superthink'
+  | 'superspeed'
+  | 'makeover';
 
 export type FounderOsLabProviderId =
   | 'chatgpt'

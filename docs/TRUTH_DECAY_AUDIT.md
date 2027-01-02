@@ -1037,3 +1037,12 @@ PR #979 carries a server-only, HMAC-bound Protect Me security-evidence intake, b
 ## December 28, 2026 — public membership terms source candidate
 
 PR #1448 adds a review-only public terms document in the Pages source. The route regression exercises GET and HEAD aliases and keeps unrelated private routing unchanged. This document is not final customer terms and neither browsing nor reading it establishes consent, account access, checkout, payment or renewal. Legal details and independent exact-head CI, approved publication, deployed route identity, anonymous edge readback, and provider checkout/cancellation receipts remain separate gates. No activation or deployment is claimed.
+
+## January 2, 2027: Superthink and Superspeed are distinct source-level command contracts
+
+Founder Control Room now defines separate strategic and execution-acceleration command identities. `/superthink` expands and challenges options; `/superspeed` coordinates bounded parallel inspection, focused repair, and exact-head proof. Both are non-authorizing command/skill descriptors. The Chief AI capability plan must include the requested capability before runtime discovery, and FCR routing still returns `executionAllowed: false`. This source change does not establish that every repository, agent runtime, or external provider has loaded either skill. It does not grant merge, deployment, DNS, billing, publication, or human-impact authority. Founder STOP remains authoritative; all human-impacting decisions remain with the appropriate human. Current-head CI, Playwright where applicable, independent review, and the exact founder promotion gate remain separate requirements.
+
+
+## January 2, 2027: Makeover is a separate project-modernization OS
+
+Founder Control Room now defines `/makeover` as a distinct non-authorizing workflow for project-specific modernization. Its tiers require source and route discovery, preservation of each product's own visual identity and working behavior, a minimal implementation slice, exact-head verification, and Playwright evidence for affected UI paths. The skill prohibits generic template replacement, fake integrations, unsupported claims, and authority expansion. This is FCR source-level registration only; it does not establish rollout or runtime adoption across the remaining repositories. Merge, deploy, publishing, billing, DNS, destructive actions, and human-impacting decisions remain gated.

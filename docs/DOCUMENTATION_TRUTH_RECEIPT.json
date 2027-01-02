@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority. PR #1448 separately records the review-only static membership terms source boundary; provider, legal and payment proof remain independent.",
+  "purpose": "Register the non-authorizing Superthink, Superspeed, and Makeover command/OS contracts, capability routing, and founder-controlled stop boundaries. Command selection and skill availability never grant execution authority; exact-head proof, independent review, and action-specific founder approval remain separate gates.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -396,7 +396,8 @@
         "`docs/TRUTH_DECAY_AUDIT.md` must record the later November 11, 2026 StoryEngine receipt-only peer drift found on FCR PR #1083 as dependency freshness evidence that keeps compatibility unknown until the repin head's own federation/browser witness passes.",
         "`docs/TRUTH_DECAY_AUDIT.md` must record the November 12, 2026 move from StoryEngine live-ref equality to ancestry as preserving the pin-disappearance failure mode without widening what the exact-pin witnesses prove.",
         "`docs/TRUTH_DECAY_AUDIT.md` must record the December 7 PR #1043 StoryEngine peer pin observation as candidate identity evidence only and require fresh exact-head federation, runtime, and Playwright proof with no predecessor proof transfer.",
-        "`docs/TRUTH_DECAY_AUDIT.md` must treat an ambiguous Chief Access provider-write result as reconciliation-required state bound to the same provider-subject fingerprint and must never allow transport failure or an unrelated v2 marker to become blind retry authority."
+        "`docs/TRUTH_DECAY_AUDIT.md` must treat an ambiguous Chief Access provider-write result as reconciliation-required state bound to the same provider-subject fingerprint and must never allow transport failure or an unrelated v2 marker to become blind retry authority.",
+        "`docs/TRUTH_DECAY_AUDIT.md` must record Makeover as a source-level command contract and explicitly state that this does not prove runtime adoption across the portfolio."
       ]
     },
     {
@@ -571,7 +572,9 @@
       "claims": [
         "`skills/ultrathink-suite/README.md` must route `/goalfix` through `.ai/skills/goalfix/SKILL.md` as canonical owner, treat ULTRATHINK skills as optional governed companions, and never grant a second execution authority or falsely certify runtime installation.",
         "`skills/ultrathink-suite/README.md` must route exact `/ultrathink` to the existing `.claude/skills/ultrathink/SKILL.md` entrypoint in Claude Code rather than direct activation of a second ULTRATHINK execution contract.",
-        "The existing repair companion requires 5W1H, evidence-scoped accuracy, 80/20 cause selection, paired pre/post Red Team/Devil, L99, OODA, Bill Gates, Elon Musk and Lindy passes, hostile candidate handling and exact-head Playwright for user-facing browser-path repairs (other layers need layer-appropriate read-back); none grants effect, review, merge, deploy or provider authority."
+        "The existing repair companion requires 5W1H, evidence-scoped accuracy, 80/20 cause selection, paired pre/post Red Team/Devil, L99, OODA, Bill Gates, Elon Musk and Lindy passes, hostile candidate handling and exact-head Playwright for user-facing browser-path repairs (other layers need layer-appropriate read-back); none grants effect, review, merge, deploy or provider authority.",
+        "`skills/ultrathink-suite/README.md` must route `/superthink` to strategic option expansion and `/superspeed` to bounded execution planning; composed commands preserve one mutation owner, exact-head proof, and founder approval gates.",
+        "`skills/ultrathink-suite/README.md` must route `/makeover` to the canonical Makeover skill without granting execution or publication authority."
       ]
     },
     {
@@ -592,7 +595,9 @@
         "`src/lib/fcrSkillRouter.ts` must require authoritative repository context for explicit build and game implementation writes, return only task-relevant advisory tool-discovery identifiers, preserve approved typography and license-verified game assets, require actual renderer evidence and never treat suggested plugins as availability, execution or production authority.",
         "`src/lib/fcrSkillRouter.ts` must select task-relevant source-only product designer roles and preserve command ownership without granting live agent execution or mutation authority.",
         "`src/lib/fcrSkillRouter.ts` must return deterministic-first budget guidance and require honest usage auditing on every route while preserving mandatory verification and executionAllowed false.",
-        "`src/lib/fcrSkillRouter.ts` must recognize the explicit compete capability, require a Chief plan containing it and request identical workload and case identities, failed-attempt accounting, independent receipts and separate spending authority before any competitive-performance claim. Routing alone never grants execution authority."
+        "`src/lib/fcrSkillRouter.ts` must recognize the explicit compete capability, require a Chief plan containing it and request identical workload and case identities, failed-attempt accounting, independent receipts and separate spending authority before any competitive-performance claim. Routing alone never grants execution authority.",
+        "`src/lib/fcrSkillRouter.ts` must require the hash-bound Chief AI capability plan to include the explicit Superthink and Superspeed capabilities, fail closed when either is missing, and keep executionAllowed false during routing.",
+        "`src/lib/fcrSkillRouter.ts` must map explicit `/makeover` requests to the Makeover skill while keeping `executionAllowed: false` during routing."
       ]
     },
     {
@@ -602,13 +607,17 @@
         "`src/lib/fcrStandingCommandRegistry.ts` must recognize only leading explicit remember or /remember requests, optionally preceded by /aware or /5w1h, and route to the existing continuity command without treating incidental slash markers or questions as consent. Routing does not authenticate the requester or grant permission to persist data.",
         "`src/lib/fcrStandingCommandRegistry.ts` recognizes bounded leading conversational remember forms including And remember, Btw remember, Also remember, Begin and remember, and Continue and remember, without routing quoted commands, negative requests, questions or arbitrary incidental mentions as memory intent. Routing remains advisory and cannot authorize persistence.",
         "`src/lib/fcrStandingCommandRegistry.ts` must route `/brokefounder` as a composable non-authorizing economy control without replacing deep review commands.",
-        "`src/lib/fcrStandingCommandRegistry.ts` must register `/compete` as an explicit FCR-owned advisory workflow with mayExecute false; ordinary prose or URL paths must not be treated as explicit command activation. Registration cannot authorize provider execution, spending, or live performance claims."
+        "`src/lib/fcrStandingCommandRegistry.ts` must register `/compete` as an explicit FCR-owned advisory workflow with mayExecute false; ordinary prose or URL paths must not be treated as explicit command activation. Registration cannot authorize provider execution, spending, or live performance claims.",
+        "`src/lib/fcrStandingCommandRegistry.ts` must bind `/superthink` and `/superspeed` to distinct founder-owned OS identities and non-authorizing command descriptors; explicit routing never grants merge, deploy, publication, billing, or human-decision authority.",
+        "`src/lib/fcrStandingCommandRegistry.ts` must bind `/makeover` to its own founder-owned `makeover-os` identity and non-authorizing workflow descriptor; explicit routing never grants merge, deploy, publication, billing, or human-decision authority."
       ]
     },
     {
       "path": "src/founder-os-lab/registry.ts",
       "claims": [
-        "`src/founder-os-lab/registry.ts` must register the GODMODE, repair-to-proof and continuity-proof-ledger companions as founder-control-room workflows with mayExecute false; registration cannot widen execution, merge, deploy or provider authority."
+        "`src/founder-os-lab/registry.ts` must register the GODMODE, repair-to-proof and continuity-proof-ledger companions as founder-control-room workflows with mayExecute false; registration cannot widen execution, merge, deploy or provider authority.",
+        "`src/founder-os-lab/registry.ts` must register Superthink as strategic analysis and Superspeed as execution planning with `mayExecute: false`; neither command can widen authority, skip evidence, or perform provider mutations.",
+        "`src/founder-os-lab/registry.ts` must register Makeover as project-specific product modernization with `mayExecute: false`; registration cannot widen authority or replace project-local controls."
       ]
     },
     {
@@ -616,7 +625,9 @@
       "claims": [
         "`src/founder-os-lab/contracts.ts` must keep the GODMODE, repair-to-proof and continuity-proof-ledger companion identifiers within the governed skill contract; the identifiers cannot widen execution, merge, deploy or provider authority.",
         "`src/founder-os-lab/contracts.ts` must keep FounderOsLabProjectAdapterId limited to sekret-bip, chief-ai-machine, and truth-weaver; an unlisted project identifier must fail closed as an unknown Founder OS project adapter and can never acquire preview routing by declaration alone.",
-        "`src/founder-os-lab/contracts.ts` must keep FounderOsLabAdapterId project previews limited to sekret-bip-project-preview, chief-ai-machine-project-preview, and truth-weaver-project-preview; a project adapter descriptor naming any other adapter identifier must fail type validation."
+        "`src/founder-os-lab/contracts.ts` must keep FounderOsLabAdapterId project previews limited to sekret-bip-project-preview, chief-ai-machine-project-preview, and truth-weaver-project-preview; a project adapter descriptor naming any other adapter identifier must fail type validation.",
+        "`src/founder-os-lab/contracts.ts` must type Superthink and Superspeed as distinct command and skill identifiers while preserving the non-authorizing command contract; typed availability cannot grant runtime execution authority.",
+        "`src/founder-os-lab/contracts.ts` must type Makeover as a distinct command and skill identifier while preserving the non-authorizing command contract; typed availability cannot grant runtime execution authority."
       ]
     },
     {
@@ -1814,7 +1825,8 @@
     {
       "path": "AGENTS.md",
       "claims": [
-        "Codex review remediation requires reproduction, regression protection, fresh exact-head proof, independent review and founder authority; native review and advisory intake grant no source write authority."
+        "Codex review remediation requires reproduction, regression protection, fresh exact-head proof, independent review and founder authority; native review and advisory intake grant no source write authority.",
+        "`AGENTS.md` must identify the canonical Makeover skill entrypoint and describe its project-specific modernization and verification boundary."
       ]
     },
     {
@@ -3397,6 +3409,18 @@
       "path": "src/providers/trustedGithubGovernanceObserver.ts",
       "claims": [
         "`src/providers/trustedGithubGovernanceObserver.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": ".agents/skills/makeover/SKILL.md",
+      "claims": [
+        "`.agents/skills/makeover/SKILL.md` must preserve each repository's unique product identity, existing code/assets/routes, require exact-head tests and Playwright for affected UI, and fail closed on publishing, merge, deploy, billing, destructive, and human-impacting actions."
+      ]
+    },
+    {
+      "path": "scripts/verify-agent-fleet-skills.mjs",
+      "claims": [
+        "`scripts/verify-agent-fleet-skills.mjs` must read and validate the canonical Makeover skill metadata and Definition of done alongside the existing FCR agent skills."
       ]
     }
   ]

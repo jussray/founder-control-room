@@ -453,6 +453,33 @@ describe('product designer team scope', () => {
   });
 
 
+describe('/superthink and /superspeed command routing', () => {
+  it('requires the named founder-native capabilities without granting execution', () => {
+    const goal = '/superthink /superspeed';
+    const blocked = route(goal, 'write', ['goalfix']);
+    expect(blocked.policyRequiredCapabilityIds).toEqual(expect.arrayContaining(['superthink', 'superspeed']));
+    expect(blocked.missingPolicyCapabilityIds).toEqual(expect.arrayContaining(['superthink', 'superspeed']));
+    expect(blocked.status).toBe('blocked');
+    const ready = route(goal, 'write', ['superthink', 'superspeed']);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.executionAllowed).toBe(false);
+    expect(ready.requiredProof.join(' ')).toMatch(/action-specific authority/);
+  });
+});
+
+describe('/makeover command routing', () => {
+  it('requires the project modernization skill without granting execution', () => {
+    const goal = '/makeover';
+    const blocked = route(goal, 'write', ['goalfix']);
+    expect(blocked.policyRequiredCapabilityIds).toContain('makeover');
+    expect(blocked.missingPolicyCapabilityIds).toContain('makeover');
+    expect(blocked.status).toBe('blocked');
+    const ready = route(goal, 'write', ['makeover']);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.executionAllowed).toBe(false);
+  });
+});
+
 describe('/compete command routing', () => {
   it('requires a hash-bound Chief plan containing the compete capability', () => {
     const goal = '/compete';
