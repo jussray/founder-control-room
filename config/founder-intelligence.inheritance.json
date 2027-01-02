@@ -249,7 +249,7 @@
     "canonicalContract": "docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md",
     "portableSkill": "skills/juss-authored/authority-boundary/SKILL.md",
     "humanDecisions": "founder-only for consequential actions affecting people",
-    "moneyMovement": "never autonomous; monitor and notify; exact one-time founder-controlled approval required before any transaction",
+    "moneyMovement": "permanent prohibition: no agent may initiate or accept money movement, even after founder approval; agents monitor and notify only; founder executes personally through the provider",
     "serviceDelivery": "verify real provision and usability; notify founder on missing, late, broken, inaccessible, or substandard service",
     "evidenceBoundary": "source policy and repository inheritance are not proof of deployed runtime adoption; each agent/runtime requires exact source and runtime evidence",
     "rolloutStatus": "candidate-in-PR-1471; not merged or deployed"
