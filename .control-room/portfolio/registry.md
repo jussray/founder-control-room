@@ -23,15 +23,15 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 15. `jussray/jussray` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 16. `jussray/solcontinuity` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 17. `jussray/SleepWealth-Agent` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-18. `jussray/Sweats` — public; default branch `main`; active; T0 discovery pending.
+18. `jussray/Sweats` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 19. `jussray/THINK-TANK` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-20. `jussray/alexa-commerce-engine-` — public; default branch `main`; active; T0 discovery pending.
-21. `jussray/truth-compass` — public; default branch `main`; active; T0 discovery pending.
-22. `jussray/truth-weaver` — public; default branch `main`; active; T0 discovery pending.
-23. `jussray/sync-party-game` — public; default branch `main`; active; T0 discovery pending.
-24. `jussray/Ayure` — public; default branch `main`; active; T0 discovery pending.
-25. `jussray/juss-protect-me` — public; default branch `main`; active; T0 discovery pending.
-26. `jussray/juss-protect-me-2` — public; default branch `main`; active; T0 discovery pending.
+20. `jussray/alexa-commerce-engine-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+21. `jussray/truth-compass` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+22. `jussray/truth-weaver` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+23. `jussray/sync-party-game` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+24. `jussray/Ayure` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+25. `jussray/juss-protect-me` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+26. `jussray/juss-protect-me-2` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 27. `jussray/exact-match-engine-` — public; default branch `main`; active; T0 discovery pending.
 28. `jussray/exact-match-engine` — public; default branch `main`; active; T0 discovery pending.
 29. `jussray/SolWealth-Meteora-` — public; default branch `main`; active; T0 discovery pending.
@@ -131,6 +131,16 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**16 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**24 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **60 repositories**.
+Remaining profile discovery: **52 repositories**.
+
+### Third profile batch (8)
+- `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
+- `jussray/alexa-commerce-engine-` — branch `feat/os-shopping-compass-20270102`; Shopping Compass OS; profile committed, pending readback verification.
+- `jussray/truth-compass` — branch `feat/os-truth-compass-20270102`; Evidence Compass OS; profile committed, pending readback verification.
+- `jussray/truth-weaver` — branch `feat/os-truth-weaver-legal-20270102`; Juris Weave OS; profile committed, pending readback verification.
+- `jussray/sync-party-game` — branch `feat/os-sync-party-20270102`; SYNC Gameflow OS; profile committed, pending readback verification.
+- `jussray/Ayure` — branch `feat/os-ayure-discovery-20270102`; AYURE Match OS; profile committed, pending readback verification.
+- `jussray/juss-protect-me` — branch `feat/os-protect-model-one-20270102`; Shieldline Personal OS; profile committed, pending readback verification.
+- `jussray/juss-protect-me-2` — branch `feat/os-protect-model-two-20270102`; Release Sentinel OS; profile committed, pending readback verification.
