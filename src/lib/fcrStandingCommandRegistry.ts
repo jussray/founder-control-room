@@ -8,7 +8,10 @@ export type FcrOperatingSystemId =
   | 'video-production-os'
   | 'media-router-os'
   | 'promptos'
-  | 'design-os';
+  | 'design-os'
+  | 'superthink-os'
+  | 'superspeed-os'
+  | 'makeover-os';
 
 export type FcrStandingCommandKind = 'entrypoint' | 'workflow' | 'mode' | 'lens' | 'control';
 
@@ -80,6 +83,27 @@ export const FCR_OPERATING_SYSTEM_REGISTRY: readonly FcrOperatingSystemDescripto
     northStar: 'Translate product intent into bounded editable design changes with exact rendered proof.',
     identityLocked: true,
   },
+  {
+    id: 'superthink-os',
+    class: 'operating-system',
+    parentId: 'council-os',
+    northStar: 'Deliver strategic clarity through 5W1H, paired Red Team, L99 and OODA without expanding authority.',
+    identityLocked: true,
+  },
+  {
+    id: 'superspeed-os',
+    class: 'operating-system',
+    parentId: 'preflight-os',
+    northStar: 'Shorten the inspect-repair-verify loop through bounded parallelism and exact-head proof without skipping gates.',
+    identityLocked: true,
+  },
+  {
+    id: 'makeover-os',
+    class: 'operating-system',
+    parentId: 'design-os',
+    northStar: 'Renew existing products using their actual assets, routes, architecture, accessibility and verified runtime behavior.',
+    identityLocked: true,
+  },
 ] as const;
 
 export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
@@ -105,6 +129,9 @@ export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
 
 export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescriptor[] = [
   { id: 'ultrathink', aliases: ['/ultrathink', 'ultrathink', 'ultrathink/solutions'], owningOs: 'council-os', kind: 'mode', autoTrigger: 'substantial, multi-step, architecture, or consequential founder work', mayExecute: false },
+  { id: 'superthink', aliases: ['/superthink', 'superthink'], owningOs: 'superthink-os', kind: 'mode', autoTrigger: 'explicit strategic deep-analysis request using 5W1H, paired Red Team, L99 and OODA', mayExecute: false },
+  { id: 'superspeed', aliases: ['/superspeed', 'superspeed'], owningOs: 'superspeed-os', kind: 'mode', autoTrigger: 'explicit fast-safe execution request for bounded inspect, repair and exact-head verification', mayExecute: false },
+  { id: 'makeover', aliases: ['/makeover', 'makeover'], owningOs: 'makeover-os', kind: 'entrypoint', autoTrigger: 'explicit end-to-end renewal of an existing product using its current assets and architecture', mayExecute: false },
   { id: 'truthmode', aliases: ['/truthmode', 'truthmode', '/truth'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'audits, status claims, evidence checks, and factual reconciliation', mayExecute: false },
   { id: 'confess', aliases: ['/confess', 'confess'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'self-audits, drift checks, uncertainty, and overclaim review', mayExecute: false },
   { id: 'redteam', aliases: ['/redteam', 'redteam', 'redteam i', 'redteam ii'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'material decisions and proposed fixes before and after selection', mayExecute: false },
