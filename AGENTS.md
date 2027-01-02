@@ -48,6 +48,8 @@ Read these before changing code, configuration, schemas, providers, verification
 - [`skills/devil/SKILL.md`](./skills/devil/SKILL.md) for the premise attack and selected-plan attack
 - [`.claude/skills/confidentiality-gate/SKILL.md`](./.claude/skills/confidentiality-gate/SKILL.md) before outbound operator relays, cross-project disclosure, public artifact release, or NDA-related handling. It never replaces deterministic dispatch authorization.
 - [`skills/ultrathink-suite/README.md`](./skills/ultrathink-suite/README.md) for the governed ULTRATHINK / ATTACK / GODMODE companion routing
+- [`.agents/skills/superthink/SKILL.md`](./.agents/skills/superthink/SKILL.md) for strategic option expansion, differentiation, and adversarial decision analysis
+- [`.agents/skills/superspeed/SKILL.md`](./.agents/skills/superspeed/SKILL.md) for parallel bounded execution, focused repair, and exact-head proof
 - [`skills/ultrathink-attack-godmode/SKILL.md`](./skills/ultrathink-attack-godmode/SKILL.md) for authorized adversarial repair execution
 - [`skills/repair-to-proof/SKILL.md`](./skills/repair-to-proof/SKILL.md) for exact-head proof and release review
 - [`skills/continuity-proof-ledger/SKILL.md`](./skills/continuity-proof-ledger/SKILL.md) for durable fingerprints, receipts, and cross-agent continuity
