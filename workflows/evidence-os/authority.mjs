@@ -2,13 +2,29 @@
 // This evaluator never executes an action and never authenticates provider receipts.
 const READ_ONLY_ACTIONS = new Set([
   'build', 'review', 'test', 'verify', 'audit-project-email',
-  'inspect', 'read', 'search', 'summarize', 'plan'
+  'inspect', 'read', 'search', 'summarize', 'plan',
+  'verify-service-delivery', 'audit-service-fulfillment', 'check-service-status',
+  'verify-entitlement-delivery'
 ]);
 const MONEY_MOVEMENT_ACTIONS = new Set([
   'collect', 'collect-payment', 'request-payment', 'charge', 'debit', 'transfer', 'withdraw',
   'spend', 'purchase', 'payment-create', 'create-payment', 'payment-activate', 'activate-payment',
   'billing-activate', 'activate-billing', 'subscription-create', 'create-subscription',
-  'checkout-create', 'create-checkout-session', 'refund', 'issue-refund', 'payout-change', 'alter-payout'
+  'checkout-create', 'create-checkout-session', 'refund', 'issue-refund', 'payout-change', 'alter-payout',
+  'invoice-create', 'create-invoice', 'invoice-send', 'send-invoice',
+  'payment-link-create', 'create-payment-link', 'capture-payment', 'authorize-payment',
+  'payout-create', 'release-payout', 'bank-transfer', 'wire-transfer', 'cash-out',
+  'settle-payment', 'settlement-create', 'order-charge', 'order-capture',
+  'wallet-top-up', 'top-up-wallet'
+]);
+const HUMAN_IMPACT_ACTIONS = new Set([
+  'hire', 'fire', 'terminate-employment', 'employment-change', 'promote-person',
+  'discipline-person', 'eligibility-decision', 'approve-eligibility', 'deny-eligibility',
+  'suspend-user', 'disable-account', 'delete-account', 'revoke-access', 'deny-access',
+  'grant-access', 'change-access', 'change-user-status', 'moderate-user', 'ban-user',
+  'unban-user', 'disclose-personal-data', 'share-personal-data', 'consent-change',
+  'record-consent', 'housing-decision', 'education-decision', 'safety-decision',
+  'health-decision', 'guardian-decision', 'customer-service-cancel', 'user-removal'
 ]);
 const APPROVAL_ACTIONS = new Set([
   'merge', 'deploy', 'production-config-write', 'provider-config-write',
@@ -28,6 +44,7 @@ const safeDate = value => {
 };
 const same = (a, b) => text(a) !== '' && text(a) === text(b);
 const isMoneyMovementAction = action => MONEY_MOVEMENT_ACTIONS.has(text(action).toLowerCase());
+const isHumanImpactAction = action => HUMAN_IMPACT_ACTIONS.has(text(action).toLowerCase());
 
 /**
  * Unknown actions are approval-gated by default. Capability availability,
@@ -42,12 +59,14 @@ export function classifyActionAuthority({ action, origin = 'current-user', capab
   };
   const readOnly = READ_ONLY_ACTIONS.has(normalized);
   const moneyMovementProhibited = isMoneyMovementAction(normalized);
+  const humanDecisionRequired = isHumanImpactAction(normalized);
   return {
     state: origin === 'current-user' ? 'understood' : 'reference-only',
     action: normalized,
     capability: capabilityAvailable === true ? 'available' : 'unverified',
     approvalRequired: !readOnly,
     moneyMovementProhibited,
+    humanDecisionRequired,
     approvalSatisfied: false,
     executionAuthorized: false,
     reasons: origin === 'current-user' ? [] : ['only the authenticated current user request may define current intent']
@@ -101,12 +120,15 @@ export function evaluateExactApproval({ request, approval, now, consumedApproval
     reasons: [...new Set(reasons)],
     nextGate: isMoneyMovementAction(request?.action)
       ? 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT'
-      : reasons.length ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE'
+      : isHumanImpactAction(request?.action) && reasons.length
+        ? 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT'
+        : reasons.length ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE'
   };
 }
 
 export const AGENT_AUTHORITY_ACTIONS = Object.freeze({
   readOnly: Object.freeze([...READ_ONLY_ACTIONS]),
   explicitApproval: Object.freeze([...APPROVAL_ACTIONS]),
-  moneyMovementProhibited: Object.freeze([...MONEY_MOVEMENT_ACTIONS])
+  moneyMovementProhibited: Object.freeze([...MONEY_MOVEMENT_ACTIONS]),
+  humanDecisionRequired: Object.freeze([...HUMAN_IMPACT_ACTIONS])
 });
