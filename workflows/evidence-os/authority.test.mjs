@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyActionAuthority, evaluateExactApproval } from './authority.mjs';
+import { AGENT_AUTHORITY_ACTIONS, classifyActionAuthority, evaluateExactApproval } from './authority.mjs';
 
 const request = {
   requestId: 'req-20261219-001', origin: 'current-user', actorId: 'founder-session',
@@ -89,4 +89,29 @@ test('a missing approval never authorizes a consequential action', () => {
   const result = evaluateExactApproval({ request, approval: null, now });
   assert.equal(result.approvalSatisfied, false);
   assert.equal(result.executionAuthorized, false);
+});
+
+
+test('money movement is permanently prohibited even with an exact founder approval', () => {
+  const actions = [
+    'collect', 'collect-payment', 'request-payment', 'charge', 'debit', 'transfer', 'withdraw',
+    'spend', 'purchase', 'payment-create', 'create-payment', 'payment-activate', 'activate-payment',
+    'billing-activate', 'activate-billing', 'subscription-create', 'create-subscription',
+    'checkout-create', 'create-checkout-session', 'refund', 'issue-refund', 'payout-change', 'alter-payout'
+  ];
+  for (const action of actions) {
+    assert.ok(AGENT_AUTHORITY_ACTIONS.moneyMovementProhibited.includes(action));
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.approvalRequired, true, action);
+    assert.equal(classification.moneyMovementProhibited, true, action);
+    assert.equal(classification.executionAuthorized, false, action);
+
+    const actionRequest = { ...request, action };
+    const exactApproval = { ...approval, action };
+    const result = evaluateExactApproval({ request: actionRequest, approval: exactApproval, now });
+    assert.equal(result.approvalSatisfied, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+    assert.equal(result.nextGate, 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT', action);
+    assert.ok(result.reasons.includes('agent execution of money movement is permanently prohibited'), action);
+  }
 });
