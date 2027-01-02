@@ -56,14 +56,14 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 48. `jussray/sideshift-Juss-bridge-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 49. `jussray/Bleeding-Ink` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 50. `jussray/JussPay` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-51. `jussray/LAST-LAUGH-CITY-OF-DREAMS` — public; default branch `main`; active; T0 discovery pending.
-52. `jussray/steel-city` — public; default branch `main`; active; T0 discovery pending.
-53. `jussray/ImInYoCity` — public; default branch `main`; active; T0 discovery pending.
-54. `jussray/demo-repository` — public; default branch `main`; active; T0 discovery pending.
-55. `jussray/ProofPrint` — public; default branch `main`; active; T0 discovery pending.
-56. `jussray/visual-makeover` — public; default branch `main`; active; T0 discovery pending.
-57. `jussray/sarissa` — public; default branch `main`; active; T0 discovery pending.
-58. `jussray/aegis` — public; default branch `main`; active; T0 discovery pending.
+51. `jussray/LAST-LAUGH-CITY-OF-DREAMS` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+52. `jussray/steel-city` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+53. `jussray/ImInYoCity` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+54. `jussray/demo-repository` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+55. `jussray/ProofPrint` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+56. `jussray/visual-makeover` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+57. `jussray/sarissa` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+58. `jussray/aegis` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 59. `jussray/medusa` — public; default branch `main`; active; T0 discovery pending.
 60. `jussray/moodboard-to-mockup-magic` — public; default branch `main`; active; T0 discovery pending.
 61. `jussray/juss-co-ai-studio` — public; default branch `main`; active; T0 discovery pending.
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**48 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**56 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **28 repositories**.
+Remaining profile discovery: **20 repositories**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -174,3 +174,13 @@ Remaining profile discovery: **28 repositories**.
 - `jussray/sideshift-Juss-bridge-` — branch `feat/os-sideshift-readonly-20270102`; SideShift Opportunity Reader OS; profile committed and read-back verified.
 - `jussray/Bleeding-Ink` — branch `feat/os-bleeding-ink-studio-20270102`; Ink Atelier Experience OS; profile committed and read-back verified.
 - `jussray/JussPay` — branch `feat/os-jusspay-entitlement-20270102`; JussPay Ledger OS; profile committed and read-back verified.
+
+### Seventh profile batch (8)
+- `jussray/LAST-LAUGH-CITY-OF-DREAMS` — branch `feat/os-last-laugh-game-20270102`; Laughline Game OS; profile committed and read-back verified.
+- `jussray/steel-city` — branch `feat/os-steel-city-world-20270102`; Steel City World OS; profile committed and read-back verified.
+- `jussray/ImInYoCity` — branch `feat/os-philly-after-dark-20270102`; Philly After Dark OS; profile committed and read-back verified.
+- `jussray/demo-repository` — branch `feat/os-demo-repository-learning-20270102`; Collab Classroom OS; profile committed and read-back verified.
+- `jussray/ProofPrint` — branch `feat/os-proofprint-provenance-20270102`; Similarity Evidence OS; profile committed and read-back verified.
+- `jussray/visual-makeover` — branch `feat/os-visual-makeover-consent-20270102`; Consent Canvas OS; profile committed and read-back verified.
+- `jussray/sarissa` — branch `feat/os-sarissa-risk-evidence-20270102`; Sarissa Risk Ledger OS; profile committed and read-back verified.
+- `jussray/aegis` — branch `feat/os-aegis-remediation-20270102`; Aegis Remediation OS; profile committed and read-back verified.
