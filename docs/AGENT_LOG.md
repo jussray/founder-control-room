@@ -265,3 +265,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert this focused commit on the existing PR branch; do not rewrite history or close the PR.
 - Founder feedback + reason: preserve absolute no-agent-money and human-decision authority; agents monitor service delivery and report next gates, never self-authorize promotion.
 - Approvals needed: exact successor CI, independent review and the single founder promotion gate. No payment, production, credential, DNS, deployment or publishing action.
+
+## 2027-01-01 — delegated authority documentation-truth receipt
+- Change: append a path-bound invariant and current truth-decay record for the existing delegated authority candidate; preserve historical claims.
+- Why: successor `d04d9feaa66dc160aa75a870515c419853d6e67e` failed Documentation Truth step 6 because the current path-bound receipt and truth-decay refresh were missing.
+- Evidence: https://github.com/jussray/founder-control-room/actions/runs/53245899362/job/164891727950; receipt JSON parses and retains prior invariants. Hosted successor verification is pending. Source and candidate deployment outcomes remain separate.
+- Rollback: reviewed revert of this focused documentation commit on PR #1470. No branch deletion or force-push.
+- Founder feedback + reason: do not let an agent charge, move money, decide consequential human outcomes or self-promote; monitor service delivery and notify the founder.
+- Approvals needed: complete exact-head CI, reconcile the historical authority declaration and overlapping candidates, independently verify runtime adoption, then obtain the single exact-candidate founder promotion decision.

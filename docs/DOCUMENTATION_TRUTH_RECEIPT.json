@@ -2486,7 +2486,8 @@
       "path": "src/authority/delegatedAgentAuthority.ts",
       "claims": [
         "The delegated agent policy evaluator must remain policy-only with executionAuthorized=false and completionClaimAllowed=false; server-held principal verification and fresh founder exact-candidate approval remain external execution gates.",
-        "`src/authority/delegatedAgentAuthority.ts` must return executionAuthorized=false and completionClaimAllowed=false for caller-provided eligibility observations and must never transform a caller boolean, historic review or provider acceptance into current merge or deploy authority."
+        "`src/authority/delegatedAgentAuthority.ts` must return executionAuthorized=false and completionClaimAllowed=false for caller-provided eligibility observations and must never transform a caller boolean, historic review or provider acceptance into current merge or deploy authority.",
+        "`src/authority/delegatedAgentAuthority.ts` must deny restricted automatic money movement and human-consequence capabilities and must withhold delegated merge and deploy eligibility from each registered agent principal when its grant is false, even if caller-supplied checks and founder approval appear valid. The evaluator remains policy-only; source checks cannot prove downstream agent runtime adoption, external provider denial, or service delivery."
       ]
     },
     {
