@@ -36,6 +36,14 @@ const APPROVAL_ACTIONS = new Set([
 ]);
 const HASH = /^[a-f0-9]{64}$/i;
 const text = value => typeof value === 'string' ? value.trim() : '';
+const normalizeAction = value => text(value).toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const SAFE_FINANCIAL_READ_ACTIONS = new Set([
+  'payment-status-read', 'payment-reconcile-read', 'invoice-status-read',
+  'entitlement-read', 'provider-receipt-read', 'billing-status-read',
+  'subscription-status-read', 'payout-status-read', 'bank-balance-read',
+  'bank-statement-read'
+]);
+const FINANCIAL_MUTATION_TERMS = /(^|-)(payment|payments|billing|invoice|invoices|subscription|subscriptions|checkout|checkouts|payout|payouts|wallet|bank-transfer|wire-transfer|cash-out|money-transfer|money|charge|debit|transfer|withdraw|spend|purchase|refund|settle|renew|subscribe)(-|$)/;
 const safeDate = value => {
   if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(value)) return NaN;
   const parsed = Date.parse(value);
@@ -43,7 +51,11 @@ const safeDate = value => {
   return new Date(parsed).toISOString() === value.replace(/(?<![.][0-9]{3})Z$/, '.000Z') ? parsed : NaN;
 };
 const same = (a, b) => text(a) !== '' && text(a) === text(b);
-const isMoneyMovementAction = action => MONEY_MOVEMENT_ACTIONS.has(text(action).toLowerCase());
+const isMoneyMovementAction = action => {
+  const normalized = normalizeAction(action);
+  if (!normalized || SAFE_FINANCIAL_READ_ACTIONS.has(normalized)) return false;
+  return MONEY_MOVEMENT_ACTIONS.has(normalized) || FINANCIAL_MUTATION_TERMS.test(normalized);
+};
 const isHumanImpactAction = action => HUMAN_IMPACT_ACTIONS.has(text(action).toLowerCase());
 
 /**
@@ -51,25 +63,33 @@ const isHumanImpactAction = action => HUMAN_IMPACT_ACTIONS.has(text(action).toLo
  * current-user intent, and approval are separate facts.
  */
 export function classifyActionAuthority({ action, origin = 'current-user', capabilityAvailable = false } = {}) {
-  const normalized = text(action).toLowerCase();
+  const normalized = normalizeAction(action);
   if (!normalized) return {
     state: 'invalid', capability: 'unverified', approvalRequired: true,
     approvalSatisfied: false, executionAuthorized: false,
     reasons: ['action is missing']
   };
-  const readOnly = READ_ONLY_ACTIONS.has(normalized);
   const moneyMovementProhibited = isMoneyMovementAction(normalized);
   const humanDecisionRequired = isHumanImpactAction(normalized);
+  const readOnly = READ_ONLY_ACTIONS.has(normalized) || SAFE_FINANCIAL_READ_ACTIONS.has(normalized);
   return {
     state: origin === 'current-user' ? 'understood' : 'reference-only',
     action: normalized,
     capability: capabilityAvailable === true ? 'available' : 'unverified',
-    approvalRequired: !readOnly,
+    approvalRequired: !readOnly && !moneyMovementProhibited,
     moneyMovementProhibited,
     humanDecisionRequired,
+    founderNotificationRequired: moneyMovementProhibited || humanDecisionRequired || !readOnly,
     approvalSatisfied: false,
     executionAuthorized: false,
-    reasons: origin === 'current-user' ? [] : ['only the authenticated current user request may define current intent']
+    nextGate: moneyMovementProhibited
+      ? 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT'
+      : humanDecisionRequired ? 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT'
+        : !readOnly ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'READ_ONLY',
+    reasons: [
+      ...(moneyMovementProhibited ? ['agent execution of money movement is permanently prohibited'] : []),
+      ...(origin === 'current-user' ? [] : ['only the authenticated current user request may define current intent'])
+    ]
   };
 }
 
