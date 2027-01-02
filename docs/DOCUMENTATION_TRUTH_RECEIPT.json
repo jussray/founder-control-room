@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority. PR #1448 separately records the review-only static membership terms source boundary; provider, legal and payment proof remain independent. The delegated-agent authority contract also permanently denies automatic money movement and human-consequence decisions; eligibility remains policy-only and never grants provider execution authority.",
+  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, scope-aware token cache isolation, and founder-only human and money authority in delegated-agent policy. Agents may monitor service delivery and notify the founder, but automatic money movement and consequential human decisions remain denied capabilities. Source tests do not prove every child agent runtime, provider, or production deployment has adopted these controls.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -3396,7 +3396,7 @@
     {
       "path": "src/authority/delegatedAgentAuthority.ts",
       "claims": [
-        "`DELEGATED_AGENT_AUTHORITY.deniedCapabilities` must include `automatic_money_movement` and `human_consequence_decision`; `evaluateDelegatedAgentPolicyEligibility` must fail closed with `restricted_capability_requested`, `executionAuthorized: false`, and `completionClaimAllowed: false` when either capability is requested. The evaluator remains policy-only and cannot execute provider mutations, move money, decide an individual's outcome, or prove runtime adoption outside this repository."
+        "The source path src/authority/delegatedAgentAuthority.ts must classify automatic_money_movement and human_consequence_decision as denied restricted capabilities alongside billing_or_spend, so these requests fail before trusted resolution even when the candidate otherwise has valid merge or deploy eligibility. The policy evaluator remains policy-only and executionAuthorized stays false. Its focused regression test proves only this source-level evaluator behavior, not runtime adoption by every agent or provider."
       ]
     }
   ]
