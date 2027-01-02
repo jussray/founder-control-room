@@ -65,8 +65,9 @@ const MONEY_DOMAIN_WORDS = new Set([
   "charge", "charges", "refund", "refunds", "payout", "payouts", "transfer",
   "debit", "withdrawal", "wallet", "bank", "fund", "funds", "price", "discount",
   "topup", "top_up", "money", "cash", "cashout", "pay", "payroll",
-  "transaction", "transactions", "salary", "wage", "reimbursement",
-  "reimbursements", "disbursement", "remittance", "deposit", "credit",
+  "transaction", "transactions", "salary", "wage", "reimburse", "reimbursement",
+  "reimbursements", "disburse", "disbursement", "remittance", "deposit", "credit",
+  "purchase", "buy", "order", "bill", "spend", "settle", "settlement", "account",
 ]);
 const MONEY_READ_VERBS = new Set([
   "get", "list", "read", "search", "inspect", "status", "verify", "audit",
@@ -76,8 +77,9 @@ const MONEY_READ_VERBS = new Set([
 ]);
 const MONEY_MUTATION_VERBS = new Set([
   "process", "issue", "schedule", "enable", "disable", "modify", "set",
-  "send", "move", "pay", "capture", "authorize", "initiate", "execute",
-  "settle", "release", "disburse", "reimburse", "redeem", "withdraw",
+  "send", "move", "capture", "authorize", "initiate", "execute", "settle",
+  "release", "disburse", "reimburse", "redeem", "withdraw", "place",
+  "subscribe", "renew", "activate", "collect",
 ]);
 
 /**
