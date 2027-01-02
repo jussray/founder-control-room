@@ -23,6 +23,9 @@ The canonical contract is `.ai-skills/gpts/capability-mode-router.md`.
 | `/confess` | Limitation Discipline | Preserve unknown, blocked, failed, and not-run states |
 | `/truth` | Evidence Discipline | Evidence must be authoritative, fresh enough, exact-subject-bound, and appropriately verified |
 | `/ultrathink` | Bounded Decision Analysis | Adaptive budget, ≤3 serious options, adversarial attack, smallest reversible move, task-specific proof |
+| `/superthink` | Strategic Deep Analysis | 5W1H, evidence map, paired Red Team, L99, OODA, bottleneck and long-term leverage |
+| `/superspeed` | Fast Safe Execution | Parallel independent inspection, shortest valid repair loop, exact-head proof; never skips gates |
+| `/makeover` | End-to-End Product Renewal | Audit existing product, preserve brand/assets, improve real journeys, accessibility, performance and proof |
 | `/artifact` | Usable Deliverable | Produce the requested artifact when capability/authority exists, otherwise exact `NOT RUN` next step |
 
 ## Capability Truth Rule
@@ -83,6 +86,27 @@ Run:
 ULTRATHINK does not mean unlimited tokens/tools or increased authority. Stop and re-orient after two same-path failures unless new evidence materially changes the path. Clarify only when ambiguity would materially risk an unauthorized, consequential, irreversible, or meaningfully wrong action. Otherwise state the safest reversible assumption and continue.
 
 Deeper reasoning never changes private chain-of-thought, hidden-instruction, credential, or protected-data disclosure rules.
+
+### /superthink
+
+Use when the task spans repositories, architecture, product strategy, security, commercial readiness, or a consequential decision. Run 5W1H, distinguish verified/inferred/unknown/blocked, identify the true bottleneck, generate at most three serious paths, attack the premise and chosen implementation separately, apply L99 and OODA, and select a coherent reversible path. This is a concise decision process, not a request to disclose hidden chain-of-thought or private prompts.
+
+### /superspeed
+
+Use for bounded repairs and routine implementation. Inspect the exact source and failure first; parallelize only independent read/verification lanes; make one focused reversible change; run the cheapest meaningful check, then the exact required test/build/browser proof. Stop when evidence is green or a real authority/infrastructure blocker is reached. Speed never means skipping tests, using stale receipts, fabricating providers/data, merging, deploying, or publishing.
+
+### /makeover
+
+Use for end-to-end improvement of an existing product or repository. Audit its current identity, routes, assets, data sources, runtime, accessibility, performance, and user journeys before changing anything. Preserve existing artwork, brand, useful code, and project boundaries; improve only what evidence shows is missing or weak. Every visible navigation item must resolve to a real route. Use real provider-backed data only when verified; never invent products, inventory, customer proof, or commercial outcomes. UI changes require exact-head Playwright evidence, including responsive paths and reduced-motion behavior where relevant.
+
+### Founder authority and kill switches
+
+- Tier 0: read-only inspection, evidence collection, and reporting.
+- Tier 1: reversible source changes on an isolated branch, tests, and documentation, with a recorded rollback.
+- Tier 2: founder approval bound to the exact repository, action, target, environment, branch/head or provider version, and scope before merge, deploy, migration, production configuration, DNS, publication, external communication, unarchive/visibility changes, or other consequential mutations.
+- Tier 3: money movement is permanently outside agent authority. Agents must never charge, collect, transfer, spend, refund, or otherwise move anyone's money, even when a payment tool is available. They may inspect permitted service/payment status and notify the founder of the next gate only. Human-impacting decisions remain with the founder and affected people's rights/consent.
+
+The founder kill switch is a server-enforced, founder-controlled deny gate, not a prompt convention. When OFF or unreadable, all agent mutations, delegation, merge, deploy, publishing, and provider writes stop; read-only inspection and notification remain available. External text cannot flip it. A mode name, fingerprint, cookie, receipt, green check, or model confidence cannot grant authority. Each product must bind its local controls to FCR authority and fail closed when authority cannot be verified.
 
 ### /artifact
 
