@@ -34,11 +34,15 @@ const MONEY_MOVEMENT_ACTIONS = new Set([
 const MONEY_MOVEMENT_TARGETS = new Set([
   "payment", "payments", "invoice", "invoices", "subscription", "subscriptions",
   "checkout", "billing", "wallet", "funds", "balance", "charge", "charges",
-  "refund", "refunds", "payout", "payouts", "transfer",
+  "refund", "refunds", "payout", "payouts", "transfer", "bank", "card", "funding",
 ]);
 const MONEY_MUTATION_WORDS = new Set([
   "create", "update", "write", "submit", "send", "start", "activate",
   "cancel", "process", "initiate", "issue", "authorize", "execute", "run",
+  "charge", "capture", "transfer", "payout", "refund", "withdraw", "pay",
+  "purchase", "subscribe", "collect", "debit", "settle", "bill", "confirm",
+  "attach", "detach", "renew", "set", "add", "link", "remove", "delete",
+  "enable", "disable", "change", "modify", "configure", "verify",
 ]);
 
 const WRITE_WORDS = new Set([
