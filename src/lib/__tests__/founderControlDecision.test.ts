@@ -29,6 +29,9 @@ const externalizableControlDocs = [
   '.ai-skills/universal-commands.md',
   '.ai-skills/skills/capability-mode-router.md',
   '.ai-skills/gpts/capability-mode-router.md',
+  '.ai/skills/superthink/SKILL.md',
+  '.ai/skills/superspeed/SKILL.md',
+  '.ai/skills/makeover/SKILL.md',
 ];
 
 const boundedUltrathinkDocs = [...externalizableControlDocs];
@@ -101,6 +104,23 @@ describe('founder control decision contract', () => {
     const decision = createFounderControlDecision({ proposal: productAction, surface: 'fcr', decision: 'approved' });
     expect(decision.executionAuthorized).toBe(true);
     expect(validateFounderControlDecision(decision, productAction)).toEqual([]);
+  });
+
+  it('keeps Superthink, Superspeed, and Makeover distinct and permanently bounded by founder authority', () => {
+    const superthink = readFileSync('.ai/skills/superthink/SKILL.md', 'utf8');
+    const superspeed = readFileSync('.ai/skills/superspeed/SKILL.md', 'utf8');
+    const makeover = readFileSync('.ai/skills/makeover/SKILL.md', 'utf8');
+    expect(superthink).toMatch(/5W1H/);
+    expect(superthink).toMatch(/Red Team I/);
+    expect(superthink).toMatch(/L99/);
+    expect(superspeed).toMatch(/Parallelize independent read-only lanes only/);
+    expect(superspeed).toMatch(/exact-head/);
+    expect(makeover).toMatch(/route\/action matrix/i);
+    expect(makeover).toMatch(/WCAG 2\.2 AA/);
+    for (const source of [superthink, superspeed, makeover]) {
+      expect(source).toMatch(/money movement is permanently outside agent authority|money movement is outside agent authority/);
+      expect(source).toMatch(/Human-impacting decisions remain with the founder/);
+    }
   });
 
   it('pins the builder workflow router to the same authority and evidence boundary', () => {
