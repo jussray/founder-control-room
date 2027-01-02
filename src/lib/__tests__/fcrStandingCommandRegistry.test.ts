@@ -17,6 +17,8 @@ describe('FCR standing command and OS registry', () => {
       'media-router-os',
       'promptos',
       'design-os',
+      'superthink-os',
+      'superspeed-os',
     ]);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.class === 'operating-system')).toBe(true);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.identityLocked)).toBe(true);
@@ -26,7 +28,7 @@ describe('FCR standing command and OS registry', () => {
   it('registers standing commands as non-authorizing behavior instead of manual activation gates', () => {
     const ids = new Set(FCR_STANDING_COMMAND_REGISTRY.map((entry) => entry.id));
     for (const id of [
-      'ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99',
+      'ultrathink', 'superthink', 'superspeed', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99',
       'goalfix', 'godmode', 'urlfix', 'attack', 'makevideo', 'leevize', 'garyvee', 'billgates', 'elonmusk',
       'devil', 'steelman', 'human', 'ghost', 'futureyou', 'steal', 'hormozi',
       'firstprinciples', 'socrates', 'antiadvice', 'unlearn', 'visualize', 'artifact',
@@ -39,6 +41,15 @@ describe('FCR standing command and OS registry', () => {
     expect(FCR_ALWAYS_ON_STANDING_COMMAND_IDS).toContain('ultrathink');
     expect(FCR_ALWAYS_ON_STANDING_COMMAND_IDS).toContain('truthmode');
     expect(FCR_ALWAYS_ON_STANDING_COMMAND_IDS).toContain('confess');
+  });
+
+  it('routes Superthink and Superspeed to distinct non-authorizing operating systems', () => {
+    const decision = routeFcrStandingCommands('/superthink/superspeed', 'write');
+    expect(decision.explicitCommandIds).toEqual(expect.arrayContaining(['superthink', 'superspeed']));
+    expect(decision.operatingSystemIds).toEqual(expect.arrayContaining(['superthink-os', 'superspeed-os']));
+    for (const id of ['superthink', 'superspeed']) {
+      expect(FCR_STANDING_COMMAND_REGISTRY.find((entry) => entry.id === id)).toMatchObject({ mayExecute: false });
+    }
   });
 
   it('auto-routes repair and attack behavior without requiring slash commands', () => {
