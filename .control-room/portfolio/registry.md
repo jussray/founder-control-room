@@ -7,26 +7,26 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 ## Portfolio inventory
 
 01. `jussray/Sekret-Bip-Parents` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-02. `jussray/Sekret-Bip-Bridge` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-03. `jussray/Bip-Jr` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+02. `jussray/Sekret-Bip-Bridge` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+03. `jussray/Bip-Jr` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 04. `jussray/Sekret-Bip` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-05. `jussray/Juss-beautiful-hair-` — public; default branch `main`; ARCHIVED — owner unarchive required; T0 discovery pending.
-06. `jussray/jussbeautifulhair1` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+05. `jussray/Juss-beautiful-hair-` — private; default branch `main`; ARCHIVED — owner unarchive required; T0 discovery pending.
+06. `jussray/jussbeautifulhair1` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 07. `jussray/jussbeautifulhair-site` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-08. `jussray/jbh-private` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+08. `jussray/jbh-private` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 09. `jussray/sekret-bip-companions` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 10. `jussray/StoryEngine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 11. `jussray/chief-ai-machine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-12. `jussray/untold-stories-storefront` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+12. `jussray/untold-stories-storefront` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 13. `jussray/founder-control-room` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 14. `jussray/promptos` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 15. `jussray/jussray` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 16. `jussray/solcontinuity` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 17. `jussray/SleepWealth-Agent` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-18. `jussray/Sweats` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+18. `jussray/Sweats` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 19. `jussray/THINK-TANK` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 20. `jussray/alexa-commerce-engine-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-21. `jussray/truth-compass` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+21. `jussray/truth-compass` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 22. `jussray/truth-weaver` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 23. `jussray/sync-party-game` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 24. `jussray/Ayure` — public; default branch `main`; active; OS profile documented; runtime integration pending.
@@ -36,52 +36,52 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 28. `jussray/exact-match-engine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 29. `jussray/SolWealth-Meteora-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 30. `jussray/ULTRATHINK-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-31. `jussray/sync-playtest` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+31. `jussray/sync-playtest` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 32. `jussray/Living-Truth` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 33. `jussray/Entitled` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-34. `jussray/water-truth` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-35. `jussray/juss-content-engine-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-36. `jussray/Loveable-Sync` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-37. `jussray/Chat-Sync` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-38. `jussray/jussray-bip-and-seek` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+34. `jussray/water-truth` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+35. `jussray/juss-content-engine-` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+36. `jussray/Loveable-Sync` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+37. `jussray/Chat-Sync` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+38. `jussray/jussray-bip-and-seek` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 39. `jussray/make-video-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 40. `jussray/make-image` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 41. `jussray/Sekret-Bip-Gov` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 42. `jussray/signal-loop` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 43. `jussray/Council-Bus` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-44. `jussray/LUMORA` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-45. `jussray/chatQuest` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-46. `jussray/jungle-jinx` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-47. `jussray/ULTRATHINK-COUNCIL` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-48. `jussray/sideshift-Juss-bridge-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+44. `jussray/LUMORA` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+45. `jussray/chatQuest` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+46. `jussray/jungle-jinx` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+47. `jussray/ULTRATHINK-COUNCIL` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+48. `jussray/sideshift-Juss-bridge-` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 49. `jussray/Bleeding-Ink` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 50. `jussray/JussPay` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-51. `jussray/LAST-LAUGH-CITY-OF-DREAMS` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+51. `jussray/LAST-LAUGH-CITY-OF-DREAMS` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 52. `jussray/steel-city` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 53. `jussray/ImInYoCity` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-54. `jussray/demo-repository` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+54. `jussray/demo-repository` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 55. `jussray/ProofPrint` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 56. `jussray/visual-makeover` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 57. `jussray/sarissa` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 58. `jussray/aegis` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 59. `jussray/medusa` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-60. `jussray/moodboard-to-mockup-magic` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-61. `jussray/juss-co-ai-studio` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-62. `jussray/fastlane` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-63. `jussray/repo-guardian` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-64. `jussray/GRIDPROOF` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-65. `jussray/Talk2Me` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-66. `jussray/MASTERS` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-67. `jussray/Zeus-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-68. `jussray/Poseidon` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-69. `jussray/Persephone` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-70. `jussray/Hades` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-71. `jussray/Hermes-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-72. `jussray/Athena` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-73. `jussray/Buck-615` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-74. `jussray/Harajuku-Barbie` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-75. `jussray/Queen-Brim` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-76. `jussray/Big-Sexxy` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+60. `jussray/moodboard-to-mockup-magic` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+61. `jussray/juss-co-ai-studio` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+62. `jussray/fastlane` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+63. `jussray/repo-guardian` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+64. `jussray/GRIDPROOF` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+65. `jussray/Talk2Me` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+66. `jussray/MASTERS` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+67. `jussray/Zeus-` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+68. `jussray/Poseidon` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+69. `jussray/Persephone` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+70. `jussray/Hades` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+71. `jussray/Hermes-` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+72. `jussray/Athena` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+73. `jussray/Buck-615` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+74. `jussray/Harajuku-Barbie` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+75. `jussray/Queen-Brim` — private; default branch `main`; active; OS profile documented; runtime integration pending.
+76. `jussray/Big-Sexxy` — private; default branch `main`; active; OS profile documented; runtime integration pending.
 
 ## Verified profile commits
 
@@ -209,6 +209,10 @@ Remaining profile discovery: **1 repository**.
 - `jussray/Queen-Brim` — branch `feat/os-queen-brim-identity-steward-20270102`; Queen Brim Identity Steward OS; committed and read-back verified.
 - `jussray/Big-Sexxy` — branch `feat/os-big-sexxy-identity-steward-20270102`; Big Sexxy Identity Steward OS; committed and read-back verified.
 - `jussray/founder-control-room` — branch `feat/founder-os-superthink-superspeed`; Founder Control Plane OS; committed and read-back verified.
+
+## Verified repository visibility snapshot
+
+Live GitHub inventory at this registry refresh: 76 repositories; 38 private; 38 public; 1 archived. Visibility and archive flags are sourced from the current GitHub repository listing, not inferred from README text. Keep private overlay specifications out of public repositories.
 
 ## Final portfolio gate
 
