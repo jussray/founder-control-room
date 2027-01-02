@@ -770,7 +770,7 @@ export async function runExternalUseHourlyCycle(
   let currentWarnings: string[] = [];
   let currentSourceCounts: Record<string, number> = {};
   try {
-    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv) : undefined, client);
+    const discovery = await runExternalUseDiscoveryCycle(mcpEnv ? new McpHub(undefined, mcpEnv, client) : undefined, client);
     scanCoverage = discovery.scanCoverage ?? null;
     currentWarnings = [...discovery.warnings];
     currentSourceCounts = discovery.sourceCounts;

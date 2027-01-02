@@ -32,7 +32,7 @@ test('passes the Worker-bound Supabase client through external-use persistence',
   const service = readFileSync(new URL('../../external-use/service.ts', import.meta.url), 'utf8');
   assert.match(source, /runExternalUseHourlyCycle\(new Date\(\), \(env as unknown as ControlRoomWorkerEnv\)\.FCR_EMAIL, workerMcpEnv\(env\), workerSupabase\)/);
   assert.match(service, /export async function runExternalUseHourlyCycle\([\s\S]*?client: SupabaseClient = supabase/);
-  assert.match(service, /runExternalUseDiscoveryCycle\(mcpEnv \? new McpHub\(undefined, mcpEnv\) : undefined, client\)/);
+  assert.match(service, /runExternalUseDiscoveryCycle\(mcpEnv \? new McpHub\(undefined, mcpEnv, client\) : undefined, client\)/);
   assert.match(service, /reserveDigest\(now, client\)/);
   assert.match(service, /digestItems\(client\)/);
   const hourly = service.slice(service.indexOf('export async function runExternalUseHourlyCycle'));

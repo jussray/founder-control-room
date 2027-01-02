@@ -231,3 +231,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the focused auth/policy/test/log commits on the existing #1465 branch in reverse order; do not force-push.
 - Founder feedback + reason: agents may notify the founder about money and service events, but must never charge, collect, transfer, spend, refund, or activate billing autonomously; all consequential human decisions remain founder-owned.
 - Approvals needed: independent human review, production exact-SHA witness, PR merge, and production Worker promotion remain separate gates. No Cloudflare switch, credential, payment, DNS, or publishing change is authorized by this code patch.
+
+## 2027-01-01
+- Change: Forward the scheduled Worker database client to the external-use MCP hub.
+- Why: Its third argument otherwise defaults to the ambient database during approval and evidence checks.
+- Evidence: PR #1465 base for repair 89975f7ccd02284ffdd3aec63584e224b4580849. Updated source assertion fails before and passes after locally. Hosted CI and runtime pending.
+- Rollback: git revert <commit containing this entry>
+- Founder feedback + reason: Preserve founder control of human and financial actions.
+- Approvals needed: Exact-head merge and deployment. No production change.
