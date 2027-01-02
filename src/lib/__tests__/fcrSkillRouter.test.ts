@@ -171,6 +171,23 @@ describe('FCR skill router trust gate', () => {
     expect(complete.status).toBe('ready_for_runtime_discovery');
   });
 
+  it('routes Superthink, Superspeed, and Makeover to their own registered capabilities', () => {
+    const goal = '/superthink /superspeed /makeover renew this existing product without replacing its assets.';
+    const extras = { repository: { projectId: 'founder-control-room', provider: 'github' } };
+    const blocked = route(goal, 'write', ['juss-chief-ai'], extras);
+
+    expect(blocked.policyRequiredCapabilityIds).toEqual(expect.arrayContaining(['superthink', 'superspeed', 'makeover']));
+    expect(blocked.missingPolicyCapabilityIds).toEqual(expect.arrayContaining(['superthink', 'superspeed', 'makeover']));
+    expect(blocked.requiredTools).toContain('playwright');
+    expect(blocked.executionAllowed).toBe(false);
+
+    const ready = route(goal, 'write', ['superthink', 'superspeed', 'makeover'], extras);
+    expect(ready.status).toBe('ready_for_runtime_discovery');
+    expect(ready.policyRequiredCapabilityIds).toEqual(expect.arrayContaining(['superthink', 'superspeed', 'makeover']));
+    expect(ready.requiredTools).toContain('playwright');
+    expect(ready.executionAllowed).toBe(false);
+  });
+
   it('routes messaging through the unified-growth-inbox policy gate without authorizing send', () => {
     const goal = 'Draft an email reply for this lead.';
     const blocked = route(goal, 'draft', ['juss-chief-ai']);
