@@ -235,5 +235,23 @@
   ],
   "lastInspected": "2026-09-10",
   "challengeStackTruthBoundary": "Challenge-stack coverage records source-controlled instruction state only. on-main does not prove an agent loaded the carrier, followed the sequence, executed a provider action, passed CI, deployed, changed runtime state, or achieved a human outcome. pending-main must never be reported as landed. External coverage is continuity evidence only and never promotes an external repository into FCR authority.",
-  "truthBoundary": "This registry records repository instruction inheritance only. It does not prove runtime behavior, deployment, provider execution, user outcomes, compliance, or that an external agent actually loaded the files."
+  "truthBoundary": "This registry records repository instruction inheritance only. It does not prove runtime behavior, deployment, provider execution, user outcomes, compliance, or that an external agent actually loaded the files.",
+  "requiredDecisionFrame": [
+    "Who owns the decision and who is affected?",
+    "What outcome or repair is required?",
+    "Where is the authoritative repository, service, or provider?",
+    "When is it due and when is the next review?",
+    "Why does it matter to the founder or affected person?",
+    "How will it be implemented, verified, and rolled back?"
+  ],
+  "founderAuthority": {
+    "policyVersion": "2027-01-01",
+    "canonicalContract": "docs/AGENT_AUTHORITY_AND_CONSENT_CONTRACT.md",
+    "portableSkill": "skills/juss-authored/authority-boundary/SKILL.md",
+    "humanDecisions": "founder-only for consequential actions affecting people",
+    "moneyMovement": "never autonomous; monitor and notify; exact one-time founder-controlled approval required before any transaction",
+    "serviceDelivery": "verify real provision and usability; notify founder on missing, late, broken, inaccessible, or substandard service",
+    "evidenceBoundary": "source policy and repository inheritance are not proof of deployed runtime adoption; each agent/runtime requires exact source and runtime evidence",
+    "rolloutStatus": "candidate-in-PR-1471; not merged or deployed"
+  }
 }
