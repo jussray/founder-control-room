@@ -3416,6 +3416,12 @@
       "claims": [
         "`.agents/skills/makeover/SKILL.md` must preserve each repository's unique product identity, existing code/assets/routes, require exact-head tests and Playwright for affected UI, and fail closed on publishing, merge, deploy, billing, destructive, and human-impacting actions."
       ]
+    },
+    {
+      "path": "scripts/verify-agent-fleet-skills.mjs",
+      "claims": [
+        "`scripts/verify-agent-fleet-skills.mjs` must read and validate the canonical Makeover skill metadata and Definition of done alongside the existing FCR agent skills."
+      ]
     }
   ]
 }
