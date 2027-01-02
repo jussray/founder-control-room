@@ -51,3 +51,27 @@ Keep changes on an isolated branch. Revert only the focused makeover commits. Pr
 
 ## Next gate
 Owner unarchives `jussray/Juss-beautiful-hair-`. Until then, implementation is blocked; continue using existing canonical storefront assets and avoid duplicate work.
+
+## OpenAI presentation packet
+
+The presentation must show the existing product being improved, not imply a finished production store before the archive is restored and the real journey is tested.
+
+### Suggested 6-slide narrative
+1. **Brand and customer problem:** introduce Juss Beautiful Hair and the customer need the existing store is designed to serve. Use owner-approved brand assets only.
+2. **Existing foundation:** show the actual React/Vite/Tailwind structure and the existing Home, Shop, Product, Cart, Checkout, Confirmation, and support-page journey. Label this as source-foundation evidence.
+3. **Experience upgrade:** demonstrate the planned premium home, discoverable catalog, clear product details, reliable cart states, and mobile navigation using the repository's own assets.
+4. **Trust and governance:** show shipping/returns/privacy content, explicit availability, the safe contact/reservation checkout boundary, and founder-controlled release gates.
+5. **Proof, not promises:** show Playwright screenshots/traces, exact commit, accessibility/responsive results, and a clear separation between synthetic demo data and live inventory.
+6. **Roadmap and ask:** explain what is ready, what remains blocked by archive status, and what owner decision is required next.
+
+### Demonstration script after unarchive
+- Open the storefront home and identify the existing assets reused.
+- Navigate to Shop and select a real, owner-approved catalog item or clearly labeled synthetic demo item.
+- Open the product page and inspect the information hierarchy and support links.
+- Add/remove an item in the cart and demonstrate empty/error/loading states.
+- Continue to the existing contact/reservation checkout path; do not simulate a successful payment.
+- Show the responsive mobile journey and the Playwright trace.
+- Close with the release checklist and exact unresolved approval gates.
+
+### Claims to avoid
+Do not claim a live payment gateway, real inventory, fulfilled orders, active production deployment, verified customer metrics, official OpenAI partnership, or production-ready checkout unless separate current evidence proves each claim. A presentation to OpenAI is not an endorsement or partnership claim.
