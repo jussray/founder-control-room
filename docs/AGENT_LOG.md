@@ -203,3 +203,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: reviewed revert of the test and log commits in reverse order; no force push.
 - Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
 - Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
+
+
+## 2027-01-02 — Absolute no-money, human-impact, service-delivery authority guard
+- Change: add a permanent no-agent-money-movement prohibition, founder escalation for consequential human-impact decisions, real service-delivery verification/notification duty, privacy-safe continuity fingerprint and cookie rules, and mandatory 5W1H gate notifications to the canonical authority contract and portable authority-boundary skill.
+- Why: founder requires autonomous engineering and verification without agents ever taking anyone's money or making consequential decisions about people; service promises must be checked against real delivery evidence.
+- Evidence: current main source SHA `6f753d64f8ac5a7c8788b567e4e220e2d8236d17`; exact file/blob identities captured before edit. Implementation is a candidate on `fix/absolute-money-human-service-guard-20270102`; no other repository runtime is presumed to have loaded it.
+- Rollback: revert this focused documentation/skill commit through a normal reviewed revert; no force-push. The existing main contract and agent entrypoints remain unchanged until reviewed merge.
+- Founder feedback + reason: agents can autonomously inspect, build, test and prepare; humans retain decisions over people and money; no agent moves money.
+- Approvals needed: independent review and exact-head checks before merge; separate exact founder approval for any later merge/promotion. No deployment, payment, provider, DNS, secret, or live-data mutation is included.
