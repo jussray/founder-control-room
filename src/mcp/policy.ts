@@ -68,6 +68,7 @@ const MONEY_DOMAIN_WORDS = new Set([
   "transaction", "transactions", "salary", "wage", "reimburse", "reimbursement",
   "reimbursements", "disburse", "disbursement", "remittance", "deposit", "credit",
   "purchase", "buy", "order", "bill", "spend", "settle", "settlement", "account",
+  "subscribe",
 ]);
 const MONEY_READ_VERBS = new Set([
   "get", "list", "read", "search", "inspect", "status", "verify", "audit",
@@ -85,7 +86,7 @@ const HUMAN_DOMAIN_WORDS = new Set([
   "user", "users", "person", "people", "customer", "customers", "client", "clients",
   "employee", "employees", "worker", "workers", "candidate", "applicant", "student",
   "learner", "tenant", "patient", "guardian", "parent", "child", "member", "members",
-  "account", "profile", "identity", "consent", "privacy", "safety", "eligibility",
+  "account", "profile", "identity", "consent", "privacy", "personal", "safety", "eligibility",
   "employment", "housing", "education", "health", "access", "message", "messages",
   "email", "sms", "phone", "call", "contact", "notification", "recipient", "service",
 ]);
@@ -112,6 +113,14 @@ const HUMAN_MUTATION_VERBS = new Set([
 export function isMoneyMovementToolName(toolName: string): boolean {
   const tokens = toolNameTokens(toolName);
   if (!tokens.some((word) => MONEY_DOMAIN_WORDS.has(word))) return false;
+  // An account alone is not necessarily financial. Preserve the human-impact
+  // denial for account mutations without a separate financial domain marker.
+  if (tokens.includes("account") &&
+    !tokens.some((word) => word !== "account" && MONEY_DOMAIN_WORDS.has(word)) &&
+    tokens.some((word) => HUMAN_MUTATION_VERBS.has(word)) &&
+    !tokens.some((word) => MONEY_MUTATION_VERBS.has(word) && !HUMAN_MUTATION_VERBS.has(word))) {
+    return false;
+  }
   if (tokens.some((word) => WRITE_WORDS.has(word) || MONEY_MUTATION_VERBS.has(word))) {
     return true;
   }
@@ -127,6 +136,9 @@ export function isMoneyMovementToolName(toolName: string): boolean {
 function isHumanImpactToolName(toolName: string): boolean {
   const tokens = toolNameTokens(toolName);
   if (!tokens.some((word) => HUMAN_DOMAIN_WORDS.has(word))) return false;
+  // Consent is the object of this explicitly observational operation, not a
+  // consent mutation. All normal project, server, allowlist and risk gates remain.
+  if (tokens.join("_") === "verify_guardian_consent_status") return false;
   if (tokens.some((word) =>
     WRITE_WORDS.has(word) || DESTRUCTIVE_WORDS.has(word) || HUMAN_MUTATION_VERBS.has(word)
   )) return true;
