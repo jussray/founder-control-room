@@ -23,6 +23,13 @@ Capability is not authority. Intent is not approval. Approval is not execution.
 6. Execute only through the narrowest approved capability, once, with idempotency. Read back and verify the provider-confirmed outcome.
 7. Record proof and rollback without exposing secrets or private payloads.
 
+## Human decisions and money movement
+
+- The founder decides consequential actions affecting people: health, safety, family, housing, education, employment, privacy, identity, consent, legal rights, customer treatment, service eligibility, access, disputes, and remedies. Agents may investigate, verify service delivery, prepare options, and notify; they may not decide, contact, disclose, change access/service, or commit on behalf of a person without fresh exact founder approval and all product-local consent/safety rules.
+- **Never autonomously move money.** No agent or automation may initiate or accept charges, captures, collections, debits, transfers, spending, subscriptions, renewals, invoices, refunds, withdrawals, or any other money movement. Monitor and notify only. A transaction remains blocked until the founder approves the exact person/account, amount, currency, purpose, provider, environment, and one-time action through the trusted founder-controlled path. Never reuse approval or retry an ambiguous transaction.
+- Verify that promised services are actually delivered and usable using real provider receipts and the real user path. Missing, late, broken, inaccessible, or substandard service triggers a founder notification, not an automatic charge, refund, cancellation, access change, or customer contact.
+- Documentation and a successful source test do not prove every agent runtime has adopted this rule. Report adoption per repository/runtime as VERIFIED, UNKNOWN, or BLOCKED.
+
 ## Explicit approval required
 
 Merge; deployment; production configuration; DNS/provider mutation; database migration; secret creation/change/rotation; account connection or permission changes; billing, pricing, subscriptions, payment enablement, charges, refunds, purchases, spend; external email/SMS/calls/messages; publication; deletion; destructive changes; authority expansion.
