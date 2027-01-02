@@ -221,3 +221,13 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the focused source, test, and log commits on PR #1465; do not force-push.
 - Founder feedback + reason: remove genuine Worker error noise without changing provider identity, database schema, production settings, or event-processing semantics.
 - Approvals needed: PR merge and production deployment remain behind the single Founder Control Room promotion gate.
+
+
+## 2027-01-01 — Founder-only money boundary and Exa authentication fail-closed guard
+
+- Change: require the declared Exa API-key binding before the provider is considered configured or can be invoked; add an explicit policy denial for MCP tool names that initiate money movement (charges, captures, transfers, payouts, refunds, invoices, checkout, and subscription mutations). Payment-status reads remain read-only. Add tests for missing/present Exa credentials, registry readiness, money-action denial, and read-only payment-event access.
+- Why: live Cloudflare telemetry repeatedly showed POST https://mcp.exa.ai/mcp returning HTTP 403 while the production Worker had no MCP_EXA_API_KEY binding. Endpoint-only readiness allowed unauthenticated calls. The founder also requires that no agent autonomously take or move anyone's money.
+- Evidence: Cloudflare Worker telemetry query IDs `fcr-exa-403` and `fcr-provider-events-406`; current Worker deployment `f0c9e984-8992-48e2-99f5-1db154f617b9`; exact candidate source commit `2d09e83b2312840f0ef627ca11c9b46cd8fe2a80`. Exact-head CI/Playwright for the final log commit must pass; no production credential was read or set.
+- Rollback: revert the focused auth/policy/test/log commits on the existing #1465 branch in reverse order; do not force-push.
+- Founder feedback + reason: agents may notify the founder about money and service events, but must never charge, collect, transfer, spend, refund, or activate billing autonomously; all consequential human decisions remain founder-owned.
+- Approvals needed: independent human review, production exact-SHA witness, PR merge, and production Worker promotion remain separate gates. No Cloudflare switch, credential, payment, DNS, or publishing change is authorized by this code patch.
