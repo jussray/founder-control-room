@@ -239,3 +239,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: git revert <commit containing this entry>
 - Founder feedback + reason: Preserve founder control of human and financial actions.
 - Approvals needed: Exact-head merge and deployment. No production change.
+
+
+## 2027-01-02 — #1465 refresh onto current FCR main
+- Change: merge current FCR main `ee2d09c4fa5fe6d257a43eeb4b957aafc8c6ce0b` into the existing #1465 branch with a non-force, two-parent merge commit. Preserve the candidate's existing history and add the four non-overlapping main-side files: canonical authority contract, public work-directory Playwright spec, atmosphere CSS, and welcome-glass contract test. Append this receipt to the existing agent log.
+- Why: current main advanced seven commits from the branch's merge base `6f753d64f8ac5a7c8788b567e4e220e2d8236d17`. Exact comparison showed 26 candidate commits ahead and seven main commits behind; the four main-side changed paths do not overlap the candidate's twelve changed paths, so the tree refresh is conflict-free without dropping either side.
+- Evidence: GitHub compare `6f753d64..ee2d09c4fa5fe6d257a43eeb4b957aafc8c6ce0b` reports seven main commits and four changed paths; compare `ee2d09c4fa5fe6d257a43eeb4b957aafc8c6ce0b..ef7fee49a5ab11f3b0eb1c50eae531b748958e40` reports 26 candidate commits and seven behind. The live Worker remains on version `f0c9e984-8992-48e2-99f5-1db154f617b9`. Read-only Cloudflare binding-name inventory shows `GITHUB_APP_ID` present but `GITHUB_PRIVATE_KEY` absent, and `MCP_EXA_API_KEY` absent; no secret values were read or changed. Candidate source passes Worker-bound MCP env and database clients to scheduled watchers, including Exa auth when the founder supplies the required binding.
+- Rollback: revert this merge commit on the same PR branch with a normal revert; do not force-push or delete history.
+- Founder feedback + reason: preserve existing PRs, no new PR, no production credentials, no fake provider, no live promotion, and one explicit FCR promotion gate.
+- Approvals needed: exact-head CI, required Playwright, and review must pass; founder-only PR merge and production promotion remain separate. Founder must configure the missing secret bindings directly in Cloudflare before the affected provider reads can succeed.
