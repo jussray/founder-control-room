@@ -8,7 +8,9 @@ export type FcrOperatingSystemId =
   | 'video-production-os'
   | 'media-router-os'
   | 'promptos'
-  | 'design-os';
+  | 'design-os'
+  | 'superthink-os'
+  | 'superspeed-os';
 
 export type FcrStandingCommandKind = 'entrypoint' | 'workflow' | 'mode' | 'lens' | 'control';
 
@@ -28,6 +30,7 @@ export interface FcrStandingCommandDescriptor {
   kind: FcrStandingCommandKind;
   autoTrigger: string;
   mayExecute: false;
+  tierProfiles?: readonly string[];
 }
 
 export const FCR_OPERATING_SYSTEM_REGISTRY: readonly FcrOperatingSystemDescriptor[] = [
@@ -80,6 +83,20 @@ export const FCR_OPERATING_SYSTEM_REGISTRY: readonly FcrOperatingSystemDescripto
     northStar: 'Translate product intent into bounded editable design changes with exact rendered proof.',
     identityLocked: true,
   },
+  {
+    id: 'superthink-os',
+    class: 'operating-system',
+    parentId: 'council-os',
+    northStar: 'Expand the decision space, expose assumptions, compare durable strategies, and produce a defensible decision record without acquiring execution authority.',
+    identityLocked: true,
+  },
+  {
+    id: 'superspeed-os',
+    class: 'operating-system',
+    parentId: 'founder-control-room',
+    northStar: 'Move the smallest verified unit of work through the shortest safe path while preserving evidence, reversibility, accessibility, and founder control.',
+    identityLocked: true,
+  },
 ] as const;
 
 export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
@@ -88,6 +105,8 @@ export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
   'truthmode',
   'confess',
   'ultrathink',
+  'superthink',
+  'superspeed',
   'steal',
   'redteam',
   'lindymode',
@@ -105,6 +124,8 @@ export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
 
 export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescriptor[] = [
   { id: 'ultrathink', aliases: ['/ultrathink', 'ultrathink', 'ultrathink/solutions'], owningOs: 'council-os', kind: 'mode', autoTrigger: 'substantial, multi-step, architecture, or consequential founder work', mayExecute: false },
+  { id: 'superthink', aliases: ['/superthink', 'superthink'], owningOs: 'superthink-os', kind: 'mode', autoTrigger: 'portfolio strategy, architecture choices, high-uncertainty decisions, or explicit superthink requests', mayExecute: false, tierProfiles: ['scout', 'architect', 'adversary', 'decision'] },
+  { id: 'superspeed', aliases: ['/superspeed', 'superspeed'], owningOs: 'superspeed-os', kind: 'workflow', autoTrigger: 'clear scoped implementation, repetitive repository work, focused repair, or explicit superspeed requests', mayExecute: false, tierProfiles: ['quickscan', 'sprint', 'parallel', 'proof'] },
   { id: 'truthmode', aliases: ['/truthmode', 'truthmode', '/truth'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'audits, status claims, evidence checks, and factual reconciliation', mayExecute: false },
   { id: 'confess', aliases: ['/confess', 'confess'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'self-audits, drift checks, uncertainty, and overclaim review', mayExecute: false },
   { id: 'redteam', aliases: ['/redteam', 'redteam', 'redteam i', 'redteam ii'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'material decisions and proposed fixes before and after selection', mayExecute: false },
@@ -229,7 +250,7 @@ function explicitCommandIdsFromGoal(goal: string): string[] {
   }
   if (/^repair-to-proof\b/.test(goal.trim())) pushUnique(ids, 'repair-to-proof');
 
-  for (const marker of ['ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize', 'brokefounder']) {
+  for (const marker of ['ultrathink', 'superthink', 'superspeed', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99', 'goalfix', 'godmode', 'urlfix', 'makevideo', 'leevize', 'brokefounder']) {
     if (new RegExp(`\\b${marker}\\b`).test(withoutUrls(goal))) pushUnique(ids, marker);
   }
   if (/\battack\s+(?:\d+|ten)\b/.test(goal) || goal.includes('attack against itself ten times')) pushUnique(ids, 'attack');
