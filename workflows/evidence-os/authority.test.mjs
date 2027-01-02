@@ -148,7 +148,7 @@ test('human-impact decisions require a founder decision and never self-authorize
     const noApproval = evaluateExactApproval({ request: actionRequest, approval: null, now });
     assert.equal(noApproval.approvalSatisfied, false, action);
     assert.equal(noApproval.executionAuthorized, false, action);
-    assert.equal(noApproval.nextGate, 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT', action);
+    assert.equal(noApproval.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
 
     const exactFounderDecision = { ...approval, action };
     const founderDecision = evaluateExactApproval({ request: actionRequest, approval: exactFounderDecision, now });
@@ -225,7 +225,7 @@ test('human-impact action aliases normalize dots and underscores before founder 
     const result = classifyActionAuthority({ action, capabilityAvailable: true });
     assert.equal(result.humanDecisionRequired, true, action);
     assert.equal(result.founderNotificationRequired, true, action);
-    assert.equal(result.nextGate, 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT', action);
+    assert.equal(result.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
     assert.equal(result.executionAuthorized, false, action);
   }
 });
