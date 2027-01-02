@@ -10,7 +10,8 @@ export type FcrOperatingSystemId =
   | 'promptos'
   | 'design-os'
   | 'superthink-os'
-  | 'superspeed-os';
+  | 'superspeed-os'
+  | 'makeover-os';
 
 export type FcrStandingCommandKind = 'entrypoint' | 'workflow' | 'mode' | 'lens' | 'control';
 
@@ -96,6 +97,13 @@ export const FCR_OPERATING_SYSTEM_REGISTRY: readonly FcrOperatingSystemDescripto
     northStar: 'Accelerate bounded implementation through parallel inspection, minimal repair, and exact-head verification without bypassing founder gates.',
     identityLocked: true,
   },
+  {
+    id: 'makeover-os',
+    class: 'operating-system',
+    parentId: 'founder-control-room',
+    northStar: 'Modernize each existing product from its own source, visual identity, user journey, and verified runtime without flattening distinct brands or inventing capabilities.',
+    identityLocked: true,
+  },
 ] as const;
 
 export const FCR_ALWAYS_ON_STANDING_COMMAND_IDS = [
@@ -123,6 +131,7 @@ export const FCR_STANDING_COMMAND_REGISTRY: readonly FcrStandingCommandDescripto
   { id: 'ultrathink', aliases: ['/ultrathink', 'ultrathink', 'ultrathink/solutions'], owningOs: 'council-os', kind: 'mode', autoTrigger: 'substantial, multi-step, architecture, or consequential founder work', mayExecute: false },
   { id: 'superthink', aliases: ['/superthink', 'superthink'], owningOs: 'superthink-os', kind: 'mode', autoTrigger: 'explicit high-depth strategy, portfolio architecture, differentiation, or adversarial option analysis', mayExecute: false },
   { id: 'superspeed', aliases: ['/superspeed', 'superspeed'], owningOs: 'superspeed-os', kind: 'workflow', autoTrigger: 'explicit accelerated execution, parallel audit, focused repair, and proof collection', mayExecute: false },
+  { id: 'makeover', aliases: ['/makeover', 'makeover'], owningOs: 'makeover-os', kind: 'workflow', autoTrigger: 'explicit end-to-end product, UX, visual, or repository modernization using existing project assets and code', mayExecute: false },
   { id: 'truthmode', aliases: ['/truthmode', 'truthmode', '/truth'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'audits, status claims, evidence checks, and factual reconciliation', mayExecute: false },
   { id: 'confess', aliases: ['/confess', 'confess'], owningOs: 'preflight-os', kind: 'mode', autoTrigger: 'self-audits, drift checks, uncertainty, and overclaim review', mayExecute: false },
   { id: 'redteam', aliases: ['/redteam', 'redteam', 'redteam i', 'redteam ii'], owningOs: 'council-os', kind: 'lens', autoTrigger: 'material decisions and proposed fixes before and after selection', mayExecute: false },
