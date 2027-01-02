@@ -1,6 +1,6 @@
 {
   "contract": "fcr/documentation-truth-receipt@v1",
-  "purpose": "Document the current Worker GitHub repository-provider credential boundary, explicit installation permission scopes, and scope-aware token cache isolation. Scoped cache reuse must revalidate live installation status and permissions; source tests do not prove token revocation, live provider authorization, or release authority. PR #1448 separately records the review-only static membership terms source boundary; provider, legal and payment proof remain independent.",
+  "purpose": "Record the Founder OS command and skill contract changes for /superthink, /superspeed, and /makeover. Their closed identifiers and ordered registry descriptors remain non-executing; mayExecute stays false, provider descriptors stay preview-only, and the command contracts do not prove installation or runtime adoption across the portfolio.",
   "domains": [
     "cloudflare-authority",
     "repository-provider",
@@ -3397,6 +3397,18 @@
       "path": "src/providers/trustedGithubGovernanceObserver.ts",
       "claims": [
         "`src/providers/trustedGithubGovernanceObserver.ts` must preserve the capability-aware GitHub App installation contract from successor carrier for #852: provider-observed identity, suspension and repository selection only, scoped permissions never inferred, and no caller-supplied installation identifier may grant authority."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/contracts.ts",
+      "claims": [
+        "`src/founder-os-lab/contracts.ts` must keep the `superthink`, `superspeed`, and `makeover` command and skill identifiers inside the closed Founder OS unions; a declared identifier cannot grant execution, merge, deploy, publication, or provider authority."
+      ]
+    },
+    {
+      "path": "src/founder-os-lab/registry.ts",
+      "claims": [
+        "`src/founder-os-lab/registry.ts` must preserve the canonical command ordering with `superthink`, `superspeed`, and `makeover` before `truthmode`, and every command and skill descriptor must retain `mayExecute: false`; registration never activates execution authority."
       ]
     }
   ]
