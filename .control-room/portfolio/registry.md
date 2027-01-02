@@ -1,134 +1,136 @@
 # Juss & Co Portfolio OS Registry
 
-Status: inventory snapshot; not an implementation claim.
+Status: live inventory snapshot with per-repository profile status. This is not an implementation claim.
 Source: GitHub connected-account repository listing, owner `jussray`.
-Snapshot count: 76 repositories. This registry records only observed repository metadata. Product-specific OS design remains pending until each repository's actual files, workflows, tests, and runtime are inspected.
+Snapshot count: 76 repositories. Every entry is derived from the current GitHub listing; OS profile status is based on verified isolated-branch commits.
 
 ## Portfolio inventory
 
-01. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-02. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-03. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-04. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-05. `undefined` — private; default branch `main`; ARCHIVED — blocked from writes until unarchived by owner; OS discovery: **T0 pending**.
-06. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-07. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-08. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-09. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-10. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-11. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-12. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-13. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-14. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-15. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-16. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-17. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-18. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-19. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-20. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-21. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-22. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-23. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-24. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-25. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-26. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-27. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-28. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-29. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-30. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-31. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-32. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-33. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-34. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-35. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-36. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-37. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-38. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-39. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-40. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-41. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-42. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-43. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-44. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-45. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-46. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-47. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-48. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-49. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-50. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-51. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-52. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-53. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-54. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-55. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-56. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-57. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-58. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-59. `undefined` — public; default branch `main`; active; OS discovery: **T0 pending**.
-60. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-61. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-62. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-63. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-64. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-65. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-66. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-67. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-68. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-69. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-70. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-71. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-72. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-73. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-74. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-75. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
-76. `undefined` — private; default branch `main`; active; OS discovery: **T0 pending**.
+01. `jussray/Sekret-Bip-Parents` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+02. `jussray/Sekret-Bip-Bridge` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+03. `jussray/Bip-Jr` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+04. `jussray/Sekret-Bip` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+05. `jussray/Juss-beautiful-hair-` — public; default branch `main`; ARCHIVED — owner unarchive required; T0 discovery pending.
+06. `jussray/jussbeautifulhair1` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+07. `jussray/jussbeautifulhair-site` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+08. `jussray/jbh-private` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+09. `jussray/sekret-bip-companions` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+10. `jussray/StoryEngine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+11. `jussray/chief-ai-machine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+12. `jussray/untold-stories-storefront` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+13. `jussray/founder-control-room` — public; default branch `main`; active; T0 discovery pending.
+14. `jussray/promptos` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+15. `jussray/jussray` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+16. `jussray/solcontinuity` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+17. `jussray/SleepWealth-Agent` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+18. `jussray/Sweats` — public; default branch `main`; active; T0 discovery pending.
+19. `jussray/THINK-TANK` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+20. `jussray/alexa-commerce-engine-` — public; default branch `main`; active; T0 discovery pending.
+21. `jussray/truth-compass` — public; default branch `main`; active; T0 discovery pending.
+22. `jussray/truth-weaver` — public; default branch `main`; active; T0 discovery pending.
+23. `jussray/sync-party-game` — public; default branch `main`; active; T0 discovery pending.
+24. `jussray/Ayure` — public; default branch `main`; active; T0 discovery pending.
+25. `jussray/juss-protect-me` — public; default branch `main`; active; T0 discovery pending.
+26. `jussray/juss-protect-me-2` — public; default branch `main`; active; T0 discovery pending.
+27. `jussray/exact-match-engine-` — public; default branch `main`; active; T0 discovery pending.
+28. `jussray/exact-match-engine` — public; default branch `main`; active; T0 discovery pending.
+29. `jussray/SolWealth-Meteora-` — public; default branch `main`; active; T0 discovery pending.
+30. `jussray/ULTRATHINK-` — public; default branch `main`; active; T0 discovery pending.
+31. `jussray/sync-playtest` — public; default branch `main`; active; T0 discovery pending.
+32. `jussray/Living-Truth` — public; default branch `main`; active; T0 discovery pending.
+33. `jussray/Entitled` — public; default branch `main`; active; T0 discovery pending.
+34. `jussray/water-truth` — public; default branch `main`; active; T0 discovery pending.
+35. `jussray/juss-content-engine-` — public; default branch `main`; active; T0 discovery pending.
+36. `jussray/Loveable-Sync` — public; default branch `main`; active; T0 discovery pending.
+37. `jussray/Chat-Sync` — public; default branch `main`; active; T0 discovery pending.
+38. `jussray/jussray-bip-and-seek` — public; default branch `main`; active; T0 discovery pending.
+39. `jussray/make-video-` — public; default branch `main`; active; T0 discovery pending.
+40. `jussray/make-image` — public; default branch `main`; active; T0 discovery pending.
+41. `jussray/Sekret-Bip-Gov` — public; default branch `main`; active; T0 discovery pending.
+42. `jussray/signal-loop` — public; default branch `main`; active; T0 discovery pending.
+43. `jussray/Council-Bus` — public; default branch `main`; active; T0 discovery pending.
+44. `jussray/LUMORA` — public; default branch `main`; active; T0 discovery pending.
+45. `jussray/chatQuest` — public; default branch `main`; active; T0 discovery pending.
+46. `jussray/jungle-jinx` — public; default branch `main`; active; T0 discovery pending.
+47. `jussray/ULTRATHINK-COUNCIL` — public; default branch `main`; active; T0 discovery pending.
+48. `jussray/sideshift-Juss-bridge-` — public; default branch `main`; active; T0 discovery pending.
+49. `jussray/Bleeding-Ink` — public; default branch `main`; active; T0 discovery pending.
+50. `jussray/JussPay` — public; default branch `main`; active; T0 discovery pending.
+51. `jussray/LAST-LAUGH-CITY-OF-DREAMS` — public; default branch `main`; active; T0 discovery pending.
+52. `jussray/steel-city` — public; default branch `main`; active; T0 discovery pending.
+53. `jussray/ImInYoCity` — public; default branch `main`; active; T0 discovery pending.
+54. `jussray/demo-repository` — public; default branch `main`; active; T0 discovery pending.
+55. `jussray/ProofPrint` — public; default branch `main`; active; T0 discovery pending.
+56. `jussray/visual-makeover` — public; default branch `main`; active; T0 discovery pending.
+57. `jussray/sarissa` — public; default branch `main`; active; T0 discovery pending.
+58. `jussray/aegis` — public; default branch `main`; active; T0 discovery pending.
+59. `jussray/medusa` — public; default branch `main`; active; T0 discovery pending.
+60. `jussray/moodboard-to-mockup-magic` — public; default branch `main`; active; T0 discovery pending.
+61. `jussray/juss-co-ai-studio` — public; default branch `main`; active; T0 discovery pending.
+62. `jussray/fastlane` — public; default branch `main`; active; T0 discovery pending.
+63. `jussray/repo-guardian` — public; default branch `main`; active; T0 discovery pending.
+64. `jussray/GRIDPROOF` — public; default branch `main`; active; T0 discovery pending.
+65. `jussray/Talk2Me` — public; default branch `main`; active; T0 discovery pending.
+66. `jussray/MASTERS` — public; default branch `main`; active; T0 discovery pending.
+67. `jussray/Zeus-` — public; default branch `main`; active; T0 discovery pending.
+68. `jussray/Poseidon` — public; default branch `main`; active; T0 discovery pending.
+69. `jussray/Persephone` — public; default branch `main`; active; T0 discovery pending.
+70. `jussray/Hades` — public; default branch `main`; active; T0 discovery pending.
+71. `jussray/Hermes-` — public; default branch `main`; active; T0 discovery pending.
+72. `jussray/Athena` — public; default branch `main`; active; T0 discovery pending.
+73. `jussray/Buck-615` — public; default branch `main`; active; T0 discovery pending.
+74. `jussray/Harajuku-Barbie` — public; default branch `main`; active; T0 discovery pending.
+75. `jussray/Queen-Brim` — public; default branch `main`; active; T0 discovery pending.
+76. `jussray/Big-Sexxy` — public; default branch `main`; active; T0 discovery pending.
 
-## Per-repository implementation contract
+## Verified profile commits
 
-For each repository, the next pass must inspect its README, manifests, route map, workflows, existing agent/control-room files, tests, deployment configuration, and current branch/HEAD before assigning a distinct OS identity.
+### First profile batch (8)
+- `jussray/Sekret-Bip-Parents` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/Bip-Jr` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/Sekret-Bip` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/jussbeautifulhair-site` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/promptos` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/solcontinuity` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/SleepWealth-Agent` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
+- `jussray/THINK-TANK` — branch `feat/repo-os-superthink-superspeed-20270102`; profile readback verified in prior pass.
 
-Required outputs per repo:
-- Unique OS name and mission derived from actual product purpose.
-- Repo-specific tiers, commands, framework, skills, and prompt pack.
-- Reuse map linking existing assets; no duplicate systems.
-- Authority map and kill-switch integration points, with fail-closed behavior.
-- Small reversible implementation branch and exact-head verification.
-- Playwright evidence for user-facing UI/runtime paths where applicable.
-- Status split into VERIFIED, INFERRED, UNKNOWN, BLOCKED, and STALE.
+### Second profile batch (8)
+- `jussray/Sekret-Bip-Bridge` — branch `feat/os-bridge-trust-boundary-20270102`; profile readback verified in this pass.
+- `jussray/jussbeautifulhair1` — branch `feat/os-archive-provenance-20270102`; profile readback verified in this pass.
+- `jussray/jbh-private` — branch `feat/os-private-fulfillment-20270102`; profile readback verified in this pass.
+- `jussray/sekret-bip-companions` — branch `feat/os-demo-integrity-20270102`; profile readback verified in this pass.
+- `jussray/StoryEngine` — branch `feat/os-story-craft-20270102`; profile readback verified in this pass.
+- `jussray/chief-ai-machine` — branch `feat/os-chief-decision-20270102`; profile readback verified in this pass.
+- `jussray/untold-stories-storefront` — branch `feat/os-untold-commerce-20270102`; profile readback verified in this pass.
+- `jussray/jussray` — branch `feat/os-founder-presence-20270102`; profile readback verified in this pass.
 
 ## Shared command contracts
 
-- `/superthink`: FRAME → DISCOVER → MODEL → REDTEAM → DECIDE → PROVE → REPORT.
-- `/superspeed`: ROUTE → REUSE → SLICE → PATCH → CHECK → RECHECK → HANDOFF.
-- Shared authority policy: no autonomous money movement; no unapproved merge, deployment, public publishing, DNS, destructive action, or live data mutation.
+- `/superthink`: FRAME → DISCOVER → MODEL → REDTEAM → DECIDE → PROVE → REPORT. Routes through the repo's native framework; no self-approval.
+- `/superspeed`: ROUTE → REUSE → SLICE → PATCH → CHECK → RECHECK → HANDOFF. Small reversible changes; evidence gates remain mandatory.
+- `/makeover`: inspect existing assets, routes, components, content, accessibility, and runtime evidence; then propose/build the smallest coherent visual and journey upgrade without replacing working systems or inventing capabilities.
+
+## Authority and kill-switch policy
+
+All repo OS profiles inherit founder authority. Required fail-closed controls: GLOBAL_PAUSE, REPO_PAUSE, AGENT_REVOKE, DEPLOY_LOCK, PUBLISH_LOCK, DATA_LOCK, and relevant domain locks. Documentation does not prove executable enforcement.
+
+No agent may move money, activate billing, purchase, subscribe, refund, alter payouts, expose secrets, publish externally, deploy, merge, force-push, delete branches, alter DNS, or mutate live data without the exact required human approval. Human-impacting decisions remain founder-owned.
+
+## Verification contract
+
+- Record VERIFIED, INFERRED, UNKNOWN, BLOCKED, or STALE.
+- Bind findings to repository, branch, exact commit, path, and test/log evidence.
+- UI/runtime changes require Playwright evidence on the real journey.
+- Skipped, queued, cancelled, stale, or zero-job checks are not passes.
+- Separate source/config evidence from live provider and production evidence.
 
 ## Archived storefront exception
 
-`jussray/Juss-beautiful-hair-` is archived in the observed inventory. Its README documents an existing React/Vite/Tailwind storefront foundation, customer-account foundation, product/cart/checkout/confirmation pages, and a reservation/contact-based checkout rather than on-site payment processing. Preserve this source and history. Conversion work is BLOCKED until the repository is unarchived by its owner; no payment activation or live-charge path is authorized by this registry.
+`jussray/Juss-beautiful-hair-` is archived. Its existing React/Vite/Tailwind storefront source and customer journey should be preserved and upgraded in place after the owner unarchives it. No duplicate storefront, payment activation, or live-charge path is authorized by this registry.
 
-## Current verified implementation
+## Current state
 
-The following shared contracts have been committed and read back on branch `feat/founder-os-superthink-superspeed`:
-- `.control-room/commands/superthink.md`
-- `.control-room/commands/superspeed.md`
-- `.control-room/authority/kill-switches.md`
+**16 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-These are specifications, not proof of runtime enforcement. Do not mark a repository complete merely because these shared contracts exist.
-
-
-## Implementation progress — 2027-01-02
-
-Repository-specific OS profiles committed and read-back verified on isolated branches: **8 of 76**.
-
-| Repository | Branch | Distinct OS |
-|---|---|---|
-| `jussray/Sekret-Bip-Parents` | `feat/repo-os-superthink-superspeed-20270102` | Parent Trust Control OS |
-| `jussray/Bip-Jr` | `feat/repo-os-superthink-superspeed-20270102` | Bip Jr Learning Garden OS |
-| `jussray/Sekret-Bip` | `feat/repo-os-superthink-superspeed-20270102` | Bip Privacy-First Experience OS |
-| `jussray/jussbeautifulhair-site` | `feat/repo-os-superthink-superspeed-20270102` | JBH Customer Experience OS |
-| `jussray/promptos` | `feat/repo-os-superthink-superspeed-20270102` | Prompt Workshop OS |
-| `jussray/solcontinuity` | `feat/repo-os-superthink-superspeed-20270102` | Continuity & Recovery OS |
-| `jussray/SleepWealth-Agent` | `feat/repo-os-superthink-superspeed-20270102` | Bounded Strategy Lab OS |
-| `jussray/THINK-TANK` | `feat/repo-os-superthink-superspeed-20270102` | Idea Record OS |
-
-Each profile defines a distinct mission, native framework, five repo-specific commands, tiers, skills, authority locks and evidence requirements. These are committed documentation contracts, not yet executable command handlers or runtime-enforced kill switches. No PRs were opened, merged, or deployed. Remaining portfolio work: **68 repositories**; inspect and tailor each before writing.
+Remaining profile discovery: **60 repositories**.
