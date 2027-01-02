@@ -1037,3 +1037,7 @@ PR #979 carries a server-only, HMAC-bound Protect Me security-evidence intake, b
 ## December 28, 2026 — public membership terms source candidate
 
 PR #1448 adds a review-only public terms document in the Pages source. The route regression exercises GET and HEAD aliases and keeps unrelated private routing unchanged. This document is not final customer terms and neither browsing nor reading it establishes consent, account access, checkout, payment or renewal. Legal details and independent exact-head CI, approved publication, deployed route identity, anonymous edge readback, and provider checkout/cancellation receipts remain separate gates. No activation or deployment is claimed.
+
+## January 2, 2027: delegated-agent policy is not execution authority
+
+The delegated-agent authority contract now explicitly denies the restricted capabilities `automatic_money_movement` and `human_consequence_decision`. The eligibility evaluator rejects a request that includes either restricted capability and returns `executionAuthorized: false` and `completionClaimAllowed: false`. This is a source-level policy guard for the FCR delegated-agent eligibility path only. It does not authorize a merge or deployment, prove that every agent runtime has loaded the contract, or establish that any external provider is blocked. No money movement or consequential human decision may be delegated to an agent. Real service delivery still requires provider-confirmed receipts and an actual user-path check; source tests alone are insufficient.
