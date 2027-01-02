@@ -255,3 +255,13 @@ An explicit user request beginning with a standalone case-insensitive `CONT`, `C
 - Emit the successor checkpoint through the existing receipt mechanism: goal/scope, revision, observed and unverified evidence, failures/skips, rollback, next action and next approval gate. If the receipt mechanism is unavailable, state that and return a non-sensitive handoff without claiming persistence.
 
 This is an instruction-level extension of the single FCR operating loop, not a second memory store, autonomous listener, new permission class, or evidence of runtime activation.
+
+
+## Founder command modes: /superspeed and /superthink
+
+FCR's founder-native command registry includes both modes and keeps them non-executing:
+
+- /superspeed: Pulse, Mission, Portfolio Wave, Release Proof. It accelerates portfolio inspection, root-cause selection, parallel read-only work, and exact-head proof assembly while reusing existing branches, PRs, and artifacts.
+- /superthink: Signal, Systems, Adversarial, Founder Court, Founder Decision. It applies 5W1H, Truthmode, Lindy, Red Team I, L99, OODA, Red Team II, and Confess to current evidence.
+
+Both modes are advisory and mayExecute: false. They cannot expand founder authority, bypass FCR kill switches, or perform merge, deploy, publish, spend, billing, credential, deletion, or human-impact actions. Existing local policies and exact action approval remain controlling.
