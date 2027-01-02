@@ -273,3 +273,7 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: reviewed revert of this focused documentation commit on PR #1470. No branch deletion or force-push.
 - Founder feedback + reason: do not let an agent charge, move money, decide consequential human outcomes or self-promote; monitor service delivery and notify the founder.
 - Approvals needed: complete exact-head CI, reconcile the historical authority declaration and overlapping candidates, independently verify runtime adoption, then obtain the single exact-candidate founder promotion decision.
+
+## January 2, 2027 — reconcile authority candidates on PR #1470
+
+Source-only reconciliation: preserve the main-branch people, money and service-delivery policy from #1472; the stricter absolute no-agent-money rule controls execution. Carry forward the unique founder-intelligence entrypoint and inheritance registry guidance from #1471 without closing or rewriting that branch. Existing #1470 evaluator and tests remain unchanged. Exact-head CI, independent review, runtime adoption and founder-final release approval remain required; no deployment or provider action.
