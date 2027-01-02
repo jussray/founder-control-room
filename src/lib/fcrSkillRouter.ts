@@ -115,6 +115,8 @@ const DESIGN_COMMAND_ALIASES: Readonly<Record<string, string>> = Object.fromEntr
 const EXPLICIT_SKILL_ALIASES: Readonly<Record<string, string>> = {
   goalfix: 'goalfix',
   godmode: 'ultrathink-attack-godmode',
+  superthink: 'superthink',
+  superspeed: 'superspeed',
   'attack-godmode': 'ultrathink-attack-godmode',
   urlfix: 'urlfix',
   'repair-to-proof': 'repair-to-proof',
