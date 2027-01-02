@@ -1037,3 +1037,7 @@ PR #979 carries a server-only, HMAC-bound Protect Me security-evidence intake, b
 ## December 28, 2026 — public membership terms source candidate
 
 PR #1448 adds a review-only public terms document in the Pages source. The route regression exercises GET and HEAD aliases and keeps unrelated private routing unchanged. This document is not final customer terms and neither browsing nor reading it establishes consent, account access, checkout, payment or renewal. Legal details and independent exact-head CI, approved publication, deployed route identity, anonymous edge readback, and provider checkout/cancellation receipts remain separate gates. No activation or deployment is claimed.
+
+## 2027-01-02 — Founder OS command contracts (candidate)
+
+The closed command and skill unions in `src/founder-os-lab/contracts.ts` must identify `superthink`, `superspeed`, and `makeover` without granting execution authority; a type-level identifier is not a permission. The descriptors in `src/founder-os-lab/registry.ts` must preserve the canonical command order and keep every command and skill at `mayExecute: false`. The three modes have separate strategic, execution, and creative roles, but their skill files and registry entries remain instruction contracts rather than proof of installation or runtime adoption across the 76-repository portfolio. Provider descriptors remain preview-only and capabilities remain side-effect-free. Exact-head CI, independent review, Playwright for changed UI paths, and separately approved release actions remain independent gates.
