@@ -18,6 +18,8 @@ export type FounderOsLabSkillId =
   | 'juss-chief-ai'
   | 'goalfix'
   | 'ultrathink-attack-godmode'
+  | 'superthink'
+  | 'superspeed'
   | 'urlfix'
   | 'repair-to-proof'
   | 'continuity-proof-ledger'
