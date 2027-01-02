@@ -56,6 +56,8 @@ export const FOUNDER_OS_LAB_SKILLS: readonly FounderOsLabSkillDescriptor[] = [
   { id: 'truth-decay-audit', role: 'Explain why once-verified evidence is no longer safe for current use without becoming a second truth authority.', mayExecute: false },
   { id: 'proof-led-publishing', role: 'Founder-native proof-led publishing capability inventory entry.', mayExecute: false },
   { id: 'review-verify-merge', role: 'Founder-native merge-verification capability inventory entry.', mayExecute: false },
+  { id: 'superspeed', role: 'FCR-native portfolio acceleration skill for scoped, evidence-backed, reversible work.', mayExecute: false },
+  { id: 'superthink', role: 'FCR-native founder decision skill for deep systems analysis and adversarial review.', mayExecute: false },
 ] as const;
 
 export const FOUNDER_OS_LAB_COMMANDS: readonly FounderOsLabCommandDescriptor[] = [
@@ -64,6 +66,8 @@ export const FOUNDER_OS_LAB_COMMANDS: readonly FounderOsLabCommandDescriptor[] =
   { id: 'v10', role: 'Synthesize present founder, FutureYou, strategic lenses, truth, capability, proof, and next gate.', class: 'founder', mayExecute: false },
   { id: 'goalfix', role: 'Diagnose one failure and identify the smallest reversible evidence-backed fix.', class: 'execution', mayExecute: false },
   { id: 'ultrathink', role: 'Expand the option space, reconcile constraints, and surface the highest-leverage path.', class: 'strategic', mayExecute: false },
+  { id: 'superthink', role: 'Run deep founder systems and adversarial reasoning across portfolio evidence without exposing private chain-of-thought or widening authority.', class: 'strategic', mayExecute: false },
+  { id: 'superspeed', role: 'Accelerate bounded portfolio work through existing-asset reuse, parallel read-only lanes, and exact-head proof without bypassing gates.', class: 'execution', mayExecute: false },
   { id: 'truthmode', role: 'Separate VERIFIED, INFERRED, UNKNOWN, and BLOCKED claims against supplied evidence.', class: 'truth', mayExecute: false },
   { id: 'confess', role: 'Expose unsupported assumptions, missing inspection, stale evidence, and overclaimed certainty.', class: 'truth', mayExecute: false },
   { id: 'redteam', role: 'Challenge whether the proposed change should exist and how it could fail or be gamed.', class: 'truth', mayExecute: false },
