@@ -157,6 +157,30 @@ test('human-impact decisions require a founder decision and never self-authorize
   }
 });
 
+test('human-impact action aliases require founder escalation and human execution', () => {
+  const actions = [
+    'customer.contact', 'student.enroll', 'employee.terminate',
+    'tenant.access.revoke', 'patient.data.disclose', 'guardian.consent.change',
+    'user.account.delete', 'client.message.send'
+  ];
+  for (const action of actions) {
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.humanDecisionRequired, true, action);
+    assert.equal(classification.agentExecutionProhibited, true, action);
+    assert.equal(classification.founderNotificationRequired, true, action);
+    assert.equal(classification.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
+    const actionRequest = { ...request, action };
+    const result = evaluateExactApproval({
+      request: actionRequest,
+      approval: { ...approval, action },
+      now
+    });
+    assert.equal(result.approvalSatisfied, true, action);
+    assert.equal(result.executionAuthorized, false, action);
+    assert.equal(result.nextGate, 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION', action);
+  }
+});
+
 test('financial namespaces and separator variants fail closed without an approval escape hatch', () => {
   const actions = [
     'payment.capture', 'payments.capture', 'billing.activate', 'invoice.create',
