@@ -56,7 +56,13 @@ const isMoneyMovementAction = action => {
   if (!normalized || SAFE_FINANCIAL_READ_ACTIONS.has(normalized)) return false;
   return MONEY_MOVEMENT_ACTIONS.has(normalized) || FINANCIAL_MUTATION_TERMS.test(normalized);
 };
-const isHumanImpactAction = action => HUMAN_IMPACT_ACTIONS.has(text(action).toLowerCase());
+const HUMAN_DOMAIN_TERMS = /(^|-)(human|person|people|user|users|customer|customers|client|clients|employee|employees|worker|workers|candidate|applicant|student|learner|tenant|patient|guardian|parent|child|individual|member|account)(-|$)/;
+const HUMAN_DECISION_TERMS = /(^|-)(hire|fire|terminate|discipline|promote|eligibility|approve|deny|reject|suspend|disable|delete|revoke|grant|change|modify|moderate|ban|unban|disclose|share|consent|record|remove|cancel|close|restrict|enroll|exclude|select|assign|contact|notify|message|email|call|publish)(-|$)/;
+const isHumanImpactAction = action => {
+  const normalized = normalizeAction(action);
+  return HUMAN_IMPACT_ACTIONS.has(normalized) ||
+    (HUMAN_DOMAIN_TERMS.test(normalized) && HUMAN_DECISION_TERMS.test(normalized));
+};
 
 /**
  * Unknown actions are approval-gated by default. Capability availability,
@@ -79,12 +85,13 @@ export function classifyActionAuthority({ action, origin = 'current-user', capab
     approvalRequired: !readOnly && !moneyMovementProhibited,
     moneyMovementProhibited,
     humanDecisionRequired,
+    agentExecutionProhibited: moneyMovementProhibited || humanDecisionRequired,
     founderNotificationRequired: moneyMovementProhibited || humanDecisionRequired || !readOnly,
     approvalSatisfied: false,
     executionAuthorized: false,
     nextGate: moneyMovementProhibited
       ? 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT'
-      : humanDecisionRequired ? 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT'
+      : humanDecisionRequired ? 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION'
         : !readOnly ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'READ_ONLY',
     reasons: [
       ...(moneyMovementProhibited ? ['agent execution of money movement is permanently prohibited'] : []),
@@ -140,8 +147,8 @@ export function evaluateExactApproval({ request, approval, now, consumedApproval
     reasons: [...new Set(reasons)],
     nextGate: isMoneyMovementAction(request?.action)
       ? 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT'
-      : isHumanImpactAction(request?.action) && reasons.length
-        ? 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT'
+      : isHumanImpactAction(request?.action)
+        ? 'HUMAN_DECISION_REQUIRES_HUMAN_EXECUTION'
         : reasons.length ? 'STOP_AND_OBTAIN_OR_REFRESH_EXACT_APPROVAL' : 'AUTHENTICATE_RECEIPT_AND_RECHECK_LIVE_STATE'
   };
 }
