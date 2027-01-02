@@ -176,8 +176,15 @@ body[data-fcr-atmosphere="entry"][data-fcr-entry="welcome"] #door .entry-home {c
   body[data-fcr-atmosphere="public"] #discover .hero-copy h1{font-size:clamp(2.4rem,12vw,5rem)}
 }
 @media(prefers-reduced-motion:reduce){
-  html:has(body[data-fcr-atmosphere]){scroll-behavior:auto}
+  html:has(body[data-fcr-atmosphere]){scroll-behavior:auto!important}
   body[data-fcr-atmosphere] :is(.fcr-horizon-reel,.fcr-horizon-reel::before,.fcr-horizon-reel::after){animation:none!important}
+  body[data-fcr-atmosphere="entry"] *,
+  body[data-fcr-atmosphere="entry"] *::before,
+  body[data-fcr-atmosphere="entry"] *::after {
+    animation:none!important;
+    transition:none!important;
+    scroll-behavior:auto!important;
+  }
 }
 @media(prefers-reduced-transparency:reduce){
   body[data-fcr-atmosphere="entry"] #door{background:#131b36;backdrop-filter:none}
@@ -195,9 +202,9 @@ body[data-fcr-atmosphere="entry"][data-fcr-entry="welcome"] #door .entry-home {c
 
 /* The entry scene can be viewed without the sign-in glass or a forced fullscreen transition. */
 .fcr-entry-landscape{position:absolute;inset:0;background:inherit;transform-origin:53% 47%;}
-@keyframes fcr-landscape-depth{from{transform:scale(1.015)}to{transform:scale(1.065) translateX(-.5%)}}
+@keyframes fcr-landscape-depth{0%{transform:translate3d(0,0,0) scale(1.012)}50%{transform:translate3d(-.2%,-.12%,0) scale(1.032)}100%{transform:translate3d(-.45%,.08%,0) scale(1.048)}}
 @media(prefers-reduced-motion:no-preference){
-  .fcr-entry-landscape{animation:fcr-landscape-depth 24s ease-in-out infinite alternate}
+  .fcr-entry-landscape{animation:fcr-landscape-depth 30s cubic-bezier(.45,0,.55,1) infinite alternate}
 }
 body[data-fcr-motion="paused"] .fcr-entry-landscape{animation-play-state:paused}
 .fcr-vista-control.fcr-open-vista{position:absolute;inset:.9rem 1rem auto auto}
