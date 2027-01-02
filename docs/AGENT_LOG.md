@@ -212,3 +212,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert this focused documentation/skill commit through a normal reviewed revert; no force-push. The existing main contract and agent entrypoints remain unchanged until reviewed merge.
 - Founder feedback + reason: agents can autonomously inspect, build, test and prepare; humans retain decisions over people and money; no agent moves money.
 - Approvals needed: independent review and exact-head checks before merge; separate exact founder approval for any later merge/promotion. No deployment, payment, provider, DNS, secret, or live-data mutation is included.
+
+
+## 2027-01-02 — Runtime authority evaluator regression guard
+- Change: add explicit action classification for prohibited money movement and consequential human-impact decisions; keep service-delivery evidence checks in the read-only action set; add regression tests proving an exact founder approval cannot authorize money movement and human-impact actions remain non-self-authorizing.
+- Why: portable policy must be reflected in the shared FCR authority evaluator, not left as documentation alone.
+- Evidence: candidate PR #1470; exact branch `fix/absolute-money-human-service-guard-20270102`; source and test changes are subject to current-head GitHub Actions verification. No external runtime enforcement is claimed.
+- Rollback: revert the focused `workflows/evidence-os/authority.mjs` and `workflows/evidence-os/authority.test.mjs` changes through a normal reviewed revert; no force-push.
+- Founder feedback + reason: agents must never move money; founder decides consequential human-impact outcomes; service-delivery checks should remain inspectable without payment authority.
+- Approvals needed: exact-head tests and Playwright where required, independent review, then a separate founder merge decision. No production promotion or payment/provider action.
