@@ -43,6 +43,13 @@ describe('FCR standing command and OS registry', () => {
     expect(FCR_ALWAYS_ON_STANDING_COMMAND_IDS).toContain('confess');
   });
 
+  it('routes Makeover to its own non-authorizing operating system', () => {
+    const decision = routeFcrStandingCommands('/makeover this existing product', 'write');
+    expect(decision.explicitCommandIds).toContain('makeover');
+    expect(decision.operatingSystemIds).toContain('makeover-os');
+    expect(FCR_STANDING_COMMAND_REGISTRY.find((entry) => entry.id === 'makeover')).toMatchObject({ mayExecute: false });
+  });
+
   it('routes Superthink and Superspeed to distinct non-authorizing operating systems', () => {
     const decision = routeFcrStandingCommands('/superthink/superspeed', 'write');
     expect(decision.explicitCommandIds).toEqual(expect.arrayContaining(['superthink', 'superspeed']));
