@@ -18,7 +18,7 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 10. `jussray/StoryEngine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 11. `jussray/chief-ai-machine` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 12. `jussray/untold-stories-storefront` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-13. `jussray/founder-control-room` — public; default branch `main`; active; T0 discovery pending.
+13. `jussray/founder-control-room` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 14. `jussray/promptos` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 15. `jussray/jussray` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 16. `jussray/solcontinuity` — public; default branch `main`; active; OS profile documented; runtime integration pending.
@@ -80,8 +80,8 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 72. `jussray/Athena` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 73. `jussray/Buck-615` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 74. `jussray/Harajuku-Barbie` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-75. `jussray/Queen-Brim` — public; default branch `main`; active; T0 discovery pending.
-76. `jussray/Big-Sexxy` — public; default branch `main`; active; T0 discovery pending.
+75. `jussray/Queen-Brim` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+76. `jussray/Big-Sexxy` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 
 ## Verified profile commits
 
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**72 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**75 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **4 repositories**.
+Remaining profile discovery: **1 repository**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -204,3 +204,12 @@ Remaining profile discovery: **4 repositories**.
 - `jussray/Athena` — branch `feat/os-athena-evidence-20270102`; Athena Observation Review OS; profile committed and read-back verified.
 - `jussray/Buck-615` — branch `feat/os-buck615-fanjournal-20270102`; 615 Fan Journal OS; profile committed and read-back verified.
 - `jussray/Harajuku-Barbie` — branch `feat/os-harajuku-identity-steward-20270102`; Harajuku Identity Steward OS; profile committed and read-back verified.
+
+### Final active-repository profile batch (3)
+- `jussray/Queen-Brim` — branch `feat/os-queen-brim-identity-steward-20270102`; Queen Brim Identity Steward OS; committed and read-back verified.
+- `jussray/Big-Sexxy` — branch `feat/os-big-sexxy-identity-steward-20270102`; Big Sexxy Identity Steward OS; committed and read-back verified.
+- `jussray/founder-control-room` — branch `feat/founder-os-superthink-superspeed`; Founder Control Plane OS; committed and read-back verified.
+
+## Final portfolio gate
+
+**75 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. The sole exception is the archived `jussray/Juss-beautiful-hair-` repository. Its owner-controlled unarchive is required before a profile or storefront source changes can be committed there. The archived storefront makeover plan is maintained in this Founder Control Room repository. All 75 profiles remain documentation contracts until their command handlers, kill-switch enforcement, and required tests are implemented and independently verified.
