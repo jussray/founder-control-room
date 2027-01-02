@@ -215,3 +215,17 @@ test('explicit financial readback actions remain read-only', () => {
     assert.equal(result.executionAuthorized, false, action);
   }
 });
+
+
+test('human-impact action aliases normalize dots and underscores before founder gating', () => {
+  for (const action of [
+    'user.delete', 'account_disable', 'user.suspend', 'access_revoke',
+    'personal_data.disclose', 'consent_update', 'housing_decision'
+  ]) {
+    const result = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(result.humanDecisionRequired, true, action);
+    assert.equal(result.founderNotificationRequired, true, action);
+    assert.equal(result.nextGate, 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT', action);
+    assert.equal(result.executionAuthorized, false, action);
+  }
+});
