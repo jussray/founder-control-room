@@ -102,8 +102,10 @@ test('money movement is permanently prohibited even with an exact founder approv
   for (const action of actions) {
     assert.ok(AGENT_AUTHORITY_ACTIONS.moneyMovementProhibited.includes(action));
     const classification = classifyActionAuthority({ action, capabilityAvailable: true });
-    assert.equal(classification.approvalRequired, true, action);
+    assert.equal(classification.approvalRequired, false, action);
     assert.equal(classification.moneyMovementProhibited, true, action);
+    assert.equal(classification.founderNotificationRequired, true, action);
+    assert.equal(classification.nextGate, 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT', action);
     assert.equal(classification.executionAuthorized, false, action);
 
     const actionRequest = { ...request, action };
@@ -152,5 +154,40 @@ test('human-impact decisions require a founder decision and never self-authorize
     const founderDecision = evaluateExactApproval({ request: actionRequest, approval: exactFounderDecision, now });
     assert.equal(founderDecision.approvalSatisfied, true, action);
     assert.equal(founderDecision.executionAuthorized, false, action);
+  }
+});
+
+test('financial namespaces and separator variants fail closed without an approval escape hatch', () => {
+  const actions = [
+    'payment.capture', 'payments.capture', 'billing.activate', 'invoice.create',
+    'subscription.renew', 'wallet.transfer', 'bank.transfer', 'payment_method.attach',
+    'payout.release', 'money.move', 'checkout.session.create', 'payment_intent.confirm'
+  ];
+  for (const action of actions) {
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.moneyMovementProhibited, true, action);
+    assert.equal(classification.approvalRequired, false, action);
+    assert.equal(classification.founderNotificationRequired, true, action);
+    assert.equal(classification.executionAuthorized, false, action);
+    const actionRequest = { ...request, action };
+    const exactApproval = { ...approval, action };
+    const result = evaluateExactApproval({ request: actionRequest, approval: exactApproval, now });
+    assert.equal(result.approvalSatisfied, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+    assert.equal(result.nextGate, 'MONEY_MOVEMENT_PROHIBITED_HUMAN_MUST_ACT_OUTSIDE_AGENT', action);
+  }
+});
+
+test('explicit financial readback actions remain read-only', () => {
+  for (const action of [
+    'payment-status-read', 'payment-reconcile-read', 'invoice-status-read',
+    'entitlement-read', 'provider-receipt-read', 'billing-status-read',
+    'subscription-status-read', 'payout-status-read', 'bank-balance-read',
+    'bank-statement-read'
+  ]) {
+    const result = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(result.approvalRequired, false, action);
+    assert.equal(result.moneyMovementProhibited, false, action);
+    assert.equal(result.executionAuthorized, false, action);
   }
 });
