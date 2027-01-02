@@ -114,6 +114,9 @@ const DESIGN_COMMAND_ALIASES: Readonly<Record<string, string>> = Object.fromEntr
 
 const EXPLICIT_SKILL_ALIASES: Readonly<Record<string, string>> = {
   goalfix: 'goalfix',
+  superthink: 'superthink',
+  superspeed: 'superspeed',
+  makeover: 'makeover',
   godmode: 'ultrathink-attack-godmode',
   'attack-godmode': 'ultrathink-attack-godmode',
   urlfix: 'urlfix',
@@ -182,7 +185,7 @@ function isRepositoryGoal(goal: string): boolean {
 }
 
 function isUiGoal(goal: string): boolean {
-  return /\b(ui|screen|screenshot|screen recording|product demo|design|figma|layout|responsive|mobile|browser|playwright|frontend|visual)\b/.test(goal);
+  return /\b(ui|screen|screenshot|screen recording|product demo|design|figma|layout|responsive|mobile|browser|playwright|frontend|visual|makeover|redesign)\b/.test(goal);
 }
 
 function isMessagingGoal(goal: string): boolean {
@@ -224,10 +227,11 @@ export function routeFcrSkills(input: RouteFcrSkillsInput): FcrSkillRoutingDecis
   const gameGoal = gameProject || /\b(game|gameplay|webgl|shader|gta|game development studio)\b/.test(scopedGoal);
   const typographyGoal = /\b(typography|fonts?|font pairing|typeset)\b/.test(scopedGoal);
   const explicitBuild = /(?:^|\s)\/build\b/.test(scopedGoal);
+  const explicitMakeover = /(?:^|\s)\/makeover\b/.test(scopedGoal);
   const repositoryGoal = isRepositoryGoal(goal) || Boolean(input.repository) || repairToProofGoal || godmodeGoal || (urlfixGoal && mutationRequested)
-    || (input.action === 'write' && (explicitBuild || gameGoal));
-  const uiGoal = isUiGoal(goal) || designCommandIds.length > 0 || typographyGoal;
-  const designDiscoveryGoal = isUiGoal(scopedGoal) || designCommandIds.length > 0 || typographyGoal || gameGoal;
+    || explicitMakeover || (input.action === 'write' && (explicitBuild || gameGoal));
+  const uiGoal = isUiGoal(goal) || designCommandIds.length > 0 || typographyGoal || explicitMakeover;
+  const designDiscoveryGoal = isUiGoal(scopedGoal) || designCommandIds.length > 0 || typographyGoal || gameGoal || explicitMakeover;
   const productDesignerRoleIds = designDiscoveryGoal ? selectProductDesignerRoles(designCommandIds, gameGoal) : [];
   const messagingGoal = isMessagingGoal(goal);
   const commercialGoal = isCommercialGoal(goal);
