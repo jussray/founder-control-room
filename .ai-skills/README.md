@@ -82,10 +82,11 @@ Evidence outranks reasoning only when it is authoritative, current enough, and b
 
 ## Founder OS command skills
 
-These repository-native skill contracts define two additional modes. They are instruction contracts, not execution grants:
+These repository-native skill contracts define three additional modes. They are instruction contracts, not execution grants:
 
 - [`superthink`](../.agents/skills/superthink/SKILL.md): deep 5W1H/OODA/L99 reasoning, bounded hypotheses, adversarial falsification, exact proof.
 - [`superspeed`](../.agents/skills/superspeed/SKILL.md): narrow inspection, safe parallel reads, one write owner, fastest valid verification path.
+- [`makeover`](../.agents/skills/makeover/SKILL.md): product-specific UX and visual transformation using existing assets, preserving behavior, accessibility, and Playwright proof.
 
 Both inherit the founder authority kernel: no agent money movement under any approval; human-impact decisions remain with the founder; founder-controlled STOP/kill switches remain effective during approved work; raw cookies and credentials are never collected or replayed.
 
@@ -102,6 +103,7 @@ Both inherit the founder authority kernel: no agent money movement under any app
 | `/ultrathink` | Bounded decision analysis with adaptive budget, authority ceiling, ≤3 serious options, adversarial attack, and task-specific proof |
 | `/superthink` | Deep 5W1H/OODA/L99 reasoning with at most three hypotheses and two adversarial passes; never expands authority |
 | `/superspeed` | Fastest safe path to proof using narrow inspection and safe parallel reads; never skips checks or approval gates |
+| `/makeover` | Improve the existing product experience using its own assets and design language; preserve behavior, complete real states, and verify UI paths with Playwright |
 | `/artifact` | Produce a usable deliverable when capability/authority exists, otherwise an exact actionable verification step labeled NOT RUN |
 
 Labels may be combined as authenticated founder/operator intent. The authorized controller, not the strings, decides whether any internal mode applies.
