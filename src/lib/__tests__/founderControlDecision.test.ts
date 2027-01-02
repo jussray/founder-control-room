@@ -61,7 +61,7 @@ describe('founder control decision contract', () => {
   it('freezes the portable control-input law while preserving user capability', () => {
     expect(FOUNDER_CONTROL_INPUT_CONTRACT).toBe('juss/portable-control-input@v1');
     expect(FOUNDER_SYSTEM_OWNED_CONTROL_MODES).toEqual([
-      'goalfix', 'ultrathink', 'truthmode', 'confess', 'redteam', 'redteam2',
+      'goalfix', 'ultrathink', 'superthink', 'superspeed', 'makeover', 'truthmode', 'confess', 'redteam', 'redteam2',
       'attackten', 'attack10', 'lindymode', 'ooda', 'proofmode', 'l99',
       'investor-redteam', '10truth', 'money-path', 'launch', 'localfirst',
       'leevize', 'law',
