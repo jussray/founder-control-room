@@ -48,14 +48,14 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 40. `jussray/make-image` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 41. `jussray/Sekret-Bip-Gov` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 42. `jussray/signal-loop` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-43. `jussray/Council-Bus` — public; default branch `main`; active; T0 discovery pending.
-44. `jussray/LUMORA` — public; default branch `main`; active; T0 discovery pending.
-45. `jussray/chatQuest` — public; default branch `main`; active; T0 discovery pending.
-46. `jussray/jungle-jinx` — public; default branch `main`; active; T0 discovery pending.
-47. `jussray/ULTRATHINK-COUNCIL` — public; default branch `main`; active; T0 discovery pending.
-48. `jussray/sideshift-Juss-bridge-` — public; default branch `main`; active; T0 discovery pending.
-49. `jussray/Bleeding-Ink` — public; default branch `main`; active; T0 discovery pending.
-50. `jussray/JussPay` — public; default branch `main`; active; T0 discovery pending.
+43. `jussray/Council-Bus` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+44. `jussray/LUMORA` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+45. `jussray/chatQuest` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+46. `jussray/jungle-jinx` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+47. `jussray/ULTRATHINK-COUNCIL` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+48. `jussray/sideshift-Juss-bridge-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+49. `jussray/Bleeding-Ink` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+50. `jussray/JussPay` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 51. `jussray/LAST-LAUGH-CITY-OF-DREAMS` — public; default branch `main`; active; T0 discovery pending.
 52. `jussray/steel-city` — public; default branch `main`; active; T0 discovery pending.
 53. `jussray/ImInYoCity` — public; default branch `main`; active; T0 discovery pending.
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**40 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**48 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **36 repositories**.
+Remaining profile discovery: **28 repositories**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -164,3 +164,13 @@ Remaining profile discovery: **36 repositories**.
 - `jussray/make-image` — branch `feat/os-image-composition-20270102`; Framecraft OS; profile committed and read-back verified.
 - `jussray/Sekret-Bip-Gov` — branch `feat/os-bip-institutional-governance-20270102`; Civic Care Boundary OS; profile committed and read-back verified.
 - `jussray/signal-loop` — branch `feat/os-signal-loop-proof-20270102`; Signal-to-Story OS; profile committed and read-back verified.
+
+### Sixth profile batch (8)
+- `jussray/Council-Bus` — branch `feat/os-council-bus-handoff-20270102`; Council Transit OS; profile committed and read-back verified.
+- `jussray/LUMORA` — branch `feat/os-lumora-learning-20270102`; Lumora Learning Adventure OS; profile committed and read-back verified.
+- `jussray/chatQuest` — branch `feat/os-chatquest-story-20270102`; Questbound Story OS; profile committed and read-back verified.
+- `jussray/jungle-jinx` — branch `feat/os-jungle-jinx-game-20270102`; Carnival Wilds OS; profile committed and read-back verified.
+- `jussray/ULTRATHINK-COUNCIL` — branch `feat/os-founder-court-review-20270102`; Founder Court OS; profile committed and read-back verified.
+- `jussray/sideshift-Juss-bridge-` — branch `feat/os-sideshift-readonly-20270102`; SideShift Opportunity Reader OS; profile committed and read-back verified.
+- `jussray/Bleeding-Ink` — branch `feat/os-bleeding-ink-studio-20270102`; Ink Atelier Experience OS; profile committed and read-back verified.
+- `jussray/JussPay` — branch `feat/os-jusspay-entitlement-20270102`; JussPay Ledger OS; profile committed and read-back verified.
