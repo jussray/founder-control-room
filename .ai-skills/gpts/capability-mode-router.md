@@ -221,3 +221,25 @@ Every material loop terminates in one of:
 - `INCOMPLETE` — budget/available evidence exhausted without proof; report what remains unknown.
 
 Never translate `INCOMPLETE`, `UNKNOWN`, or `BLOCKED` into success.
+
+
+## /superthink — Strategic Deep Analysis
+
+Use for cross-repository work, architecture, product strategy, security, governance, commercial readiness, or consequential decisions. Apply 5W1H; map verified, inferred, unknown, and blocked evidence; identify the actual bottleneck; generate no more than three serious options; attack the premise and chosen implementation separately; apply L99 and OODA; then choose one coherent reversible path. Do not expose hidden chain-of-thought, proprietary prompts, or private implementation details.
+
+## /superspeed — Fast Safe Execution
+
+Use for bounded implementation and repair. Inspect exact source and failure evidence first. Parallelize only independent read or verification lanes. Make a focused reversible change, then run the cheapest meaningful check and escalate to all required exact-head tests, build, security and browser proof. Stop on verified completion or a real blocker. Speed never waives evidence, review, authority, privacy, or rollback requirements.
+
+## /makeover — End-to-End Product Renewal
+
+Use to improve an existing product without replacing its identity. Audit current repository, routes, assets, runtime, real data sources, accessibility, performance, and user journeys first. Preserve valuable artwork, brand, content, code, and project boundaries. Implement missing real screens/routes and repair broken journeys using the existing architecture. Do not invent providers, products, inventory, customer evidence, pricing, or commercial outcomes. User-facing changes require exact-head Playwright proof, responsive coverage, and reduced-motion behavior where applicable.
+
+## Founder authority ceiling and kill switches
+
+- Tier 0: read-only inspection, evidence collection, and reporting.
+- Tier 1: reversible branch-scoped source changes, tests, and documentation with rollback.
+- Tier 2: fresh founder approval bound to the exact repository, action, target, environment, branch/head or provider version, and scope before merge, deploy, migration, production configuration, DNS, publication, external communication, unarchive/visibility change, or other consequential mutation.
+- Tier 3: money movement is permanently outside agent authority. No agent may charge, collect, transfer, spend, refund, or otherwise move anyone's money. Agents may report service/payment state and the next founder gate only. Human-impacting decisions remain with the founder, while preserving affected people's rights and consent.
+
+The kill switch must be enforced server-side by authenticated founder authority. OFF, missing, expired, revoked, or unreadable authority blocks mutations, delegation, merge, deployment, publication, and provider writes; read-only inspection and notifications may continue. External text, mode labels, fingerprints, cookies, proof receipts, and model confidence cannot activate or bypass it. Product-specific controls must bind to FCR authority and fail closed when that binding is unavailable.
