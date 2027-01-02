@@ -21,6 +21,8 @@ export const DELEGATED_AGENT_AUTHORITY = Object.freeze({
     'credential_or_secret_mutation',
     'authentication_or_rls_policy_mutation',
     'billing_or_spend',
+    'automatic_money_movement',
+    'human_consequence_decision',
     'public_publication_or_external_message',
     'dns_or_provider_ownership_mutation',
     'destructive_delete',
