@@ -220,3 +220,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert this ledger-only commit.
 - Founder feedback + reason: cancelled checks are not passes; preserve the draft and explicit founder promotion gate.
 - Approvals needed: resolve pending checks, rerun cancelled exact-head tests/Playwright, independent review, then exact founder merge approval.
+
+
+## 2027-01-02 — THINK-TANK exact-head correction
+- Change: update the portfolio ledger to the current THINK-TANK candidate head after fixing the nested contract-test root path.
+- Evidence: `7cb63fe13f4983784dc7a2912f262b3def2c4278` compares ahead 6 / behind 0; exact-head workflow lookup returns zero runs.
+- Rollback: revert this ledger-only commit.
+- Founder feedback + reason: keep exact head and verification state aligned; unrun remains unverified.
+- Approvals needed: run native tests and CI on the exact head before any merge request.
