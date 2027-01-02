@@ -8,6 +8,8 @@ This directory index adds four **companion skills** to Founder Control Room. It 
 | [repair-to-proof](../repair-to-proof/SKILL.md) | Exact-head CI/security review, proof matrix, release gate |
 | [continuity-proof-ledger](../continuity-proof-ledger/SKILL.md) | Durable provenance, fingerprints, cookies, supersession and cross-agent handoffs |
 | [urlfix](../urlfix/SKILL.md) | URL → browser test → issue ledger → authoritative root-cause repair → same-path proof |
+| [superthink](../../.agents/skills/superthink/SKILL.md) | Strategic option expansion, differentiation, and adversarial decision selection |
+| [superspeed](../../.agents/skills/superspeed/SKILL.md) | Parallel bounded execution, focused repair, and exact-head verification |
 
 ## Routing
 - `/ultrathink` in Claude Code → **canonical `.claude/skills/ultrathink/SKILL.md`**, then canonical ULTRATHINK/DEVIL and `/goalfix` on authorized repair; a distinct companion may be used only through explicit handoff.
@@ -17,6 +19,11 @@ This directory index adds four **companion skills** to Founder Control Room. It 
 - `/continuity`, `/receipt`, `fingerprints and cookies` → **continuity-proof-ledger**.
 - `/urlfix <url>` or a bounded live-site repair request → **urlfix**, then **ultrathink-attack-godmode** + **goalfix** semantics for repair and **repair-to-proof** for release truth.
 - Cross-agent work should use the ledger after every meaningful action and preserve independent project boundaries.
+
+## New command routing
+- `/superthink` → **superthink** for strategic intelligence; it never grants execution authority.
+- `/superspeed` → **superspeed** for accelerated, bounded execution; it never skips checks or founder gates.
+- Composed `/superthink/superspeed` runs strategy selection before execution planning and preserves one mutation owner per atomic change.
 
 ## Authority and precedence
 Before running, read the repo's [AGENTS.md](../../AGENTS.md), [Juss Founder OS](../../.ai/skills/juss-founder-os/SKILL.md), [Juss Flow Launch Loop](../../.ai/skills/juss-flow-launch-loop/SKILL.md), and [Founder Merge Authority](../../docs/FOUNDER_MERGE_AUTHORITY.md). No skill invocation, user shorthand, green CI, or `mergeable=true` grants merge approval. Each merge needs fresh founder approval for exact repository, PR, base SHA and head SHA.
