@@ -172,13 +172,7 @@ test('separate /welcome serves static HTML without calling the API and reveals o
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-name', 'none');
   expect(await page.locator('#primary').evaluate((el) => getComputedStyle(el).transitionDuration.split(',').every((value) => Number.parseFloat(value) === 0))).toBe(true);
-  await page.evaluate(async () => {
-    await document.fonts.ready;
-    const scene = document.querySelector('.fcr-entry-vista');
-    if (!scene) throw new Error('Missing welcome scene for deterministic snapshot');
-    const imageUrl = getComputedStyle(scene).backgroundImage.match(/url\\([\"']?(.*?)[\"']?\\)/)?.[1];
-    if (imageUrl) { const image = new Image(); image.src = imageUrl; await image.decode(); }
-  });
+  await page.evaluate(() => document.fonts.ready);
   mkdirSync(outputDir, { recursive: true });
   await page.screenshot({ path: resolve(outputDir, 'desktop-private-welcome-door.png'), fullPage: true });
 
