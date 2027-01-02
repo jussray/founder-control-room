@@ -10,6 +10,7 @@ This directory index adds four **companion skills** to Founder Control Room. It 
 | [urlfix](../urlfix/SKILL.md) | URL → browser test → issue ledger → authoritative root-cause repair → same-path proof |
 | [superthink](../../.agents/skills/superthink/SKILL.md) | Strategic option expansion, differentiation, and adversarial decision selection |
 | [superspeed](../../.agents/skills/superspeed/SKILL.md) | Parallel bounded execution, focused repair, and exact-head verification |
+| [makeover](../../.agents/skills/makeover/SKILL.md) | Project-specific modernization of existing product UX, code, assets, and journeys |
 
 ## Routing
 - `/ultrathink` in Claude Code → **canonical `.claude/skills/ultrathink/SKILL.md`**, then canonical ULTRATHINK/DEVIL and `/goalfix` on authorized repair; a distinct companion may be used only through explicit handoff.
