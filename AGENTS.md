@@ -50,6 +50,7 @@ Read these before changing code, configuration, schemas, providers, verification
 - [`skills/ultrathink-suite/README.md`](./skills/ultrathink-suite/README.md) for the governed ULTRATHINK / ATTACK / GODMODE companion routing
 - [`.agents/skills/superthink/SKILL.md`](./.agents/skills/superthink/SKILL.md) for strategic option expansion, differentiation, and adversarial decision analysis
 - [`.agents/skills/superspeed/SKILL.md`](./.agents/skills/superspeed/SKILL.md) for parallel bounded execution, focused repair, and exact-head proof
+- [`.agents/skills/makeover/SKILL.md`](./.agents/skills/makeover/SKILL.md) for project-specific modernization using existing code, visual identity, routes, assets, and Playwright proof
 - [`skills/ultrathink-attack-godmode/SKILL.md`](./skills/ultrathink-attack-godmode/SKILL.md) for authorized adversarial repair execution
 - [`skills/repair-to-proof/SKILL.md`](./skills/repair-to-proof/SKILL.md) for exact-head proof and release review
 - [`skills/continuity-proof-ledger/SKILL.md`](./skills/continuity-proof-ledger/SKILL.md) for durable fingerprints, receipts, and cross-agent continuity
