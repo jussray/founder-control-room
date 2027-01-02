@@ -114,3 +114,21 @@ The following shared contracts have been committed and read back on branch `feat
 - `.control-room/authority/kill-switches.md`
 
 These are specifications, not proof of runtime enforcement. Do not mark a repository complete merely because these shared contracts exist.
+
+
+## Implementation progress — 2027-01-02
+
+Repository-specific OS profiles committed and read-back verified on isolated branches: **8 of 76**.
+
+| Repository | Branch | Distinct OS |
+|---|---|---|
+| `jussray/Sekret-Bip-Parents` | `feat/repo-os-superthink-superspeed-20270102` | Parent Trust Control OS |
+| `jussray/Bip-Jr` | `feat/repo-os-superthink-superspeed-20270102` | Bip Jr Learning Garden OS |
+| `jussray/Sekret-Bip` | `feat/repo-os-superthink-superspeed-20270102` | Bip Privacy-First Experience OS |
+| `jussray/jussbeautifulhair-site` | `feat/repo-os-superthink-superspeed-20270102` | JBH Customer Experience OS |
+| `jussray/promptos` | `feat/repo-os-superthink-superspeed-20270102` | Prompt Workshop OS |
+| `jussray/solcontinuity` | `feat/repo-os-superthink-superspeed-20270102` | Continuity & Recovery OS |
+| `jussray/SleepWealth-Agent` | `feat/repo-os-superthink-superspeed-20270102` | Bounded Strategy Lab OS |
+| `jussray/THINK-TANK` | `feat/repo-os-superthink-superspeed-20270102` | Idea Record OS |
+
+Each profile defines a distinct mission, native framework, five repo-specific commands, tiers, skills, authority locks and evidence requirements. These are committed documentation contracts, not yet executable command handlers or runtime-enforced kill switches. No PRs were opened, merged, or deployed. Remaining portfolio work: **68 repositories**; inspect and tailor each before writing.
