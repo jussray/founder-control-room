@@ -24,7 +24,10 @@ const HUMAN_IMPACT_ACTIONS = new Set([
   'grant-access', 'change-access', 'change-user-status', 'moderate-user', 'ban-user',
   'unban-user', 'disclose-personal-data', 'share-personal-data', 'consent-change',
   'record-consent', 'housing-decision', 'education-decision', 'safety-decision',
-  'health-decision', 'guardian-decision', 'customer-service-cancel', 'user-removal'
+  'health-decision', 'guardian-decision', 'customer-service-cancel', 'user-removal',
+  'user-delete', 'account-disable', 'account-suspend', 'user-suspend', 'user-ban',
+  'access-revoke', 'access-deny', 'access-grant', 'personal-data-disclose',
+  'personal-data-share', 'consent-update', 'consent-revoke'
 ]);
 const APPROVAL_ACTIONS = new Set([
   'merge', 'deploy', 'production-config-write', 'provider-config-write',
