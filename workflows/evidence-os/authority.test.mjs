@@ -115,3 +115,42 @@ test('money movement is permanently prohibited even with an exact founder approv
     assert.ok(result.reasons.includes('agent execution of money movement is permanently prohibited'), action);
   }
 });
+
+
+test('service-delivery verification is read-only and may proceed without a consequential approval', () => {
+  for (const action of ['verify-service-delivery', 'audit-service-fulfillment', 'check-service-status', 'verify-entitlement-delivery']) {
+    const result = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(result.approvalRequired, false, action);
+    assert.equal(result.executionAuthorized, false, action);
+  }
+});
+
+test('human-impact decisions require a founder decision and never self-authorize', () => {
+  const actions = [
+    'hire', 'fire', 'terminate-employment', 'employment-change', 'promote-person',
+    'discipline-person', 'eligibility-decision', 'approve-eligibility', 'deny-eligibility',
+    'suspend-user', 'disable-account', 'delete-account', 'revoke-access', 'deny-access',
+    'grant-access', 'change-access', 'change-user-status', 'moderate-user', 'ban-user',
+    'unban-user', 'disclose-personal-data', 'share-personal-data', 'consent-change',
+    'record-consent', 'housing-decision', 'education-decision', 'safety-decision',
+    'health-decision', 'guardian-decision', 'customer-service-cancel', 'user-removal'
+  ];
+  for (const action of actions) {
+    assert.ok(AGENT_AUTHORITY_ACTIONS.humanDecisionRequired.includes(action));
+    const classification = classifyActionAuthority({ action, capabilityAvailable: true });
+    assert.equal(classification.approvalRequired, true, action);
+    assert.equal(classification.humanDecisionRequired, true, action);
+    assert.equal(classification.executionAuthorized, false, action);
+
+    const actionRequest = { ...request, action };
+    const noApproval = evaluateExactApproval({ request: actionRequest, approval: null, now });
+    assert.equal(noApproval.approvalSatisfied, false, action);
+    assert.equal(noApproval.executionAuthorized, false, action);
+    assert.equal(noApproval.nextGate, 'FOUNDER_DECISION_REQUIRED_HUMAN_IMPACT', action);
+
+    const exactFounderDecision = { ...approval, action };
+    const founderDecision = evaluateExactApproval({ request: actionRequest, approval: exactFounderDecision, now });
+    assert.equal(founderDecision.approvalSatisfied, true, action);
+    assert.equal(founderDecision.executionAuthorized, false, action);
+  }
+});
