@@ -58,6 +58,7 @@ export const FOUNDER_OS_LAB_SKILLS: readonly FounderOsLabSkillDescriptor[] = [
   { id: 'review-verify-merge', role: 'Founder-native merge-verification capability inventory entry.', mayExecute: false },
   { id: 'superthink', role: 'Strategic option expansion, first-principles synthesis, competitive differentiation, and adversarial decision analysis; no authority expansion.', mayExecute: false },
   { id: 'superspeed', role: 'Parallel bounded execution planning, root-cause prioritization, minimal repair sequencing, and exact-head proof; no gate bypass.', mayExecute: false },
+  { id: 'makeover', role: 'Project-specific modernization of existing product UX, architecture, content, and flows while preserving brand identity, source assets, and release boundaries.', mayExecute: false },
 ] as const;
 
 export const FOUNDER_OS_LAB_COMMANDS: readonly FounderOsLabCommandDescriptor[] = [
@@ -68,6 +69,7 @@ export const FOUNDER_OS_LAB_COMMANDS: readonly FounderOsLabCommandDescriptor[] =
   { id: 'ultrathink', role: 'Expand the option space, reconcile constraints, and surface the highest-leverage path.', class: 'strategic', mayExecute: false },
   { id: 'superthink', role: 'Explore strategic alternatives, expose hidden assumptions, pressure-test differentiation, and select the strongest evidence-backed path.', class: 'strategic', mayExecute: false },
   { id: 'superspeed', role: 'Coordinate parallel read-only discovery, sequence the smallest reversible repair, and accelerate exact-head verification without skipping checks.', class: 'execution', mayExecute: false },
+  { id: 'makeover', role: 'Audit the existing product, preserve its unique visual and functional identity, prioritize the highest-value UX improvements, and define rendered acceptance proof without publishing or deploying.', class: 'creative', mayExecute: false },
   { id: 'truthmode', role: 'Separate VERIFIED, INFERRED, UNKNOWN, and BLOCKED claims against supplied evidence.', class: 'truth', mayExecute: false },
   { id: 'confess', role: 'Expose unsupported assumptions, missing inspection, stale evidence, and overclaimed certainty.', class: 'truth', mayExecute: false },
   { id: 'redteam', role: 'Challenge whether the proposed change should exist and how it could fail or be gamed.', class: 'truth', mayExecute: false },
