@@ -19,6 +19,7 @@ export interface McpServerDefinition {
   endpointEnv: string;
   endpointAuthority?: McpEndpointAuthority;
   authTokenEnv?: string;
+  authTokenRequired?: boolean;
   enabledProjects: readonly string[];
   allowedToolPatterns: readonly string[];
   deniedToolPatterns: readonly string[];
