@@ -212,3 +212,11 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the ledger/log commit only; no product branch, PR, deployment, payment, or runtime state changes.
 - Founder feedback + reason: build from existing repos, unique project OSs, absolute no-agent-money rule, founder-controlled killswitches, no PR closures, one explicit FCR promotion gate.
 - Approvals needed: exact-head verification; archive write access for the merch store; independent review; founder-only merge/promotion gates.
+
+
+## 2027-01-02 — FCR #1473 exact-head check refresh
+- Change: refresh the portfolio ledger with the latest exact-head check state for #1473.
+- Evidence: #1473 head `74bca78264d404fc704da7a8c8f57af1af753f06`: 18 successful, 5 pending, 5 cancelled, 0 failed. Guardrails Playwright passed; main Playwright E2E was cancelled.
+- Rollback: revert this ledger-only commit.
+- Founder feedback + reason: cancelled checks are not passes; preserve the draft and explicit founder promotion gate.
+- Approvals needed: resolve pending checks, rerun cancelled exact-head tests/Playwright, independent review, then exact founder merge approval.

@@ -13,7 +13,7 @@
 
 | Repository | Candidate branch / PR | Exact head | Superthink / Superspeed / Makeover | Exact-head proof |
 |---|---|---|---|---|
-| `jussray/founder-control-room` | [Draft PR #1473](https://github.com/jussray/founder-control-room/pull/1473), `feat/superthink-superspeed-os-kernel-20270102` | `74bca78264d404fc704da7a8c8f57af1af753f06` | Central command registry, three OS identities, routing, skills, prompts, founder authority and portfolio Design OS | 28 checks queued/in progress; 0 completed on this exact head |
+| `jussray/founder-control-room` | [Draft PR #1473](https://github.com/jussray/founder-control-room/pull/1473), `feat/superthink-superspeed-os-kernel-20270102` | `74bca78264d404fc704da7a8c8f57af1af753f06` | Central command registry, three OS identities, routing, skills, prompts, founder authority and portfolio Design OS | 18 successful, 5 pending, 5 cancelled on this exact head; no failures; Playwright E2E is cancelled |
 | `jussray/promptos` | `feat/promptos-superthink-superspeed-20270102` | `ce174c1c197fe0739f407c963c86228d5c5a540b` | Prompt authoring/evaluation/version-lineage Makeover; existing Superthink/Superspeed retained | 0 exact-head workflow runs |
 | `jussray/Sekret-Bip` | `feat/bip-superthink-superspeed-os-20270102` | `5d016c28d2588789939de67514e99d295bc8f3d8` | Founder-only privacy/consent/safety Makeover; operator surface excluded from teen/family chat; test command extended | 0 exact-head workflow runs |
 | `jussray/chief-ai-machine` | `feat/chief-superthink-superspeed-os-20270102` | `92e6ea586e0ce8cdf65c387a3a0255c6abe64878` | Provider-neutral company-intelligence Makeover; repeated tier text repaired; AI self-merge language replaced by founder-only exact-target merge rule | 0 exact-head workflow runs |
@@ -32,10 +32,10 @@ The active `jussray/jussbeautifulhair-site` remains the canonical Juss Beautiful
 ## Verification truth
 
 - All 8 product branches are ahead of their current `main` with `behind_by=0` at the comparison observed on 2027-01-02. Their exact-head workflow lookup returned zero runs. No local test execution is claimed.
-- FCR #1473 is a draft PR and GitHub reports it mergeable. Its exact current head has 28 checks pending and zero completed. Earlier-head evidence is stale and does not count.
+- FCR #1473 is a draft PR and GitHub reports it mergeable. Exact current head: 18/28 successful, 5 pending, 5 cancelled, zero failed. Guardrails Playwright passed, but the main Playwright E2E run was cancelled. Earlier-head evidence is stale and does not count.
 - No PR was closed. No candidate PR was merged. No production deployment or publication was performed as part of this rollout.
 - Skill/command registration is repository-source evidence only. Runtime invocation and production enforcement remain UNKNOWN until directly tested.
-- No Playwright run has been observed for the newly updated candidate heads.
+- No product-branch Playwright runs have been observed. FCR guardrails Playwright passed, but FCR's main Playwright E2E run was cancelled.
 - No fake providers, synthetic production data, production credentials, real payment API calls, or money movement were used.
 
 ## Founder authority invariants
