@@ -8,6 +8,8 @@ const skills = {
   handoff: await readFile(new URL('../.agents/skills/control-room-agent-handoff/SKILL.md', import.meta.url), 'utf8'),
   tokens: await readFile(new URL('../.agents/skills/control-room-token-efficient-execution/SKILL.md', import.meta.url), 'utf8'),
   futureyou: await readFile(new URL('../.agents/skills/control-room-futureyou-leverage/SKILL.md', import.meta.url), 'utf8'),
+  superthink: await readFile(new URL('../.agents/skills/superthink/SKILL.md', import.meta.url), 'utf8'),
+  superspeed: await readFile(new URL('../.agents/skills/superspeed/SKILL.md', import.meta.url), 'utf8'),
 };
 
 const failures = [];
@@ -52,6 +54,21 @@ for (const phrase of [
   'Do not call work done while required proof remains queued or in progress',
   'reacquire authority before continuing',
 ]) requireText('proof invariant', skills.proof, phrase);
+
+for (const phrase of [
+  'Founder value:',
+  'First principles:',
+  'Founder STOP/revocation is immediate',
+  'Definition of done',
+]) requireText('superthink invariant', skills.superthink, phrase);
+
+for (const phrase of [
+  'Parallelize independent',
+  'exact 40-character head SHA',
+  'Founder STOP/revocation halts',
+  'Playwright evidence',
+  'Definition of done',
+]) requireText('superspeed invariant', skills.superspeed, phrase);
 
 for (const phrase of [
   'ULTRATHINK',
