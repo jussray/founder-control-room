@@ -3396,7 +3396,8 @@
     {
       "path": "src/authority/delegatedAgentAuthority.ts",
       "claims": [
-        "The source path src/authority/delegatedAgentAuthority.ts must classify automatic_money_movement and human_consequence_decision as denied restricted capabilities alongside billing_or_spend, so these requests fail before trusted resolution even when the candidate otherwise has valid merge or deploy eligibility. The policy evaluator remains policy-only and executionAuthorized stays false. Its focused regression test proves only this source-level evaluator behavior, not runtime adoption by every agent or provider."
+        "The source path src/authority/delegatedAgentAuthority.ts must classify automatic_money_movement and human_consequence_decision as denied restricted capabilities alongside billing_or_spend, so these requests fail before trusted resolution even when the candidate otherwise has valid merge or deploy eligibility. The policy evaluator remains policy-only and executionAuthorized stays false. Its focused regression test proves only this source-level evaluator behavior, not runtime adoption by every agent or provider.",
+        "`src/authority/delegatedAgentAuthority.ts` must keep `automatic_money_movement` and `human_consequence_decision` in the denied-capability registry, so delegated policy eligibility rejects those requested capabilities before trusted resolver consideration; policy eligibility remains non-executing and cannot authorize merge or deployment, and this source contract does not prove that any child runtime has loaded the policy."
       ]
     }
   ]
