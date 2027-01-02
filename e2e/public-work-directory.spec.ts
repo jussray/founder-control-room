@@ -168,6 +168,17 @@ test('separate /welcome serves static HTML without calling the API and reveals o
   await expect(page.getByRole('link', { name: 'Explore public work' })).toHaveCount(0);
   await expect(page.getByRole('link', { name: 'Meet Juss Rayy' })).toHaveCount(0);
 
+  // Snapshot the settled, motion-free state so frame timing cannot change the evidence.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-name', 'none');
+  expect(await page.locator('#primary').evaluate((el) => getComputedStyle(el).transitionDuration.split(',').every((value) => Number.parseFloat(value) === 0))).toBe(true);
+  await page.evaluate(async () => {
+    await document.fonts.ready;
+    const scene = document.querySelector('.fcr-entry-vista');
+    if (!scene) throw new Error('Missing welcome scene for deterministic snapshot');
+    const imageUrl = getComputedStyle(scene).backgroundImage.match(/url\\([\"']?(.*?)[\"']?\\)/)?.[1];
+    if (imageUrl) { const image = new Image(); image.src = imageUrl; await image.decode(); }
+  });
   mkdirSync(outputDir, { recursive: true });
   await page.screenshot({ path: resolve(outputDir, 'desktop-private-welcome-door.png'), fullPage: true });
 
@@ -179,6 +190,7 @@ test('separate /welcome serves static HTML without calling the API and reveals o
   );
   expect(hasHorizontalOverflow).toBe(false);
   await page.screenshot({ path: resolve(outputDir, 'mobile-private-welcome-door.png'), fullPage: true });
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-name', 'fcr-landscape-depth');
   await page.getByRole('button', { name: 'Pause scene motion' }).click();
   await expect(page.locator('.fcr-entry-landscape')).toHaveCSS('animation-play-state', 'paused');
