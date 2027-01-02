@@ -10,6 +10,7 @@ const skills = {
   futureyou: await readFile(new URL('../.agents/skills/control-room-futureyou-leverage/SKILL.md', import.meta.url), 'utf8'),
   superthink: await readFile(new URL('../.agents/skills/superthink/SKILL.md', import.meta.url), 'utf8'),
   superspeed: await readFile(new URL('../.agents/skills/superspeed/SKILL.md', import.meta.url), 'utf8'),
+  makeover: await readFile(new URL('../.agents/skills/makeover/SKILL.md', import.meta.url), 'utf8'),
 };
 
 const failures = [];
