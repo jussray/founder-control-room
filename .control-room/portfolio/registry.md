@@ -72,14 +72,14 @@ Snapshot count: 76 repositories. Every entry is derived from the current GitHub 
 64. `jussray/GRIDPROOF` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 65. `jussray/Talk2Me` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 66. `jussray/MASTERS` — public; default branch `main`; active; OS profile documented; runtime integration pending.
-67. `jussray/Zeus-` — public; default branch `main`; active; T0 discovery pending.
-68. `jussray/Poseidon` — public; default branch `main`; active; T0 discovery pending.
-69. `jussray/Persephone` — public; default branch `main`; active; T0 discovery pending.
-70. `jussray/Hades` — public; default branch `main`; active; T0 discovery pending.
-71. `jussray/Hermes-` — public; default branch `main`; active; T0 discovery pending.
-72. `jussray/Athena` — public; default branch `main`; active; T0 discovery pending.
-73. `jussray/Buck-615` — public; default branch `main`; active; T0 discovery pending.
-74. `jussray/Harajuku-Barbie` — public; default branch `main`; active; T0 discovery pending.
+67. `jussray/Zeus-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+68. `jussray/Poseidon` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+69. `jussray/Persephone` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+70. `jussray/Hades` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+71. `jussray/Hermes-` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+72. `jussray/Athena` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+73. `jussray/Buck-615` — public; default branch `main`; active; OS profile documented; runtime integration pending.
+74. `jussray/Harajuku-Barbie` — public; default branch `main`; active; OS profile documented; runtime integration pending.
 75. `jussray/Queen-Brim` — public; default branch `main`; active; T0 discovery pending.
 76. `jussray/Big-Sexxy` — public; default branch `main`; active; T0 discovery pending.
 
@@ -131,9 +131,9 @@ No agent may move money, activate billing, purchase, subscribe, refund, alter pa
 
 ## Current state
 
-**64 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
+**72 of 76** repositories have repo-specific OS profile documents committed on isolated branches and read-back verified. This is profile documentation progress only. Executable command handlers, local kill-switch enforcement, Playwright verification, PR review, merge, and deployment remain separate gates.
 
-Remaining profile discovery: **12 repositories**.
+Remaining profile discovery: **4 repositories**.
 
 ### Third profile batch (8)
 - `jussray/Sweats` — branch `feat/os-sweats-capsule-20270102`; Capsule Studio OS; profile committed, pending readback verification.
@@ -194,3 +194,13 @@ Remaining profile discovery: **12 repositories**.
 - `jussray/GRIDPROOF` — branch `feat/os-gridproof-synthetic-20270102`; Grid Evidence Lab OS; profile committed and read-back verified.
 - `jussray/Talk2Me` — branch `feat/os-talk2me-private-room-20270102`; Quiet Room OS; profile committed and read-back verified.
 - `jussray/MASTERS` — branch `feat/os-masters-recovery-manifest-20270102`; Continuity Vault OS; profile committed and read-back verified.
+
+### Ninth profile batch (8)
+- `jussray/Zeus-` — branch `feat/os-zeus-authority-20270102`; Zeus Authority Guardian OS; profile committed and read-back verified.
+- `jussray/Poseidon` — branch `feat/os-poseidon-boundary-20270102`; Poseidon Boundary Guardian OS; profile committed and read-back verified.
+- `jussray/Persephone` — branch `feat/os-persephone-recovery-20270102`; Persephone Recovery Guardian OS; profile committed and read-back verified.
+- `jussray/Hades` — branch `feat/os-hades-defensive-20270102`; Hades Defensive Signal OS; profile committed and read-back verified.
+- `jussray/Hermes-` — branch `feat/os-hermes-evidence-delivery-20270102`; Hermes Evidence Courier OS; profile committed and read-back verified.
+- `jussray/Athena` — branch `feat/os-athena-evidence-20270102`; Athena Observation Review OS; profile committed and read-back verified.
+- `jussray/Buck-615` — branch `feat/os-buck615-fanjournal-20270102`; 615 Fan Journal OS; profile committed and read-back verified.
+- `jussray/Harajuku-Barbie` — branch `feat/os-harajuku-identity-steward-20270102`; Harajuku Identity Steward OS; profile committed and read-back verified.
