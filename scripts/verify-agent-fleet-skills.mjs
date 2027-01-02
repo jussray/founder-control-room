@@ -57,19 +57,28 @@ for (const phrase of [
 ]) requireText('proof invariant', skills.proof, phrase);
 
 for (const phrase of [
-  'Founder value:',
-  'First principles:',
-  'Founder STOP/revocation is immediate',
+  'Public command registration',
+  'executionAllowed: false',
+  'private founder-controlled profile',
+  'Founder STOP/revocation',
   'Definition of done',
-]) requireText('superthink invariant', skills.superthink, phrase);
+]) requireText('superthink public boundary', skills.superthink, phrase);
 
 for (const phrase of [
-  'Parallelize independent',
-  'exact 40-character head SHA',
-  'Founder STOP/revocation halts',
-  'Playwright evidence',
+  'Public command registration',
+  'executionAllowed: false',
+  'private founder-controlled profile',
+  'speed never bypasses required checks',
   'Definition of done',
-]) requireText('superspeed invariant', skills.superspeed, phrase);
+]) requireText('superspeed public boundary', skills.superspeed, phrase);
+
+for (const phrase of [
+  'Public command registration',
+  'executionAllowed: false',
+  'private founder-controlled profile',
+  'preserve the product',
+  'Definition of done',
+]) requireText('makeover public boundary', skills.makeover, phrase);
 
 for (const phrase of [
   'ULTRATHINK',
