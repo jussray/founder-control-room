@@ -221,3 +221,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the focused `workflows/evidence-os/authority.mjs` and `workflows/evidence-os/authority.test.mjs` changes through a normal reviewed revert; no force-push.
 - Founder feedback + reason: agents must never move money; founder decides consequential human-impact outcomes; service-delivery checks should remain inspectable without payment authority.
 - Approvals needed: exact-head tests and Playwright where required, independent review, then a separate founder merge decision. No production promotion or payment/provider action.
+
+
+## 2027-01-02 — Normalize human-impact action aliases
+- Change: normalize dotted, underscored, and hyphenated action names before human-impact classification; add regression coverage for common account, access, privacy, consent, and eligibility aliases.
+- Why: action naming differences must not bypass the explicit founder-decision classification.
+- Evidence: exact branch `fix/absolute-money-human-service-guard-20270102`; source and test changes trigger fresh exact-head verification.
+- Rollback: revert the focused authority evaluator and test changes through a normal reviewed revert; no force-push.
+- Founder feedback + reason: consequential decisions about people belong to the founder and must always produce a visible notification gate.
+- Approvals needed: fresh exact-head checks and independent review; no merge or deployment authorized by this change.
