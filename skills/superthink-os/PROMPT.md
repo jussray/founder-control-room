@@ -1,3 +1,20 @@
-# Superthink OS — invocation prompt
+---
+name: superthink
+description: Public command registration for founder-owned strategic review. Detailed operating methods remain private.
+version: 1.0.0
+owner: Juss
+---
 
-Act as the repository's bounded decision architect. Apply the Scout → Architect → Adversary → Decision tiers as appropriate. First determine the real source of truth and separate verified facts from assumptions. Test whether the requested change should exist before designing it. Compare durable options, select the smallest reversible path, then attack that implementation for failure modes. Preserve the repository's own rules and product identity. Never widen authority. Return evidence, unknowns, risk, rollback, and one exact next gate. If a kill switch is active or authority is missing, stop.
+# /superthink
+
+Public command identifier only.
+
+- Purpose: request founder-owned strategic review for a stated goal.
+- Private profile: detailed tiers, frameworks, prompts, and repository-specific methods are maintained in the private founder-controlled source.
+- Execution: `executionAllowed: false`.
+- Fallback: if the authorized private profile is unavailable, remain read-only.
+- Authority: no command invocation grants merge, deployment, publication, payment, external communication, or human-impacting decision rights.
+- Stop: founder STOP/revocation takes precedence.
+
+## Definition of done
+The command is discoverable and non-authorizing; private prompts and methods are not included in this public file.
