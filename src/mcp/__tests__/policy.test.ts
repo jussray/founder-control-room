@@ -25,6 +25,67 @@ describe("MCP Phase 1 policy", () => {
     expect(inferToolRisk("generate_typescript_types", "read")).toBe("read");
   });
 
+  it("permanently denies money tools even when allowlisted and marked read-only by the provider", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    const actions = [
+      "charge",
+      "create_payment_intent",
+      "capture_payment",
+      "refund",
+      "transfer_funds",
+      "create_checkout_session",
+      "send_invoice",
+      "update_payment_method",
+      "create_subscription",
+      "activate_billing",
+      "payout",
+      "pay_invoice",
+      "schedule_payment",
+    ];
+
+    for (const toolName of actions) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({
+        decision: "deny",
+        risk: "write",
+        reason: "Agent-initiated money movement is permanently prohibited.",
+      });
+    }
+  });
+
+  it("keeps explicit read-only payment and service evidence inspection available", () => {
+    const permissiveServer = {
+      ...github,
+      allowedToolPatterns: ["*"],
+      deniedToolPatterns: [],
+    };
+    for (const toolName of [
+      "get_payment_intent",
+      "list_invoices",
+      "payment_status",
+      "get_checkout_session",
+      "refund_status",
+      "reconcile_payment_receipts",
+    ]) {
+      expect(evaluateMcpPolicy({
+        server: permissiveServer,
+        projectId: "sekret-bip",
+        toolName,
+        tool: { name: toolName, annotations: { readOnlyHint: true } },
+        env: configuredEnv,
+      })).toMatchObject({ decision: "allow", risk: "read" });
+    }
+  });
+
   it("allows an allowlisted read tool for an active project", () => {
     expect(
       evaluateMcpPolicy({
