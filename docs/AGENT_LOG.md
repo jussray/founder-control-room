@@ -247,3 +247,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: revert the test commit, then the policy commit, on the existing candidate branch; no force-push.
 - Founder feedback + reason: agents must never move money, even with approval; they may inspect real receipts and notify the founder.
 - Approvals needed: merge and any deployment/promotion remain separate founder gates. No payment action is authorized.
+
+
+## 2027-01-02 UTC — FCR MCP hard deny for human-impact tools
+- Change: add a shared MCP policy deny for human-impact mutations and external contact affecting people, including account/access, eligibility, consent, privacy, moderation, employment, and customer messaging. Explicitly read-only inspection remains available. Provider `readOnlyHint` metadata cannot override the deny.
+- Why: `McpHub.invoke` rechecks the local policy before provider invocation, but name inference alone did not classify verbs such as `disable`, `suspend`, `grant`, `record`, or `send` as writes. With permissive provider metadata, those could be mislabeled read-only.
+- Evidence: source commit `8f4f78ec449b9844658952664934bed1f9e80189`, test commit `d29e9994a045b8287304f7da4fd63d617516c245`; exact-head hosted CI and focused test results pending. Tests cover human-impact writes with provider read-only hints and permitted read-only user/service status inspection.
+- Rollback: revert the test commit, then the MCP policy commit on this existing branch; no force-push.
+- Founder feedback + reason: decisions affecting people remain with the founder; agents may inspect real status and notify the founder but may not execute the human-impact action.
+- Approvals needed: exact-head tests, independent review, and the single FCR promotion gate. No human-impact action, external message, payment, deployment, or PR closure was performed.
