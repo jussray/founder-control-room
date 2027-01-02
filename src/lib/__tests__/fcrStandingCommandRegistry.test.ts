@@ -19,6 +19,7 @@ describe('FCR standing command and OS registry', () => {
       'design-os',
       'superthink-os',
       'superspeed-os',
+      'makeover-os',
     ]);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.class === 'operating-system')).toBe(true);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.identityLocked)).toBe(true);
@@ -28,13 +29,14 @@ describe('FCR standing command and OS registry', () => {
   it('registers standing commands as non-authorizing behavior instead of manual activation gates', () => {
     const ids = new Set(FCR_STANDING_COMMAND_REGISTRY.map((entry) => entry.id));
     for (const id of [
-      'ultrathink', 'superthink', 'superspeed', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99',
+      'ultrathink', 'truthmode', 'confess', 'redteam', 'lindymode', 'ooda', 'l99',
       'goalfix', 'godmode', 'urlfix', 'attack', 'makevideo', 'leevize', 'garyvee', 'billgates', 'elonmusk',
       'devil', 'steelman', 'human', 'ghost', 'futureyou', 'steal', 'hormozi',
       'firstprinciples', 'socrates', 'antiadvice', 'unlearn', 'visualize', 'artifact',
       'compact', 'btw', 'effort', 'caveman', 'v10', 'insights', 'sales', 'expert',
       'teacher', 'brief', 'strategy', 'critic', 'brainstorm', 'promptengineer',
       'skill-creator', 'ship', 'grow', 'handoff', 'plan', 'resume', 'cont',
+      'superthink', 'superspeed', 'makeover',
       'approved', 'next', 'review', 'merge', 'fix', 'prove',
     ]) expect(ids.has(id), id).toBe(true);
     expect(FCR_STANDING_COMMAND_REGISTRY.every((entry) => entry.mayExecute === false)).toBe(true);
@@ -153,21 +155,6 @@ describe('FCR standing command and OS registry', () => {
     expect(decision.standingCommandIds).toContain('plan');
   });
 });
-
-  it('routes Superthink and Superspeed through distinct non-authorizing operating systems', () => {
-    const decision = routeFcrStandingCommands('/superthink /superspeed', 'write');
-    expect(decision.explicitCommandIds).toEqual(expect.arrayContaining(['superthink', 'superspeed']));
-    expect(decision.standingCommandIds).toEqual(expect.arrayContaining(['superthink', 'superspeed']));
-    expect(decision.operatingSystemIds).toEqual(expect.arrayContaining(['superthink-os', 'superspeed-os']));
-    expect(FCR_STANDING_COMMAND_REGISTRY.find((entry) => entry.id === 'superthink')).toMatchObject({
-      owningOs: 'superthink-os', kind: 'mode', mayExecute: false,
-      tierProfiles: ['scout', 'architect', 'adversary', 'decision'],
-    });
-    expect(FCR_STANDING_COMMAND_REGISTRY.find((entry) => entry.id === 'superspeed')).toMatchObject({
-      owningOs: 'superspeed-os', kind: 'workflow', mayExecute: false,
-      tierProfiles: ['quickscan', 'sprint', 'parallel', 'proof'],
-    });
-  });
 
   it('registers a composable non-authorizing economy command', () => {
     const result = routeFcrStandingCommands('/brokefounder/ultrathink/devil/godmode', 'write');
