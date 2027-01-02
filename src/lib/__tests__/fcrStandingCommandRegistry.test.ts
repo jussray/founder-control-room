@@ -17,6 +17,9 @@ describe('FCR standing command and OS registry', () => {
       'media-router-os',
       'promptos',
       'design-os',
+      'superthink-os',
+      'superspeed-os',
+      'makeover-os',
     ]);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.class === 'operating-system')).toBe(true);
     expect(FCR_OPERATING_SYSTEM_REGISTRY.every((entry) => entry.identityLocked)).toBe(true);
@@ -33,6 +36,7 @@ describe('FCR standing command and OS registry', () => {
       'compact', 'btw', 'effort', 'caveman', 'v10', 'insights', 'sales', 'expert',
       'teacher', 'brief', 'strategy', 'critic', 'brainstorm', 'promptengineer',
       'skill-creator', 'ship', 'grow', 'handoff', 'plan', 'resume', 'cont',
+      'superthink', 'superspeed', 'makeover',
       'approved', 'next', 'review', 'merge', 'fix', 'prove',
     ]) expect(ids.has(id), id).toBe(true);
     expect(FCR_STANDING_COMMAND_REGISTRY.every((entry) => entry.mayExecute === false)).toBe(true);
