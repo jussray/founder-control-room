@@ -45,6 +45,17 @@ describe("MCP Phase 1 policy", () => {
       "payout",
       "pay_invoice",
       "schedule_payment",
+      "send_money",
+      "move_money",
+      "pay_user",
+      "cash_out",
+      "cashout",
+      "release_funds",
+      "initiate_refund",
+      "execute_transfer",
+      "run_payroll",
+      "create_transaction",
+      "reimburse_customer",
     ];
 
     for (const toolName of actions) {
@@ -75,6 +86,11 @@ describe("MCP Phase 1 policy", () => {
       "get_checkout_session",
       "refund_status",
       "reconcile_payment_receipts",
+      "get_cash_balance",
+      "get_money_report",
+      "get_transaction_history",
+      "list_payroll_records",
+      "get_payment_receipt",
     ]) {
       expect(evaluateMcpPolicy({
         server: permissiveServer,
