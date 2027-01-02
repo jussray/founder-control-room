@@ -255,6 +255,17 @@ describe("MCP Phase 1 policy", () => {
     "send_payment",
     "initiate_transfer",
     "payout",
+    "payment_intent.confirm",
+    "payment_method.attach",
+    "payment_method.detach",
+    "subscription.renew",
+    "set_default_payment_method",
+    "add_payment_method",
+    "remove_payment_method",
+    "bank.transfer",
+    "wallet.transfer",
+    "bank_account.verify",
+    "card.update",
   ])("permanently denies money movement tool %s", (toolName) => {
     const permissive = { ...github, allowedToolPatterns: ["*"], deniedToolPatterns: [] };
     expect(evaluateMcpPolicy({
