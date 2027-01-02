@@ -211,4 +211,4 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Evidence: candidate head e361ffe5bb4ec9eba663461b93a9e2709594b436; PR https://github.com/jussray/founder-control-room/pull/1471. Documentation Truth, CI and Playwright exact-head evidence are pending or cancelled; no runtime adoption or deployment is claimed.
 - Rollback: revert the focused commits in PR #1471; no force-push. No live provider, payment, DNS, Cloudflare, database, or customer state was changed.
 - Founder feedback + reason: founder approved source-only implementation to preserve human authority, prevent autonomous money movement, and ensure service-delivery failures are reported.
-- Approvals needed: independent review; separate exact founder approval for merge, deployment, and the single Founder Control Room promotion gate. No financial transaction authority is delegated.
+- Approvals needed: exact-head checks and independent review, then separate founder approval for merge, deployment, and the single Founder Control Room promotion gate. No agent financial transaction execution is permitted, even with founder approval.
