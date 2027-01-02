@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_MCP_SERVERS } from "../defaultRegistry.js";
+import { McpRegistry } from "../registry.js";
 import {
   evaluateMcpPolicy,
   inferToolRisk,
@@ -207,6 +208,72 @@ describe("MCP Phase 1 policy", () => {
         env: { NODE_ENV: "development" },
       }),
     ).toMatchObject({ decision: "deny" });
+  });
+
+  it("requires Exa authentication before reporting it configured or allowing discovery", () => {
+    const exa = DEFAULT_MCP_SERVERS.find((server) => server.id === "exa");
+    if (!exa) throw new Error("Exa MCP definition missing");
+    const missingCredential = {
+      NODE_ENV: "production",
+      MCP_EXA_URL: "https://mcp.exa.ai/mcp",
+    } as NodeJS.ProcessEnv;
+    const registry = new McpRegistry();
+
+    expect(registry.isConfigured("exa", missingCredential)).toBe(false);
+    expect(registry.publicView(missingCredential).find((server) => server.id === "exa")?.configured).toBe(false);
+    expect(evaluateMcpPolicy({
+      server: exa,
+      projectId: "founder-control-room",
+      toolName: "deep_search_exa",
+      env: missingCredential,
+    })).toMatchObject({
+      decision: "deny",
+      reason: "Server credential MCP_EXA_API_KEY is not configured.",
+    });
+
+    const authenticated = { ...missingCredential, MCP_EXA_API_KEY: "test-only-key" };
+    expect(registry.isConfigured("exa", authenticated)).toBe(true);
+    expect(evaluateMcpPolicy({
+      server: exa,
+      projectId: "founder-control-room",
+      toolName: "deep_search_exa",
+      env: authenticated,
+    })).toMatchObject({ decision: "allow", risk: "read" });
+  });
+
+  it.each([
+    "charge_customer",
+    "create_payment_intent",
+    "capture_payment",
+    "transfer_funds",
+    "refund_payment",
+    "create_invoice",
+    "send_invoice",
+    "create_checkout_session",
+    "cancel_subscription",
+  ])("permanently denies money movement tool %s", (toolName) => {
+    const permissive = { ...github, allowedToolPatterns: ["*"], deniedToolPatterns: [] };
+    expect(evaluateMcpPolicy({
+      server: permissive,
+      projectId: "founder-control-room",
+      toolName,
+      tool: { name: toolName, annotations: { readOnlyHint: true } },
+      env: configuredEnv,
+    })).toMatchObject({
+      decision: "deny",
+      risk: "write",
+      reason: "Money movement is permanently disabled; notify the founder instead.",
+    });
+  });
+
+  it("keeps payment-status reads available without permitting money movement", () => {
+    const permissive = { ...github, allowedToolPatterns: ["*"], deniedToolPatterns: [] };
+    expect(evaluateMcpPolicy({
+      server: permissive,
+      projectId: "founder-control-room",
+      toolName: "list_payment_events",
+      env: configuredEnv,
+    })).toMatchObject({ decision: "allow", risk: "read" });
   });
 
   it("disables development-only servers in production", () => {
