@@ -203,3 +203,12 @@ Rollback: revert this isolated candidate through a reviewed release; do not chan
 - Rollback: reviewed revert of the test and log commits in reverse order; no force push.
 - Founder feedback + reason: prevent recurrence while retaining the current runtime and exact-head promotion gate.
 - Approvals needed: founder-only merge and production promotion; no changes to #1465 or its queue.
+
+
+## 2027-01-01 — Founder-only human decisions and no-autonomous-money boundary
+- Change: PR #1471 adds explicit founder-only consequential-human decision rules and a no-autonomous-money invariant to the canonical authority contract and portable skill; adds denied delegated capabilities and regression coverage.
+- Why: agents may inspect, verify actual service delivery, and notify the founder, but must never autonomously initiate or accept money movement or decide consequential matters affecting people.
+- Evidence: candidate head e361ffe5bb4ec9eba663461b93a9e2709594b436; PR https://github.com/jussray/founder-control-room/pull/1471. Documentation Truth, CI and Playwright exact-head evidence are pending or cancelled; no runtime adoption or deployment is claimed.
+- Rollback: revert the focused commits in PR #1471; no force-push. No live provider, payment, DNS, Cloudflare, database, or customer state was changed.
+- Founder feedback + reason: founder approved source-only implementation to preserve human authority, prevent autonomous money movement, and ensure service-delivery failures are reported.
+- Approvals needed: exact-head checks and independent review, then separate founder approval for merge, deployment, and the single Founder Control Room promotion gate. No agent financial transaction execution is permitted, even with founder approval.

@@ -191,3 +191,14 @@ describe('delegated agent policy eligibility', () => {
     });
   });
 });
+
+
+describe('founder-only human and money authority', () => {
+  it('denies autonomous money movement and human-consequence decisions even when requested as restricted capabilities', () => {
+    for (const capability of ['billing_or_spend', 'automatic_money_movement', 'human_consequence_decision'] as const) {
+      expect(DELEGATED_AGENT_AUTHORITY.deniedCapabilities).toContain(capability);
+      expect(evaluateDelegatedAgentPolicyEligibility(base({ restrictedCapabilities: [capability] }), now))
+        .toMatchObject({ eligibleForTrustedResolver: false, reason: 'restricted_capability_requested', executionAuthorized: false });
+    }
+  });
+});
