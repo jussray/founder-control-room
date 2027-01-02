@@ -6,6 +6,9 @@ export const FOUNDER_CONTROL_INPUT_CONTRACT = 'juss/portable-control-input@v1' a
 export const FOUNDER_SYSTEM_OWNED_CONTROL_MODES = [
   'goalfix',
   'ultrathink',
+  'superthink',
+  'superspeed',
+  'makeover',
   'truthmode',
   'confess',
   'redteam',
